@@ -175,7 +175,7 @@ update jobs.jobs set status = 'on_the_way' where id = pg_temp.u('e', '309');
 update jobs.jobs set status = 'arrived' where id = pg_temp.u('e', '309');
 update jobs.jobs set status = 'done', amount_cents = 6000, payment_method = 'cash', paid_to = 'tech',
        tech_percent = 40, tech_share_cents = 2400, business_share_cents = 3600,
-       closed_at = now() - interval '25 hours', closed_by = tech_id
+       closed_at = now() - interval '1 minute', closed_by = tech_id
  where id = pg_temp.u('e', '309');
 -- B has a 1042 of its own.
 select pg_temp.job('401', '4', 1042, addr => 'B Street');
@@ -228,7 +228,7 @@ select is(
      from jsonb_array_elements(jobs.search_jobs(pg_temp.u('b', '3'), '2002', null, null, null, null,
        null, null, null, null, null, null, null, 50) -> 'items') i),
   array['2002', 'null', 'null'],
-  'Given a tech''s own job closed 24 hours ago or more, when they search its number, then it is found with customer name and address null (the number is not personal data)'
+  'Given that job, when they search its customer''s name, phone digits, address or notes, then it is not found; by its number, then it is found with name and address null'
 );
 reset role;
 

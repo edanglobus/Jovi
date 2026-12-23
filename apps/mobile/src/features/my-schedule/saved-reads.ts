@@ -1,12 +1,14 @@
 // The last good schedule and its jobs, kept per person on the phone (F15), shown when a read
 // finds no network. They hold addresses and phones: secure store only, for 24 h at most, and
-// cleared on sign out and at start for anyone not signed in.
-// Spec: agent-os/specs/2026-12-15-0715-offline-moves
+// cleared on sign out and at start for anyone not signed in. A job leaves when it is closed, handed
+// back or gone (B433).
+// Specs: agent-os/specs/2026-12-15-0715-offline-moves, 2026-12-23-0008-contact-ends-at-close
 import {
   type ApiResult,
   activeJobStatuses,
   getJobWork,
   getMySchedule,
+  isGoneCode,
   type JobWork,
   type MySchedule,
   type SessionState,
@@ -18,9 +20,8 @@ export const SAVED_READS_KEY_PREFIX = "jovi.savedReads";
 /** Who has saved reads on the phone, so a start can remove those of anyone not signed in. */
 export const SAVED_READS_INDEX_KEY = `${SAVED_READS_KEY_PREFIX}.index`;
 /**
- * product-spec.md 8.6: a tech sees a customer's address and phone from accept until 24 h after
- * close. A copy is saved only while its job is active, so the job closes after it was saved:
- * 24 h from saving is never later than 24 h from close, and no close time is needed.
+ * The longest life of a copy, from saving. A job leaves at its close, but a phone with no network
+ * can't hear about a cancel, so a copy never lives longer than this.
  */
 export const SAVED_READS_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -53,6 +54,24 @@ type Saved = {
   schedule: MySchedule;
   jobs: Record<string, { savedAt: number; work: JobWork }>;
 };
+
+/** The saved text, and how many jobs it held; null when missing or broken (a write cut short). */
+function parseSaved(raw: string | null): { saved: Saved; jobCount: number } | null {
+  try {
+    const parsed = savedSchema.safeParse(raw === null ? null : JSON.parse(raw));
+    if (!parsed.success) return null;
+    const { jobs: rawJobs, ...rest } = parsed.data;
+    const jobs: Saved["jobs"] = {};
+    for (const [key, value] of Object.entries(rawJobs)) {
+      const job = savedJobSchema.safeParse(value);
+      if (job.success) jobs[key] = job.data as Saved["jobs"][string];
+    }
+    const saved = { ...(rest as Omit<Saved, "jobs">), jobs };
+    return { saved, jobCount: Object.keys(rawJobs).length };
+  } catch {
+    return null;
+  }
+}
 
 // secure-store keys allow only letters, digits, ".", "-" and "_".
 const keyPart = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "");
@@ -152,80 +171,130 @@ export function createSavedReads(
       await storage.removeItem(storageKey);
       return ids.filter((id) => id !== userId);
     }).catch(() => undefined);
-  // A failed write keeps the last copy: the screen already shows the fresh answer.
-  const write = async (saved: Saved) => {
-    if (!stillSignedIn()) return;
+  // Order of reads, in memory only (a restart ends every read): an answer counts by when its read
+  // started. `savedJobs` and `savedSchedule` are the starts of what is stored, 0 from before.
+  let ticks = 0;
+  const startRead = () => ++ticks;
+  let savedSchedule = 0;
+  const savedJobs = new Map<string, number>();
+  const leftJobs = new Map<string, number>();
+  let leftAll = 0;
+  const leftAfter = (key: string, started: number) => (leftJobs.get(key) ?? 0) > started;
+
+  // The copy is read, changed and written one change at a time. Never throws.
+  let chain: Promise<unknown> = Promise.resolve();
+  const inLine = <T>(change: () => Promise<T>): Promise<T> => {
+    const run = chain.then(change);
+    chain = run.catch(() => undefined);
+    return run;
+  };
+
+  /** False when not written: the last copy stays, and the screen already shows the fresh answer. */
+  const write = async (saved: Saved): Promise<boolean> => {
+    if (!stillSignedIn()) return false;
+    let written = false;
     try {
       // In the index first: a copy the index doesn't name could stay after sign out.
       await changeIndex(storage, async (ids) => (ids.includes(userId) ? ids : [...ids, userId]));
       // In line with the clears, so a sign out that started after the check above wins.
       await changeIndex(storage, async (ids) => {
-        if (stillSignedIn()) await storage.setItem(storageKey, JSON.stringify(saved));
+        if (stillSignedIn()) {
+          await storage.setItem(storageKey, JSON.stringify(saved));
+          written = true;
+        }
         return ids;
       });
     } catch {
       // Nothing to show: the next good read tries again.
     }
+    return written;
   };
-  /** The saved copy within the limit; an old schedule takes its jobs with it, an old job goes. */
+  /**
+   * The saved copy within the limit, without what left; an old schedule takes its jobs with it, an
+   * old job goes. What left never shows, also when the phone can't write it.
+   */
   const read = async (): Promise<Saved | null> => {
-    let saved: Saved;
-    let jobCount: number;
-    try {
-      const raw = await storage.getItem(storageKey);
-      const parsed = savedSchema.safeParse(raw === null ? null : JSON.parse(raw));
-      if (!parsed.success) return null;
-      const { jobs: rawJobs, ...rest } = parsed.data;
-      jobCount = Object.keys(rawJobs).length;
-      const jobs: Saved["jobs"] = {};
-      for (const [key, value] of Object.entries(rawJobs)) {
-        const job = savedJobSchema.safeParse(value);
-        if (job.success) jobs[key] = job.data as Saved["jobs"][string];
-      }
-      saved = { ...(rest as Omit<Saved, "jobs">), jobs };
-    } catch {
+    if (leftAll > savedSchedule) {
+      await clear();
       return null;
     }
+    const raw = await storage.getItem(storageKey).catch(() => null);
+    const parsed = parseSaved(raw);
+    if (!parsed) return null;
+    const { saved, jobCount } = parsed;
     if (tooOld(saved.savedAt)) {
       await clear();
       return null;
     }
-    const fresh = Object.entries(saved.jobs).filter(([, job]) => !tooOld(job.savedAt));
-    if (fresh.length === jobCount) return saved;
-    const kept = { ...saved, jobs: Object.fromEntries(fresh) };
+    const rows = saved.schedule.jobs.filter(
+      (row) => !leftAfter(jobKey(row.businessId, row.id), savedSchedule),
+    );
+    const fresh = Object.entries(saved.jobs).filter(
+      ([key, job]) => !tooOld(job.savedAt) && !leftAfter(key, savedJobs.get(key) ?? 0),
+    );
+    if (fresh.length === jobCount && rows.length === saved.schedule.jobs.length) return saved;
+    const kept = {
+      ...saved,
+      schedule: { ...saved.schedule, jobs: rows },
+      jobs: Object.fromEntries(fresh),
+    };
     await write(kept);
     return kept;
   };
 
+  /** The job leaves, unless a read that started after `at` found it still the tech's. */
+  const leaveAt = async (key: string, at: number): Promise<void> => {
+    if ((savedJobs.get(key) ?? 0) > at || leftAfter(key, at)) return;
+    leftJobs.set(key, at);
+    // read() drops what left and writes the rest.
+    await inLine(read);
+  };
+
   return {
-    schedule: async (): Promise<MySchedule | null> => (await read())?.schedule ?? null,
+    startRead,
+    schedule: async (): Promise<MySchedule | null> => (await inLine(read))?.schedule ?? null,
     job: async (businessId: string, jobId: string): Promise<JobWork | null> =>
-      (await read())?.jobs[jobKey(businessId, jobId)]?.work ?? null,
-    /** Keeps the schedule and the saved jobs still on it. */
-    async saveSchedule(schedule: MySchedule) {
-      const onIt = new Set(schedule.jobs.map((job) => jobKey(job.businessId, job.id)));
-      const jobs = Object.fromEntries(
-        Object.entries((await read())?.jobs ?? {}).filter(([key]) => onIt.has(key)),
-      );
-      await write({ savedAt: now(), schedule, jobs });
-    },
+      (await inLine(read))?.jobs[jobKey(businessId, jobId)]?.work ?? null,
+    /** Keeps the schedule and the saved jobs still on it, unless a newer answer is kept. */
+    saveSchedule: (schedule: MySchedule, started: number) =>
+      inLine(async () => {
+        if (started < savedSchedule || started < leftAll) return;
+        const rows = schedule.jobs.filter(
+          (row) => !leftAfter(jobKey(row.businessId, row.id), started),
+        );
+        const onIt = new Set(rows.map((row) => jobKey(row.businessId, row.id)));
+        const jobs = Object.fromEntries(
+          Object.entries((await read())?.jobs ?? {}).filter(([key]) => onIt.has(key)),
+        );
+        const saved = { savedAt: now(), schedule: { ...schedule, jobs: rows }, jobs };
+        if (await write(saved)) savedSchedule = started;
+      }),
     /** Keeps a job only while it is active and on the saved schedule; a closed one leaves. */
-    async saveJob(work: JobWork) {
-      const saved = await read();
-      if (!saved) return;
+    async saveJob(work: JobWork, started: number): Promise<void> {
       const { businessId, id, status } = work.job;
       const key = jobKey(businessId, id);
-      if (!(activeJobStatuses as readonly string[]).includes(status)) {
-        if (!(key in saved.jobs)) return;
-        const { [key]: _closed, ...jobs } = saved.jobs;
-        await write({ ...saved, jobs });
-        return;
-      }
-      const onIt = saved.schedule.jobs.some((j) => j.businessId === businessId && j.id === id);
-      if (!onIt) return;
-      await write({ ...saved, jobs: { ...saved.jobs, [key]: { savedAt: now(), work } } });
+      if (!(activeJobStatuses as readonly string[]).includes(status)) return leaveAt(key, started);
+      await inLine(async () => {
+        if (started < (savedJobs.get(key) ?? 0) || leftAfter(key, started)) return;
+        const saved = await read();
+        const onIt = saved?.schedule.jobs.some((j) => j.businessId === businessId && j.id === id);
+        if (!saved || !onIt) return;
+        const jobs = { ...saved.jobs, [key]: { savedAt: now(), work } };
+        if (await write({ ...saved, jobs })) savedJobs.set(key, started);
+      });
     },
-    clear,
+    /** The API took the job's close or hand back: every answer read before now is old. */
+    leave: (businessId: string, jobId: string) => leaveAt(jobKey(businessId, jobId), startRead()),
+    /** A read that started at `started` says the job is gone. */
+    jobGone: (businessId: string, jobId: string, started: number) =>
+      leaveAt(jobKey(businessId, jobId), started),
+    /** A schedule read that started at `started` says the person has no access: all of it goes. */
+    async scheduleGone(started: number): Promise<void> {
+      if (started < savedSchedule) return;
+      leftAll = Math.max(leftAll, started);
+      await inLine(read);
+    },
+    clear: () => inLine(clear),
   };
 }
 
@@ -237,18 +306,22 @@ export interface Read<T> {
   saved: boolean;
 }
 
+/** What a read does with its answer. */
+interface Keeper<T> {
+  keep: (value: T) => Promise<void>;
+  gone: () => Promise<void>;
+  saved: () => Promise<T | null>;
+}
+
 /** A read that keeps its good answer, and falls back to the saved copy with no network. */
-async function readOrSaved<T>(
-  result: ApiResult<T>,
-  keep: (value: T) => Promise<void>,
-  saved: () => Promise<T | null>,
-): Promise<Read<T>> {
+async function readOrSaved<T>(result: ApiResult<T>, reads: Keeper<T>): Promise<Read<T>> {
   if (result.ok) {
-    await keep(result.value);
+    await reads.keep(result.value);
     return { value: result.value, saved: false };
   }
   const { code } = result.error;
-  const copy = code === "service_unavailable" ? await saved() : null;
+  if (isGoneCode(code)) await reads.gone();
+  const copy = code === "service_unavailable" ? await reads.saved() : null;
   if (copy === null) throw new ReadFailure(code);
   return { value: copy, saved: true };
 }
@@ -257,7 +330,12 @@ export async function readSchedule(
   fetch: () => Promise<ApiResult<MySchedule>>,
   reads: SavedReads,
 ): Promise<Read<MySchedule>> {
-  return readOrSaved(await fetch(), reads.saveSchedule, reads.schedule);
+  const started = reads.startRead();
+  return readOrSaved(await fetch(), {
+    keep: (schedule) => reads.saveSchedule(schedule, started),
+    gone: () => reads.scheduleGone(started),
+    saved: reads.schedule,
+  });
 }
 
 export async function readJobWork(
@@ -266,5 +344,10 @@ export async function readJobWork(
   businessId: string,
   jobId: string,
 ): Promise<Read<JobWork>> {
-  return readOrSaved(await fetch(), reads.saveJob, () => reads.job(businessId, jobId));
+  const started = reads.startRead();
+  return readOrSaved(await fetch(), {
+    keep: (work) => reads.saveJob(work, started),
+    gone: () => reads.jobGone(businessId, jobId, started),
+    saved: () => reads.job(businessId, jobId),
+  });
 }

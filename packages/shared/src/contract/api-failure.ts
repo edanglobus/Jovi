@@ -17,3 +17,10 @@ export function valueOrThrow<T>(result: ApiResult<T>): T {
 /** The error code of a failed query, or null for anything else. */
 export const codeOf = (error: unknown): string | null =>
   error instanceof ApiFailure ? error.code : null;
+
+/**
+ * The API says this person has no such record: it is gone, or their access is (disabled, removed,
+ * the permission taken away). no_business: removed from their only one, with a newer token.
+ */
+export const isGoneCode = (code: string | null): boolean =>
+  code === "not_found" || code === "permission_denied" || code === "no_business";

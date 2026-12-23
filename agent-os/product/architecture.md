@@ -61,7 +61,9 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
   Analytics reads jobs only through `jobs.closed_in` (B26), `jobs.closed_rows_in` (B177), and for
   the owner's Insights (B458) `jobs.insight_rows_in` (closed jobs with area, start and cancel kind,
   never the cancel text), `jobs.booked_in` (open jobs by start, with the split percents) and
-  `identity.was_member` (a tech now or before).
+  `identity.was_member` (a tech now or before). For customers who come back (B464) also
+  `jobs.done_by_customer`, `jobs.customers_with_open_job` and `customers.contacts_of` (name and
+  phone, never an erased customer).
 - Locks on one job go in one order: the job row first (`jobs.dispatch_view`), then its offers,
   so two changes to the same job never deadlock (B13).
 - Modules talk through another module's `index.ts` or through domain events. Nothing else.

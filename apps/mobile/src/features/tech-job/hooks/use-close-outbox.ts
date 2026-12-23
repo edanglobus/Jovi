@@ -1,7 +1,7 @@
 // The action queue (F15) wired to the device: one per signed-in person, sent in rounds when the
 // tabs open, when the app comes back, and every 30 s while something waits. Rules live in
 // ../close-outbox.ts. Specs: agent-os/specs/2026-12-14-2020-tech-offline, 2026-12-15-0715-offline-moves,
-// 2026-12-15-1510-photo-shrink
+// 2026-12-15-1510-photo-shrink, 2026-12-23-0008-contact-ends-at-close
 import {
   closeJob,
   finishAttachmentUpload,
@@ -13,6 +13,7 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { api, deviceStorage, sessionStore, useSignedIn } from "../../auth";
+import { dropEarlierRow, leaveSavedReads } from "../../my-schedule";
 import { type PhotoDevice, photoDeviceFor, removeKeptPhotos } from "../../photos";
 import { onAccountWipe, setUnsentSource, setWaitingCount } from "../../shell";
 import {
@@ -20,12 +21,15 @@ import {
   createActionQueue,
   createActionRounds,
   dropUnsent,
+  type JobLeft,
   queueSummary,
+  type Round,
   readAllUnsent,
   readUnsent,
   type SavedAction,
   wipeActions,
 } from "../close-outbox";
+import { dropHeldJob, workKey } from "../moved-job";
 
 /** How often a round runs while the app is open and something waits. */
 export const OUTBOX_RETRY_MS = 30_000;
@@ -34,6 +38,8 @@ type Queue = ActionQueue & {
   rounds: ReturnType<typeof createActionRounds>;
   /** Null on a build without the shrinker: no photo is saved, and any listed one waits. */
   device: PhotoDevice | null;
+  /** Takes a closed job out of this person's saved copy. */
+  jobLeft: JobLeft;
 };
 
 // One queue per person, so every screen sees the same list and rounds never overlap.
@@ -60,6 +66,7 @@ function queueFor(userId: string): Queue {
       const state = sessionStore.state();
       return state.status === "signed_in" && state.session.userId === userId;
     };
+    const jobLeft: JobLeft = (businessId, jobId) => leaveSavedReads(userId, businessId, jobId);
     // The move route takes no Idempotency-Key yet. The same status again answers moved, but a
     // move the job is already past answers 409: the round reads the job again to tell.
     const rounds = createActionRounds(
@@ -78,6 +85,7 @@ function queueFor(userId: string): Queue {
             body: saved.body,
             idempotencyKey: saved.key,
           }),
+        jobLeft,
       },
       isOwner,
       device
@@ -89,7 +97,7 @@ function queueFor(userId: string): Queue {
           }
         : undefined,
     );
-    queue = { ...store, rounds, device };
+    queue = { ...store, rounds, device, jobLeft };
     queues.set(userId, queue);
     // Load the saved list, so screens show it at once.
     void store.list().catch(() => undefined);
@@ -97,11 +105,29 @@ function queueFor(userId: string): Queue {
   return queue;
 }
 
-/** Runs a round; a move or close that landed makes the job, offers and balance read again. */
+/**
+ * A close the API took: the held job leaves its page and My schedule (8.6), then everything reads
+ * again, as lists and history pages hold its customer too.
+ */
+export async function afterClose(
+  closed: { businessId: string; jobId: string }[],
+  queryClient: QueryClient,
+): Promise<void> {
+  for (const { businessId, jobId } of closed) dropHeldJob(queryClient, workKey(businessId, jobId));
+  for (const { businessId, jobId } of closed) await dropEarlierRow(queryClient, businessId, jobId);
+  // Not awaited: the close must not stay busy for slow reads.
+  void queryClient.invalidateQueries();
+}
+
+/** What a round landed: a close as above; a move makes the job, offers and balance read again. */
+export function afterRound({ moved, closed }: Round, queryClient: QueryClient) {
+  if (closed.length > 0) void afterClose(closed, queryClient);
+  else if (moved.length > 0) void queryClient.invalidateQueries();
+}
+
+/** Sends what waits, then `afterRound`. */
 export function sendRound(queue: Queue, queryClient: QueryClient) {
-  void queue.rounds.run().then(({ moved, closed }) => {
-    if (moved.length > 0 || closed.length > 0) void queryClient.invalidateQueries();
-  });
+  void queue.rounds.run().then((round) => afterRound(round, queryClient));
 }
 
 const noItems: SavedAction[] = [];

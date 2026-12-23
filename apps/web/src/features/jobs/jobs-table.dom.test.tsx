@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
+  assignTo,
   auth,
   B,
   bands,
@@ -14,6 +15,7 @@ import {
   canceledJob,
   cell,
   designJobs,
+  detailsOf,
   dialog,
   doneJob,
   failed,
@@ -43,7 +45,6 @@ import {
   setWindowWidth,
   shown,
   tearDown,
-  techButton,
   wait,
   words,
 } from "../../../test/jobs-page.fake";
@@ -327,30 +328,30 @@ describe("web Jobs v4 row buttons", () => {
   async function openAssign() {
     const one = kevin();
     api.answers.getFreeTechs = freeTechs;
+    api.answers.getJobDetail = detailsOf([one]);
     const row = await showRow(one);
     await press(named(row, "Assign tech to Kevin Brooks"));
     return one;
   }
 
-  it('Given a `no_tech` job and `job.assign`, then the row has Assign tech, named "Assign tech to Kevin Brooks"; when pressed, then the job drawer opens on the Choose a tech list for that job and nothing is sent', async () => {
+  it('Given a `no_tech` job and `job.assign`, then the row has Assign tech, named "Assign tech to Kevin Brooks"; when pressed, then the panel opens on that job with Who can take it (B374) and nothing is sent', async () => {
     const one = await openAssign();
 
     const action = named(rowOf("Kevin Brooks"), "Assign tech to Kevin Brooks");
 
     expect(words(action)).toBe("Assign tech");
-    expect(techButton("Dani")).toBeDefined();
+    expect(assignTo("Dani")).toBeDefined();
     expect(sentTo("getFreeTechs").map(({ input }) => input.params)).toEqual([{ jobId: one.id }]);
     expect(sentTo("assignJob")).toEqual([]);
     expect(sentTo("sendOffers")).toEqual([]);
   });
 
-  it("Given that list, when a tech is picked and assigned, then `assignJob` is sent once, the busy check works as before and the jobs are read again", async () => {
+  it("Given that panel, when Assign on a tech is pressed, then `assignJob` is sent once, the busy check works as before and the jobs are read again", async () => {
     const busy = () => document.querySelector('[role="alertdialog"]');
     api.answers.assignJob = ({ body }) =>
       body?.allowOverlap ? ok({ job: {}, techNotified: true }) : failed("tech_busy");
     const one = await openAssign();
-    await press(techButton("Mike"));
-    await press(inDialog("Assign to Mike"));
+    await press(assignTo("Mike"));
     const refused = sentTo("assignJob").length;
     const asked = api.asked.length;
 
@@ -365,13 +366,16 @@ describe("web Jobs v4 row buttons", () => {
     expect(api.asked.length).toBeGreaterThan(asked);
   });
 
-  it("Given that list, when Back is pressed, then the job shows in the drawer", async () => {
+  // B374: Back is gone, the techs show in the job itself.
+  it("Given that panel, then the job shows with the techs and nothing is sent", async () => {
     const one = await openAssign();
 
-    await press(inDialog("Back"));
+    const text = words(dialog());
 
-    expect(techButton("Dani")).toBeUndefined();
-    expect(words(dialog()?.querySelector("h2"))).toBe(`Car key · ${numberOf(one)}`);
+    expect(words(dialog()?.querySelector("h2"))).toBe("Kevin Brooks");
+    expect(text).toContain("Car key");
+    expect(text).toContain(numberOf(one));
+    expect(assignTo("Dani")).toBeDefined();
     expect(sentTo("assignJob")).toEqual([]);
   });
 
@@ -420,9 +424,9 @@ describe("web Jobs v4 open a job", () => {
     // Enter on a button is a click; happy-dom does not turn the key into one.
     await press(openButton(rowOf("Linda Park")));
 
-    expect(clicked.title).toContain("Car key · ");
+    expect(clicked.title).toBe("Kevin Brooks");
     expect(clicked.marked).toEqual(["Kevin Brooks"]);
-    expect(title()).toContain("Smart lock install · ");
+    expect(title()).toBe("Linda Park");
     expect(marked()).toEqual(["Linda Park"]);
   });
 
@@ -450,7 +454,7 @@ describe("web Jobs v4 open a job", () => {
 
     await press(rowOf("Linda Park"));
 
-    expect(title()).toContain("Smart lock install · ");
+    expect(title()).toBe("Linda Park");
     expect(marked()).toEqual(["Linda Park"]);
     // The focus went into the drawer again, so Escape closes it and goes back to Linda's row.
     expect(dialog()?.contains(document.activeElement)).toBe(true);

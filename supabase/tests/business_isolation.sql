@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(34);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -654,13 +654,14 @@ select is(
       and has_schema_privilege('jovi_api', n.oid, 'USAGE')
       and has_function_privilege('jovi_api', p.oid, 'EXECUTE')
       and p.prosecdef),
-  array['analytics.business_time_zone(uuid)', 'analytics.export_to_build(uuid,uuid)',
+  array['analytics.business_time_zone(uuid)', 'analytics.call_again(uuid)',
+        'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
         'analytics.get_started(uuid)', 'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.owner_insights(uuid,text,uuid)',
-        'analytics.read_export(uuid,uuid)',
+        'analytics.read_export(uuid,uuid)', 'analytics.returning_customers(uuid,text)',
         'analytics.set_monthly_goal(uuid,bigint)',
         'analytics.settle_up(uuid,uuid)',
         'analytics.settle_ups(uuid,uuid,timestamp with time zone,uuid,integer)',
@@ -1028,6 +1029,24 @@ select set_eq(
       ('Business settings, permissions', 'business.manage')) matrix(action, key)$$,
   'Given the permission matrix, when the permission catalog is read, then every action row has its keys and the catalog has no other key'
 );
+
+-- B464: the doors of customers who come back answer another business as no business at all.
+create function isolation_test.returning_of_b() returns text language plpgsql as $$
+begin
+  return concat(analytics.returning_customers('00000000-0000-0000-0000-00000000000b', null) ->> 'outcome', ' ',
+                analytics.call_again('00000000-0000-0000-0000-00000000000b') ->> 'outcome');
+exception when undefined_function then return 'missing';
+end
+$$;
+grant usage on schema isolation_test to jovi_api;
+grant execute on function isolation_test.returning_of_b() to jovi_api;
+select set_config('request.jwt.claims', json_build_object(
+  'sub', '00000000-0000-0000-0000-0000000000a0', 'role', 'authenticated')::text, true);
+set local role jovi_api;
+create temp table returning_of_b as select isolation_test.returning_of_b() as answer;
+reset role;
+select is((select answer from returning_of_b), 'not_found not_found',
+  'Given an owner of business A, when they ask for customers who come back to business B, then both answer not_found');
 
 -- Last: the write attempt keeps whatever it managed to change. Today every write ends in
 -- insufficient_privilege (the grants line above proves why). To see this check fail, add in a

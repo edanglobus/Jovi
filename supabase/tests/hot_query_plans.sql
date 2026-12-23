@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(10);
+select plan(11);
 
 create schema hot_test;
 
@@ -59,12 +59,13 @@ insert into identity.users (id, phone)
 
 -- About 1.5 years of one business: most jobs done, one in ten still open.
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, status, address, scheduled_at,
-                       created_by, created_at, tech_id, number, duration_minutes)
+                       created_by, created_at, tech_id, number, duration_minutes, closed_at)
   select md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, p.business_id,
          md5('customer ' || p.b || ' ' || n)::uuid, md5('job type ' || p.b)::uuid,
          case when n % 10 = 0 then 'accepted' when n % 10 = 1 then 'new' else 'done' end,
          n || ' Main St', now() - (n || ' days')::interval,
-         p.tech_id, now() - (n || ' days')::interval, p.tech_id, 1000 + (p.t - 1) * 100 + n, 60
+         p.tech_id, now() - (n || ' days')::interval, p.tech_id, 1000 + (p.t - 1) * 100 + n, 60,
+         case when n % 10 > 1 then now() - (n || ' days')::interval end
     from seed_people p, generate_series(1, 100) n;
 
 insert into ledger.entries (business_id, tech_id, job_id, kind, cents, created_at)
@@ -201,6 +202,21 @@ select is(
   '{notifications_user_newest}'::text[],
   'Given seeded notifications, when the inbox query is planned, then it reads `messaging.notifications` through an index, with no Seq Scan'
 );
+
+-- B464: the body of jobs.done_by_customer, for a month's page and for the call again list. It reads
+-- nearly every job of one business, so as with ledger.open_balances above, any index led by
+-- business_id serves it the same.
+select ok(
+  hot_test.reads(format(q, md5('business 7')::uuid, now() - interval '20 days'), 'jobs', 'jobs')::text
+    ~ '^{jobs_business_[a-z_]+}$'
+  and hot_test.reads(format(q, md5('business 7')::uuid, 'infinity'), 'jobs', 'jobs')::text
+    ~ '^{jobs_business_[a-z_]+}$',
+  'Given seeded jobs, when the read of `jobs.done_by_customer` is planned, then it reads `jobs.jobs` only through an index led by `business_id`, with no Seq Scan'
+) from (values (
+    $q$select j.id, j.customer_id, j.tech_id, j.job_type_id, j.closed_at, j.amount_cents
+         from jobs.jobs j
+        where j.business_id = %L and j.deleted_at is null and j.status = 'done'
+          and j.closed_at < %L$q$)) x(q);
 
 -- B206: the foreign key reads on `ledger.fix_requests` (a job's or an entry's delete or check)
 -- read through the B176 indexes now that their older copies are dropped.

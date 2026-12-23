@@ -1,81 +1,45 @@
-// The Business details drawer's state (B295): read on open, one PATCH with only the changed
-// fields on Save, field errors in place.
+// The business behind the rows (B295, rows since B474): one read, and a save of only the row's field.
 import {
   type BusinessDetails,
-  type GooglePlace,
   getBusinessDetails,
   updateBusinessDetails,
+  valueOrThrow,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { getApi } from "../../../api";
-import type { TextKey } from "../../../i18n";
-import {
-  addressLine,
-  changedFields,
-  type DetailsForm,
-  detailsForm,
-  type FieldErrors,
-  fieldErrors,
-  settleUpCloses,
-} from "../business-details";
+import type { addressBody } from "../business-details";
+import { type SaveAnswer, saveProblem } from "./use-row-form";
 
 const detailsKey = (businessId: string) => ["settings", businessId, "details"] as const;
 
-export function useBusinessDetails(businessId: string, onSaved: () => void) {
+export type DetailsChange = Partial<
+  Pick<BusinessDetails, "name" | "phone" | "googlePlace" | "timeZone">
+> & { address?: ReturnType<typeof addressBody>; settleUpWeekday?: number };
+
+export function useBusinessDetails(businessId: string) {
   const client = useQueryClient();
   const details = useQuery({
     queryKey: detailsKey(businessId),
-    queryFn: async () => {
-      const result = await getApi().call(getBusinessDetails, { params: { businessId } });
-      if (!result.ok) throw new Error(result.error.code);
-      return result.value.business;
-    },
+    queryFn: async () =>
+      valueOrThrow(await getApi().call(getBusinessDetails, { params: { businessId } })).business,
     staleTime: 0,
-    // The phone and address leave memory with the drawer.
+    // The phone and address leave memory with the page.
     gcTime: 0,
   });
-  const business = details.data;
-  const [edits, setEdits] = useState<Partial<DetailsForm>>({});
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState<TextKey | null>(null);
-  const [busy, setBusy] = useState(false);
-  const form: DetailsForm | null = business ? { ...detailsForm(business), ...edits } : null;
 
-  const edit = (part: Partial<DetailsForm>) => setEdits((current) => ({ ...current, ...part }));
-
-  const save = async (saved: BusinessDetails, wanted: DetailsForm) => {
-    const body = changedFields(saved, wanted);
-    if (Object.keys(body).length === 0) return onSaved();
-    setBusy(true);
+  const save = async (body: DetailsChange): Promise<SaveAnswer> => {
     const result = await getApi().call(updateBusinessDetails, { params: { businessId }, body });
-    setBusy(false);
-    if (result.ok) {
-      client.setQueryData(detailsKey(businessId), result.value.business);
-      return onSaved();
-    }
-    if (result.error.code === "validation_failed" && result.error.details?.length) {
-      setErrors(fieldErrors(result.error.details));
-      setFailure(null);
-      return;
-    }
-    setErrors({});
-    setFailure(result.status === undefined ? "settings.network" : "settings.saveFailed");
+    if (!result.ok) return saveProblem(result);
+    client.setQueryData(detailsKey(businessId), result.value.business);
+    // The sidebar's name and other pages' dates come from it too.
+    void client.invalidateQueries();
+    return { kind: "saved" };
   };
 
   return {
-    state: details.isError ? "failed" : business ? "ready" : "loading",
-    form,
-    address: addressLine(business?.address ?? null),
+    business: details.data,
+    failed: details.isError && !details.isFetching,
     retry: () => void details.refetch(),
-    errors,
-    failure,
-    busy,
-    setName: (name: string) => edit({ name }),
-    setPhone: (phone: string) => edit({ phone }),
-    pick: (place: GooglePlace | null) => edit({ place }),
-    pickDay: (settleUpWeekday: number) => edit({ settleUpWeekday }),
-    closes: (picked: number) => (business ? settleUpCloses(business, picked, new Date()) : ""),
-    save: () => (business && form ? save(business, form) : undefined),
+    save,
   } as const;
 }

@@ -105,7 +105,6 @@ export {
   PHONE_SEARCH_MIN_DIGITS,
   SMS_CODE_LENGTH,
   SMS_RESEND_SECONDS,
-  TECH_CONTACT_HOURS,
 } from "./constants/limits";
 export {
   type AppLocale,
@@ -121,9 +120,15 @@ export {
   BREAKDOWN_TREND_MONTHS,
   BUSY_BLOCK_HOURS,
   BUSY_MONTHS,
+  type CallAgain,
   type CancelKind,
+  COME_BACK_MONTHS,
+  COME_BACK_RATE_MONTHS,
   type CompareExport,
+  type CustomerNumbers,
+  callAgainSchema,
   cancelKinds,
+  customerNumbersSchema,
   DAY_HOURS,
   EXPORT_GIVE_UP_MINUTES,
   EXPORT_INSTANT_MAX_JOBS,
@@ -144,6 +149,7 @@ export {
   getMonthByArea,
   getMonthInsights,
   getOwnerInsights,
+  getReturningCustomers,
   getSettleUp,
   getStartedSchema,
   getStartedStepKeys,
@@ -159,10 +165,14 @@ export {
   type InsightNumbers,
   insightNumbersSchema,
   type JobsExport,
+  listCallAgain,
   listHistoryMonths,
   listSettleUps,
+  MAX_BEST_CUSTOMERS,
+  MAX_CALL_AGAIN,
   MAX_HIGHLIGHTS,
   MIN_JOBS_FOR_CHARTS,
+  MIN_JOBS_OF_GOOD_CUSTOMER,
   MIN_JOBS_TO_NAME,
   type MonthBreakdowns,
   type MonthByArea,
@@ -176,8 +186,11 @@ export {
   myMonthSchema,
   type OwnerInsights,
   ownerInsightsSchema,
+  QUIET_MONTHS,
   type QueueJobsExportBody,
   queueJobsExport,
+  type ReturningCustomers,
+  returningCustomersSchema,
   type SavedExport,
   type SettlementExport,
   type SettleUp,
@@ -198,7 +211,7 @@ export {
   WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "./contract/analytics";
-export { ApiFailure, codeOf, valueOrThrow } from "./contract/api-failure";
+export { ApiFailure, codeOf, isGoneCode, valueOrThrow } from "./contract/api-failure";
 export {
   type ApiClient,
   type ApiClientOptions,
@@ -728,6 +741,16 @@ export {
   readBusinessesClaim,
 } from "./permissions";
 export { callUrl, type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+// The job split and its example (B474): moved down from the API's ledger.
+export {
+  EXAMPLE_JOB,
+  exampleSplit,
+  type JobSplit,
+  type Party,
+  type SplitError,
+  type SplitInput,
+  splitJob,
+} from "./split";
 export {
   colors,
   radius,

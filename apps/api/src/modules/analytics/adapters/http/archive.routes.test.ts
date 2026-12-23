@@ -707,7 +707,7 @@ describe("GET /v1/exports/settlements/{settlementId} permissions", () => {
     expect(db.calls.some((c) => c.text.includes("analytics.settlement_export"))).toBe(true);
   });
 
-  it("given a tech's own settled job closed 24 hours ago or more, when they export the settlement, then its Customer cell is empty", async () => {
+  it("given a tech's own settled closed job, when they export the settlement, then its Customer cell is empty", async () => {
     const { exportSettlement, cell } = setup({
       exported: {
         ...exportAnswer,

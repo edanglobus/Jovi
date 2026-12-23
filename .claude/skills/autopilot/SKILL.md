@@ -103,7 +103,8 @@ Claim each before you touch it. Do this before every new item, not only at the s
 1. CI red, or a `blocker:` from the AI review or Edan: hand it to `item-builder` (phase `fix`).
    After fixing AI review blockers, add the `ai-review` label once: pushes don't re-run the
    review. Answer nits in the thread, don't push for them
-2. "The AI review has run" means a `claude[bot]` summary comment newer than the head commit. A
+2. "The AI review has run" means a green `review` check run on the head sha itself, with its
+   `claude[bot]` summary comment (a comment can be newer than the commit but older than its push). A
    green `review` check with no comment was skipped: its annotation says the workflow file
    differs from the default branch (`main`). Then merge nothing that needs review, open or update
    one `needs-edan` issue asking Edan to promote `pre-develop` to `develop` and `main`, and keep

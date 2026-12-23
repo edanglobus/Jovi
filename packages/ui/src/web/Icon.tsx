@@ -16,6 +16,7 @@ import Ellipsis from "lucide-react/icons/ellipsis";
 import House from "lucide-react/icons/house";
 import Info from "lucide-react/icons/info";
 import List from "lucide-react/icons/list";
+import MapPin from "lucide-react/icons/map-pin";
 import Menu from "lucide-react/icons/menu";
 import MessageSquare from "lucide-react/icons/message-square";
 import Minus from "lucide-react/icons/minus";
@@ -67,6 +68,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   menu: Menu,
   message: MessageSquare,
   phone: Phone,
+  map: MapPin,
   "arrow-up-right": ArrowUpRight,
 };
 

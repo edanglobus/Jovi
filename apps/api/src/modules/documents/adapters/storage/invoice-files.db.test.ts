@@ -2,7 +2,7 @@
 // item builds, saves and emails, and the routes answer. The vendors are fakes.
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0002-undo-invoice-paid
 import { randomUUID } from "node:crypto";
-import { type ApiError, type Invoice, TECH_CONTACT_HOURS } from "@jovi/shared";
+import type { ApiError, Invoice } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createFakeEmailSender,
@@ -235,15 +235,6 @@ async function closeDone(s: Shop, jobId: string) {
   };
   await expectStatus(await call(s.ann, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()), 200);
   await s.world.app.outbox.deliverDue();
-}
-
-async function closeLongAgo(jobId: string) {
-  await db.admin.begin(async (tx) => {
-    await tx`set local session_replication_role = replica`;
-    await tx`
-      update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
-       where id = ${jobId}`;
-  });
 }
 
 async function eraseCustomer(s: Shop, jobId: string) {
@@ -1530,15 +1521,14 @@ describe("invoice PDF: permissions", () => {
     expect(await policyShows(s.ann.userId, pathOf(s, invoice.id))).toBe(1);
   });
 
-  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech asks for the PDF link, then it answers 404 and the Storage policy refuses the file; the owner still gets it", async () => {
+  it("Given a tech's job just closed, when the tech asks for the PDF link, then it answers 404 and the Storage policy refuses the file; the owner still gets both", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const { jobId, invoice } = await assigned(s);
     const path = pathOf(s, invoice.id);
-    await closeDone(s, jobId);
     await expectStatus(await link(s, s.ann, invoice.id), 200);
 
-    await closeLongAgo(jobId);
+    await closeDone(s, jobId);
 
     await refused(await link(s, s.ann, invoice.id), 404, "not_found");
     expect(await policyShows(s.ann.userId, path)).toBe(0);
@@ -1546,12 +1536,11 @@ describe("invoice PDF: permissions", () => {
     expect(await policyShows(s.owner.userId, path)).toBe(1);
   });
 
-  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech resends its invoice, then it works and the answer has billTo, note and sentTo null", async () => {
+  it("Given a tech's job just closed, when the tech resends its invoice, then it works and the answer has billTo, note and sentTo null", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const { jobId, invoice } = await assigned(s);
     await closeDone(s, jobId);
-    await closeLongAgo(jobId);
 
     const resent = await answer(await resend(s, s.ann, invoice.id));
 

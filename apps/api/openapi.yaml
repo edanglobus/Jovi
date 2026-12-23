@@ -6780,8 +6780,9 @@ paths:
     post:
       operationId: closeJob
       summary:
-        Close an arrived job with the money and parts, or close a taken job as customer canceled.
-        Splits the money and writes the tech's ledger move
+        "Close an arrived job with the money and parts, or close a taken job as customer canceled.
+        Splits the money and writes the tech's ledger move. For a tech the answer hides the
+        customer: address is empty, notes null, customFields {}"
       tags:
         - jobs
       security:
@@ -11179,7 +11180,8 @@ paths:
       operationId: searchJobs
       summary:
         The job list with search and filters, newest start first, across your businesses or one.
-        Every job if you see all jobs in a business, else your own. All filters must match
+        Every job if you see all jobs in a business, else your own. All filters must match. A tech's
+        own closed job shows no customer name or address
       tags:
         - jobs
       security:
@@ -19263,7 +19265,7 @@ paths:
           required: false
           schema:
             type: string
-            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+            pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
       responses:
         "200":
           description: Done
@@ -19276,7 +19278,7 @@ paths:
                     type: string
                   month:
                     type: string
-                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                   scope:
                     type: string
                     enum:
@@ -19500,7 +19502,7 @@ paths:
           required: false
           schema:
             type: string
-            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+            pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
       responses:
         "200":
           description: Done
@@ -19513,7 +19515,7 @@ paths:
                     type: string
                   month:
                     type: string
-                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                   scope:
                     type: string
                     enum:
@@ -19820,7 +19822,7 @@ paths:
                               const: best_month
                             month:
                               type: string
-                              pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                              pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                             revenueCents:
                               type: integer
                               minimum: -9007199254740991
@@ -19913,7 +19915,7 @@ paths:
           required: false
           schema:
             type: string
-            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+            pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
       responses:
         "200":
           description: Done
@@ -19926,7 +19928,7 @@ paths:
                     type: string
                   month:
                     type: string
-                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                   scope:
                     type: string
                     enum:
@@ -20031,7 +20033,7 @@ paths:
           required: false
           schema:
             type: string
-            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+            pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
         - name: techId
           in: query
           required: false
@@ -20051,7 +20053,7 @@ paths:
                     type: string
                   month:
                     type: string
-                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                   isRunning:
                     type: boolean
                   throughDay:
@@ -21237,6 +21239,818 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/insights/returning-customers:
+    get:
+      operationId: getReturningCustomers
+      summary:
+        "Customers who come back to one business: what past customers brought this month next to
+        new ones, how many come back within 2 months by job type and tech of the first job, and the
+        best customers (only with customer.view)"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: analytics.view_all
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  month:
+                    type: string
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
+                  isRunning:
+                    type: boolean
+                  throughDay:
+                    type: integer
+                    minimum: 1
+                    maximum: 31
+                  hasCharts:
+                    type: boolean
+                  numbers:
+                    type: object
+                    properties:
+                      cameBack:
+                        type: object
+                        properties:
+                          jobsDone:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          chargedCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          keptCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          averageCents:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - jobsDone
+                          - chargedCents
+                          - keptCents
+                          - averageCents
+                        additionalProperties: false
+                      new:
+                        type: object
+                        properties:
+                          jobsDone:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          chargedCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          keptCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          averageCents:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - jobsDone
+                          - chargedCents
+                          - keptCents
+                          - averageCents
+                        additionalProperties: false
+                    required:
+                      - cameBack
+                      - new
+                    additionalProperties: false
+                  before:
+                    anyOf:
+                      - type: object
+                        properties:
+                          month:
+                            type: string
+                            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                          throughDay:
+                            type: integer
+                            minimum: 1
+                            maximum: 31
+                          cameBack:
+                            type: object
+                            properties:
+                              jobsDone:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              chargedCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              keptCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              averageCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                            required:
+                              - jobsDone
+                              - chargedCents
+                              - keptCents
+                              - averageCents
+                            additionalProperties: false
+                          new:
+                            type: object
+                            properties:
+                              jobsDone:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              chargedCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              keptCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              averageCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                            required:
+                              - jobsDone
+                              - chargedCents
+                              - keptCents
+                              - averageCents
+                            additionalProperties: false
+                        required:
+                          - month
+                          - throughDay
+                          - cameBack
+                          - new
+                        additionalProperties: false
+                      - type: "null"
+                  expected:
+                    anyOf:
+                      - type: object
+                        properties:
+                          keptCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          jobsAdded:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          jobsWithoutPrice:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                        required:
+                          - keptCents
+                          - jobsAdded
+                          - jobsWithoutPrice
+                        additionalProperties: false
+                      - type: "null"
+                  keptByDay:
+                    type: object
+                    properties:
+                      month:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - keptCents
+                          additionalProperties: false
+                      booked:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - keptCents
+                          additionalProperties: false
+                      before:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            keptCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - keptCents
+                          additionalProperties: false
+                    required:
+                      - month
+                      - booked
+                      - before
+                    additionalProperties: false
+                  newAndReturning:
+                    type: object
+                    properties:
+                      title:
+                        oneOf:
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: share
+                              shareBasisPoints:
+                                type: integer
+                                minimum: 0
+                                maximum: 10000
+                              against:
+                                anyOf:
+                                  - type: string
+                                    enum:
+                                      - more
+                                      - same
+                                      - fewer
+                                  - type: "null"
+                            required:
+                              - kind
+                              - shareBasisPoints
+                              - against
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: not_enough_jobs
+                            required:
+                              - kind
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: no_jobs
+                            required:
+                              - kind
+                            additionalProperties: false
+                      months:
+                        minItems: 6
+                        maxItems: 6
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            month:
+                              type: string
+                              pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                            cameBack:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            new:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - month
+                            - cameBack
+                            - new
+                          additionalProperties: false
+                    required:
+                      - title
+                      - months
+                    additionalProperties: false
+                  comeBackRate:
+                    type: object
+                    properties:
+                      fromMonth:
+                        type: string
+                        pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                      toMonth:
+                        type: string
+                        pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                      firstJobs:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      cameBack:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      rateBasisPoints:
+                        anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 10000
+                          - type: "null"
+                      jobTypes:
+                        type: object
+                        properties:
+                          title:
+                            anyOf:
+                              - oneOf:
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: comes_back_most
+                                      jobTypeId:
+                                        type: string
+                                        format: uuid
+                                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                      rateBasisPoints:
+                                        type: integer
+                                        minimum: 1
+                                        maximum: 10000
+                                    required:
+                                      - kind
+                                      - jobTypeId
+                                      - rateBasisPoints
+                                    additionalProperties: false
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: not_enough_jobs
+                                    required:
+                                      - kind
+                                    additionalProperties: false
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: no_jobs
+                                    required:
+                                      - kind
+                                    additionalProperties: false
+                              - type: "null"
+                          rows:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                jobTypeId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                name:
+                                  type: string
+                                firstJobs:
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 9007199254740991
+                                cameBack:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                rateBasisPoints:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 10000
+                              required:
+                                - jobTypeId
+                                - name
+                                - firstJobs
+                                - cameBack
+                                - rateBasisPoints
+                              additionalProperties: false
+                        required:
+                          - title
+                          - rows
+                        additionalProperties: false
+                      techs:
+                        type: object
+                        properties:
+                          title:
+                            anyOf:
+                              - oneOf:
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: comes_back_most
+                                      techId:
+                                        type: string
+                                        format: uuid
+                                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    required:
+                                      - kind
+                                      - techId
+                                    additionalProperties: false
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: one_tech
+                                      techId:
+                                        type: string
+                                        format: uuid
+                                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    required:
+                                      - kind
+                                      - techId
+                                    additionalProperties: false
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: not_enough_jobs
+                                    required:
+                                      - kind
+                                    additionalProperties: false
+                                  - type: object
+                                    properties:
+                                      kind:
+                                        type: string
+                                        const: no_jobs
+                                    required:
+                                      - kind
+                                    additionalProperties: false
+                              - type: "null"
+                          rows:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                techId:
+                                  anyOf:
+                                    - type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    - type: "null"
+                                name:
+                                  type:
+                                    - string
+                                    - "null"
+                                firstJobs:
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 9007199254740991
+                                cameBack:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                rateBasisPoints:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 10000
+                              required:
+                                - techId
+                                - name
+                                - firstJobs
+                                - cameBack
+                                - rateBasisPoints
+                              additionalProperties: false
+                        required:
+                          - title
+                          - rows
+                        additionalProperties: false
+                    required:
+                      - fromMonth
+                      - toMonth
+                      - firstJobs
+                      - cameBack
+                      - rateBasisPoints
+                      - jobTypes
+                      - techs
+                    additionalProperties: false
+                  callAgain:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                  bestCustomers:
+                    anyOf:
+                      - type: object
+                        properties:
+                          title:
+                            oneOf:
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: used_most
+                                  customerId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  jobsDone:
+                                    type: integer
+                                    minimum: 3
+                                    maximum: 9007199254740991
+                                required:
+                                  - kind
+                                  - customerId
+                                  - jobsDone
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: not_enough_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: no_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                          rows:
+                            maxItems: 5
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                customerId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                name:
+                                  type:
+                                    - string
+                                    - "null"
+                                jobsDone:
+                                  type: integer
+                                  minimum: 2
+                                  maximum: 9007199254740991
+                                chargedCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                lastJobAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              required:
+                                - customerId
+                                - name
+                                - jobsDone
+                                - chargedCents
+                                - lastJobAt
+                              additionalProperties: false
+                        required:
+                          - title
+                          - rows
+                        additionalProperties: false
+                      - type: "null"
+                required:
+                  - timeZone
+                  - month
+                  - isRunning
+                  - throughDay
+                  - hasCharts
+                  - numbers
+                  - before
+                  - expected
+                  - keptByDay
+                  - newAndReturning
+                  - comeBackRate
+                  - callAgain
+                  - bestCustomers
+                additionalProperties: false
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: businessId or month is wrong, or month is after the business's
+            current month (path month)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks analytics.view_all
+
+
+            permission_denied: The caller may not see every analytics (no analytics.view_all),
+            checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/insights/call-again:
+    get:
+      operationId: listCallAgain
+      summary:
+        "Good customers who went quiet, as of today: 2 or more finished jobs, none in the last 3
+        months and nothing booked. Needs analytics.view_all too"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: customer.view
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  total:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                  customers:
+                    maxItems: 100
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        customerId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type:
+                            - string
+                            - "null"
+                        phone:
+                          type: string
+                          description: E.164
+                        jobsDone:
+                          type: integer
+                          minimum: 2
+                          maximum: 9007199254740991
+                        lastJobAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      required:
+                        - customerId
+                        - name
+                        - phone
+                        - jobsDone
+                        - lastJobAt
+                      additionalProperties: false
+                required:
+                  - timeZone
+                  - total
+                  - customers
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks customer.view
+
+
+            permission_denied: The caller has no customer.view or no analytics.view_all, checked
+            live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/exports/jobs:
     post:
       operationId: exportJobs
@@ -21999,7 +22813,7 @@ paths:
                       properties:
                         month:
                           type: string
-                          pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                          pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                         revenueCents:
                           type: integer
                           minimum: -9007199254740991
@@ -22289,7 +23103,7 @@ paths:
           required: false
           schema:
             type: string
-            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+            pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
       responses:
         "200":
           description: Done
@@ -22302,7 +23116,7 @@ paths:
                     type: string
                   month:
                     type: string
-                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                   techs:
                     type: array
                     items:
@@ -22454,7 +23268,7 @@ paths:
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                 month:
                   type: string
-                  pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
               required:
                 - businessId
                 - month
@@ -22476,7 +23290,7 @@ paths:
                     const: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
                   month:
                     type: string
-                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                   techs:
                     type: integer
                     minimum: 0
@@ -22600,10 +23414,10 @@ paths:
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                 month:
                   type: string
-                  pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                 with:
                   type: string
-                  pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                  pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
               required:
                 - businessId
                 - month
@@ -22626,10 +23440,10 @@ paths:
                     const: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
                   month:
                     type: string
-                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                   with:
                     type: string
-                    pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
                   jobs:
                     type: integer
                     minimum: 0
@@ -24940,8 +25754,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -25274,8 +26088,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -25577,8 +26391,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -25918,8 +26732,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -26270,8 +27084,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -26632,8 +27446,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -26989,8 +27803,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -27333,8 +28147,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -27670,8 +28484,8 @@ paths:
                             additionalProperties: false
                           - type: "null"
                         description:
-                          "The customer: live on a draft, as it was at the send after. Null for a tech whose job
-                          closed more than TECH_CONTACT_HOURS ago, and after an erase"
+                          "The customer: live on a draft, as it was at the send after. Null for a tech once their
+                          job is closed, and after an erase"
                       sentTo:
                         description: The email address it was sent to; only for people who see every job
                         type:
@@ -27938,8 +28752,8 @@ paths:
         "404":
           description:
             "not_found: The caller is not in the business, or no such invoice or job they can
-            price; the job's customer was erased; a tech's job closed more than TECH_CONTACT_HOURS
-            ago; or Storage refused the link"
+            price; the job's customer was erased; the caller is a tech and their job is closed; or
+            Storage refused the link"
           content:
             application/json:
               schema:

@@ -22,7 +22,22 @@ export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
-export { Drawer, type DrawerProps } from "./Drawer";
+export { DRAWER_ROOM, Drawer, type DrawerAction, type DrawerProps } from "./Drawer";
+export {
+  DrawerAmount,
+  type DrawerFact,
+  DrawerFacts,
+  type DrawerLine,
+  DrawerLines,
+  DrawerNote,
+  DrawerPeople,
+  DrawerPerson,
+  type DrawerPersonProps,
+  DrawerPhoto,
+  type DrawerPhotoProps,
+  DrawerSection,
+  type DrawerSectionProps,
+} from "./DrawerParts";
 export type {
   DataTableAction,
   DataTableCard,

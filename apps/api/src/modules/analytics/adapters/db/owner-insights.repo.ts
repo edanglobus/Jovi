@@ -17,6 +17,17 @@ const sums = insightNumbersSchema.omit({ averageCents: true, cancelRateBasisPoin
 const daySums = sums.extend({ day: z.int() });
 const jobsAndMoney = { jobsDone: z.int(), chargedCents: z.int() };
 
+/** Rows of jobs.booked_in as both Insights pages read them. */
+export const bookedRows = z.array(
+  z.object({
+    day: z.int(),
+    quotedPriceCents: z.int().nullable(),
+    jobPercent: z.int().nullable(),
+    jobTypePercent: z.int().nullable(),
+    techPercent: z.int().nullable(),
+  }),
+);
+
 // Drops any key it does not name, so nothing the function might add later leaks out.
 const sumsAnswer = z.object({
   outcome: z.literal("ok"),
@@ -60,15 +71,7 @@ const sumsAnswer = z.object({
       ...jobsAndMoney,
     }),
   ),
-  booked: z.array(
-    z.object({
-      day: z.int(),
-      quotedPriceCents: z.int().nullable(),
-      jobPercent: z.int().nullable(),
-      jobTypePercent: z.int().nullable(),
-      techPercent: z.int().nullable(),
-    }),
-  ),
+  booked: bookedRows,
   jobsEver: z.int(),
   firstJobs: z.array(
     z.object({

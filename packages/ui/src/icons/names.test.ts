@@ -40,6 +40,7 @@ const NAMES = [
   "menu",
   "message",
   "phone",
+  "map",
   "arrow-up-right",
 ];
 

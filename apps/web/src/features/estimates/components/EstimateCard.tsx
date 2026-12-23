@@ -1,8 +1,8 @@
 import { isJobOpen, type JobStatus } from "@jovi/shared";
-import { Badge, Button, ButtonLink } from "@jovi/ui/web";
+import { Badge, Button, ButtonLink, DrawerSection } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
-import { AppLink, drawerCard, drawerCardTitle, muted, text } from "../../ui";
+import { AppLink, muted, text } from "../../ui";
 import { estimateQuery } from "../api";
 import {
   countingEstimate,
@@ -39,8 +39,7 @@ export function EstimateCard({
   if (held.data === null) return null;
   if (!isJobOpen(status) && !held.data?.newest && !held.isError) return null;
   return (
-    <section style={drawerCard}>
-      <h3 style={drawerCardTitle}>{t("estimates.card")}</h3>
+    <DrawerSection title={t("estimates.card")}>
       <CardBody
         held={held.data}
         failed={held.isError}
@@ -48,7 +47,7 @@ export function EstimateCard({
         canEdit={isJobOpen(status)}
         onRetry={() => void held.refetch()}
       />
-    </section>
+    </DrawerSection>
   );
 }
 

@@ -11,6 +11,7 @@ import {
   viewAllBusiness,
 } from "../../ui";
 import { jobTypesQuery } from "../api";
+import { chooseTechShown } from "../assign";
 import { drillChip } from "../drill";
 import { type JobFilters, NO_FILTERS } from "../jobs";
 import { useCancel } from "./use-cancel";
@@ -22,6 +23,7 @@ import { useJobDetail } from "./use-job-detail";
 import { useJobShare } from "./use-job-share";
 import { useJobsPages } from "./use-jobs-pages";
 import { useResend } from "./use-resend";
+import { useSendFree } from "./use-send-free";
 
 /** The chip of a This month drill (B266): its words, from the page's techs and job types. */
 function useDrillChip(
@@ -117,17 +119,18 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   const correction = useCorrection(businessId, selected, actions);
   // B296: an open job's tech share; `team.manage` is for display only, the API decides.
-  const share = useJobShare(
-    businessId,
-    selectedId,
-    detail.state === "ready" ? detail.job.status : selected?.status,
-    actions,
-  );
+  const status = detail.state === "ready" ? detail.job.status : selected?.status;
+  const share = useJobShare(businessId, selectedId, status, actions);
 
-  // B255: Resend and Choose a tech; `job.assign` is for display only, the API checks each call.
+  // B374: Who can take it, Send and Resend; `job.assign` is for display only, the API checks each call.
   const canAssign = actions.includes("job.assign");
   const resend = useResend(businessId, selectedId);
-  const choose = useChooseTech(businessId, selected ?? null);
+  const choose = useChooseTech(
+    businessId,
+    selected ?? null,
+    status !== undefined && chooseTechShown(status, canAssign),
+  );
+  const sendFree = useSendFree(businessId, selected ?? null);
   // B227: Cancel job; `job.cancel` is for display only, the API decides.
   const canCancel = actions.includes("job.cancel");
   const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);
@@ -135,12 +138,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   // B273: Edit job; `job.create` is for display only, the API decides.
   const edit = useEditJob(businessId, selectedId, detail, actions);
   // B314: a done job's close photo, asked when its drawer opens.
-  const closePhoto = useClosePhoto(
-    businessId,
-    selectedId,
-    detail.state === "ready" ? detail.job.status : selected?.status,
-    timeZone ?? "UTC",
-  );
+  const closePhoto = useClosePhoto(businessId, selectedId, status, timeZone ?? "UTC");
 
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
@@ -164,6 +162,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     canAssign,
     resend,
     choose,
+    sendFree,
     canCancel,
     cancel,
     edit,
@@ -183,11 +182,8 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     onDropDrill,
     onSelect: setSelectedId,
     onCloseJob: () => setSelectedId(null),
-    /** Assign tech in a row: today's job drawer, on its Choose a tech list. */
-    onAssign: (jobId: string) => {
-      setSelectedId(jobId);
-      choose.onOpenFor(jobId);
-    },
+    /** Assign tech in a row: the job's panel, where each tech has Assign (B374). */
+    onAssign: setSelectedId,
     onRetry: list.retry,
   };
 }

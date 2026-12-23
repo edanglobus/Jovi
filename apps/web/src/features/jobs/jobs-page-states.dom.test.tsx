@@ -93,14 +93,17 @@ describe("jobs page permissions", () => {
 });
 
 describe("jobs page job number", () => {
-  it('Given job 1043 of type "Water heater repair", when its drawer opens, then the title is the type and the number', async () => {
+  // B374: the panel's title is the customer; the type and the number moved into its head.
+  it('Given job 1043 of type "Water heater repair", when its panel opens, then the title is the customer and the head shows the type and the number', async () => {
     const heater = { number: 1043, jobType: { name: "Water heater repair", icon: "wrench" } };
     api.table = () => page([doneJob(heater)]);
     await open(<JobsPage />);
 
     await press(rowOf("Water heater repair"));
 
+    expect(words(dialog()?.querySelector("h2"))).toBe("James Carter");
+    expect(words(dialog())).toContain("Water heater repair");
     // Built, never written, so the raw color check skips it.
-    expect(words(dialog()?.querySelector("h2"))).toBe(`Water heater repair · ${`#${1043}`}`);
+    expect(words(dialog())).toContain(`#${1043}`);
   });
 });
