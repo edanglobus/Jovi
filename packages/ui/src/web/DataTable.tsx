@@ -1,28 +1,21 @@
 // Web DataTable (design v4 Jobs table, Figma 327:2679): a table from 900 px, cards under it.
 // The markup and the props are ours, so screens never import the vendor (use-data-table.ts).
-import { type ReactElement, type ReactNode, useSyncExternalStore } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { cn } from "./cn";
 import { DataTableCards } from "./DataTableCards";
 import { DataTableGrid } from "./DataTableGrid";
 import { OlderFooter, PagesFooter, TotalsStrip } from "./DataTableParts";
 import type { DataTableProps, DataTableTotals } from "./data-table-types";
 import { useDataTable } from "./use-data-table";
+import { useMedia } from "./use-media";
 
 // The window, not the card: with a job open beside it the table is narrow but still a table.
 const WIDE = "(min-width: 900px)";
 
-function onWideChange(changed: () => void) {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", changed);
-  return () => query.removeEventListener("change", changed);
-}
-
-const isWide = () => window.matchMedia(WIDE).matches;
-
 export function DataTable<Row extends object>(props: DataTableProps<Row>) {
   const { label, columns, selection, totals, rowOpen, rowAction, card } = props;
   const { header, empty, className } = props;
-  const wide = useSyncExternalStore(onWideChange, isWide);
+  const wide = useMedia(WIDE);
   const view = useDataTable(props);
 
   const showEmpty = view.isEmpty && empty !== undefined;

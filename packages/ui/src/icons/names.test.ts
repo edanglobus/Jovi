@@ -39,6 +39,8 @@ const NAMES = [
   "briefcase",
   "menu",
   "message",
+  "phone",
+  "map",
   "arrow-up-right",
 ];
 

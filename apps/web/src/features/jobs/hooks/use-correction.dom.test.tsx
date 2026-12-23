@@ -61,6 +61,11 @@ function detailCall() {
         customer: null,
         timeline: [],
         customFieldList: [],
+        openOffers: [],
+        declinedTechIds: [],
+        givenBack: null,
+        quotedPriceCents: null,
+        durationMinutes: 60,
       },
     },
   };
@@ -231,6 +236,20 @@ async function openJob() {
   await press(rows()[0]);
 }
 
+/** The form is behind the panel's button (B374). */
+async function openForm() {
+  await openJob();
+  await press(button("Correct the amount"));
+}
+
+/** After a save or Cancel the panel shows the job; the form opens again with empty boxes. */
+async function emptyFormAgain() {
+  expect(amountBox()).toBeNull();
+  await press(button("Correct the amount"));
+  expect(amountBox()?.value).toBe("");
+  expect((reasonBox() as HTMLInputElement | null)?.value).toBe("");
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   api.routes.length = 0;
@@ -256,7 +275,7 @@ afterEach(() => {
 
 describe("job drawer correction", () => {
   it("Given a done job and the owner holds job.change_amount_after_close, when its drawer opens, then the Money card shows Closed <date> by <tech> · <method>, Customer paid, Parts, Tech share <percent>% and <tech> gets, and the Correct the amount card shows", async () => {
-    await openJob();
+    await openForm();
 
     expect(api.previews[0]).toEqual({ jobId: JOB, businessId: A });
     expect(shown()).toContain("Money");
@@ -292,7 +311,7 @@ describe("job drawer correction", () => {
   });
 
   it('Given a new amount, when the preview answers, then the lines read "<tech> gets $126.00 → $112.00" and "Business keeps $234.00 → $208.00"', async () => {
-    await openJob();
+    await openForm();
 
     await typeAmount("$380.00");
 
@@ -303,7 +322,7 @@ describe("job drawer correction", () => {
   });
 
   it("Given no amount, an invalid amount, or the saved amount, when the drawer shows, then Save correction is off", async () => {
-    await openJob();
+    await openForm();
     expect(button("Save correction")?.hasAttribute("disabled")).toBe(true);
 
     await typeAmount("ten");
@@ -318,7 +337,7 @@ describe("job drawer correction", () => {
   });
 
   it("Given a valid new amount, when the owner presses Save correction, then correctJobAmount is sent once with the business, the cents and an Idempotency-Key, and on success the jobs list and the drawer read again and the amount box clears", async () => {
-    await openJob();
+    await openForm();
     await typeAmount("380");
     await typeReason(REASON);
     const searches = api.searches;
@@ -336,12 +355,12 @@ describe("job drawer correction", () => {
     expect(api.searches).toBeGreaterThan(searches);
     expect(api.details).toBeGreaterThan(details);
     expect(api.previews.length).toBeGreaterThan(previews);
-    expect(amountBox()?.value).toBe("");
+    await emptyFormAgain();
   });
 
   it("Given a save that failed, when the owner presses Save again with the same amount, then the same Idempotency-Key is sent and the typed amount is kept; a changed amount gets a new key", async () => {
     api.save = () => ({ ok: false, error: { code: "internal_error" } });
-    await openJob();
+    await openForm();
     await typeAmount("380");
     await typeReason(REASON);
 
@@ -360,7 +379,7 @@ describe("job drawer correction", () => {
 
   it("Given a save answered 409 illegal_status_change or 404, when shown, then the drawer says the job can't be corrected now", async () => {
     api.save = () => ({ ok: false, error: { code: "illegal_status_change" } });
-    await openJob();
+    await openForm();
     await typeAmount("380");
     await typeReason(REASON);
 
@@ -371,7 +390,7 @@ describe("job drawer correction", () => {
 
   it("Given the preview is loading or failed, when shown, then the card shows the loading line, or the error with Try again", async () => {
     api.preview = null;
-    await openJob();
+    await openForm();
     expect(shown()).toContain("Loading the money…");
     act(() => root.unmount());
     root = createRoot(host);
@@ -379,7 +398,7 @@ describe("job drawer correction", () => {
     let fail = true;
     api.preview = (query) =>
       fail ? { ok: false, error: { code: "internal_error" } } : previewAnswer(query);
-    await openJob();
+    await openForm();
     expect(shown()).toContain("The money couldn't load");
     fail = false;
     await press(button("Try again"));
@@ -387,21 +406,23 @@ describe("job drawer correction", () => {
     expect(shown()).toContain("Customer paid$420.00");
   });
 
-  it("Given Cancel, when pressed, then the drawer closes and nothing is sent", async () => {
-    await openJob();
+  it("Given Cancel, when pressed, then the form closes, the panel shows the job again and nothing is sent", async () => {
+    await openForm();
     await typeAmount("380");
 
     await press(button("Cancel"));
 
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(amountBox()).toBeNull();
+    expect(button("Correct the amount")).toBeDefined();
     expect(api.saves).toHaveLength(0);
+    await emptyFormAgain();
   });
 });
 
 // Spec: agent-os/specs/2026-12-19-0026-correction-reason (B259, Web)
 describe("job drawer correction reason", () => {
   it('Given the correction card, when it shows, then there is a "Reason" box under New amount with the hint "<tech> sees this reason." and it takes at most 300 characters', async () => {
-    await openJob();
+    await openForm();
 
     const reason = reasonBox();
     const amount = amountBox();
@@ -417,7 +438,7 @@ describe("job drawer correction reason", () => {
   });
 
   it("Given a valid new amount and a blank reason, when the card shows, then Save correction is off; with a reason typed it is on", async () => {
-    await openJob();
+    await openForm();
     await typeAmount("380");
 
     await typeReason("   ");
@@ -430,7 +451,7 @@ describe("job drawer correction reason", () => {
   });
 
   it("Given Save correction, when pressed, then `correctJobAmount` is sent with the cents, the trimmed reason and an `Idempotency-Key`, and on success the amount and reason boxes clear", async () => {
-    await openJob();
+    await openForm();
     await typeAmount("380");
     await typeReason(`  ${REASON}  `);
 
@@ -442,13 +463,12 @@ describe("job drawer correction reason", () => {
       body: { businessId: A, amountCents: 38000, reason: REASON },
     });
     expect(String(api.saves[0]?.idempotencyKey)).toMatch(/^[0-9a-f-]{36}$/);
-    expect(amountBox()?.value).toBe("");
-    expect((reasonBox() as HTMLInputElement | null)?.value).toBe("");
+    await emptyFormAgain();
   });
 
   it("Given a failed save, when Save is pressed again with the same amount and reason, then the same key is sent; a changed amount or a changed reason gets a new key", async () => {
     api.save = () => ({ ok: false, error: { code: "internal_error" } });
-    await openJob();
+    await openForm();
     await typeAmount("380");
     await typeReason(REASON);
 
@@ -501,7 +521,7 @@ describe("job drawer tech share change", () => {
       : null;
 
   async function openChange() {
-    await openJob();
+    await openForm();
     await press(button("Change"));
   }
 
@@ -529,7 +549,7 @@ describe("job drawer tech share change", () => {
   });
 
   it('Given a done job and the owner with `job.change_amount_after_close`, when the drawer opens, then the Tech share row shows "<percent>%" and a "Change" link', async () => {
-    await openJob();
+    await openForm();
 
     expect(shown()).toContain("Tech share35%");
     expect(button("Change")).toBeDefined();
@@ -571,10 +591,10 @@ describe("job drawer tech share change", () => {
     await openChange();
     await step("Raise share", 5);
     await typeReason(REASON);
+    expect(amountBox()?.value).toBe("");
 
     await press(button("Save correction"));
 
-    expect(amountBox()?.value).toBe("");
     expect(api.saves).toHaveLength(1);
     expect(api.saves[0]).toMatchObject({
       params: { jobId: JOB },
@@ -624,6 +644,8 @@ describe("job drawer tech share change", () => {
 
     expect(api.saves).toHaveLength(1);
     expect(button("Raise share")).toBeUndefined();
+    expect(shown()).toMatch(/Tech share\s*40%/);
+    await press(button("Correct the amount"));
     expect(shown()).toContain("Tech share40%");
     expect(button("Change")).toBeDefined();
   });
@@ -649,7 +671,7 @@ describe("job drawer amount below the parts cost", () => {
     );
 
   async function saveBelowParts(amount = "50") {
-    await openJob();
+    await openForm();
     await typeAmount(amount);
     await typeReason(REASON);
     await press(button("Save correction"));
@@ -721,8 +743,7 @@ describe("job drawer amount below the parts cost", () => {
 
     expect(opened).toBe(true);
     expect(popup()).toBeNull();
-    expect(amountBox()?.value).toBe("");
-    expect((reasonBox() as HTMLInputElement | null)?.value).toBe("");
+    await emptyFormAgain();
     expect(api.searches).toBeGreaterThan(searches);
     expect(api.details).toBeGreaterThan(details);
   });

@@ -4,8 +4,9 @@
 // Assumed markup: the sidebar is `<nav aria-label="Main">` (Logo and business card on top, the
 // items, then Settings and the user footer at the bottom); items are `<a>` links; avatars are
 // `role="img"` named by the name they show; the toolbar (New job, bell) is inside `<main>`.
+import { Drawer } from "@jovi/ui/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PageHeader } from "../ui";
@@ -71,12 +72,16 @@ const settle = async () => {
   }
 };
 
-async function mount(pathname = "/", businesses: Record<string, string[]> = { [A]: OWNER_ALL }) {
+async function mount(
+  pathname = "/",
+  businesses: Record<string, string[]> = { [A]: OWNER_ALL },
+  page: ReactNode = <p data-testid="page">The page</p>,
+) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
         <AppShell pathname={pathname} businesses={businesses as never}>
-          <p data-testid="page">The page</p>
+          {page}
         </AppShell>
       </QueryClientProvider>,
     );
@@ -335,6 +340,38 @@ describe("design polish", () => {
     });
     await settle();
   };
+
+  it("Given a job open beside the page, when Escape is pressed in New job, then only New job closes", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes("min-width"),
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
+    const onOpenChange = vi.fn();
+    await mount(
+      "/jobs",
+      { [A]: OWNER_ALL },
+      <Drawer open modal={false} title="Kevin Brooks" closeLabel="Close" {...{ onOpenChange }} />,
+    );
+    const newJob = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+    await press(buttonNamed(main(), "New job"));
+    const opened = words(newJob()?.querySelector("h2"));
+    await act(async () => {
+      newJob()?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    });
+    await settle();
+
+    expect(opened).toBe("New job");
+    expect(newJob()).toBeNull();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(words(document.querySelector('[role="region"] h2'))).toBe("Kevin Brooks");
+  });
 
   it("Given a wide window, when a page shows, then New job and the bell are in the page's header, once", async () => {
     await withHeader("/jobs");
