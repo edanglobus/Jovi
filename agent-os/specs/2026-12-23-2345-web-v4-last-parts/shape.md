@@ -13,15 +13,15 @@ stepper), `design/v4/side-panel/web-job-not-loaded.png` (error), `design/v4/logi
 The change is inside each part. Callers keep their code; no file of `features/jobs`, `estimates`, `calendar`,
 `money` or `dashboard` is touched.
 
-| Part             | From `@jovi/ui/web`                       | Look                                                                                                                                 |
-| ---------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `SettingsHeader` | `PageHeader` (already)                    | Tabs stay links in a `nav`: 14 px, radius 8, picked on `bg/selected` with ink text, others `text/secondary`, focus ring              |
-| `ErrorState`     | `EmptyState` with no icon, primary Button | Title, line, Try again, in a `role="alert"` box. The red icon tile goes: the picture has none                                        |
-| `LoadingState`   | none                                      | Same line and three blocks, on `bg/selected`, radius 12. No pulse under reduced motion                                               |
-| `Banner`         | `Icon`, secondary Button `sm`             | Same layout and roles; fills `status/*-bg`, icons `status/*`, offline on `bg/selected`; radius 12                                    |
-| `ShareChoices`   | none                                      | White cards, 1 px `border/default`, radius 12; picked `border/brand`; 14 px title over a `text/tertiary` line; blue radio            |
+| Part             | From `@jovi/ui/web`                       | Look                                                                                                                                      |
+| ---------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `SettingsHeader` | `PageHeader` (already)                    | Tabs stay links in a `nav`: 14 px, radius 8, picked on `bg/selected` with ink text, others `text/secondary`, focus ring                   |
+| `ErrorState`     | `EmptyState` with no icon, primary Button | Title, line, Try again, in a `role="alert"` box. The red icon tile goes: the picture has none                                             |
+| `LoadingState`   | none                                      | Same line and three blocks, on `bg/selected`, radius 12. No pulse under reduced motion                                                    |
+| `Banner`         | `Icon`, secondary Button `sm`             | Same layout and roles; fills `status/*-bg`, icons `status/*`, offline on `bg/selected`; radius 12                                         |
+| `ShareChoices`   | none                                      | White cards, 1 px `border/default`, radius 12; picked `border/brand`; 14 px title over a `text/tertiary` line; blue radio                 |
 | `PercentStepper` | `Icon`                                    | Ink − and + (32 px round, focus ring), 14 px semi bold number, tabular. The pill around it stays in `ShareChoices` only, as in jobs today |
-| `LogOutCard`     | `FormPage`, `FormNote`, Button `xl`       | As log in: logo, title, the red line, the neutral line, Log out. No side picture                                                     |
+| `LogOutCard`     | `FormPage`, `FormNote`, Button `xl`       | As log in: logo, title, the red line, the neutral line, Log out. No side picture                                                          |
 
 Looks are classes with v4 variables: `features/ui/ui.css` for the shared parts, a new
 `features/settings/settings-tabs.css` for the tabs. No inline `style`, no `text()` in these files.
@@ -42,10 +42,10 @@ Looks are classes with v4 variables: `features/ui/ui.css` for the shared parts, 
 
 ## Existing tests that change
 
-| File                                 | What changes                                                                                                      |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `ui/components.test.tsx`             | Banner's colors are read as its type's mark and the css; the `minBlockSize` test keeps only its body line         |
-| `auth/components/styles.test.ts`     | Deleted with `authStyles`                                                                                         |
+| File                             | What changes                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `ui/components.test.tsx`         | Banner's colors are read as its type's mark and the css; the `minBlockSize` test keeps only its body line |
+| `auth/components/styles.test.ts` | Deleted with `authStyles`                                                                                 |
 
 Every other test passes unchanged, also those of jobs, money, team, setup and `session-end.dom.test.tsx`.
 
