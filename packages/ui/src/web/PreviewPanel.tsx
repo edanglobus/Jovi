@@ -10,7 +10,7 @@ export type PreviewPanelProps = {
 
 export function PreviewPanel({ title, children }: PreviewPanelProps) {
   return (
-    <div className="box-border flex w-full flex-col items-center gap-12 overflow-hidden rounded-[28px] bg-bg-selected px-8 pt-16 font-sans">
+    <div className="relative box-border flex w-full flex-col items-center gap-12 overflow-hidden rounded-[28px] bg-bg-selected px-8 pt-16 font-sans">
       <p className="m-0 max-w-[420px] shrink-0 text-balance text-center text-heading-1 text-text-primary">
         {title}
       </p>

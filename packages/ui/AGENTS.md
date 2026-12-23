@@ -45,17 +45,17 @@ layout only, no `className` (`src/native-props.ts`).
 
 Form pages (B450, `design/v4/login/phone-*.png`):
 
-| Name            | Props                                                                                                                                    |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                            |
-| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                         |
-| `WelcomePage`   | `logo`, `picture` (silent, fills the room over the sheet, on `bg/mascot`), `title`, `subtitle`, `children` (buttons), `note?`, `insets?` |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                               |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                     |
-| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                       |
-| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                       |
-| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                    |
-| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                             |
+| Name            | Props                                                                                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                                                              |
+| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                                                           |
+| `WelcomePage`   | `logo`, `picture` (the app, silent, cut by the sheet), `beside?` (a square picture that stands on the sheet in front of it), `title`, `subtitle`, `children` (buttons), `note?`, `insets?` |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                                                                 |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                                                       |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                                                         |
+| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                                                         |
+| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                                                                      |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                                                               |
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
@@ -160,9 +160,8 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | Name            | Props                                                                                                                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px), `foot?`. Lays out any `<form>` inside                                                                                                                      |
-| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                                                                                                                                                      |
+| `PhonePreview`  | `title`, `src`, `width`, `height`, `beside?` (a square picture in front of the phone): the panel; its picture is silent and lazy                                                                                                  |
 | `PreviewPanel`  | `title`, `children`: the warm panel with a headline over a picture (`PhonePreview` is one with an image)                                                                                                                          |
-| `HeadlinePanel` | `title` (a line break stays), `children` (one image, shrinks to the room left): big words on the mascot's yellow (B545)                                                                                                           |
 | `PeekOver`      | `src`, `size`, `top`, `edge`, `children` (a card): a picture looking over the card's top edge. Apps use it through `MascotPeek` (B540)                                                                                            |
 | `PhoneFrame`    | `children`: a phone drawn on it, for a screen made of parts (B322)                                                                                                                                                                |
 | `StepPage`      | One step of a setup (B322): `logo`, `step?`, `stepCount?`, `stepLabel?` (all three, or none: no bars), `title`, `subtitle?`, `actions`, `corner?`, `aside?` (a picture: hidden from screen readers, not in the page under 900 px) |

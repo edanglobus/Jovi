@@ -94,7 +94,6 @@ export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChi
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
-export { HeadlinePanel, type HeadlinePanelProps } from "./HeadlinePanel";
 export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";

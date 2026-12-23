@@ -1,5 +1,5 @@
 import { LEGAL_PAGES } from "@jovi/shared";
-import { FormPage, HeadlinePanel, PhonePreview } from "@jovi/ui/web";
+import { FormPage, PhonePreview } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { AppLogo, Mascot } from "../../brand";
@@ -17,40 +17,26 @@ function LegalFoot() {
   );
 }
 
-/** For someone who knows the product: the mascot (design/v4/bax/web-log-in.png). */
-function MascotPanel() {
-  return (
-    <HeadlinePanel title={t("auth.mascot.title")}>
-      <Mascot pose="wave" size={620} />
-    </HeadlinePanel>
-  );
-}
-
-/** For someone new: what they get, a phone with the Today screen (design/v4/login). */
-function ProductPanel() {
-  return <PhonePreview title={t("auth.preview.title")} src={appToday} width={438} height={924} />;
-}
-
 /**
- * The page look of log in, create account and reset (B449, design/v4/login): the form, and a panel
- * beside it. A new name, icon or mascot: `design/brand/README.md`, and `assets/app-today.webp`.
+ * The page look of log in, create account and reset (design/v4/bax/web-log-in.png): the form beside a
+ * phone with the Today screen, and the mascot who waves in front of it. A new name, icon or mascot:
+ * `design/brand/README.md`, and `assets/app-today.webp`.
  */
-export function AuthPage({
-  isNew,
-  ...page
-}: {
-  title: string;
-  subtitle?: ReactNode;
-  children: ReactNode;
-  /** They don't know the product yet. */
-  isNew?: boolean;
-}) {
+export function AuthPage(props: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
     <FormPage
-      {...page}
+      {...props}
       logo={<AppLogo />}
       foot={LEGAL_PAGES.areLive ? <LegalFoot /> : undefined}
-      aside={isNew ? <ProductPanel /> : <MascotPanel />}
+      aside={
+        <PhonePreview
+          title={t("auth.preview.title")}
+          src={appToday}
+          width={438}
+          height={924}
+          beside={<Mascot pose="wave" size={440} />}
+        />
+      }
     />
   );
 }

@@ -18,4 +18,12 @@ describe("@jovi/ui/web PhonePreview", () => {
     expect(picture).toContain('width="438"');
     expect(picture).toContain('height="924"');
   });
+
+  it("Given `beside`, then it shows after the phone, so it stands in front of it", () => {
+    const out = renderToStaticMarkup(
+      <PhonePreview title="Hi" src="/today.webp" width={438} height={924} beside={<b>Him</b>} />,
+    );
+
+    expect(out.indexOf("Him")).toBeGreaterThan(out.indexOf("/today.webp"));
+  });
 });
