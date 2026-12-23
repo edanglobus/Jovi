@@ -1,3 +1,7 @@
 # Tasks: empty states
 
 - [x] B558 Web Calendar keeps its grid with no jobs (tests, `EmptyNote`, page, docs)
+- [x] Design of the other screens in Figma and `design/v4/empty-states`
+- [ ] B559 Web shared parts, Today, Jobs, Money
+- [ ] B560 Web Customers, Insights, Team
+- [ ] B561 Phone Jobs, Money
