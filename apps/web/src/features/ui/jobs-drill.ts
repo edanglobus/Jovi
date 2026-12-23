@@ -24,10 +24,12 @@ export type JobsDrill = {
   hour?: number;
   tech?: string;
   jobType?: string;
+  /** The jobs What got away counts: canceled in the month, not by mistake (B523). */
+  gotAway?: true;
 };
 
 /** The value keys in URL order (after `month`). */
-const VALUE_KEYS = ["payment", "source", "weekday", "hour", "tech", "jobType"] as const;
+const VALUE_KEYS = ["payment", "source", "weekday", "hour", "tech", "jobType", "gotAway"] as const;
 type ValueKey = (typeof VALUE_KEYS)[number];
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -45,13 +47,14 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown): T | undefi
 
 const uuid = (value: unknown) => (typeof value === "string" && isUuid(value) ? value : undefined);
 
-const READ: Record<ValueKey, (value: unknown) => string | number | undefined> = {
+const READ: Record<ValueKey, (value: unknown) => string | number | true | undefined> = {
   payment: (value) => oneOf(paymentMethods, value),
   source: (value) => oneOf(leadSources, value),
   weekday: (value) => wholeBelow(value, WEEKDAYS),
   hour: (value) => wholeBelow(value, DAY_HOURS),
   tech: uuid,
   jobType: uuid,
+  gotAway: (value) => (value === true || value === "true" ? true : undefined),
 };
 
 /** The drill in a router search, or null when the month or the value is wrong, or two values. */
@@ -117,5 +120,6 @@ export function drillValueName(drill: JobsDrill, names: DrillNames): string | nu
   if (drill.hour !== undefined) return hourName(drill.hour);
   if (drill.tech) return nameIn(names.techs, drill.tech) ?? t("ui.drill.tech");
   if (drill.jobType) return nameIn(names.jobTypes, drill.jobType) ?? t("ui.drill.jobType");
+  if (drill.gotAway) return t("insights.gotAway");
   return null;
 }

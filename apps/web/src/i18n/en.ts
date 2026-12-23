@@ -1,5 +1,5 @@
 import type { TextEntry } from "@jovi/shared";
-import { PRODUCT_NAME } from "@jovi/shared";
+import { PRODUCT_NAME, statusTexts } from "@jovi/shared";
 
 // Every word the web shows, by key (constants-and-text.md). US English for V0; `he.ts` comes
 // later with the same keys. Words fit any service business, not only locksmiths.
@@ -239,14 +239,8 @@ export const en = {
   "ui.drill.pm": "PM",
   "ui.drill.tech": "Technician",
   "ui.drill.jobType": "Job type",
-  // Job statuses in glossary words (StatusPill, every page).
-  "status.new": "New",
-  "status.offered": "Offered",
-  "status.accepted": "Accepted",
-  "status.on_the_way": "On the way",
-  "status.arrived": "Arrived",
-  "status.done": "Done",
-  "status.canceled": "Canceled",
+  // A job's status word, the same in both apps (B481).
+  ...statusTexts,
 
   // Dashboard (B100): today's board for the owner (design web 01).
   "dashboard.title": "Today",
@@ -273,7 +267,6 @@ export const en = {
   "dashboard.needsYou.call": "Call {name}",
   "dashboard.needsYou.dayAndTime": "{day}, {time}",
   "dashboard.needsYou.waiting": "Waiting {time}",
-  "dashboard.needsYou.noTech": "no tech yet",
   "dashboard.needsYou.offeredTo": {
     one: "offered to {count} tech",
     other: "offered to {count} techs",
@@ -312,9 +305,6 @@ export const en = {
   "dashboard.schedule.openCalendar": "Open calendar",
   "dashboard.schedule.none": "No jobs today",
   "dashboard.schedule.error": "The schedule couldn't load",
-  "dashboard.schedule.needsTech": "Needs a tech",
-  "dashboard.schedule.scheduled": "Scheduled",
-  "dashboard.schedule.inProgress": "In progress",
   "dashboard.error": "Today couldn't load",
   "dashboard.newOwner": "No jobs yet",
   "dashboard.newOwnerBody":
@@ -350,7 +340,6 @@ export const en = {
   "dashboard.noAccessBody": "Ask the business owner for access to see today's jobs.",
 
   "calendar.title": "Calendar",
-  "calendar.unassigned": "Unassigned",
   "calendar.previousDay": "Previous day",
   "calendar.nextDay": "Next day",
   "calendar.previousWeek": "Previous week",
@@ -371,16 +360,11 @@ export const en = {
   "calendar.hourPm": "{hour} PM",
   "calendar.timeAm": "{hour}:{minute} AM",
   "calendar.timePm": "{hour}:{minute} PM",
-  "calendar.look.scheduled": "Scheduled",
-  "calendar.look.on_the_way": "On the way",
-  "calendar.look.in_progress": "In progress",
-  "calendar.look.closed": "Closed",
-  "calendar.look.offered": "Offered",
   "calendar.urgent": "Urgent",
   "calendar.error": "Couldn't load the calendar",
   "calendar.errorBody": "Check your connection and try again. Your jobs are safe.",
   "calendar.empty": "No jobs scheduled for {weekday}",
-  "calendar.emptyBody": "Change the day or create a job. New jobs appear in the unassigned queue.",
+  "calendar.emptyBody": "Change the day or create a job. New jobs appear under Needs a tech.",
   "calendar.stale": "Couldn't refresh",
   "calendar.staleBody": "You're seeing the calendar from before. We'll keep trying.",
   "calendar.noAccess": "No access to the calendar",
@@ -511,7 +495,6 @@ export const en = {
   "jobs.span.hours": "{hours} h",
   "jobs.span.hoursMinutes": "{hours} h {minutes} min",
   "jobs.span.days": { one: "{count} day", other: "{count} days" },
-  "jobs.needsTech": "Needs a tech",
   "jobs.noTechYet": "No tech yet",
   "jobs.amount.quote": "Quote",
   "jobs.amount.paid": "Paid",
@@ -563,7 +546,8 @@ export const en = {
   "jobs.detail.source.repeat": "Repeat",
   "jobs.detail.source.referral": "Referral",
   "jobs.detail.source.other": "Other",
-  "jobs.detail.back": "Back to Unassigned",
+  "jobs.detail.offered": "Offered",
+  "jobs.detail.back": "Needs a tech again",
   "jobs.detail.by": "{what} · {name}",
   "jobs.detail.loading": "Loading details…",
   "jobs.detail.error": "The details didn't load",
@@ -1183,6 +1167,7 @@ export const en = {
   "insights.canceledJobs": { one: "{count} job canceled", other: "{count} jobs canceled" },
   "insights.quoted": "Counted from the price you quoted.",
   "insights.hadNoPrice": { one: "{count} job had no price.", other: "{count} jobs had no price." },
+  "insights.seeJobs": { one: "See the job", other: "See the {count} jobs" },
   "insights.keptByArea": "What you kept, by area",
   "insights.areaMost": "{area} earns you the most, {amount}",
   "insights.areaMostTech": "{name} earns you the most in {area}",
@@ -1658,8 +1643,8 @@ export const en = {
     other: "{name} still holds {count} open jobs",
   },
   "team.member.jobsBack": {
-    one: "{count} open job goes back to Unassigned",
-    other: "{count} open jobs go back to Unassigned",
+    one: "{count} open job will need a tech again",
+    other: "{count} open jobs will need a tech again",
   },
   "team.member.jobsStay": {
     one: "{count} started job stays with {name}",

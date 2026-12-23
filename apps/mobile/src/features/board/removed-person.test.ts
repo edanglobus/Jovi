@@ -33,7 +33,7 @@ describe("Removed person on the phone board", () => {
     const line = inProgressDetail(danisJob, []);
     const actions = jobActions(danisJob, BUSINESS, owner);
 
-    expect(line).toBe("Removed person · on the way");
+    expect(line).toBe("Removed person · On the way");
     expect(actions.title).toBe("Car lockout · Removed person");
   });
 
@@ -43,7 +43,7 @@ describe("Removed person on the phone board", () => {
     const line = inProgressDetail(noTech, []);
     const actions = jobActions(noTech, BUSINESS, owner);
 
-    expect(line).toBe(t("board.techStatus", { tech: t("board.someone"), status: "on the way" }));
+    expect(line).toBe(t("board.techStatus", { tech: t("board.someone"), status: "On the way" }));
     expect(line).not.toContain("Removed person");
     expect(actions.title).toBe("Car lockout");
   });

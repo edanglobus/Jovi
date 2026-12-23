@@ -26,4 +26,20 @@ describe("@jovi/ui/web Badge", () => {
     }
     expect(renderToStaticMarkup(<Badge>Open</Badge>)).toContain("bg-status-neutral");
   });
+
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given a hollow Badge, when it shows on web, then its dot is a ring in the tone's color", () => {
+    const out = renderToStaticMarkup(
+      <Badge tone="info" hollow>
+        On the way
+      </Badge>,
+    );
+
+    const dot = /<span[^>]*aria-hidden="true"[^>]*>/.exec(out)?.[0] ?? "";
+
+    expect(dot).toMatch(/\b(border|ring|outline)-status-info\b/);
+    expect(dot).toContain("rounded-full");
+    expect(out).not.toContain("bg-status-");
+    expect(out).not.toContain("hollow");
+  });
 });

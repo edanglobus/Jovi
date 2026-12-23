@@ -1,11 +1,11 @@
 // The owner cancels a job from Today (B220): what Job actions and the reason sheet show, the body
 // sent to B108's route and what each answer means. The sheets only draw this.
 // Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app
-import { type ApiResult, type BoardJob, type CallInput, cancelJob } from "@jovi/shared";
+import { type ApiResult, type BoardJob, type CallInput, cancelJob, statusWord } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import type { RowKind } from "./board";
 
-/** In progress and Later today rows open Job actions; Needs you cards and Closed rows don't. */
+/** With a tech and Later today rows open Job actions; Needs you cards and Closed rows don't. */
 export const opensJobActions = (kind: RowKind): boolean =>
   kind === "inProgress" || kind === "later";
 
@@ -23,7 +23,7 @@ export function jobActions(
     title: job.techId
       ? t("board.actions.title", { jobType: job.jobType.name, tech: personName(job.techName) })
       : job.jobType.name,
-    status: t(`board.status.${job.status}`),
+    status: t(`status.${statusWord(job.status)}`),
     cancel: mayCancel
       ? { title: t("board.actions.cancel"), subtitle: t("board.actions.cancelHint") }
       : null,

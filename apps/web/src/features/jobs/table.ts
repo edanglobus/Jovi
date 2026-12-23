@@ -10,18 +10,20 @@ import {
   formatDay,
   formatMoney,
   formatTime,
-  type JobStatus,
   type JobsTablePage,
   type JobsTableRow,
+  lateNote,
+  type StatusDot,
+  statusDot,
+  statusWord,
 } from "@jovi/shared";
 import type {
-  BadgeTone,
   DataTableAction,
   DataTableGroup,
   DataTableTextProps,
   DataTableTotals,
 } from "@jovi/ui/web";
-import { personName, type TextKey, t } from "../../i18n";
+import { personName, t } from "../../i18n";
 import { type DateFilter, jobTechName, jobTitle } from "./jobs";
 
 const DOT = " · ";
@@ -115,12 +117,12 @@ function spanText(minutes: number): string {
     : t("jobs.span.hoursMinutes", { hours, minutes: rest });
 }
 
-/** How late, or how soon a job with no tech starts today; null when there is no hurry to show. */
-function hurryText(job: JobsTableRow, today: string, now: Date): string | null {
-  if (job.lateSince) {
-    const late = Math.floor((now.getTime() - Date.parse(job.lateSince)) / MINUTE_MS);
-    return t("jobs.when.late", { time: spanText(Math.max(0, late)) });
-  }
+/** From 1 min: the minute the start passes already says "1 min late". */
+const spanSince = (at: string, now: Date): string =>
+  spanText(Math.max(1, Math.floor((now.getTime() - Date.parse(at)) / MINUTE_MS)));
+
+/** How soon a job with no tech starts today; null when there is no hurry to show. */
+function soonText(job: JobsTableRow, today: string, now: Date): string | null {
   const left = Math.ceil((Date.parse(job.start) - now.getTime()) / MINUTE_MS);
   if (job.needsYou !== "no_tech" || job.day !== today || left <= 0) return null;
   return t("jobs.when.in", { time: spanText(left) });
@@ -139,10 +141,18 @@ export function whenText(job: JobsTableRow, timeZone: string, now: Date): WhenTe
   const today = businessClock(now, timeZone).day;
   const time = formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone });
   const date = job.day === today ? null : dateText(job.day, today);
-  const hurry = hurryText(job, today, now);
-  const late = job.lateSince !== null;
-  const line = joined([date ?? t("jobs.band.today"), hurry], ", ");
-  const shortLine = joined([date, hurry], ", ");
+  const note = lateNote(job, now);
+  const late = note?.kind === "late";
+  const hurry = late
+    ? t("jobs.when.late", { time: spanSince(note.since, now) })
+    : soonText(job, today, now);
+  // Before the start a long drive is only on the way, not late (B482).
+  const driving =
+    note?.kind === "on_the_way"
+      ? t("status.on_the_way_for", { time: spanSince(note.since, now) })
+      : null;
+  const line = joined([joined([date ?? t("jobs.band.today"), hurry], ", "), driving], DOT);
+  const shortLine = joined([joined([date, hurry], ", ") || null, driving], DOT);
   return {
     cell: { top: time, bottom: line, ...(late && { tone: "error" }) },
     short: shortLine ? `${time}${DOT}${shortLine}` : time,
@@ -166,27 +176,17 @@ export function techText(job: JobsTableRow): { name: string } | { none: string }
   return { none: t(closed ? "jobs.none" : "jobs.noTechYet") };
 }
 
-const STATUS_LOOK: Record<JobStatus, { word: TextKey; tone: BadgeTone }> = {
-  new: { word: "jobs.needsTech", tone: "warning" },
-  offered: { word: "jobs.needsTech", tone: "warning" },
-  accepted: { word: "status.accepted", tone: "neutral" },
-  on_the_way: { word: "status.on_the_way", tone: "info" },
-  arrived: { word: "status.arrived", tone: "info" },
-  done: { word: "status.done", tone: "success" },
-  canceled: { word: "status.canceled", tone: "error" },
-};
+type StatusBadge = StatusDot & { words: string };
 
-/** The status in the panel's head: the row's, but an offered job says so (B374). */
-export const headStatus = (
-  job: Pick<JobsTableRow, "status">,
-): { words: string; tone: BadgeTone } => ({
-  words: t(job.status === "offered" ? "status.offered" : STATUS_LOOK[job.status].word),
-  tone: STATUS_LOOK[job.status].tone,
+/** A job's status word and dot, in the table and every drawer (B481). */
+export const headStatus = (job: Pick<JobsTableRow, "status">): StatusBadge => ({
+  words: t(`status.${statusWord(job.status)}`),
+  ...statusDot(job.status),
 });
 
-export function statusText(job: JobsTableRow): { words: string; tone: BadgeTone } {
-  const { word, tone } = STATUS_LOOK[job.status];
-  return { words: joined([t(word), job.urgent ? t("jobs.urgent") : null], DOT), tone };
+export function statusText(job: JobsTableRow): StatusBadge {
+  const status = headStatus(job);
+  return { ...status, words: joined([status.words, job.urgent ? t("jobs.urgent") : null], DOT) };
 }
 
 /** The quote of an open job, what a done one was paid; a canceled one has no charge. */

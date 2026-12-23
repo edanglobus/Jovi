@@ -41,8 +41,8 @@ function Tech({ job }: { job: JobsTableRow }) {
 }
 
 function Status({ job }: { job: JobsTableRow }) {
-  const { words, tone } = statusText(job);
-  return <Badge tone={tone}>{words}</Badge>;
+  const { words, ...dot } = statusText(job);
+  return <Badge {...dot}>{words}</Badge>;
 }
 
 // Widths of the design (327:2679), so the columns stay put when the words change. When is wider:

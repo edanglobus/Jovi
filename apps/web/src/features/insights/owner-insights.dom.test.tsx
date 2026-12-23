@@ -579,11 +579,48 @@ describe("insights: the cards", () => {
     expect(read(topic(AWAY))).not.toContain("$");
   });
 
-  it('Given What got away, then there is no "See the jobs" button', async () => {
+  // B523, spec agent-os/specs/2026-12-23-1333-insights-got-away-jobs.
+  const awayLinks = () =>
+    linksIn(AWAY).map((one) => [words(one), one.getAttribute("href")] as const);
+
+  it('Given 5 jobs got away in December 2026, when Insights shows, then the card has a link "See the 5 jobs" to `/jobs?month=2026-12&gotAway=true`', async () => {
+    await open();
+    const links = awayLinks();
+
+    await press(linkNamed("See the 5 jobs"));
+
+    expect(links).toEqual([["See the 5 jobs", "/jobs?month=2026-12&gotAway=true"]]);
+    // Through the router, not a new page load.
+    expect(url()).toBe("/jobs?month=2026-12&gotAway=true");
+  });
+
+  it('Given 1 job got away, when Insights shows, then the link reads "See the job"', async () => {
+    const byReason = [
+      { reason: "other" as const, jobs: 1, quotedCents: 9000, jobsWithoutPrice: 0 },
+    ];
+    answer({ gotAway: { jobs: 1, quotedCents: 9000, jobsWithoutPrice: 0, byReason } });
+
     await open();
 
-    expect(topicRows(AWAY)).toHaveLength(2);
-    expect(topic(AWAY)?.querySelector("a, button")).toBeNull();
+    expect(awayLinks()).toEqual([["See the job", "/jobs?month=2026-12&gotAway=true"]]);
+  });
+
+  it("Given a past month is picked, when Insights shows, then the link holds that month", async () => {
+    await open("/insights?month=2026-11");
+
+    expect(awayLinks().map(([, href]) => href)).toEqual(["/jobs?month=2026-11&gotAway=true"]);
+  });
+
+  it("Given no job got away, when Insights shows, then the card has no link", async () => {
+    await open();
+    const some = awayLinks();
+    answer({ gotAway: { jobs: 0, quotedCents: 0, jobsWithoutPrice: 0, byReason: [] } });
+
+    await reload();
+
+    expect(some).toHaveLength(1);
+    expect(topic(AWAY)).toBeDefined();
+    expect(awayLinks()).toEqual([]);
   });
 
   it('Given areas or lead sources with a null row, then it is last and reads "No area" or "Not set"', async () => {
