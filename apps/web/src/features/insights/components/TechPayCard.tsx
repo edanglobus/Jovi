@@ -1,77 +1,125 @@
-// Monthly technician payroll (design 07, B235): one row per tech, then Total, with its own Export
-// payroll. Shares come from the percent split (Edan, issue 220), never hours x rate.
-import type { CSSProperties } from "react";
+// Monthly technician payroll (design 07, B235, v4 B440): one row per tech under the API's total,
+// with its own Export payroll. Shares come from the percent split (Edan, issue 220), never hours x
+// rate.
+import {
+  Button,
+  ChartCard,
+  ChartCardHead,
+  DataTable,
+  type DataTableCard,
+  type DataTableColumn,
+  DataTableText,
+} from "@jovi/ui/web";
+import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Button, type Column, cardStyle, Icon, oneLine, Table, text } from "../../ui";
+import { text } from "../../ui";
 import type { ExportBanner } from "../insights";
-import { type TechPayRow, techPaySubtitle } from "../tech-pay";
+import { type TechPayNumbersRow, type TechPayRow, techPaySubtitle } from "../tech-pay";
 import { ExportResult } from "./ExportResult";
 
-const cell = (value: (row: TechPayRow) => string) => (row: TechPayRow) => (
-  // Long names and amounts stay on one line, cut with "…" (07 Long content).
-  <span style={{ ...oneLine, fontWeight: row.total ? 600 : undefined }}>{value(row)}</span>
-);
+const number = (
+  id: "jobs" | "revenue" | "parts" | "share",
+  header: string,
+  width: number,
+): DataTableColumn<TechPayRow> => ({
+  id,
+  header,
+  align: "end",
+  width,
+  cell: (row) => <DataTableText top={row[id]} />,
+});
 
-const columns = (): Column<TechPayRow>[] => [
-  { key: "name", header: t("insights.techPayTech"), cell: cell((row) => row.name) },
-  { key: "jobs", header: t("insights.techPayJobs"), cell: cell((row) => row.jobs) },
-  { key: "revenue", header: t("insights.techPayRevenue"), cell: cell((row) => row.revenue) },
-  { key: "parts", header: t("insights.techPayParts"), cell: cell((row) => row.parts) },
-  { key: "share", header: t("insights.techPayShare"), cell: cell((row) => row.share) },
+const columns: DataTableColumn<TechPayRow>[] = [
+  {
+    id: "name",
+    header: t("insights.techPayTech"),
+    width: 260,
+    minWidth: 132,
+    cell: (row) => <DataTableText top={row.name} />,
+  },
+  number("jobs", t("insights.techPayJobs"), 64),
+  number("revenue", t("insights.techPayRevenue"), 128),
+  number("parts", t("insights.techPayParts"), 128),
+  number("share", t("insights.techPayShare"), 128),
 ];
 
-const muted: CSSProperties = { ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" };
+const cardOf = ({ name, jobs, revenue, parts, share }: TechPayRow): DataTableCard => ({
+  start: <DataTableText top={name} />,
+  end: <DataTableText top={t("insights.techPayCardShare", { share })} />,
+  note: t("insights.techPayCard", { jobs, revenue, parts }),
+});
 
-function Body({
-  view,
+function PayTable({
   rows,
-  onRetry,
+  total,
+  header,
 }: {
-  view: "loading" | "error" | "ready";
   rows: TechPayRow[];
-  onRetry: () => void;
+  total: TechPayNumbersRow;
+  header: ReactNode;
 }) {
-  if (view === "loading") {
-    return (
-      <div style={{ display: "grid", gap: "var(--space-sm)" }}>
-        {[0, 1, 2].map((index) => (
-          <div
-            key={index}
-            data-skeleton="row"
-            style={{
-              blockSize: 40,
-              borderRadius: "var(--radius-sm)",
-              background: "var(--color-soft)",
-            }}
-          />
-        ))}
-      </div>
-    );
-  }
-  if (view === "error") {
-    return (
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
-        <p style={{ ...muted, flex: 1 }}>{t("insights.techPayError")}</p>
-        <Button variant="ghost" onPress={onRetry}>
+  const { jobs, revenue, parts, share } = total;
+  return (
+    <DataTable
+      label={t("insights.techPay")}
+      columns={columns}
+      rows={rows}
+      rowId={(row) => row.id}
+      header={header}
+      totals={{
+        items: [
+          { label: t("insights.techPayJobs"), value: jobs },
+          { label: t("insights.techPayRevenue"), value: revenue },
+          { label: t("insights.techPayParts"), value: parts },
+          { label: t("insights.techPayShare"), value: share },
+        ],
+        short: t("insights.techPayTotal", { jobs, revenue, parts, share }),
+      }}
+      card={cardOf}
+    />
+  );
+}
+
+/** The card's one line: failed (with Try again) or no tech pay. */
+function Line({ words, onRetry }: { words: string; onRetry?: () => void }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
+      <p style={{ ...text("subhead"), margin: 0, flex: 1, color: "var(--color-ink-muted)" }}>
+        {words}
+      </p>
+      {onRetry ? (
+        <Button variant="secondary" onClick={onRetry}>
           {t("ui.error.retry")}
         </Button>
-      </div>
-    );
-  }
-  // Only the Total row: no tech had a done job in the month.
-  if (rows.length <= 1) return <p style={muted}>{t("insights.techPayEmpty")}</p>;
-  return (
-    <div style={{ overflowX: "auto" }}>
-      <Table columns={columns()} rows={rows} />
+      ) : null}
     </div>
   );
 }
 
-/** The card without hooks. `rows` already hold the Total row last. */
+function RowsLoading() {
+  return (
+    <div style={{ display: "grid", gap: "var(--space-sm)" }}>
+      {[0, 1, 2].map((index) => (
+        <div
+          key={index}
+          data-skeleton="row"
+          style={{
+            blockSize: 40,
+            borderRadius: "var(--radius-sm)",
+            background: "var(--color-soft)",
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The card without hooks. */
 export function TechPayCard({
   month,
   view,
   rows,
+  total,
   showExport,
   canExport,
   exporting,
@@ -83,6 +131,8 @@ export function TechPayCard({
   month: string;
   view: "loading" | "error" | "ready";
   rows: TechPayRow[];
+  /** As answered, never added up here; null until then. */
+  total: TechPayNumbersRow | null;
   /** `export.run` in the business; else no button. */
   showExport: boolean;
   canExport: boolean;
@@ -92,26 +142,31 @@ export function TechPayCard({
   onExport: () => void;
   onRetryExport: () => void;
 }) {
+  const head = {
+    title: t("insights.techPay"),
+    line: techPaySubtitle(month),
+    action: showExport ? (
+      <Button variant="secondary" icon="download" disabled={!canExport} onClick={onExport}>
+        {exporting ? t("insights.exporting") : t("insights.techPayExport")}
+      </Button>
+    ) : null,
+  };
   return (
-    <section aria-label={t("insights.techPay")} style={{ ...cardStyle, gap: "var(--space-md)" }}>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-md)" }}>
-        <div style={{ flex: 1, minInlineSize: 0 }}>
-          <h2 style={{ ...text("headline"), margin: 0, color: "var(--color-ink)" }}>
-            {t("insights.techPay")}
-          </h2>
-          <p style={{ ...text("footnote"), margin: 0, color: "var(--color-ink-muted)" }}>
-            {techPaySubtitle(month)}
-          </p>
-        </div>
-        {showExport ? (
-          <Button variant="ghost" disabled={!canExport} onPress={onExport}>
-            <Icon name="download" size={16} />
-            {exporting ? t("insights.exporting") : t("insights.techPayExport")}
-          </Button>
-        ) : null}
-      </div>
+    <div>
       <ExportResult banner={banner} onRetry={onRetryExport} />
-      <Body view={view} rows={rows} onRetry={onRetry} />
-    </section>
+      {view === "ready" && total && rows.length > 0 ? (
+        <PayTable rows={rows} total={total} header={<ChartCardHead {...head} />} />
+      ) : (
+        <ChartCard {...head}>
+          {view === "error" ? (
+            <Line words={t("insights.techPayError")} onRetry={onRetry} />
+          ) : view === "loading" || !total ? (
+            <RowsLoading />
+          ) : (
+            <Line words={t("insights.techPayEmpty")} />
+          )}
+        </ChartCard>
+      )}
+    </div>
   );
 }

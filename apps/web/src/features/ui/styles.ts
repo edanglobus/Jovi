@@ -73,3 +73,14 @@ export const drawerCardTitle: CSSProperties = {
   margin: 0,
   color: "var(--color-ink)",
 };
+
+/** Card look of owner pages (design web 01): white card, thin border, round corners. */
+export const cardStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--space-xs)",
+  padding: "var(--space-lg)",
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--color-separator)",
+  background: "var(--color-surface)",
+};

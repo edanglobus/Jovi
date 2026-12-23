@@ -1,10 +1,11 @@
 import { createRoute } from "@tanstack/react-router";
-import { ArchivePage, archiveSearch } from "../features/insights";
+import { archiveSearch } from "../features/insights";
+import { lazyPage } from "../lazy-page";
 import { shellRoute } from "./shell";
 
 export const insightsHistoryRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/insights/history",
   validateSearch: archiveSearch,
-  component: ArchivePage,
+  component: lazyPage(() => import("./pages/insights-history"), "ArchivePage"),
 });

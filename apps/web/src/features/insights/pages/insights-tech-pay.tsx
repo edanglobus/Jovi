@@ -2,7 +2,7 @@
 // shown only while the page shows a month. Spec: agent-os/specs/2026-12-18-1931-web-reports-tech-pay
 import { TechPayCard } from "../components/TechPayCard";
 import type { TechPayProps } from "../hooks/use-tech-pay";
-import { techPayRows } from "../tech-pay";
+import { techPayRows, techPayTotal } from "../tech-pay";
 
 const nothing = () => undefined;
 
@@ -25,6 +25,7 @@ export function TechPayCards({
       month={techPay?.month ?? month}
       view={techPayView === "ready" && !techPay ? "loading" : techPayView}
       rows={techPay ? techPayRows(techPay) : []}
+      total={techPay ? techPayTotal(techPay) : null}
       showExport={showTechPayExport}
       canExport={canExportTechPay}
       exporting={techPayExporting}

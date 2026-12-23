@@ -41,6 +41,8 @@ jobs:
         run: pnpm test:scripts
       - name: Build
         run: pnpm build
+      - name: Web first load size
+        run: node scripts/web-bundle.mjs apps/web/dist
 
   spec-and-tests:
     name: spec-and-tests

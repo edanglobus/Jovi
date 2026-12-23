@@ -3,8 +3,8 @@
 // No network: getApi is a fake; the signed in person is a fake. Assumed markup: Change is a
 // button or link; the choices are radio inputs inside labels (as the member drawer); the stepper
 // is the features/ui PercentStepper; the footer is the drawer's footer element.
-// Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310): the Price row shows the job
-// type's range when the job has no quote.
+// Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310): a Price range row shows
+// the job type's range when the job has no quote. B374 gave the quote its own label and cents.
 import type { JobListItem } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
@@ -75,7 +75,9 @@ function detailCall(input: Input) {
         timeline: [],
         customFieldList: [],
         openOffers: [],
+        declinedTechIds: [],
         givenBack: null,
+        durationMinutes: 60,
       },
     },
   };
@@ -328,7 +330,7 @@ describe("tech share row", () => {
     expect(shown()).toMatch(/Tech share\s*35%\s*Change/);
   });
 
-  it("Given a job quoted $180, when the Money card shows, then the Price row reads `$180`; with no quoted price there is no Price row", async () => {
+  it("Given a job quoted $180, when the Money card shows, then the Quote row reads `$180.00`; with no quoted price there is no price row", async () => {
     await openJob();
     const quoted = shown();
     act(() => root.unmount());
@@ -338,9 +340,9 @@ describe("tech share row", () => {
     await openJob();
 
     expect(quoted).toContain(MONEY_SUB);
-    expect(quoted).toMatch(/Price\s*\$180(?![.\d])/);
+    expect(quoted).toMatch(/Quote\s*\$180\.00/);
     expect(shown()).toContain(MONEY_SUB);
-    expect(shown()).not.toContain("Price");
+    expect(shown()).not.toMatch(/Price|Quote/);
   });
 
   it("Given the preview is loading, when the card shows, then the row has no number and no Change", async () => {
@@ -381,7 +383,7 @@ describe("tech share row", () => {
     expect(api.routes).toContain("getJobDetail");
   });
 
-  it("Given a done job, when the drawer opens, then it shows the B240 Money card as before and no preview is asked; a canceled job has no Money card", async () => {
+  it("Given a done job, when the drawer opens, then it shows the saved split (B374: what Dani keeps) and no preview is asked; a canceled job has no Money card", async () => {
     auth.businesses = { [A]: ["job.view_all", "team.manage", "job.change_amount_after_close"] };
     api.job = openJobItem({
       status: "done",
@@ -399,12 +401,12 @@ describe("tech share row", () => {
 
     await openJob();
 
-    expect(done).toContain("Customer paid");
+    expect(done).toMatch(/\$420\.00.*Dani keeps\s*\$126\.00/);
     expect(done).not.toContain(MONEY_SUB);
     expect(doneRoutes).not.toContain("previewJobPercent");
     expect(drawer()).not.toBeNull();
     expect(shown()).not.toContain(MONEY_SUB);
-    expect(shown()).not.toContain("Customer paid");
+    expect(shown()).not.toContain("Dani keeps");
     expect(api.routes).not.toContain("previewJobPercent");
   });
 
@@ -701,19 +703,20 @@ describe("price range row (B310)", () => {
     api.priceMinCents = min;
     api.priceMaxCents = max;
   };
-  /** The Price row's words, from "Price" up to the next row. */
-  const priceRow = () => shown().match(/Price\s*(\$[\d.,]+(?: to \$[\d.,]+)?)/)?.[1] ?? null;
+  /** The words of the Quote or Price range row, up to the next row. */
+  const priceRow = () =>
+    shown().match(/(?:Quote|Price range)\s*(\$[\d.,]+(?: to \$[\d.,]+)?)/)?.[1] ?? null;
 
-  it("Given an open job quoted $180 whose job type is $180 to $420, when the Money card shows, then the Price row reads `$180`", async () => {
+  it("Given an open job quoted $180 whose job type is $180 to $420, when the Money card shows, then the Quote row reads `$180.00`", async () => {
     range(18000, 42000);
 
     await openJob();
 
     expect(shown()).toContain(MONEY_SUB);
-    expect(priceRow()).toBe("$180");
+    expect(priceRow()).toBe("$180.00");
   });
 
-  it("Given an open job with no quote whose job type is $180 to $420, when the Money card shows, then the Price row reads `$180 to $420`", async () => {
+  it("Given an open job with no quote whose job type is $180 to $420, when the Money card shows, then the Price range row reads `$180 to $420`", async () => {
     api.quotedPriceCents = null;
     range(18000, 42000);
 
@@ -732,7 +735,7 @@ describe("price range row (B310)", () => {
     expect(priceRow()).toBe("$95.50 to $185");
   });
 
-  it("Given an open job with no quote whose job type has no range or only one end, when the Money card shows, then there is no Price row", async () => {
+  it("Given an open job with no quote whose job type has no range or only one end, when the Money card shows, then there is no price row", async () => {
     api.quotedPriceCents = null;
     const views: string[] = [];
     for (const [min, max] of [
@@ -751,11 +754,11 @@ describe("price range row (B310)", () => {
 
     for (const view of views) {
       expect(view).toContain(MONEY_SUB);
-      expect(view).not.toContain("Price");
+      expect(view).not.toMatch(/Price|Quote/);
     }
   });
 
-  it("Given a page business without `team.manage`, when an open job's drawer shows, then there is no Money card and no Price row (B296, unchanged)", async () => {
+  it("Given a page business without `team.manage`, when an open job's drawer shows, then there is no Money card and no price row (B296, unchanged)", async () => {
     auth.businesses = { [A]: ["job.view_all"] };
     api.quotedPriceCents = null;
     range(18000, 42000);
@@ -764,7 +767,7 @@ describe("price range row (B310)", () => {
 
     expect(api.routes).toContain("getJobDetail");
     expect(shown()).not.toContain(MONEY_SUB);
-    expect(shown()).not.toContain("Price");
+    expect(shown()).not.toMatch(/Price|Quote/);
     expect(shown()).not.toContain("$180 to $420");
   });
 });

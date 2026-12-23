@@ -38,7 +38,7 @@ const detail = (parts: Partial<JobDetail> = {}): JobDetail => ({
 });
 
 describe("job drawer timeline", () => {
-  it('Given a created event with lead source Google by Avi, when the timeline shows, then it reads "Created by Avi · source Google" with its time in the business zone', () => {
+  it('Given a created event with lead source Google by Avi, when the timeline shows, then it reads "Created by Avi" (B374: Details names the source) with its time in the business zone', () => {
     const lines = timelineLines(
       detail({
         leadSource: "google",
@@ -50,7 +50,7 @@ describe("job drawer timeline", () => {
     );
 
     expect(lines.map(({ text, time }) => ({ text, time }))).toEqual([
-      { text: "Created by Avi · source Google", time: "Dec 18, 2:36 PM" },
+      { text: "Created by Avi", time: "Dec 18, 2:36 PM" },
     ]);
   });
 
