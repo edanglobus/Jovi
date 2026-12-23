@@ -10,6 +10,7 @@ import { indexRoute } from "./routes/index";
 import { insightsRoute } from "./routes/insights";
 import { insightsCompareRoute } from "./routes/insights-compare";
 import { insightsHistoryRoute } from "./routes/insights-history";
+import { insightsTechRoute } from "./routes/insights-tech";
 import { jobEstimateRoute } from "./routes/job-estimate";
 import { jobsRoute } from "./routes/jobs";
 import { joinRoute } from "./routes/join";
@@ -36,6 +37,7 @@ export const routeTree = rootRoute.addChildren([
     insightsRoute,
     insightsCompareRoute,
     insightsHistoryRoute,
+    insightsTechRoute,
     teamRoute,
     settingsRoute,
     settingsAccountRoute,

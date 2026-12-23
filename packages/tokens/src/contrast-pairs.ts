@@ -42,4 +42,9 @@ export const contrastPairs: readonly ContrastPair[] = [
   ...["status/danger", "status/warning"].flatMap((name) =>
     text(name, ["bg/surface", "bg/hover", "bg/brand-subtle"]),
   ),
+  // B460: the tinted Insights card, and the best number of a column.
+  ...["text/primary", "text/secondary"].flatMap((name) => text(name, ["chart/card-tint"])),
+  ...text("chart/best", ["status/info-bg"]),
+  // The dark words over a column.
+  ...text("text/on-action", ["text/primary"]),
 ];

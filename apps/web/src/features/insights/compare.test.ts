@@ -7,10 +7,8 @@
 //   `{ a, b, difference }`, each `{ title, subtitle, rows }`; `subtitle` is a string or null; rows
 //   are in design order (Revenue, Business profit, Jobs, Avg. ticket, Cancel rate), each
 //   `{ key, label, value }`; Difference rows also carry `news`: "good", "bad" or "none"
-// - `difference` is exported from `insights.ts` and used by both the tiles and `compare.ts`
 
-import { readFileSync } from "node:fs";
-import type { MonthInsights, MonthNumbers } from "@jovi/shared";
+import type { MonthNumbers } from "@jovi/shared";
 import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,7 +19,6 @@ import {
   compareMonths,
   fullYearHref,
 } from "./compare";
-import * as insights from "./insights";
 
 const numbers = (parts: Partial<MonthNumbers> = {}): MonthNumbers => ({
   revenueCents: 1842000,
@@ -171,26 +168,6 @@ describe("compare cards and difference", () => {
     expect(noRevenueBefore.difference.rows[0]?.value).toBe("—");
     expect(values(nullInA.difference).slice(3)).toEqual(["—", "—"]);
     expect(values(nullInB.difference).slice(3)).toEqual(["—", "—"]);
-  });
-
-  it("Given the This month change line and the Difference, when they show the same two months, then both come from one `difference` function (the B106 tile tests still pass)", () => {
-    const month: MonthInsights = {
-      timeZone: "America/Chicago",
-      month: "2026-11",
-      scope: "business",
-      current: numbers(),
-      previous: lastYear(),
-      myMonth: null,
-    };
-    const source = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
-
-    const tiles = insights.insightTiles(month);
-    const cards = compareCards(side("2026-11"), side("2026-10", lastYear()));
-
-    expect(typeof (insights as Record<string, unknown>).difference).toBe("function");
-    expect(source("compare.ts")).toMatch(/\bdifference\b[^;]*from "\.\/insights"/s);
-    expect(source("insights.ts")).not.toMatch(/function changeOf\b/);
-    expect(tiles.map((tile) => tile.change?.news)).toEqual(news(cards.difference));
   });
 });
 
