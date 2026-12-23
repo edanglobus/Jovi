@@ -11,6 +11,9 @@ export type DataTableColumn<Row extends object> = {
   width?: number;
   /** How narrow long text lets the column get before the table scrolls; `width` when left out. */
   minWidth?: number;
+  /** With a row open beside the table, the column shows only in a table this wide: `medium` 560 px,
+   * `wide` 860 px. Left out: always. The row action needs `wide`. */
+  besideNeeds?: "medium" | "wide";
 };
 
 export type DataTableSelection<Row extends object> = {

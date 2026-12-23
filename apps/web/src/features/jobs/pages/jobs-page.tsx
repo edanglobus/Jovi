@@ -1,5 +1,5 @@
 import type { JobsTablePage } from "@jovi/shared";
-import { FilterChips } from "@jovi/ui/web";
+import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
@@ -10,6 +10,7 @@ import {
   type JobsDrill,
   jobsDrillSearch,
   LoadingState,
+  OverPanel,
   PageHeader,
 } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
@@ -29,6 +30,7 @@ import type { ShareView } from "../hooks/use-job-share";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
 import type { ResendView } from "../hooks/use-resend";
+import type { SendFreeView } from "../hooks/use-send-free";
 import { type DateFilter, filtersOn, type JobFilters, type JobsPageState } from "../jobs";
 import { shownText } from "../table";
 
@@ -51,10 +53,12 @@ type PanelProps = {
   correction: CorrectionView;
   /** An open job's Money card and tech share change (B296). */
   share?: ShareView;
-  /** B255: Resend and Choose a tech show only with `job.assign` (display only). */
+  /** Who can take it, Send and Resend show only with `job.assign` (display only). */
   canAssign: boolean;
   resend?: ResendView;
   choose?: ChooseTechView;
+  /** Send to N free techs (B374). */
+  sendFree?: SendFreeView;
   /** B227: Cancel job shows only with `job.cancel` (display only). */
   canCancel?: boolean;
   cancel?: CancelView;
@@ -73,7 +77,7 @@ type PanelProps = {
   onCloseFilters: () => void;
   onSelect: (id: string) => void;
   onCloseJob: () => void;
-  /** Assign tech in a row: opens the drawer on its Choose a tech list. */
+  /** Assign tech in a row: opens the job's panel. */
   onAssign: (id: string) => void;
   older: JobsPages["older"];
   onRetry: () => void;
@@ -123,6 +127,7 @@ export function JobsPanel(props: PanelProps) {
   }
   // After a 403 or 404 the held jobs must not show, the drawer's either.
   const shown = props.state === "error" ? undefined : props.page;
+  const openJob = shown?.items.find((job) => job.id === props.selectedId);
   const chips = filterChips({
     filters: props.filters,
     techs: props.techs,
@@ -132,8 +137,8 @@ export function JobsPanel(props: PanelProps) {
   });
   return (
     <>
-      {/* Its own layer, so the banners stay under an open drawer. */}
-      <div style={{ isolation: "isolate" }}>
+      {/* Its own layer, so the banners stay under an open drawer. An open job keeps its room free. */}
+      <div className={openJob && DRAWER_ROOM} style={{ isolation: "isolate" }}>
         <LateAssigns late={props.choose?.late ?? []} />
         {header}
         <div
@@ -164,28 +169,31 @@ export function JobsPanel(props: PanelProps) {
         </div>
         <Body {...props} />
       </div>
-      <FilterDrawer
-        open={props.filtersOpen}
-        filters={props.filters}
-        techs={props.techs}
-        count={shown?.totals.jobs ?? 0}
-        onFilters={props.onFilters}
-        onReset={props.onReset}
-        onClose={props.onCloseFilters}
-      />
+      <OverPanel>
+        <FilterDrawer
+          open={props.filtersOpen}
+          filters={props.filters}
+          techs={props.techs}
+          count={shown?.totals.jobs ?? 0}
+          onFilters={props.onFilters}
+          onReset={props.onReset}
+          onClose={props.onCloseFilters}
+        />
+      </OverPanel>
       <JobDrawer
-        job={shown?.items.find((job) => job.id === props.selectedId)}
+        job={openJob}
         detail={props.detail}
         correction={props.correction}
         share={props.share}
         canAssign={props.canAssign}
         resend={props.resend}
         choose={props.choose}
+        sendFree={props.sendFree}
         canCancel={props.canCancel ?? false}
         cancel={props.cancel}
         edit={props.edit}
         closePhoto={props.closePhoto}
-        {...(props.estimate && { estimate: props.estimate })}
+        estimate={props.estimate}
         userId={props.userId ?? null}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}

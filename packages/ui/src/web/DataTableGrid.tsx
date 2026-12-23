@@ -10,6 +10,12 @@ import type {
   DataTableSelection,
 } from "./data-table-types";
 
+/** A row is open beside the table (a Drawer from 1200 px): what does not fit goes, no side scroll. */
+const BESIDE_NEEDS = {
+  medium: "min-[1200px]:@max-[560px]:hidden",
+  wide: "min-[1200px]:@max-[860px]:hidden",
+};
+
 export type DataTableGridProps<Row extends object> = {
   label: string;
   columns: DataTableColumn<Row>[];
@@ -33,6 +39,9 @@ const HEAD_CELL =
 const cellAlign = (align: DataTableColumn<object>["align"]) =>
   align === "end" ? "text-end" : "text-start";
 
+const fits = (isBeside: boolean, { besideNeeds }: Pick<DataTableColumn<object>, "besideNeeds">) =>
+  isBeside && besideNeeds ? BESIDE_NEEDS[besideNeeds] : undefined;
+
 export function DataTableGrid<Row extends object>({
   label,
   columns,
@@ -44,12 +53,13 @@ export function DataTableGrid<Row extends object>({
   rowOpen,
   rowAction,
 }: DataTableGridProps<Row>) {
+  const isBeside = rowOpen?.openId !== undefined;
   const columnCount = columns.length + (selection ? 1 : 0) + (rowAction ? 1 : 0);
 
   return (
     // scroll-pt-10: Shift+Tab stops below the 40 px sticky labels, not under them.
     // isolate: the labels' z-10 stays in the table, never over a drawer on the page.
-    <div className="isolate min-h-0 flex-1 scroll-pt-10 overflow-auto">
+    <div className="@container isolate min-h-0 flex-1 scroll-pt-10 overflow-auto">
       <table aria-label={label} className="m-0 w-full border-collapse font-sans">
         <thead className="sticky top-0 z-10">
           <tr className="h-10 bg-bg-surface">
@@ -69,13 +79,13 @@ export function DataTableGrid<Row extends object>({
                 key={column.id}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={cn(HEAD_CELL, CELL, cellAlign(column.align))}
+                className={cn(HEAD_CELL, CELL, cellAlign(column.align), fits(isBeside, column))}
               >
                 {column.header}
               </th>
             ))}
             {rowAction ? (
-              <th scope="col" className={cn(HEAD_CELL, CELL)}>
+              <th scope="col" className={cn(HEAD_CELL, CELL, isBeside && BESIDE_NEEDS.wide)}>
                 <span className="sr-only">{rowAction.columnLabel}</span>
               </th>
             ) : null}
@@ -116,6 +126,7 @@ function GridRow<Row extends object>({
 }: Pick<DataTableGridProps<Row>, "columns" | "selection" | "rowOpen" | "rowAction"> & {
   item: DataTableSection<Row>["rows"][number];
 }) {
+  const isBeside = rowOpen?.openId !== undefined;
   const isOpen = rowOpen?.openId === id;
   const action = rowAction?.forRow(row);
   const openButton = rowOpen ? <OpenButton rowOpen={rowOpen} row={row} isOpen={isOpen} /> : null;
@@ -147,14 +158,22 @@ function GridRow<Row extends object>({
           key={column.id}
           // Without a limit a long one-line text would widen its column instead of being cut.
           style={{ maxWidth: column.minWidth ?? column.width }}
-          className={cn(CELL, cellAlign(column.align))}
+          className={cn(
+            CELL,
+            cellAlign(column.align),
+            fits(isBeside, column),
+            // The first column gives its room first.
+            i === 0 && isBeside && "min-[1200px]:@max-[860px]:max-w-[120px]!",
+          )}
         >
           {i === 0 && !selection ? openButton : null}
           {column.cell(row)}
         </td>
       ))}
       {rowAction ? (
-        <td className={cn(CELL, "text-end")}>{action ? <ActionButton action={action} /> : null}</td>
+        <td className={cn(CELL, "text-end", isBeside && BESIDE_NEEDS.wide)}>
+          {action ? <ActionButton action={action} /> : null}
+        </td>
       ) : null}
     </tr>
   );

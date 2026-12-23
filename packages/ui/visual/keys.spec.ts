@@ -81,6 +81,70 @@ test("web-drawer keys: Escape closes, Tab stays inside, focus returns to the tri
   await expect(trigger).toBeFocused();
 });
 
+// B374 (agent-os/specs/2026-12-23-0011-web-side-panel-job). Stories: "Beside" and "Dimmed" each
+// have a button "Open job #1042" that opens the panel "Kevin Brooks" (`modal` false and true) and a
+// second button on the page, "Another job", after it.
+async function openPanel(page: Page, story: "beside" | "dimmed", width: number) {
+  await page.setViewportSize({ width, height: 800 });
+  await open(page, `web-drawer--${story}`);
+  const trigger = page.getByRole("button", { name: "Open job #1042" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const panel = page
+    .getByRole("dialog", { name: "Kevin Brooks" })
+    .or(page.getByRole("region", { name: "Kevin Brooks" }));
+  await expect(panel).toBeVisible();
+  return { trigger, panel };
+}
+
+test("web-drawer size: Given a page under 600 px, then the panel fills the screen and nothing scrolls sideways", async ({
+  page,
+}) => {
+  for (const width of [599, 390]) {
+    const { panel } = await openPanel(page, "beside", width);
+
+    // It slides in first.
+    await expect.poll(async () => (await panel.boundingBox())?.x).toBe(0);
+    const box = await panel.boundingBox();
+    const sideways = await page.evaluate(() => {
+      const all = [document.documentElement, ...document.querySelectorAll("[aria-labelledby] *")];
+      return all.filter((one) => one.scrollWidth > one.clientWidth && one.clientWidth > 0).length;
+    });
+
+    expect(box).toEqual({ x: 0, y: 0, width, height: 800 });
+    expect(sideways).toBe(0);
+  }
+});
+
+test("web-drawer keys: Given a keyboard, then Escape closes the panel and focus goes back to what opened it; Tab stays inside a dimmed panel and can leave one beside the page", async ({
+  page,
+}) => {
+  const leaves = [];
+  for (const [story, width] of [
+    ["dimmed", 1440],
+    ["beside", 1199],
+    ["beside", 1440],
+  ] as const) {
+    const { trigger, panel } = await openPanel(page, story, width);
+    await expect(panel.locator(":focus").or(panel.and(page.locator(":focus")))).toHaveCount(1);
+
+    let left = false;
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press("Tab");
+      left ||= (await panel.locator(":focus").count()) === 0;
+    }
+    leaves.push(left);
+    // From inside again, as Escape belongs to the panel.
+    await panel.getByRole("button", { name: "Close" }).focus();
+    await page.keyboard.press("Escape");
+
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+
+  expect(leaves).toEqual([false, false, true]);
+});
+
 test("web-navsheet keys: Escape closes, Tab stays inside, focus returns to the trigger", async ({
   page,
 }) => {

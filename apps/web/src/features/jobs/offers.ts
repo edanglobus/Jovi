@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
 import type { JobDetail, JobOpenOffer } from "@jovi/shared";
 import { t } from "../../i18n";
+import { dayTime } from "./jobs";
 
 const MINUTE_MS = 60_000;
 /** Names shown on the offered line before "+N". */
@@ -52,6 +53,24 @@ export function offeredToText(openOffers: readonly JobOpenOffer[]): string | nul
   });
 }
 
+/** Who gave the job back, when, and why in their words (B374); null when no one did. */
+export function givenBackText(
+  given: JobDetail["givenBack"],
+  timeZone: string,
+  now: Date,
+): { title: string; body: string } | null {
+  if (!given) return null;
+  return {
+    title: given.techName
+      ? t("jobs.givenBack", { name: given.techName })
+      : t("jobs.givenBackNoName"),
+    body: t("jobs.givenBackLine", {
+      when: dayTime(given.at, timeZone, now),
+      reason: given.reason,
+    }),
+  };
+}
+
 export interface ResendOutcome {
   message: string;
   /** No answer came: Try again sends the same call. */
@@ -70,4 +89,11 @@ export function resendOutcome(code: string | null): ResendOutcome {
   }
   const noAnswer = code === null || code === "service_unavailable";
   return { message: t("jobs.offers.failed"), tryAgain: noAnswer, readAgain: !noAnswer };
+}
+
+/** The same for a failed Send to the free techs (B374). */
+export function sendOutcome(code: string | null): ResendOutcome {
+  const outcome = resendOutcome(code);
+  const known = code === "no_techs" || code === "job_not_open";
+  return known ? outcome : { ...outcome, message: t("jobs.send.failed") };
 }

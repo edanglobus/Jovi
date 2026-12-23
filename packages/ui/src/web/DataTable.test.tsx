@@ -558,6 +558,29 @@ describe("@jovi/ui/web DataTable groups", () => {
   });
 
   describe("Open a row", () => {
+    it("Given a row open beside a narrow table, then a column with besideNeeds and the row action may go; with none open every cell stays", () => {
+      const columns = base.columns.map((one, i) =>
+        i === 1 ? { ...one, besideNeeds: "wide" } : one,
+      );
+      const goes = (openId?: string) => {
+        const view = mount(
+          <DataTable
+            {...base}
+            columns={columns as typeof base.columns}
+            rowOpen={{ label: openLabel, onOpen: () => undefined, openId }}
+          />,
+        );
+        const cells = [...view.host.querySelectorAll("tr")].map((row) =>
+          [...row.children].map((cell) => cell.className.includes(":hidden")),
+        );
+        view.done();
+        return cells[1];
+      };
+
+      expect(goes()?.some(Boolean)).toBe(false);
+      expect(goes(base.rowId(jobs[0] as Job))?.slice(0, 2)).toEqual([false, true]);
+    });
+
     it("Given rowOpen, when a row is clicked, then onOpen is called once with that row", () => {
       const onOpen = vi.fn();
       const view = mount(<DataTable {...base} rowOpen={{ label: openLabel, onOpen }} />);

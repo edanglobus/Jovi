@@ -111,41 +111,34 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/jobs/`: `/jobs`, every job of the business (B101, v4 B345, design/v4/jobs-table.png):
   views (`Segmented`), search (250 ms debounce, `q` only from 2 characters, in the POST body,
   never the URL), Filter jobs drawer (Date, Status, Technician, Payment), a chip per filter
-  (`filter-chips.ts`), the table in bands and a job drawer from the row. `searchJobsTable` orders,
+  (`filter-chips.ts`), the table in bands and the job panel from the row (B374). `searchJobsTable` orders,
   groups and counts; `table.ts` says it in words (minutes move with `useNow`, no new ask).
   `hooks/use-jobs-pages.ts`: 25 a page, Show older jobs adds the next page by cursor; past Last 7
   days it drops only the filter's start (`up_to_today`, as days ahead come before earlier ones) and
   asks page one with the rows held plus 25 (100 at most). A row's
-  button: Assign tech opens the drawer on Choose a tech, Call is a `tel:` link. `/v1/calendar`
+  button: Assign tech opens the panel on that job, Call is a `tel:` link. `/v1/calendar`
   (`days` 1) once for time zone and tech names.
-  Filters are page state. The drawer adds Customer and Timeline cards from `GET /v1/jobs/{id}`
-  (B157, `getJobDetail`, `gcTime` 0; the row's customer part while it loads or failed), with a Job
-  card between them when the job has custom fields (B370, `customFieldText`); the phone is a plain
-  `<a>` with `callUrl` from `@jovi/shared`. A done
-  job, for an owner with `job.change_amount_after_close`, shows a Money card and "Correct the
-  amount" instead of Payment (B240, `hooks/use-correction.ts`): `/v1/jobs/{id}/correction-preview`
-  gives the saved money and the API's split for the typed amount (250 ms debounce), a Reason
-  box (B259, must, 300 max), Save sends `correctJobAmount` with one Idempotency-Key per amount
-  and reason, then every `["jobs"]` query reads again. A 409 `parts_above_amount_not_confirmed`
-  opens "Are you sure?" (B267, `parts-confirm.ts`, `PartsConfirmDialog`, mounted beside the
-  drawer so Escape closes only it; no preview means no numbers line, never a silent Save): Save
-  anyway resends the same key with `confirmPartsAboveAmount: true`, kept for Try again. An
-  offered job shows the "No tech has accepted yet" banner with Resend: it opens the Resend to
-  list (B297, `resend.ts`, `hooks/use-resend.ts`, `components/ResendTechs.tsx`; open offers
-  first, never the caller), and `sendOffers` gets the picked `techIds` (a 400 marks refused
-  rows) and names its `openOffers` in the Timeline; the Customer card
-  links Open to `/customers?customer=<id>`; a new or offered job has Choose a tech (`job.assign`
-  only): the free techs list in the drawer, `assignJob`, Tech busy `Dialog` (B255,
-  `hooks/use-choose-tech.ts`; nothing from `features/calendar`, the assign helpers come from
-  `features/ui`, B263). An assign that fails after its list closed shows a banner on the page that
-  names the job (`LateAssigns`, B443), one per job. An open job, with `team.manage`, shows a Money card (Price: the quote, else the job type's range from `priceRangeText`, B310;
-  Tech share `{percent}%` and Change, B296, `hooks/use-job-share.ts`, logic in `share.ts`): one
-  `previewJobPercent` read keyed under `["jobs"]`; Change opens "Tech share for this job"
-  (`ShareChoice` from `features/ui`, `PercentStepper`), the footer becomes Cancel + Save share
-  (`setJobPercent`, null = Business default); a 409 or 404 closes it with a banner and reads
-  `["jobs"]` again. Logic in `jobs.ts`, `detail.ts`,
-  `correction.ts` (amount, "before → after", errors and calls from `features/ui/correction.ts`,
-  B241), `offers.ts` and `assign.ts`; `JobsPanel` is the page without hooks (not in the door).
+  Filters are page state. The job opens in the `@jovi/ui/web` `Drawer` (design/v4/side-panel): beside
+  the list from 1200 px (`DRAWER_ROOM` on the page), over it below. `JobDrawer` puts the parts together:
+  `head.ts` (title, facts, Call / Text / Map), `PanelBanners`, `WhoCanTakeIt`, `JobDetails`, `JobMoney`,
+  `ClosePhotoCard`, the Estimate card, `JobHistory`; `footer.ts` says which buttons a status has. A done
+  job starts with its Money. All from `GET /v1/jobs/{id}` (B157, `getJobDetail`, `gcTime` 0); until it
+  answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
+  the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
+  and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
+  An assign that fails after the panel closed shows a banner on the page that names the job
+  (`LateAssigns`, B443). An offered job has Resend, the Resend to list (B297, `resend.ts`,
+  `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
+  (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
+  opens the form in the same panel, dimmed (B240, `hooks/use-correction.ts`): the split for the typed
+  amount (250 ms debounce), a Reason (B259), Save sends `correctJobAmount` with one Idempotency-Key
+  per amount, percent and reason. A 409 `parts_above_amount_not_confirmed` opens "Are you sure?" (B267,
+  `parts-confirm.ts`): Save anyway resends the same key with `confirmPartsAboveAmount: true`. An open
+  job's Money (`team.manage`) is the quote or the type's range and the tech share with Change (B296,
+  `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again.
+  Edit job, Resend, Filters, New job and the small dialogs are still `features/ui` ones, inside
+  `OverPanel`, which puts them over the panel and keeps their Escape (until B470).
+  `JobsPanel` is the page without hooks (not in the door)
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
@@ -250,7 +243,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (plain props) through `hooks/use-past-members.ts`
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, `StatCard`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and

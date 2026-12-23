@@ -1,17 +1,9 @@
-// The job drawer's Money card and "Correct the amount" card (B240, design
-// jobs-job-drawer-correct-amount, Figma 212:10152), and the drawer's Cancel / Save correction.
+// "Correct the amount" in the job panel (B240, behind its button since B374): the saved money, the
+// form (design jobs-job-drawer-correct-amount, Figma 212:10152) and the footer's Cancel and Save.
 import { type JobListItem, MAX_CORRECTION_REASON } from "@jovi/shared";
+import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import {
-  Button,
-  ErrorState,
-  Icon,
-  LoadingState,
-  muted,
-  PercentStepper,
-  TextField,
-  text,
-} from "../../ui";
+import { ErrorState, Icon, LoadingState, muted, PercentStepper, TextField, text } from "../../ui";
 import { changeLines, correctionInfo, type MoneyLine, moneyCard, reasonHint } from "../correction";
 import type { CorrectionView } from "../hooks/use-correction";
 import { card, cardTitle, line, pairLine } from "./cards";
@@ -64,7 +56,7 @@ export function CorrectionCards({
       </section>
       <section style={card}>
         <div>
-          <h3 style={cardTitle}>{t("jobs.correct.title")}</h3>
+          <h3 style={cardTitle}>{t("jobs.correct.formTitle")}</h3>
           <p style={{ ...line, ...muted, ...text("caption") }}>{t("jobs.correct.hint")}</p>
         </div>
         <TextField
@@ -167,20 +159,14 @@ function ShareLine({ line: one, correction }: { line: MoneyLine; correction: Sho
   );
 }
 
-/** Cancel closes the drawer and sends nothing; Save correction is on for a new valid amount and a reason. */
-export function CorrectionFooter({
-  correction,
-  onCancel,
-}: {
-  correction: Shown;
-  onCancel: () => void;
-}) {
+/** Cancel goes back to the job and sends nothing; Save correction is on for a new valid amount and a reason. */
+export function CorrectionFooter({ correction }: { correction: Shown }) {
   return (
     <>
-      <Button variant="ghost" onPress={onCancel}>
+      <Button variant="secondary" size="sm" onClick={correction.onBack}>
         {t("jobs.correct.cancel")}
       </Button>
-      <Button onPress={correction.onSave} disabled={!correction.canSave}>
+      <Button size="sm" onClick={correction.onSave} disabled={!correction.canSave}>
         {t("jobs.correct.save")}
       </Button>
     </>

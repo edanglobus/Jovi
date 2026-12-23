@@ -129,15 +129,15 @@ Built on B342 primitives, Base UI (Dialog, AlertDialog, Menu, Toast) and TanStac
 (`@tanstack/react-table`, `useTable` with `tableFeatures`). Text props only: callers pass every
 string, `packages/ui` never calls `t()`.
 
-| Name            | Props                                                                                                                                                                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?` |
-| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                               |
-| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                |
-| `Drawer`        | `title`, `eyebrow?`, `closeLabel`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                             |
-| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                               |
-| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                            |
-| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                 |
+| Name            | Props                                                                                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?` |
+| `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                             |
+| `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                              |
+| `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children` |
+| `Menu`          | `label` (names the icon button), `items` `{label, onSelect, icon?, destructive?, disabled?}[]`, `icon?` (`more`), `trigger?`, `defaultOpen?`                                                                                                                             |
+| `ToastProvider` | `label` (names the live region), `closeLabel`, `timeout?` 5000; any child calls `useToast().show({title, description?, tone?})`                                                                                                                                          |
+| `EmptyState`    | `title`, `body?`, `icon?`, `children` (the action buttons)                                                                                                                                                                                                               |
 
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
@@ -158,13 +158,26 @@ string, `packages/ui` never calls `t()`.
 - Under 900 px of window (not of card) `card(row)` `{start, end?, note?, status?}` replaces the
   table and `totals.short` replaces `totals.items`. No `card`, or `selection`: the table stays.
   A story tagged `small-screen` is screenshotted at 390 px
+- With a row open (`openId`) and the panel beside it (from 1200 px), a column shows only in a table as wide
+  as its `besideNeeds` (`medium` 560 px, `wide` 860 px), the row action only from 860 px: no side scroll
 - Table files: `use-data-table.ts` (TanStack), `DataTableGrid` (table), `DataTableCards`,
   `DataTableParts` (shared by both), `data-table-types.ts`
 - Memoize `rows` or `groups` (`useMemo`): a new array each render rebuilds every row. A later `pageSize`
   applies at once (only the page index is state)
+- `Drawer` is the one side panel (B374, design/v4/side-panel), 560 px, the whole screen under 600 px.
+  `modal` (typing) is always dimmed and only its buttons and Escape close it. `modal={false}` (looking)
+  sits beside the page from 1200 px: a region with no focus trap, and the page keeps room with
+  `className={DRAWER_ROOM}`. `subject` is what it shows (a job's id): a new one takes the focus in.
+  Under 600 px `actions` go in a menu behind `moreLabel`. Taken away while open, it leaves the focus
+  to what replaced it
+- A Drawer's body is `DrawerSection` (title, aside), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
+  `DrawerLines`, `DrawerAmount`, `DrawerNote`, `DrawerPhoto` (all in `DrawerParts.tsx`): the app can't
+  style with classes, so a new look goes there
+- `use-media.ts` `useMedia(query)` for what classes alone can't do (another role, a menu)
+- A `Menu` item gives the focus back to the button before its action, so a dialog it opens keeps it
 - Dialog's card is `max-h-full overflow-y-auto`: on short or zoomed windows it scrolls and the
   footer buttons stay reachable. `useToast().show` is the same function every render
-- Base UI's Dialog popup sets no `aria-modal`; Dialog and Drawer add `aria-modal="true"`
+- Base UI's Dialog popup sets no `aria-modal`; Dialog and a dimmed Drawer add `aria-modal="true"`
 - Focus trap, Escape, focus back and menu arrows are checked in `visual/keys.spec.ts`
 
 ## Web shell pieces (B344, design v4 303:1709)
@@ -217,7 +230,8 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 - `pnpm storybook` to look at it; `pnpm build-storybook && pnpm test:visual` screenshots every
   story and compares it to `visual/__screenshots__` (CI job `visual`). Change a baseline only for
   an intended visual change: `pnpm test:visual --update-snapshots`, and say so in the PR. A new
-  baseline made locally can fail CI on text anti-aliasing: take `*-actual.png` from the failed
+  baseline made locally can fail CI on text anti-aliasing (run it with the Chromium of this Playwright version:
+  `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw pnpm exec playwright install chromium-headless-shell`), else take `*-actual.png` from the failed
   run's `visual-report` artifact (`gh api .../actions/artifacts/<id>/zip`) as the baseline
 - One component per file, exported through `src/index.ts`
 - Standards: `@agent-os/standards/mobile/components.md`, `@agent-os/standards/mobile/ui-and-design.md`

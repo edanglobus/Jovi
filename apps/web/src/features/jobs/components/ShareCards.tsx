@@ -1,82 +1,37 @@
-// An open job's Money card with the Tech share row (B296, design jobs-job-drawer-tech-share-row,
-// Figma 222:12213), the "Tech share for this job" card (-change, Figma 223:11916) and the
-// drawer's Cancel / Save share while it is open.
+// An open job's tech share in the panel's Money part (B296, B374), the "Tech share for this job"
+// card (design jobs-job-drawer-tech-share-row-change, Figma 223:11916) and the footer's Cancel and
+// Save share while it is open.
+import { Button, type DrawerFact, TextLink } from "@jovi/ui/web";
 import type { CSSProperties, ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Button, muted, PercentStepper, text } from "../../ui";
+import { muted, PercentStepper, text } from "../../ui";
 import type { ShareChangeView, ShareRowView } from "../hooks/use-job-share";
-import { card, cardTitle, line, pairLine } from "./cards";
+import { card, cardTitle, line } from "./cards";
 
-const strong: CSSProperties = { color: "var(--color-ink)", fontWeight: 600 };
 const column: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-xs)" };
-const linkStyle: CSSProperties = {
-  border: "none",
-  background: "none",
-  padding: 0,
-  color: "var(--color-accent)",
-  cursor: "pointer",
-  ...text("subhead"),
-};
-
-/** "<percent>%" and Change; no number while loading; the couldn't-load line and Try again. */
-function ShareRow({ row, onChange }: { row: ShareRowView; onChange: (() => void) | null }) {
-  let value: ReactNode = null;
-  if (row.state === "ready") {
-    value = (
-      <span style={{ display: "flex", gap: "var(--space-sm)", alignItems: "baseline" }}>
-        <span style={strong}>{t("jobs.money.percent", { percent: row.percent })}</span>
-        {onChange ? (
-          <button type="button" onClick={onChange} style={linkStyle}>
-            {t("jobs.money.change")}
-          </button>
-        ) : null}
-      </span>
-    );
+/** Tech share: "35%" and Change; no number while loading; the couldn't-load line and Try again. */
+export function shareFact(row: ShareRowView, onChange: (() => void) | null): DrawerFact {
+  const label = t("jobs.money.share");
+  if (row.state === "loading") return { label, value: null };
+  if (row.state === "error") {
+    return {
+      label,
+      value: (
+        <>
+          {t("jobs.share.error")} <TextLink onClick={row.onRetry}>{t("ui.error.retry")}</TextLink>
+        </>
+      ),
+    };
   }
-  return (
-    <>
-      <p style={pairLine}>
-        <span style={muted}>{t("jobs.money.share")}</span>
-        {value}
-      </p>
-      {row.state === "error" ? (
-        <p style={{ ...pairLine, alignItems: "center" }}>
-          <span style={muted}>{t("jobs.share.error")}</span>
-          <button type="button" onClick={row.onRetry} style={linkStyle}>
-            {t("ui.error.retry")}
-          </button>
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-/** Money: "Set when the job is closed", Price (none without a quoted price) and Tech share. */
-export function ShareMoneyCard({
-  row,
-  price,
-  onChange,
-}: {
-  row: ShareRowView;
-  price: string | null;
-  /** null while the change card is open. */
-  onChange: (() => void) | null;
-}) {
-  return (
-    <section style={card}>
-      <div>
-        <h3 style={cardTitle}>{t("jobs.money.title")}</h3>
-        <p style={{ ...line, ...muted, ...text("caption") }}>{t("jobs.share.sub")}</p>
-      </div>
-      {price === null ? null : (
-        <p style={pairLine}>
-          <span style={muted}>{t("jobs.share.price")}</span>
-          <span style={strong}>{price}</span>
-        </p>
-      )}
-      <ShareRow row={row} onChange={onChange} />
-    </section>
-  );
+  return {
+    label,
+    value: (
+      <span style={{ display: "inline-flex", gap: "var(--space-md)", alignItems: "baseline" }}>
+        {t("jobs.money.percent", { percent: row.percent })}{" "}
+        {onChange ? <TextLink onClick={onChange}>{t("jobs.money.change")}</TextLink> : null}
+      </span>
+    ),
+  };
 }
 
 const choiceStyle = (picked: boolean): CSSProperties => ({
@@ -128,9 +83,9 @@ function Choice({
 export function ShareChangeCard({ change }: { change: ShareChangeView }) {
   const { choice, saving } = change;
   return (
-    <section style={card}>
+    <div style={{ ...card, marginBlockStart: "var(--space-md)" }}>
       <div>
-        <h3 style={cardTitle}>{t("jobs.share.title")}</h3>
+        <h4 style={cardTitle}>{t("jobs.share.title")}</h4>
         <p style={{ ...line, ...muted, ...text("caption") }}>{t("jobs.share.body")}</p>
       </div>
       <Choice
@@ -156,7 +111,7 @@ export function ShareChangeCard({ change }: { change: ShareChangeView }) {
           {change.failed}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -164,10 +119,10 @@ export function ShareChangeCard({ change }: { change: ShareChangeView }) {
 export function ShareFooter({ change }: { change: ShareChangeView }) {
   return (
     <>
-      <Button variant="ghost" onPress={change.onCancel}>
+      <Button variant="secondary" size="sm" onClick={change.onCancel}>
         {t("jobs.share.cancel")}
       </Button>
-      <Button onPress={change.onSave} disabled={!change.canSave}>
+      <Button size="sm" onClick={change.onSave} disabled={!change.canSave}>
         {t("jobs.share.save")}
       </Button>
     </>
