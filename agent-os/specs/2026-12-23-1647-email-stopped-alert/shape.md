@@ -11,19 +11,19 @@ Backlog: B509. When emails stop, Edan gets an email from Google within minutes, 
   budgets, in `infra/terraform/bootstrap`
 - The API logs JSON to Cloud Logging (`jsonPayload.message`, `severity`)
 
-| Log line                                                                   | Level | Alert | Means                                           |
-| -------------------------------------------------------------------------- | ----- | ----- | ----------------------------------------------- |
-| `email_code_send_failed`                                                   | error | yes   | A login, sign-up, reset or change code not sent |
-| `invite_email_send_failed`                                                 | error | yes   | An invite not sent                              |
-| `email_change_notice_failed`                                               | warn  | yes   | "Your email was changed" not sent               |
-| `email_code_daily_cap_reached`                                             | error | yes   | No more codes today                             |
-| `email_daily_cap_reached`                                                  | error | yes   | Customer emails wait for tomorrow               |
-| `email_business_cap_reached`                                               | error | yes   | The same for one business                       |
-| `... email failed` (receipt, invoice, on the way, review, feedback; soon estimate), reason `not_allowed` | error | yes | Our key or domain is refused |
-| `event delivery gave up`, `queue item parked`, from `EmailSendFailed`       | error | yes   | The provider was down through every retry       |
-| `... email failed`, reason `rejected`                                      | error | no    | One bad address, not an outage                  |
-| `event delivery failed`, `queue item failed`                               | warn  | no    | A retry is coming                               |
-| `email_daily_cap_near`                                                     | warn  | no    | Emails still go out                             |
+| Log line                                                                                                 | Level | Alert | Means                                           |
+| -------------------------------------------------------------------------------------------------------- | ----- | ----- | ----------------------------------------------- |
+| `email_code_send_failed`                                                                                 | error | yes   | A login, sign-up, reset or change code not sent |
+| `invite_email_send_failed`                                                                               | error | yes   | An invite not sent                              |
+| `email_change_notice_failed`                                                                             | warn  | yes   | "Your email was changed" not sent               |
+| `email_code_daily_cap_reached`                                                                           | error | yes   | No more codes today                             |
+| `email_daily_cap_reached`                                                                                | error | yes   | Customer emails wait for tomorrow               |
+| `email_business_cap_reached`                                                                             | error | yes   | The same for one business                       |
+| `... email failed` (receipt, invoice, on the way, review, feedback; soon estimate), reason `not_allowed` | error | yes   | Our key or domain is refused                    |
+| `event delivery gave up`, `queue item parked`, from `EmailSendFailed`                                    | error | yes   | The provider was down through every retry       |
+| `... email failed`, reason `rejected`                                                                    | error | no    | One bad address, not an outage                  |
+| `event delivery failed`, `queue item failed`                                                             | warn  | no    | A retry is coming                               |
+| `email_daily_cap_near`                                                                                   | warn  | no    | Emails still go out                             |
 
 ## Can CI make the alert? No
 
