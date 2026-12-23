@@ -1,0 +1,84 @@
+// Everything the open job's panel reads and does: its detail, money, tech share, who can take it,
+// close, cancel, edit and resend. Any page can open a job with it (Jobs, Customers, Team, B469).
+import type { JobListItem } from "@jovi/shared";
+import { useBusinesses, useUserId } from "../../auth";
+import { chooseTechShown } from "../assign";
+import { useCancel } from "./use-cancel";
+import { useChooseTech } from "./use-choose-tech";
+import { useCloseJob } from "./use-close-job";
+import { useClosePhoto } from "./use-close-photo";
+import { useCorrection } from "./use-correction";
+import { useEditJob } from "./use-edit-job";
+import { useJobDetail } from "./use-job-detail";
+import { useJobShare } from "./use-job-share";
+import { useOpenJob } from "./use-open-job";
+import { useResend } from "./use-resend";
+import { useSendFree } from "./use-send-free";
+
+export type JobPanelAsk = {
+  businessId: string | null;
+  /** The open job; null keeps the hook asking nothing, but a late failure still finds its banner. */
+  selectedId: string | null;
+  /** The open job's row in the page's list now, never a copy. */
+  listed: JobListItem | undefined;
+  /** When that list was read (`dataUpdatedAt`): a detail read later wins over the row. */
+  listedAt: number;
+  /** The business's; null until known. */
+  timeZone: string | null;
+};
+
+export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone }: JobPanelAsk) {
+  const businesses = useBusinesses();
+  const detail = useJobDetail(businessId, selectedId);
+  // The list may drop the job while its panel is open.
+  const selected = useOpenJob(businessId, selectedId, listed, listedAt, detail);
+  // The open business's actions, for display only; the API checks each call.
+  const actions = businessId === null ? [] : (businesses[businessId] ?? []);
+  const correction = useCorrection(businessId, selected, actions);
+  // B296: an open job's tech share; `team.manage` is for display only, the API decides.
+  const status = detail.state === "ready" ? detail.job.status : selected?.status;
+  const share = useJobShare(businessId, selectedId, status, actions);
+
+  // B374: Who can take it, Send and Resend; `job.assign` is for display only, the API checks each call.
+  const canAssign = actions.includes("job.assign");
+  const resend = useResend(businessId, selectedId);
+  const choose = useChooseTech(
+    businessId,
+    selected ?? null,
+    status !== undefined && chooseTechShown(status, canAssign),
+  );
+  const sendFree = useSendFree(businessId, selected ?? null);
+  // B227: Cancel job; `job.cancel` is for display only, the API decides.
+  const canCancel = actions.includes("job.cancel");
+  const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);
+  const userId = useUserId();
+  // B273: Edit job; `job.create` is for display only, the API decides.
+  const edit = useEditJob(businessId, selectedId, detail, actions);
+  // B321: Close the job; `job.close` is for display only, the API decides.
+  const close = useCloseJob(businessId, selected ?? null, detail, actions);
+  // B314: a done job's close photo, asked when its drawer opens.
+  const closePhoto = useClosePhoto(businessId, selectedId, status, timeZone ?? "UTC");
+
+  return {
+    openJob: selected,
+    detail,
+    correction,
+    share,
+    canAssign,
+    resend,
+    choose,
+    sendFree,
+    canCancel,
+    cancel,
+    edit,
+    close,
+    closePhoto,
+    /** B334: the business whose jobs may have an Estimate card (`job.close`), else null. */
+    estimatesOf: actions.includes("job.close") ? businessId : null,
+    userId,
+    /** Assigns, sends, closes and corrections that failed after their panel closed: for `LateAssigns`. */
+    late: [...choose.late, ...sendFree.late, ...close.late, ...correction.late],
+  };
+}
+
+export type JobPanelView = ReturnType<typeof useJobPanel>;
