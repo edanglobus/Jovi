@@ -30,14 +30,14 @@ Each line becomes one test with the same words. Source: backlog B532, B533 (what
 ## Words and screens
 
 - [x] Given an `estimate_email_failed` notice, when it shows as a push, on the web and on the phone, then it says "Estimate email failed", it has its own owner switch, and a tap on the phone opens the owner's job; an app that does not know it shows a plain notice
-- [x] Given each mark on the web's estimate page and drawer card, also on the version before a draft, when it shows, then it says which, and Resend sends once and the banner goes
+- [x] Given each mark on the web's estimate page and drawer card, also on the version before a draft, when it shows, then it says which, and Resend sends once and the banner goes; text typed over the draft stays, also when it is refused
 - [x] Given no saved email, a decided estimate or a closed job, when the page shows, then there is no Resend; given a refused resend, then the page says why and reads again
 
 ## Permissions
 
 - [x] Given a tech who added the job, when the email failed or was corrected, then they read null and false and the owner the marks; a tech with the job given to them reads both and may resend; another tech or business B gets 404
 - [x] Given a signed-in caller, when they run `estimate_email` or `settle_estimate_email`, then 42501; no role may run the doors, and no member can enqueue `messaging.estimate_email_failed`
-- [x] Given an erased customer, when `jobs.estimates` and the audit log are read, then no hash of their email is left
+- [x] Given an erased customer, when `jobs.estimates` and the audit log are read, then no hash of their email is left, also when the listener was saving one during the erase
 
 ## Out of scope
 

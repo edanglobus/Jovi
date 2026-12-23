@@ -123,7 +123,11 @@ export const sendEstimateEmail =
     // A database error throws: the retry carries the same key and body, so still one email.
     const settle = async (failed: boolean) => {
       const settled = await estimates.settleEmail({ businessId, estimateId, emailId, failed });
-      if (settled.outcome !== "unchanged") log.info("estimate email settled", settled);
+      if (settled.outcome === "unchanged") return;
+      log.info("estimate email settled", {
+        outcome: settled.outcome,
+        count: settled.outcome === "failed" ? settled.notifications : 0,
+      });
     };
     const facts = await estimates.facts(businessId, estimateId, emailId);
     if (facts.outcome === "skipped") {

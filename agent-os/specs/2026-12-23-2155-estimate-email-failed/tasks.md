@@ -12,4 +12,4 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-23
 - [x] 7. API: resend use case and route, listener settles, queue kind and handler, fields from the row
 - [x] 8. Web banner, card, hook; words; phone `tapAction`
 - [x] 9. Docs: `architecture.md`, `supabase/AGENTS.md`, F17 owner list in `product-spec.md`, B533's known limit points here
-- [ ] 10. Reviews (code, spec, security, db), `pnpm verify`, `pnpm test:db`, retro, PR ready
+- [x] 10. Reviews (code, spec, security, db), `pnpm verify`, `pnpm test:db`, retro, PR ready

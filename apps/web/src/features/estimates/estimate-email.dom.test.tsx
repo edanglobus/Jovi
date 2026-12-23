@@ -21,7 +21,10 @@ import {
   setUp,
   shown,
   tearDown,
+  type,
+  values,
   words,
+  writes,
 } from "../../../test/estimate-page.fake";
 import { EstimatePage } from ".";
 
@@ -101,6 +104,29 @@ describe("the banner of a failed or outdated email", () => {
       expect(sentTo("resendEstimate").map((one) => one.params)).toEqual([{ estimateId: first.id }]);
       expect(bannerOf(says)).toBeUndefined();
       expect(button("Save draft")).toBeDefined();
+    },
+  );
+
+  it.each([
+    [200, undefined, /emailing it again/i],
+    [409, () => failed(409, "already_decided"), /already marked the customer.s answer/i],
+  ])(
+    "Given text typed over a draft, when version 1 is resent and it answers %i, then the text stays",
+    async (_status, answer, says) => {
+      const first = estimate({ status: "sent", emailFailedAt: FAILED_AT });
+      server.estimates = [first, estimate({ version: 2, previousVersionId: first.id })];
+      await open(EstimatePage);
+      await type("text", "Rekey three cylinders");
+      await type("note", "Call before you come.");
+      if (answer) server.answers.resendEstimate = answer;
+
+      await press(inBanner(FAILED, "Resend"));
+
+      expect(sentTo("resendEstimate")).toHaveLength(1);
+      expect(news()).toMatch(says);
+      expect(values("text")[0]).toBe("Rekey three cylinders");
+      expect(values("note")).toEqual(["Call before you come."]);
+      expect(writes()).toHaveLength(1);
     },
   );
 

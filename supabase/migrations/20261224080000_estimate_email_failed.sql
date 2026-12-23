@@ -50,14 +50,15 @@ begin
      and j.customer_id = erase_customer_details.customer
      and (j.address, j.notes, j.custom_fields, j.cancel_reason)
          is distinct from ('erased', null, '{}'::jsonb, null);
+  -- Every estimate, also one with nothing to clear: only a write waits for jobs.claim_estimate_email,
+  -- which may be saving the hash right now.
   update jobs.estimates e
      set note = null, emailed_inbox = null
     from jobs.jobs j
    where j.business_id = erase_customer_details.business
      and j.customer_id = erase_customer_details.customer
      and e.business_id = j.business_id
-     and e.job_id = j.id
-     and num_nonnulls(e.note, e.emailed_inbox) > 0;
+     and e.job_id = j.id;
   update jobs.estimate_lines l
      set text = 'erased'
     from jobs.estimates e

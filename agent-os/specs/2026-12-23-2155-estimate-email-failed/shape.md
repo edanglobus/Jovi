@@ -92,7 +92,12 @@ Start from the newest texts; new functions are `security definer`, no caller (42
 ## Known limits
 
 - Estimates emailed before this ships never show `emailChanged`. The pilot has not started
-- Minutes of a deploy: the old API may deliver a resend with the old key, without settling it
+- Minutes of a deploy: the old API may deliver a resend with the old key, without settling it. It also has no handler for
+  `messaging.estimate_email_failed`, so it can use up that item's tries: then no mark and no notice
+- An event queued before this ships has no `emailId`, so its key is the old one: a correction plus a Resend may mail the new
+  address twice
+- A tech who added the job reads no mark, but a resend that emails takes longer than one that doesn't: its time can hint at one
+- Mailed to A, corrected to B and resent, then back to A: a Resend mails A again, on purpose, as the last email went to B
 
 ## Out of scope
 

@@ -1533,6 +1533,36 @@ describe("resend of a failed or outdated estimate email (B532)", () => {
     expect(mailedTo(world)).toEqual([NEW]);
   });
 
+  it("Given an email that is being claimed, when the customer is erased, then the erase waits for it and no hash is left", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    // No note and no hash yet: nothing on the row shows that there is something to erase.
+    const { id } = await estimateOf(
+      await callAs(world, s.olive, "POST", `/v1/jobs/${jobId}/estimates`, {
+        businessId: s.businessId,
+        lines: LINES,
+        taxBasisPoints: 825,
+      }),
+      201,
+    );
+    await expectStatus(await send(s, id), 200);
+    await db.admin`update jobs.estimates set emailed_inbox = null where id = ${id}`;
+    await cancel(s, jobId);
+    let erased: Promise<void> | undefined;
+
+    await db.admin.begin(async (tx) => {
+      const [me] = await tx`select pg_backend_pid() as pid`;
+      await tx`update jobs.estimates set emailed_inbox = 'the hash' where id = ${id}`;
+      erased = erase(s, jobId);
+      await untilWaiting(db.admin, me?.pid as number, 1);
+    });
+    await erased;
+
+    const [row] = await db.admin`select emailed_inbox from jobs.estimates where id = ${id}`;
+    expect(row).toEqual({ emailed_inbox: null });
+  });
+
   it("Given a failed and a resent email, when the log is read, then it holds no address and no hash of one", async () => {
     const world = makeWorld();
     const s = await shop(world);
