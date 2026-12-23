@@ -13,14 +13,17 @@ Each line becomes one test with the same words. Lists and names: `shape.md`.
 
 ## Icons
 
-- [x] Given every pack icon and every job type icon, then each is a name in `ICONS`, so the phone and the web can draw it
-- [x] Given the name map, then each new name has a Lucide file in both packages and an import in both `Icon.tsx` files
+- [x] Given every pack icon and every job type icon, then each is a name in `JOB_TYPE_ICONS`, so the phone and the web can draw it
+- [x] Given the name map, then each new name has a Lucide file in both packages and an import in the phone `Icon.tsx` and the web `JobTypeIcon.tsx`
+- [x] Given the web's `Icon`, when it is built, then it ships none of the new icons, so they stay out of the first load
 
 ## Create a business
 
 - [x] Given each trade with job types, when a business is created with it, then its job types are loaded in the pack's order
 - [x] Given "other", when a business is created with it, then the answer is 201 with no job types, and the business has none
 - [x] Given a business created with "other", when the same request is sent again, then the answer is the same business and still no job types
+- [x] Given a business created with one trade, when the request is sent again with another trade, then the answer is the same business with the first trade's job types, and no second pack is loaded
+- [x] Given a new business, when two requests with different trades come at the same moment, then only one pack is loaded
 - [x] Given a trade that is not in the list, when a business is created, then the answer is 400 `validation_failed` and nothing is saved
 
 ## Confirm setup
@@ -43,6 +46,7 @@ Each line becomes one test with the same words. Lists and names: `shape.md`.
 - [x] Given a changed job type, when Continue is pressed, then it is saved first and setup is confirmed after
 - [x] Given a job type that fails to save, when Continue is pressed, then setup is not confirmed and the page stays
 - [x] Given the confirm fails, when Continue is pressed, then the invite step still opens
+- [x] Given the confirm never answers, when Continue is pressed, then the invite step opens after 5 seconds
 
 ## Errors
 

@@ -90,7 +90,7 @@ interface JobTypeAnswers {
   /** POST /v1/job-types, one per call (the last repeats). Default 201. */
   add?: ApiAnswer | ApiAnswer[];
   /** POST /v1/get-started/confirm-setup (B488). Default 200, the first step done. */
-  confirm?: ApiAnswer;
+  confirm?: ApiAnswer | "never";
   /** Writes wait for this before they answer. */
   holdWrites?: () => Promise<void>;
 }
@@ -172,15 +172,18 @@ function stubJobTypes(fetch: ReturnType<typeof stubBrowser>["fetch"], answers: J
     return json(201, { jobType: { ...jobType(crypto.randomUUID(), "Job"), ...fields } });
   };
 
-  const confirm = () =>
-    failure(answers.confirm) ??
-    json(200, {
+  const confirm = async () => {
+    if (answers.confirm === "never") return new Promise<Response>(() => undefined);
+    const failed = failure(answers.confirm);
+    if (failed) return failed;
+    return json(200, {
       steps: getStartedStepKeys.map((key) => ({ key, done: key === "job_types_and_split" })),
       doneCount: 1,
       allDone: false,
       hidden: false,
       show: true,
     });
+  };
 
   const percents = () =>
     json(200, {
@@ -235,6 +238,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -944,6 +948,24 @@ describe("continue confirms setup (B488)", () => {
       expect(page.confirms()).toHaveLength(1);
     },
   );
+
+  it("Given the confirm never answers, when Continue is pressed, then the invite step opens after 5 seconds", async () => {
+    const page = await openLoaded({ jobTypes: { confirm: "never" } });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    await pressContinue();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4900);
+    });
+    expect(page.confirms()).toHaveLength(1);
+    expect(page.pathname()).toBe(PATH);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    vi.useRealTimers();
+    await atStep3(page);
+  });
 });
 
 describe("text and styles (B285)", () => {

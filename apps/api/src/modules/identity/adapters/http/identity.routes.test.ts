@@ -26,6 +26,8 @@ type Outcome =
 /** A database that keeps the first business it is given, like identity.create_business. */
 function setup(outcome: Outcome = "created") {
   let saved: Record<string, unknown> | undefined;
+  /** The first pack with job types stays, as in jobs.load_trade_pack. */
+  let types: Record<string, unknown>[] = [];
   const db = createFakeDb((text, params) => {
     if (text.includes("create_business")) {
       if (outcome !== "created") return [{ answer: { outcome } }];
@@ -34,7 +36,7 @@ function setup(outcome: Outcome = "created") {
       saved = { id, name, time_zone, default_tech_percent };
       return [{ answer: { outcome: "created", business: saved } }];
     }
-    const types = JSON.parse(String(params[2])) as Record<string, unknown>[];
+    if (types.length === 0) types = JSON.parse(String(params[2])) as Record<string, unknown>[];
     return [
       {
         answer: types.map((t, n) => ({
@@ -198,6 +200,16 @@ describe("POST /v1/businesses with each trade (B471)", () => {
     const answer = (await again.json()) as { jobTypes: unknown[] };
     expect(answer).toEqual(await first.json());
     expect(answer.jobTypes).toEqual([]);
+  });
+
+  it("Given a business created with one trade, when the request is sent again with another trade, then the answer is the same business with the first trade's job types, and no second pack is loaded", async () => {
+    const { post } = setup();
+    const first = await post({ ...body, tradePack: "plumbing" });
+
+    const again = await post({ ...body, tradePack: "electrical" });
+
+    expect([first.status, again.status]).toEqual([201, 201]);
+    expect(await again.json()).toEqual(await first.json());
   });
 
   it("Given a trade that is not in the list, when a business is created, then the answer is 400 validation_failed and nothing is saved", async () => {

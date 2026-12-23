@@ -14,7 +14,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { getApi } from "../../../api";
 import type { TextKey } from "../../../i18n";
-import { useBusinesses, useOnce } from "../../auth";
+import { useBusinesses, useOnce, withinLimit } from "../../auth";
 import {
   type JobTypeRow,
   type Lines,
@@ -24,6 +24,9 @@ import {
   saveJobTypes,
 } from "../job-types-steps";
 import { SETUP_INVITE_PATH, type SetupSearch, setupBusiness } from "../setup-steps";
+
+/** How long Continue waits for the confirm, so that a hung call holds no page. */
+const CONFIRM_LIMIT_MS = 5 * 1000;
 
 const newId = () => crypto.randomUUID();
 
@@ -96,9 +99,10 @@ export function useSetupJobTypes() {
       setLines(outcome.kind === "lines" ? outcome.lines : {});
       setError(outcome.kind === "error" ? outcome.error : null);
       if (outcome.kind !== "done") return;
-      // B488: Continue counts as checked even with nothing changed. A failure is ignored on
-      // purpose: it only leaves the step open in Get started.
-      await getApi().call(confirmGetStartedSetup, { body: { businessId } });
+      // B488: Continue counts as checked even with nothing changed. A failure or no answer is
+      // ignored on purpose: it only leaves the step open in Get started.
+      const confirm = getApi().call(confirmGetStartedSetup, { body: { businessId } });
+      await withinLimit(confirm, CONFIRM_LIMIT_MS).catch(() => null);
       await navigate({ to: SETUP_INVITE_PATH, search: { businessId } });
     });
 

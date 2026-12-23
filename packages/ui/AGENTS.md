@@ -255,6 +255,9 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
 - New name: one line in `names.ts` and one import in each `Icon.tsx`, from the icon's own file
   (`lucide-react/icons/<file>`, the canonical file, not an alias). Never the package root:
   Metro does not tree-shake. `names.test.ts` checks both doors and builds the web one
+- Trade and job type icons (B471) are in `src/icons/job-type-names.ts`. The phone's `Icon` draws them too; the web
+  has `JobTypeIcon` (same props) for them. Import it only from pages that load on demand: `Icon` is in the
+  web's first load
 - Storybook aliases `@react-native/assets-registry/registry` (imported by react-native-svg's web
   build, gone in RN 0.88) to react-native-web's registry (`.storybook/main.ts`)
 

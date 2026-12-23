@@ -22,7 +22,7 @@ async function createBusinessAs(phone: string, tradePack = "locksmith") {
   const userId = await db.signUp(phone);
   const token = await db.tokenFor(userId);
   const businessId = randomUUID();
-  const create = async () =>
+  const create = async (trade = tradePack) =>
     db.app().request("/v1/businesses", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token.bearer}` },
@@ -30,7 +30,7 @@ async function createBusinessAs(phone: string, tradePack = "locksmith") {
         id: businessId,
         name: "Lone Star Locks",
         timeZone: "America/Chicago",
-        tradePack,
+        tradePack: trade,
       }),
     });
   return { userId, businessId, response: await create(), create };
@@ -128,6 +128,26 @@ describe("POST /v1/businesses with each trade against the real database (B471)",
     expect([response.status, again.status]).toEqual([201, 201]);
     expect(await again.json()).toEqual(await response.json());
     expect(await savedTypes(businessId)).toHaveLength(0);
+  });
+
+  it("Given a business created with one trade, when the request is sent again with another trade, then the answer is the same business with the first trade's job types, and no second pack is loaded", async () => {
+    const { businessId, response, create } = await createBusinessAs("+15125550220", "plumbing");
+    const before = [...(await savedTypes(businessId))];
+
+    const again = await create("electrical");
+
+    expect([response.status, again.status]).toEqual([201, 201]);
+    expect(await again.json()).toEqual(await response.json());
+    expect([...(await savedTypes(businessId))]).toEqual(before);
+  });
+
+  it("Given a new business, when two requests with different trades come at the same moment, then only one pack is loaded", async () => {
+    const { businessId, create } = await createBusinessAs("+15125550221", "other");
+
+    const answers = await Promise.all([create("plumbing"), create("electrical")]);
+
+    expect(answers.map((answer) => answer.status)).toEqual([201, 201]);
+    expect(new Set((await savedTypes(businessId)).map((type) => type.trade_pack)).size).toBe(1);
   });
 
   it("Given a trade that is not in the list, when a business is created, then the answer is 400 validation_failed and nothing is saved", async () => {

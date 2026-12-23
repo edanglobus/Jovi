@@ -59,12 +59,14 @@ import Wrench from "lucide-react-native/icons/wrench";
 import X from "lucide-react-native/icons/x";
 import Zap from "lucide-react-native/icons/zap";
 import { I18nManager } from "react-native";
+import type { JobTypeIconName } from "../icons/job-type-names";
 import { ICON_SIZE, type IconName, type IconProps, mirrors } from "../icons/names";
 import { colors } from "../tokens";
 
 export type { IconName, IconProps };
 
-const GLYPHS: Record<IconName, LucideIcon> = {
+/** The phone draws both maps: only the web has a first load to guard (B471). */
+const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   home: House,
   calendar: Calendar,
   list: List,
@@ -126,7 +128,11 @@ const GLYPHS: Record<IconName, LucideIcon> = {
 const MIRROR = { transform: [{ scaleX: -1 }] };
 
 /** Decorative: the button or row around it carries the meaning for screen readers. */
-export function Icon({ name, size = ICON_SIZE, color = colors.ink }: IconProps) {
+export function Icon({
+  name,
+  size = ICON_SIZE,
+  color = colors.ink,
+}: IconProps<IconName | JobTypeIconName>) {
   const Glyph = GLYPHS[name];
   // Boolean(): react-native-web leaves isRTL undefined.
   const turn = mirrors(name) && Boolean(I18nManager.isRTL);

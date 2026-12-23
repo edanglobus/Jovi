@@ -2,6 +2,9 @@
 -- when; who did it is in the audit log.
 -- Spec: agent-os/specs/2026-12-23-0043-trade-packs
 
+-- Adding the column takes a short lock: give up rather than queue behind a long query.
+set local lock_timeout = '5s';
+
 alter table analytics.get_started add column setup_confirmed_at timestamptz;
 insert into audit.columns (table_name, column_name, personal) values
   ('analytics.get_started', 'setup_confirmed_at', false);
@@ -102,3 +105,40 @@ $$;
 revoke execute on function analytics.confirm_get_started_setup(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function analytics.confirm_get_started_setup(uuid) to jovi_api;
+
+-- As 20261213190000, but the first pack stays: a signup sent again with another trade loads nothing
+-- and answers the job types the business has. Archived ones count too, so no second pack comes in.
+create or replace function jobs.load_trade_pack(business uuid, pack_key text, job_types jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not platform.can(load_trade_pack.business, 'business.manage') then
+    -- Same answer for another business and for a member without the action.
+    raise exception 'only someone who manages the business can load a trade pack'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  -- One load at a time per business, so two packs at once can't both see none.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('jobs.load_trade_pack:' || load_trade_pack.business, 0));
+
+  insert into jobs.job_types (business_id, key, name, icon, duration_minutes, price_min_cents,
+                              price_max_cents, fields, sort, trade_pack)
+  select load_trade_pack.business, t ->> 'key', t ->> 'name', t ->> 'icon',
+         (t ->> 'duration_minutes')::smallint, (t ->> 'price_min_cents')::integer,
+         (t ->> 'price_max_cents')::integer, coalesce(t -> 'fields', '[]'), (e.ord - 1)::smallint,
+         load_trade_pack.pack_key
+    from jsonb_array_elements(load_trade_pack.job_types) with ordinality as e(t, ord)
+   where not exists (select 1 from jobs.job_types other
+                      where other.business_id = load_trade_pack.business
+                        and other.trade_pack <> load_trade_pack.pack_key)
+  on conflict (business_id, key) where deleted_at is null do nothing;
+
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'id', jt.id, 'key', jt.key, 'name', jt.name, 'icon', jt.icon,
+             'duration_minutes', jt.duration_minutes, 'price_min_cents', jt.price_min_cents,
+             'price_max_cents', jt.price_max_cents, 'fields', jt.fields) order by jt.sort, jt.key), '[]')
+      from jobs.job_types jt
+     where jt.business_id = load_trade_pack.business and jt.deleted_at is null);
+end
+$$;

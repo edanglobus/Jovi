@@ -93,18 +93,30 @@ A pack gets an `icon`, for the trade's tile in step 1. The locksmith pack only g
 ### Something else
 
 No job types. `tradePackSchema` drops its "at least one job type" rule. `jobs.load_trade_pack` already
-takes an empty list and `createBusiness` answers `jobTypes: []`. No SQL change for packs.
+takes an empty list and `createBusiness` answers `jobTypes: []`.
+
+### A retry with another trade
+
+The first pick stays. `createBusiness` sent again with the same id and another `tradePack` answers the
+business and the job types it has, and loads nothing: two packs would mix. `jobs.load_trade_pack` checks it
+under a per business lock, so two requests at once can't load two packs. An archived job type still counts as a pick.
+After "other" there is nothing to mix with, so the new pack loads. The owner edits the types on the next step.
 
 ## Icons
 
 No app draws a job type's icon yet, and most of the names are missing from the shared map. So "one the
-phone and the web can draw" means: every trade and job type icon is a name in `ICONS`
-(`packages/ui/src/icons/names.ts`), imported in both `Icon.tsx` files, from the icon's own file.
+phone and the web can draw" means: every trade and job type icon is a name in `JOB_TYPE_ICONS`
+(`packages/ui/src/icons/job-type-names.ts`), imported in each door's icon file, from the icon's own file.
+
+The web's first load is nearly full (350,000 bytes) and `Icon` is in it, so the web draws these with its own
+component, `JobTypeIcon` (`@jovi/ui/web`), which only pages that load on demand import. The phone has no
+first load to guard: its one `Icon` draws both maps.
 
 - `jobTypeIcons` gains `droplets`, `faucet`, `toilet`, `flame`, `zap`, `plug`, `lightbulb`, `fan`, `air-vent`,
   `snowflake`, `thermometer`, `garage`, `washer`, `fridge`, `stove`, `microwave`. The old eight stay. It is the
   `icon` enum of `addJobType` too, so that route accepts more; nothing accepted today is refused
-- `ICONS` gains those, plus the old names it lacks: `car`, `building`, `key`, `lock`, `car-key`, `safe`, `wrench`
+- `JOB_TYPE_ICONS` holds every `jobTypeIcons` name, and `more` for the "Something else" tile. `home` and `more` are
+  in `ICONS` too; `ICONS` itself does not change
 - Lucide files that differ from the name: `key` is `key-round`, `car-key` is `key-square`, `safe` is `vault`,
   `garage` is `warehouse`, `washer` is `washing-machine`, `fridge` is `refrigerator`, `stove` is `cooking-pot`
 
@@ -130,6 +142,7 @@ Database, one additive migration `20261223222000_get_started_confirm.sql` (the n
   `hide_get_started`. The first time is kept; a second call writes nothing. Granted to `jovi_api` only
 - `analytics.get_started`: `job_types_and_split` is done when a save was made (as today) or
   `setup_confirmed_at` is set
+- `jobs.load_trade_pack`: skips the load when another pack was loaded first (see "A retry with another trade")
 - `analytics.hide_get_started`: a row can now exist without a hide, so `on conflict do nothing` would lose
   the Hide. It becomes an update only where `hidden_at is null`; the first hide time is still kept
 
@@ -139,6 +152,7 @@ Database, one additive migration `20261223222000_get_started_confirm.sql` (the n
 sends the confirm after its saves, before it goes to the invite. This is the only screen change here.
 
 - A failed confirm never blocks setup, like a logo: go on to the invite. The step stays open in Get started
+- A confirm with no answer after 5 seconds counts as failed: setup goes on
 - A failed job type save sends no confirm
 - B322 keeps the call when it rebuilds the step. B472 moves it to step 4, for "I have techs" and "I work
   alone". B473 does the same on the phone
@@ -152,6 +166,6 @@ sends the confirm after its saves, before it goes to the invite. This is the onl
 ## Touches
 
 `packages/shared/src/trade-packs`, `packages/shared/src/contract/analytics.ts`, `packages/shared/src/index.ts`,
-`packages/ui/src/icons`, both `Icon.tsx`, `apps/api/src/modules/analytics`, `apps/api/openapi.yaml`,
+`packages/ui/src/icons`, the phone `Icon.tsx`, the web `JobTypeIcon.tsx`, `apps/api/src/modules/analytics`, `apps/api/openapi.yaml`,
 `apps/web/src/features/setup`, `supabase/migrations` (one new file), `supabase/tests`. Table:
-`analytics.get_started`.
+`analytics.get_started`. Function: `jobs.load_trade_pack`.
