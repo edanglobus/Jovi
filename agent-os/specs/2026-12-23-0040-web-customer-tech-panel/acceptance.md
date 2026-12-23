@@ -60,7 +60,12 @@ Each line becomes one test with the same words. Sarah Miller is a customer, Dani
 - [x] Given a close or a correction is on its way, when X is pressed, then spent, the customer's jobs and the balance are read again when it lands
 - [x] Given a correction is being saved, then Back and Cancel are off until it lands
 - [x] Given a correction on its way, when another job's form is opened, then its answer leaves that form as typed
+- [x] Given a correction on its way, when X is pressed and the same job is opened again, then its answer leaves the new form as typed and a failure says so there
+- [x] Given a correction that fails after the panel was closed, then the page names the job and why; if it may have saved, spent is read again
+- [x] Given a correction with no answer that did save, when the money is read again, then the form closes and the job shows the new amount
 - [x] Given the row is older than the job's details, then the panel shows the status of the details
+- [x] Given the row was read after the details and has another status, then the panel shows the row's
+- [x] Given a close or a correction landed, then Money's and Insights' balances are read again too
 - [x] Given a job from a customer, then its Details have no "Open Sarah Miller"; from a tech they do
 - [x] Given that job, when X or Escape is pressed, then the whole panel closes, `customer` leaves the URL, and the focus goes back to the row
 - [x] Given that job, when another row is pressed, then that customer or tech shows, not the job

@@ -105,7 +105,13 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   });
 
   const listed = list.page?.items.find((job) => job.id === selectedId);
-  const panel = useJobPanel({ businessId, selectedId, listed, timeZone });
+  const panel = useJobPanel({
+    businessId,
+    selectedId,
+    listed,
+    listedAt: list.readAt,
+    timeZone,
+  });
 
   const changeFilters = (next: JobFilters) => {
     setFilters(next);

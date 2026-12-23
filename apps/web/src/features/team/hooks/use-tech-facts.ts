@@ -11,7 +11,13 @@ type Part<Value> =
   | ({ state: "ready" } & Value);
 /** null: not theirs to see, so nothing was asked. */
 export type BalancePart = Part<{ balanceCents: number }> | null;
-export type TodayPart = Part<{ jobs: JobsTableRow[]; count: number; timeZone: string }> | null;
+export type TodayPart = Part<{
+  jobs: JobsTableRow[];
+  count: number;
+  timeZone: string;
+  /** When they were read. */
+  readAt: number;
+}> | null;
 
 export type TechFacts = { balance: BalancePart; today: TodayPart; timeZone: string | null };
 
@@ -60,6 +66,7 @@ function useToday(businessId: string, techId: string | null) {
       jobs: query.data.items,
       count: query.data.totals.jobs,
       timeZone,
+      readAt: query.dataUpdatedAt,
     };
   };
   return { today: part(), timeZone };

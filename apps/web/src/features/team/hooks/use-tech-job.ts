@@ -50,11 +50,12 @@ export function useTechJob(
     setOpenJobId(null);
   }
   const facts = useTechFacts(businessId, techId, actions);
-  const jobs = facts.today?.state === "ready" ? facts.today.jobs : [];
+  const today = facts.today?.state === "ready" ? facts.today : null;
   const job = useJobPanel({
     businessId,
     selectedId: openJobId,
-    listed: jobs.find((one) => one.id === openJobId),
+    listed: today?.jobs.find((one) => one.id === openJobId),
+    listedAt: today?.readAt ?? 0,
     timeZone: facts.timeZone,
   });
   return {

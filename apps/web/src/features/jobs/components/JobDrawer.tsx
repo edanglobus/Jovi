@@ -290,6 +290,7 @@ function Body({
       <PanelBanners
         job={detail.job}
         closeNotice={close?.notice}
+        correctionNotice={correction.shown ? correction.notice : null}
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
       {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}

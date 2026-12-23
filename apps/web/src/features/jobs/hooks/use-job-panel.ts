@@ -19,17 +19,19 @@ export type JobPanelAsk = {
   businessId: string | null;
   /** The open job; null keeps the hook asking nothing, but a late failure still finds its banner. */
   selectedId: string | null;
-  /** The open job's row in the page's list now, never a copy: it wins over a detail of the same status. */
+  /** The open job's row in the page's list now, never a copy. */
   listed: JobListItem | undefined;
+  /** When that list was read (`dataUpdatedAt`): a detail read later wins over the row. */
+  listedAt: number;
   /** The business's; null until known. */
   timeZone: string | null;
 };
 
-export function useJobPanel({ businessId, selectedId, listed, timeZone }: JobPanelAsk) {
+export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone }: JobPanelAsk) {
   const businesses = useBusinesses();
   const detail = useJobDetail(businessId, selectedId);
   // The list may drop the job while its panel is open.
-  const selected = useOpenJob(businessId, selectedId, listed, detail);
+  const selected = useOpenJob(businessId, selectedId, listed, listedAt, detail);
   // The open business's actions, for display only; the API checks each call.
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   const correction = useCorrection(businessId, selected, actions);
@@ -74,8 +76,8 @@ export function useJobPanel({ businessId, selectedId, listed, timeZone }: JobPan
     /** B334: the business whose jobs may have an Estimate card (`job.close`), else null. */
     estimatesOf: actions.includes("job.close") ? businessId : null,
     userId,
-    /** Assigns, sends and closes that failed after their panel closed: for `LateAssigns`. */
-    late: [...choose.late, ...sendFree.late, ...close.late],
+    /** Assigns, sends, closes and corrections that failed after their panel closed: for `LateAssigns`. */
+    late: [...choose.late, ...sendFree.late, ...close.late, ...correction.late],
   };
 }
 

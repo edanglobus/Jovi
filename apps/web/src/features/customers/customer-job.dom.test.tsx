@@ -220,6 +220,73 @@ describe("a customer's job in the same panel", () => {
     expect(field("New amount")?.value).toBe("150.00");
   });
 
+  it("Given a correction on its way, when X is pressed and the same job is opened again, then its answer leaves the new form as typed and a failure says so there", async () => {
+    const seen = [];
+    for (const late of [undefined, failed("validation_failed")]) {
+      world.jobs = [sarahJob()];
+      await openSarahsJob();
+      const answer = hold("correctJobAmount");
+      await correctIt();
+      await press(inDialog("Close"));
+      await pressRow("Sarah Miller");
+      await pressJob("Jobs", numbered(1042));
+      await press(inDialog("Correct the amount"));
+      await fill("New amount", "150.00");
+
+      answer(late as never);
+      await wait(60);
+
+      seen.push({
+        title: title(),
+        typed: field("New amount")?.value,
+        says: panelText().includes(`Couldn't correct Lockout · ${numbered(1042)}`),
+      });
+    }
+
+    const kept = { title: "Correct the amount", typed: "150.00" };
+    expect(seen).toEqual([
+      { ...kept, says: false },
+      { ...kept, says: true },
+    ]);
+  });
+
+  it("Given a correction that fails after the panel was closed, then the page names the job and why; if it may have saved, spent is read again", async () => {
+    await openSarahsJob();
+    const answer = hold("correctJobAmount");
+    await correctIt();
+    await press(inDialog("Close"));
+    // It saved, but its answer was lost.
+    world.jobs = world.jobs.map((row) =>
+      row.number === 1042 ? { ...row, amountCents: 20_000 } : row,
+    );
+    const before = pageRow("Sarah Miller").textContent?.includes("$680.00");
+
+    answer(failed("service_unavailable") as never);
+    await wait(60);
+
+    expect(panels()).toHaveLength(0);
+    expect(shown()).toContain(`Couldn't correct Lockout · ${numbered(1042)}`);
+    expect(shown()).toContain("It may have saved. Check the amount before you try again.");
+    expect(before).toBe(true);
+    expect(pageRow("Sarah Miller").textContent).toContain("$695.00");
+  });
+
+  it("Given a correction with no answer that did save, when the money is read again, then the form closes and the job shows the new amount", async () => {
+    await openSarahsJob();
+    const answer = hold("correctJobAmount");
+    await correctIt();
+    world.jobs = world.jobs.map((row) =>
+      row.number === 1042 ? { ...row, amountCents: 20_000 } : row,
+    );
+
+    answer(failed("service_unavailable") as never);
+    await wait(60);
+
+    expect(back("Sarah Miller")).toBeDefined();
+    expect(section("Money")?.textContent).toContain("$200.00");
+    expect(panelText()).not.toContain("didn't save");
+  });
+
   it("Given the row is older than the job's details, then the panel shows the status of the details", async () => {
     world.jobs = [openSarahJob()];
     await openPage("/customers");

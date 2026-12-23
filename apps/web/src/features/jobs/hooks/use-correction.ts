@@ -1,28 +1,39 @@
 // The open job's correction (B240): the preview (saved money, then the split for the typed
 // amount and the picked percent (B260), asked 250 ms after the last change), the typed amount,
 // the reason (B259) and Save. One Idempotency-Key per amount, percent and reason, so Try again
-// never corrects twice. A save reads the jobs and the money it changed again (../read-again.ts). Below the parts cost the API asks
-// first (B267): the popup's Save anyway resends the same key with the flag.
+// never corrects twice. A save reads the jobs and the money it changed again (../read-again.ts),
+// also when its answer was lost; one that failed after its form went is kept in `late` for the page
+// (B469). Below the parts cost the API asks first (B267): the popup's Save anyway resends the same key with the flag.
 import { type CorrectionPreview, codeOf, type JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { stepPercent, useSettled } from "../../ui";
 import { readCorrectionPreview, saveCorrection } from "../api";
+import { mayHaveSaved } from "../close";
 import {
   correctionCents,
   correctionErrorText,
   correctionToSave,
+  didSave,
   showsCorrection,
 } from "../correction";
+import { jobTitle } from "../jobs";
 import { needsPartsConfirm, partsConfirmText } from "../parts-confirm";
 import { readMoneyAgain } from "../read-again";
+import type { LateFailure } from "./use-choose-tech";
+import { useLateCorrections } from "./use-late-corrections";
 
 export type CorrectionPreviewView =
   | { state: "loading" }
   | { state: "error"; onRetry: () => void }
   | { state: "ready"; preview: CorrectionPreview };
 
-export type CorrectionView =
+/** Saves that failed after the panel closed or moved on: for the page (B469). */
+type Late = { late: LateFailure[] };
+
+export type CorrectionView = Late & CorrectionForm;
+
+type CorrectionForm =
   | { shown: false }
   | {
       shown: true;
@@ -40,6 +51,8 @@ export type CorrectionView =
       canSave: boolean;
       saving: boolean;
       failed: string | null;
+      /** An older try of this job that failed after its form went, while no form is open. */
+      notice: { title: string; body: string } | null;
       onAmount: (text: string) => void;
       onReason: (text: string) => void;
       onChangePercent: () => void;
@@ -56,6 +69,8 @@ export type CorrectionView =
 type Save = {
   businessId: string;
   jobId: string;
+  jobTitle: string;
+  visit: number;
   cents: number;
   techPercent: number | null;
   reason: string;
@@ -73,6 +88,16 @@ const partsConfirmLine = (
   return preview ? partsConfirmText(preview.partsCents, cents) : "";
 };
 
+function previewView(query: {
+  data: CorrectionPreview | undefined;
+  isError: boolean;
+  refetch: () => unknown;
+}): CorrectionPreviewView {
+  if (query.data) return { state: "ready", preview: query.data };
+  if (query.isError) return { state: "error", onRetry: () => void query.refetch() };
+  return { state: "loading" };
+}
+
 export function useCorrection(
   businessId: string | null,
   job: JobListItem | undefined,
@@ -85,7 +110,9 @@ export function useCorrection(
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [percent, setPercent] = useState<number | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  // `lost`: what was sent, when it may have saved without an answer.
+  const [failed, setFailed] = useState<{ text: string; lost: Save | null } | null>(null);
+  const older = useLateCorrections(businessId, jobId);
   // The refused amount's cents while the parts popup is open.
   const [confirmCents, setConfirmCents] = useState<number | null>(null);
   // The key of the last save and what it sent: the same amount, percent and reason reuse it.
@@ -98,6 +125,7 @@ export function useCorrection(
     setReason("");
     setPercent(null);
     setFailed(null);
+    older.forget();
     setConfirmCents(null);
     sent.current = null;
   };
@@ -127,6 +155,7 @@ export function useCorrection(
 
   const saved = query.data?.techPercent ?? null;
   if (saved !== savedPercent) setSavedPercent(saved);
+  if (failed?.lost && didSave(failed.lost, query.data)) clear();
 
   const mutation = useMutation({
     mutationFn: (save: Save) =>
@@ -140,61 +169,69 @@ export function useCorrection(
         save.confirmed,
       ),
     onSuccess: (_answer, save) => {
-      // Another job may be open by now: its form is not this answer's.
-      if (save.jobId === jobId) clear();
+      if (older.isHere(save)) clear();
       readMoneyAgain(queryClient, save.businessId);
     },
     onError: (error, save) => {
-      if (save.jobId !== jobId) return;
       const code = codeOf(error);
+      const mayHave = mayHaveSaved(code);
+      if (mayHave) readMoneyAgain(queryClient, save.businessId);
+      if (!older.isHere(save)) {
+        older.fail(save, code);
+        return;
+      }
       if (needsPartsConfirm(code) && !save.confirmed) {
         setConfirmCents(save.cents);
         return;
       }
       setConfirmCents(null);
-      setFailed(correctionErrorText(code));
+      setFailed({ text: correctionErrorText(code), lost: mayHave ? save : null });
     },
   });
 
-  if (!shown) return { shown: false };
+  if (!shown) return { shown: false, late: older.late };
   const saving = mutation.isPending && mutation.variables.jobId === jobId;
-  let preview: CorrectionPreviewView = { state: "loading" };
-  if (query.data) preview = { state: "ready", preview: query.data };
-  else if (query.isError) preview = { state: "error", onRetry: () => void query.refetch() };
   const toSave = correctionToSave(amount, percent, query.data, reason);
   const canSave = toSave !== null && !mutation.isPending;
+  const change = () => {
+    setFailed(null);
+    older.forget();
+  };
   return {
     shown: true,
+    late: older.late,
     open,
     onOpen: () => setOpen(true),
     onBack: () => {
       if (!saving) clear();
     },
-    preview,
+    preview: previewView(query),
     amount,
     amountInvalid: amount.trim() !== "" && correctionCents(amount) === null,
     reason,
     percent,
     canSave,
     saving,
-    failed,
+    failed: failed?.text ?? older.line,
+    notice: older.notice,
     onAmount: (text) => {
       setAmount(text);
-      setFailed(null);
+      change();
     },
     onReason: (text) => {
       setReason(text);
-      setFailed(null);
+      change();
     },
     onChangePercent: () => {
       if (query.data) setPercent(query.data.techPercent);
     },
     onStepPercent: (delta) => {
       setPercent((now) => (now === null ? now : stepPercent(now, delta)));
-      setFailed(null);
+      change();
     },
     onSave: () => {
       if (!canSave || toSave === null) return;
+      older.forget();
       const trimmed = reason.trim();
       const last = sent.current;
       if (
@@ -206,6 +243,8 @@ export function useCorrection(
           ...toSave,
           businessId: businessId as string,
           jobId: jobId as string,
+          jobTitle: jobTitle(job),
+          visit: older.visitNow(),
           reason: trimmed,
           key: crypto.randomUUID(),
           confirmed: false,

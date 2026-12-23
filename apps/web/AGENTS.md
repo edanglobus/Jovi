@@ -170,8 +170,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `OverPanel`, which puts them over the panel and keeps their Escape (until B470).
   `JobsPanel` is the page without hooks (not in the door)
   Another page opens a job in its own panel through the door (B469): `useJobPanel` (call it always, nulls
-  when none is open; `listed` is the row found in the page's list at each render, never a copy), `JobPanel`
-  (`back`, `returnTo`, `isFromCustomer`) and `LateAssigns` at the top of the page. A list that shows jobs
+  when none is open; `listed` is the row found in the page's list at each render, never a copy, `listedAt`
+  that list's `dataUpdatedAt`), `JobPanel` (`back`, `returnTo`, `isFromCustomer`) and `LateAssigns` at the top of the page. A list that shows jobs
   sits under `["jobs", ...]`, so every job action reads it again
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and

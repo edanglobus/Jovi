@@ -747,6 +747,8 @@ export const en = {
   "jobs.correct.infoNoName": "Adds a correction line to the tech's balance.",
   "jobs.correct.save": "Save correction",
   "jobs.correct.cancel": "Cancel",
+  "jobs.correct.lateFailed": "Couldn't correct {job}",
+  "jobs.correct.lateMaybe": "It may have saved. Check the amount before you try again.",
   "jobs.correct.partsTitle": "Are you sure?",
   "jobs.correct.partsBody": "The parts cost more than the job.",
   "jobs.correct.partsNumbers": "Parts {parts}, new amount {amount}.",

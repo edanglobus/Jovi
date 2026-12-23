@@ -3,6 +3,12 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 export function readMoneyAgain(client: QueryClient, businessId: string): void {
-  const changed = [["jobs"], ["customers"], ["team", businessId, "balances"]];
+  const changed = [
+    ["jobs"],
+    ["customers"],
+    ["team", businessId, "balances"],
+    ["money", businessId, "balances"],
+    ["insights", "balances", businessId],
+  ];
   for (const queryKey of changed) void client.invalidateQueries({ queryKey });
 }

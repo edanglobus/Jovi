@@ -30,6 +30,8 @@ import {
 /** What the drawer shows for the open customer's jobs. */
 export type CustomerJobsView = {
   pages: JobSearchPage[];
+  /** When they were last read. */
+  readAt: number;
   /** The shown pages stay in "more_failed" (the next page failed) and "stale" (reading them again did). */
   state: "loading" | "error" | "ready" | "more_failed" | "stale";
   hasMore: boolean;
@@ -65,6 +67,7 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
   };
   return {
     pages,
+    readAt: query.dataUpdatedAt,
     state: state(),
     hasMore: query.hasNextPage,
     onMore: () => {
@@ -191,6 +194,7 @@ export function useCustomers() {
     businessId,
     selectedId: openJobId,
     listed: jobs.pages.flatMap((page) => page.items).find((one) => one.id === openJobId),
+    listedAt: jobs.readAt,
     timeZone,
   });
   /** The job may have changed what they spent and their last job. */
