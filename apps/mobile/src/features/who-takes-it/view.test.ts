@@ -3,7 +3,8 @@
 // Assumed: whoTakesItView({ read, send, selfId, now, canOpen }) with
 //   read: { isPending, data?: WhoRead, errorCode: string | null }
 //   send: SendState { sending: { kind: "assign", techId } | { kind: "offer" } | null,
-//     overlap: { id, name } | null, refused: string[], failed: string | null (the last code) }
+//     overlap: { id, name } | null, refused: string[], failed: string | null (the last code),
+//     isDone: it worked and the sheet is closing }
 // gives { kind: "list", subtitle, rows, offer, problem, overlap, noOffer } or
 //   { kind: "loading" | "failed" | "offline" | "none" | "taken" | "closed" | "gone", text, action }
 //   rows: { id, name, line, tone, assign: { label, spoken, variant, loading, disabled } }[]
@@ -29,7 +30,13 @@ import type { WhoRead } from "./read";
 import type { SendState } from "./send";
 import { whoTakesItView } from "./view";
 
-const idle: SendState = { sending: null, overlap: null, refused: [], failed: null };
+const idle: SendState = {
+  sending: null,
+  overlap: null,
+  refused: [],
+  failed: null,
+  isDone: false,
+};
 const loaded = (parts: Partial<WhoRead> = {}): WhoRead => ({
   free: freeTechs([carlos, mike, daniBusy]),
   job: jobDetail(),
@@ -306,6 +313,14 @@ describe("states", () => {
     expect(view.rows).toHaveLength(3);
     expect(view.problem?.text).toContain("can't take jobs now");
     expect(view.problem?.action).toBeNull();
+  });
+
+  it("Given it worked, then every button stays off until the sheet is closed", () => {
+    const view = list({}, { isDone: true });
+
+    const off = [...view.rows.map(({ assign }) => assign.disabled), view.offer?.disabled];
+
+    expect(off).toEqual([true, true, true, true]);
   });
 
   it("Given a call on its way, then the pressed button is read as busy and the others as off", () => {

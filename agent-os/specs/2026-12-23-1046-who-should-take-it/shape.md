@@ -33,8 +33,9 @@ offer, who declined, who took it), `listUnavailableTechs`. Writes: `assignJob`, 
   only learns from the API's 400
 - **Takes no offers** stops offers only: `assignJob` gives them a job, as today
 - **Assign** is sent with `allowOverlap: false`. A 409 `tech_busy` opens the overlap question; only
-  "Assign to Dani anyway" sends `allowOverlap: true`. The app never decides a clash by itself
-- **One call at a time**: while one is on its way every button is off, and the pressed one spins
+  "Assign to Dani anyway" sends `allowOverlap: true`. The list reads again behind it. The app never decides a clash by itself
+- **One call at a time**: while one is on its way every button is off, and the pressed one spins.
+  After a success they stay off until the sheet is gone, so a fast second tap can't send again
 - **It worked**: success haptic, "Assigned to Carlos" or "Offered to 2 techs" read aloud, the sheet
   closes, and every read on screen runs again (`invalidateQueries()` with no key, so this feature
   imports no opener and the doors make no circle)

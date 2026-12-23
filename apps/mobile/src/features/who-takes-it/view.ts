@@ -135,7 +135,7 @@ function lineOf(tech: FreeTech, data: WhoRead, send: SendState, today: boolean):
 
 function rowsOf(data: WhoRead, send: SendState, now: Date): TechRow[] {
   const today = isToday(data, now);
-  const { sending } = send;
+  const { sending, isDone } = send;
   return freeFirst(data.free.techs).map((tech) => {
     const free = isFreeTech(tech);
     const loading = sending?.kind === "assign" && sending.techId === tech.id;
@@ -149,7 +149,7 @@ function rowsOf(data: WhoRead, send: SendState, now: Date): TechRow[] {
         spoken: t("whoTakesIt.assignTo", { name: tech.name }),
         variant: free ? "secondary" : "tertiary",
         loading,
-        disabled: sending !== null && !loading,
+        disabled: isDone || (sending !== null && !loading),
       },
     };
   });
@@ -174,7 +174,7 @@ function offerOf({ free, job, unavailableIds }: WhoRead, send: SendState, selfId
     label: offerLabel(techIds.length),
     techIds,
     loading,
-    disabled: send.sending !== null && !loading,
+    disabled: send.isDone || (send.sending !== null && !loading),
   };
 }
 

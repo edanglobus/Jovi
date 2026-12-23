@@ -3,7 +3,7 @@ import { type BoardJob, type Cents, DEFAULT_LOCALE, formatDate, formatMoney } fr
 import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
-import { elapsedText, inProgressDetail, type RowKind } from "../board";
+import { assignLabel, elapsedText, inProgressDetail, type RowKind } from "../board";
 
 function detail(
   job: BoardJob,
@@ -64,7 +64,7 @@ export function BoardJobRow({
             variant="tinted"
             size="medium"
             label={t("whoTakesIt.assign")}
-            accessibilityLabel={t("whoTakesIt.assignJob", { job: job.jobType.name })}
+            accessibilityLabel={assignLabel(job)}
             onPress={onAssign}
           />
         ) : null}

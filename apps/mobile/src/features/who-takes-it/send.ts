@@ -28,6 +28,8 @@ export interface SendState {
   refused: readonly string[];
   /** The last call's error code. */
   failed: string | null;
+  /** It worked and the sheet is closing: a fast second tap must send nothing. */
+  isDone: boolean;
 }
 
 type Details = Parameters<typeof refusedTechIds>[0];
@@ -39,6 +41,7 @@ type Send =
 /** The job or the techs are not what the screens show, so they read again. */
 const CHANGED = new Set([
   "job_not_open",
+  "tech_busy",
   "no_techs",
   "validation_failed",
   "not_found",
@@ -58,7 +61,13 @@ export function createSendFlow(options: {
 }) {
   const { businessId, jobId } = options;
   const listeners = new Set<() => void>();
-  let state: SendState = { sending: null, overlap: null, refused: [], failed: null };
+  let state: SendState = {
+    sending: null,
+    overlap: null,
+    refused: [],
+    failed: null,
+    isDone: false,
+  };
   let last: Send | null = null;
   let hasLeft = false;
 
@@ -100,14 +109,14 @@ export function createSendFlow(options: {
   };
 
   async function run(send: Send): Promise<void> {
-    if (state.sending) return;
+    if (state.sending || state.isDone) return;
     last = send;
     const sending: Sending =
       send.kind === "assign" ? { kind: "assign", techId: send.tech.id } : { kind: "offer" };
     set({ sending, overlap: null, failed: null });
     const result = await call(send);
     if (result.ok) {
-      set({ sending: null });
+      set({ sending: null, isDone: !hasLeft });
       readAgain();
       if (!hasLeft) options.done(doneText(send));
       return;
@@ -133,6 +142,11 @@ export function createSendFlow(options: {
     offer: (techIds: readonly string[]) => run({ kind: "offer", techIds }),
     async tryAgain(): Promise<void> {
       if (last) await run(last);
+    },
+    /** The sheet is on screen. React can close and open it again with this same flow. */
+    open() {
+      hasLeft = false;
+      if (state.isDone) set({ isDone: false });
     },
     /** The sheet was swiped away; a call on its way goes on. */
     leave() {

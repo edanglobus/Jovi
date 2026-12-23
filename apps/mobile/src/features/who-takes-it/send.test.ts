@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-23-1046-who-should-take-it (B377), "Assign", "Offer to all free techs" and "States": the calls.
 // Assumed: createSendFlow({ call, client, businessId, jobId, jobTitle, done, alert }) gives state(),
 // subscribe(fn), assign({ id, name }), assignAnyway(), pickAnother(), offer(techIds), tryAgain() and
-// leave() (the sheet was swiped away).
+// open() (the sheet is on screen, also again) and leave() (it was swiped away).
 //   client: the QueryClient; it worked or the job changed: every read on screen runs again
 //   jobTitle(): names the job in a late alert
 //   done(text): the hook plays the haptic, reads the text aloud and closes the sheet
@@ -102,6 +102,15 @@ describe("assign", () => {
     expect(done).not.toHaveBeenCalled();
   });
 
+  it("Given the tech became busy after the list was read, then the list reads again, so that tech no longer shows as free", async () => {
+    const { flow, readAgain } = await setUp({ assignJob: [fail("tech_busy")] });
+
+    await flow.assign(dani);
+    flow.pickAnother();
+
+    expect(await readAgain()).toEqual([1, 1]);
+  });
+
   it("Given the picked tech can't take jobs now, then the flow keeps the failure and the list reads again", async () => {
     const refused = fail("validation_failed", [{ path: "techId", message: "Not active" }]);
     const { flow, readAgain, done } = await setUp({ assignJob: [refused] });
@@ -188,6 +197,50 @@ describe("states", () => {
     expect(sending).toEqual({ kind: "assign", techId: CARLOS });
     expect(flow.state().sending).toBeNull();
     expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given it worked, when a button is tapped before the sheet is gone, then nothing more is sent", async () => {
+    const { flow, sent, done } = await setUp({
+      assignJob: [ok()],
+      sendOffers: [ok({ offers: [{}] })],
+    });
+    await flow.offer([MIKE]);
+
+    await flow.offer([MIKE]);
+    await flow.assign(carlos);
+    await flow.tryAgain();
+
+    expect(flow.state().isDone).toBe(true);
+    expect(sent.map(({ route }) => route)).toEqual(["sendOffers"]);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given the screen closes and opens again with the same flow, then a success still closes it and a failure shows on it", async () => {
+    const worked = await setUp({ assignJob: [ok()] });
+    const failed = await setUp({ assignJob: [noAnswer()] });
+    for (const { flow } of [worked, failed]) {
+      flow.open();
+      flow.leave();
+      flow.open();
+    }
+
+    await worked.flow.assign(carlos);
+    await failed.flow.assign(carlos);
+
+    expect(worked.done).toHaveBeenCalledTimes(1);
+    expect(failed.flow.state().failed).toBe("service_unavailable");
+    expect(failed.alert).not.toHaveBeenCalled();
+  });
+
+  it("Given it worked and the sheet closed, when it opens again with the same flow, then its buttons work", async () => {
+    const { flow, sent } = await setUp({ sendOffers: [ok({ offers: [{}] })] });
+    await flow.offer([MIKE]);
+
+    flow.leave();
+    flow.open();
+    await flow.offer([MIKE]);
+
+    expect(sent).toHaveLength(2);
   });
 
   it("Given the sheet was swiped away while sending, then a success reads the screens again, closes nothing and shows no alert", async () => {

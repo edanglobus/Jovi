@@ -91,6 +91,10 @@ export const unavailableRefreshEvery = (view: {
     errorCode: view.boardErrorCode,
   });
 
+/** Read aloud: two cards can have one job type, so the number tells their buttons apart. */
+export const assignLabel = ({ number, jobType }: BoardJob): string =>
+  t("whoTakesIt.assignJob", { job: t("whoTakesIt.jobTitle", { number, type: jobType.name }) });
+
 /** "Dani · on the way", plus " · Unavailable" when the tech turned new offers off. */
 export function inProgressDetail(job: BoardJob, unavailableIds: readonly string[]): string {
   const words = {

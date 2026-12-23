@@ -50,7 +50,10 @@ export function useWhoTakesIt(businessId: string, jobId: string) {
       alert: (heading, body) => Alert.alert(heading, body),
     }),
   );
-  useEffect(() => () => flow.leave(), [flow]);
+  useEffect(() => {
+    flow.open();
+    return flow.leave;
+  }, [flow]);
   const send = useSyncExternalStore(flow.subscribe, flow.state);
 
   const view = whoTakesItView({

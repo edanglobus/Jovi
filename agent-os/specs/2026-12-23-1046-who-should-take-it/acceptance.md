@@ -30,6 +30,7 @@ Each line becomes one test with the same words. (P) = from the parent spec
 - [x] Given the overlap question, when "Assign to Dani anyway" is tapped, then the same call goes with
       `allowOverlap` true; when "Pick another tech" is tapped, then nothing is sent
 - [x] Given a tech who became busy after the list was read, then the overlap question still shows
+      and the list reads again, so that tech no longer shows as free
 - [x] Given the picked tech can't take jobs now, then the sheet says so and the list reads again
 
 ## Offer to all free techs
@@ -53,6 +54,8 @@ Each line becomes one test with the same words. (P) = from the parent spec
 - [x] Given the job was closed or canceled, then it says the job is closed
 - [x] Given no answer to an assign or an offer, then the list stays and Try again sends the same call
 - [x] Given two quick taps, then one call is sent
+- [x] Given it worked, then every button stays off until the sheet is closed
+- [x] Given the sheet's screen closes and opens again with the same flow, then results still show on it
 - [x] Given the sheet was swiped away while sending, then a success reads the screens again and a
       failure shows one alert that names the job and no tech
 - [x] Given it worked, then every read on screen runs again
@@ -68,6 +71,7 @@ Each line becomes one test with the same words. (P) = from the parent spec
 
 - [x] Given `SheetPage`, then its title is a heading and comes first
 - [x] Given a row, then its button is read "Assign to Carlos Mendez"
+- [x] Given two open jobs of one type on Today, then their Assign buttons are read with the job number
 - [x] Given a result or a failure, then it is read aloud
 - [x] Given a call on its way, then the pressed button is read as busy and the others as off
 - [x] Given Reduce Motion, then buttons don't shrink and `SheetPage` moves nothing by itself
