@@ -4,13 +4,13 @@ import {
   ApiFailure,
   businessClock,
   type Cents,
+  type ClientListedNotification,
+  type ClientNotification,
   DEFAULT_LOCALE,
   EXPORT_KEEP_DAYS,
   type ExportWithLink,
   formatDate,
   formatMoney,
-  type ListedNotification,
-  type Notification,
   notificationAudience,
   type SavedExport,
   XLSX_MIME_TYPE,
@@ -29,7 +29,7 @@ export interface InboxRow {
   subtitle: string;
   time: string;
   unread: boolean;
-  notification: ListedNotification;
+  notification: ClientListedNotification;
 }
 
 // "2026-12-14" for a time, as the phone's zone sees it.
@@ -62,7 +62,7 @@ function closedTitle(number: number, amountCents: number | null): string {
   return t("notifications.jobClosedAmount", { number, amount: formatMoney(amountCents as Cents) });
 }
 
-function rowTitle(n: ListedNotification): string {
+function rowTitle(n: ClientListedNotification): string {
   if (n.category === "job_closed" && n.jobNumber !== null) {
     return closedTitle(n.jobNumber, n.amountCents);
   }
@@ -79,15 +79,16 @@ export type ExportRead = { kind: "found"; export: SavedExport } | { kind: "gone"
 export type ExportReads = ReadonlyMap<string, ExportRead>;
 
 /** An export_ready row that names its export; only these read or open a file. */
-export type ExportRow = ListedNotification & { category: "export_ready"; exportId: string };
+export type ExportRow = ClientListedNotification & { category: "export_ready"; exportId: string };
 
-const isExportRow = (n: ListedNotification): n is ExportRow =>
+const isExportRow = (n: ClientListedNotification): n is ExportRow =>
   n.category === "export_ready" && n.exportId !== null;
 
-export const exportRowOf = (n: ListedNotification): ExportRow | null => (isExportRow(n) ? n : null);
+export const exportRowOf = (n: ClientListedNotification): ExportRow | null =>
+  isExportRow(n) ? n : null;
 
 /** getExport's ask for an export_ready row: always the row's own business. Others: null. */
-export function exportReadRequest(n: ListedNotification) {
+export function exportReadRequest(n: ClientListedNotification) {
   const row = exportRowOf(n);
   if (!row) return null;
   return { params: { exportId: row.exportId }, query: { businessId: row.businessId } };
@@ -111,7 +112,7 @@ function exportLook(read: ExportRead | undefined): ExportLook | null {
 const jobsWords = (jobs: number) =>
   t("notifications.exportJobs", { count: jobs, jobs: jobs.toLocaleString(DEFAULT_LOCALE) });
 
-function exportWords(n: ListedNotification, read: ExportRead | undefined) {
+function exportWords(n: ClientListedNotification, read: ExportRead | undefined) {
   const look = exportLook(read);
   if (look === "ready" && read?.kind === "found") {
     return { title: t("notifications.exportReady"), subtitle: jobsWords(read.export.jobs) };
@@ -131,7 +132,7 @@ function exportWords(n: ListedNotification, read: ExportRead | undefined) {
  * with no export id opens nothing.
  */
 export function exportTapAction(
-  n: ListedNotification,
+  n: ClientListedNotification,
   read: ExportRead | undefined,
 ): { markRead: boolean; openExport: ExportRow | null } {
   const look = exportLook(read);
@@ -200,7 +201,7 @@ export async function openExportFile(open: {
 
 /** Rows in the API's order (newest first, all businesses) and how many are unread. */
 export function inboxRows(
-  list: readonly ListedNotification[],
+  list: readonly ClientListedNotification[],
   now: Date,
   timeZone: string,
   exportReads: ExportReads = new Map(),
@@ -234,7 +235,7 @@ export type TapTarget =
   | null;
 
 const techScreens: Partial<
-  Record<Notification["category"], "/offer/[jobId]" | "/question-line/[jobId]">
+  Record<ClientNotification["category"], "/offer/[jobId]" | "/question-line/[jobId]">
 > = {
   job_offer: "/offer/[jobId]",
   fix_answered: "/question-line/[jobId]",
@@ -245,15 +246,19 @@ const techScreens: Partial<
 /**
  * A tap marks an unread row read, then opens: an offer (or a canceled one) its offer screen, an answered fix the
  * job's money line (the job is done), other tech categories the job screen, a failed invoice email
- * the owner's job screen (B451), other owner categories the Today tab. No job: nothing.
+ * the owner's job screen (B451), other owner categories and unknown kinds the Today tab. No job:
+ * nothing.
  */
-export function tapAction(n: Notification): { markRead: boolean; open: TapTarget } {
+export function tapAction(n: ClientNotification): { markRead: boolean; open: TapTarget } {
   const markRead = n.readAt === null;
   if (n.jobId === null) return { markRead, open: null };
   if (n.category === "invoice_email_failed") {
     return { markRead, open: ownerJobRoute(n.jobId, n.businessId) };
   }
-  if (notificationAudience[n.category] === "owner") return { markRead, open: "/today" };
+  // An unknown kind may be a tech's or an owner's; Today works for both (B511).
+  if (n.category === "unknown" || notificationAudience[n.category] === "owner") {
+    return { markRead, open: "/today" };
+  }
   const params = { jobId: n.jobId, businessId: n.businessId };
   const pathname = techScreens[n.category] ?? "/job/[jobId]";
   return { markRead, open: { pathname, params } };

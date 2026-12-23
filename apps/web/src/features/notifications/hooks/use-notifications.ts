@@ -1,6 +1,6 @@
 // The notifications panel's data: the first page of the list, each export row's export, and
 // Download (a fresh short-lived link, opened at once, then the row is marked read). B303.
-import { codeOf, type ListedNotification } from "@jovi/shared";
+import { type ClientListedNotification, codeOf } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { markRead, readExport, readNotifications } from "../api";
 import { downloadLink } from "../download";
@@ -27,7 +27,7 @@ export function useNotifications(open: boolean) {
 }
 
 /** One row: its words, and for an export row its export's state and Download. */
-export function useNotificationRow(item: ListedNotification) {
+export function useNotificationRow(item: ClientListedNotification) {
   const client = useQueryClient();
   const exportId = exportOf(item);
   // The row's own business: an export is read only where it was made (B173).

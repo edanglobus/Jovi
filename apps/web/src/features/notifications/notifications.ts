@@ -1,7 +1,7 @@
 // The web's notification center (F17, B303): row words, time words and an export row's state.
 // The API decides who gets what and every export state; this only shows it.
 // Spec: agent-os/specs/2026-12-21-0026-web-big-export-queue
-import { EXPORT_KEEP_DAYS, type ListedNotification, type SavedExport } from "@jovi/shared";
+import { type ClientListedNotification, EXPORT_KEEP_DAYS, type SavedExport } from "@jovi/shared";
 import { t } from "../../i18n";
 
 // One locale until the web picks one per user.
@@ -30,7 +30,7 @@ export function timeText(createdAt: string, now: Date): string {
 export type RowView = { title: string; line: string; download: boolean };
 
 /** A row of a category with no button: its words, then the job and business it is about. */
-export function plainRow(item: ListedNotification): RowView {
+export function plainRow(item: ClientListedNotification): RowView {
   return {
     title: t(`notifications.category.${item.category}`),
     line: item.jobTitle
@@ -41,7 +41,7 @@ export function plainRow(item: ListedNotification): RowView {
 }
 
 /** The export a row is about, when it is an `export_ready` row with one. */
-export const exportOf = (item: ListedNotification) =>
+export const exportOf = (item: ClientListedNotification) =>
   item.category === "export_ready" ? item.exportId : null;
 
 // Not yours, not in this business, or gone: the API answers the same for each (B173).

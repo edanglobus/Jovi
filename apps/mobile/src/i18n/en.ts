@@ -1003,6 +1003,8 @@ export const en = {
   "notifications.category.new_device_login": "New sign-in on another device",
   // B173: the large Excel export the person queued is saved.
   "notifications.category.export_ready": "Excel file ready",
+  // B511: a kind newer than this app.
+  "notifications.category.unknown": "Notification",
   // B302: the export_ready row, and opening its file from a tap.
   "notifications.exportReady": "Your export is ready",
   "notifications.exportJobs": {

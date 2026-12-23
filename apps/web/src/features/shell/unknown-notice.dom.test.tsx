@@ -134,7 +134,9 @@ describe("Web panel (B511)", () => {
     await openPanel();
 
     expect(rows()).toHaveLength(1);
-    expect(api.asked).toEqual(["/v1/notifications"]);
+    // The shell reads other things too (the login, the businesses): only an export read is wrong.
+    expect(api.asked).toContain("/v1/notifications");
+    expect(api.asked.filter((path) => path.startsWith("/v1/exports"))).toEqual([]);
   });
 });
 

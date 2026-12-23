@@ -652,6 +652,8 @@ export {
   settlementSchema,
 } from "./contract/ledger";
 export {
+  type ClientListedNotification,
+  type ClientNotification,
   confirmUnsubscribe,
   getQuietHours,
   type ListedNotification,

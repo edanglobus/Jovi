@@ -76,7 +76,9 @@ export const notificationSwitchSchema = z.enum(notificationSwitches);
 export const notificationSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
-  category: notificationCategorySchema,
+  category: notificationCategorySchema.describe(
+    "What it is about. Newer kinds may be added: show one you don't know as a plain notice",
+  ),
   jobId: z.uuid().nullable().describe("The job a tap opens; null when it is not about one job"),
   createdAt: z.iso.datetime(),
   readAt: z.iso.datetime().nullable(),
@@ -116,6 +118,21 @@ export const listedNotificationSchema = notificationSchema.extend({
 });
 export type ListedNotification = z.infer<typeof listedNotificationSchema>;
 
+// What the apps read (B511): an app older than a kind must still show the rest of the answer.
+const isKnownCategory = (category: string): category is NotificationCategory =>
+  (notificationCategories as readonly string[]).includes(category);
+
+/** A kind this app does not know becomes `"unknown"`, so no screen can show the raw one. */
+const clientCategory = {
+  category: z
+    .string()
+    .transform((c): NotificationCategory | "unknown" => (isKnownCategory(c) ? c : "unknown")),
+};
+const clientNotificationSchema = notificationSchema.extend(clientCategory);
+const clientListedNotificationSchema = listedNotificationSchema.extend(clientCategory);
+export type ClientNotification = z.infer<typeof clientNotificationSchema>;
+export type ClientListedNotification = z.infer<typeof clientListedNotificationSchema>;
+
 export const notificationSettingSchema = z.object({
   category: notificationSwitchSchema,
   audience: z.enum(["tech", "owner"]),
@@ -123,6 +140,18 @@ export const notificationSettingSchema = z.object({
   locked: z.boolean().describe("true: always on, the switch can't change it"),
 });
 export type NotificationSetting = z.infer<typeof notificationSettingSchema>;
+
+/** True for a row of a kind with no switch in this app. A row with no kind at all is broken. */
+function isUnknownSwitch(row: unknown): boolean {
+  const category = (row as { category?: unknown } | null)?.category;
+  return typeof category === "string" && !notificationSwitchSchema.safeParse(category).success;
+}
+
+/** The apps leave those rows out (B511): they have no words for the switch. */
+const clientSettingsSchema = z.preprocess(
+  (rows) => (Array.isArray(rows) ? rows.filter((row) => !isUnknownSwitch(row)) : rows),
+  z.array(notificationSettingSchema),
+);
 
 const notFound = {
   status: 404,
@@ -140,7 +169,11 @@ export const listNotifications = defineRoute({
   noBusinessCheck:
     "Reads the caller's own notifications across all their businesses; a filter is checked",
   query: pageQuerySchema.extend({ businessId: z.uuid().optional() }),
-  response: { status: 200, schema: pageOf(listedNotificationSchema) },
+  response: {
+    status: 200,
+    schema: pageOf(listedNotificationSchema),
+    reads: pageOf(clientListedNotificationSchema),
+  },
   errors: [
     { status: 400, code: "validation_failed", when: "A field is wrong, or the cursor is broken" },
     notFound,
@@ -156,7 +189,11 @@ export const readNotification = defineRoute({
   access: "signed_in",
   noBusinessCheck: "A notification is its person's own: the database finds it by the caller",
   params: z.object({ notificationId: z.uuid() }),
-  response: { status: 200, schema: z.object({ notification: notificationSchema }) },
+  response: {
+    status: 200,
+    schema: z.object({ notification: notificationSchema }),
+    reads: z.object({ notification: clientNotificationSchema }),
+  },
   errors: [{ status: 404, code: "not_found", when: "Not one of your notifications" }],
 });
 
@@ -168,7 +205,11 @@ export const listNotificationSettings = defineRoute({
   summary: "Your notification categories in one business, each on or off",
   access: "signed_in",
   query: z.object({ businessId: z.uuid() }),
-  response: { status: 200, schema: z.object({ settings: z.array(notificationSettingSchema) }) },
+  response: {
+    status: 200,
+    schema: z.object({ settings: z.array(notificationSettingSchema) }),
+    reads: z.object({ settings: clientSettingsSchema }),
+  },
   errors: [notFound],
 });
 
@@ -232,6 +273,7 @@ export const setQuietHours = defineRoute({
 /**
  * Android notification channels. The phone creates them (same ids); the API names one per push.
  * Job offers get their own loud channel, so a person can quiet the rest and keep offers.
+ * A new kind uses one of these three: Android shows no push on a channel the app never made (B511).
  */
 export const pushChannels = {
   job_offers: { name: "Job offers", importance: "max" },

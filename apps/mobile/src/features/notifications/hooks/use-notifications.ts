@@ -1,6 +1,6 @@
 // The person's notification center, a page at a time across businesses (F17, B74). Read again
 // each time the inbox shows; a tap marks a row read and reloads the list.
-import { type ListedNotification, listNotifications, readNotification } from "@jovi/shared";
+import { type ClientListedNotification, listNotifications, readNotification } from "@jovi/shared";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
@@ -28,7 +28,7 @@ export function useNotifications() {
       void refetch();
     }, [refetch]),
   );
-  const list: ListedNotification[] = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const list: ClientListedNotification[] = query.data?.pages.flatMap((page) => page.items) ?? [];
   const errorCode = query.error instanceof ApiFailure ? query.error.code : null;
   const view = inboxState({
     isPending: query.isPending,
