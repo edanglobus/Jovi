@@ -26,6 +26,7 @@ import { type PickLoad, type PickRow, tapRow } from "../pick-techs";
 import { sentToast } from "../sent-toast";
 import { chooseNow, scheduledAtFromPick } from "../when";
 import { withWho } from "../who";
+import { isSignedIn } from "./app-drafts";
 import { useBusinessTimeZone } from "./use-business-time-zone";
 import { useCustomerLookup } from "./use-customer-lookup";
 import { useJobTypes } from "./use-job-types";
@@ -97,7 +98,7 @@ export function useNewJob({
 }: NewJobOptions) {
   // The screen keys this hook's component by person and business, so these never change in place.
   const store = useMemo(
-    () => createDraftStore(deviceStorage, userId, businessId),
+    () => createDraftStore(deviceStorage, userId, businessId, Date.now, () => isSignedIn(userId)),
     [userId, businessId],
   );
   const saver = useMemo(() => createDraftSaver(store), [store]);
