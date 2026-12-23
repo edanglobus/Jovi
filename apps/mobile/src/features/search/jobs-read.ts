@@ -11,6 +11,7 @@ import {
   searchJobsTable,
   valueOrThrow,
 } from "@jovi/shared";
+import { type InfiniteData, replaceEqualDeep } from "@tanstack/react-query";
 import type { jobsAsk } from "./jobs-tab";
 
 export type JobsAnswer =
@@ -37,8 +38,23 @@ export async function readJobsPage(
   }
 }
 
-export const nextCursorOf = (answer: JobsAnswer): string | undefined =>
+const nextCursorOf = (answer: JobsAnswer): string | undefined =>
   answer.kind === "refused" ? undefined : (answer.page.nextCursor ?? undefined);
+
+/** A refused page takes the pages before it out of memory too; a later read starts at page one. */
+function keepAllowed(held: unknown, read: unknown): unknown {
+  const { pages } = read as InfiniteData<JobsAnswer>;
+  const refused = pages.find((answer) => answer.kind === "refused");
+  return replaceEqualDeep(held, refused ? { pages: [refused], pageParams: [undefined] } : read);
+}
+
+/** How the list's query reads its pages and what it keeps of them. */
+export const jobsPaging = {
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: nextCursorOf,
+  // Runs on every answer before it is kept.
+  structuralSharing: keepAllowed,
+};
 
 /** The pages read so far as one. One refused page refuses them all. */
 export function jobsRead(answers: readonly JobsAnswer[]) {

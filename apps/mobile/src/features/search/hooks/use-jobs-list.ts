@@ -6,7 +6,7 @@ import { useIsFocused } from "expo-router";
 import { useEffect, useMemo, useRef } from "react";
 import { api, isOffline, valueOrThrow } from "../../auth";
 import { useAppActive } from "../../shell";
-import { jobsRead, nextCursorOf, readJobsPage } from "../jobs-read";
+import { jobsPaging, jobsRead, readJobsPage } from "../jobs-read";
 import { jobsAsk, type TabFilters } from "../jobs-tab";
 import { businessToday, jobsListState, type SearchContext, seesAll } from "../search";
 
@@ -26,8 +26,7 @@ export function useJobsList(businessId: string, businesses: BusinessActions, fil
     enabled: ctx !== null,
     queryFn: ({ pageParam }) =>
       readJobsPage(api, jobsAsk(ctx as SearchContext, businesses, filters, pageParam)),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: nextCursorOf,
+    ...jobsPaging,
     // Names leave memory with the filters that showed them, so a refusal leaves no old list behind.
     gcTime: 0,
   });

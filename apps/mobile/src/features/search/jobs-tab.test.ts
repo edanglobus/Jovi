@@ -20,6 +20,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/en";
 import {
+  allowedFilters,
   applyPicks,
   emptyCard,
   jobGroups,
@@ -484,6 +485,20 @@ describe("permissions", () => {
     expect(asks.map((ask) => ask.kind)).toEqual(["own", "own", "own"]);
     expect(asks[0]?.body).toEqual({ businessId: A });
     expect(labels(tech, noFilters())).toEqual(["All", "In progress", "Canceled", "Filters"]);
+  });
+
+  it("Given Needs you was on, when `job.view_all` is taken away, then it is ignored: All is on and an empty list says No jobs yet", () => {
+    const pressed = filters({ quick: "needs_you" });
+
+    const left = allowedFilters(tech, A, pressed);
+    const chips = jobsChips(ctx, tech, left, undefined);
+
+    expect(left).toEqual(noFilters());
+    expect(jobsAsk(ctx, tech, left)).toEqual({ kind: "own", body: { businessId: A } });
+    expect(chips.filter((chip) => chip.on).map((chip) => chip.label)).toEqual(["All"]);
+    expect(emptyCard(left).title).toBe("No jobs yet");
+    expect(allowedFilters(owner, A, pressed)).toEqual(pressed);
+    expect(allowedFilters(tech, A, filters({ quick: "in_progress" })).quick).toBe("in_progress");
   });
 
   it("Given a tech, when Jobs opens, then their rows have no groups, no Assign and no Call", () => {

@@ -26,6 +26,7 @@ import { useFilterSheet } from "../hooks/use-filter-sheet";
 import { useJobsList } from "../hooks/use-jobs-list";
 import { useSavedSets } from "../hooks/use-saved-sets";
 import {
+  allowedFilters,
   applyPicks,
   emptyCard,
   isQuickChip,
@@ -70,7 +71,15 @@ export function JobsList() {
   const signedIn = useSignedIn();
   const businessId = signedIn ? jobsBusiness(signedIn.businesses) : null;
   if (!signedIn || !businessId) return null;
-  return <Jobs businessId={businessId} userId={signedIn.userId} businesses={signedIn.businesses} />;
+  // Another person or business starts new: no search text or picks of the last one.
+  return (
+    <Jobs
+      key={`${signedIn.userId}/${businessId}`}
+      businessId={businessId}
+      userId={signedIn.userId}
+      businesses={signedIn.businesses}
+    />
+  );
 }
 
 function Jobs({
@@ -86,7 +95,8 @@ function Jobs({
   const router = useRouter();
   const room = useTabBarRoom();
   const [typed, setTyped] = useState("");
-  const [filters, setFilters] = useState<TabFilters>(noFilters);
+  const [picked, setFilters] = useState<TabFilters>(noFilters);
+  const filters = allowedFilters(businesses, businessId, picked);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState<SearchPicks>(filters.picks);
   const [saveOn, setSaveOn] = useState(false);

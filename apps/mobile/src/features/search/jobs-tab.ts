@@ -73,6 +73,16 @@ export const applyPicks = (filters: TabFilters, picks: SearchPicks): TabFilters 
 
 const actionsIn = (businesses: BusinessActions, businessId: string) => businesses[businessId] ?? [];
 
+/** Needs you is only for someone who sees every job: ignored when that was taken away. */
+export const allowedFilters = (
+  businesses: BusinessActions,
+  businessId: string,
+  filters: TabFilters,
+): TabFilters =>
+  filters.quick === "needs_you" && !seesAll(actionsIn(businesses, businessId))
+    ? { ...filters, quick: null }
+    : filters;
+
 export function jobsChips(
   ctx: SearchContext,
   businesses: BusinessActions,

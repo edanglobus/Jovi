@@ -14,7 +14,7 @@ Spec approved by: Edan (calendar-customers, 2026-12-23, derived by autopilot) on
 - [x] 5. `features/search/jobs-tab.ts`, then `use-jobs-list.ts`, then the screen; `sheetHandoff` to `shell`
 - [x] 6. Drop `SavedSetsButton`; Saved sets opens from the filter sheet
 - [x] 7. Compare with `phone-jobs.png`, both pictures in the PR; `apps/mobile/AGENTS.md`; bundle limit
-- [ ] 8. `pnpm verify` green, reviews, retro
+- [x] 8. `pnpm verify` green, reviews, retro
 
 PRs 821 and 822 also change `packages/ui/src/index.ts`, `packages/ui/AGENTS.md` and `apps/mobile/src/i18n/en.ts`;
 824 changes the web's `table.ts`. Add lines, keep both sides.

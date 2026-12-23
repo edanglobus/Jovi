@@ -76,6 +76,8 @@ filters (it clears all three); Needs you alone "Nothing needs you right now"; no
 - Money shows its cents when there are any ("Quote $129.50"), also in the totals line: it is never rounded away
 - A refused read (403, 404) is the query's answer, not its error, so the old list can't come back when the next read
   gets no answer. A list leaves memory with the filters that showed it
+- A page refused while scrolling takes the pages before it off too. Another business or person starts with no search
+  and no picks; Needs you is ignored once `job.view_all` is taken away
 - One list for every state, so the search box keeps its keyboard while an answer loads
 - Rows that open keep `ListRow`'s chevron; the search box keeps `Input`'s corners
 - `ChoiceChips` is a form field with its label shown and wraps, so the scrolling row is its own part

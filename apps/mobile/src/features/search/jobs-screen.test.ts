@@ -54,8 +54,23 @@ describe("the screen's parts", () => {
     const sheet = read("features/search/components/FilterSheet.tsx");
 
     expect(sheet).toMatch(/<Modal\b[^>]*\bonDismiss=/);
+    expect(sheet).toMatch(/onPress=\{onSavedSets\}/);
     expect(screen()).toMatch(/sheetHandoff[<(]/);
+    expect(screen()).toMatch(
+      /onSavedSets=\{\(\) => \{\s*setSheetOpen\(false\);\s*handoff\.hand\("sets", openSets\);\s*\}\}/,
+    );
+    expect(screen()).toMatch(/onDismiss=\{\(\) => handoff\.dismissed\(openSets\)\}/);
     expect(screen()).toMatch(/import \{[^}]*\bsheetHandoff\b[^}]*\} from "\.\.\/\.\.\/shell"/);
+  });
+});
+
+describe("another business or person", () => {
+  it("Given a search and picks, when the business or the person changes, then the screen starts new", () => {
+    expect(screen()).toMatch(/<Jobs\b[^>]*\bkey=\{`\$\{signedIn\.userId\}\/\$\{businessId\}`\}/);
+  });
+
+  it("Given filters, then the list, the chips and the empty card all get the ones the person may use", () => {
+    expect(screen()).toMatch(/const filters = allowedFilters\(businesses, businessId, picked\);/);
   });
 });
 
