@@ -6,18 +6,16 @@ import { codeOf, type FreeTech, type FreeTechs, type JobListItem } from "@jovi/s
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { assignTech, readFreeTechs } from "../api";
-import { failureView, lateFailure } from "../assign";
+import { failureView } from "../assign";
 import { jobTitle } from "../jobs";
-import { useLateFailures } from "./use-late-failures";
+import { useLateAssigns } from "./use-late-assigns";
+import type { LateFailure } from "./use-late-failures";
 
 /** The techs: loading, failed (with Try again), or the API's answer. */
 export type TechList =
   | { state: "loading" }
   | { state: "error"; onRetry: () => void }
   | { state: "ready"; free: FreeTechs };
-
-/** One of the page's banners for a call that failed after its panel closed. */
-export type LateFailure = { jobId: string; title: string; reason: string; onClose: () => void };
 
 export interface ChooseTechView {
   /** The panel has Who can take it. */
@@ -56,7 +54,7 @@ export function useChooseTech(
   const jobId = job?.id ?? null;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ code: string | null; send: Send } | null>(null);
-  const { late, add: addLate, drop: dropLate } = useLateFailures<Send>(businessId, jobId);
+  const { late, add: addLate } = useLateAssigns(businessId, jobId);
   const asks = shown && businessId !== null && jobId !== null;
 
   const free = useQuery({
@@ -147,11 +145,7 @@ export function useChooseTech(
     busy: (asks && free.data?.techs.find((tech) => tech.id === busyId)) || null,
     failure: failureView(failure, fire),
     sending: jobId !== null && waiting.includes(jobId),
-    late: late.map(({ code, send }) => ({
-      jobId: send.jobId,
-      ...lateFailure(send.jobTitle, code),
-      onClose: () => dropLate(send.jobId),
-    })),
+    late,
     onAssign: (techId) => sendTo(techId, false),
     onAssignAnyway: () => {
       if (busyId !== null) sendTo(busyId, true);

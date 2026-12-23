@@ -1,6 +1,7 @@
 import type { Settlement } from "@jovi/shared";
+import { Drawer } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Drawer, ErrorState, LoadingState, text } from "../../ui";
+import { ErrorState, LoadingState, text } from "../../ui";
 import type { SettlementView } from "../hooks/use-money";
 import { settlementAmount, settlementTitle } from "../money";
 import { LineList } from "./LineList";
@@ -15,16 +16,27 @@ export function SettlementDrawer({
   view,
   timeZone,
   onClose,
+  returnTo,
 }: {
-  settlement: Settlement | undefined;
+  settlement: Settlement;
   name: string;
   view: SettlementView;
-  timeZone: string | null;
+  timeZone: string;
   onClose: () => void;
+  returnTo: () => HTMLElement | null;
 }) {
-  if (!settlement || timeZone === null) return null;
   return (
-    <Drawer open title={settlementTitle(name, settlement.closedAt, timeZone)} onClose={onClose}>
+    <Drawer
+      open
+      modal={false}
+      subject={settlement.id}
+      title={settlementTitle(name, settlement.closedAt, timeZone)}
+      closeLabel={t("ui.close")}
+      returnTo={returnTo}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
         <p style={{ ...text("title2"), margin: 0, color: "var(--color-ink)" }}>
           {settlementAmount(settlement.amountCents)}

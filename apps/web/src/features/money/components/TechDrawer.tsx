@@ -1,6 +1,7 @@
 import type { Balance } from "@jovi/shared";
+import { Drawer, DrawerAmount, Button as PanelButton } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { Button, Drawer, ErrorState, LoadingState, muted, text } from "../../ui";
+import { Button, ErrorState, LoadingState, muted, text } from "../../ui";
 import type { LinesView } from "../hooks/use-money";
 import type { SettleView } from "../hooks/use-settle";
 import { amountText, techLabel } from "../money";
@@ -47,17 +48,18 @@ export function TechDrawer({
   canSettle,
   canSend,
   onClose,
+  returnTo,
 }: {
-  tech: Balance | undefined;
+  tech: Balance;
   lines: LinesView;
   settle: SettleView;
-  timeZone: string | null;
+  timeZone: string;
   /** settlement.manage in the business; display only. */
   canSettle: boolean;
   canSend: boolean;
   onClose: () => void;
+  returnTo: () => HTMLElement | null;
 }) {
-  if (!tech || timeZone === null) return null;
   const name = personName(tech.techName);
   const words = settle.confirming?.techId === tech.techId ? settle.confirming.words : null;
   const note = settle.note?.techId === tech.techId ? settle.note.text : null;
@@ -65,11 +67,19 @@ export function TechDrawer({
   return (
     <Drawer
       open
+      modal={false}
+      subject={tech.techId}
       title={name}
-      onClose={onClose}
+      closeLabel={t("ui.close")}
+      returnTo={returnTo}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
       footer={
         showClose ? (
-          <Button onPress={() => settle.open(tech)}>{t("money.closeWeek")}</Button>
+          <PanelButton size="sm" onClick={() => settle.open(tech)}>
+            {t("money.closeWeek")}
+          </PanelButton>
         ) : undefined
       }
     >
@@ -78,9 +88,7 @@ export function TechDrawer({
           <p style={{ ...text("subhead"), margin: 0, color: "var(--color-ink-muted)" }}>
             {techLabel(tech.balanceCents, name)}
           </p>
-          <p style={{ ...text("title1"), margin: 0, color: "var(--color-ink)" }}>
-            {amountText(tech.balanceCents)}
-          </p>
+          <DrawerAmount>{amountText(tech.balanceCents)}</DrawerAmount>
         </div>
         {note ? (
           <p role="status" style={muted}>

@@ -12,6 +12,14 @@ import { text } from "./styles";
 /** Dialog card's width in px (design calendar Tech busy). */
 const DIALOG_WIDTH = 440;
 
+/** The panel under the card, when the button that led here is off or gone and can't take the focus. */
+const openPanel = () =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[tabindex="-1"]:is([role="dialog"], [role="region"])[aria-labelledby]',
+    ),
+  ].at(-1);
+
 /**
  * A centered card over the page (design: Tech busy), `role="alertdialog"` for a check, `dialog`
  * for a form (Invite a tech). Escape closes it, Tab stays inside, focus goes in on open and back
@@ -36,7 +44,10 @@ export function Dialog({
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     card.current?.focus();
-    return () => before?.focus();
+    return () => {
+      before?.focus();
+      if (before === document.body || document.activeElement !== before) openPanel()?.focus();
+    };
   }, []);
   // One card for both roles; the role stays a literal so the a11y lint can read it.
   const cardProps = {

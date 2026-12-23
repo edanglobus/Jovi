@@ -28,12 +28,11 @@ import {
 import { type Change, fieldsOf } from "../close-fields";
 import { jobTitle, techFirstName } from "../jobs";
 import { readMoneyAgain } from "../read-again";
-import type { LateFailure } from "./use-choose-tech";
 import { useClosePreview } from "./use-close-preview";
 import { type CloseSend, useCloseSend } from "./use-close-send";
 import { useFinishedPhoto } from "./use-finished-photo";
 import { type JobDetailView, jobDetailKey } from "./use-job-detail";
-import { useLateFailures } from "./use-late-failures";
+import { type LateFailure, useLateFailures } from "./use-late-failures";
 import { placeOf, useLostCloses } from "./use-lost-closes";
 
 /** On top of the job, once its form is gone: it closed, or an older try failed. */

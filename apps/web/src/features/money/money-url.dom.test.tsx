@@ -103,7 +103,7 @@ async function open(url: string) {
 
 const words = (one: Element | null | undefined) =>
   one?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-const dialog = () => host.querySelector<HTMLElement>('[role="dialog"]');
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const inDialog = (name: string) =>
   [...(dialog()?.querySelectorAll("button") ?? [])].find(
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
@@ -369,7 +369,7 @@ describe("money opens by URL", () => {
     async (_value, url) => {
       await open(`${url}&business=${OTHER}`);
       const other = dialog();
-      const page = words(host);
+      const page = words(document.body);
       act(() => root.unmount());
       root = createRoot(host);
 

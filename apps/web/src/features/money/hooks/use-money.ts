@@ -6,7 +6,7 @@ import { type Balance, codeOf, type ListedLedgerEntry, type Settlement } from "@
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBusinesses } from "../../auth";
-import { useBusinessDay, useOnline } from "../../ui";
+import { useBusinessDay, useOnline, useReturnFocus } from "../../ui";
 import { mayAccept } from "../accept";
 import { moneyKey, readBalances, readLines, readSettlement, readSettlements } from "../api";
 import { type MoneyState, mayLookBack, maySettle, moneyBusiness, moneyState } from "../money";
@@ -22,6 +22,13 @@ export type Selected =
   | { kind: "settlement"; settlementId: string }
   | { kind: "questions" }
   | null;
+
+/** What a press on it was remembered by, for the focus on closing. */
+function openedBy(selected: Selected): string | null {
+  if (selected?.kind === "tech") return selected.techId;
+  if (selected?.kind === "settlement") return selected.settlementId;
+  return selected?.kind ?? null;
+}
 
 /** The open tech's lines, as the drawer shows them. */
 export type LinesView = {
@@ -164,7 +171,9 @@ export function useMoney(url?: MoneyUrl) {
   const questions = useQuestions(businessId);
   const accept = useAccept(businessId, mayAccept(businesses, businessId), questions.asks);
 
+  const focus = useReturnFocus(openedBy(selected));
   const closeDrawer = () => {
+    focus.closing();
     setSelected(null);
     settle.reset();
     accept.reset();
@@ -183,6 +192,7 @@ export function useMoney(url?: MoneyUrl) {
   };
   const openQuestions = () => {
     urlDrawer.onOpened();
+    focus.remember("questions");
     showQuestions();
     questions.onRefresh();
   };
@@ -221,20 +231,24 @@ export function useMoney(url?: MoneyUrl) {
     canSend: online && state !== "offline" && state !== "stale",
     onSelectTech: (id: string) => {
       urlDrawer.onOpened();
+      focus.remember(id);
       settle.reset();
       setSelected({ kind: "tech", techId: id });
     },
     onSettleUp: (id: string) => {
       urlDrawer.onOpened();
+      focus.remember(id);
       settleUp(id);
     },
     onSelectSettlement: (id: string) => {
       urlDrawer.onOpened();
+      focus.remember(id);
       settle.reset();
       setSelected({ kind: "settlement", settlementId: id });
     },
     onOpenQuestions: openQuestions,
     onCloseDrawer: closeDrawer,
+    returnTo: focus.returnTo,
     onRetry: () => {
       if (day.zone === "failed") day.retry();
       else void query.refetch();
