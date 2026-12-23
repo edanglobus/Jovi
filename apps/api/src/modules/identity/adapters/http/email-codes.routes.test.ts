@@ -1,5 +1,6 @@
 // B132 acceptance: emailed codes, sign up and forgot password, through the HTTP routes.
 // Spec: agent-os/specs/2026-12-15-0510-login-without-sms (acceptance.md, shape.md "B132 build")
+// B468 lines (a failed reset email): agent-os/specs/2026-12-23-0034-forgot-password-same-answer
 // B411 lines on the public routes (limits per purpose): agent-os/specs/2026-12-22-2104-email-code-caps
 //
 // What these tests need from the build (written red first):
@@ -11,7 +12,7 @@
 // - `SessionMinter.ensureEmailUser()` on the fake session minter
 import { createHmac } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeSessionMinter, type SessionMinter } from "../../../../integrations/auth-session";
 import {
@@ -24,13 +25,16 @@ import { createFakeDb } from "../../../../platform/db";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createMemoryRateLimits } from "../../../../platform/rate-limit";
+import { letItRun, noWait } from "../../../../platform/testing";
 import {
   createSendPadding,
   EMAIL_SEND_GUESS_MS,
+  RESET_ANSWER_MS,
   requestPasswordReset,
   requestSignUpCode,
   signUp as signUpUseCase,
 } from "../../application/email-codes";
+import { requestEmailChange } from "../../application/password-logins";
 import type { LimitsHmac } from "../../application/ports";
 import { LoginUnavailable } from "../../application/sms-codes";
 import {
@@ -96,6 +100,8 @@ function setup(
     accounts?: { userId: string; email: string; removed?: boolean }[];
     email?: EmailSender;
     minter?: SessionMinter;
+    /** Not set: a reset answers with no real wait (B468). */
+    sleep?: (ms: number) => Promise<void>;
   } = {},
 ) {
   const { logger, lines } = captureLogger();
@@ -119,6 +125,7 @@ function setup(
     leakedPasswords: leaked,
     trustedProxyCount: 1,
     limitsHmacSecret: SECRET,
+    sleep: options.sleep ?? noWait,
   });
   const post = (path: string, body: unknown, ip: string = IP) =>
     app.request(path, {
@@ -969,6 +976,211 @@ describe("Forgot password (B132)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-0034-forgot-password-same-answer. AppDeps `sleep` is the wait
+// before a reset answers, counted from when the request is stored.
+describe("Forgot password hides a failed send (B468)", () => {
+  const account = { userId: USER_ID, email: EMAIL };
+  const UNKNOWN = "nobody@example.com";
+  const RESET_WAIT_MS = 2_000;
+  const FAILED = "email_code_send_failed";
+
+  /** An email vendor that does this on each send, and what it was asked to send. */
+  function vendor(send: () => Promise<{ providerMessageId: string }>) {
+    const tried: EmailMessage[] = [];
+    const sender: EmailSender = {
+      send(message) {
+        tried.push(message);
+        return send();
+      },
+    };
+    return { tried, sender };
+  }
+  const answersFast = async () => ({ providerMessageId: "sent-1" });
+  // The vendor text holds the address, as a real one may.
+  const failsFast = async () => {
+    throw new Error(`mailbox ${EMAIL} refused`);
+  };
+  const neverAnswers = () => new Promise<never>(() => undefined);
+
+  /** The wait, owned by the test: it writes down each length and ends all waits on `end()`. */
+  function ownWait() {
+    const lengths: number[] = [];
+    const open: (() => void)[] = [];
+    return {
+      lengths,
+      sleep: (ms: number) =>
+        new Promise<void>((done) => {
+          lengths.push(ms);
+          open.push(done);
+        }),
+      end: () => {
+        for (const done of open.splice(0)) done();
+      },
+    };
+  }
+
+  /** The answer if there is one by now, else null: a stuck request fails a test, not its timeout. */
+  const answerByNow = async (asking: Response | Promise<Response>) =>
+    Promise.race([asking, letItRun().then(() => null)]);
+
+  const bodyOf = async (response: Response | null) => ({
+    status: response?.status,
+    body: await response?.json(),
+  });
+  const SENT = { status: 202, body: { resendAfterSeconds: 30, expiresInSeconds: 600 } };
+
+  const failures = ({ lines, errorReporter }: ReturnType<typeof setup>) => ({
+    lines: lines.filter((line) => line.level === "error"),
+    alerts: errorReporter.captured,
+  });
+
+  it("Given the email vendor fails, when a reset is asked for a known and an unknown name, then both get the same 202 with the same body", async () => {
+    const { tried, sender } = vendor(failsFast);
+    const { askReset } = setup({ accounts: [account], email: sender });
+
+    const known = await bodyOf(await askReset(EMAIL));
+    const unknown = await bodyOf(await askReset(UNKNOWN));
+
+    expect(tried.map((message) => message.to)).toEqual([EMAIL]);
+    expect(known).toEqual(SENT);
+    expect(unknown).toEqual(SENT);
+  });
+
+  it("Given the email vendor fails on a reset, when the logs and alerts are read, then there is one `email_code_send_failed` error line and one alert, and neither holds the name, address or code", async () => {
+    const { tried, sender } = vendor(failsFast);
+    const app = setup({ accounts: [account], email: sender });
+    const login = app.logins.logins[0];
+    if (login) login.username = "sam_the_locksmith";
+
+    const response = await app.askReset("sam_the_locksmith");
+
+    const { lines, alerts } = failures(app);
+    const code = tried[0]?.text.match(CODE)?.[1] ?? "no code made";
+    expect(response.status).toBe(202);
+    expect(lines.map((line) => line.message)).toEqual([FAILED]);
+    expect(lines[0]?.fields).toMatchObject({ reason: "failed" });
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.context).toMatchObject({ alert: FAILED, reason: "failed" });
+    // The request id is random and may hold any 6 digits by chance: read without it.
+    const written = [...lines, ...alerts.flatMap((a) => [String(a.error), a.context])]
+      .map((part) => JSON.stringify(part, (key, value) => (key === "requestId" ? "" : value)))
+      .join(" ");
+    for (const raw of ["sam_the_locksmith", EMAIL, "mailbox", code]) {
+      expect(written).not.toContain(raw);
+    }
+  });
+
+  it("Given a reset email failed, when the same name asks again within 30 s, then the answer is 429 `resend_too_soon`, the same as for an unknown name", async () => {
+    const { askReset } = setup({ accounts: [account], email: vendor(failsFast).sender });
+    const first = [await askReset(EMAIL, "9.9.9.1"), await askReset(UNKNOWN, "9.9.9.2")];
+
+    at(NOW + 29_000);
+    const knownAgain = await sameShape(await askReset(EMAIL, "9.9.9.3"));
+    const unknownAgain = await sameShape(await askReset(UNKNOWN, "9.9.9.4"));
+
+    expect(first.map((response) => response.status)).toEqual([202, 202]);
+    expect(knownAgain).toMatchObject({ status: 429, code: "resend_too_soon" });
+    expect(unknownAgain).toEqual(knownAgain);
+  });
+
+  it.each([
+    { how: "answers fast", send: answersFast, logged: [] },
+    { how: "fails fast", send: failsFast, logged: [FAILED] },
+    { how: "never answers", send: neverAnswers, logged: [FAILED] },
+  ])(
+    "Given a vendor that $how, when a reset is asked for a known and an unknown name, then both answer after the same fixed 2 s",
+    async ({ send, logged }) => {
+      const { tried, sender } = vendor(send);
+      const wait = ownWait();
+      const app = setup({ accounts: [account], email: sender, sleep: wait.sleep });
+
+      const asking = [app.askReset(EMAIL, IP), app.askReset(UNKNOWN, OTHER_IP)];
+      const early = await Promise.all(asking.map(answerByNow));
+      const triedEarly = tried.map((message) => message.to);
+      const lengths = [...wait.lengths];
+      wait.end();
+      const answers = await Promise.all(asking.map(answerByNow));
+
+      expect(lengths).toEqual([RESET_WAIT_MS, RESET_WAIT_MS]);
+      expect(early).toEqual([null, null]);
+      // The known name's email goes out inside the wait, not after it.
+      expect(triedEarly).toEqual([EMAIL]);
+      expect(answers.map((response) => response?.status)).toEqual([202, 202]);
+      // Nobody waits a second time.
+      expect(wait.lengths).toHaveLength(2);
+      const { lines, alerts } = failures(app);
+      expect(lines.map((line) => line.message)).toEqual(logged);
+      expect(alerts.map((alert) => alert.context?.alert)).toEqual(logged);
+    },
+  );
+
+  it("Given a reset email still sending after 2 s, when the API answers, then it is the same 202 and the failure is logged and alerted once", async () => {
+    const wait = ownWait();
+    const app = setup({
+      accounts: [account],
+      email: vendor(neverAnswers).sender,
+      sleep: wait.sleep,
+    });
+
+    const asking = app.askReset(EMAIL);
+    await letItRun();
+    wait.end();
+    const answer = await answerByNow(asking);
+
+    const { lines, alerts } = failures(app);
+    expect(await bodyOf(answer)).toEqual(SENT);
+    expect(lines.map((line) => line.message)).toEqual([FAILED]);
+    expect(lines[0]?.fields).toMatchObject({ reason: "too_slow" });
+    expect(alerts.map((alert) => alert.context?.alert)).toEqual([FAILED]);
+    expect(alerts[0]?.context).toMatchObject({ reason: "too_slow" });
+  });
+
+  it("Given a reset email that fails after the API answered, when the error comes, then it is caught and nothing more is logged or alerted", async () => {
+    let failNow: (error: Error) => void = () => undefined;
+    const failsLate = () =>
+      new Promise<never>((_done, fail) => {
+        failNow = fail;
+      });
+    const wait = ownWait();
+    const app = setup({
+      accounts: [account],
+      email: vendor(failsLate).sender,
+      sleep: wait.sleep,
+    });
+    const uncaught: unknown[] = [];
+    const onUncaught = (error: unknown) => uncaught.push(error);
+    process.on("unhandledRejection", onUncaught);
+    onTestFinished(() => {
+      process.off("unhandledRejection", onUncaught);
+    });
+    const asking = app.askReset(EMAIL);
+    await letItRun();
+    wait.end();
+    const answer = await answerByNow(asking);
+    const before = { lines: app.lines.length, alerts: app.errorReporter.captured.length };
+
+    failNow(new EmailSendFailed("unavailable", 502));
+    await letItRun();
+
+    expect(answer?.status).toBe(202);
+    expect(uncaught).toEqual([]);
+    expect(before.alerts).toBe(1);
+    expect({ lines: app.lines.length, alerts: app.errorReporter.captured.length }).toEqual(before);
+  });
+
+  it("Given the email vendor fails, when a sign up code is asked for a free and a taken address, then both get the same 503 `email_unavailable`", async () => {
+    const { tried, sender } = vendor(failsFast);
+    const { askSignUpCode } = setup({ accounts: [account], email: sender });
+
+    const free = await sameShape(await askSignUpCode(OTHER_EMAIL));
+    const taken = await sameShape(await askSignUpCode(EMAIL));
+
+    expect(tried.map((message) => message.to)).toEqual([OTHER_EMAIL, EMAIL]);
+    expect(free).toMatchObject({ status: 503, code: "email_unavailable" });
+    expect(taken).toEqual(free);
+  });
+});
+
 describe("Code limits per purpose (B411)", () => {
   // Dani has an account with this login email.
   const DANI = [{ userId: USER_ID, email: EMAIL }];
@@ -1126,8 +1338,9 @@ describe("POST /auth/password-resets/confirm: device id (B281)", () => {
   });
 });
 
-// B132 review fix: a reset for an unknown name must not answer faster than one for a known name
-// (choice 3). The use cases run straight, with a clock the fake email sender moves.
+// B132 review fix: a request that sends nothing must not answer faster than one that sends (choice
+// 3). Only an email change to a taken address waits so now: a reset has its own fixed wait (B468).
+// The use cases run straight, with a clock the fake email sender moves.
 const silent: Logger = {
   debug: () => undefined,
   info: () => undefined,
@@ -1171,28 +1384,40 @@ function timingSetup(sendMs: number) {
     logger: silent,
     errorReporter: createFakeErrorReporter(),
   };
-  return { deps, slept, email };
+  /** An email change by Sam, whose current password is always right here: only the send counts. */
+  const askEmailChange = (newEmail: string) => {
+    const sam = deps.logins.logins[0];
+    if (sam) sam.passwordHash = "any-hash";
+    return requestEmailChange({
+      ...deps,
+      hasher: { hash: async () => "any-hash", verify: async () => true },
+      reservedHmac: (username) => username,
+      dummyHash: Promise.resolve("no-hash"),
+    })({ userId: USER_ID }, { newEmail, currentPassword: PASSWORD }, "1.2.3.4");
+  };
+  return { deps, askEmailChange, slept, email };
 }
 
 describe("Send padding (B132, choice 3)", () => {
-  it("Given no send was timed yet, when an unknown name asks for a reset, then it waits the guess", async () => {
-    const { deps, slept, email } = timingSetup(250);
+  it("Given no send was timed yet, when an email change asks for a taken address, then it waits the guess", async () => {
+    const { askEmailChange, slept, email } = timingSetup(250);
 
-    const result = await requestPasswordReset(deps)("nobody@example.com", "1.2.3.4");
+    const result = await askEmailChange(EMAIL);
 
     expect(result.ok).toBe(true);
     expect(email.sent).toEqual([]);
     expect(slept).toEqual([EMAIL_SEND_GUESS_MS]);
   });
 
-  it("Given a known name's reset took 250 ms to send, when an unknown name asks, then it waits about as long and a known name does not wait", async () => {
-    const { deps, slept } = timingSetup(250);
+  it("Given an email change to a free address took 250 ms to send, when one asks for a taken address, then it waits about as long and the free one does not wait", async () => {
+    const { askEmailChange, slept } = timingSetup(250);
 
-    await requestPasswordReset(deps)(EMAIL, "1.2.3.4");
-    const afterKnown = [...slept];
-    await requestPasswordReset(deps)("nobody@example.com", "1.2.3.5");
+    const free = await askEmailChange("new@example.com");
+    const afterFree = [...slept];
+    const taken = await askEmailChange(EMAIL);
 
-    expect(afterKnown).toEqual([]);
+    expect([free.ok, taken.ok]).toEqual([true, true]);
+    expect(afterFree).toEqual([]);
     expect(slept).toEqual([250]);
   });
 
@@ -1204,6 +1429,22 @@ describe("Send padding (B132, choice 3)", () => {
 
     expect(email.sent.map((m) => m.to)).toEqual([EMAIL, "new@example.com"]);
     expect(slept).toEqual([]);
+  });
+
+  it("Given a reset took 250 ms to send, when an email change asks for a taken address, then it waits about as long and the reset still waits its fixed 2 s (B468)", async () => {
+    const { deps, askEmailChange, slept } = timingSetup(250);
+    const resetWaits: number[] = [];
+    const sleep = (ms: number) => {
+      resetWaits.push(ms);
+      return noWait(ms);
+    };
+
+    const reset = await requestPasswordReset({ ...deps, sleep })(EMAIL, IP);
+    const taken = await askEmailChange(EMAIL);
+
+    expect([reset.ok, taken.ok]).toEqual([true, true]);
+    expect(resetWaits).toEqual([RESET_ANSWER_MS]);
+    expect(slept).toEqual([250]);
   });
 
   it("Given sends of 100 ms then 400 ms, when the padding waits, then it waits their running average", async () => {

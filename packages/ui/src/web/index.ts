@@ -2,17 +2,42 @@
 // TanStack Table, Lucide) stays behind it; apps import only from here. Props: packages/ui/AGENTS.md.
 export { Avatar, type AvatarProps, type AvatarSize } from "./Avatar";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
+export { BarList, type BarListProps, type BarListRow } from "./BarList";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { ButtonLink, type ButtonLinkProps } from "./ButtonLink";
 export { Card, type CardProps } from "./Card";
+export {
+  ChartCard,
+  ChartCardHead,
+  type ChartCardHeadProps,
+  type ChartCardProps,
+} from "./ChartCard";
+export { ChartLegend, type ChartLegendProps } from "./ChartLegend";
+export type { ChartTone } from "./ChartLink";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
+export { ColumnChart, type ColumnChartColumn, type ColumnChartProps } from "./ColumnChart";
 export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
-export { Drawer, type DrawerProps } from "./Drawer";
+export { DRAWER_ROOM, Drawer, type DrawerAction, type DrawerProps } from "./Drawer";
+export {
+  DrawerAmount,
+  type DrawerFact,
+  DrawerFacts,
+  type DrawerLine,
+  DrawerLines,
+  DrawerNote,
+  DrawerPeople,
+  DrawerPerson,
+  type DrawerPersonProps,
+  DrawerPhoto,
+  type DrawerPhotoProps,
+  DrawerSection,
+  type DrawerSectionProps,
+} from "./DrawerParts";
 export type {
   DataTableAction,
   DataTableCard,
@@ -30,6 +55,7 @@ export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChi
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
+export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
 export { type LineItem, LineItems, type LineItemsProps } from "./LineItems";
@@ -46,12 +72,21 @@ export {
 } from "./NoticePage";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
+export { PeriodPicker, type PeriodPickerProps, type PeriodStep } from "./PeriodPicker";
 export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
+export {
+  RankTable,
+  type RankTableCell,
+  type RankTableProps,
+  type RankTableRow,
+} from "./RankTable";
+export { RunningChart, type RunningChartLine, type RunningChartProps } from "./RunningChart";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
-export { StatStrip, type StatStripItem, type StatStripProps } from "./StatStrip";
+export { SplitBar, type SplitBarProps } from "./SplitBar";
+export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
 export { StepTile, type StepTileProps } from "./StepTile";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";

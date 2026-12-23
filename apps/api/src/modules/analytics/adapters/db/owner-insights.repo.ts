@@ -17,7 +17,10 @@ const sums = insightNumbersSchema.omit({ averageCents: true, cancelRateBasisPoin
 const daySums = sums.extend({ day: z.int() });
 const jobsAndMoney = { jobsDone: z.int(), chargedCents: z.int() };
 
-/** Rows of jobs.booked_in as both Insights pages read them. */
+/** A time as Postgres writes it in jsonb, as the contract sends it. */
+export const isoTime = z.string().transform((at) => new Date(at).toISOString());
+
+/** Rows of jobs.booked_in as the Insights pages read them. */
 export const bookedRows = z.array(
   z.object({
     day: z.int(),
@@ -79,7 +82,7 @@ const sumsAnswer = z.object({
       jobTypeName: z.string(),
       techId: z.uuid().nullable(),
       techName: z.string().nullable(),
-      closedAt: z.string().transform((at) => new Date(at).toISOString()),
+      closedAt: isoTime,
       chargedCents: z.int(),
       keptCents: z.int(),
     }),

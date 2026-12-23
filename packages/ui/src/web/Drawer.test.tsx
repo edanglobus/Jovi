@@ -1,22 +1,34 @@
 // @vitest-environment happy-dom
 // B343: the web Drawer (Base UI Dialog at the inline end). Escape, focus trap and return focus
 // run in a real browser (visual/keys.spec.ts).
-import { act } from "react";
+// B374 (agent-os/specs/2026-12-23-0011-web-side-panel-job, The shared panel). Assumed markup: the
+// panel is named by its title (`aria-labelledby`); its buttons sit in a `<footer>`; the dimmed page
+// is `SCRIM`; widths are read from `matchMedia`, as DataTable does.
+import { act, type ComponentProps, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vitest";
-import { Button, Drawer } from "./index";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Button, DRAWER_ROOM, Drawer } from "./index";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** What a failed test left open, so the next one starts on an empty page. */
+const open = new Set<() => void>();
+afterEach(() => {
+  for (const done of open) done();
+});
 
 function mount(node: React.ReactElement) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   act(() => root.render(node));
-  return {
-    done: () => {
-      act(() => root.unmount());
-      host.remove();
-    },
+  const done = () => {
+    open.delete(done);
+    act(() => root.unmount());
+    host.remove();
   };
+  open.add(done);
+  return { done };
 }
 
 const drawer = (onOpenChange = vi.fn()) => (
@@ -33,14 +45,14 @@ const drawer = (onOpenChange = vi.fn()) => (
 );
 
 describe("@jovi/ui/web Drawer", () => {
-  it('Given open, title and eyebrow, then a modal role="dialog" named by the title sits at the inline end, 440 px wide, with a close button named closeLabel, the body and the footer', () => {
+  it('Given open, title and eyebrow, then a modal role="dialog" named by the title sits at the inline end, 560 px wide, with a close button named closeLabel, the body and the footer', () => {
     const view = mount(drawer());
     const panel = document.querySelector<HTMLElement>('[role="dialog"]');
     const titleId = panel?.getAttribute("aria-labelledby");
     expect(titleId ? document.getElementById(titleId)?.textContent : null).toBe("Job #1042");
     expect(panel?.getAttribute("aria-modal")).toBe("true");
     expect(panel?.className).toContain("end-0");
-    expect(panel?.className).toContain("w-[440px]");
+    expect(panel?.className).toContain("w-[560px]");
     expect(panel?.textContent).toContain("In progress");
     expect(panel?.textContent).toContain("Sarah Miller");
     expect(panel?.textContent).toContain("Close the job");
@@ -54,5 +66,248 @@ describe("@jovi/ui/web Drawer", () => {
     act(() => document.querySelector<HTMLElement>('button[aria-label="Close"]')?.click());
     expect(onOpenChange.mock.calls[0]?.[0]).toBe(false);
     view.done();
+  });
+});
+
+type Props = Partial<ComponentProps<typeof Drawer>>;
+
+/** happy-dom answers matchMedia from this width, and tells listeners when it changes. */
+function setWindowWidth(width: number) {
+  const { happyDOM } = window as unknown as {
+    happyDOM: { setViewport: (size: { width: number }) => void };
+  };
+  act(() => {
+    // happy-dom misses the first change of a query that already matched; a resize syncs it.
+    window.dispatchEvent(new Event("resize"));
+    happyDOM.setViewport({ width });
+  });
+}
+
+const words = (one: Element | null | undefined) =>
+  one?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+const panel = () =>
+  [...document.querySelectorAll<HTMLElement>("[aria-labelledby]")].find(
+    (one) =>
+      words(document.getElementById(one.getAttribute("aria-labelledby") ?? "")) === "Kevin Brooks",
+  );
+const dimmed = () => document.querySelector<HTMLElement>('[class*="bg-text-primary/40"]');
+const footer = () => panel()?.querySelector("footer") ?? null;
+const footerButtons = () => [...(footer()?.querySelectorAll("button") ?? [])].map(words);
+const buttonNamed = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>("button, a")].find((one) => words(one) === name);
+
+/** A real press sends all of these; a click alone would not close anything. */
+async function pressOn(target: Element | null | undefined) {
+  if (!target) throw new Error("nothing to press");
+  await act(async () => {
+    const init = { bubbles: true, cancelable: true, button: 0 };
+    target.dispatchEvent(new PointerEvent("pointerdown", { ...init, pointerType: "mouse" }));
+    target.dispatchEvent(new MouseEvent("mousedown", init));
+    target.dispatchEvent(new PointerEvent("pointerup", { ...init, pointerType: "mouse" }));
+    target.dispatchEvent(new MouseEvent("mouseup", init));
+    target.dispatchEvent(new MouseEvent("click", init));
+  });
+}
+
+async function mountPanel(props: Props) {
+  const onOpenChange = vi.fn();
+  const page = document.createElement("button");
+  document.body.append(page);
+  const view = mount(
+    <Drawer open onOpenChange={onOpenChange} title="Kevin Brooks" closeLabel="Close" {...props}>
+      <p>The long body</p>
+    </Drawer>,
+  );
+  // The outside press is listened to only after the open one is over.
+  await act(async () => {
+    await new Promise((done) => setTimeout(done, 20));
+  });
+  return {
+    onOpenChange,
+    page,
+    done: () => {
+      view.done();
+      page.remove();
+    },
+  };
+}
+
+const sendTo2 = { label: "Send to 2 free techs", onSelect: vi.fn() };
+const cancelJob = { label: "Cancel job", onSelect: vi.fn(), destructive: true };
+const editJob = { label: "Edit job", onSelect: vi.fn() };
+
+describe("@jovi/ui/web Drawer: the shared panel (B374)", () => {
+  beforeEach(() => {
+    setWindowWidth(1440);
+    vi.clearAllMocks();
+  });
+  afterEach(() => setWindowWidth(1024));
+
+  it("Given a Drawer, then it is 560 px wide, and its head and footer are outside the part that scrolls", async () => {
+    const view = await mountPanel({ footer: <Button>Save</Button> });
+
+    const scrolls = panel()?.querySelector('[class*="overflow-y-auto"]');
+    const title = panel()?.querySelector("h2");
+
+    expect(panel()?.className).toContain("w-[560px]");
+    expect(words(scrolls)).toBe("The long body");
+    expect(words(title)).toBe("Kevin Brooks");
+    expect(footerButtons()).toEqual(["Save"]);
+    view.done();
+  });
+
+  it("Given `modal` false and a page 1200 px or wider, then there is no dimmed page and no `aria-modal`, and a press outside does not close it", async () => {
+    setWindowWidth(1200);
+    const view = await mountPanel({ modal: false });
+
+    const seen = { dimmed: dimmed(), modal: panel()?.hasAttribute("aria-modal") };
+    await pressOn(view.page);
+
+    expect(seen).toEqual({ dimmed: null, modal: false });
+    expect(view.onOpenChange).not.toHaveBeenCalled();
+    expect(DRAWER_ROOM).toContain("560px");
+    expect(DRAWER_ROOM).toContain("1200px");
+    view.done();
+  });
+
+  it("Given `modal` false and a page under 1200 px, then the page behind is dimmed, it is `aria-modal`, and a press on the dimmed page closes it", async () => {
+    const view = await mountPanel({ modal: false });
+    const beside = dimmed();
+    setWindowWidth(1199);
+    const under = { dimmed: dimmed() !== null, modal: panel()?.getAttribute("aria-modal") };
+
+    await pressOn(dimmed());
+
+    expect(beside).toBeNull();
+    expect(under).toEqual({ dimmed: true, modal: "true" });
+    expect(view.onOpenChange.mock.calls.map(([next]) => next)).toEqual([false]);
+    view.done();
+  });
+
+  it("Given `modal` true at any width, when the dimmed page is pressed, then the panel stays open", async () => {
+    for (const width of [1440, 1199, 599]) {
+      setWindowWidth(width);
+      const view = await mountPanel({ modal: true });
+
+      const scrim = dimmed();
+      await pressOn(scrim);
+
+      expect(scrim, `${width}`).not.toBeNull();
+      expect(panel()?.getAttribute("aria-modal")).toBe("true");
+      expect(view.onOpenChange, `${width}`).not.toHaveBeenCalled();
+      view.done();
+    }
+  });
+
+  it("Given `back`, then the link with its label is above the title and calls `onBack`", async () => {
+    const onBack = vi.fn();
+    const view = await mountPanel({ back: { label: "Omar Haddad", onBack } });
+
+    const link = buttonNamed("Omar Haddad");
+    const title = panel()?.querySelector("h2") as Element;
+    act(() => link?.click());
+
+    expect(link).toBeDefined();
+    expect(
+      (link as Element).compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(view.onOpenChange).not.toHaveBeenCalled();
+    view.done();
+  });
+
+  it("Given `main` and `actions`, then `main` is the last button; under 600 px the actions are in the More menu and `main` stays", async () => {
+    const view = await mountPanel({
+      main: sendTo2,
+      actions: [cancelJob, editJob],
+      moreLabel: "More",
+    });
+    const wide = footerButtons();
+    setWindowWidth(599);
+    const small = footerButtons();
+
+    const more = buttonNamed("More");
+    await pressOn(more);
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    act(() => items.find((one) => words(one) === "Edit job")?.click());
+    act(() => buttonNamed("Send to 2 free techs")?.click());
+
+    expect(wide).toEqual(["Cancel job", "Edit job", "Send to 2 free techs"]);
+    expect(small).toEqual(["More", "Send to 2 free techs"]);
+    expect(items.map(words).sort()).toEqual(["Cancel job", "Edit job"]);
+    expect(editJob.onSelect).toHaveBeenCalledTimes(1);
+    expect(sendTo2.onSelect).toHaveBeenCalledTimes(1);
+    view.done();
+  });
+
+  it("Given only `actions` under 600 px, then the last one stays a button and the rest are under More", async () => {
+    setWindowWidth(599);
+    const view = await mountPanel({ actions: [cancelJob, editJob], moreLabel: "More" });
+    const two = footerButtons();
+    await pressOn(buttonNamed("More"));
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map(words);
+    view.done();
+    const one = await mountPanel({ actions: [editJob], moreLabel: "More" });
+
+    const alone = footerButtons();
+
+    expect(two).toEqual(["More", "Edit job"]);
+    expect(items).toEqual(["Cancel job"]);
+    expect(alone).toEqual(["Edit job"]);
+    one.done();
+  });
+
+  it("Given no footer content, then there is no footer", async () => {
+    const seen = [];
+    for (const props of [{}, { actions: [] }, { main: sendTo2 }]) {
+      const view = await mountPanel(props);
+      seen.push(footer() !== null);
+      view.done();
+    }
+
+    expect(seen).toEqual([false, false, true]);
+  });
+
+  it("Given reduced motion, then the panel does not slide", async () => {
+    for (const modal of [true, false]) {
+      const view = await mountPanel({ modal });
+
+      const classes = panel()?.className ?? "";
+
+      expect(classes).toContain("data-starting-style:translate-x-full");
+      expect(classes).toContain("motion-reduce:transition-none");
+      view.done();
+    }
+  });
+
+  it("Given another view opens in its place, then the focus stays there; given it closes, then it goes back to its opener", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    const focusAfter = async (next: ReactElement | null, props: Props = {}) => {
+      opener.focus();
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = createRoot(host);
+      const panel = (more: Props = {}) => (
+        <Drawer open title="Kevin Brooks" closeLabel="Close" {...more}>
+          <p>Car key</p>
+        </Drawer>
+      );
+      await act(async () => root.render(panel()));
+      if (props.open === false) await act(async () => root.render(panel(props)));
+      await act(async () => root.render(next));
+      await act(async () => new Promise((done) => setTimeout(done, 50)));
+      const at = document.activeElement;
+      act(() => root.unmount());
+      host.remove();
+      return at;
+    };
+
+    const form = await focusAfter(<input aria-label="Form" ref={(one) => one?.focus()} />);
+    const closed = await focusAfter(null, { open: false });
+    opener.remove();
+
+    expect(form?.getAttribute("aria-label")).toBe("Form");
+    expect(closed).toBe(opener);
   });
 });

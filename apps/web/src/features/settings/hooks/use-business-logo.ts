@@ -1,4 +1,4 @@
-// The Logo card's state (B148, design 269:13036): load the logo, upload (check in the browser,
+// The Logo row's state (B148, design 269:13036): load the logo, upload (check in the browser,
 // start, PUT the file to the signed Storage link, finish) and remove. Applied at once, never on
 // Save. The API checks the file again; Storage refuses the rest.
 // Spec: agent-os/specs/2026-12-21-0730-business-logo
@@ -35,9 +35,6 @@ export function fileProblem(file: { name: string; type: string; size: number }):
   return null;
 }
 
-/** bad_file: red, the drop zone shows the rule. failed: try again. */
-export type LogoProblem = { kind: "bad_file" | "failed"; message: string };
-
 const logoKey = (businessId: string) => ["settings", businessId, "logo"] as const;
 
 /** PUTs the file to the signed link; true when Storage kept it. */
@@ -68,14 +65,14 @@ export function useBusinessLogo(businessId: string) {
     gcTime: 0,
   });
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<LogoProblem | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const saved = (next: BusinessLogo | null) => client.setQueryData(logoKey(businessId), next);
-  const failed = () => setProblem({ kind: "failed", message: t("settings.logo.failed") });
+  const failed = () => setProblem(t("settings.logo.failed"));
 
   const upload = async (file: File) => {
     const refused = fileProblem(file);
-    if (refused) return setProblem({ kind: "bad_file", message: refused });
+    if (refused) return setProblem(refused);
     setProblem(null);
     setBusy(true);
     try {
@@ -88,10 +85,7 @@ export function useBusinessLogo(businessId: string) {
       });
       if (!started.ok) {
         if (started.status === 400) {
-          return setProblem({
-            kind: "bad_file",
-            message: t("settings.logo.refused", { name: file.name }),
-          });
+          return setProblem(t("settings.logo.refused", { name: file.name }));
         }
         return failed();
       }
@@ -114,11 +108,13 @@ export function useBusinessLogo(businessId: string) {
     const result = await getApi().call(removeBusinessLogo, { params: { businessId } });
     setBusy(false);
     if (result.ok) return saved(null);
-    setProblem({ kind: "failed", message: t("settings.logo.removeFailed") });
+    setProblem(t("settings.logo.removeFailed"));
   };
 
   return {
-    state: logo.isError ? "failed" : logo.data === undefined ? "loading" : "ready",
+    state:
+      logo.data !== undefined ? "ready" : logo.isError && !logo.isFetching ? "failed" : "loading",
+    retry: () => void logo.refetch(),
     logo: logo.data ?? null,
     busy,
     problem,
@@ -126,3 +122,5 @@ export function useBusinessLogo(businessId: string) {
     remove: () => void remove(),
   } as const;
 }
+
+export type BusinessLogoState = ReturnType<typeof useBusinessLogo>;

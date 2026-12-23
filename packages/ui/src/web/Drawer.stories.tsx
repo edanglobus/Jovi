@@ -1,8 +1,23 @@
-// Web Drawer: a job at the inline end, open, and closed behind its button (keys.spec.ts).
+// Web Drawer: a job at the inline end, open, and closed behind its button (keys.spec.ts). The job
+// panels follow design/v4/side-panel (web-job, web-job-done, phone-size-job).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { useState } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
-import { Drawer } from "./Drawer";
+import { ButtonLink } from "./ButtonLink";
+import { DRAWER_ROOM, Drawer } from "./Drawer";
+import {
+  DrawerAmount,
+  DrawerFacts,
+  DrawerLines,
+  DrawerNote,
+  DrawerPeople,
+  DrawerPerson,
+  DrawerPhoto,
+  DrawerSection,
+} from "./DrawerParts";
+import { Input } from "./Input";
+import { TextLink } from "./TextLink";
 
 const meta: Meta = { title: "Web/Drawer" };
 export default meta;
@@ -57,6 +72,173 @@ export const FromATrigger: StoryObj = {
         footer={footer}
       >
         <JobBody />
+      </Drawer>
+    </div>
+  ),
+};
+
+const nothing = () => undefined;
+
+const links = (
+  <>
+    <ButtonLink href="tel:+15125550148" icon="phone" size="sm" variant="secondary">
+      Call
+    </ButtonLink>
+    <ButtonLink href="sms:+15125550148" icon="message" size="sm" variant="secondary">
+      Text
+    </ButtonLink>
+    <ButtonLink href="#map" icon="map" size="sm" variant="secondary">
+      Map
+    </ButtonLink>
+  </>
+);
+
+const assign = (
+  <Button size="sm" variant="secondary">
+    Assign
+  </Button>
+);
+
+function NewJob() {
+  return (
+    <>
+      <DrawerSection title="Who can take it" aside="At 3:00 PM">
+        <DrawerPeople>
+          <DrawerPerson name="Dani" line="Free until 5:15 PM · 2 jobs today" end={assign} />
+          <DrawerPerson name="Mike" line="Busy until 4:15 PM · 1 job today" end={assign} />
+        </DrawerPeople>
+      </DrawerSection>
+      <DrawerSection title="Details">
+        <DrawerFacts
+          items={[
+            { label: "Phone", value: <TextLink href="tel:+1">(512) 555-0148</TextLink> },
+            { label: "Address", value: "800 Congress Ave, Austin" },
+            { label: "Notes", value: "Lost the only key.\nParking garage, level 2.", wide: true },
+          ]}
+        />
+      </DrawerSection>
+      <DrawerSection title="History">
+        <DrawerLines
+          items={[
+            {
+              key: "2",
+              label: "Waiting for accept",
+              value: "now",
+              look: "time",
+              tone: "faint",
+            },
+            {
+              key: "1",
+              label: "Created by Avi",
+              value: "1:20 PM",
+              look: "time",
+              tone: "strong",
+            },
+          ]}
+        />
+      </DrawerSection>
+    </>
+  );
+}
+
+function DoneJob() {
+  return (
+    <>
+      <DrawerSection title="Money" aside="Cash, Dani has it">
+        <DrawerAmount>$185.00</DrawerAmount>
+        <DrawerLines
+          items={[
+            { key: "parts", label: "Parts", value: "$20.00" },
+            { key: "tech", label: "Dani keeps", value: "$57.75" },
+            { key: "you", label: "Dani gives you", value: "$127.25", look: "positive" },
+          ]}
+        />
+      </DrawerSection>
+      <DrawerSection title="Photo of the finished work">
+        <DrawerPhoto
+          line="The photo didn't load"
+          action={
+            <Button size="sm" variant="secondary">
+              Try again
+            </Button>
+          }
+        />
+      </DrawerSection>
+      <DrawerSection title="Estimate">
+        <DrawerNote>No estimate on this job.</DrawerNote>
+      </DrawerSection>
+    </>
+  );
+}
+
+const actions = [
+  { label: "Cancel job", onSelect: nothing, destructive: true },
+  { label: "Edit job", onSelect: nothing },
+];
+
+/** The page with its list; the panel "Kevin Brooks" is beside it or over it. */
+function Panel({ modal, defaultOpen = false }: { modal: boolean; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className={modal ? "" : open ? DRAWER_ROOM : ""}>
+      <div className="flex min-h-[600px] flex-wrap content-start gap-2 bg-bg-page p-6 font-sans">
+        <Drawer
+          modal={modal}
+          open={open}
+          onOpenChange={setOpen}
+          title="Kevin Brooks"
+          eyebrow={<Badge tone="error">Needs a tech · 1042</Badge>}
+          facts="Car key · Today, 3:00 PM · about 1 hr"
+          links={links}
+          closeLabel="Close"
+          trigger={<Button variant="secondary">Open job #1042</Button>}
+          main={{ label: "Send to 2 free techs", onSelect: nothing }}
+          actions={actions}
+          moreLabel="More"
+        >
+          <NewJob />
+        </Drawer>
+        <Button variant="secondary">Another job</Button>
+      </div>
+    </div>
+  );
+}
+
+export const Beside: StoryObj = { render: () => <Panel modal={false} /> };
+export const Dimmed: StoryObj = { render: () => <Panel modal /> };
+export const JobOpen: StoryObj = { render: () => <Panel modal={false} defaultOpen /> };
+export const JobOpenSmallScreen: StoryObj = { ...JobOpen, tags: ["small-screen"] };
+
+export const JobDone: StoryObj = {
+  render: () => (
+    <div className="h-[600px] bg-bg-page p-6 font-sans">
+      <Drawer
+        defaultOpen
+        modal={false}
+        title="Sarah Miller"
+        eyebrow={<Badge tone="success">Done · 1036</Badge>}
+        facts="Lockout · Today, 10:30 AM · Dani Reyes"
+        closeLabel="Close"
+        actions={[{ label: "Correct the amount", onSelect: nothing }]}
+      >
+        <DoneJob />
+      </Drawer>
+    </div>
+  ),
+};
+
+export const WithBack: StoryObj = {
+  render: () => (
+    <div className="h-[600px] bg-bg-page p-6 font-sans">
+      <Drawer
+        defaultOpen
+        title="Correct the amount"
+        back={{ label: "Sarah Miller · #1036", onBack: nothing }}
+        closeLabel="Close"
+        main={{ label: "Save correction", onSelect: nothing, disabled: true }}
+        actions={[{ label: "Cancel", onSelect: nothing }]}
+      >
+        <Input label="New amount" defaultValue="185.00" />
       </Drawer>
     </div>
   ),

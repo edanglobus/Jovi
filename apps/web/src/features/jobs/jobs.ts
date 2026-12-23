@@ -9,6 +9,7 @@ import {
   type Cents,
   DEFAULT_LOCALE,
   formatMoney,
+  formatTime,
   type JobListItem,
   type JobStatus,
   type JobsTableSearch,
@@ -37,6 +38,10 @@ export const olderLimit = (held: number): number => Math.min(held + JOBS_PAGE_SI
 /** The job's tech words: the name, "Removed person" when the id stays without a name, else null. */
 export const jobTechName = (job: Pick<JobListItem, "techId" | "techName">): string | null =>
   job.techId ? personName(job.techName) : null;
+
+/** "Dani" of "Dani Reyes", for a sentence about the tech; null when the job has none. */
+export const techFirstName = (job: Pick<JobListItem, "techId" | "techName">): string | null =>
+  job.techId ? personName(job.techName?.trim().split(/\s+/)[0]) : null;
 
 export type QuickView = "all" | "needs_you" | "moving" | "canceled";
 export type StatusChoice = "open" | "done" | "canceled";
@@ -205,6 +210,22 @@ export const shortDateTime = (at: string, timeZone: string): string =>
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(at));
+
+const isToday = (at: string, timeZone: string, now: Date): boolean =>
+  businessClock(new Date(at), timeZone).day === businessClock(now, timeZone).day;
+
+const clockTime = (at: string, timeZone: string) =>
+  formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
+
+/** "Today, 3:00 PM", else "Dec 12, 10:00 AM". */
+export const dayTime = (at: string, timeZone: string, now: Date): string =>
+  isToday(at, timeZone, now)
+    ? t("jobs.when.today", { time: clockTime(at, timeZone) })
+    : shortDateTime(at, timeZone);
+
+/** "3:00 PM" when it is today, else "Dec 12, 10:00 AM". */
+export const timeOrDay = (at: string, timeZone: string, now: Date): string =>
+  isToday(at, timeZone, now) ? clockTime(at, timeZone) : shortDateTime(at, timeZone);
 
 /** A done job's amount, else "—". */
 export const totalText = (job: { status: JobStatus; amountCents: number | null }): string =>

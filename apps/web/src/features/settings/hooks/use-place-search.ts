@@ -1,5 +1,5 @@
-// The Google business search of the drawer (B295): asked 300 ms after the last key from 3
-// characters, one session token per drawer opening (Places bills a search and its pick together).
+// The Google business search of the Google row (B295): asked 300 ms after the last key from 3
+// characters, one session token per opening (Places bills a search and its pick together).
 import { type GooglePlace, suggestBusinessPlaces, uuidv7 } from "@jovi/shared";
 import { useEffect, useState } from "react";
 import { getApi } from "../../../api";

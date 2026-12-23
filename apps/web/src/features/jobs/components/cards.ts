@@ -1,4 +1,4 @@
-// The job drawer's card look (design: soft panel, headline title), shared by its cards.
+// The card look of the job panel's forms: the correction and the tech share change.
 import type { CSSProperties } from "react";
 import { text } from "../../ui";
 

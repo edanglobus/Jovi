@@ -63,7 +63,8 @@ Later modules, added when their feature starts: `import` (F12, `ImportCompleted`
   never the cancel text), `jobs.booked_in` (open jobs by start, with the split percents) and
   `identity.was_member` (a tech now or before). For customers who come back (B464) also
   `jobs.done_by_customer`, `jobs.customers_with_open_job` and `customers.contacts_of` (name and
-  phone, never an erased customer).
+  phone, never an erased customer). For a tech's own month and week (B459) also
+  `jobs.closed_by_tech_in` (one tech's closed jobs with what each one paid, no customer).
 - Locks on one job go in one order: the job row first (`jobs.dispatch_view`), then its offers,
   so two changes to the same job never deadlock (B13).
 - Modules talk through another module's `index.ts` or through domain events. Nothing else.

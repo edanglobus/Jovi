@@ -558,6 +558,35 @@ describe("@jovi/ui/web DataTable groups", () => {
   });
 
   describe("Open a row", () => {
+    it("Given a row open beside a narrow table, then a column with besideNeeds and the row action may go and the first one narrows; with none open, or a drawer that is not `beside`, every cell stays", () => {
+      const columns = base.columns.map((one, i) =>
+        i === 1 ? { ...one, besideNeeds: "wide" } : one,
+      );
+      const goes = (openId?: string, beside?: boolean) => {
+        const view = mount(
+          <DataTable
+            {...base}
+            columns={columns as typeof base.columns}
+            rowOpen={{ label: openLabel, onOpen: () => undefined, openId, beside }}
+            rowAction={{
+              columnLabel: "Next step",
+              forRow: () => ({ label: "Settle up", name: "Settle up", onSelect: () => undefined }),
+            }}
+          />,
+        );
+        const cells = [...view.host.querySelectorAll("tr")].map((row) =>
+          [...row.children].map((cell) => /@max-.*(:hidden|:max-w-)/.test(cell.className)),
+        );
+        view.done();
+        return cells[1];
+      };
+
+      const id = base.rowId(jobs[0] as Job);
+      expect(goes(undefined, true)).toEqual([false, false, false]);
+      expect(goes(id)).toEqual([false, false, false]);
+      expect(goes(id, true)).toEqual([true, true, true]);
+    });
+
     it("Given rowOpen, when a row is clicked, then onOpen is called once with that row", () => {
       const onOpen = vi.fn();
       const view = mount(<DataTable {...base} rowOpen={{ label: openLabel, onOpen }} />);

@@ -1,13 +1,11 @@
-// B148 acceptance (Web: Logo card in Business details). Spec:
-// agent-os/specs/2026-12-21-0730-business-logo. Design:
-// design/web/new-business-logo-settle-up-day-and-close-photo-web (269:13036, 269:13232, 269:13447).
-// The Settings page with its hooks in happy-dom. No network: getApi is a fake that answers by
-// route id, and the PUT of the file to the signed Storage link goes through a fake fetch.
-// Assumed markup: as BusinessDetailsDrawer.dom.test.tsx, plus a card (`<section>`) whose `<h3>`
-// reads "Logo". It holds one `<input type="file">` (it may be hidden; the drop zone and Replace
-// open it). With a logo it shows an `<img>` with the read link, the file name, the size and the
-// buttons Replace and Remove. The drop zone's red state carries `data-state="error"` or
-// `aria-invalid="true"` on the drop zone (or the card) and shows the message.
+// B148 acceptance (Web: the business logo, agent-os/specs/2026-12-21-0730-business-logo), on the Logo
+// row of Settings, Business since B474 (agent-os/specs/2026-12-23-0013-web-settings-business, "Kept
+// from the drawer"). The Settings page with its hooks in happy-dom. No network: getApi is a fake that
+// answers by route id, and the PUT of the file to the signed Storage link goes through a fake fetch.
+// Assumed markup: as test/settings-page.fake.tsx (a row is `role="group"` named by its title). The Logo
+// row holds one `<input type="file">` (it may be hidden; Upload and Replace open it) and takes a
+// dropped file. With a logo it shows an `<img>` with the read link, the file name, the size, Replace
+// and Remove. The red line is a `role="alert"` in the row.
 import type { BusinessDetails, BusinessLogo } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
@@ -140,7 +138,15 @@ async function show() {
 
 const words = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+/** A row by its title: a group named by `aria-label` or `aria-labelledby`. */
+function row(name: string): HTMLElement {
+  const found = [...document.querySelectorAll<HTMLElement>('[role="group"]')].find((one) => {
+    const title = document.getElementById(one.getAttribute("aria-labelledby") ?? "");
+    return (title ? words(title) : one.getAttribute("aria-label")) === name;
+  });
+  if (!found) throw new Error(`no ${name} row`);
+  return found;
+}
 const named = (scope: ParentNode | null | undefined, name: string) =>
   [...(scope?.querySelectorAll("button, a") ?? [])].find(
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
@@ -149,25 +155,15 @@ const callsOf = (route: string) =>
   api.calls.filter((call) => call.route === route).map((call) => call.input as Input);
 const routesCalled = () => api.calls.map((call) => call.route);
 
-/** The card titles in the drawer, top to bottom. */
-const cardTitles = () => [...(dialog()?.querySelectorAll("section h3") ?? [])].map(words);
-
-/** The Logo card. */
-function logoCard(): HTMLElement {
-  const title = [...(dialog()?.querySelectorAll("section h3") ?? [])].find(
-    (one) => words(one) === "Logo",
-  );
-  const section = title?.closest("section");
-  if (!(section instanceof HTMLElement)) throw new Error("no Logo card");
-  return section;
-}
-
-/** True when the drop zone (or the card) shows the red state. */
-const isRed = () =>
-  Boolean(logoCard().querySelector('[data-state="error"], [aria-invalid="true"]')) ||
-  logoCard().getAttribute("data-state") === "error";
-
-const shownImage = () => logoCard().querySelector("img");
+const logoRow = () => row("Logo");
+/** The red line in the row, "" when there is none. */
+const redLine = () => words(logoRow().querySelector('[role="alert"]'));
+const shownImage = () => logoRow().querySelector("img");
+/** The logo in the preview, which holds the example's $300 (hidden from screen readers). */
+const previewImage = () =>
+  [...document.querySelectorAll('[aria-hidden="true"]')]
+    .find((one) => words(one).includes("$300"))
+    ?.querySelector("img");
 
 async function press(target: HTMLElement | undefined | null) {
   if (!target) throw new Error("nothing to press");
@@ -175,17 +171,23 @@ async function press(target: HTMLElement | undefined | null) {
   await settle();
 }
 
-async function openDrawer() {
-  await press(named(document, "Business details"));
-}
-
-/** Picks a file in the Logo card's file input, as the browser does after a click or a drop. */
+/** Picks a file in the Logo row's file input, as the browser does after a click. */
 async function pick(file: File) {
-  const input = logoCard().querySelector<HTMLInputElement>('input[type="file"]');
-  if (!input) throw new Error("no file input in the Logo card");
+  const input = logoRow().querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error("no file input in the Logo row");
   act(() => {
     Object.defineProperty(input, "files", { value: [file], configurable: true });
     input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await settle();
+}
+
+const nameField = () => row("Name").querySelector("input");
+async function typeName(text: string) {
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  act(() => {
+    setValue?.call(nameField(), text);
+    nameField()?.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await settle();
 }
@@ -231,45 +233,46 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Logo card in Business details (B148)", () => {
-  it('Given the owner opens Business details, when it loads, then the cards are Business, Logo, Settle-up day, Google, in that order, and the Logo card says "Logo" and "Shown on receipts and customer emails"', async () => {
+describe("Logo row (B148)", () => {
+  it('Given no logo, then the initials, Upload and "PNG or JPG, up to 2 MB" show', async () => {
     await show();
 
-    await openDrawer();
-
-    expect(cardTitles()).toEqual(["Business", "Logo", "Settle-up day", "Google review link"]);
-    expect(words(logoCard())).toContain("Shown on receipts and customer emails");
-  });
-
-  it('Given the business has no logo, when the Logo card shows, then it has the drop zone with "Upload your logo" and "PNG or JPG, up to 2 MB. Square works best."', async () => {
-    await show();
-
-    await openDrawer();
-
-    expect(words(logoCard())).toContain("Upload your logo");
-    expect(words(logoCard())).toContain("PNG or JPG, up to 2 MB. Square works best.");
+    expect(words(logoRow())).toContain("BH");
+    expect(words(logoRow())).toContain("Your initials, until you add a logo");
+    expect(words(logoRow())).toContain("PNG or JPG, up to 2 MB");
+    expect(named(logoRow(), "Upload")).toBeDefined();
     expect(shownImage()).toBeNull();
-    expect(named(logoCard(), "Remove")).toBeUndefined();
+    expect(named(logoRow(), "Remove")).toBeUndefined();
     expect(callsOf("getBusinessLogo")).toEqual([{ params: { businessId: A } }]);
   });
 
-  it('Given the business has a logo, when the Logo card shows, then it has the image, the file name, the size ("84 KB"), Replace and Remove', async () => {
+  it("Given the logo read fails, then the row says so and never shows the initials as if there were no logo", async () => {
+    failing.getBusinessLogo = {
+      ok: false,
+      status: 503,
+      error: { code: "database_busy", message: "database_busy" },
+    };
+
+    await show();
+
+    expect(words(logoRow())).toContain("The logo couldn't load.");
+    expect(words(logoRow())).not.toContain("Your initials, until you add a logo");
+  });
+
+  it('Given the business has a logo, when the Logo row shows, then it has the image, the file name, the size ("84 KB"), Replace and Remove', async () => {
     savedLogo = logoOf(OLD_LOGO, "bright-home-logo.png", 84 * KB);
     await show();
 
-    await openDrawer();
-
     expect(shownImage()?.getAttribute("src")).toBe(savedLogo.url);
-    expect(words(logoCard())).toContain("bright-home-logo.png");
-    expect(words(logoCard())).toContain("84 KB");
-    expect(named(logoCard(), "Replace")).toBeDefined();
-    expect(named(logoCard(), "Remove")).toBeDefined();
-    expect(words(logoCard())).not.toContain("Upload your logo");
+    expect(words(logoRow())).toContain("bright-home-logo.png");
+    expect(words(logoRow())).toContain("84 KB");
+    expect(named(logoRow(), "Replace")).toBeDefined();
+    expect(named(logoRow(), "Remove")).toBeDefined();
+    expect(named(logoRow(), "Upload")).toBeUndefined();
   });
 
-  it("Given no logo, when the owner picks an 84 KB PNG, then the page starts the logo, PUTs the file to the upload link, finishes it, and the card shows the new logo with Replace and Remove", async () => {
+  it("Given no logo, when the owner picks an 84 KB PNG, then the page starts the logo, PUTs the file to the upload link, finishes it, and the row shows the new logo with Replace and Remove", async () => {
     await show();
-    await openDrawer();
     const file = png("bright-home-logo.png", 84 * KB);
 
     await pick(file);
@@ -291,33 +294,31 @@ describe("Logo card in Business details (B148)", () => {
     const order = routesCalled().filter((route) => route.includes("Logo"));
     expect(order.indexOf("startBusinessLogo")).toBeLessThan(order.indexOf("finishBusinessLogo"));
     expect(shownImage()?.getAttribute("src")).toBe(savedLogo?.url);
-    expect(words(logoCard())).toContain("bright-home-logo.png");
-    expect(words(logoCard())).toContain("84 KB");
-    expect(named(logoCard(), "Replace")).toBeDefined();
-    expect(named(logoCard(), "Remove")).toBeDefined();
+    expect(words(logoRow())).toContain("bright-home-logo.png");
+    expect(words(logoRow())).toContain("84 KB");
+    expect(named(logoRow(), "Replace")).toBeDefined();
+    expect(named(logoRow(), "Remove")).toBeDefined();
   });
 
-  it('Given an upload is running, when the card shows, then it says "Uploading..." and Replace and Remove are off', async () => {
+  it('Given an upload is running, when the row shows, then it says "Uploading..." and Replace and Remove are off', async () => {
     savedLogo = logoOf(OLD_LOGO, "bright-home-logo.png", 84 * KB);
     storage.hold = true;
     await show();
-    await openDrawer();
 
     await pick(png("new-logo.png", 90 * KB));
 
-    expect(words(logoCard())).toContain("Uploading...");
-    expect(named(logoCard(), "Replace")?.disabled).toBe(true);
-    expect(named(logoCard(), "Remove")?.disabled).toBe(true);
+    expect(words(logoRow())).toContain("Uploading...");
+    expect(named(logoRow(), "Replace")?.disabled).toBe(true);
+    expect(named(logoRow(), "Remove")?.disabled).toBe(true);
     storage.release();
     await settle();
-    expect(words(logoCard())).not.toContain("Uploading...");
+    expect(words(logoRow())).not.toContain("Uploading...");
   });
 
   // B390: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out (Answers still on their way)
   it("Given a logo file on its way to Storage, when the session ends before it is stored, then the finish is not sent in the next person's name", async () => {
     storage.hold = true;
     await show();
-    await openDrawer();
     await pick(png("new-logo.png", 90 * KB));
 
     auth.run += 1;
@@ -328,41 +329,33 @@ describe("Logo card in Business details (B148)", () => {
     expect(callsOf("finishBusinessLogo")).toEqual([]);
   });
 
-  it('Given a logo, when the owner picks a 6.4 MB PNG named bright-home-logo.png, then no request is sent, the drop zone turns red with "bright-home-logo.png is 6.4 MB. Pick a PNG or JPG under 2 MB." and the old logo stays', async () => {
+  it('Given a logo, when the owner picks a 6.4 MB PNG named bright-home-logo.png, then no request is sent, the red line says "bright-home-logo.png is 6.4 MB. Pick a PNG or JPG under 2 MB." and the old logo stays', async () => {
     savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
     await show();
-    await openDrawer();
     const callsBefore = api.calls.length;
 
     await pick(png("bright-home-logo.png", Math.round(6.4 * MB)));
 
     expect(api.calls.slice(callsBefore)).toEqual([]);
     expect(storage.puts).toEqual([]);
-    expect(isRed()).toBe(true);
-    expect(words(logoCard())).toContain(
-      "bright-home-logo.png is 6.4 MB. Pick a PNG or JPG under 2 MB.",
-    );
+    expect(redLine()).toContain("bright-home-logo.png is 6.4 MB. Pick a PNG or JPG under 2 MB.");
     expect(shownImage()?.getAttribute("src")).toBe(savedLogo.url);
   });
 
-  it('Given a logo, when the owner picks logo.gif, then no request is sent, the drop zone turns red with "logo.gif is not a PNG or JPG. Pick a PNG or JPG under 2 MB." and the old logo stays', async () => {
+  it('Given a logo, when the owner picks logo.gif, then no request is sent, the red line says "logo.gif is not a PNG or JPG. Pick a PNG or JPG under 2 MB." and the old logo stays', async () => {
     savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
     await show();
-    await openDrawer();
     const callsBefore = api.calls.length;
 
     await pick(new File([new Uint8Array(20 * KB)], "logo.gif", { type: "image/gif" }));
 
     expect(api.calls.slice(callsBefore)).toEqual([]);
     expect(storage.puts).toEqual([]);
-    expect(isRed()).toBe(true);
-    expect(words(logoCard())).toContain(
-      "logo.gif is not a PNG or JPG. Pick a PNG or JPG under 2 MB.",
-    );
+    expect(redLine()).toContain("logo.gif is not a PNG or JPG. Pick a PNG or JPG under 2 MB.");
     expect(shownImage()?.getAttribute("src")).toBe(savedLogo.url);
   });
 
-  it("Given the API answers 400 to the start, when the owner picks a file, then the card shows the same red state and the old logo stays", async () => {
+  it("Given the API answers 400 to the start, when the owner picks a file, then the row shows the red line and the old logo stays", async () => {
     savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
     failing.startBusinessLogo = {
       ok: false,
@@ -370,28 +363,25 @@ describe("Logo card in Business details (B148)", () => {
       error: { code: "validation_failed", message: "validation_failed" },
     };
     await show();
-    await openDrawer();
 
     await pick(png("bright-home-logo.png", 84 * KB));
 
     expect(callsOf("startBusinessLogo")).toHaveLength(1);
     expect(storage.puts).toEqual([]);
     expect(callsOf("finishBusinessLogo")).toEqual([]);
-    expect(isRed()).toBe(true);
-    expect(words(logoCard())).toContain("Pick a PNG or JPG under 2 MB.");
+    expect(redLine()).toContain("Pick a PNG or JPG under 2 MB.");
     expect(shownImage()?.getAttribute("src")).toBe(savedLogo.url);
   });
 
-  it('Given the PUT or the finish fails, when the owner picks a file, then the card says "The logo did not upload. Try again." and the old logo stays', async () => {
+  it('Given the PUT or the finish fails, when the owner picks a file, then the row says "The logo did not upload. Try again." and the old logo stays', async () => {
     const old = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
     savedLogo = old;
     storage.status = 403;
     await show();
-    await openDrawer();
 
     await pick(png("bright-home-logo.png", 84 * KB));
     const afterPut = {
-      text: words(logoCard()),
+      text: words(logoRow()),
       src: shownImage()?.getAttribute("src"),
       finishes: callsOf("finishBusinessLogo").length,
     };
@@ -407,15 +397,14 @@ describe("Logo card in Business details (B148)", () => {
     expect(afterPut.src).toBe(old.url);
     expect(afterPut.finishes).toBe(0);
     expect(callsOf("finishBusinessLogo")).toHaveLength(1);
-    expect(words(logoCard())).toContain("The logo did not upload. Try again.");
+    expect(words(logoRow())).toContain("The logo did not upload. Try again.");
     expect(shownImage()?.getAttribute("src")).toBe(old.url);
   });
 
   it("Given a logo, when the owner clicks Replace and picks a new PNG, then the new logo shows in its place", async () => {
     savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
     await show();
-    await openDrawer();
-    await press(named(logoCard(), "Replace"));
+    await press(named(logoRow(), "Replace"));
 
     await pick(png("new-logo.png", 120 * KB));
 
@@ -423,48 +412,80 @@ describe("Logo card in Business details (B148)", () => {
     expect(start?.body?.id).not.toBe(OLD_LOGO);
     expect(shownImage()?.getAttribute("src")).toBe(savedLogo?.url);
     expect(savedLogo?.id).toBe(start?.body?.id);
-    expect(words(logoCard())).toContain("new-logo.png");
-    expect(words(logoCard())).toContain("120 KB");
-    expect(words(logoCard())).not.toContain("old-logo.png");
+    expect(words(logoRow())).toContain("new-logo.png");
+    expect(words(logoRow())).toContain("120 KB");
+    expect(words(logoRow())).not.toContain("old-logo.png");
   });
 
-  it("Given a logo, when the owner clicks Remove, then the page sends the remove and the drop zone shows again", async () => {
+  it("Given a logo, when the owner clicks Remove, then the page sends the remove and the initials show", async () => {
     savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
     await show();
-    await openDrawer();
 
-    await press(named(logoCard(), "Remove"));
+    await press(named(logoRow(), "Remove"));
 
     expect(callsOf("removeBusinessLogo")).toEqual([{ params: { businessId: A } }]);
     expect(shownImage()).toBeNull();
-    expect(words(logoCard())).toContain("Upload your logo");
+    expect(named(logoRow(), "Upload")).toBeDefined();
   });
 
-  it("Given the owner added a logo, when they click Cancel or Save, then the logo stays and Save's PATCH carries no logo field", async () => {
+  it("Given a PNG under 2 MB is dropped on the row, then it uploads at once with no Save, and the row and the preview show it", async () => {
     await show();
-    await openDrawer();
+    const file = png("bright-home-logo.png", 84 * KB);
+    const drop = Object.assign(new Event("drop", { bubbles: true, cancelable: true }), {
+      dataTransfer: { files: [file] },
+    });
+
+    act(() => void logoRow().dispatchEvent(drop));
+    await settle();
+
+    // Else the browser leaves the page to open the file.
+    expect(drop.defaultPrevented).toBe(true);
+    expect(storage.puts).toEqual([{ url: UPLOAD_URL, method: "PUT", body: file }]);
+    expect(callsOf("finishBusinessLogo")).toHaveLength(1);
+    expect(savedLogo).not.toBeNull();
+    expect(shownImage()?.getAttribute("src")).toBe(savedLogo?.url);
+    expect(previewImage()?.getAttribute("src")).toBe(savedLogo?.url);
+    expect(callsOf("updateBusinessDetails")).toEqual([]);
+  });
+
+  it("Given Remove fails, then the row says so and the logo stays", async () => {
+    savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
+    failing.removeBusinessLogo = {
+      ok: false,
+      status: 503,
+      error: { code: "storage_unavailable", message: "storage_unavailable" },
+    };
+    await show();
+
+    await press(named(logoRow(), "Remove"));
+
+    expect(callsOf("removeBusinessLogo")).toHaveLength(1);
+    expect(words(logoRow())).toContain("The logo was not removed. Try again.");
+    expect(shownImage()?.getAttribute("src")).toBe(savedLogo.url);
+  });
+
+  it("Given a logo upload while another row is open, then the typed value of that row stays, Cancel or Save keep the logo and Save's PATCH carries no logo field", async () => {
+    await show();
+    await press(named(row("Name"), "Edit"));
+    await typeName("Bright Home Locks");
+
     await pick(png("bright-home-logo.png", 84 * KB));
     const added = savedLogo;
-
-    await press(named(dialog(), "Cancel"));
-    await openDrawer();
+    const typedAfterUpload = nameField()?.value;
+    await press(named(row("Name"), "Cancel"));
     const afterCancel = shownImage()?.getAttribute("src");
-    const name = dialog()?.querySelector<HTMLInputElement>("label input");
-    if (name) {
-      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      act(() => {
-        setValue?.call(name, "Bright Home Locks");
-        name.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-    }
-    await press(named(dialog(), "Save"));
+    await press(named(row("Name"), "Edit"));
+    await typeName("Bright Home Locks");
+    await press(named(row("Name"), "Save"));
 
     expect(added).not.toBeNull();
+    expect(typedAfterUpload).toBe("Bright Home Locks");
     expect(afterCancel).toBe(added?.url);
     expect(callsOf("removeBusinessLogo")).toEqual([]);
     expect(savedLogo).toEqual(added);
-    for (const patch of callsOf("updateBusinessDetails")) {
-      expect(Object.keys(patch.body ?? {}).filter((key) => /logo/i.test(key))).toEqual([]);
-    }
+    expect(shownImage()?.getAttribute("src")).toBe(added?.url);
+    expect(callsOf("updateBusinessDetails")).toEqual([
+      { params: { businessId: A }, body: { name: "Bright Home Locks" } },
+    ]);
   });
 });

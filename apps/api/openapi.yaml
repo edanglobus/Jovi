@@ -3277,7 +3277,8 @@ paths:
       operationId: requestPasswordReset
       summary:
         Email a 6-digit reset code to the account's login email for an email or username. The same
-        answer for a known and an unknown name, and never the email
+        answer for a known and an unknown name, also when the email could not be sent, and never the
+        email
       tags:
         - identity
       security: []
@@ -3346,12 +3347,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "503":
-          description: >-
-            email_unavailable: The email could not be sent. The code still counts against the
-            limits; ask again after 30 seconds
-
-
-            database_busy: The database took too long. Nothing was saved; retry
+          description: "database_busy: The database took too long. Nothing was saved; retry"
           content:
             application/json:
               schema:
@@ -22523,6 +22519,770 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/insights/own-month:
+    get:
+      operationId: getOwnMonth
+      summary:
+        "My month of a tech in one business: what they earned by day and job type, against the same
+        days of the month before, with what booked jobs should add. Only the caller's own jobs"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: balance.view_own
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: techId
+          in: query
+          required: false
+          schema:
+            description: Only the caller's own id; any other is 404
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  month:
+                    type: string
+                    pattern: ^(?!000[01])\d{4}-(0[1-9]|1[0-2])$
+                  isRunning:
+                    type: boolean
+                  throughDay:
+                    type: integer
+                    minimum: 1
+                    maximum: 31
+                  techPercent:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+                  numbers:
+                    type: object
+                    properties:
+                      earningsCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      jobsDone:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      jobsCanceled:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      daysWorked:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      averageEarningsCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      earningsPerDayCents:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                    required:
+                      - earningsCents
+                      - jobsDone
+                      - jobsCanceled
+                      - daysWorked
+                      - averageEarningsCents
+                      - earningsPerDayCents
+                    additionalProperties: false
+                  before:
+                    anyOf:
+                      - type: object
+                        properties:
+                          month:
+                            type: string
+                            pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                          throughDay:
+                            type: integer
+                            minimum: 1
+                            maximum: 31
+                          numbers:
+                            type: object
+                            properties:
+                              earningsCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              jobsDone:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              jobsCanceled:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              daysWorked:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              averageEarningsCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                              earningsPerDayCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                            required:
+                              - earningsCents
+                              - jobsDone
+                              - jobsCanceled
+                              - daysWorked
+                              - averageEarningsCents
+                              - earningsPerDayCents
+                            additionalProperties: false
+                        required:
+                          - month
+                          - throughDay
+                          - numbers
+                        additionalProperties: false
+                      - type: "null"
+                  expected:
+                    anyOf:
+                      - type: object
+                        properties:
+                          earningsCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          jobsAdded:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          jobsWithoutPrice:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                        required:
+                          - earningsCents
+                          - jobsAdded
+                          - jobsWithoutPrice
+                        additionalProperties: false
+                      - type: "null"
+                  earningsByDay:
+                    type: object
+                    properties:
+                      month:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            earningsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - earningsCents
+                          additionalProperties: false
+                      booked:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            earningsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - earningsCents
+                          additionalProperties: false
+                      before:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            earningsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - earningsCents
+                          additionalProperties: false
+                    required:
+                      - month
+                      - booked
+                      - before
+                    additionalProperties: false
+                  days:
+                    type: object
+                    properties:
+                      bestDay:
+                        anyOf:
+                          - type: integer
+                            minimum: 1
+                            maximum: 31
+                          - type: "null"
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                              minimum: 1
+                              maximum: 31
+                            earningsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            jobsDone:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - day
+                            - earningsCents
+                            - jobsDone
+                          additionalProperties: false
+                    required:
+                      - bestDay
+                      - rows
+                    additionalProperties: false
+                  jobTypes:
+                    type: object
+                    properties:
+                      title:
+                        anyOf:
+                          - oneOf:
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: pays_best
+                                  jobTypeId:
+                                    type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  averageEarningsCents:
+                                    type: integer
+                                    minimum: 1
+                                    maximum: 9007199254740991
+                                required:
+                                  - kind
+                                  - jobTypeId
+                                  - averageEarningsCents
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: not_enough_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                              - type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    const: no_jobs
+                                required:
+                                  - kind
+                                additionalProperties: false
+                          - type: "null"
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            jobTypeId:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            key:
+                              type: string
+                            name:
+                              type: string
+                            jobsDone:
+                              type: integer
+                              minimum: 1
+                              maximum: 9007199254740991
+                            earningsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            averageEarningsCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            isTooFew:
+                              type: boolean
+                          required:
+                            - jobTypeId
+                            - key
+                            - name
+                            - jobsDone
+                            - earningsCents
+                            - averageEarningsCents
+                            - isTooFew
+                          additionalProperties: false
+                    required:
+                      - title
+                      - rows
+                    additionalProperties: false
+                  months:
+                    minItems: 6
+                    maxItems: 6
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        earningsCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        jobsDone:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        jobsCanceled:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        daysWorked:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                        averageEarningsCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        earningsPerDayCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        month:
+                          type: string
+                          pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                      required:
+                        - earningsCents
+                        - jobsDone
+                        - jobsCanceled
+                        - daysWorked
+                        - averageEarningsCents
+                        - earningsPerDayCents
+                        - month
+                      additionalProperties: false
+                  bestMonth:
+                    anyOf:
+                      - type: string
+                        pattern: ^(?!0000)\d{4}-(0[1-9]|1[0-2])$
+                      - type: "null"
+                  firstJobs:
+                    anyOf:
+                      - type: object
+                        properties:
+                          jobsToGo:
+                            type: integer
+                            minimum: 1
+                            maximum: 10
+                          jobs:
+                            maxItems: 9
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                jobId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                jobTypeName:
+                                  type: string
+                                closedAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                amountCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                partsCents:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 9007199254740991
+                                techPercent:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 100
+                                earningsCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                              required:
+                                - jobId
+                                - jobTypeName
+                                - closedAt
+                                - amountCents
+                                - partsCents
+                                - techPercent
+                                - earningsCents
+                              additionalProperties: false
+                        required:
+                          - jobsToGo
+                          - jobs
+                        additionalProperties: false
+                      - type: "null"
+                required:
+                  - timeZone
+                  - month
+                  - isRunning
+                  - throughDay
+                  - techPercent
+                  - numbers
+                  - before
+                  - expected
+                  - earningsByDay
+                  - days
+                  - jobTypes
+                  - months
+                  - bestMonth
+                  - firstJobs
+                additionalProperties: false
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: businessId, month or techId is wrong, or month is after the
+            business's current month (path month)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks balance.view_own
+
+
+            permission_denied: The caller may not see their own money (dispatcher: no
+            balance.view_own), checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or techId is another person's"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/insights/own-week:
+    get:
+      operationId: getOwnWeek
+      summary:
+        "My week of a tech in one business, Monday to Sunday: each day's done jobs and how each
+        one's pay adds up, against the same days of the week before. Only the caller's own jobs"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: balance.view_own
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: techId
+          in: query
+          required: false
+          schema:
+            description: Only the caller's own id; any other is 404
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: day
+          in: query
+          required: false
+          schema:
+            description: Any day of the week, business time zone; default today
+            type: string
+            format: date
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  from:
+                    type: string
+                    format: date
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                  to:
+                    type: string
+                    format: date
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                  isRunning:
+                    type: boolean
+                  through:
+                    type: string
+                    format: date
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                  earningsCents:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  jobsDone:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                  before:
+                    anyOf:
+                      - type: object
+                        properties:
+                          from:
+                            type: string
+                            format: date
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                          through:
+                            type: string
+                            format: date
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                          earningsCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          jobsDone:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                        required:
+                          - from
+                          - through
+                          - earningsCents
+                          - jobsDone
+                        additionalProperties: false
+                      - type: "null"
+                  bestDay:
+                    anyOf:
+                      - type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      - type: "null"
+                  days:
+                    minItems: 7
+                    maxItems: 7
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        earningsCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        jobs:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              jobId:
+                                type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              jobTypeName:
+                                type: string
+                              closedAt:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              amountCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              partsCents:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              techPercent:
+                                type: integer
+                                minimum: 0
+                                maximum: 100
+                              earningsCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - jobId
+                              - jobTypeName
+                              - closedAt
+                              - amountCents
+                              - partsCents
+                              - techPercent
+                              - earningsCents
+                            additionalProperties: false
+                      required:
+                        - day
+                        - earningsCents
+                        - jobs
+                      additionalProperties: false
+                required:
+                  - timeZone
+                  - from
+                  - to
+                  - isRunning
+                  - through
+                  - earningsCents
+                  - jobsDone
+                  - before
+                  - bestDay
+                  - days
+                additionalProperties: false
+        "400":
+          description: >-
+            validation_failed: A field is missing or wrong; details names each one
+
+
+            validation_failed: businessId, day or techId is wrong, or the week starts after the
+            business's today (path day)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks balance.view_own
+
+
+            permission_denied: The caller may not see their own money (dispatcher: no
+            balance.view_own), checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or techId is another person's"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/exports/jobs:
     post:
       operationId: exportJobs
@@ -27743,8 +28503,8 @@ paths:
         "429":
           description:
             "rate_limited: Too many invoice emails in an hour, sends and resends together: for this
-            job (all versions) or by this caller. Nothing was sent. Retry-After says when to try
-            again; a repeat of an Idempotency-Key does not count"
+            job (all versions), to this address or by this caller. Nothing was sent. Retry-After
+            says when to try again; a repeat of an Idempotency-Key does not count"
           content:
             application/json:
               schema:
@@ -29130,8 +29890,8 @@ paths:
         "429":
           description:
             "rate_limited: Too many invoice emails in an hour, sends and resends together: for this
-            job (all versions) or by this caller. Nothing was sent. Retry-After says when to try
-            again; a repeat of an Idempotency-Key does not count"
+            job (all versions), to this address or by this caller. Nothing was sent. Retry-After
+            says when to try again; a repeat of an Idempotency-Key does not count"
           content:
             application/json:
               schema:
