@@ -7,6 +7,8 @@ import { Pressable, Text, View } from "react-native";
 export type ShareChoice = "follow" | "custom";
 
 export interface ShareChoicesProps {
+  /** Shows above the choices and names the group. */
+  label?: string;
   /** The share set elsewhere; no detail: only the label shows. */
   follow: { label: string; detail?: string | null; picked: boolean };
   /** less and more: what a screen reader says for − and +. */
@@ -22,9 +24,14 @@ export interface ShareChoicesProps {
   onStep: (step: 1 | -1) => void;
 }
 
-export function ShareChoices({ follow, custom, onPick, onStep }: ShareChoicesProps) {
+export function ShareChoices({ label, follow, custom, onPick, onStep }: ShareChoicesProps) {
   return (
-    <View role="radiogroup" className="gap-2">
+    <View role="radiogroup" aria-label={label} className="gap-2">
+      {label ? (
+        <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
+          {label}
+        </Text>
+      ) : null}
       <Choice
         label={follow.label}
         line={follow.detail ?? null}

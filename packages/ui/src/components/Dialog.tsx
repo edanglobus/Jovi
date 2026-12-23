@@ -66,7 +66,7 @@ function Card({ title, body, failed, main, second }: Omit<DialogProps, "visible"
             accessibilityState={{ disabled: blocked }}
             disabled={blocked}
             onPress={second.onPress}
-            style={styles.danger}
+            style={[styles.danger, blocked && styles.off]}
           >
             <Text style={styles.dangerText}>{second.label}</Text>
           </Pressable>
@@ -110,5 +110,6 @@ const styles = StyleSheet.create({
   buttons: { alignSelf: "stretch", gap: space.sm },
   // 44 pt tap (ui-and-design.md).
   danger: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  off: { opacity: 0.5 },
   dangerText: { ...textStyles.headline, color: colors.danger },
 });

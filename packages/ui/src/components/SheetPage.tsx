@@ -8,6 +8,8 @@ export type SheetPageProps = {
   title: string;
   /** One line under the title. */
   subtitle?: string;
+  /** A sentence under the title, in the size of the content. */
+  lead?: string;
   /** Blue words across from the title (Cancel, Done). */
   action?: { label: string; onPress: () => void; disabled?: boolean };
   children: ReactNode;
@@ -22,6 +24,7 @@ const END = 16;
 export function SheetPage({
   title,
   subtitle,
+  lead,
   action,
   children,
   note,
@@ -51,6 +54,7 @@ export function SheetPage({
             <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
           ) : null}
         </View>
+        {lead ? <Text className="font-sans text-body text-text-secondary">{lead}</Text> : null}
         {children}
         {note ? <Text className="font-sans text-body-small text-text-tertiary">{note}</Text> : null}
       </View>

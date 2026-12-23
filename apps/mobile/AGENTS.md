@@ -30,7 +30,15 @@ Before writing code that touches an Expo, EAS or React Native API:
 - A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
-  businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
+businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
+
+## Team and invites (B480, `features/team`)
+
+- `team.ts` reads and words the page, `invite-flow.ts` holds the sheet's steps and calls, `invite-view.ts` its words. The rules
+  both apps share are in `@jovi/shared` (`invite-rules.ts`)
+- The join link lives only in the flow's state: never in the view, a query, a route, storage or a log. A new way to send it goes in
+  `way()`; a failed resend that may have killed it goes through `end()`
+- After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
 ## Commands
 

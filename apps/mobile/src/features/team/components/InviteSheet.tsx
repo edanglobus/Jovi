@@ -3,7 +3,6 @@
 import { INVITE_NAME_MAX, type PendingInvite } from "@jovi/shared";
 import {
   Button,
-  colors,
   Dialog,
   FormNote,
   GroupCard,
@@ -16,9 +15,8 @@ import {
   SheetPage,
   space,
   TextLink,
-  textStyles,
 } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInvite } from "../hooks/use-invite";
 import type { InviteFlow } from "../invite-flow";
@@ -37,13 +35,13 @@ export function InviteSheet(props: Props) {
     <SheetPage
       key={view.step}
       title={title}
+      {...(line && { lead: line })}
       action={{ ...head, onPress: flow.headPress }}
       bottomInset={bottom}
     >
-      {line ? <Text style={styles.line}>{line}</Text> : null}
       <Fields view={view} flow={flow} />
-      <Ways view={view} flow={flow} />
       {failed ? <FormNote tone="error">{failed}</FormNote> : null}
+      <Ways view={view} flow={flow} />
       {main ? (
         <Button loading={main.loading} disabled={main.disabled} onPress={() => void flow.press()}>
           {main.label}
@@ -112,15 +110,13 @@ function Fields({ view, flow }: PartProps) {
         />
       ) : null}
       {share ? (
-        <View style={styles.share}>
-          <Text style={styles.label}>{share.label}</Text>
-          <ShareChoices
-            follow={share.follow}
-            custom={share.custom}
-            onPick={flow.pickShare}
-            onStep={flow.stepShare}
-          />
-        </View>
+        <ShareChoices
+          label={share.label}
+          follow={share.follow}
+          custom={share.custom}
+          onPick={flow.pickShare}
+          onStep={flow.stepShare}
+        />
       ) : null}
       {message ? <NoteBox title={message.title}>{message.body}</NoteBox> : null}
     </>
@@ -184,8 +180,5 @@ function CancelDialog({ dialog, flow }: { dialog: CancelQuestion; flow: InviteFl
 }
 
 const styles = StyleSheet.create({
-  line: { ...textStyles.body, color: colors.inkMuted },
-  share: { gap: space.sm },
-  label: { ...textStyles.subhead, color: colors.inkMuted },
-  cancel: { alignSelf: "center" },
+  cancel: { alignSelf: "center", marginTop: space.sm },
 });

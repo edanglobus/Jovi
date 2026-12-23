@@ -195,7 +195,8 @@ function dialogView({ dialog, name, busy }: InviteState) {
   const first = firstName(name);
   return {
     title: t("team.cancel.title", { name: first }),
-    body: t("team.cancel.body", { name: first }),
+    // Not true anymore once they joined.
+    body: dialog.ended ? "" : t("team.cancel.body", { name: first }),
     keep: t(dialog.ended ? "team.invite.close" : "team.cancel.keep"),
     cancel: t("team.cancel"),
     failed: dialog.failed,

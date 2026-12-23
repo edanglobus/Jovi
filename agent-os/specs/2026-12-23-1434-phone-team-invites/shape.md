@@ -104,8 +104,12 @@ sentences as the web's.
 - `SheetPage`: `action?` `{ label, onPress, disabled? }` at the end of the title row; its scroll keeps the field over the keyboard and takes a press
   while it is open. `TabPage`: `back?` `{ label, onPress }` above the title
 - `Segmented`: `field?` as on the web (the label shows). `FormNote`: `align?` center, as on the web. `TextLink`: `tone?` danger
+- `SheetPage` also has `lead?`, the sentence under the title (16, as drawn); `ListRow` has `disabled?` for the ways while a
+  resend is on its way
+- Large text (seen at 2x, 393 and 320 wide): `Segmented field` lets a word go to a new line, `ListRow` puts its end under the words,
+  `TabPage` with `back` puts the button under the title. `Dialog`: an off red action is dimmed
 - `NoteBox` (new): `title`, `children`: a calm gray box (the message)
-- `ShareChoices`: the v4 look (two cards with a radio), props unchanged. − and + move out of the radio, where VoiceOver can't reach them.
+- `ShareChoices`: the v4 look (two cards with a radio), `label?` new. − and + move out of the radio, where VoiceOver can't reach them.
   Owner job's and Job types' share sheets get the look too
 
 ## Existing tests that change
@@ -132,6 +136,10 @@ under 30,000 bytes; measure with `expo export --clear --source-maps`. Never rais
 - One Me row for the first business. One row per business is B476
 - "Send again" stands without a chevron: the whole row opens the same sheet
 - "Send it by" comes before the field also in the waiting invite: one part for both
+- After a cancel finds that the tech joined or the invite is gone, the dialog's button is Close and leads to the `ended` step
+- A resend on its way says "Sending a new link…" under the ways
+- Rows and avatars are the shared parts: tinted 40 avatars, radius 24, the page's 16 subtitle, where the pictures have gray 32
+  avatars, radius 16 and 14
 - The clock runs a link out on the page; the API's `expired` always wins
 
 ## Order with open PRs

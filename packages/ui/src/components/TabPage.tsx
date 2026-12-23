@@ -26,11 +26,12 @@ export function TabPage({ title, subtitle, back, start, end, topInset, children 
     <View className="flex-1 bg-bg-page" style={{ paddingTop: topInset }}>
       <View className="px-5 pt-1 pb-3.5">
         {back ? <Back {...back} /> : null}
-        <View className="min-h-11 flex-row items-center gap-3">
+        <View className={`min-h-11 flex-row items-center gap-3 ${back ? "flex-wrap" : ""}`}>
           {start}
           <Text
             role="heading"
-            className="min-w-0 flex-1 font-sans text-large-title text-text-primary"
+            // A page under a tab: with large text the button goes under the title, not into it.
+            className={`font-sans text-large-title text-text-primary ${back ? "shrink grow basis-auto" : "min-w-0 flex-1"}`}
           >
             {title}
           </Text>

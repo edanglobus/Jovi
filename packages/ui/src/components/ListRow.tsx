@@ -2,7 +2,7 @@
 // avatar, title and line, then what sits at the end; the end moves under the title when narrow.
 import { tokens } from "@jovi/tokens";
 import { type ReactNode, useState } from "react";
-import { Pressable, Text, View, type ViewProps } from "react-native";
+import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import type { IconName } from "../icons/names";
 import type { NativeProps } from "../native-props";
 import { Avatar } from "./Avatar";
@@ -36,6 +36,9 @@ const LINE_TONES: Record<ListRowTone, string> = {
 };
 
 const { icon: iconColor } = tokens.color.semantic.fg;
+
+/** The least room the words keep beside the end (`basis-40`). */
+const WORDS = 160;
 
 type PartProps = ViewProps & {
   className: string;
@@ -109,6 +112,9 @@ export function ListRow({
   const hasEnd = Boolean(end);
   const wholeRow = hasEnd ? undefined : onPress;
   const wordsOnly = hasEnd ? onPress : undefined;
+  // Large text needs more room for the words, so the end goes under them before a name breaks.
+  const { fontScale } = useWindowDimensions();
+  const isTight = fontScale > 1 && (hasEnd || Boolean(amount));
   // Said in full, else the avatar's name would be read too.
   const spoken = (parts: (string | undefined)[]) => parts.filter(Boolean).join(", ");
   return (
@@ -123,6 +129,7 @@ export function ListRow({
         onPress={wordsOnly}
         disabled={disabled}
         aria-label={wordsOnly ? spoken([title, line]) : undefined}
+        style={isTight ? { flexBasis: WORDS * fontScale } : undefined}
         className="min-h-11 shrink grow basis-40 flex-row items-center gap-3 px-4 py-[11px]"
       >
         <Start icon={icon} avatar={avatar} />
