@@ -1,0 +1,483 @@
+/* Settings, Business (B474, design v4/onboarding/web-settings-business). Colors only from tokens.
+   The lists measure themselves: with the preview and an open sidebar beside them they are as narrow as
+   a phone in a wide window. */
+.settings-business {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  font-family: var(--font-family);
+  color: var(--color-text-primary);
+}
+
+.settings-lists {
+  container-type: inline-size;
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  gap: 20px;
+}
+
+.settings-business :is(p, h2) {
+  margin: 0;
+}
+
+.settings-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.settings-card {
+  overflow: clip;
+  border: 1px solid var(--color-border-default);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+}
+
+.settings-card-head {
+  padding: 19px 24px 14px;
+}
+
+.settings-card-head h2 {
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.settings-card-head p {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-tertiary);
+}
+
+.settings-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  min-block-size: 56px;
+  padding: 9px 24px;
+  border-block-start: 1px solid var(--color-border-default);
+}
+
+.settings-row[data-open] {
+  align-items: start;
+  padding-block: 20px;
+  background: color-mix(in srgb, var(--color-bg-page) 50%, var(--color-bg-surface));
+}
+
+.settings-row-title {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-tertiary);
+}
+
+/* On the line of a 40 px field with no label over it. */
+.settings-row[data-open]:has(.sr-only, .settings-field .settings-hidden) > .settings-row-title {
+  padding-block: 10px;
+}
+
+.settings-row-value {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.settings-value,
+.settings-value-none {
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.settings-value {
+  display: block;
+  font-weight: 500;
+}
+
+.settings-value-none {
+  color: var(--color-text-tertiary);
+}
+
+.settings-note {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.settings-problem {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-status-danger);
+}
+
+.settings-row-end {
+  display: flex;
+  gap: 16px;
+}
+
+/* The web door's TextLink, on the app's router link. */
+.settings-link {
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-text-link);
+  text-decoration: none;
+  outline: none;
+}
+
+.settings-link:hover {
+  text-decoration: underline;
+}
+
+.settings-link:focus-visible {
+  box-shadow: 0 0 0 4px var(--color-focus-ring);
+}
+
+.settings-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.settings-logo > :last-child {
+  min-inline-size: 0;
+}
+
+.settings-business .settings-logo-tile {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 10px;
+  object-fit: contain;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-business span.settings-logo-tile {
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success);
+}
+
+/* An open row */
+.settings-row-form {
+  grid-column: 2 / -1;
+  min-inline-size: 0;
+}
+
+.settings-form {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-form-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.settings-business .settings-cancel {
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.settings-field {
+  display: grid;
+  gap: 6px;
+}
+
+.settings-field label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.settings-field select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 40px;
+  padding-inline: 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  outline: none;
+}
+
+.settings-field select:focus {
+  border-color: var(--color-border-brand);
+  box-shadow: 0 0 0 4px var(--color-focus-ring);
+}
+
+.settings-address {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px 12px;
+}
+
+.settings-address > [data-field="street"] {
+  grid-column: span 4;
+}
+
+.settings-address > * {
+  grid-column: span 2;
+}
+
+.settings-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--color-status-info-bg);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.settings-info svg {
+  flex: none;
+  color: var(--color-status-info);
+}
+
+.settings-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  cursor: pointer;
+}
+
+.settings-place:has(:checked) {
+  border-color: var(--color-fg-brand);
+  background: var(--color-status-info-bg);
+}
+
+.settings-place input {
+  margin: 0;
+  accent-color: var(--color-fg-brand);
+}
+
+/* Tech share */
+.settings-row[data-open]:has(.settings-share) > .settings-row-title {
+  padding-block: 14px;
+}
+
+.settings-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-share > .settings-value-none {
+  margin-inline-start: 4px;
+  font-size: 14px;
+}
+
+.settings-step {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  outline: none;
+}
+
+.settings-step:hover {
+  background: var(--color-bg-selected);
+}
+
+.settings-step:focus-visible {
+  box-shadow: 0 0 0 4px var(--color-focus-ring);
+}
+
+.settings-percent {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 96px;
+  block-size: 48px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-bg-surface);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+
+.settings-percent:focus-within {
+  border-color: var(--color-fg-brand);
+  box-shadow: 0 0 0 4px var(--color-focus-ring);
+}
+
+.settings-percent[data-wrong] {
+  border-color: var(--color-status-danger);
+}
+
+.settings-percent input {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 20px !important; /* ui.css makes phone fields 16 px; 20 does not zoom either */
+  color: inherit;
+  text-align: end;
+  outline: none;
+}
+
+.settings-example {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.settings-example strong {
+  font-weight: 600;
+}
+
+/* The receipt preview */
+.settings-preview {
+  flex: none;
+  inline-size: clamp(220px, 32%, 340px);
+}
+
+.settings-preview > p {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+}
+
+.settings-receipt {
+  margin-block-start: 10px;
+  padding: 24px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.settings-receipt-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 40px;
+  padding-block-end: 16px;
+}
+
+.settings-receipt-head .settings-logo-tile {
+  inline-size: 40px;
+  block-size: 40px;
+  font-size: 14px;
+}
+
+.settings-receipt-head > :last-child {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-receipt-head strong {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.settings-receipt-head span:not(.settings-logo-tile, .settings-logo-tile *) {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.settings-receipt-lines {
+  display: grid;
+  gap: 12px;
+  padding-block: 15px 12px;
+  border-block: 1px solid var(--color-border-default);
+}
+
+.settings-receipt-lines > div,
+.settings-receipt-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-receipt-lines span:first-child {
+  color: var(--color-text-tertiary);
+}
+
+.settings-receipt-lines span:last-child {
+  font-weight: 500;
+}
+
+.settings-receipt-total {
+  padding-block: 12px 6px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+@container (inline-size < 560px) {
+  .settings-card-head {
+    padding-inline: 16px;
+  }
+
+  .settings-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 16px;
+  }
+
+  .settings-row > .settings-row-title {
+    grid-column: 1 / -1;
+  }
+
+  .settings-lists .settings-row[data-open][data-open] > .settings-row-title {
+    padding-block: 0 10px;
+  }
+
+  .settings-share > .settings-value-none {
+    margin-inline-start: 0;
+  }
+
+  .settings-row-form {
+    grid-column: 1 / -1;
+  }
+
+  .settings-address > *,
+  .settings-address > [data-field="street"] {
+    grid-column: span 6;
+  }
+
+  .settings-address > :is([data-field="region"], [data-field="postalCode"]) {
+    grid-column: span 3;
+  }
+}

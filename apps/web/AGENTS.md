@@ -68,11 +68,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
 - `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`getMyLogin`; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
-- `src/features/settings/`: `/settings` (B295): header and a "Business details" button that opens
-  the drawer: name and main phone (editable), address (read only, one line), the Google review
-  link (search `suggestBusinessPlaces` 300 ms after typing from 3 characters, one session token
-  per opening, up to 5 radio cards, Remove). Save sends one `updateBusinessDetails` with only the
-  changed fields. Logic in `business-details.ts`, state in `hooks/`. The tabs are one list,
+- `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer as a row in three
+  cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
+  focus goes in and back). A row's form is mounted only while open: `useRowForm` (checks, one save at a
+  time, problems) inside `RowForm`. Save sends only that row's field, then asks every read on screen again.
+  Words and checks in `business-details.ts`; the logo row acts at once (`use-business-logo.ts`). Tech
+  share and Team need `team.manage` in the same business (`use-team-rows.ts`, `tech-share.ts`): always say who
+  keeps their own share; its example money is `exampleSplit` from `@jovi/shared`. No `business.manage`: no
+  Business tab, `/settings` shows My account. The receipt preview is not drawn under 900 px. Looks in
+  `business-settings.css`, by the lists' own width; use only a color variable `@jovi/ui/web` already uses
+  (Tailwind leaves the others out of the build). The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
   and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.

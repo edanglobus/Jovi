@@ -728,6 +728,16 @@ export {
   readBusinessesClaim,
 } from "./permissions";
 export { callUrl, type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+// The job split and its example (B474): moved down from the API's ledger.
+export {
+  EXAMPLE_JOB,
+  exampleSplit,
+  type JobSplit,
+  type Party,
+  type SplitError,
+  type SplitInput,
+  splitJob,
+} from "./split";
 export {
   colors,
   radius,

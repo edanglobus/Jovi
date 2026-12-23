@@ -1,56 +1,60 @@
-// B295 acceptance (Web: Business details drawer). Spec:
-// agent-os/specs/2026-12-20-2025-google-review-link. Design:
-// design/web/new-job-edit-money-fixes-erase-and-setup-web/settings-business-details-google-review-link.png
-// The Settings page with its hooks in happy-dom. No network: getApi is a fake that answers by
-// route id; the signed in person is a fake.
-// Assumed markup: `SettingsPage` from the feature door; a "Business details" button opens the
-// shared Drawer (`role="dialog"`, title "Business details"); each field is a `<label>` holding its
-// name and its `<input>` (or `htmlFor` it), an error sets `aria-invalid="true"`; each place is a
-// radio card (`input[type="radio"]` or `role="radio"`) inside a `<label>` (or `role="radio"`
-// element) holding its name and address; "Remove", "Cancel" and "Save" are buttons.
-import type { BusinessDetails, GooglePlace } from "@jovi/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+// Settings, Business (B474): the rows, the Google row, the tabs, the preview and who sees what. Spec:
+// agent-os/specs/2026-12-23-0013-web-settings-business. Pictures: design/v4/onboarding/web-settings-business*.png.
+// The lines of B295 (agent-os/specs/2026-12-20-2025-google-review-link) and B324 (tabs) hold here on
+// the rows, in place of the Business details drawer. Assumed markup: test/settings-page.fake.tsx.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SettingsPage } from "..";
+import {
+  A,
+  auth,
+  B,
+  business,
+  callsOf,
+  cancel,
+  edit,
+  failed,
+  field,
+  findRow,
+  hold,
+  inRow,
+  isOpen,
+  lists,
+  named,
+  open,
+  owner,
+  press,
+  preview,
+  row,
+  save,
+  says,
+  settle,
+  setUp,
+  setWindowWidth,
+  shown,
+  tearDown,
+  tech,
+  type,
+  wait,
+  words,
+  world,
+  writes,
+} from "../../../../test/settings-page.fake";
+import * as pages from "..";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("../../../api", async () => (await import("../../../../test/settings-page.fake")).fakeApi);
+vi.mock("../../auth", async () => (await import("../../../../test/settings-page.fake")).fakeAuth);
+vi.mock(
+  "../../../config",
+  async () => (await import("../../../../test/settings-page.fake")).fakeConfig,
+);
 
-const A = "0193b6a0-7c00-7000-8000-00000000000a";
-const OWNER = ["business.manage", "team.manage", "job.view_all"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-type Input = { params?: { businessId: string }; body?: Record<string, unknown> };
-type Result =
-  | { ok: true; value: unknown }
-  | {
-      ok: false;
-      status?: number;
-      error: { code: string; message: string; details?: { path: string; message: string }[] };
-    };
-
-const api = vi.hoisted(() => ({
-  calls: [] as { route: string; input: unknown }[],
-  answer: (_route: string, _input: unknown): unknown => undefined,
-}));
-vi.mock("../../../api", () => ({
-  getApi: () => ({
-    call: async (route: { id: string }, input: unknown) => {
-      api.calls.push({ route: route.id, input });
-      return api.answer(route.id, input);
-    },
-  }),
-}));
-const auth = vi.hoisted(() => ({ businesses: {} as Record<string, readonly string[]> }));
-vi.mock("../../auth", () => ({ useBusinesses: () => auth.businesses }));
-
-const brightHome: GooglePlace = {
+const SEARCH = "Find your business on Google";
+const brightHome = {
   placeId: "ChIJbright-home_1",
   name: "Bright Home Services",
   address: "1910 Greenville Ave, Dallas, TX",
 };
-const places: GooglePlace[] = [
+const places = [
   brightHome,
   {
     placeId: "ChIJbright-plumbing_2",
@@ -62,204 +66,187 @@ const places: GooglePlace[] = [
   { placeId: "ChIJbright-5", name: "Bright Home Glass", address: null },
 ];
 
-const business = (parts: Partial<BusinessDetails> = {}): BusinessDetails => ({
-  id: A,
-  name: "Bright Home Services",
-  phone: "+12145550106",
-  address: {
-    street: "1910 Greenville Ave",
-    unit: null,
-    city: "Dallas",
-    region: "TX",
-    postalCode: "75206",
-    country: "US",
-  },
-  timeZone: "America/Chicago",
-  googlePlace: null,
-  settleUp: { weekday: 5, nextOn: "2026-12-25" },
-  ...parts,
-});
+const show = (path?: string) => open(pages, path);
 
-const failed = (
-  code: string,
-  status: number,
-  details?: { path: string; message: string }[],
-): Result => ({
-  ok: false,
-  status,
-  error: { code, message: code, ...(details ? { details } : {}) },
-});
+beforeEach(setUp);
+afterEach(tearDown);
 
-/** What the fake API answers. Tests change these before pressing. */
-const world = {
-  details: (): Result => ({ ok: true, value: { business: business() } }),
-  suggest: (_input: Input): Result => ({ ok: true, value: { suggestions: places } }),
-  update: (input: Input): Result => ({
-    ok: true,
-    value: { business: business(input.body as Partial<BusinessDetails>) },
-  }),
-};
+describe("Rows", () => {
+  it('Given a business with everything set, when `/settings` opens, then "What customers see" shows Logo, Name, Phone, Address and Google reviews, "Techs and pay" shows Tech share, Settle-up day and Team, and "Region" shows Time zone, each with its saved value', async () => {
+    await show();
 
-function answer(route: string, input: unknown): Result {
-  if (route === "getBusinessDetails") return world.details();
-  if (route === "suggestBusinessPlaces") return world.suggest(input as Input);
-  if (route === "updateBusinessDetails") return world.update(input as Input);
-  return failed("not_found", 404);
-}
-
-let host: HTMLElement;
-let root: Root;
-
-const settle = async () => {
-  for (let i = 0; i < 5; i += 1) {
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5);
-    });
-  }
-};
-const wait = async (ms: number) => {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
+    expect(lists()).toEqual([
+      ["What customers see", ["Logo", "Name", "Phone", "Address", "Google reviews"]],
+      ["Techs and pay", ["Tech share", "Settle-up day", "Team"]],
+      ["Region", ["Time zone"]],
+    ]);
+    expect(says("Logo")).toContain("bright-home-logo.png");
+    expect(says("Name")).toContain("Bright Home Services");
+    expect(says("Phone")).toContain("(214) 555-0142");
+    expect(says("Address")).toContain("1910 Greenville Ave, Dallas, TX 75206");
+    expect(says("Google reviews")).toContain("Bright Home Services, Dallas");
+    expect(says("Google reviews")).toContain("1910 Greenville Ave, Dallas, TX");
+    expect(says("Google reviews")).toContain("The review email opens this page");
+    expect(says("Tech share")).toContain("35% of each job, after parts");
+    expect(says("Settle-up day")).toContain("Friday");
+    expect(says("Settle-up day")).toContain("This week closes Fri, Dec 25");
+    expect(says("Team")).toContain("3 techs, 1 invite waiting");
+    expect(says("Time zone")).toContain("Central Time, Chicago");
+    expect(says("Time zone")).toContain("Sets the day a job belongs to");
+    expect(callsOf("getBusinessDetails")).toEqual([{ params: { businessId: A } }]);
   });
-};
 
-async function show() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  act(() =>
-    root.render(
-      <QueryClientProvider client={client}>
-        <SettingsPage />
-      </QueryClientProvider>,
-    ),
-  );
-  await settle();
-}
-
-const words = (node: Element | null | undefined) =>
-  node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-const shown = () => words(document.body);
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
-/** Text and every field's value inside the drawer. */
-const inDrawer = () =>
-  [
-    words(dialog()),
-    ...[...(dialog()?.querySelectorAll("input") ?? [])].map((one) => one.value),
-  ].join(" ");
-const named = (scope: ParentNode | null, name: string) =>
-  [...(scope?.querySelectorAll("button, a") ?? [])].find(
-    (one) => words(one) === name || one.getAttribute("aria-label") === name,
-  ) as HTMLElement | undefined;
-const callsOf = (route: string) =>
-  api.calls.filter((call) => call.route === route).map((call) => call.input as Input);
-
-function field(label: string): HTMLInputElement {
-  const found = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>
-    words(one).startsWith(label),
-  );
-  const input =
-    found?.querySelector("input") ??
-    (found?.htmlFor ? document.getElementById(found.htmlFor) : null);
-  if (!(input instanceof HTMLInputElement)) throw new Error(`no field ${label}`);
-  return input;
-}
-
-/** The radio cards: each radio with the card text around it. */
-function cards() {
-  const radios = [
-    ...(dialog()?.querySelectorAll<HTMLElement>('input[type="radio"], [role="radio"]') ?? []),
-  ];
-  return radios.map((radio) => {
-    const card = radio.closest("label") ?? radio;
-    const picked =
-      radio instanceof HTMLInputElement
-        ? radio.checked
-        : radio.getAttribute("aria-checked") === "true";
-    return { radio, text: words(card), picked };
-  });
-}
-
-function type(input: HTMLInputElement, text: string) {
-  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  act(() => {
-    setValue?.call(input, text);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
-async function press(target: HTMLElement | undefined | null) {
-  if (!target) throw new Error("nothing to press");
-  act(() => target.click());
-  await settle();
-}
-
-async function openDrawer() {
-  await show();
-  await press(named(document, "Business details"));
-}
-
-async function searchFor(text: string) {
-  type(field("Find your business on Google"), text);
-  await wait(300);
-  await settle();
-}
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  api.calls.length = 0;
-  api.answer = answer;
-  world.details = () => ({ ok: true, value: { business: business() } });
-  world.suggest = () => ({ ok: true, value: { suggestions: places } });
-  world.update = (input) => ({
-    ok: true,
-    value: { business: business(input.body as Partial<BusinessDetails>) },
-  });
-  auth.businesses = { [A]: OWNER };
-  host = document.createElement("div");
-  document.body.appendChild(host);
-  root = createRoot(host);
-});
-
-afterEach(() => {
-  act(() => root.unmount());
-  host.remove();
-  vi.useRealTimers();
-});
-
-describe("settings page and the Business details drawer", () => {
-  it('Given an owner on Settings, when the page shows, then it shows "Settings", "Your business, your team and your own account." and a Business details button', async () => {
+  it('Given an owner on Settings, when the page shows, then it shows "Settings" and "Your business, your team and your own account."', async () => {
     await show();
 
     expect(shown()).toContain("Settings");
     expect(shown()).toContain("Your business, your team and your own account.");
     expect(shown()).not.toContain("Coming soon");
-    expect(named(document, "Business details")).toBeDefined();
+    expect(findRow("Name")).toBeDefined();
   });
 
-  it('Given the owner opens Business details, when the drawer shows, then it shows the business name, main phone and address (read only) and the Google review link card with "The review email sends customers straight to this Google page"', async () => {
-    await openDrawer();
+  it('Given no phone, address or Google place, when the page shows, then each says "Not set" with Add in place of Edit', async () => {
+    world.details[A] = business({ phone: null, address: null, googlePlace: null });
 
-    expect(dialog()).not.toBeNull();
-    expect(callsOf("getBusinessDetails")).toEqual([{ params: { businessId: A } }]);
-    expect(field("Business name").value).toBe("Bright Home Services");
-    expect(field("Main phone").value).toBe("(214) 555-0106");
-    expect(inDrawer()).toContain("1910 Greenville Ave, Dallas, TX 75206");
-    const address = [...(dialog()?.querySelectorAll("input") ?? [])].find((one) =>
-      one.value.includes("1910 Greenville Ave"),
-    );
-    if (address) expect(address.readOnly || address.disabled).toBe(true);
-    expect(inDrawer()).toContain("Google review link");
-    expect(inDrawer()).toContain("The review email sends customers straight to this Google page");
+    await show();
+
+    for (const title of ["Phone", "Address", "Google reviews"]) {
+      expect(says(title)).toContain("Not set");
+      expect(inRow(title, "Add")).toBeDefined();
+      expect(inRow(title, "Edit")).toBeUndefined();
+    }
+    expect(inRow("Name", "Edit")).toBeDefined();
   });
 
-  it('Given the owner types at least 3 characters in "Find your business on Google", when 300 ms pass with no typing, then up to 5 places show as radio cards with name and address', async () => {
-    await openDrawer();
+  it('Given time zone America/Chicago, then the row says "Central Time, Chicago"', async () => {
+    world.details[A] = business({ timeZone: "America/Chicago" });
 
-    type(field("Find your business on Google"), "Br");
+    await show();
+
+    expect(says("Time zone")).toContain("Central Time, Chicago");
+  });
+
+  it('Given 3 active techs, 1 turned off tech and 1 pending invite, then Team says "3 techs, 1 invite waiting" and Open Team links to `/team`', async () => {
+    world.members = [
+      owner(),
+      tech("Carlos"),
+      tech("Dani"),
+      tech("Mike"),
+      tech("Omar", { active: false }),
+    ];
+
+    await show();
+
+    expect(says("Team")).toContain("3 techs, 1 invite waiting");
+    expect(inRow("Team", "Open Team")?.getAttribute("href")).toBe("/team");
+    expect(callsOf("listMembers")).toEqual([{ query: { businessId: A } }]);
+    expect(callsOf("listInvites")).toEqual([{ query: { businessId: A } }]);
+  });
+
+  it('Given no techs and no invite, then Team says "No techs yet"', async () => {
+    world.members = [owner()];
+    world.invites = [];
+
+    await show();
+
+    expect(says("Team")).toContain("No techs yet");
+    expect(inRow("Team", "Open Team")?.getAttribute("href")).toBe("/team");
+  });
+
+  it("Given the details are loading, then a loading state shows", async () => {
+    const release = hold("getBusinessDetails");
+
+    await show();
+    const loading = shown();
+    const rowWhileLoading = findRow("Name");
+    await release();
+
+    expect(loading).toMatch(/loading/i);
+    expect(rowWhileLoading).toBeUndefined();
+    expect(says("Name")).toContain("Bright Home Services");
+  });
+
+  it("Given the details fail, then Try again reads them again", async () => {
+    world.failing.getBusinessDetails = failed("database_busy", 503);
+    await show();
+    const rowWhenFailed = findRow("Name");
+    delete world.failing.getBusinessDetails;
+
+    await press(named(document, "Try again"));
+
+    expect(rowWhenFailed).toBeUndefined();
+    expect(callsOf("getBusinessDetails")).toHaveLength(2);
+    expect(says("Name")).toContain("Bright Home Services");
+  });
+
+  it.each([
+    ["getBusinessSplit", "Tech share", "35% of each job, after parts"],
+    ["listMembers", "Team", "3 techs, 1 invite waiting"],
+    ["listInvites", "Team", "3 techs, 1 invite waiting"],
+  ])(
+    "Given the share or team read fails (%s), then only its row (%s) says it couldn't load, with Try again, and the other rows work",
+    async (route, title, value) => {
+      world.failing[route] = failed("database_busy", 503);
+      await show();
+      const when = says(title);
+      const others = lists()
+        .flatMap(([, titles]) => titles)
+        // Tech share also reads the team: what it says then is in tech-share.dom.test.tsx.
+        .filter((one) => one !== title && !(route === "listMembers" && one === "Tech share"))
+        .map(says);
+      await edit("Name");
+      const nameOpened = isOpen("Name");
+      await cancel("Name");
+      delete world.failing[route];
+
+      await press(inRow(title, "Try again"));
+
+      expect(when).toMatch(/couldn['’]t load/i);
+      expect(when).not.toContain(value);
+      expect(others.length).toBeGreaterThanOrEqual(7);
+      expect(others.join(" ")).not.toMatch(/couldn['’]t load/i);
+      expect(nameOpened).toBe(true);
+      expect(says(title)).toContain(value);
+    },
+  );
+});
+
+/** The Google row's radio cards: each radio with the card text around it. */
+const cards = () =>
+  [
+    ...row("Google reviews").querySelectorAll<HTMLElement>('input[type="radio"], [role="radio"]'),
+  ].map((radio) => ({
+    radio,
+    text: words(radio.closest("label") ?? radio),
+    picked:
+      radio instanceof HTMLInputElement
+        ? radio.checked
+        : radio.getAttribute("aria-checked") === "true",
+  }));
+
+describe("Google reviews, kept from the drawer", () => {
+  const search = () => field("Google reviews", SEARCH);
+  async function searchFor(text: string) {
+    await type(search(), text);
+    await wait(300);
+    await settle();
+  }
+  async function openNotSet() {
+    world.details[A] = business({ googlePlace: null });
+    world.places = places;
+    await show();
+    await press(inRow("Google reviews", "Add"));
+  }
+
+  it("Given the Google row is open and 3 characters or more are typed, when 300 ms pass, then up to 5 places show as radio cards", async () => {
+    await openNotSet();
+
+    await type(search(), "Br");
     await wait(400);
-    type(field("Find your business on Google"), "Bright Home");
-    await wait(250);
+    await type(search(), "Bright Home");
+    await wait(200);
     const early = callsOf("suggestBusinessPlaces").length;
-    await wait(60);
+    await wait(100);
     await settle();
 
     expect(early).toBe(0);
@@ -268,141 +255,304 @@ describe("settings page and the Business details drawer", () => {
     expect(asked[0]?.params).toEqual({ businessId: A });
     expect(asked[0]?.body?.text).toBe("Bright Home");
     expect(String(asked[0]?.body?.sessionToken)).toMatch(UUID);
-    const shownCards = cards();
-    expect(shownCards).toHaveLength(5);
-    expect(shownCards[0]?.text).toContain("Bright Home Services");
-    expect(shownCards[0]?.text).toContain("1910 Greenville Ave, Dallas, TX");
-    expect(shownCards[1]?.text).toContain("88 Oak Lawn Ave, Dallas, TX");
+    expect(cards()).toHaveLength(5);
+    expect(cards()[0]?.text).toContain("Bright Home Services");
+    expect(cards()[0]?.text).toContain("1910 Greenville Ave, Dallas, TX");
+    expect(cards()[1]?.text).toContain("88 Oak Lawn Ave, Dallas, TX");
   });
 
-  it("Given the owner picks a place and presses Save, when the save works, then one PATCH sends only the changed fields with googlePlace and the drawer closes", async () => {
-    await openDrawer();
-    await searchFor("Bright Home Services Dallas");
+  it("Given two searches in one opening and one in the next, then the first two share a session token and the next opening has a new one", async () => {
+    await openNotSet();
+    await searchFor("Bright");
+    await searchFor("Bright Home");
+    await cancel("Google reviews");
+    await press(inRow("Google reviews", "Add"));
 
-    await press(cards()[1]?.radio);
-    await press(named(dialog(), "Save"));
+    await searchFor("Bright Home");
 
-    expect(callsOf("updateBusinessDetails")).toEqual([
-      { params: { businessId: A }, body: { googlePlace: places[1] } },
-    ]);
-    expect(dialog()).toBeNull();
+    const tokens = callsOf("suggestBusinessPlaces").map((one) => one.body?.sessionToken);
+    expect(tokens).toHaveLength(3);
+    expect(tokens[1]).toBe(tokens[0]);
+    expect(tokens[2]).not.toBe(tokens[0]);
   });
 
-  it("Given a saved Google place, when the drawer opens, then the saved place shows picked with its name and address", async () => {
-    world.details = () => ({
-      ok: true,
-      value: { business: business({ googlePlace: brightHome }) },
-    });
-
-    await openDrawer();
-
-    const picked = cards().filter((card) => card.picked);
-    expect(picked).toHaveLength(1);
-    expect(picked[0]?.text).toContain("Bright Home Services");
-    expect(picked[0]?.text).toContain("1910 Greenville Ave, Dallas, TX");
-    expect(callsOf("suggestBusinessPlaces")).toEqual([]);
-  });
-
-  it("Given a saved Google place, when the owner presses Remove and Save, then the PATCH sends googlePlace null", async () => {
-    world.details = () => ({
-      ok: true,
-      value: { business: business({ googlePlace: brightHome }) },
-    });
-    await openDrawer();
-
-    await press(named(dialog(), "Remove"));
-    await press(named(dialog(), "Save"));
-
-    expect(callsOf("updateBusinessDetails")).toEqual([
-      { params: { businessId: A }, body: { googlePlace: null } },
-    ]);
-  });
-
-  it('Given the drawer, when it shows, then the info line reads "No star page first. A Yelp link comes later."', async () => {
-    await openDrawer();
-
-    expect(inDrawer()).toContain("No star page first. A Yelp link comes later.");
-  });
-
-  it("Given shown places or a search error, when the owner deletes back below 3 characters, then the old cards and the error go away and nothing new is asked", async () => {
-    await openDrawer();
+  it("Given shown places or a search error, when the text goes below 3 characters, then the cards and any error go away and nothing new is asked", async () => {
+    await openNotSet();
     await searchFor("Bright Home");
     const before = cards().length;
 
     await searchFor("Br");
-    const afterCards = cards().length;
-
-    world.suggest = () => failed("maps_unavailable", 503);
+    const after = cards().length;
+    world.failing.suggestBusinessPlaces = failed("maps_unavailable", 503);
     await searchFor("Bright Home Locks");
-    const failedText = inDrawer();
+    const whenFailed = says("Google reviews");
     await searchFor("Br");
 
     expect(before).toBe(5);
-    expect(afterCards).toBe(0);
-    expect(failedText).toMatch(/not available now/i);
-    expect(inDrawer()).not.toMatch(/not available now/i);
+    expect(after).toBe(0);
+    expect(whenFailed).toMatch(/not available now/i);
+    expect(says("Google reviews")).not.toMatch(/not available now/i);
     expect(callsOf("suggestBusinessPlaces")).toHaveLength(2);
   });
 
-  it("Given the search answers 503 maps_unavailable, when the drawer shows, then it says the search is not available now and the rest of the form still saves", async () => {
-    world.suggest = () => failed("maps_unavailable", 503);
-    await openDrawer();
+  it("Given a picked place, when Save is pressed, then only `{ googlePlace }` is sent", async () => {
+    await openNotSet();
+    await searchFor("Bright Home Services Dallas");
+    await press(cards()[1]?.radio);
+
+    await save("Google reviews");
+
+    expect(callsOf("updateBusinessDetails")).toEqual([
+      { params: { businessId: A }, body: { googlePlace: places[1] } },
+    ]);
+    expect(isOpen("Google reviews")).toBe(false);
+    expect(says("Google reviews")).toContain("Bright Home Services Plumbing");
+  });
+
+  it("Given a saved place, when Remove and Save are pressed, then `{ googlePlace: null }` is sent", async () => {
+    await show();
+    await edit("Google reviews");
+    await press(inRow("Google reviews", "Remove"));
+
+    await save("Google reviews");
+
+    expect(callsOf("updateBusinessDetails")).toEqual([
+      { params: { businessId: A }, body: { googlePlace: null } },
+    ]);
+    expect(says("Google reviews")).toContain("Not set");
+  });
+
+  it("Given a saved place, when the row opens, then it is picked and nothing is searched", async () => {
+    await show();
+
+    await edit("Google reviews");
+    await wait(400);
+
+    const picked = cards().filter((card) => card.picked);
+    expect(picked).toHaveLength(1);
+    expect(picked[0]?.text).toContain("Bright Home Services, Dallas");
+    expect(picked[0]?.text).toContain("1910 Greenville Ave, Dallas, TX");
+    expect(callsOf("suggestBusinessPlaces")).toEqual([]);
+  });
+
+  it.each([
+    [503, "maps_unavailable", /not available now/i],
+    [429, "rate_limited", /too many searches/i],
+  ])(
+    "Given the search answers %i, then its line shows and Cancel still works",
+    async (status, code, line) => {
+      await openNotSet();
+      world.failing.suggestBusinessPlaces = failed(code, status);
+      await searchFor("Bright Home");
+      const said = says("Google reviews");
+
+      await cancel("Google reviews");
+
+      expect(said).toMatch(line);
+      expect(isOpen("Google reviews")).toBe(false);
+      expect(says("Google reviews")).toContain("Not set");
+      expect(writes()).toEqual([]);
+    },
+  );
+
+  it("Given the search answered 503, when the row is canceled and the name is changed, then the name still saves", async () => {
+    await openNotSet();
+    world.failing.suggestBusinessPlaces = failed("maps_unavailable", 503);
     await searchFor("Bright Home");
+    await cancel("Google reviews");
+    await edit("Name");
+    await type(field("Name"), "Bright Home Locks");
 
-    const said = inDrawer();
-    type(field("Business name"), "Bright Home Locks");
-    await press(named(dialog(), "Save"));
+    await save("Name");
 
-    expect(said).toMatch(/not available now/i);
     expect(callsOf("updateBusinessDetails")).toEqual([
       { params: { businessId: A }, body: { name: "Bright Home Locks" } },
     ]);
-    expect(dialog()).toBeNull();
+    expect(isOpen("Name")).toBe(false);
   });
 
-  it("Given the save answers 400 validation_failed, when the drawer shows, then the field's error shows and the drawer stays open", async () => {
-    world.update = () =>
-      failed("validation_failed", 400, [{ path: "name", message: "Use 1 to 80 characters" }]);
-    await openDrawer();
+  it('Given the open row, when it shows, then the info line reads "No star page first. A Yelp link comes later."', async () => {
+    await openNotSet();
 
-    type(field("Business name"), "Bright Home Locks");
-    await press(named(dialog(), "Save"));
-
-    expect(callsOf("updateBusinessDetails")).toHaveLength(1);
-    expect(dialog()).not.toBeNull();
-    expect(field("Business name").getAttribute("aria-invalid")).toBe("true");
+    expect(says("Google reviews")).toContain("No star page first. A Yelp link comes later.");
   });
 
-  it("Given the owner presses Cancel, when the drawer closes, then nothing is sent", async () => {
-    await openDrawer();
-    type(field("Business name"), "Bright Home Locks");
+  it("Given a picked place, when Cancel is pressed, then nothing is sent", async () => {
+    await openNotSet();
     await searchFor("Bright Home");
     await press(cards()[0]?.radio);
 
-    await press(named(dialog(), "Cancel"));
+    await cancel("Google reviews");
 
-    expect(dialog()).toBeNull();
-    expect(callsOf("updateBusinessDetails")).toEqual([]);
+    expect(writes()).toEqual([]);
+    expect(says("Google reviews")).toContain("Not set");
   });
 });
 
-// Spec: agent-os/specs/2026-12-22-2300-delete-account-screens (Find it). Every line above still
-// holds: Business details works as before.
-describe("settings tabs (B324)", () => {
-  /** A tab by its name: a link or a `role="tab"`. */
-  const tab = (name: string) =>
-    [...document.querySelectorAll<HTMLElement>('a, [role="tab"]')].find(
-      (one) => words(one) === name,
-    );
-  const isPicked = (one: HTMLElement | undefined) =>
-    one?.getAttribute("aria-current") === "page" || one?.getAttribute("aria-selected") === "true";
+/** A tab by its name: a link or a `role="tab"`. */
+const tab = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>('a, [role="tab"]')].find((one) => words(one) === name);
+const isPicked = (one: HTMLElement | undefined) =>
+  one?.getAttribute("aria-current") === "page" || one?.getAttribute("aria-selected") === "true";
 
-  it("Given `/settings`, when it opens, then the Business tab is picked and Business details works as before", async () => {
-    await openDrawer();
+describe("Settings tabs (B324)", () => {
+  it("Given `/settings`, when it opens, then the Business tab is picked and the business can be changed", async () => {
+    await show();
+    await edit("Name");
 
     expect(isPicked(tab("Business"))).toBe(true);
     expect(isPicked(tab("My account"))).toBe(false);
     expect(tab("My account")?.getAttribute("href")).toBe("/settings/account");
-    expect(field("Business name").value).toBe("Bright Home Services");
+    expect(field("Name").value).toBe("Bright Home Services");
   });
+
+  it('Given the page, then no "Business details" button or drawer is left', async () => {
+    await show();
+    await edit("Name");
+
+    expect(isOpen("Name")).toBe(true);
+    expect(named(document, "Business details")).toBeUndefined();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe("Preview", () => {
+  it('Given the page, then "How it looks to a customer" shows the logo, name, phone and an example job of $300, hidden from screen readers', async () => {
+    await show();
+
+    const box = preview();
+
+    expect(words(box)).toContain("Bright Home Services");
+    expect(words(box)).toContain("(214) 555-0142");
+    expect(words(box)).toContain("$300");
+    expect(box?.querySelector("img")?.getAttribute("src")).toBe(world.logo?.url);
+    const total = [...(box?.querySelectorAll("*") ?? [])].find((one) => words(one) === "$300");
+    expect(total?.closest('[aria-hidden="true"]')).toBeTruthy();
+  });
+
+  it("Given no logo, then the preview shows the initials", async () => {
+    world.logo = null;
+
+    await show();
+
+    expect(preview()?.querySelector("img")).toBeNull();
+    expect(words(preview())).toContain("BH");
+  });
+
+  it.each([
+    ["Name", "Bright Home Locks", "Bright Home Locks", "Bright Home Services"],
+    ["Phone", "(214) 555-0188", "(214) 555-0188", "(214) 555-0142"],
+  ])(
+    "Given a name or phone is typed (%s), then the preview shows it before Save; given Cancel, then the saved one is back",
+    async (title, typed, wanted, saved) => {
+      await show();
+      await edit(title);
+
+      await type(field(title), typed);
+      const before = words(preview());
+      await cancel(title);
+
+      expect(before).toContain(wanted);
+      expect(before).not.toContain(saved);
+      expect(words(preview())).toContain(saved);
+      expect(writes()).toEqual([]);
+    },
+  );
+
+  // That nothing scrolls sideways needs a real browser: tasks.md step 9 (900 and 390 px).
+  it("Given a window under 900 px, then the preview is hidden", async () => {
+    await show();
+    const wide = preview();
+
+    setWindowWidth(899);
+    await settle();
+
+    expect(wide).not.toBeNull();
+    expect(preview()).toBeNull();
+    expect(findRow("Name")).toBeDefined();
+  });
+});
+
+describe("Permissions", () => {
+  const WORKER = ["job.view_all", "team.manage"];
+
+  it.each(["/settings/account", "/settings/help"])(
+    "Given a person without `business.manage`, then the Business tab is not shown on My account and Help (%s)",
+    async (path) => {
+      auth.businesses = { [A]: WORKER };
+
+      await show(path);
+
+      expect(tab("Business")).toBeUndefined();
+      expect(tab("My account")).toBeDefined();
+      expect(tab("Help")).toBeDefined();
+    },
+  );
+
+  it("Given a person without `business.manage`, then `/settings` opens My account, and no business is read", async () => {
+    auth.businesses = { [A]: WORKER };
+
+    await show("/settings");
+
+    expect(tab("Business")).toBeUndefined();
+    expect(isPicked(tab("My account"))).toBe(true);
+    expect(shown()).toContain("marcus@example.com");
+    expect(world.calls.map((one) => one.id)).toEqual(["getMyLogin"]);
+  });
+
+  it("Given `business.manage` but not `team.manage`, then Tech share and Team are not shown or read, and Settle-up day works", async () => {
+    auth.businesses = { [A]: ["business.manage", "job.view_all"] };
+
+    await show();
+    await edit("Settle-up day");
+
+    expect(isOpen("Settle-up day")).toBe(true);
+    expect(findRow("Tech share")).toBeUndefined();
+    expect(findRow("Team")).toBeUndefined();
+    for (const route of ["getBusinessSplit", "listMembers", "listInvites"]) {
+      expect(callsOf(route)).toEqual([]);
+    }
+  });
+
+  it("Given `team.manage` only in another business, then Tech share and Team are not shown", async () => {
+    auth.businesses = {
+      [A]: ["business.manage", "job.view_all"],
+      [B]: ["team.manage", "job.view_all"],
+    };
+
+    await show();
+
+    expect(says("Name")).toContain("Bright Home Services");
+    expect(findRow("Tech share")).toBeUndefined();
+    expect(findRow("Team")).toBeUndefined();
+    for (const route of ["getBusinessSplit", "listMembers", "listInvites"]) {
+      expect(callsOf(route)).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["the first", A, "Bright Home Services", ["business.manage", "team.manage", "job.view_all"]],
+    ["the only one they manage", B, "Beta Doors", ["job.view_all"]],
+  ])(
+    "Given two businesses, then every read and save names the one shown (%s), never the other",
+    async (_which, id, name, inA) => {
+      auth.businesses = { [A]: inA, [B]: ["business.manage", "team.manage", "job.view_all"] };
+      await show();
+      const shownName = says("Name");
+      await edit("Name");
+      await type(field("Name"), "New Name");
+      await save("Name");
+      await edit("Tech share");
+      await type(field("Tech share"), "45");
+
+      await save("Tech share");
+
+      expect(shownName).toContain(name);
+      expect(writes().map((one) => one.id)).toEqual(["updateBusinessDetails", "setBusinessSplit"]);
+      const asked = world.calls.map(
+        (one) => one.input.params?.businessId ?? one.input.query?.businessId,
+      );
+      expect(new Set(asked)).toEqual(new Set([id]));
+    },
+  );
 });
