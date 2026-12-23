@@ -151,22 +151,6 @@
   min-inline-size: 0;
 }
 
-.settings-business .settings-logo-tile {
-  flex: none;
-  box-sizing: border-box;
-  inline-size: 36px;
-  block-size: 36px;
-  border-radius: 10px;
-  object-fit: contain;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.settings-business span.settings-logo-tile {
-  background: var(--color-status-success-bg);
-  color: var(--color-status-success);
-}
-
 /* An open row */
 .settings-row-form {
   grid-column: 2 / -1;
@@ -375,81 +359,11 @@
 }
 
 .settings-preview > p {
+  margin-block-end: 10px;
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
   color: var(--color-text-tertiary);
-}
-
-.settings-receipt {
-  margin-block-start: 10px;
-  padding: 24px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 6px;
-  background: var(--color-bg-surface);
-  box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--color-text-primary) 18%, transparent);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.settings-receipt-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-block-size: 40px;
-  padding-block-end: 16px;
-}
-
-.settings-receipt-head .settings-logo-tile {
-  inline-size: 40px;
-  block-size: 40px;
-  font-size: 14px;
-}
-
-.settings-receipt-head > :last-child {
-  display: grid;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.settings-receipt-head strong {
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 600;
-}
-
-.settings-receipt-head span:not(.settings-logo-tile, .settings-logo-tile *) {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-}
-
-.settings-receipt-lines {
-  display: grid;
-  gap: 12px;
-  padding-block: 15px 12px;
-  border-block: 1px solid var(--color-border-default);
-}
-
-.settings-receipt-lines > div,
-.settings-receipt-total {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.settings-receipt-lines span:first-child {
-  color: var(--color-text-tertiary);
-}
-
-.settings-receipt-lines span:last-child {
-  font-weight: 500;
-}
-
-.settings-receipt-total {
-  padding-block: 12px 6px;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
 }
 
 @container (inline-size < 560px) {

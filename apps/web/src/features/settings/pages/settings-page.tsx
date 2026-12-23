@@ -4,13 +4,12 @@ import { useState } from "react";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { useNarrowWindow } from "../../shell";
-import { ErrorState, LoadingState, phoneText } from "../../ui";
+import { ErrorState, LoadingState, phoneText, ReceiptPreview } from "../../ui";
 import "../business-settings.css";
 import { AddressRow, NameRow, PhoneRow, type Typed } from "../components/ContactRows";
 import { SettleUpRow, TimeZoneRow } from "../components/DayRows";
 import { GoogleRow } from "../components/GoogleRow";
 import { LogoRow } from "../components/LogoRow";
-import { ReceiptPreview } from "../components/ReceiptPreview";
 import { SettingsCard } from "../components/SettingRow";
 import { SettingsHeader } from "../components/SettingsHeader";
 import { ShareRow, TeamRow } from "../components/TeamRows";
@@ -75,12 +74,16 @@ function BusinessRows({ businessId, seesTeam }: { businessId: string; seesTeam: 
         </SettingsCard>
       </div>
       {isNarrow ? null : (
-        <ReceiptPreview
-          name={shown("name", business.name)}
-          phone={shown("phone", phoneText(business.phone))}
-          logo={logo}
-          timeZone={business.timeZone}
-        />
+        // Only for the eye: every word that matters is in the rows, so screen readers skip it.
+        <aside aria-hidden="true" className="settings-preview">
+          <p>{t("settings.preview.title")}</p>
+          <ReceiptPreview
+            name={shown("name", business.name)}
+            phone={shown("phone", phoneText(business.phone))}
+            logoUrl={logo.state === "ready" ? (logo.logo?.url ?? null) : undefined}
+            timeZone={business.timeZone}
+          />
+        </aside>
       )}
     </div>
   );

@@ -1,0 +1,160 @@
+/* The logo tile and the receipt preview (B474, B322). Colors only from tokens. */
+.logo-tile {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 10px;
+  object-fit: contain;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+span.logo-tile {
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success);
+}
+
+.receipt {
+  font-family: var(--font-family);
+  color: var(--color-text-primary);
+  padding: 24px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.receipt-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 40px;
+  padding-block-end: 16px;
+}
+
+.receipt-head .logo-tile {
+  inline-size: 40px;
+  block-size: 40px;
+  font-size: 14px;
+}
+
+.receipt-head > :last-child {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.receipt-head strong {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.receipt-head span:not(.logo-tile, .logo-tile *) {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.receipt-lines {
+  display: grid;
+  gap: 12px;
+  padding-block: 15px 12px;
+  border-block: 1px solid var(--color-border-default);
+}
+
+.receipt-lines > div,
+.receipt-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.receipt-lines span:first-child {
+  color: var(--color-text-tertiary);
+}
+
+.receipt-lines span:last-child {
+  font-weight: 500;
+}
+
+.receipt-total {
+  padding-block: 12px 6px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+/* The whole receipt, as setup draws it. */
+.receipt[data-whole] {
+  box-sizing: border-box;
+  inline-size: 440px;
+  max-inline-size: 100%;
+  min-block-size: 720px;
+  padding: 36px;
+  border: none;
+  box-shadow: 0 24px 40px -8px color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.receipt[data-whole] .receipt-head {
+  gap: 14px;
+  padding-block-end: 24px;
+  border-block-end: 1px solid var(--color-border-default);
+}
+
+.receipt[data-whole] .logo-tile {
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 14px;
+  font-size: 18px;
+}
+
+.receipt[data-whole] .receipt-head strong {
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.receipt[data-whole] .receipt-head span:not(.logo-tile, .logo-tile *) {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.receipt-thanks {
+  display: grid;
+  gap: 2px;
+  padding-block: 24px 6px;
+  color: var(--color-text-tertiary);
+}
+
+.receipt-thanks strong {
+  font-size: 22px;
+  line-height: 32px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.receipt[data-whole] .receipt-lines {
+  gap: 18px;
+  padding-block: 18px 20px;
+  border-block-start: none;
+}
+
+.receipt[data-whole] .receipt-total {
+  padding-block: 14px 30px;
+  border-block-end: 1px solid var(--color-border-default);
+  font-size: 20px;
+  line-height: 30px;
+}
+
+.receipt-questions {
+  margin: 0;
+  padding-block-start: 18px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--color-text-tertiary);
+  overflow-wrap: anywhere;
+}

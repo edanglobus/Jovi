@@ -94,13 +94,22 @@ describe("setupBusiness (B291)", () => {
 
 // Spec: agent-os/specs/2026-12-19-1330-shared-is-uuid (B292): same behaviour with the shared `isUuid`.
 describe("setupSearch uuid (B292)", () => {
-  it('Given a setup search with an uppercase v4 uuid as `businessId`, when `setupSearch` reads it, then it keeps it; given "not-a-uuid" or a number, then `businessId` is dropped', () => {
+  it('Given a setup search with an uppercase v4 uuid as `businessId`, when `setupSearch` reads it, then it keeps it in lower case, as the token has it (B322); given "not-a-uuid" or a number, then `businessId` is dropped', () => {
     const upper = "3F2B8C4E-9A1D-4E6F-8B2A-5C7D9E0F1A2B";
 
     const kept = setupSearch({ businessId: upper });
     const bad = [setupSearch({ businessId: "not-a-uuid" }), setupSearch({ businessId: 42 })];
 
-    expect(kept).toEqual({ businessId: upper });
+    expect(kept).toEqual({ businessId: upper.toLowerCase() });
     expect(bad).toEqual([{}, {}]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps (Step count)
+describe("step count (B322)", () => {
+  it("Given the web's setup, then it has four steps", async () => {
+    const steps = (await import("./setup-steps")) as Record<string, unknown>;
+
+    expect(steps.SETUP_STEP_COUNT).toBe(4);
   });
 });

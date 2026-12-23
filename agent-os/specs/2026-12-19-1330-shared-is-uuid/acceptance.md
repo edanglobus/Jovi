@@ -14,7 +14,7 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given a jobs drill search with an uppercase v4 uuid as `tech`, when `jobsDrillSearch` reads it, then the drill keeps it; given `tech` "not-a-uuid", then the drill is null
 - [ ] Given a kept device id that is an uppercase v4 uuid, when the device id is asked for, then the kept id comes back and no new one is made; given a kept value "edited", then a new id is made and kept
 - [ ] Given a customers search with an uppercase v4 uuid as `customer`, when `customersSearch` reads it, then it keeps it; given "not-a-uuid", then `customer` is dropped
-- [ ] Given a setup search with an uppercase v4 uuid as `businessId`, when `setupSearch` reads it, then it keeps it; given "not-a-uuid" or a number, then `businessId` is dropped
+- [ ] Given a setup search with an uppercase v4 uuid as `businessId`, when `setupSearch` reads it, then it keeps it in lower case, as the token has it (B322); given "not-a-uuid" or a number, then `businessId` is dropped
 
 ## No copies left
 
