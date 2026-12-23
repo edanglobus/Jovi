@@ -32,6 +32,7 @@ import {
   mountGetStartedRoutes,
   mountInsightsRoutes,
   mountOwnerInsightsRoutes,
+  mountOwnPayRoutes,
   mountReturningCustomersRoutes,
   mountSettleUpRoutes,
   mountTechPayRoutes,
@@ -150,6 +151,8 @@ export interface AppDeps {
   loginAttempts?: LoginAttemptStore;
   /** Not set: the fake knows a few leaked passwords (server.ts picks the adapter from config). */
   leakedPasswords?: LeakedPasswords;
+  /** The waits that hide if an email was sent (B132, B468). Not set: a real timer. */
+  sleep?: (ms: number) => Promise<void>;
   /** TRUSTED_PROXY_COUNT. Not set: 1 (Cloud Run alone). */
   trustedProxyCount?: number;
   /** LIMITS_HMAC_SECRET. Not set (tests only): a random one, so counters last one process. */
@@ -286,6 +289,7 @@ export function createApp(deps: AppDeps) {
     userLogins: deps.userLogins,
     loginAttempts: deps.loginAttempts,
     leakedPasswords,
+    sleep: deps.sleep,
     trustedProxyCount,
     limitsHmacSecret: deps.limitsHmacSecret ?? randomBytes(32).toString("hex"),
     reservedNamesHmacSecret: deps.reservedNamesHmacSecret ?? randomBytes(32).toString("hex"),
@@ -313,6 +317,7 @@ export function createApp(deps: AppDeps) {
   });
   mountInsightsRoutes(app, analytics);
   mountOwnerInsightsRoutes(app, analytics);
+  mountOwnPayRoutes(app, analytics);
   mountReturningCustomersRoutes(app, analytics);
   mountExportRoutes(app, analytics);
   mountExportQueueRoutes(app, analytics);

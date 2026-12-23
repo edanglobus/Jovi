@@ -582,3 +582,59 @@ describe("Length on New job", () => {
     expect(loaded && bodyFor(loaded, waterHeater).durationMinutes).toBe(90);
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-0035-new-job-price-comma (B492)
+describe("New job price", () => {
+  const problemsByPrice = (prices: string[]) =>
+    Object.fromEntries(
+      prices.map((price) => [price, formProblems({ ...filled, price }, carLockout)]),
+    );
+  const bodyOf = (price: string) =>
+    toCreateBody({ ...filled, price }, { businessId: BUSINESS, jobType: carLockout });
+  const notAnAmount = { quotedPriceCents: "priceInvalid" };
+
+  it('Given a price with a comma that is not between groups of three ("12,50", "1,25", "1250,000"), when checked, then the price is marked as not an amount', () => {
+    const prices = ["12,50", "1,25", "1250,000"];
+
+    const problems = problemsByPrice(prices);
+
+    expect(problems).toEqual({
+      "12,50": notAnAmount,
+      "1,25": notAnAmount,
+      "1250,000": notAnAmount,
+    });
+  });
+
+  it('Given a price with a space inside or a misplaced "$" ("1 250", "$", "$$45", "45$"), when checked, then the price is marked as not an amount', () => {
+    const prices = ["1 250", "$", "$$45", "45$"];
+
+    const problems = problemsByPrice(prices);
+
+    expect(problems).toEqual({
+      "1 250": notAnAmount,
+      $: notAnAmount,
+      $$45: notAnAmount,
+      "45$": notAnAmount,
+    });
+  });
+
+  it('Given "1,250", "$1,250.50", "12.50" or "0", when checked and sent, then there is no problem and the body has 125000, 125050, 1250 or 0 cents', () => {
+    const prices = ["1,250", "$1,250.50", "12.50", "0"];
+
+    const problems = problemsByPrice(prices);
+    const cents = prices.map((price) => bodyOf(price).quotedPriceCents);
+
+    expect(problems).toEqual({ "1,250": {}, "$1,250.50": {}, "12.50": {}, "0": {} });
+    expect(cents).toEqual([125000, 125050, 1250, 0]);
+  });
+
+  it("Given a blank price, when checked and sent, then there is no problem and the body has no price", () => {
+    const prices = ["", "  "];
+
+    const problems = problemsByPrice(prices);
+    const bodies = prices.map(bodyOf);
+
+    expect(problems).toEqual({ "": {}, "  ": {} });
+    for (const body of bodies) expect(body).not.toHaveProperty("quotedPriceCents");
+  });
+});

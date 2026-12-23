@@ -12,6 +12,7 @@ import type {
   MonthByArea,
   MonthInsights,
   OwnerInsights,
+  OwnJobPay,
   Result,
   ReturningCustomers,
   Settlement,
@@ -21,6 +22,7 @@ import type {
 } from "@jovi/shared";
 import type { FirstJobs } from "../domain/came-back";
 import type { Sums } from "../domain/numbers";
+import type { OwnDay, OwnSums, PayType } from "../domain/own-pay";
 import type { BusyBlock } from "../domain/titles";
 
 export interface MonthNumbersRepo {
@@ -143,6 +145,54 @@ export interface ReturningCustomersRepo {
   ): Promise<Result<ReturningSums, "not_found" | "future_month">>;
   /** not_found: not a member. No customer.view or no analytics.view_all, live: 42501. */
   callAgain(userId: string, businessId: string): Promise<Result<CallAgain, "not_found">>;
+}
+
+/** The raw sums of a tech's own month (analytics.own_month). Any order. */
+export interface OwnMonthSums
+  extends Pick<
+    OwnerSums,
+    "timeZone" | "month" | "isRunning" | "throughDay" | "businessPercent" | "booked"
+  > {
+  /** Their own percent now; null: none set. */
+  techPercent: number | null;
+  /** Only days with a closed job. */
+  days: OwnDay[];
+  /** The whole month before. */
+  beforeDays: OwnDay[];
+  /** The month and the 5 before, zeros for an empty one. */
+  months: (OwnSums & { month: string })[];
+  jobTypes: PayType[];
+  /** Jobs done ever by the tech in this business. */
+  jobsEver: number;
+  /** All of them while there are few; empty after that. */
+  firstJobs: OwnJobPay[];
+}
+
+/** The done jobs of a tech's own week (analytics.own_week). Any order. */
+export interface OwnWeekSums {
+  timeZone: string;
+  /** Monday and Sunday. */
+  from: string;
+  to: string;
+  isRunning: boolean;
+  through: string;
+  jobs: (OwnJobPay & { day: string })[];
+  /** The whole week before, only days with a done job. */
+  beforeDays: { day: string; earningsCents: number; jobsDone: number }[];
+}
+
+/** Always the caller's own pay. not_found: not a member. No balance.view_own, live: 42501. */
+export interface OwnPayRepo {
+  /** One month; null: the business's current month. */
+  month(
+    userId: string,
+    ask: { businessId: string; month: string | null },
+  ): Promise<Result<OwnMonthSums, "not_found" | "future_month">>;
+  /** The week that holds `day`; null: today there. */
+  week(
+    userId: string,
+    ask: { businessId: string; day: string | null },
+  ): Promise<Result<OwnWeekSums, "not_found" | "future_week">>;
 }
 
 export interface TechPayRepo {

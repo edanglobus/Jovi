@@ -10,6 +10,7 @@ import { createPostgresDb, type Db } from "../db";
 import { type Caller, rejectAllTokens } from "../http";
 import { createLogger } from "../logger";
 import { createFakeErrorReporter } from "../monitoring";
+import { noWait } from "./no-wait";
 
 const repoRoot = resolve(__dirname, "../../../../..");
 const stubFile = join(repoRoot, "scripts/db/supabase-stub.sql");
@@ -194,6 +195,7 @@ export async function startTestDb({ stopBefore }: TestDbOptions = {}): Promise<T
         errorReporter: createFakeErrorReporter(),
         verifyToken: async (token) => tokens.get(token) ?? rejectAllTokens(token),
         db: appDb,
+        sleep: noWait,
         ...deps,
       });
     },

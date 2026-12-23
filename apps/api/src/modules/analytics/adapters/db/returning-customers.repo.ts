@@ -5,9 +5,8 @@ import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { ReturningCustomersRepo } from "../../application/ports";
 import { camelKeys } from "./camel-keys";
-import { bookedRows } from "./owner-insights.repo";
+import { bookedRows, isoTime } from "./owner-insights.repo";
 
-const isoTime = z.string().transform((at) => new Date(at).toISOString());
 const customerDays = z.array(
   z.object({
     day: z.int(),
