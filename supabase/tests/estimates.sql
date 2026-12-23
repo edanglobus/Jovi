@@ -17,6 +17,11 @@ insert into identity.users (id, phone, name) values
 insert into identity.businesses (id, name, time_zone) values
   ('00000000-0000-0000-0000-00000033200a', 'Key Pro', 'America/New_York'),
   ('00000000-0000-0000-0000-00000033200b', 'Bob Locks', 'America/Chicago');
+-- A send needs the postal address (B333).
+update identity.businesses
+   set address_street = '100 Congress Ave', address_city = 'Austin', address_region = 'TX',
+       address_postal_code = '78701', address_country = 'US'
+ where id = '00000000-0000-0000-0000-00000033200a';
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000332ad', '00000000-0000-0000-0000-00000033200a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000332bd', '00000000-0000-0000-0000-00000033200b', 'owner', 'Owner');

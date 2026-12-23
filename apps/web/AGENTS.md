@@ -191,7 +191,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
   save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `use-action-keys.ts` keeps one Idempotency-Key
   per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
-  text is left, except for a REPLACE (the gate at the end of a session). "Mark as sent" emails no one until B333
+  text is left, except for a REPLACE (the gate at the end of a session). "Send by email" emails the customer a link to approve or decline (B333)
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job

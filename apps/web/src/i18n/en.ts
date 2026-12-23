@@ -819,7 +819,7 @@ export const en = {
   "jobs.noAccess": "No access to jobs",
   "jobs.noAccessBody": "Ask the business owner for access to see every job.",
 
-  // Estimates (B334, design v0-release/web-estimate). "Mark as sent" until B333 sends the email.
+  // Estimates (B334, design v0-release/web-estimate). Sending emails the customer a link (B333).
   "estimates.card": "Estimate",
   "estimates.create": "Create estimate",
   "estimates.edit": "Edit estimate",
@@ -861,7 +861,7 @@ export const en = {
   "estimates.saveForTotal": "Save to see the new total",
   "estimates.sendTo": "Send to",
   "estimates.customer": "Customer",
-  "estimates.noEmail": "This customer has no email. Add one to mark the estimate as sent.",
+  "estimates.noEmail": "This customer has no email. Add one to send the estimate.",
   "estimates.options": "Options",
   "estimates.validFor": "Valid for",
   "estimates.days": "days",
@@ -881,14 +881,17 @@ export const en = {
   "estimates.markApproved": "Mark approved",
   "estimates.markDeclined": "Mark declined",
   "estimates.save": "Save draft",
-  "estimates.markSent": "Mark as sent",
+  "estimates.send": "Send by email",
   "estimates.revise": "Make a new version",
   "estimates.cancel": "Cancel",
   "estimates.confirm": "Confirm",
   "estimates.checkFailed": "That didn't go through. Try again.",
-  "estimates.sendCheck": "Mark {number} as sent for {total}?",
+  "estimates.sendNoAddress":
+    "Add your business address in Settings first. Every customer email shows it.",
+  "estimates.sendLimited": "Too many estimate emails in the last hour. Try again later.",
+  "estimates.sendCheck": "Send {number} for {total}?",
   "estimates.sendCheckBody":
-    "No email goes out: give the customer the price yourself. After this the estimate can't be changed, only replaced by a new version.",
+    "The customer gets an email with a link to approve or decline. After this the estimate can't be changed, only replaced by a new version.",
   "estimates.approvedCheck": "Mark {number} approved for {total}?",
   "estimates.approvedCheckBody": "This becomes the job's price and can't be undone.",
   "estimates.declinedCheck": "Mark {number} declined at {total}?",
@@ -1057,6 +1060,8 @@ export const en = {
   "notifications.category.job_added": "Job added by a tech",
   "notifications.category.invoice_email_failed": "Invoice email failed",
   "notifications.category.evening_summary": "Evening summary",
+  "notifications.category.estimate_approved": "Estimate approved",
+  "notifications.category.estimate_declined": "Estimate declined",
   "notifications.category.new_device_login": "New sign-in on another device",
   "notifications.category.export_ready": "Excel file ready",
   // B511: a kind newer than this app.

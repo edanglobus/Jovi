@@ -187,6 +187,25 @@ describe("broad cap on the public pages /r and /email", () => {
   );
 });
 
+// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page (B333)
+describe("broad cap on the estimate page /e", () => {
+  it.each(["GET", "POST"])(
+    "Given one address over the public page cap, when it opens `/e/{token}` (%s), then it answers 429",
+    async (method) => {
+      const { app } = setup();
+      const open = (ip: string = ADDRESS) =>
+        app.request("/e/not-a-real-token", { method, headers: { "x-forwarded-for": ip } });
+      for (let n = 0; n < IP_CAP; n++) expect((await open()).status).not.toBe(429);
+
+      const oneMore = await open();
+
+      expect(oneMore.status).toBe(429);
+      expect((await errorOf(oneMore)).code).toBe("rate_limited");
+      expect((await open(OTHER_ADDRESS)).status).not.toBe(429);
+    },
+  );
+});
+
 describe("broad cap on /auth and /health", () => {
   it("given RATE_LIMIT_IP_PER_MINUTE calls to /auth/* routes from one address, when one more comes, then 429 rate_limited", async () => {
     const { callAuth } = setup();

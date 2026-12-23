@@ -69,4 +69,10 @@ export const answerEstimate = definePage({
   params: estimatePageParams,
 });
 
-export const messagingPages = [showUnsubscribe, confirmUnsubscribe, showReceipt] as const;
+export const messagingPages = [
+  showUnsubscribe,
+  confirmUnsubscribe,
+  showReceipt,
+  showEstimate,
+  answerEstimate,
+] as const;

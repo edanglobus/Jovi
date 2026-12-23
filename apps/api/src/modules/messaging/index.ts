@@ -9,6 +9,7 @@ import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import { type QueueHandlerEntry, queueHandler } from "../../platform/queue";
 import type { OffersSent } from "../dispatch";
+import { makeEstimateToken, readEstimateToken } from "./adapters/crypto/estimate-token";
 import { makeReceiptToken, readReceiptToken } from "./adapters/crypto/receipt-token";
 import {
   makeStableUnsubscribeToken,
@@ -16,6 +17,7 @@ import {
   readUnsubscribeToken,
 } from "./adapters/crypto/unsubscribe-token";
 import { createEmailRepo } from "./adapters/db/email.repo";
+import { createEstimateRepo } from "./adapters/db/estimate.repo";
 import { createEveningSummaryRepo } from "./adapters/db/evening-summary.repo";
 import { createJobAddedRepo } from "./adapters/db/job-added.repo";
 import { createNotificationsRepo } from "./adapters/db/notifications.repo";
@@ -24,6 +26,7 @@ import { createPushDevices, createPushTokensRepo } from "./adapters/db/push-toke
 import { createReceiptRepo } from "./adapters/db/receipt.repo";
 import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
 import { createStuckJobRepo } from "./adapters/db/stuck-job.repo";
+import { type EstimatePageDeps, mountEstimatePage } from "./adapters/http/estimate.page";
 import { mountMessagingRoutes as mountCenterRoutes } from "./adapters/http/messaging.routes";
 import { mountPushTokenRoutes } from "./adapters/http/push-tokens.routes";
 import { mountReceiptPage, type ReceiptPageDeps } from "./adapters/http/receipt.page";
@@ -37,6 +40,8 @@ import {
   setQuietHours,
 } from "./application/center";
 import { type LogoUrl, prepareCustomerEmail } from "./application/customer-email";
+import { type EstimateSent, sendEstimateEmail } from "./application/estimate-email";
+import { answerEstimate, estimatePage } from "./application/estimate-page";
 import { eveningSummary } from "./application/evening-summary";
 import { sendInvoiceEmail } from "./application/invoice-email";
 import { tellJobAdded } from "./application/job-added-notice";
@@ -58,13 +63,16 @@ import { alertStuckJob } from "./application/stuck-job-alert";
 import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
 export type { CustomerEmail, PreparedEmail } from "./application/customer-email";
+export type { EstimateSent } from "./application/estimate-email";
 export type { InvoiceEmail } from "./application/invoice-email";
 export type { JobMovedOnTheWay } from "./application/on-the-way";
 export type { JobDone } from "./application/receipt";
 export {
   createPushDevices,
+  makeEstimateToken,
   makeReceiptToken,
   makeUnsubscribeToken,
+  readEstimateToken,
   readReceiptToken,
   readUnsubscribeToken,
 };
@@ -78,13 +86,14 @@ export function mountMessagingRoutes(
   mountPushTokenRoutes(app, deps);
 }
 
-/** The customer pages outside /v1: unsubscribe (B125) and receipt (B126). */
+/** The customer pages outside /v1: unsubscribe (B125), receipt (B126) and estimate (B333). */
 export function mountMessagingPages(
   app: Parameters<typeof mountUnsubscribePages>[0],
-  deps: UnsubscribePageDeps & ReceiptPageDeps,
+  deps: UnsubscribePageDeps & ReceiptPageDeps & EstimatePageDeps,
 ) {
   mountUnsubscribePages(app, deps);
   mountReceiptPage(app, deps);
+  mountEstimatePage(app, deps);
 }
 
 /** Key and public https base of the links in customer emails (platform/config emailLinks). */
@@ -120,6 +129,11 @@ export function createMessagingModule(deps: {
   const pushTokens = createPushTokensRepo(deps.db);
   const pushTickets = createPushTicketsRepo(deps.db);
   const { secret, publicApiUrl } = deps.emailLinks;
+  const estimates = {
+    estimates: createEstimateRepo(deps.db),
+    readToken: (token: string) => readEstimateToken(secret, token),
+    logoUrl: deps.logoUrl,
+  };
   const webAddress = realAddress(deps.emailLinks);
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   const unsubscribeUrl = (businessId: string, email: string) =>
@@ -158,6 +172,16 @@ export function createMessagingModule(deps: {
         `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId)}`,
       ...deps,
     }),
+    sendEstimateEmail: sendEstimateEmail({
+      ...estimates,
+      unsubscribeUrl: stableUnsubscribeUrl,
+      webAddress,
+      estimateUrl: (businessId, estimateId) =>
+        `${publicApiUrl}/e/${makeEstimateToken(secret, businessId, estimateId)}`,
+      ...deps,
+    }),
+    estimatePage: estimatePage(estimates),
+    answerEstimate: answerEstimate(estimates),
     /** For the documents queue handler: the frozen invoice with its PDF (B410). */
     sendInvoiceEmail: sendInvoiceEmail({
       unsubscribeUrl: stableUnsubscribeUrl,
@@ -197,6 +221,8 @@ export function subscribeMessaging(
   events.subscribe<JobMovedOnTheWay>("JobMovedOnTheWay", messaging.sendOnTheWay);
   // Written by the jobs trigger queue_receipt (B126).
   events.subscribe<JobDone>("JobDone", messaging.sendReceipt);
+  // Written by jobs.send_estimate (B333).
+  events.subscribe<EstimateSent>("EstimateSent", messaging.sendEstimateEmail);
 }
 
 /** The queue items messaging runs (B201), planned by the SQL; app.ts passes them to the worker. */

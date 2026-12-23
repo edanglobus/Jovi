@@ -12,10 +12,10 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
+import { documentEmailLimits } from "../../../../platform/document-email-limits";
 import { rateLimited } from "../../../../platform/errors";
 import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
-import { invoiceEmailLimits } from "../../application/email-limits";
 import { INVOICES_BUCKET } from "../../application/invoice-file";
 import {
   type InvoiceChanges,
@@ -232,7 +232,7 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
     if (!row?.inbox) throw new Error("A sent invoice has no inbox to count");
     const { inbox } = row;
     const full = await rateLimits.take(
-      invoiceEmailLimits({ userId, businessId, jobId, inbox }),
+      documentEmailLimits("invoice", { userId, businessId, jobId, inbox }),
       query,
     );
     if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));

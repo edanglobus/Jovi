@@ -23,6 +23,9 @@ export const notificationAudience = {
   // B451: an invoice email that failed for good.
   invoice_email_failed: "owner",
   evening_summary: "owner",
+  // B333: the customer answered an estimate. For who sees every job, and the job's tech.
+  estimate_approved: "everyone",
+  estimate_declined: "everyone",
   // B262: a login from a device the person has not used before. For whoever logged in.
   new_device_login: "everyone",
   // B173: the large Excel export the person queued is saved. Anyone holding export.run may
@@ -134,7 +137,7 @@ export type ClientListedNotification = z.infer<typeof clientListedNotificationSc
 
 export const notificationSettingSchema = z.object({
   category: notificationSwitchSchema,
-  audience: z.enum(["tech", "owner"]),
+  audience: z.enum(["tech", "owner", "everyone"]),
   enabled: z.boolean(),
   locked: z.boolean().describe("true: always on, the switch can't change it"),
 });
@@ -296,6 +299,8 @@ export const pushChannelOf = {
   job_stuck: "jobs",
   job_added: "jobs",
   invoice_email_failed: "jobs",
+  estimate_approved: "jobs",
+  estimate_declined: "jobs",
   week_closed: "updates",
   evening_summary: "updates",
   new_device_login: "updates",

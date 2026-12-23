@@ -19250,6 +19250,8 @@ paths:
                             - job_added
                             - invoice_email_failed
                             - evening_summary
+                            - estimate_approved
+                            - estimate_declined
                             - new_device_login
                             - export_ready
                           description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
@@ -19448,6 +19450,8 @@ paths:
                           - job_added
                           - invoice_email_failed
                           - evening_summary
+                          - estimate_approved
+                          - estimate_declined
                           - new_device_login
                           - export_ready
                         description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
@@ -19568,11 +19572,14 @@ paths:
                             - job_added
                             - invoice_email_failed
                             - evening_summary
+                            - estimate_approved
+                            - estimate_declined
                         audience:
                           type: string
                           enum:
                             - tech
                             - owner
+                            - everyone
                         enabled:
                           type: boolean
                         locked:
@@ -19659,6 +19666,8 @@ paths:
               - job_added
               - invoice_email_failed
               - evening_summary
+              - estimate_approved
+              - estimate_declined
       requestBody:
         required: true
         content:
@@ -19703,11 +19712,14 @@ paths:
                           - job_added
                           - invoice_email_failed
                           - evening_summary
+                          - estimate_approved
+                          - estimate_declined
                       audience:
                         type: string
                         enum:
                           - tech
                           - owner
+                          - everyone
                       enabled:
                         type: boolean
                       locked:

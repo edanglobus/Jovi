@@ -1,6 +1,7 @@
 // What the messaging use cases need from the outside. Adapters implement these.
 import type {
   Cents,
+  EstimateDecision,
   ListedNotification,
   Notification,
   NotificationCategory,
@@ -179,6 +180,64 @@ export type ReceiptPageFacts =
     }
   | { outcome: "expired"; business: { name: string; phone: string | null }; logoId: string | null }
   | { outcome: "not_found" };
+
+/** What the estimate email is made from (B333): the version as it is when the listener reads it. */
+export type EstimateEmailFacts =
+  | {
+      outcome: "send";
+      to: string;
+      name: string;
+      phone: string | null;
+      address: PostalAddress | null;
+      suppressed: boolean;
+      logoId: string | null;
+      timeZone: string;
+      number: number;
+      customerName: string | null;
+      title: string;
+      jobAddress: string;
+      totalCents: Cents;
+      validUntil: string;
+    }
+  | { outcome: "skipped"; reason: "not_found" | "not_open" | "no_email" };
+
+/** The business as the estimate page shows it. */
+export interface EstimatePageBusiness {
+  name: string;
+  phone: string | null;
+  city: string | null;
+  region: string | null;
+}
+
+/** What the estimate page shows (B333). `sent` can still be decided. */
+export type EstimatePageFacts =
+  | {
+      outcome: "found";
+      business: EstimatePageBusiness;
+      logoId: string | null;
+      timeZone: string;
+      number: number;
+      customerName: string | null;
+      title: string;
+      status: "sent" | EstimateDecision;
+      validUntil: string;
+      decidedAt: string | null;
+      lines: { text: string; quantity: number; unitCents: Cents; totalCents: Cents }[];
+      taxBasisPoints: number;
+      taxCents: Cents;
+      totalCents: Cents;
+      note: string | null;
+    }
+  | { outcome: "closed"; business: EstimatePageBusiness; logoId: string | null }
+  | { outcome: "not_found" };
+
+/** The estimate's reads (B333), with no caller. */
+export interface EstimateRepo {
+  /** For the EstimateSent listener. */
+  facts(businessId: string, estimateId: string): Promise<EstimateEmailFacts>;
+  /** For the estimate page, after the link token checked out. */
+  page(businessId: string, estimateId: string): Promise<EstimatePageFacts>;
+}
 
 /** What the review request email is made from (B127); address null and suppressed are skipped. */
 export type ReviewRequestFacts =

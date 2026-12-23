@@ -14,7 +14,7 @@ Design: `design/v4/v0-release/email-estimate.png`, `customer-approve-estimate.pn
 sendEstimate -> jobs.send_estimate, limits counted, same transaction -> EstimateSent (outbox)
   -> messaging listener -> messaging.estimate_email -> daily cap -> email with /e/{token}
 GET  /e/{token} -> messaging.estimate_page -> HTML. Changes nothing
-POST /e/{token} -> read the page; open? -> jobs.decide_estimate (exists) -> read again -> HTML
+POST /e/{token} -> read the page; open? -> jobs.decide_estimate (exists) -> HTML (refused: read again)
   -> jobs.save_estimate_decision writes the notices in the decision's own transaction
 ```
 
@@ -82,6 +82,9 @@ price they did not see. A new version has a new link; the old one answers 410 on
 Same numbers, own counters: 5 an hour per job, **10 per address and business**, 30 per person. Counted in the send's transaction
 (`estimates.repo.ts`), so a refusal, a repeat of the key or a full limit counts nothing and the draft stays a draft.
 
+A job a tech added (B435): the email goes to the saved address and name, also when the tech typed others, as
+invoices do, and nothing tells the tech. No saved address any more: `no_customer_email`.
+
 `jobs.estimate_inbox(business, estimate_id)` answers the hash of the address, never the address, with the rights
 of the send; null after a send throws, so no email goes uncounted. Like `documents.invoice_inbox`.
 
@@ -102,7 +105,7 @@ waits for the next UTC day.
 
 - New, `security definer`, `jovi_api` only, no caller (42501 with one): `messaging.estimate_email`, `messaging.estimate_page`
 - New, as the caller, `jovi_api` only: `jobs.estimate_inbox`
-- New, granted to no one: `jobs.estimate_for_customer` (live status, lines, totals, job type, address, customer and tech ids),
+- New, granted to no one: `jobs.estimate_for_customer` (live status, lines, totals, job type, address, customer id),
   `messaging.notify_estimate_decided`
 - Replaced, from their newest bodies: `jobs.send_estimate` (`no_business_address`, before anything is written),
   `jobs.save_estimate_decision`, `messaging.is_category`. No table changes

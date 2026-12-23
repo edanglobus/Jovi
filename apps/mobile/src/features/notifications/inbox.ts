@@ -2,6 +2,7 @@
 // The API decides who gets what; this only shows it. Spec: agent-os/specs/2026-12-14-2140-notification-center
 import {
   ApiFailure,
+  type BusinessActions,
   businessClock,
   type Cents,
   type ClientListedNotification,
@@ -243,16 +244,23 @@ const techScreens: Partial<
   offer_canceled: "/offer/[jobId]",
 };
 
+const isEstimateAnswer = ({ category }: ClientNotification) =>
+  category === "estimate_approved" || category === "estimate_declined";
+
 /**
  * A tap marks an unread row read, then opens: an offer (or a canceled one) its offer screen, an answered fix the
  * job's money line (the job is done), other tech categories the job screen, a failed invoice email
- * the owner's job screen (B451), other owner categories and unknown kinds the Today tab. No job:
- * nothing.
+ * the owner's job screen (B451), an answered estimate that one for who sees every job there (B333),
+ * other owner categories and unknown kinds the Today tab. No job: nothing.
  */
-export function tapAction(n: ClientNotification): { markRead: boolean; open: TapTarget } {
+export function tapAction(
+  n: ClientNotification,
+  actions: BusinessActions = {},
+): { markRead: boolean; open: TapTarget } {
   const markRead = n.readAt === null;
   if (n.jobId === null) return { markRead, open: null };
-  if (n.category === "invoice_email_failed") {
+  const seesEveryJob = actions[n.businessId]?.includes("job.view_all") ?? false;
+  if (n.category === "invoice_email_failed" || (isEstimateAnswer(n) && seesEveryJob)) {
     return { markRead, open: ownerJobRoute(n.jobId, n.businessId) };
   }
   // An unknown kind may be a tech's or an owner's; Today works for both (B511).

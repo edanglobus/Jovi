@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-22-2307-estimate-screens (B334 part 1), "Mark as sent", "New version" and "Decided by hand".
+// The send by email: agent-os/specs/2026-12-23-1332-estimate-approve-page (B333).
 // The page on a test router with the real AuthGate; markup assumed in test/estimate-page.fake.tsx.
-import { PRODUCT_NAME } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
@@ -57,15 +57,17 @@ async function openJobDrawer() {
   return words(document.querySelector('[role="dialog"]'));
 }
 
-describe("mark as sent", () => {
-  it("Given a saved draft with lines and a customer email, when Mark as sent is pressed, then a check shows the total, says no email goes out and that the estimate can't be changed after; nothing is sent before the owner confirms", async () => {
+describe("send by email", () => {
+  it("Given a saved draft, when Send by email is pressed, then a check shows the total and says the customer gets an email with a link to approve or decline and that it can't be changed after; nothing is sent before Confirm", async () => {
     server.estimates = [estimate()];
     await open(EstimatePage);
 
-    await press(button("Mark as sent"));
+    await press(button("Send by email"));
 
     expect(words(check())).toContain("$469.81");
-    expect(words(check())).toMatch(/no email/i);
+    expect(words(check())).toMatch(/customer gets an email/i);
+    expect(words(check())).toMatch(/link to approve or decline/i);
+    expect(words(check())).not.toMatch(/no email/i);
     expect(words(check())).toMatch(/can.t be changed/i);
     expect(writes()).toEqual([]);
   });
@@ -73,7 +75,7 @@ describe("mark as sent", () => {
   it("Given the check is confirmed, when sendEstimate answers, then the page is read only and shows Sent, the sent day and valid until in the business's time zone", async () => {
     server.estimates = [estimate()];
     await open(EstimatePage);
-    await press(button("Mark as sent"));
+    await press(button("Send by email"));
 
     await press(inCheck("Confirm"));
 
@@ -102,7 +104,7 @@ describe("mark as sent", () => {
         return offlineFailure();
       };
       await open(EstimatePage);
-      await press(button("Mark as sent"));
+      await press(button("Send by email"));
       await press(inCheck("Confirm"));
       expect(words(check())).toMatch(/try again/i);
       server.answers = {};
@@ -118,30 +120,54 @@ describe("mark as sent", () => {
     }
   });
 
-  it("Given unsaved changes, when Mark as sent is pressed, then the draft is saved first and the check shows the saved total; a failed save opens no check", async () => {
+  it("Given unsaved changes, when Send by email is pressed, then the draft is saved first and the check shows the saved total; a failed save opens no check", async () => {
     server.estimates = [estimate()];
     server.answers.editEstimate = () => failed(422, "total_too_large");
     await open(EstimatePage);
     await type("price", "50");
-    await press(button("Mark as sent"));
+    await press(button("Send by email"));
     expect(sentTo("editEstimate")).toHaveLength(1);
     expect(check()).toBeNull();
     server.answers = {};
 
-    await press(button("Mark as sent"));
+    await press(button("Send by email"));
 
     expect(sentTo("editEstimate")).toHaveLength(2);
     expect(words(check())).toContain("$480.63");
     expect(sentTo("sendEstimate")).toEqual([]);
   });
 
-  it("Given a customer with no email, when the draft shows, then Mark as sent is off, a line says why, and Mark approved and Mark declined still work; a 422 no_customer_email shows the same line", async () => {
+  it.each([
+    [422, "no_business_address", /address/i],
+    [429, "rate_limited", /too many|later/i],
+  ] as const)(
+    "Given 422 no_business_address or 429 rate_limited (%i %s), when the send answers, then the check stays open with that reason and the draft stays",
+    async (status, code, reason) => {
+      server.estimates = [estimate()];
+      server.answers.sendEstimate = () => failed(status, code);
+      await open(EstimatePage);
+      await press(button("Send by email"));
+
+      await press(inCheck("Confirm"));
+
+      expect(sentTo("sendEstimate")).toHaveLength(1);
+      expect(check()).not.toBeNull();
+      expect(words(check())).toMatch(reason);
+      expect(words(check())).not.toContain("That didn't go through");
+      await press(inCheck("Cancel"));
+      expect(newest().status).toBe("draft");
+      expect(button("Save draft")).toBeDefined();
+      expect(values("text")[0]).toBe("Rekey cylinder");
+    },
+  );
+
+  it("Given a customer with no email, when the draft shows, then Send by email is off, the line says to add one, and by hand still works; a 422 no_customer_email shows the same line", async () => {
     server.estimates = [estimate()];
     server.email = null;
     await open(EstimatePage);
     const line = noEmailLine();
-    expect(line).toBeDefined();
-    expect(off("Mark as sent")).toBe(true);
+    expect(line).toMatch(/add one to send the estimate/i);
+    expect(off("Send by email")).toBe(true);
     expect(off("Mark approved")).toBe(false);
     expect(off("Mark declined")).toBe(false);
     await press(button("Mark approved"));
@@ -151,32 +177,30 @@ describe("mark as sent", () => {
     server.answers.sendEstimate = () => failed(422, "no_customer_email");
     await open(EstimatePage);
 
-    await press(button("Mark as sent"));
+    await press(button("Send by email"));
     await press(inCheck("Confirm"));
 
     expect(shown()).toContain(line);
   });
 
-  it("Given a draft with no lines, when the page shows, then Mark as sent and both by hand buttons are off", async () => {
+  it("Given a draft with no lines, when the page shows, then Send by email and both by hand buttons are off", async () => {
     server.estimates = [estimate({ lines: [] })];
 
     await open(EstimatePage);
 
-    expect(off("Mark as sent")).toBe(true);
+    expect(off("Send by email")).toBe(true);
     expect(off("Mark approved")).toBe(true);
     expect(off("Mark declined")).toBe(true);
   });
 
-  it("Given a sent estimate, when any page text is read, then it never says an email was sent or that the customer can approve online", async () => {
-    server.estimates = [estimate({ status: "sent" })];
-
+  it("Given the page and the check, when any text is read, then it never says to mark as sent or that no email goes out", async () => {
+    server.estimates = [estimate()];
     await open(EstimatePage);
 
-    expect(shown()).toContain("E-1007");
-    expect(shown()).toContain("Sent");
-    const text = shown().replaceAll(PRODUCT_NAME, "");
-    expect(text).not.toMatch(/email(ed)? (was |has been )?sent|sent (an )?email|sent by email/i);
-    expect(text).not.toMatch(/emailed|approve online|approval link|approve (it )?by (the )?link/i);
+    await press(button("Send by email"));
+
+    expect(check()).not.toBeNull();
+    expect(`${shown()} ${words(check())}`).not.toMatch(/mark .*as sent|no email goes out/i);
   });
 });
 

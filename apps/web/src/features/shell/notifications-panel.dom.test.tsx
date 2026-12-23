@@ -340,6 +340,26 @@ describe("notifications panel", () => {
     },
   );
 
+  // B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+  it('Given each kind on web, when its row shows, then it reads "Estimate approved" or "Estimate declined" with the job and business, and no amount', async () => {
+    const about = { exportId: null, jobId: JOB, jobTitle: "Rekey" };
+    api.list = page([
+      row({ id: NOTE_1, category: "estimate_approved", ...about }),
+      row({ id: NOTE_2, category: "estimate_declined", ...about }),
+    ]);
+
+    await openPanel();
+
+    const [approved, declined] = rows().map(words);
+    expect(approved).toContain("Estimate approved");
+    expect(declined).toContain("Estimate declined");
+    for (const shown of [approved, declined]) {
+      expect(shown).toContain("Rekey");
+      expect(shown).toContain("Rossi Locksmith");
+      expect(shown).not.toContain("$");
+    }
+  });
+
   it("WQ22. Given a row of another category, when the panel shows, then it reads that category's title, its business or job line and its time, with no button", async () => {
     api.list = page([
       row({
