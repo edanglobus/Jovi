@@ -3,7 +3,7 @@
 import type { JobStatus } from "@jovi/shared";
 import { chooseTechShown } from "./assign";
 import { cancelShown } from "./cancel";
-import { closeShown } from "./close";
+import { type CloseRights, closeShown } from "./close";
 
 export type FooterButton = "send" | "resend" | "close" | "cancel" | "edit" | "correct";
 
@@ -11,7 +11,7 @@ export interface PanelFooter {
   /** The next step, the last button. */
   main: Extract<FooterButton, "send" | "resend" | "close"> | null;
   /** Before it, in this order. */
-  others: Exclude<FooterButton, "send" | "resend" | "close">[];
+  others: Exclude<FooterButton, "send" | "resend">[];
 }
 
 export function panelFooter({
@@ -21,26 +21,29 @@ export function panelFooter({
   canEdit,
   canCorrect,
   canClose,
+  canSeeAll,
   freeTechs,
-}: {
+}: CloseRights & {
   status: JobStatus;
   canAssign: boolean;
   canCancel: boolean;
   canEdit: boolean;
   canCorrect: boolean;
-  canClose: boolean;
   /** How many techs Send would ask: none, no button. */
   freeTechs: number;
 }): PanelFooter {
   const waits = chooseTechShown(status, canAssign);
   const send = status === "new" && freeTechs > 0 ? "send" : null;
-  const close = closeShown(status, canClose) ? "close" : null;
+  const closes = closeShown(status, { canClose, canSeeAll });
+  // Before Arrived the usual next step is the tech's: Close the job is there, but not the main one.
+  const closeIsMain = closes && status === "arrived";
   return {
-    main: waits ? (status === "offered" ? "resend" : send) : close,
+    main: waits ? (status === "offered" ? "resend" : send) : closeIsMain ? "close" : null,
     others: [
       ...(cancelShown(status, canCancel) ? (["cancel"] as const) : []),
       ...(canEdit ? (["edit"] as const) : []),
       ...(status === "done" && canCorrect ? (["correct"] as const) : []),
+      ...(closes && !closeIsMain ? (["close"] as const) : []),
     ],
   };
 }
