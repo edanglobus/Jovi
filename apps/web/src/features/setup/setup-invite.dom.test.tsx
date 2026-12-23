@@ -262,7 +262,7 @@ const atHome = (page: { pathname: () => string }) =>
   vi.waitFor(() => expect(page.pathname()).toBe("/"));
 
 describe("page (B290)", () => {
-  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first technician", "Step 3 of 3 · You get a link to send them by text or chat.", the fields "Mobile phone" and "Name", the tech share with "Business default" picked, "Open Messages" and "Skip, I work alone", with no workspace sidebar', async () => {
+  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first technician", "Step 4 of 4 · You get a link to send them by text or chat.", the fields "Mobile phone" and "Name", the tech share with "Business default" picked, "Open Messages" and "Skip, I work alone", with no workspace sidebar', async () => {
     const page = await open();
 
     await vi.waitFor(() =>
@@ -270,7 +270,7 @@ describe("page (B290)", () => {
     );
 
     expect(page.pathname()).toBe(PATH);
-    expect(text()).toContain("Step 3 of 3 · You get a link to send them by text or chat.");
+    expect(text()).toContain("Step 4 of 4 · You get a link to send them by text or chat.");
     expect(maybeField("Mobile phone")).toBeDefined();
     expect(maybeField("Name")).toBeDefined();
     expect(share("Business default")?.checked).toBe(true);

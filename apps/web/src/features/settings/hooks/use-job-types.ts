@@ -9,7 +9,8 @@ import {
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApi } from "../../../api";
-import { type Saved, type Share, shareOfType } from "../job-types";
+import type { SavedJobType } from "../../ui";
+import { type Share, shareOfType } from "../job-types";
 import { useBusinessSplit } from "./use-team-rows";
 
 const FRESH = { staleTime: 0, gcTime: 0 } as const;
@@ -59,7 +60,7 @@ export function useJobTypes(businessId: string, seesShare: boolean) {
     retryShares: () => void percents.refetch(),
     refresh,
     /** The row shows what was saved at once, then all is read again. */
-    keepSaved: ({ jobType, percent }: Saved) => {
+    keepSaved: ({ jobType, percent }: SavedJobType) => {
       if (!jobType) return;
       client.setQueryData<JobType[]>(listKey(businessId), (now) => now && withSaved(now, jobType));
       if (percent !== undefined) {

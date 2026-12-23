@@ -14,12 +14,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   2. `src/routes/pages/<route>.ts`, one line: `export { MoneyPage } from "../../features/money";`
   3. `src/routes/<route>.tsx`: `component: lazyPage(() => import("./pages/money"), "MoneyPage")`. Only a
      search check or a path comes from the door here. Never `import()` a door: it brings all of it.
-     Not lazy: the shell, not found, log in, create account, setup step 1
+     Not lazy: the shell, not found, log in, create account
   4. Wire it in `src/router.ts`, add its line to the sections in `router.test.ts` (`pageOf` loads a page)
 - `src/lazy-page.tsx`: `lazyPage`, and `PageError`, the router's error view: a page file that is gone (an
   old tab after a deploy) reloads the page once in 10 minutes, never offline or with a form open in a
   dialog; else Try again. Any other error keeps TanStack's view
-- `sideEffects` in `package.json` (here, `packages/ui`, `packages/shared`) lets the build take one
+- `sideEffects` in `package.json` (here, `packages/ui`, `packages/shared`, `packages/tokens`) lets the build take one
   export from a door. A file that does work on import (a CSS import, a global) must be listed there,
   or the build drops it with no warning
 - First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it)
@@ -48,30 +48,29 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (B275, `sign-up-steps.ts` on the shared `askSignUpCode`/`finishSignUp`): email code, session
   kept tab only. `refresher.refreshSession()` asks a new token now (cookie when remembered).
   The setup page reaches the gate as `AuthGate`'s `setUp` prop from the root route (auth never
-  imports setup); `holdSetUpPage` keeps it up until the phone is saved or the page closes (never release on a failed try). The bare pages link with
+  imports setup), a file loaded on its own; `holdSetUpPage` keeps it up until the phone is saved or the page closes (never release on a failed try). The bare pages link with
   a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
   Look (B449, `design/v4/login`): every page is `components/AuthPage.tsx`; a new name or icon is
   `PRODUCT_NAME`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
-  clear). `linePlace` says under which field a line shows. `AuthCard`, `AuthField` and `authStyles`
-  are only setup's now (B348)
-- `src/features/setup/`: business setup step 1 (B275, design 154:9129): name and phone, then
-  `createBusiness` (id made once per page visit, browser zone, `locksmith`), session refresh,
-  then `updateBusinessDetails` with the phone. No service area (issue 472). Logic in
-  `setup-steps.ts`, state in `hooks/use-set-up.ts`; the card and fields come from auth's door. Once done, the root
-  route's `onDone` goes to step 2 before the hold is released. Step 2 (B285, design 154:9180):
-  `/setup/job-types` on the shell, a table of the pack's job types (name, min and max price in
-  dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
-  changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
-  keep their answer so a retry sends the rest, then `confirmGetStartedSetup` (B488: Continue counts
-  with nothing changed; a failure never blocks), then step 3. Logic in `job-types-steps.ts`, state in
-  `hooks/use-setup-job-types.ts`, the checks in `features/ui/job-type.ts` (Settings uses them too). Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
-  (`/setup/invite`), a bare card under the root around the shared invite form of `features/ui`
-  (`useInvite`, `InviteBody`, B479); Skip and Done go to `/`. `hooks/use-setup-invite.ts` only picks
-  the business. A create's 403 or 404 keeps the form here (no `onLost`). Setup never imports team
-  Steps 2 and 3 act on `?businessId=` (B291): step 1's `onDone(id)` and step 2's Continue pass it,
-  `validateSearch: setupSearch` keeps only a uuid, `setupBusiness` picks it if the token holds it
-  with the step's action (else home, never another business); no id: the only such business
+  clear). `linePlace` says under which field a line shows. `AuthCard` and `authStyles`
+  are only for the setup invite and the failed log out now (B348)
+- `src/features/setup/` (B322, design/v4/onboarding/web-setup-*): bare pages, each a `SetupPage` (`StepPage` with a
+  live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
+  first load: never import a trade pack, `JobTypeIcon` or a page from a file that is
+  - Steps 1 and 2 with no business: `SetUpPage`, the gate's page at any path. `hooks/use-new-business.ts` holds
+    both, so Back loses nothing; `/setup/business?trade=&businessId=` keeps the trade and the id (UUIDv7) over a reload (`/setup?businessId=` after Back),
+    so a retry never makes a second business. Order: `createBusiness`, session refresh, phone, logo (20 s at most, never
+    blocks). Once the business is there: no Back, step 2 at any address. Steps in `business-steps.ts`
+  - Step 2 with a business: `SetupBusinessPage`, sends only what changed
+  - Step 3, `/setup/job-types`: ticks and prices. `saveJobTypes` sends prices, added rows, then archives, through
+    `features/ui`'s `saveJobType`; then `confirmGetStartedSetup` (B488: a failure never blocks), then the invite
+  - `kept.ts`: typed rows and step 2's notes wait in the `QueryClient` (B390)
+  - Step 4 (B290): `SETUP_INVITE_PATH`, a bare card around the shared invite form of `features/ui`
+    (`useInvite`, `InviteBody`, B479); Skip and Done go to `/`. `hooks/use-setup-invite.ts` only picks the
+    business. A create's 403 or 404 keeps the form here (no `onLost`). Setup never imports team or settings
+  - Steps act on `?businessId=` (B291): `setupBusiness` picks it if the token holds it with the step's action (else
+    home, never another business); no id: the only such business. `watchSession()` after every wait
 - `src/features/join/` (B478): `/join#t=<token>`, the page an invite link opens in a browser, bare and
   shown to anyone (`gateFor`). The token stays in the hash and the preview's body; the API's page answer
   adds `no-referrer` and `noindex` there. Store buttons: `APP_STORE_URL`, `PLAY_STORE_URL` in the API's env
@@ -87,7 +86,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
   focus goes in and back). A row's form is mounted only while open: `useRowForm` (checks, one save at a
   time, problems) inside `RowForm`. Save sends only that row's field, then asks every read on screen again.
-  Words and checks in `business-details.ts`; the logo row acts at once (`use-business-logo.ts`). Tech
+  Words and checks in `business-details.ts`; the logo row acts at once (`use-business-logo.ts`; the send, `LogoTile` and `ReceiptPreview` are `features/ui`'s, shared with setup). Tech
   share and Team need `team.manage` in the same business (`use-team-rows.ts`, `tech-share.ts`): always say who
   keeps their own share; its example money is `exampleSplit` from `@jovi/shared`. No `business.manage`: no
   Business tab, `/settings` shows My account. The receipt preview is not drawn under 900 px. Looks in
@@ -95,7 +94,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (Tailwind leaves the others out of the build). The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/job-types` (B475): `DataTable`
   and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
-  edit can answer a new id, the `key` stays. `saveJobType` (`job-types.ts`) sends name and prices, then the
+  edit can answer a new id, the `key` stays. `saveJobType` (`features/ui/job-type-save.ts`, shared with setup) sends name and prices, then the
   share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
   never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
