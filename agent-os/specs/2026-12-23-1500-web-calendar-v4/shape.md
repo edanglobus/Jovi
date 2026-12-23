@@ -15,24 +15,24 @@ Pictures: `design/v4/calendar-customers/web-calendar-day.png` (405:6555) and `we
 
 ## Reads
 
-| What                | From                                                 | When                                    |
-| ------------------- | ---------------------------------------------------- | --------------------------------------- |
-| Jobs and techs      | `getCalendar` with `includeCanceled`                 | every 15 s, as today                    |
-| Free and busy       | `getBoard.techs`                                     | Day, only when the shown day is today   |
-| The open job's row  | `searchJobsTable` from the job's start, for a second | a click: the panel needs a `JobListItem` |
+| What               | From                                                 | When                                     |
+| ------------------ | ---------------------------------------------------- | ---------------------------------------- |
+| Jobs and techs     | `getCalendar` with `includeCanceled`                 | every 15 s, as today                     |
+| Free and busy      | `getBoard.techs`                                     | Day, only when the shown day is today    |
+| The open job's row | `searchJobsTable` from the job's start, for a second | a click: the panel needs a `JobListItem` |
 
 All sit under the `["jobs", ...]` key, so an action in the panel reads them again at once.
 
 ## What a Day block says
 
-| Job                       | Status line                                         | Button       |
-| ------------------------- | --------------------------------------------------- | ------------ |
-| No tech, starts today     | orange dot, "In 50 min"                             | Assign tech  |
-| No tech, any other time   | "Needs a tech"                                      | Assign tech  |
-| Accepted                  | "Accepted, 5:15 PM"                                 | Move         |
-| On the way, Arrived       | the word                                            | Move         |
-| Late                      | the word, then "40 min late, was 1:30 PM" in red    | Call Carlos  |
-| Done, Canceled            | the word, gray block                                | none         |
+| Job                     | Status line                                      | Button      |
+| ----------------------- | ------------------------------------------------ | ----------- |
+| No tech, starts today   | orange dot, "In 50 min"                          | Assign tech |
+| No tech, any other time | "Needs a tech"                                   | Assign tech |
+| Accepted                | "Accepted, 5:15 PM"                              | Move        |
+| On the way, Arrived     | the word                                         | Move        |
+| Late                    | the word, then "40 min late, was 1:30 PM" in red | Call Carlos |
+| Done, Canceled          | the word, gray block                             | none        |
 
 Urgent and "Offered to 2 techs" stay as notes. Late is `lateNote` from `@jovi/shared` (B482): before the
 start a long drive says "On the way for 25 min", never late.
