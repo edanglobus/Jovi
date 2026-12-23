@@ -7,11 +7,11 @@ Source: F3, F4. Builds on `../2026-12-14-0400-close-job/` and `../2026-12-14-210
 
 ## Who closes as done, from where
 
-| Caller (all need `job.close`)                     | accepted, on the way | arrived | new, offered, done, canceled |
-| ------------------------------------------------- | -------------------- | ------- | ---------------------------- |
-| `job.view_all`, any job, their own too            | **yes, new**         | yes     | 409                          |
-| No `job.view_all`, their own job                  | 409                  | yes     | 409                          |
-| No `job.view_all`, another's job; other business  | 404                  | 404     | 404                          |
+| Caller (all need `job.close`)                    | accepted, on the way | arrived | new, offered, done, canceled |
+| ------------------------------------------------ | -------------------- | ------- | ---------------------------- |
+| `job.view_all`, any job, their own too           | **yes, new**         | yes     | 409                          |
+| No `job.view_all`, their own job                 | 409                  | yes     | 409                          |
+| No `job.view_all`, another's job; other business | 404                  | 404     | 404                          |
 
 - The action decides, not the role: an owner who is the job's tech may close it early
 - Customer canceled does not change
@@ -20,10 +20,10 @@ Source: F3, F4. Builds on `../2026-12-14-0400-close-job/` and `../2026-12-14-210
 
 No new route, field or error code. Only the words change (in this commit, with `openapi.yaml`):
 
-| Route             | Method and path                    | Access      | 409 `illegal_status_change`                                          |
-| ----------------- | ---------------------------------- | ----------- | -------------------------------------------------------------------- |
-| `closeJob`        | `POST /v1/jobs/{id}/close`         | `job.close` | Done needs arrived, or accepted or on the way with `job.view_all`    |
-| `previewJobClose` | `POST /v1/jobs/{id}/close-preview` | `job.close` | The same rule                                                        |
+| Route             | Method and path                    | Access      | 409 `illegal_status_change`                                       |
+| ----------------- | ---------------------------------- | ----------- | ----------------------------------------------------------------- |
+| `closeJob`        | `POST /v1/jobs/{id}/close`         | `job.close` | Done needs arrived, or accepted or on the way with `job.view_all` |
+| `previewJobClose` | `POST /v1/jobs/{id}/close-preview` | `job.close` | The same rule                                                     |
 
 ## Database (one migration, `20261223227000_owner_close_early.sql`)
 
@@ -43,18 +43,18 @@ Signatures and answers stay, so the API version still running keeps working. No 
 
 ## What follows from a close that skipped a step
 
-| Part                 | What happens                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------------ |
-| Events               | One row, `accepted` or `on_the_way` to `done`, by the closer, no GPS point. No other row   |
-| "On the way" email   | None: only an `on_the_way` event queues it. One still waiting is `stale` and is skipped    |
-| Receipt, review      | None, see below                                                                            |
-| Ledger               | One move, for the job's tech, with today's percents. The owner's own job: the owner's move |
-| Office               | `job_closed` to the other `job.view_all` holders, as today                                 |
-| Stuck and late       | `alert_stuck_job` finds no job on the way and skips. Late, needs you and Today read open jobs |
+| Part                 | What happens                                                                                                                |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Events               | One row, `accepted` or `on_the_way` to `done`, by the closer, no GPS point. No other row                                    |
+| "On the way" email   | None: only an `on_the_way` event queues it. One still waiting is `stale` and is skipped                                     |
+| Receipt, review      | None, see below                                                                                                             |
+| Ledger               | One move, for the job's tech, with today's percents. The owner's own job: the owner's move                                  |
+| Office               | `job_closed` to the other `job.view_all` holders, as today                                                                  |
+| Stuck and late       | `alert_stuck_job` finds no job on the way and skips. Late, needs you and Today read open jobs                               |
 | Analytics, Insights  | No number reads an arrived or on the way time: they use `closed_at` and the job's start. Nothing to fix; a test keeps it so |
-| Undo, reopen         | Done is final, as today. `correctJobAmount` fixes the money. `undo_own_job` answers too late |
-| Retry                | Same key, same answer, one move. Two people at once: the row lock, the second gets 409     |
-| Job given to another | The close reads the tech under the lock. Taken back meanwhile (`new`): 409                 |
+| Undo, reopen         | Done is final, as today. `correctJobAmount` fixes the money. `undo_own_job` answers too late                                |
+| Retry                | Same key, same answer, one move. Two people at once: the row lock, the second gets 409                                      |
+| Job given to another | The close reads the tech under the lock. Taken back meanwhile (`new`): 409                                                  |
 
 ## No receipt and no review request
 
