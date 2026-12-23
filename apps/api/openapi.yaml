@@ -19199,6 +19199,7 @@ paths:
                             - evening_summary
                             - new_device_login
                             - export_ready
+                          description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
                         jobId:
                           anyOf:
                             - type: string
@@ -19396,6 +19397,7 @@ paths:
                           - evening_summary
                           - new_device_login
                           - export_ready
+                        description: "What it is about. Newer kinds may be added: show one you don't know as a plain notice"
                       jobId:
                         anyOf:
                           - type: string

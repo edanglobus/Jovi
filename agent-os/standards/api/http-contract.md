@@ -69,6 +69,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.
   Response schemas are plain `z.object`s: no `looseObject`, `catchall`, `record` or `any`, which
   would let every field through
+- `response.reads` (optional) is what the apps' client checks the answer with instead of `schema`, so
+  an older app can live with a value it does not know (B511). The API and `openapi.yaml` use only
+  `schema`: the API stays strict
 - The answer is checked after the handler ran, so a wrong shape on a write is a 500 after the save.
   Route tests always check the answer; a write the app may retry is `idempotent`
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
@@ -134,3 +137,5 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - All business routes under `/v1`. Adding a route, an optional field or an answer field is fine
 - Removing or renaming a field, making a field required, or changing its meaning is breaking:
   it needs `/v2` for that route, and old app versions keep working on `/v1`
+- A new value in an answer's enum breaks old apps (the whole answer fails), unless the route's
+  `reads` takes values it does not know, as `listNotifications` does

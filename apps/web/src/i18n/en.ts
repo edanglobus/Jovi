@@ -1059,6 +1059,8 @@ export const en = {
   "notifications.category.evening_summary": "Evening summary",
   "notifications.category.new_device_login": "New sign-in on another device",
   "notifications.category.export_ready": "Excel file ready",
+  // B511: a kind newer than this app.
+  "notifications.category.unknown": "Notification",
   // Compare periods (B190, design reports-and-payroll Compare periods; chips on This month).
   "insights.compareTitle": "Compare periods",
   "insights.compareSubtitle":

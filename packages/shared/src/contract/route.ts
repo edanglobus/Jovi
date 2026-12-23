@@ -46,7 +46,11 @@ export interface RouteContract {
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;
-  response: { status: 200 | 201 | 202 | 204; schema?: z.ZodType };
+  /**
+   * `schema`: what the API may send. `reads`: what the apps' client takes instead, when an older
+   * app must live with a newer answer (B511). The API and openapi.yaml never use `reads`.
+   */
+  response: { status: 200 | 201 | 202 | 204; schema?: z.ZodType; reads?: z.ZodType };
   errors?: readonly RouteError[];
 }
 

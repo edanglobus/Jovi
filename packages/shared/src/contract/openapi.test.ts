@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { notificationCategories, notificationSwitches } from "./messaging";
 import { buildOpenApi } from "./openapi";
 import { defineRoute } from "./route";
 import { apiRoutes } from "./routes";
@@ -154,5 +155,30 @@ describe("revalidate in the OpenAPI document (B179)", () => {
       "listMembers",
     ]);
     expect(withEither).toHaveLength(5);
+  });
+});
+
+// B511. Spec: agent-os/specs/2026-12-23-1150-unknown-notice
+describe("OpenAPI notice categories (B511)", () => {
+  const answerOf = (path: string, method: string): Json =>
+    op(buildOpenApi(apiRoutes) as Json, path, method).responses["200"].content["application/json"]
+      .schema.properties;
+
+  it('Given the OpenAPI document, when a notice\'s `category` is read in `listNotifications` and `readNotification`, then its enum is exactly `notificationCategories`, without `"unknown"`, and its description says newer kinds may be added', () => {
+    const categories = [
+      answerOf("/v1/notifications", "get").items.items.properties.category,
+      answerOf("/v1/notifications/{notificationId}/read", "post").notification.properties.category,
+    ];
+
+    for (const category of categories) {
+      expect(category.enum).toEqual(notificationCategories);
+      expect(category.description).toMatch(/newer kinds may be added/i);
+    }
+  });
+
+  it("Given the OpenAPI document, when a setting's `category` is read, then its enum is exactly `notificationSwitches` (guard)", () => {
+    const { settings } = answerOf("/v1/notification-settings", "get");
+
+    expect(settings.items.properties.category.enum).toEqual(notificationSwitches);
   });
 });

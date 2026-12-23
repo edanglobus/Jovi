@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(38);
 
 -- Fixtures, written as the database owner (same people as settlement.sql). Olive owns Key Pro;
 -- Ann and Dan are its techs. Bob owns Bob Locks; Dan is a tech there too.
@@ -532,6 +532,19 @@ select is(
     where to_regprocedure(f) is null or has_function_privilege(r, to_regprocedure(f), 'EXECUTE')),
   '{}'::text[],
   'Given the two new doors, when their grants are checked, then no role runs them and they exist'
+);
+
+-- B511: an app saves one kind at a time, so a kind it leaves out keeps its saved value.
+select pg_temp.as_caller(pg_temp.olive());
+insert into answers values ('kept_off', messaging.set_setting(pg_temp.key_pro(), 'job_stuck', false));
+insert into answers values ('other_on', messaging.set_setting(pg_temp.key_pro(), 'job_taken', true));
+select pg_temp.as_owner();
+select is(
+  (select array_agg(category || '=' || enabled::text order by category) from messaging.settings
+    where business_id = pg_temp.key_pro() and user_id = pg_temp.olive()
+      and category in ('job_stuck', 'job_taken')),
+  array['job_stuck=false', 'job_taken=true'],
+  'Given a saved choice of one kind, when another kind is changed in the database, then the first keeps its value (guard, pgTAP)'
 );
 
 select * from finish();
