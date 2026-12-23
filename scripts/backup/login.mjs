@@ -1,9 +1,12 @@
 // Makes the read-only login the backup jobs use, then logs in as it and checks it: it may read all
-// that a backup reads and has no right to write (what is checked: SCHEMAS and tooMuch). Run by hand as the job `backup-login`; safe to run again
-// (it then sets the password it is given).
+// that a backup reads and has no right to write (what is checked: SCHEMAS and tooMuch). It also stores the hash
+// of the file backup's own key and tries that key on Storage: it may read a file and nothing else (B419).
+// Run by hand as the job `backup-login`; safe to run again (it then sets the password and key it is given).
 // PG*: the owner. BACKUP_PGUSER (`<role>.<ref>`, as Supabase's pooler wants it) and
-// BACKUP_PGPASSWORD: the login. Logs hold names and Postgres errors only.
-// Spec: agent-os/specs/2026-12-22-2102-backup-read-only-login
+// BACKUP_PGPASSWORD: the login. BACKUP_STORAGE_KEY: the file backup's key; SUPABASE_URL and
+// SUPABASE_PUBLISHABLE_KEY: to try it. Logs hold names and Postgres errors only.
+// Spec: agent-os/specs/2026-12-22-2102-backup-read-only-login,
+// agent-os/specs/2026-12-23-0006-backup-files-read-only
 import { spawnSync } from "node:child_process";
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -11,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { listFiles } from "./files.mjs";
+import { backupKeyHeaders, listFiles, urlPath } from "./files.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const log = (line) => process.stdout.write(`${line}\n`);
@@ -47,6 +50,12 @@ alter role :"role" login password '${hash}';
 alter role :"role" set default_transaction_read_only = on;
 \\echo commit
 commit;`;
+
+// Only the hash: the database, its logs and its backups never hold the key.
+const storeKey = (key) => `
+insert into platform.backup_storage_key (key_hash)
+values (decode('${createHash("sha256").update(key).digest("hex")}', 'hex'))
+on conflict (only_row) do update set key_hash = excluded.key_hash, set_at = now();`;
 
 // Next to our own. Not every schema: extensions like pg_net may let everyone write to their tables.
 const SCHEMAS = ["public", "supabase_migrations", "auth", "storage"];
@@ -148,9 +157,9 @@ function checkRights(env) {
   }
 }
 
-/** One whole backup, thrown away. */
+/** One whole backup, thrown away. Returns the files in Storage. */
 async function checkReads(env) {
-  await listFiles(env);
+  const files = await listFiles(env);
   const work = mkdtempSync(join(tmpdir(), "jovi-login-"));
   try {
     const { status } = spawnSync("bash", ["scripts/restore/dump.sh", join(work, "dump")], {
@@ -162,31 +171,128 @@ async function checkReads(env) {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+  return files;
+}
+
+/** What Storage answers: its status and its body, as JSON where it is that. */
+async function askStorage(url, headers, body) {
+  const response = await fetch(url, {
+    method: body ? "POST" : "GET",
+    headers: body ? { ...headers, "content-type": "application/json" } : headers,
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(120_000),
+  }).catch(() => undefined);
+  const text = await response?.text().catch(() => undefined);
+  if (text === undefined) throw new Error("Storage did not answer the check of the storage key");
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // A file, not JSON.
+  }
+  return { ok: response.ok, status: response.status, json };
+}
+
+/** Storage says "not found" for what the rule hides, often as a 400 with the real code inside. */
+const isRefused = ({ ok, status, json }) =>
+  !ok && [403, 404].includes(status === 400 ? Number(json?.statusCode) : status);
+
+/**
+ * Tries the file backup's key on one real file: the key opens it, and nothing more is open.
+ * An answer that is neither open nor refused (a fault, a limit) proves nothing, so it fails too.
+ */
+async function checkStorageKey({ url, publishableKey, key }, file) {
+  if (!file) throw new Error("there is no file in Storage to try the storage key on");
+  const storage = `${url}/storage/v1/object`;
+  const right = backupKeyHeaders(publishableKey, key);
+  const readUrl = `${storage}/${urlPath(file)}`;
+  const folder = file.path.split("/").slice(0, -1).join("/");
+
+  // The right key first: were Storage to keep that answer for others, the next two reads show it.
+  const read = await askStorage(readUrl, right);
+  if (!read.ok)
+    throw new Error(`Storage refused to read a file with the storage key (${read.status})`);
+
+  const tries = [
+    {
+      name: "read a file without a key",
+      answer: await askStorage(readUrl, { apikey: publishableKey }),
+      isOpen: ({ ok }) => ok,
+    },
+    {
+      name: "read a file with a wrong key",
+      answer: await askStorage(
+        readUrl,
+        backupKeyHeaders(publishableKey, randomBytes(36).toString("base64url")),
+      ),
+      isOpen: ({ ok }) => ok,
+    },
+    {
+      name: "list files",
+      answer: await askStorage(`${storage}/list/${encodeURIComponent(file.bucket)}`, right, {
+        prefix: folder,
+        limit: 1,
+      }),
+      // A refused list is a 200 with nothing in it.
+      isOpen: ({ ok, json }) => ok && !(Array.isArray(json) && json.length === 0),
+      isClosed: ({ ok }) => ok,
+    },
+    {
+      name: "make a signed link",
+      answer: await askStorage(`${storage}/sign/${urlPath(file)}`, right, { expiresIn: 60 }),
+      isOpen: ({ ok }) => ok,
+    },
+  ];
+  const open = tries.filter(({ answer, isOpen }) => isOpen(answer));
+  if (open.length) {
+    throw new Error(`Storage allows too much: ${open.map(({ name }) => name).join(", ")}`);
+  }
+  const unclear = tries.find(({ answer, isClosed }) => !isRefused(answer) && !isClosed?.(answer));
+  if (unclear) {
+    throw new Error(`could not check "${unclear.name}": Storage answered ${unclear.answer.status}`);
+  }
 }
 
 async function main() {
-  const { BACKUP_PGUSER, BACKUP_PGPASSWORD, DATABASE_URL, ...rest } = process.env;
+  const { BACKUP_PGUSER, BACKUP_PGPASSWORD, BACKUP_STORAGE_KEY, DATABASE_URL, ...rest } =
+    process.env;
+  const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = rest;
   const owner = { PGCONNECT_TIMEOUT: "15", ...rest };
   const role = roleOf(BACKUP_PGUSER);
   if (!role || !BACKUP_PGPASSWORD) throw new Error("set BACKUP_PGUSER and BACKUP_PGPASSWORD");
   if (role === roleOf(owner.PGUSER)) throw new Error("BACKUP_PGUSER must not be the owner");
   if (!/^[\x21-\x7e]+$/.test(BACKUP_PGPASSWORD)) throw new Error("the password must be ASCII");
+  if (!BACKUP_STORAGE_KEY || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error("set BACKUP_STORAGE_KEY, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY");
+  }
 
   const made = psql(owner, makeRole(scramHash(BACKUP_PGPASSWORD)), ["-v", `role=${role}`]);
   if (!made.ok) throw new Error(`${made.lines.at(-1) ?? "log in as the owner"} failed${made.why}`);
+
+  // Before the checks: after a new key the file backups fail until its hash is here.
+  const stored = psql(owner, storeKey(BACKUP_STORAGE_KEY));
+  if (!stored.ok) throw new Error(`store the hash of the storage key failed${stored.why}`);
 
   const login = { ...owner, PGUSER: BACKUP_PGUSER, PGPASSWORD: BACKUP_PGPASSWORD };
   // The pooler may know only the old password for a while. Few and slow tries: too many wrong ones
   // may make it block us.
   await logIn(login, Number(process.env.WAIT_TRIES ?? 5), Number(process.env.WAIT_SECONDS ?? 30));
   checkRights(login);
-  await checkReads(login);
+  const files = await checkReads(login);
   log(
     `backup login: ${role} is ready. It listed the files and made one full dump. Checked: ` +
       "no other role and no admin attribute; " +
       `no right to create in or write to tables and sequences in our schemas, ${SCHEMAS.slice(0, -1).join(", ")} and ${SCHEMAS.at(-1)}; ` +
       "no right to run security definer functions in our schemas; no cron jobs of its own. " +
       "Not checked: writes in other schemas",
+  );
+  await checkStorageKey(
+    { url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY, key: BACKUP_STORAGE_KEY },
+    files[0],
+  );
+  log(
+    "backup login: the storage key is ready. It read one file. Refused: the same read without a key " +
+      "and with a wrong one, a list of files and a signed link",
   );
 }
 

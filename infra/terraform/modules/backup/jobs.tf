@@ -27,21 +27,34 @@ locals {
       }
       files = {
         schedule = "37 4 * * *", identity = "files", memory = "1Gi"
-        env      = merge(local.database_env, { SUPABASE_URL = var.supabase_url })
-        secrets  = merge(local.database_secrets, { SUPABASE_SECRET_KEY = var.supabase_secret_key_secret })
+        env = merge(
+          local.database_env,
+          { SUPABASE_URL = var.supabase_url },
+          var.read_only_storage ? { SUPABASE_PUBLISHABLE_KEY = var.supabase_publishable_key } : {},
+        )
+        secrets = merge(
+          local.database_secrets,
+          var.read_only_storage ? { BACKUP_STORAGE_KEY = google_secret_manager_secret.storage_key.secret_id } : { SUPABASE_SECRET_KEY = var.supabase_secret_key_secret },
+        )
       }
       # After files, also when that was tried twice (an hour each).
       marks = {
         schedule = "7 7 * * *", identity = "marks", memory = "1Gi"
         env      = {}, secrets = {}
       }
-      # Makes and checks the read-only login (login.tf). Started by a person, never by a clock.
+      # Makes and checks the read-only login and the storage key (login.tf). Started by a person, never by a clock.
       login = {
         schedule = null, identity = "login", memory = "1Gi"
-        env      = merge(local.database_env, { PGUSER = var.database.user, BACKUP_PGUSER = var.database.read_only_user })
+        env = merge(local.database_env, {
+          PGUSER                   = var.database.user
+          BACKUP_PGUSER            = var.database.read_only_user
+          SUPABASE_URL             = var.supabase_url
+          SUPABASE_PUBLISHABLE_KEY = var.supabase_publishable_key
+        })
         secrets = {
-          PGPASSWORD        = var.database.password_secret
-          BACKUP_PGPASSWORD = google_secret_manager_secret.login_password.secret_id
+          PGPASSWORD         = var.database.password_secret
+          BACKUP_PGPASSWORD  = google_secret_manager_secret.login_password.secret_id
+          BACKUP_STORAGE_KEY = google_secret_manager_secret.storage_key.secret_id
         }
       }
     },
@@ -71,12 +84,14 @@ locals {
   }
 
   # Which identity may read which secret. With read_only_login on, only `login` reads the owner's password.
+  # With read_only_storage on, no backup identity reads the Supabase secret key.
   secret_access = merge(
     { for name in ["db", "files"] : "${name}-password" => { identity = name, secret = local.database_secrets.PGPASSWORD } },
-    { files-storage-key = { identity = "files", secret = var.supabase_secret_key_secret } },
+    { files-storage-key = { identity = "files", secret = var.read_only_storage ? google_secret_manager_secret.storage_key.secret_id : var.supabase_secret_key_secret } },
     {
       login-owner-password = { identity = "login", secret = var.database.password_secret }
       login-new-password   = { identity = "login", secret = google_secret_manager_secret.login_password.secret_id }
+      login-storage-key    = { identity = "login", secret = google_secret_manager_secret.storage_key.secret_id }
     },
   )
 }
@@ -167,7 +182,7 @@ resource "google_secret_manager_secret_iam_member" "job" {
   role      = "roles/secretmanager.secretAccessor"
   member    = google_service_account.job[each.value.identity].member
 
-  # On a switch of the login the job gets its new secret before the right on the old one goes.
+  # On a switch of the login or the storage key the job gets its new secret before the right on the old one goes.
   lifecycle {
     create_before_destroy = true
   }
@@ -230,6 +245,7 @@ resource "google_cloud_run_v2_job" "this" {
   depends_on = [
     google_secret_manager_secret_iam_member.job,
     google_secret_manager_secret_version.login_password,
+    google_secret_manager_secret_version.storage_key,
     google_storage_bucket_iam_policy.backups,
   ]
 }

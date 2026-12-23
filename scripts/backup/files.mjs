@@ -1,7 +1,8 @@
 // Nightly copy of Supabase Storage (job photos, receipts, logos) into the backup bucket: one copy of
 // each version of a file. It also leaves a list of copies whose file is gone: marks.mjs marks those,
 // and the bucket deletes a copy some days after its mark (B231). Paths hold ids; logs hold counts only.
-// Spec: agent-os/specs/2026-12-22-1935-off-site-backups, agent-os/specs/2026-12-22-1230-backup-costs
+// Spec: agent-os/specs/2026-12-22-1935-off-site-backups, agent-os/specs/2026-12-22-1230-backup-costs,
+// agent-os/specs/2026-12-23-0006-backup-files-read-only
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -43,12 +44,33 @@ export async function listFiles(env = process.env) {
   }
 }
 
+/** `<bucket>/<path>` as Storage wants it in a url. */
+export const urlPath = ({ bucket, path }) =>
+  [bucket, ...path.split("/")].map(encodeURIComponent).join("/");
+
+/** Our own read-only key; the publishable key only gets the request to Storage (B419). */
+export const backupKeyHeaders = (publishableKey, backupKey) => ({
+  apikey: publishableKey,
+  "x-backup-key": backupKey,
+});
+
+/** The headers that open Storage: the read-only key or the secret key, never both. */
+function storageHeaders(env) {
+  const { BACKUP_STORAGE_KEY, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY } = env;
+  if (BACKUP_STORAGE_KEY && SUPABASE_PUBLISHABLE_KEY && !SUPABASE_SECRET_KEY) {
+    return backupKeyHeaders(SUPABASE_PUBLISHABLE_KEY, BACKUP_STORAGE_KEY);
+  }
+  if (SUPABASE_SECRET_KEY && !BACKUP_STORAGE_KEY) return { apikey: SUPABASE_SECRET_KEY };
+  throw new Error(
+    "set BACKUP_STORAGE_KEY and SUPABASE_PUBLISHABLE_KEY, or only SUPABASE_SECRET_KEY",
+  );
+}
+
 /** Reads one file from Storage; undefined when it can't. */
-function storageReader({ url, secretKey }) {
-  return async ({ bucket, path }) => {
-    const encoded = [bucket, ...path.split("/")].map(encodeURIComponent).join("/");
-    const response = await fetch(`${url}/storage/v1/object/${encoded}`, {
-      headers: { apikey: secretKey },
+function storageReader({ url, headers }) {
+  return async (file) => {
+    const response = await fetch(`${url}/storage/v1/object/${urlPath(file)}`, {
+      headers,
       signal: AbortSignal.timeout(120_000),
     }).catch(() => undefined);
     return response?.ok ? Buffer.from(await response.arrayBuffer()) : undefined;
@@ -99,11 +121,12 @@ export async function copyFiles({ list, read, bucket, manyGone = false, now = ne
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const log = (line) => process.stdout.write(`${line}\n`);
   try {
-    const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: secretKey } = process.env;
-    if (!url || !secretKey) throw new Error("set SUPABASE_URL and SUPABASE_SECRET_KEY");
+    const { SUPABASE_URL: url } = process.env;
+    if (!url) throw new Error("set SUPABASE_URL");
+    const headers = storageHeaders(process.env);
     await copyFiles({
       list: listFiles,
-      read: storageReader({ url, secretKey }),
+      read: storageReader({ url, headers }),
       bucket: createBucket(),
       // Set by hand after a look, when so many files are really gone (infra/README.md).
       manyGone: process.env.MANY_GONE_OK === "yes",

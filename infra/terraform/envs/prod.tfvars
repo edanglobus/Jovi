@@ -35,7 +35,10 @@ backup = {
   lock_retention = false
   # false: the jobs log in as the owner. true only after backup-login passed here (infra/README.md).
   read_only_login = false
+  # false: backup-files reads with the Supabase secret key, which can also change and delete. true only
+  # after backup-login passed here (infra/README.md).
+  read_only_storage = false
   # A prod release stops without a backup (deploy-env.yml). Uncomment once supabase-secret-key has a
   # value: Cloud Run refuses a job whose secret is empty. Same tag rule as in dev.tfvars.
-  # image = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-39de56c6fa3b9e3b"
+  # image = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-4ba6984f4167518b"
 }

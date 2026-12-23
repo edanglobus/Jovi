@@ -25,6 +25,9 @@ const QUALIFIED = new RegExp(
   `(?<![\\w.$])"?(${SCHEMAS.join("|")}|net(?="?\\s*\\.\\s*"?http_))"?\\s*\\.\\s*"?([a-z_][a-z0-9_]*)`,
   "gi",
 );
+// A setting Storage makes for each request, and the operation names it can hold: text, not tables.
+const SETTING = /\bcurrent_setting\s*\(\s*'(storage\.[a-z_]+)'/gi;
+const OPERATION = /'storage\.object\.[a-z0-9_]+'/gi;
 /** Migration file names, the same rule in exit-plan.sh: a version, `_`, a name. */
 export const MIGRATION_FILE = /^\d+_.+\.sql$/;
 const EXTENSION = /\bcreate\s+extension\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)/gi;
@@ -49,7 +52,9 @@ export function scan(sql) {
   const code = stripComments(sql);
   const names = new Set();
   for (const m of code.matchAll(EXTENSION)) names.add(`extension ${m[1].toLowerCase()}`);
-  for (const m of code.matchAll(QUALIFIED)) names.add(`${m[1]}.${m[2]}`.toLowerCase());
+  for (const m of code.matchAll(SETTING)) names.add(`setting ${m[1].toLowerCase()}`);
+  const objects = code.replace(SETTING, " ").replace(OPERATION, " ");
+  for (const m of objects.matchAll(QUALIFIED)) names.add(`${m[1]}.${m[2]}`.toLowerCase());
   for (const m of code.matchAll(ROLES)) {
     const name = m[1].toLowerCase();
     if (name === PUBLICATION) names.add(`publication ${PUBLICATION}`);
@@ -77,7 +82,8 @@ function checklist(readme) {
   return (next < 0 ? rest : rest.slice(0, next)).split("\n").filter((l) => /^\s*- /.test(l));
 }
 
-const madeByMigrations = (name) => name.startsWith("extension ") || name.startsWith("publication ");
+// Not made by the stub: migrations make the first two; an unset setting reads as null.
+const NOT_IN_STUB = /^(extension|publication|setting) /;
 
 /** Each Supabase-only name the migrations use, with the first file (by version) that uses it. */
 function firstUses(migrations) {
@@ -112,7 +118,7 @@ function problems({ migrations, list, stub, readme }) {
         text: `${name} (${part}) is in supabase-only.json but no migration uses it`,
       });
     }
-    if (!madeByMigrations(name) && !made.has(name)) {
+    if (!NOT_IN_STUB.test(name) && !made.has(name)) {
       found.push({ part, text: `${name} (${part}) is not made by scripts/db/supabase-stub.sql` });
     }
   }

@@ -1,6 +1,6 @@
 # Shape: File backup reads with a read-only key (B419)
 
-**Waits for Edan**: a new credential and a new access rule (question at the end). No code before that.
+**Approved by Edan** on 2026-12-23 (#743), recorded in ADR 0015. Built with the switch off.
 
 ## Why
 
@@ -39,7 +39,8 @@ gateway passes the header on and logs nothing of it. **Only the run on dev says*
    - policy `backup_read` on `storage.objects`, `for select to anon`. No insert, update or delete policy
 3. **`backup-login`** also stores the hash (as the owner), then proves the key through real Storage: it
    reads one file; the same read without the key and with a wrong one is refused; so are listing files and
-   making a signed link. No file in Storage yet: it fails and says so
+   making a signed link. No file in Storage yet: it fails and says so. Storage may answer a refused list
+   with 200 and an empty list, so the content counts. An unclear answer (a fault, a limit) fails too
 4. **`files.mjs`**: with `BACKUP_STORAGE_KEY` set it sends `apikey: <publishable key>` and `x-backup-key`;
    without it, the secret key as today. Both set: it stops
 5. **Switch** `backup.read_only_storage` in `envs/<env>.tfvars`, default `false` = as today. `true`: the job
@@ -69,23 +70,10 @@ After promotion to `develop`, Database migrate and the Infra apply; dev first, B
    It fails: the backups are unchanged, the log names the check
 3. Undo: set it to `false` and apply. Leaked key: set a new one as above
 
-## Question for Edan (blocks the build)
-
-ADR 0015 lists each approved use of a key that reaches files; this replaces the fifth use by a new kind.
-
-> May the nightly file backup get its own read-only key in place of the Supabase secret key? It needs a new
-> access rule in Storage: whoever has this key can download any business's job photos, receipts, logos and
-> invoices if they know the file's path, and can't change, delete or list anything. Only the jobs
-> `backup-files` and `backup-login` may read the key.
-
-- **Yes (recommended)**: less than today's key can do. It is built with the switch off
-- **No**: the job keeps the full secret key, and B419 is closed
-
-On yes: record it in ADR 0015 and `standards/database/rls.md`, then build.
-
 ## Touches
 
-`supabase/migrations`, `supabase/tests`, `scripts/backup`, `scripts/restore` (test),
-`scripts/db/supabase-stub.sql` (if the tests need it), `infra/terraform/modules/backup`,
+`supabase/migrations`, `supabase/tests` (two named exceptions in `business_isolation.sql`), `supabase/AGENTS.md`,
+`scripts/exit-plan.mjs`, `scripts/db/supabase-only.json` (the new Supabase setting), `scripts/backup`, `scripts/restore` (test),
+`infra/terraform/modules/backup`,
 `infra/terraform/stack`, `infra/terraform/envs`, `infra/README.md`, ADR 0015, `standards/database/rls.md`.
 Tables: `platform.backup_storage_key` (new), a policy on `storage.objects`. No API route.

@@ -251,7 +251,7 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 | `backup-files`    | 04:37              | `files/`: photos, receipts, logos, invoices; 75 days after mark    |
 | `backup-marks`    | 07:07              | marks the copies on the list in `marks/` (30 days)                 |
 | `backup-code`     | Sunday 05:52       | `code/` 180 days, dev's bucket only                                |
-| `backup-login`    | by hand            | stores nothing: makes the read-only login (below)                  |
+| `backup-login`    | by hand            | stores nothing: makes the read-only login and storage key (below)  |
 
 - `daily` and `release` are restored and checked inside the job before they are stored
 - **Cost** grows with what is downloaded from Supabase: each database backup is the whole database.
@@ -312,6 +312,25 @@ Once per environment, dev first, after the Infra apply made the job:
 
 - **Restored into a new project**: a backup holds no database logins. Run `backup-login` there before
   the next backup
+
+### The file backup's own key (B419)
+
+`backup-storage-key` opens reads of job photos, receipts, logos and invoices, by exact path, and nothing
+else: no list, no link, no change. Terraform makes it, nobody needs to see it, and the database holds only
+its hash. Until the switch below, `backup-files` uses `supabase-secret-key`, which can change and delete.
+Once per environment, dev first, after the steps above, the Database migrate and the Infra apply. The
+environment needs `supabase_publishable_key` in its tfvars and at least one file in Storage:
+
+1. `gcloud run jobs execute backup-login --region=us-east1 --project=<project> --wait`
+   (same job as above: it also stores the key's hash and tries the key on Storage)
+2. It fails: the backups are unchanged, the log names the check (command above). If the log says the login
+   "is ready", only the key failed
+3. It passes: a one-line PR sets `read_only_storage = true` in `envs/<env>.tfvars`. After its apply run
+   `backup-files` once by hand
+
+- **Undo**: set `read_only_storage = false` and apply. The job reads with the secret key again
+- **New or leaked key**: raise `backup.storage_key_version`, apply, then run `backup-login` at once: until then
+  the old key still works and, with the switch on, `backup-files` fails
 
 ## Restore test (`restore-test.yml`)
 
@@ -386,7 +405,8 @@ Options only: which replacement to use is decided when a move is on the table.
 
 - `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
   `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
-- `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port)
+- `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port).
+  The file backup's read rule needs the setting `storage.operation` and the request headers (B419)
 - `pg_cron`: the timer jobs of ADR 0018 (`cron.schedule`, `cron.unschedule` by name, read from
   `cron.job`); load `pg_cron` or run them elsewhere
 - `realtime`: the board change feed (`supabase_realtime` publication on `jobs.board_changes`)
@@ -397,7 +417,7 @@ CI job `exit-plan` (stock `postgres:17`, no secret) runs `scripts/exit-plan.sh` 
 (fails on a part not on the list, a stale entry, an entry the stub does not make, or a part
 without a line here). Locally: `scripts/exit-plan.sh && node scripts/exit-plan.mjs` with the
 usual `PG*` variables. A new Supabase-only part needs, in the same PR: an entry in
-`supabase-only.json`, a stub line in `supabase-stub.sql` (not for an extension or publication)
+`supabase-only.json`, a stub line in `supabase-stub.sql` (not for an extension, publication or setting)
 and a line here.
 
 ## App builds (`eas-build.yml`)

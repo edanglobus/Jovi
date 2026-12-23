@@ -150,6 +150,10 @@ variable "backup" {
     read_only_login = optional(bool, false)
     # Raise to make a new password for jovi_backup, then run backup-login at once.
     login_password_version = optional(number, 1)
+    # Read files with a key that can only read. Only after the job backup-login passed (infra/README.md).
+    read_only_storage = optional(bool, false)
+    # Raise to make a new storage key, then run backup-login at once.
+    storage_key_version = optional(number, 1)
   })
   default = {}
 }
