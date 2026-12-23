@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
+import { useBusinesses } from "../../auth";
 import { AppLink, PageHeader, text } from "../../ui";
-import { SETTINGS_TABS, type SettingsTabKey } from "../settings-tabs";
+import { type SettingsTabKey, visibleTabs } from "../settings-tabs";
 
 const tab = (isPicked: boolean): CSSProperties => ({
   ...text("subhead"),
@@ -16,6 +17,7 @@ const tab = (isPicked: boolean): CSSProperties => ({
 
 /** Title of every Settings page and its tabs; the picked one is marked for screen readers too. */
 export function SettingsHeader({ picked }: { picked: SettingsTabKey }) {
+  const tabs = visibleTabs(useBusinesses());
   return (
     <>
       <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
@@ -28,7 +30,7 @@ export function SettingsHeader({ picked }: { picked: SettingsTabKey }) {
           marginBlockEnd: "var(--space-xl)",
         }}
       >
-        {SETTINGS_TABS.map(({ key, path, labelKey }) => (
+        {tabs.map(({ key, path, labelKey }) => (
           <AppLink
             key={key}
             href={path}
