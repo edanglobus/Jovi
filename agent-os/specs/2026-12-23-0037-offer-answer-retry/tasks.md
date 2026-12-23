@@ -1,10 +1,11 @@
-# Tasks: {Feature name}
+# Tasks: An offer answer tries again after a 403 (B395)
 
-Status: draft | approved | in progress | done
-Spec approved by: {person} on {date}
+Status: approved
+Spec approved by: Edan (V0 acceptance and backlog B395, derived by autopilot) on 2026-12-23
 
-- [ ] 1. Save spec documentation
-- [ ] 2. Write failing tests for {area} (red)
-- [ ] 3. Make them pass (green), refactor
-- [ ] 4. ...
-- [ ] N. `pnpm verify` green, retro done, PR opened
+- [x] 1. Save spec documentation
+- [ ] 2. Failing tests from `acceptance.md` (red). Lines that hold today (no retry on other answers, `42501` logged) are guards
+- [ ] 3. `offer-press.ts`: the retry; `hooks/use-offer.ts` passes in refresh, person and clock (green), refactor
+- [ ] 4. `platform/http/errors.ts`: the code shape (green)
+- [ ] 5. `standards/global/errors.md`: `causeCode` takes only code-shaped values, one line
+- [ ] 6. `code-reviewer`, `spec-verifier`, `security-reviewer`, `pnpm verify` green, retro done, PR ready
