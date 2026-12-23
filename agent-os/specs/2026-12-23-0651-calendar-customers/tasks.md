@@ -7,3 +7,5 @@
 5. **B505** Phone Jobs (after B351, B377)
 6. **B506** Phone calendar (after 2, 5)
 7. **B507** Phone customers and the customer page (after 2, 3)
+
+B502 is built in autopilot run fdaec3e5.
