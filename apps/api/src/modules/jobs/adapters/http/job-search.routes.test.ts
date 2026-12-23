@@ -341,6 +341,7 @@ describe("POST /v1/jobs/search", () => {
 
 // Spec: agent-os/specs/2026-12-18-2201-month-drilldown (B266). Database door grows to 19 args:
 // $15 lead_sources text[], $16 weekdays int[], $17 hours int[], $18 done_from ts, $19 done_to ts.
+// B497 adds $20 cancel_kinds text[], $21 canceled_from ts, $22 canceled_to ts.
 describe("POST /v1/jobs/search drill-down filters (B266)", () => {
   it("[R1] given doneFrom after doneTo, when POST /v1/jobs/search, then 400 validation_failed", async () => {
     const { search, db } = setup();
@@ -370,14 +371,14 @@ describe("POST /v1/jobs/search drill-down filters (B266)", () => {
     await search({});
 
     const p = db.calls[0]?.params ?? [];
-    expect(p).toHaveLength(19);
+    expect(p).toHaveLength(22);
     expect(p[14]).toEqual(["google"]);
     expect(p[15]).toEqual([6]);
     expect(p[16]).toEqual([9]);
     expect(new Date(String(p[17])).toISOString()).toBe("2026-11-01T05:00:00.000Z");
     expect(new Date(String(p[18])).toISOString()).toBe("2026-12-01T06:00:00.000Z");
-    expect(db.calls[1]?.params.slice(14)).toEqual([null, null, null, null, null]);
-    expect(db.calls[0]?.text).toContain("$19");
+    expect(db.calls[1]?.params.slice(14)).toEqual(Array(8).fill(null));
+    expect(db.calls[0]?.text).toContain("$22");
   });
 
   it("[P2] given an owner of A only, when they search with the new filters and businessId B, then 404 not_found", async () => {

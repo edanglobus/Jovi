@@ -1650,6 +1650,20 @@ export const jobListItemSchema = z.object({
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;
 
+/**
+ * Why a job was canceled, read from the words the apps' fixed choices save. Anything else (typed
+ * text, erased) is other: the text itself is never in an answer.
+ */
+export const cancelKinds = [
+  "customer_canceled",
+  "found_someone_else",
+  "customer_not_there",
+  "price_too_high",
+  "made_by_mistake",
+  "other",
+] as const;
+export type CancelKind = (typeof cancelKinds)[number];
+
 const filterCents = z.int().min(0).max(MAX_CLOSE_CENTS);
 
 /** The filters of the job list (F10). Search and the Excel export (B27) take the same ones. */
@@ -1702,6 +1716,15 @@ export const jobFiltersSchema = z.object({
     .describe("0 to 23, of the job start in each business's time zone"),
   doneFrom: z.iso.datetime().optional().describe("UTC; done jobs closed at or after it"),
   doneTo: z.iso.datetime().optional().describe("UTC; done jobs closed before it"),
+  // B497: "See the jobs" on What got away. Spec: agent-os/specs/2026-12-23-1230-filter-cancel-reason
+  cancelKinds: z
+    .array(z.enum(cancelKinds))
+    .min(1)
+    .max(cancelKinds.length)
+    .optional()
+    .describe("Canceled jobs with one of these reasons"),
+  canceledFrom: z.iso.datetime().optional().describe("UTC; canceled jobs closed at or after it"),
+  canceledTo: z.iso.datetime().optional().describe("UTC; canceled jobs closed before it"),
 });
 
 export type JobFilters = z.infer<typeof jobFiltersSchema>;
@@ -1726,6 +1749,13 @@ export const checkJobFilters = <S extends z.ZodType<JobFilters>>(schema: S): S =
         f.doneTo === undefined ||
         Date.parse(f.doneFrom) < Date.parse(f.doneTo),
       { path: ["doneTo"], message: "Must be after doneFrom" },
+    )
+    .refine(
+      (f) =>
+        f.canceledFrom === undefined ||
+        f.canceledTo === undefined ||
+        Date.parse(f.canceledFrom) < Date.parse(f.canceledTo),
+      { path: ["canceledTo"], message: "Must be after canceledFrom" },
     );
 
 const jobSearchSchema = checkJobFilters(pageQuerySchema.extend(jobFiltersSchema.shape));
@@ -1762,7 +1792,7 @@ export const searchJobs = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, or the cursor is broken",
+      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, canceledFrom is not before canceledTo, or the cursor is broken",
     },
     {
       status: 403,
@@ -1838,7 +1868,7 @@ export const searchJobsTable = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, or the cursor is broken",
+      when: "A field is wrong, minAmountCents is above maxAmountCents, from is not before to, doneFrom is not before doneTo, canceledFrom is not before canceledTo, or the cursor is broken",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business" },
   ],

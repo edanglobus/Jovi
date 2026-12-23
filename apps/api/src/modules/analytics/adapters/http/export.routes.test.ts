@@ -638,11 +638,19 @@ describe("POST /v1/exports/jobs drill-down filters (B266)", () => {
       hours: [23],
       doneFrom: "2026-11-01T05:00:00.000Z",
       doneTo: "2026-12-01T06:00:00.000Z",
+      cancelKinds: ["price_too_high"],
+      canceledFrom: "2026-11-01T05:00:00.000Z",
+      canceledTo: "2026-12-01T06:00:00.000Z",
     });
 
     expect(response.status).toBe(200);
     const p = searchCalls()[0]?.params ?? [];
-    expect(p).toHaveLength(19);
+    expect(p).toHaveLength(22);
+    expect(p.slice(19)).toEqual([
+      ["price_too_high"],
+      "2026-11-01T05:00:00.000Z",
+      "2026-12-01T06:00:00.000Z",
+    ]);
     expect(p[14]).toEqual(["yelp"]);
     expect(p[15]).toEqual([0, 6]);
     expect(p[16]).toEqual([23]);

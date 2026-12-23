@@ -472,6 +472,10 @@ export interface JobFilterValues {
   /** Done jobs closed in [doneFrom, doneTo). */
   doneFrom: string | null;
   doneTo: string | null;
+  /** Canceled jobs, by the kind of the reason, closed in [canceledFrom, canceledTo). */
+  cancelKinds: string[] | null;
+  canceledFrom: string | null;
+  canceledTo: string | null;
 }
 
 export interface JobSearchRequest extends JobFilterValues {
