@@ -852,6 +852,29 @@ describe("today needs you", () => {
     expect(document.activeElement).toBe(assign);
   });
 
+  it("Given Assign was closed on Today while it was sent, when it fails, then a line on Today names the job until Assign is pressed on it again", async () => {
+    kevinWaits();
+    let answer: (result: Result) => void = () => undefined;
+    world.assign = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    await open();
+    await pressAssign();
+    await press(techRow(CARLOS));
+    await press(control(drawer(), "Assign to Carlos"));
+    await press(control(drawer(), "Cancel"));
+
+    answer(failed("tech_busy", 409));
+    await settle();
+    const late = words(host);
+    await pressAssign();
+
+    expect(late).toContain("Couldn't assign Car key · #1001");
+    expect(late).toContain("The tech has another job then.");
+    expect(words(host)).not.toContain("Couldn't assign");
+  });
+
   it("Given the drawer was closed, when Assign is pressed again, then it opens again", async () => {
     kevinWaits();
     await open();

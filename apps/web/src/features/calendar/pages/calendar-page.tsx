@@ -50,6 +50,13 @@ export function CalendarPage() {
     calendar,
   );
 
+  // The job's panel can fail an assign late too: one line for one job.
+  const said = new Set(assign.late.map((one) => `${one.jobId} ${one.title}`));
+  const late = [
+    ...assign.late,
+    ...side.panel.late.filter((one) => !said.has(`${one.jobId} ${one.title}`)),
+  ];
+
   if (state === "no_access") {
     return (
       <>
@@ -113,7 +120,7 @@ export function CalendarPage() {
         className={side.job || assign.drawer ? DRAWER_ROOM : undefined}
         style={{ isolation: "isolate" }}
       >
-        {state === "error" ? null : <LateAssigns late={side.panel.late} />}
+        {state === "error" ? null : <LateAssigns late={late} />}
         <PageHeader
           title={t("calendar.title")}
           subtitle={calendar ? countLine(view, { calendar, now }) : NO_LINE}

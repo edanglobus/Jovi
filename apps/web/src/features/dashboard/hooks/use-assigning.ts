@@ -2,6 +2,7 @@
 import type { BoardJob } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useLateAssigns } from "../../jobs";
 import { useReturnFocus } from "../../ui";
 
 export function useAssigning(
@@ -16,10 +17,15 @@ export function useAssigning(
   if (open && !shown) setOpen(null);
   const openId = shown?.job.id ?? null;
   const focus = useReturnFocus(openId);
+  // Null: a drawer opened again on the job did not send it, so only the page can say it.
+  const late = useLateAssigns(businessId, null);
   return {
+    late: late.late,
+    onLate: late.add,
     job: shown?.job ?? null,
     onOpen: (job: BoardJob) => {
       if (businessId === null) return;
+      late.drop(job.id);
       focus.remember(job.id);
       setOpen({ job, businessId });
     },

@@ -29,6 +29,14 @@ export const ok = (value: unknown) => ({ ok: true, value });
 export const failed = (code: string) => ({ ok: false, error: { code } });
 export const page = (...args: Parameters<typeof tablePage>) => ok(tablePage(...args));
 export const never = () => new Promise(() => undefined);
+/** An answer the test gives by hand. */
+export function later() {
+  let answer: (result: unknown) => void = () => undefined;
+  const promise = new Promise((resolve) => {
+    answer = resolve;
+  });
+  return { promise, answer };
+}
 
 export const api = {
   /** The body of every `searchJobsTable`, in order. */
@@ -420,6 +428,7 @@ export const freeTechs = ({ params }: Input) =>
       jobsThatDay: 0,
       clashes: [],
     })),
+    job: { number: 1001, customerName: null, quotedPriceCents: null, offeredTo: 0 },
   });
 /** One tech of `getFreeTechs`: free all day, no job yet. */
 export const tech = (id: string, name: string, parts: Partial<FreeTech> = {}): FreeTech => ({

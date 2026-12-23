@@ -48,12 +48,14 @@ asks only that the old Drawer goes.
 - **Cancel in Edit and Resend goes back to the job**, X closes the whole panel, as today. No Back link beside it
 
 - **Beside a panel, Money's table drops what does not fit** (Last settled, the Settle up button: the panel
-  has Close week), as the Jobs table does, and the calendar brings the picked tech's preview into view
+  has Close week; beside the questions or an old settlement, a press on a tech opens it), as the Jobs table does, and the calendar brings the picked tech's preview into view
 
 ## Keep in mind
 
 - The shared Drawer gives the focus back only when it closes itself. One taken away by a Cancel button or a
   landed send needs `returnTo` (`useReturnFocus`)
+- A page beside a panel can open another job before the first answers: an answer acts only on its own job's
+  panel, a late failure is a line on the page (`LateAssigns`)
 - Give each a `subject` (tech, settlement, job or question id): with the title as subject, a new title
   draws the body again
 - PR 817 changes `features/ui/index.ts` too: only the Drawer line goes here

@@ -164,6 +164,34 @@ describe("money in the shared panel", () => {
     expect(document.activeElement).toBe(line);
   });
 
+  it.each([
+    ["the questions", () => named(host, "2 questions from technicians")],
+    ["an old settlement", () => openOf("Mike")[1]],
+  ])(
+    "Given %s beside the table, then Last settled and Settle up may leave the table, and a press on a tech opens their balance with Close week",
+    async (_case, opener) => {
+      await open(<MoneyPage />);
+      const leaves = (one: Element | null | undefined) =>
+        one?.closest("th, td")?.className.includes("min-[1200px]:@max-") ?? false;
+      const parts = () => {
+        const row = openOf("Dani")[0]?.closest("tr") ?? null;
+        const last = [...host.querySelectorAll("th")].find((one) => words(one) === "Last settled");
+        const action = row && named(row, "Settle up with Dani");
+        return { lastSettled: leaves(last), settleUp: leaves(action) };
+      };
+      const alone = parts();
+      await press(opener());
+      const beside = parts();
+
+      await press(openOf("Dani")[0]);
+
+      expect(alone).toEqual({ lastSettled: false, settleUp: false });
+      expect(beside).toEqual({ lastSettled: true, settleUp: true });
+      expect(look()).toMatchObject({ title: "Dani", dimmed: false, room: true });
+      expect(inDialog("Close week")).toBeDefined();
+    },
+  );
+
   // Was in removed-person.test.tsx (B283).
   it("Given a tech whose name was erased, when their balance is opened, then the panel names Removed person", async () => {
     await open(<MoneyPage />);

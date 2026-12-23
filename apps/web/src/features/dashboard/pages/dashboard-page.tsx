@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { AssignJob } from "../../calendar";
+import { LateAssigns } from "../../jobs";
 import {
   Banner,
   EmptyState,
@@ -172,6 +173,7 @@ export function DashboardPage() {
     <>
       {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
       <div className={job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
+        <LateAssigns late={assigning.late} />
         <PageHeader
           title={greeting(now, board.timeZone, login?.name)}
           subtitle={subtitle(board, newOwner && card !== null)}
@@ -198,6 +200,7 @@ export function DashboardPage() {
           now={now}
           onClose={() => assigning.onClose(job.id)}
           onChanged={assigning.onChanged}
+          onLate={assigning.onLate}
           returnTo={assigning.returnTo}
         />
       ) : null}

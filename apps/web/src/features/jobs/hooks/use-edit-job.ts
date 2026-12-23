@@ -39,6 +39,8 @@ export function useEditJob(
   const [busy, setBusy] = useState<{ body: EditBody; title: string; words: string } | null>(null);
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
+  // An answer can come after the form closed, or opened again: it acts only on its own visit.
+  const visit = useRef(0);
   const job = detail.state === "ready" ? detail.job : null;
   const open = openFor !== null && openFor === jobId && job !== null && draft !== null;
   const types = useQuery({
@@ -47,12 +49,16 @@ export function useEditJob(
   });
   const jobTypes = types.data ?? [];
 
-  const close = () => {
-    setOpenFor(null);
-    setDraft(null);
+  const startClean = () => {
+    visit.current += 1;
     setProblems({});
     setBanner(null);
     setBusy(null);
+  };
+  const close = () => {
+    startClean();
+    setOpenFor(null);
+    setDraft(null);
   };
 
   const change = (next: EditDraft, place: EditPlace) => {
@@ -82,8 +88,9 @@ export function useEditJob(
         await client.invalidateQueries({ queryKey: ["jobs"] });
         return;
       case "tech_busy": {
+        const askedIn = visit.current;
         const words = await busyWords(job, body, answer.busyJobIds, timeZone);
-        setBusy({ body, title: words.title, words: words.body });
+        if (visit.current === askedIn) setBusy({ body, title: words.title, words: words.body });
         return;
       }
       case "invalid":
@@ -104,8 +111,14 @@ export function useEditJob(
     if (!job || inFlight.current) return;
     inFlight.current = true;
     setSending(true);
+    const sentIn = visit.current;
     try {
       const answer = editAnswer(await editTheJob(job.id, body));
+      if (visit.current !== sentIn) {
+        // Its form is gone: the jobs read again, a newer form stays as it is.
+        void client.invalidateQueries({ queryKey: ["jobs"] });
+        return;
+      }
       setBusy(null);
       await land(job, body, answer, timeZone);
     } finally {
@@ -127,10 +140,9 @@ export function useEditJob(
     shown: (status: JobDetail["status"]) => job !== null && canEditJob(status, actions),
     onOpen: () => {
       if (!job || !jobId) return;
+      startClean();
       setOpenFor(jobId);
       setDraft(startEdit(job));
-      setProblems({});
-      setBanner(null);
     },
     onCancel: close,
     onJobType: (jobTypeId: string) => draft && change(withJobType(draft, jobTypeId), "jobType"),

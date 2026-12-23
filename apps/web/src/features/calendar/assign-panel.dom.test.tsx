@@ -6,14 +6,19 @@ import { blockButton, find, openCalendar, setUpCalendar } from "../../../test/ca
 import {
   api,
   checkOf,
+  DANI,
   dialog,
   dimmed,
   escapeIn,
   failed,
   freeTechs,
+  host,
   inDialog,
   isShared,
+  later,
   MIKE,
+  named,
+  ok,
   PANEL,
   press,
   room,
@@ -128,5 +133,99 @@ describe("assign and move in the shared panel", () => {
     expect(checkOf("busy then")).toBeUndefined();
     expect(look()).toMatchObject({ title: "Car key", shared: true });
     expect(dialog()?.contains(document.activeElement)).toBe(true);
+  });
+});
+
+describe("an answer of one job while another is open", () => {
+  /** Kevin's assign to Mike on its way, then Omar's Move open with Mike picked. */
+  async function sendKevinsThenOmar() {
+    const kevins = later();
+    api.answers.assignJob = () => kevins.promise;
+    await openCalendar(<CalendarPage />);
+    await press(assignKevin());
+    await press(techButton(MIKE));
+    await press(inDialog("Assign to Mike"));
+    await press(blockButton(day.omar, "Move"));
+    await press(techButton(MIKE));
+    return kevins;
+  }
+  const omarsPick = () => ({
+    title: look().title,
+    picked: techButton(MIKE)?.getAttribute("aria-pressed"),
+  });
+  const OMARS = { title: "Rekey, 2 locks", picked: "true" };
+  const LATE = "Couldn't assign Car key · #1001";
+
+  it("Given Assign was sent for one job and Move is open on another, when the first goes through, then the open panel and its pick stay", async () => {
+    const kevins = await sendKevinsThenOmar();
+
+    kevins.answer(ok({ job: {} }));
+    await settle();
+
+    expect(omarsPick()).toEqual(OMARS);
+    expect(words(host)).not.toContain(LATE);
+  });
+
+  it.each([
+    ["no answer", "network"],
+    ["a busy tech", "tech_busy"],
+  ])(
+    "Given Assign was sent for one job and Move is open on another, when the first fails (%s), then a line on the page names that job, and the open panel shows nothing of it",
+    async (_case, code) => {
+      const kevins = await sendKevinsThenOmar();
+
+      kevins.answer(failed(code));
+      await settle();
+
+      expect(words(host)).toContain(LATE);
+      expect(omarsPick()).toEqual(OMARS);
+      expect(words(dialog())).not.toContain("Couldn't assign");
+      expect(inDialog("Try again")).toBeUndefined();
+      expect(checkOf("busy then")).toBeUndefined();
+      expect(sentTo("assignJob")).toHaveLength(1);
+    },
+  );
+
+  it("Given an assign is on its way, when Move is pressed for another job, then that one is sent too", async () => {
+    await sendKevinsThenOmar();
+    const isOff = inDialog("Move to Mike")?.hasAttribute("disabled");
+
+    await press(inDialog("Move to Mike"));
+
+    expect(isOff).toBe(false);
+    expect(sentTo("takeBackJob").map(({ input }) => input.params)).toEqual([
+      { jobId: day.omar.row.id },
+    ]);
+  });
+
+  it("Given a job whose assign is on its way, when it is opened again, then its button is off, and a busy answer opens the check for the tech that was sent", async () => {
+    const kevins = await sendKevinsThenOmar();
+    await press(assignKevin());
+    await press(techButton(DANI));
+    const isOff = inDialog("Assign to Dani")?.hasAttribute("disabled");
+
+    kevins.answer(failed("tech_busy"));
+    await settle();
+
+    expect(isOff).toBe(true);
+    expect(checkOf("Mike is busy then")).toBeDefined();
+  });
+
+  it("Given Assign was closed while it was sent, when it fails, then the page says so until the line is closed", async () => {
+    const kevins = later();
+    api.answers.assignJob = () => kevins.promise;
+    await openCalendar(<CalendarPage />);
+    await press(assignKevin());
+    await press(techButton(MIKE));
+    await press(inDialog("Assign to Mike"));
+    await press(inDialog("Cancel"));
+
+    kevins.answer(failed("job_not_open"));
+    await settle();
+    const said = words(host).includes(LATE);
+    await press(named(host, "Close"));
+
+    expect(said).toBe(true);
+    expect(words(host)).not.toContain(LATE);
   });
 });

@@ -174,7 +174,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
   An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job
-  (`LateAssigns`, B443). An offered job has Resend, the Resend to list (B297, `resend.ts`,
+  (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
   opens the form in the same panel, dimmed (B240, `hooks/use-correction.ts`): the split for the typed
