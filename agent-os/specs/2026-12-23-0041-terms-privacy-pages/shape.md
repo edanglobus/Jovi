@@ -65,7 +65,10 @@ Edan wants the text changed first.
 | Backups 90 days, monthly 7 years              | `infra/README.md`, `modules/backup/variables.tf`, `scripts/backup/db.mjs` (`BUSINESS_DATA` stays)   |
 | Exports 7 days, logs 30 days                  | `files.stale_files`; `standards/global/logging.md` (Google Cloud's default)                         |
 | Delete my account                             | `identity.delete_my_account`, `erase_member_data`                                                   |
-| Customer erase and what stays                 | `customers.erase`; photos, `ledger.entries.reason` and `dispatch.hand_backs.reason` are not touched |
+| Username kept scrambled for good              | `identity.reserved_usernames` (HMAC, append only)                                                   |
+| Google listing name and address in History    | migration `20261220202500`: marked not personal in `audit.columns`                                  |
+| What the phone keeps                          | `saved-reads.ts`, `draft-store.ts`, `last-business-store.ts`, `close-outbox.ts`, `share-device.ts`  |
+| Customer erase and what stays                 | `customers.erase` leaves photos, `fix_requests.note`, `entries.reason` and `hand_backs.reason`      |
 
 Found while checking: **no screen calls `eraseCustomer`** (API only), so the text says the owner writes to us. A closed
 business's data has no end date (#623, B387). Neither blocks this item.

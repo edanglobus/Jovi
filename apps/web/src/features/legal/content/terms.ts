@@ -27,7 +27,7 @@ export const termsText: LegalText = (facts) => ({
           list: [
             "Follow the laws and licenses for your work, and for how you hire, pay and tax the people who work for you",
             "Save only customer details you may use, and use them for the job",
-            "Add a customer's email only if they gave it to you, and keep your business's postal address right: it goes on every email we send for you",
+            "Add a customer's email only if they gave it to you, and keep your business's postal address right: it goes on every email we send to your customers",
             "Check your estimates and invoices, with their tax, before you send them. They are yours, not ours",
           ],
         },

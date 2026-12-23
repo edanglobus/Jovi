@@ -29,7 +29,7 @@ export const privacyText: LegalText = (facts) => ({
             "**Feedback** you send us: your words, the screen you sent it from, the app version and the kind of phone or browser",
             "**Notifications**: the notices we show you, your choices about them, and the address your phone gives us for sending them",
             "**Technical records**: IP address, kind of app or browser, and which parts of the service were asked for and when",
-            "**History**: who changed what and when. Names, phones, emails and addresses are not written in it",
+            "**History**: who changed what and when. Names, phones, emails and addresses are not written in it, except the name and address of the business's Google listing, which are public",
           ],
         },
         "We get this from you, from the business you work for or hired, from your phone or browser, and from Google when someone picks an address or a business listing.",
@@ -52,7 +52,7 @@ export const privacyText: LegalText = (facts) => ({
       title: "Who can see it",
       blocks: [
         "**People in the business.** The owner sees the business's jobs, customers, team and money. A tech who gets a job offer sees the kind of job, the time and the city or ZIP. They see the customer's name, phone, address and notes only while the job is theirs, until they close it. A tech sees their own pay, not other techs' pay. One business can't see another business's data.",
-        "**The customer.** Emails and invoices show the business's name, logo and postal address. The \"on the way\" email names the tech. A receipt has a link: for 7 days, anyone with the link sees the customer's first name and last initial, the address, the job, the amount and the tech's first name and last initial. After that it shows only how to reach the business.",
+        "**The customer.** Emails and invoices show the business's name, logo and postal address. The \"on the way\" email names the tech. A receipt has a link: for 7 days, anyone with the link sees the customer's first name and last initial, the address, the job, the amount, how it was paid, the tech's first name and last initial, and the business's phone. After that it shows only how to reach the business.",
         "**Companies that work for us.** They get only what their part needs:",
         {
           list: [
@@ -85,9 +85,9 @@ export const privacyText: LegalText = (facts) => ({
     {
       title: "Delete your data",
       blocks: [
-        "**Your account.** On the phone: Me, then Account. On the web: Settings, then Account. It removes your name, email, phone, username, password, saved locations and the words of your feedback. Your jobs and money records stay with the business, without your name, and so does the record of when you logged in. A copy of feedback you sent may stay in our support mailbox: ask us to delete it. You can't delete while you have an open balance or a job in progress. If you are the only owner, the business closes too: no one can open its data, but it is kept. Write to us if you want that data deleted.",
+        "**Your account.** On the phone: Me, then Account. On the web: Settings, then Account. It removes your name, email, phone, username, password, saved locations and the words of your feedback. Your jobs and money records stay with the business, without your name, and so does the record of when you logged in. We keep a scrambled form of your username for good, so no one else can take it. A copy of feedback you sent may stay in our support mailbox: ask us to delete it. You can't delete while you have an open balance or a job in progress. If you are the only owner, the same goes for every tech's open balance and job in progress, and the business closes too: no one can open its data, but it is kept. Write to us if you want that data deleted.",
         "**Someone who worked for your business.** The owner can erase their data in Team on the web.",
-        "**A customer.** The owner can have a customer's details erased once no job of theirs is open. There is no button for it yet: the owner writes to us. It removes the name, phone, email, address, notes, the words on estimates and invoices, and saved locations. The kind of job, dates, amounts, photos of the work, and reasons typed for a changed amount or a job handed back stay with the business.",
+        "**A customer.** The owner can have a customer's details erased once no job of theirs is open. There is no button for it yet: the owner writes to us. It removes the name, phone, email, address, notes, the words on estimates and invoices, and saved locations. The kind of job, dates, amounts, photos of the work, reasons typed for a changed amount or a job handed back, and a tech's note asking to fix the money of a job stay with the business.",
       ],
     },
     {
@@ -108,6 +108,7 @@ export const privacyText: LegalText = (facts) => ({
       title: "Cookies and what your browser keeps",
       blocks: [
         'If you pick "Stay logged in for 30 days", one cookie keeps you logged in. Without it, your log in and a New job form you have not finished live in the browser tab and go when you close it. The browser also keeps a random ID, so we can warn you about a log in from a new device. None of it is for ads.',
+        "The phone app keeps your log in, a random ID, the business you last picked, your schedule and its jobs (used for a day at most, and removed when you log out), a New job form you have not finished, job updates and photos that still wait to be sent, and files you download, until the phone clears them.",
       ],
     },
     {

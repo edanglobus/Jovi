@@ -40,7 +40,8 @@ it on to the business.
 - **Notifications**: the notices we show you, your choices about them, and the address your phone gives us for
   sending them
 - **Technical records**: IP address, kind of app or browser, and which parts of the service were asked for and when
-- **History**: who changed what and when. Names, phones, emails and addresses are not written in it
+- **History**: who changed what and when. Names, phones, emails and addresses are not written in it, except the
+  name and address of the business's Google listing, which are public
 
 We get this from you, from the business you work for or hired, from your phone or browser, and from Google when
 someone picks an address or a business listing.
@@ -70,8 +71,8 @@ One business can't see another business's data.
 
 **The customer.** Emails and invoices show the business's name, logo and postal address. The "on the way" email
 names the tech. A receipt has a link: for 7 days, anyone with the link sees the customer's first name and last
-initial, the address, the job, the amount and the tech's first name and last initial. After that it shows only how to reach
-the business.
+initial, the address, the job, the amount, how it was paid, the tech's first name and last initial, and the
+business's phone. After that it shows only how to reach the business.
 
 **Companies that work for us.** They get only what their part needs:
 
@@ -102,17 +103,19 @@ the business.
 
 **Your account.** On the phone: Me, then Account. On the web: Settings, then Account. It removes your name, email, phone,
 username, password, saved locations and the words of your feedback. Your jobs and money records stay with the
-business, without your name, and so does the record of when you logged in. A copy of feedback you sent may stay in our
-support mailbox: ask us to delete it. You can't delete while you have an open balance or a job in progress. If you are the
-only owner, the business closes too: no one can open its data, but it is kept. Write to us if you want that
+business, without your name, and so does the record of when you logged in. We keep a scrambled form of your
+username for good, so no one else can take it. A copy of feedback you sent may stay in our
+support mailbox: ask us to delete it. You can't delete while you have an open balance or a job in progress. If you
+are the only owner, the same goes for every tech's open balance and job in progress, and the business closes too:
+no one can open its data, but it is kept. Write to us if you want that
 data deleted.
 
 **Someone who worked for your business.** The owner can erase their data in Team on the web.
 
 **A customer.** The owner can have a customer's details erased once no job of theirs is open. There is no button for it yet:
 the owner writes to us. It removes the name, phone, email, address, notes, the words on estimates and
-invoices, and saved locations. The kind of job, dates, amounts, photos of the work, and reasons typed for a changed amount or a
-job handed back stay with the business.
+invoices, and saved locations. The kind of job, dates, amounts, photos of the work, reasons typed for a changed
+amount or a job handed back, and a tech's note asking to fix the money of a job stay with the business.
 
 ## Your rights, in California and everywhere
 
@@ -142,6 +145,10 @@ sends. We send no ads.
 If you pick "Stay logged in for 30 days", one cookie keeps you logged in. Without it, your log in and a New job
 form you have not finished live in the browser tab and go when you close it. The browser also keeps a random ID, so we can warn you about a log in
 from a new device. None of it is for ads.
+
+The phone app keeps your log in, a random ID, the business you last picked, your schedule and its jobs (used for a
+day at most, and removed when you log out), a New job form you have not finished, job updates and photos that
+still wait to be sent, and files you download, until the phone clears them.
 
 ## Keeping it safe
 
@@ -187,8 +194,8 @@ someone else gets in. You are responsible for what is done with your account.
 
 - Follow the laws and licenses for your work, and for how you hire, pay and tax the people who work for you
 - Save only customer details you may use, and use them for the job
-- Add a customer's email only if they gave it to you, and keep your business's postal address right: it goes on every
-  email we send for you
+- Add a customer's email only if they gave it to you, and keep your business's postal address right: it goes on
+  every email we send to your customers
 - Check your estimates and invoices, with their tax, before you send them. They are yours, not ours
 
 ## Money
