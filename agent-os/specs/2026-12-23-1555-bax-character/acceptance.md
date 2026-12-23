@@ -33,7 +33,7 @@
 
 ## Web, email and notices (B545, B546, B547)
 
-- [x] Given the web log in, when it opens, then he waves with a hand on a phone that shows the app, under a title on one line, beside the form (reset and create account too), and under 900 px only the form shows
+- [x] Given the web log in, when it opens, then he waves with a hand on a phone that shows the app, under a title on one line, beside the form (reset and create account too), and under 900 px the same picture is small beside the logo, with the fields and Log in in view without a scroll at 390 x 664
 - [x] Given no jobs at all, when web Jobs opens, then he sleeps above New job (Bring in old jobs waits for an import on the web)
 - [x] Given web Get started shows, when Today opens, then he peeks over that card, and is gone once it is hidden
 - [x] Given pictures are off, when the invite email opens, then its text and Join the team still say everything

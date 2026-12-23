@@ -86,7 +86,8 @@ describe("log in page", () => {
     const { logIn, createAccount } = await renderPages();
 
     for (const page of [logIn, createAccount]) {
-      expect(page).toContain("mascot-with-app");
+      // In the panel, and small beside the logo for a phone's browser.
+      expect(page.match(/<img[^>]*mascot-with-app/g)).toHaveLength(2);
     }
   });
 });

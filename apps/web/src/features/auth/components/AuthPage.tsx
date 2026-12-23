@@ -27,6 +27,7 @@ export function AuthPage(props: { title: string; subtitle?: ReactNode; children:
       {...props}
       logo={<AppLogo />}
       foot={LEGAL_PAGES.areLive ? <LegalFoot /> : undefined}
+      smallPicture={<MascotWithApp />}
       aside={
         <ScenePanel title={t("auth.preview.title")}>
           <MascotWithApp />
