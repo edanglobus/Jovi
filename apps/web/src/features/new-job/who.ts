@@ -58,12 +58,6 @@ export function techThenLine(then: TechFreeAt, timeZone: string): string {
   return freeText(then.freeUntil, timeZone);
 }
 
-/** Who gets an offer for a chosen time: the board's techs, in its order, who are free then. */
-export const freeThen = (others: readonly TodayTech[], then: readonly TechFreeAt[]): TodayTech[] =>
-  others.filter((tech) =>
-    then.some((one) => one.techId === tech.id && one.isFree && one.takesOffers !== false),
-  );
-
 /** The main button: what the press does. `free` null: not known. */
 export function mainLabel(input: {
   who: Who;

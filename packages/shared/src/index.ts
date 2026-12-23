@@ -58,7 +58,14 @@ export {
   welcomeWays,
 } from "./auth";
 // Balance logic both apps use (B102, moved down from the phone).
-export { type BalanceSide, balanceTotals, compareBalances, settleSide } from "./balances";
+export {
+  type BalanceSide,
+  balanceBusinesses,
+  balanceTotals,
+  compareBalances,
+  seesOwnOnly,
+  settleSide,
+} from "./balances";
 export {
   addDays,
   businessClock,
@@ -927,12 +934,16 @@ export {
 // Who can get a job that waits for a tech (B377).
 export {
   freeFirst,
+  freeThen,
   freeToOffer,
   isFreeTech,
+  type LaterTime,
+  laterTime,
   type OfferTo,
   offerTo,
   refusedTechIds,
   type Techs,
   techsOf,
   waitsForTech,
+  waitUntil,
 } from "./who-takes-it";
