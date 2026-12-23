@@ -22,31 +22,31 @@ No API route, status value, table or migration changes.
 
 ## Every place that says a status today
 
-| App   | Place                                  | Says today                                              | After                                      |
-| ----- | -------------------------------------- | ------------------------------------------------------- | ------------------------------------------ |
-| Web   | Jobs table (`jobs/table.ts`)           | the six words, own list; no ring                        | shared list, ring                          |
-| Web   | Job panel, customer and tech drawers (`headStatus`) | Offered                                    | Needs a tech; the panel's banner keeps "Offered to 2 techs" |
-| Web   | Job panel history (`jobs/detail.ts`)   | Back to Unassigned; Offered; status words               | Needs a tech again; Offered; shared words  |
-| Web   | Jobs view "In progress"                | also asks for `accepted`                                | On the way and Arrived only                |
-| Web   | Today, schedule (`dashboard/today.ts`) | Scheduled, In progress                                  | Accepted, On the way, Arrived              |
-| Web   | Today, Needs you                       | "no tech yet"                                           | Needs a tech, then "offered to 2 techs"    |
-| Web   | Calendar column, week line, empty text | Unassigned                                              | Needs a tech                               |
-| Web   | Calendar legend                        | Scheduled, In progress, Closed, Offered                 | Accepted, Arrived, Done, Needs a tech      |
-| Web   | Calendar assign drawer                 | New, Offered                                            | Needs a tech; "offered to 2" stays a note  |
-| Web   | Turn off a tech (Team)                 | "2 open jobs go back to Unassigned"                     | "2 open jobs will need a tech again"       |
-| Phone | Today board rows                       | on the way, on site, accepted (small letters)           | shared words                               |
-| Phone | Today board, waiting card              | "No tech yet · 4 min"                                   | "Needs a tech · 4 min"                     |
-| Phone | Today board, section with taken jobs   | In progress, "Techs working right now" (has `accepted`) | With a tech, "Techs have these jobs now"   |
-| Phone | Today board, Closed today              | Closed today                                            | stays: done and canceled together          |
-| Phone | Job actions sheet (`board/cancel.ts`)  | as the board rows                                       | shared words                               |
-| Phone | Calendar column and legend             | Unassigned, Scheduled, In progress, Closed, Offered     | as the web calendar                        |
-| Phone | Owner's job                            | Unassigned, Unassigned again, Sent to techs, On site    | Needs a tech, Arrived; the banner says who gave it back |
-| Phone | Past job timeline                      | Back to Unassigned; Closed; Closed · receipt sent       | Needs a tech again; Done; Done · receipt sent |
-| Phone | Customer card                          | Open                                                    | the job's own word                         |
-| Phone | Tech's job, saved offline, not sent    | Accepted, On the way, Arrived, own list                 | shared list                                |
-| Phone | Tech's schedule                        | Scheduled, Working                                      | Accepted, On the way, Arrived              |
-| Phone | Give job back                          | "goes back to Unassigned"                               | "will need a tech again"                   |
-| API   | Excel export (`export-jobs.ts`)        | New, Offered, own list                                  | shared list                                |
+| App   | Place                                               | Says today                                              | After                                                       |
+| ----- | --------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------- |
+| Web   | Jobs table (`jobs/table.ts`)                        | the six words, own list; no ring                        | shared list, ring                                           |
+| Web   | Job panel, customer and tech drawers (`headStatus`) | Offered                                                 | Needs a tech; the panel's banner keeps "Offered to 2 techs" |
+| Web   | Job panel history (`jobs/detail.ts`)                | Back to Unassigned; Offered; status words               | Needs a tech again; Offered; shared words                   |
+| Web   | Jobs view "In progress"                             | also asks for `accepted`                                | On the way and Arrived only                                 |
+| Web   | Today, schedule (`dashboard/today.ts`)              | Scheduled, In progress                                  | Accepted, On the way, Arrived                               |
+| Web   | Today, Needs you                                    | "no tech yet"                                           | Needs a tech, then "offered to 2 techs"                     |
+| Web   | Calendar column, week line, empty text              | Unassigned                                              | Needs a tech                                                |
+| Web   | Calendar legend                                     | Scheduled, In progress, Closed, Offered                 | Accepted, Arrived, Done, Needs a tech                       |
+| Web   | Calendar assign drawer                              | New, Offered                                            | Needs a tech; "offered to 2" stays a note                   |
+| Web   | Turn off a tech (Team)                              | "2 open jobs go back to Unassigned"                     | "2 open jobs will need a tech again"                        |
+| Phone | Today board rows                                    | on the way, on site, accepted (small letters)           | shared words                                                |
+| Phone | Today board, waiting card                           | "No tech yet · 4 min"                                   | "Needs a tech · 4 min"                                      |
+| Phone | Today board, section with taken jobs                | In progress, "Techs working right now" (has `accepted`) | With a tech, "Techs have these jobs now"                    |
+| Phone | Today board, Closed today                           | Closed today                                            | stays: done and canceled together                           |
+| Phone | Job actions sheet (`board/cancel.ts`)               | as the board rows                                       | shared words                                                |
+| Phone | Calendar column and legend                          | Unassigned, Scheduled, In progress, Closed, Offered     | as the web calendar                                         |
+| Phone | Owner's job                                         | Unassigned, Unassigned again, Sent to techs, On site    | Needs a tech, Arrived; the banner says who gave it back     |
+| Phone | Past job timeline                                   | Back to Unassigned; Closed; Closed · receipt sent       | Needs a tech again; Done; Done · receipt sent               |
+| Phone | Customer card                                       | Open                                                    | the job's own word                                          |
+| Phone | Tech's job, saved offline, not sent                 | Accepted, On the way, Arrived, own list                 | shared list                                                 |
+| Phone | Tech's schedule                                     | Scheduled, Working                                      | Accepted, On the way, Arrived                               |
+| Phone | Give job back                                       | "goes back to Unassigned"                               | "will need a tech again"                                    |
+| API   | Excel export (`export-jobs.ts`)                     | New, Offered, own list                                  | shared list                                                 |
 
 Checked, no change:
 
@@ -70,11 +70,11 @@ owner, and before the start it counts from when the tech left. The wrong part is
 - else `{ kind: "late", since }`, the later of `lateSince` and `start`. So a page open while the start
   passes says "1 min late" at once, never the drive's time
 
-| Place                        | Today                      | Before the start                                   | After the start |
-| ---------------------------- | -------------------------- | -------------------------------------------------- | --------------- |
-| Web Jobs, When, wide         | Today, 4 h 46 min late     | Today · On the way for 4 h 46 min, not red         | as today        |
-| Web Jobs, When, under 900 px | 9:00 PM · 4 h 46 min late  | 9:00 PM · On the way for 4 h 46 min, not red       | as today        |
-| Web Today, Needs you         | Mike is 4 h 46 min late    | Mike · On the way for 4 h 46 min                   | as today        |
+| Place                        | Today                     | Before the start                             | After the start |
+| ---------------------------- | ------------------------- | -------------------------------------------- | --------------- |
+| Web Jobs, When, wide         | Today, 4 h 46 min late    | Today · On the way for 4 h 46 min, not red   | as today        |
+| Web Jobs, When, under 900 px | 9:00 PM · 4 h 46 min late | 9:00 PM · On the way for 4 h 46 min, not red | as today        |
+| Web Today, Needs you         | Mike is 4 h 46 min late   | Mike · On the way for 4 h 46 min             | as today        |
 
 The board's job has no `start`: use `scheduledAt`, and with none the job started when made (late, as today).
 The phone reads no `lateSince` and shows no "late" today, so nothing there is wrong to fix. Phone Jobs
