@@ -14,6 +14,7 @@ pnpm perf:compare scripts/perf/out/run-<time>.json              # against baseli
 ```
 
 - Bundle size from `apps/web/dist/assets`: JS and CSS raw and gzip, fonts apart, no maps or images
+- The first load alone (the files `index.html` names) has its own CI check, `scripts/web-bundle.mjs` (B484)
 - LCP of `/login`, signed out, 5 loads, each in a fresh browser context, under the Lighthouse mobile
   preset (390x844, 4x CPU slowdown, 150 ms RTT, 1.6 Mbps down, 750 kbps up, cache off), applied
   with DevTools throttling. The median counts; fewer than 3 good loads is an error
