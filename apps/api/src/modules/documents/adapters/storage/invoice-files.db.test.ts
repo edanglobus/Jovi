@@ -2,7 +2,7 @@
 // item builds, saves and emails, and the routes answer. The vendors are fakes.
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0002-undo-invoice-paid,
 // 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed,
-// 2026-12-23-0850-invoice-pdf-paid-logo
+// 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -35,6 +35,10 @@ afterAll(async () => {
 // The worker claims any business's due item, so one test's leftovers must not run in the next.
 beforeEach(async () => {
   await db.admin`update platform.queue set state = 'done', done_at = now() where state <> 'done'`;
+  // The day's email count is one for all businesses (B467), so this file would fill it.
+  await db.admin`
+    delete from platform.rate_limit_counters
+     where name in ('email_once', 'email_per_business', 'email_total')`;
 });
 
 /** One app with its own fakes: every person of a test calls through it, and its queue runs. */
@@ -1613,6 +1617,38 @@ describe("an invoice email that failed for good", () => {
 
     expect(await settling).toEqual({ outcome: "failed", notifications: 1 });
     expect((await byId(s, invoice.id)).emailFailedAt).toEqual(expect.any(String));
+  });
+});
+
+// B467. Spec: agent-os/specs/2026-12-23-1045-daily-email-cap
+describe("an invoice email over the daily cap", () => {
+  it("Given a full day, when an invoice is sent, then the send answers as today, the email goes out after midnight with the same key, and `emailFailedAt` stays null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    // One counted invoice, then the day's total is set to the cap.
+    await mailed(s);
+    await db.admin`update platform.rate_limit_counters set hits = 40 where name = 'email_total'`;
+
+    const { invoice } = await sent(s);
+    await db.admin`
+      update platform.queue set run_at = now() - interval '1 second'
+       where state = 'waiting' and kind = 'documents.email_invoice'`;
+    await world.app.queue.runDue(1);
+    const held = world.invoiceMails().length;
+    const item = (await items(s)).at(-1);
+    // The next day's count starts empty.
+    await db.admin`delete from platform.rate_limit_counters where name like 'email%'`;
+    await runQueue(world);
+
+    expect(invoice.status).toBe("sent");
+    expect(held).toBe(1);
+    expect(item).toMatchObject({ state: "waiting", tries: 0 });
+    const mails = world.invoiceMails();
+    expect(mails).toHaveLength(2);
+    expect(mails[1]?.idempotencyKey).toBe(`invoice-${item?.payload.emailId}`);
+    const path = `/v1/invoices/${invoice.id}?businessId=${s.businessId}`;
+    const now = await answer(await call(s.owner, "GET", path));
+    expect(now.emailFailedAt).toBeNull();
   });
 });
 
