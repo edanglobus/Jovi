@@ -5,23 +5,24 @@ import {
   type ApiClient,
   type ApiResult,
   addJobType,
-  type Cents,
   editJobType,
-  formatMoney,
-  JOB_TYPE_NAME_MAX,
   type JobType,
   type JobTypePercent,
-  MAX_QUOTED_PRICE_CENTS,
   setJobTypePercent,
 } from "@jovi/shared";
-import { type TextKey, t } from "../../i18n";
-import { centsOfText } from "../ui";
+import type { TextKey } from "../../i18n";
+import {
+  ADDED_ICON,
+  ADDED_MINUTES,
+  centsOfText,
+  nameLine,
+  percentOfText,
+  percentText,
+  priceLine,
+  priceText,
+} from "../ui";
 
 type Api = Pick<ApiClient, "call">;
-
-/** A job type added here gets the pack's "Other" look and length: this page picks neither. */
-const ADDED_ICON = "wrench";
-const ADDED_MINUTES = 60;
 
 export interface RowText {
   name: string;
@@ -60,9 +61,6 @@ export interface RowLines {
 /** Lines by row key. */
 export type Lines = Record<string, RowLines>;
 
-const dollars = (cents: number | null) =>
-  cents === null ? "" : formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
-
 const savedOf = (jobType: JobType, techPercent: number | null): SavedJobType => ({
   id: jobType.id,
   name: jobType.name,
@@ -70,20 +68,6 @@ const savedOf = (jobType: JobType, techPercent: number | null): SavedJobType => 
   priceMaxCents: jobType.priceMaxCents,
   techPercent,
 });
-
-const PERCENT_MAX = 100;
-
-/** `40` or `40%` (spaces trimmed) is 40; blank is null; anything else undefined (not a percent). */
-export function percentOfText(text: string): number | null | undefined {
-  const trimmed = text.trim().replace(/\s*%$/, "");
-  if (trimmed === "") return text.trim() === "" ? null : undefined;
-  if (!/^\d{1,3}$/.test(trimmed)) return undefined;
-  const percent = Number(trimmed);
-  return percent <= PERCENT_MAX ? percent : undefined;
-}
-
-/** A saved percent as the box shows it. */
-export const percentText = (percent: number | null) => (percent === null ? "" : `${percent}%`);
 
 /**
  * One row per live job type, in the answered order, prices as dollars. `percents` (owner only)
@@ -100,8 +84,8 @@ export function rowsOf(
       key: jobType.id,
       typed: {
         name: jobType.name,
-        min: dollars(jobType.priceMinCents),
-        max: dollars(jobType.priceMaxCents),
+        min: priceText(jobType.priceMinCents),
+        max: priceText(jobType.priceMaxCents),
         share: percentText(techPercent),
       },
       saved: savedOf(jobType, techPercent),
@@ -120,23 +104,10 @@ export const newRow = (newId: () => string): JobTypeRow => ({
 const isBlank = (row: JobTypeRow) =>
   row.saved === null && Object.values(row.typed).every((value) => value.trim() === "");
 
-function priceLine(typed: RowText): TextKey | undefined {
-  const min = centsOfText(typed.min);
-  const max = centsOfText(typed.max);
-  if (min === undefined || max === undefined) return "setUpJobTypes.priceInvalid";
-  if ((min ?? 0) > MAX_QUOTED_PRICE_CENTS || (max ?? 0) > MAX_QUOTED_PRICE_CENTS) {
-    return "setUpJobTypes.priceTooHigh";
-  }
-  if (min !== null && max !== null && min > max) return "setUpJobTypes.minAboveMax";
-  return undefined;
-}
-
 function rowLines(row: JobTypeRow): RowLines {
   const lines: RowLines = {};
-  const name = row.typed.name.trim();
-  if (name === "") lines.name = "setUpJobTypes.nameMissing";
-  // UTF-16 length, as the API counts it.
-  else if (name.length > JOB_TYPE_NAME_MAX) lines.name = "setUpJobTypes.nameTooLong";
+  const name = nameLine(row.typed.name);
+  if (name) lines.name = name;
   const price = priceLine(row.typed);
   if (price) lines.price = price;
   if (percentOfText(row.typed.share) === undefined) lines.share = "setUpJobTypes.shareInvalid";
@@ -153,10 +124,6 @@ export function checkRows(rows: readonly JobTypeRow[]): Lines {
   }
   return lines;
 }
-
-/** A line's words (the price limit filled in). */
-export const lineText = (key: TextKey): string =>
-  t(key, { max: formatMoney(MAX_QUOTED_PRICE_CENTS as Cents) });
 
 export interface Changes {
   name?: string;
@@ -200,9 +167,9 @@ export interface SaveResult {
 
 /** A 400's field, as a line on the row; the API's checks match the page's, so this is rare. */
 const FIELD_LINES: Record<string, RowLines> = {
-  name: { name: "setUpJobTypes.nameTooLong" },
-  priceMinCents: { price: "setUpJobTypes.minAboveMax" },
-  priceMaxCents: { price: "setUpJobTypes.priceTooHigh" },
+  name: { name: "jobType.nameTooLong" },
+  priceMinCents: { price: "jobType.minAboveMax" },
+  priceMaxCents: { price: "jobType.priceTooHigh" },
   techPercent: { share: "setUpJobTypes.shareInvalid" },
 };
 
