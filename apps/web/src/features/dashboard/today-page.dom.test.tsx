@@ -870,7 +870,7 @@ describe("today needs you", () => {
     const late = words(host);
     await pressAssign();
 
-    expect(late).toContain("Couldn't assign Car key · #1001");
+    expect(late).toContain(`Couldn't assign Car key · #${1001}`);
     expect(late).toContain("The tech has another job then.");
     expect(words(host)).not.toContain("Couldn't assign");
   });

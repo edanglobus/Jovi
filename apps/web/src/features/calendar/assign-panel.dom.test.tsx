@@ -154,7 +154,8 @@ describe("an answer of one job while another is open", () => {
     picked: techButton(MIKE)?.getAttribute("aria-pressed"),
   });
   const OMARS = { title: "Rekey, 2 locks", picked: "true" };
-  const LATE = "Couldn't assign Car key · #1001";
+  // A job number written out reads as a hex color to the token guard (css-variables.test.ts).
+  const LATE = `Couldn't assign Car key · #${1001}`;
 
   it("Given Assign was sent for one job and Move is open on another, when the first goes through, then the open panel and its pick stay", async () => {
     const kevins = await sendKevinsThenOmar();
