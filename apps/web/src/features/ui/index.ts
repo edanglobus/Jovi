@@ -46,19 +46,21 @@ export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 // Today's greeting (B483): moved down from the join page.
 export { firstNameOf } from "./first-name";
-export { InviteLink } from "./InviteLink";
-// Setup step 3 (B290): the invite form, checks, send and join link moved down from team.
+export { InviteBody } from "./InviteBody";
+// Team and setup's invite step (B290, B479): one form with its checks, words and calls.
 export {
-  canSendInvite,
   checkInvite,
   EMPTY_INVITE,
-  type InviteBody,
-  type InviteCheck,
-  type InviteErrors,
   type InviteForm,
+  inviteDay,
   inviteErrorText,
-  type SentInvite,
+  inviteGoneText,
+  inviteMessage,
+  isExpired,
+  isRefused,
+  readSplit,
   sendInvite,
+  splitQuery,
 } from "./invite";
 // Setup and Settings, Job types (B475): the checks of a job type, moved down from setup.
 export {
@@ -104,6 +106,7 @@ export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
 export { phoneText } from "./phone";
 export { SearchBox } from "./SearchBox";
+export { ShareChoices } from "./ShareChoices";
 export { PILL_TONES, Pill, type PillTone, StatusPill, statusColor } from "./StatusPill";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
@@ -122,6 +125,7 @@ export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
 export { useDebouncedSearch } from "./use-debounced-search";
+export { type InviteView, useInvite } from "./use-invite";
 export { msToNextMinute, useNow } from "./use-now";
 // Customers and Team (B469): back to the row after a job in the same panel.
 export { useReturnFocus } from "./use-return-focus";

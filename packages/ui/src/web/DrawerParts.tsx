@@ -221,6 +221,59 @@ export function DrawerOpenRow({ title, line, amount, badge, onOpen }: DrawerOpen
   );
 }
 
+export type DrawerActionRow = { icon: IconName; label: string } & (
+  | { onSelect: () => void; disabled?: boolean; href?: never; newTab?: never }
+  /** A real link; `newTab` opens it beside the page. */
+  | { href: string; newTab?: boolean; onSelect?: never; disabled?: never }
+);
+export type DrawerActionsProps = { items: DrawerActionRow[] };
+
+const ACTION =
+  "m-0 box-border flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-4 py-3 text-start font-sans text-body-small text-text-primary no-underline outline-none hover:bg-bg-hover focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring disabled:cursor-default disabled:opacity-45";
+
+/** Ways to go on, one under the other: an icon, words and a chevron. Each a button or a link. */
+export function DrawerActions({ items }: DrawerActionsProps) {
+  return (
+    <ul className="m-0 list-none overflow-clip rounded-control border border-solid border-border-default p-0">
+      {items.map(({ icon, label, href, newTab, onSelect, disabled }, index) => {
+        const words = (
+          <>
+            <span className="flex shrink-0 text-fg-icon">
+              <Icon name={icon} />
+            </span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
+            <span aria-hidden="true" className="flex shrink-0 text-fg-icon">
+              <Icon name="chevron-forward" size={16} />
+            </span>
+          </>
+        );
+        return (
+          <li
+            // By place: a way whose words change ("Copied") stays the same button, with the focus.
+            // biome-ignore lint/suspicious/noArrayIndexKey: the rows never change places
+            key={index}
+            className="m-0 border-0 border-solid border-border-default not-last:border-b"
+          >
+            {href === undefined ? (
+              <button type="button" onClick={onSelect} disabled={disabled} className={ACTION}>
+                {words}
+              </button>
+            ) : (
+              <a
+                href={href}
+                {...(newTab && { target: "_blank", rel: "noopener noreferrer" })}
+                className={ACTION}
+              >
+                {words}
+              </a>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** The one big number of a panel ("$185.00"). */
 export function DrawerAmount({ children }: { children: string }) {
   return <p className="m-0 mb-2 text-heading-1 text-text-primary tabular-nums">{children}</p>;

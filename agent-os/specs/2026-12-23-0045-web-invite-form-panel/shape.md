@@ -71,7 +71,7 @@ changed by PR 798: add lines next to the invite ones, keep both sides in a merge
 - **Copy the link**: "Copied". The browser refuses: the link shows in a read-only field to copy by hand
 - After a resend, use the id and link of its answer: the old invite is gone
 - One call at a time, also for a double press. `onChanged` after each success (Team reads `teamKey` again)
-- The link is only in this state: `gcTime: 0`, and closing, Done, Skip or another business drops it. An answer that
+- The link is only in this state: no query or mutation cache holds it, and closing, Done, Skip or another business drops it. An answer that
   lands after that is not shown and opens nothing; Team still reads the list again
 
 | Answer               | The person reads                                                                                 |

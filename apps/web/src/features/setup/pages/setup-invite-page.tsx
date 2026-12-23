@@ -1,69 +1,47 @@
-// Business setup step 3 (B290). Thin: the state is `use-setup-invite.ts`, the checks features/ui.
-import { INVITE_NAME_MAX } from "@jovi/shared";
+// Business setup's invite step (B290). Thin: the form is features/ui's, as in Team (B479).
+import { TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { AuthCard, authStyles } from "../../auth";
-import { InviteLink, TextField } from "../../ui";
+import { InviteBody } from "../../ui";
 import { useSetupInvite } from "../hooks/use-setup-invite";
 
-/** Design: design/web/new-business-setup-team-and-roles/setup-invite-first-technician-step-3.png (no SMS, no role chips). */
+/** Design: design/web/new-business-setup-team-and-roles/setup-invite-first-technician-step-3.png (no role chips; the v4 look is B472). */
 export function SetupInvitePage() {
-  const invite = useSetupInvite();
+  const { invite, leave } = useSetupInvite();
+  const isReady = invite.step === "ready";
   return (
     <AuthCard title={t("setUpInvite.title")}>
-      <p style={authStyles.subtitle}>{t("setUpInvite.subtitle")}</p>
-      {invite.sent ? (
-        <InviteLink
-          sent={invite.sent}
-          copied={invite.copied}
-          onCopy={invite.copy}
-          onDone={invite.done}
-        />
-      ) : (
-        <form
-          style={authStyles.form}
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            void invite.send();
-          }}
-        >
-          <TextField
-            label={t("team.invite.phone")}
-            value={invite.form.phone}
-            placeholder={t("team.invite.phonePlaceholder")}
-            inputMode="tel"
-            error={invite.lines.phone}
-            onChange={invite.setPhone}
-          />
-          <TextField
-            label={t("team.invite.name")}
-            value={invite.form.name}
-            maxLength={INVITE_NAME_MAX}
-            error={invite.lines.name}
-            onChange={invite.setName}
-          />
-          <TextField
-            label={t("team.invite.share")}
-            value={invite.form.share}
-            placeholder={t("team.invite.shareHint")}
-            hint={t("setUpInvite.shareHint")}
-            inputMode="numeric"
-            error={invite.lines.share}
-            onChange={invite.setShare}
-          />
-          {invite.failed ? (
-            <p role="alert" style={authStyles.error}>
-              {invite.failed}
-            </p>
-          ) : null}
-          <button type="submit" disabled={invite.busy} style={authStyles.button}>
-            {t("team.invite.send")}
-          </button>
-          <button type="button" onClick={invite.skip} style={authStyles.link}>
+      <div>
+        <p style={authStyles.subtitle}>{t("setUpInvite.subtitle")}</p>
+        {/* Drawn empty too: a screen reader reads out only what changes in a line it knows. */}
+        <p role="status" style={authStyles.subtitle}>
+          {invite.step === "form" ? null : invite.line}
+        </p>
+      </div>
+      {invite.onBack ? (
+        <TextLink align="start" icon="chevron-back" onClick={invite.onBack}>
+          {t("team.ready.title")}
+        </TextLink>
+      ) : null}
+      <form
+        style={authStyles.form}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (isReady) leave();
+          else invite.main.onPress();
+        }}
+      >
+        <InviteBody invite={invite} />
+        <button type="submit" disabled={invite.main.busy} style={authStyles.button}>
+          {isReady ? t("team.ready.done") : invite.main.label}
+        </button>
+        {invite.step === "form" ? (
+          <button type="button" onClick={leave} style={authStyles.link}>
             {t("setUpInvite.skip")}
           </button>
-        </form>
-      )}
+        ) : null}
+      </form>
     </AuthCard>
   );
 }

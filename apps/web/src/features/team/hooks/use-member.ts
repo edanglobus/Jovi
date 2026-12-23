@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import {
   percentBody,
   type ShareChoice,
+  splitQuery,
   stepPercent,
   useBusinessDay,
   useReturnFocus,
@@ -19,7 +20,6 @@ import {
   membersQuery,
   type readMembers,
   readOpenJobs,
-  readSplit,
   setPercent,
   teamKey,
   turnOff,
@@ -144,11 +144,7 @@ export function useMember(
     gcTime: 0,
   });
   // The business default (B254). Pending or failed: no number; the team list's errors decide.
-  const split = useQuery({
-    queryKey: [...teamKey(businessId), "split"],
-    queryFn: () => readSplit(businessId as string),
-    enabled: businessId !== null,
-  });
+  const split = useQuery(splitQuery(businessId));
 
   function clear() {
     setOpenId(null);

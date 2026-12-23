@@ -66,9 +66,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   keep their answer so a retry sends the rest, then `confirmGetStartedSetup` (B488: Continue counts
   with nothing changed; a failure never blocks), then step 3. Logic in `job-types-steps.ts`, state in
   `hooks/use-setup-job-types.ts`, the checks in `features/ui/job-type.ts` (Settings uses them too). Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
-  (`/setup/invite`), a bare card under the root: phone, name, share, then the join link once
-  (`InviteLink`); Skip and Done go to `/`. State in `hooks/use-setup-invite.ts`; the checks and
-  send are `features/ui`'s (`invite.ts`). Setup never imports team
+  (`/setup/invite`), a bare card under the root around the shared invite form of `features/ui`
+  (`useInvite`, `InviteBody`, B479); Skip and Done go to `/`. `hooks/use-setup-invite.ts` only picks
+  the business. A create's 403 or 404 keeps the form here (no `onLost`). Setup never imports team
   Steps 2 and 3 act on `?businessId=` (B291): step 1's `onDone(id)` and step 2's Continue pass it,
   `validateSearch: setupSearch` keeps only a uuid, `setupBusiness` picks it if the token holds it
   with the step's action (else home, never another business); no id: the only such business
@@ -271,7 +271,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     and Escape keep it, a made job and the end of the session clear it (B390)
   - Logic in `form.ts`, `who.ts`, `when.ts`, `dispatch.ts`; state in `hooks/`. `Fields.tsx`,
     `LengthChips.tsx` and `looks.ts` are for Edit job until B470
-- `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
+- `src/features/team/`: `/team`, waiting invites (`WaitingTable`) over the members (B103, B479) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
   row opens the tech in the shared side panel (B245, B469, `hooks/use-member.ts`, logic in `member.ts`):
   Balance (`balance.view_all`; Settle up is `moneySettleHref`, only when Money shows this business) and
@@ -284,11 +284,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
   hold `team.erase` an Erase part with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
   the drawer as the person leaves the list). Rows of
-  those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
-  `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
-  (`inviteLink` from `@jovi/shared`, Copy link); no SMS in V0. A 403/404, of a read or the invite,
-  hides every row until Try again. Invite checks, `sendInvite` and `InviteLink` come from
-  `features/ui` (moved down, B290). Logic in `team.ts`; `TeamPanel` is the page without hooks.
+  those who manage stay read only (`Table` `canSelect`). Invite a tech and a waiting invite open in one
+  typing panel (B479): `hooks/use-team-invites.ts` says which is open, `InviteDrawer` draws around the
+  shared form of `features/ui`, `hooks/use-cancel-invite.ts` is Cancel invite. A 403, or a 404 of a
+  read or a new invite, hides every row until Try again; a 404 of a resend or cancel only means the
+  invite is gone. Logic in `team.ts`; `TeamPanel` is the page without hooks.
   Past members (B305): with `team.erase`, `GET /v1/past-members` under `teamKey` (part of the
   page state; not sent without it) shows a section under the team when not empty (words in
   `past-members.ts`, dates in the business zone); Erase data opens the same `EraseDialog`
@@ -296,8 +296,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, states, banners,
-  `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
-  `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
+  `SearchBox`, `PagingFooter`, `ShareChoices` (default or own percent)), the invite form
+  (B479: `useInvite` holds the steps form, again and ready, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:

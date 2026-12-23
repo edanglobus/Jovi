@@ -1,0 +1,371 @@
+// The invite form's state for Team and setup (B479): the fields, the send (one at a time), opening
+// Messages or WhatsApp, the ways once the link is ready, and a new link for a waiting invite.
+// The join link is only in this state: never in a cache, gone on `reset`, on leaving and on a change
+// of business. An answer that lands after that opens nothing and shows nothing.
+import {
+  codeOf,
+  DEFAULT_TECH_PERCENT,
+  type InviteChannel,
+  type PendingInvite,
+  smsUrl,
+  whatsAppUrl,
+} from "@jovi/shared";
+import type { DrawerActionRow } from "@jovi/ui/web";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { t } from "../../i18n";
+import { firstNameOf } from "./first-name";
+import {
+  checkContact,
+  checkInvite,
+  EMPTY_INVITE,
+  type InviteContact,
+  type InviteErrors,
+  type InviteForm,
+  inviteDay,
+  inviteErrorText,
+  inviteGoneText,
+  inviteMessage,
+  isExpired,
+  isRefused,
+  type NewInvite,
+  sendInvite,
+  sendInviteAgain,
+  splitQuery,
+} from "./invite";
+import { myBusinessesQuery } from "./my-businesses";
+import { stepPercent } from "./percent-step";
+import { phoneText } from "./phone";
+
+type Made = Awaited<ReturnType<typeof sendInvite>>;
+type State = {
+  step: "form" | "again" | "ready";
+  form: InviteForm;
+  errors: InviteErrors;
+  failed: string | null;
+  busy: boolean;
+  /** The last answer, with the link. */
+  made: Made | null;
+  copy: "copied" | "refused" | null;
+};
+type Ask =
+  | { kind: "new"; invite: NewInvite }
+  | { kind: "again"; id: string; name: string; contact: InviteContact };
+
+type Answer = { ok: true; made: Made } | { ok: false; code: string };
+async function answerOf(businessId: string, ask: Ask): Promise<Answer> {
+  try {
+    const made = await (ask.kind === "new"
+      ? sendInvite(businessId, ask.invite)
+      : sendInviteAgain(businessId, ask.id, ask.contact));
+    return { ok: true, made };
+  } catch (error) {
+    return { ok: false, code: codeOf(error) ?? "internal_error" };
+  }
+}
+
+const contactForm = (
+  invite: Pick<PendingInvite, "name" | "phone" | "email" | "channel">,
+  channel = invite.channel ?? "text",
+): InviteForm => ({
+  ...EMPTY_INVITE,
+  name: invite.name,
+  channel,
+  phone: phoneText(invite.phone),
+  email: invite.email ?? "",
+});
+
+const startOf = (invite: PendingInvite | null): State => ({
+  step: invite ? "again" : "form",
+  form: invite ? contactForm(invite) : EMPTY_INVITE,
+  errors: {},
+  failed: null,
+  busy: false,
+  made: null,
+  copy: null,
+});
+
+const INVITED_BY = {
+  text: "team.waiting.byText",
+  whatsapp: "team.waiting.byWhatsapp",
+  email: "team.waiting.byEmail",
+  link: "team.waiting.byLink",
+} as const;
+/** "Invited by email on Dec 14. The link expired on Dec 21." */
+function waitingLine(invite: PendingInvite): string {
+  const ends = isExpired(invite, new Date()) ? "team.waiting.ended" : "team.waiting.ends";
+  const sent = t(INVITED_BY[invite.channel ?? "link"], { date: inviteDay(invite.sentAt) });
+  return `${sent} ${t(ends, { date: inviteDay(invite.expiresAt) })}`;
+}
+
+const waitingUntil = (made: Made) =>
+  t("team.ready.until", { date: inviteDay(made.invite.expiresAt) });
+
+function readyLine({ invite, emailSent }: Made): string {
+  if (invite.channel !== "email") return t("team.ready.line", { name: firstNameOf(invite.name) });
+  if (emailSent === false) return t("team.ready.emailFailed");
+  return t("team.ready.emailSent", { email: invite.email ?? "" });
+}
+
+/** The address that opens the app of this way with the message typed; null for email. */
+function openUrl(channel: InviteChannel, phone: string | null, message: string): string | null {
+  if (phone === null || channel === "email") return null;
+  return channel === "text" ? smsUrl(phone, message) : whatsAppUrl(phone, message);
+}
+
+/** WhatsApp opens in a tab. A browser lets one open only in the press, so it opens empty then. */
+function emptyTab(channel: InviteChannel): Window | null {
+  if (channel !== "whatsapp") return null;
+  const tab = window.open("", "_blank");
+  // The page that comes there must not reach this one.
+  if (tab) tab.opener = null;
+  return tab;
+}
+
+function follow(url: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.click();
+}
+
+const MAIN = {
+  text: "team.open.text",
+  whatsapp: "team.open.whatsapp",
+  email: "team.open.email",
+} as const;
+const AGAIN = {
+  text: "team.again.text",
+  whatsapp: "team.again.whatsapp",
+  email: "team.again.email",
+} as const;
+const OTHER = {
+  text: "team.other.text",
+  whatsapp: "team.other.whatsapp",
+  email: "team.other.email",
+} as const;
+const ICONS = { text: "message", whatsapp: "chat", email: "mail" } as const;
+const CHANNELS = ["text", "whatsapp", "email"] as const;
+
+/** The default share and the business's name; null until read, or when the read fails. */
+function useInviteFacts(businessId: string | null) {
+  const split = useQuery(splitQuery(businessId));
+  const mine = useQuery({ ...myBusinessesQuery, enabled: businessId !== null });
+  return {
+    defaultPercent: split.data?.split.defaultTechPercent ?? null,
+    businessName: mine.data?.businesses.find((one) => one.id === businessId)?.name ?? null,
+  };
+}
+
+/** The title and the line under it. */
+function headOf(step: State["step"], made: Made | null, invite: PendingInvite | null) {
+  if (step === "form") return { title: t("team.inviteTech"), line: t("team.invite.line") };
+  if (made === null) {
+    return { title: invite?.name ?? "", line: invite ? waitingLine(invite) : "" };
+  }
+  return step === "ready"
+    ? { title: t("team.ready.title"), line: readyLine(made) }
+    : { title: made.invite.name, line: waitingUntil(made) };
+}
+
+export type InviteOptions = {
+  businessId: string | null;
+  /** A waiting invite to send again. */
+  invite?: PendingInvite | null;
+  /** An invite was made or is gone: read the list again. */
+  onChanged?: () => void;
+  /** Access is gone (403, 404). Left out: the form stays and says it failed. */
+  onLost?: () => void;
+};
+
+export type InviteView = ReturnType<typeof useInvite>;
+
+export function useInvite({ businessId, invite = null, onChanged, onLost }: InviteOptions) {
+  const [state, setState] = useState(() => startOf(invite));
+  // A new business starts clean, set during render so nothing of A shows on B.
+  const [shownBusiness, setShownBusiness] = useState(businessId);
+  if (shownBusiness !== businessId) {
+    setShownBusiness(businessId);
+    setState(startOf(null));
+  }
+  const id = useId();
+  // The send on its way, with its tab: also stops a second press before the button is off.
+  const sending = useRef<{ tab: Window | null } | null>(null);
+  const drop = () => {
+    sending.current?.tab?.close();
+    sending.current = null;
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving a business drops its send
+  useEffect(() => drop, [businessId]);
+
+  const { defaultPercent, businessName } = useInviteFacts(businessId);
+  const { step, form, made, busy } = state;
+  const set = (parts: Partial<State>) => setState((now) => ({ ...now, ...parts }));
+  const change = (parts: Partial<InviteForm>, errors: InviteErrors = {}) =>
+    setState((now) => ({
+      ...now,
+      form: { ...now.form, ...parts },
+      errors: { ...now.errors, ...errors },
+    }));
+  const field = (which: "name" | "contact") => document.getElementById(`${id}-${which}`);
+
+  function onFailed(code: string, ask: Ask) {
+    const gone = ask.kind === "again" ? inviteGoneText(code, firstNameOf(ask.name)) : null;
+    const lost = isRefused(code) || (code === "not_found" && ask.kind === "new");
+    if (lost && onLost) {
+      onLost();
+      return;
+    }
+    set({ busy: false, failed: gone ?? inviteErrorText(code) });
+    if (gone) onChanged?.();
+  }
+
+  function onMade(answer: Made, tab: Window | null) {
+    set({ step: "ready", busy: false, made: answer });
+    const { channel, phone } = answer.invite;
+    const url = openUrl(channel ?? "text", phone, inviteMessage(businessName, answer.link));
+    if (url === null) return;
+    if (channel === "whatsapp") tab?.location.replace(url);
+    else follow(url);
+  }
+
+  async function send(ask: Ask) {
+    if (businessId === null || sending.current) return;
+    const { channel } = ask.kind === "new" ? ask.invite : ask.contact;
+    const own = { tab: emptyTab(channel) };
+    sending.current = own;
+    set({ busy: true, errors: {}, failed: null, copy: null });
+    const answer = await answerOf(businessId, ask);
+    if (sending.current !== own) {
+      // Closed meanwhile: shown nowhere, but it may have been made.
+      onChanged?.();
+      return;
+    }
+    sending.current = null;
+    if (answer.ok) {
+      onMade(answer.made, own.tab);
+      onChanged?.();
+    } else {
+      own.tab?.close();
+      onFailed(answer.code, ask);
+    }
+  }
+
+  function onPress() {
+    if (step === "ready") return;
+    const old = made?.invite ?? invite;
+    if (step === "again" && old) {
+      const checked = checkContact(form);
+      if (checked.ok) {
+        void send({ kind: "again", id: old.id, name: old.name, contact: checked.contact });
+        return;
+      }
+      set({ errors: checked.errors });
+      field("contact")?.focus();
+      return;
+    }
+    const checked = checkInvite(form);
+    if (checked.ok) {
+      void send({ kind: "new", invite: checked.invite });
+      return;
+    }
+    set({ errors: checked.errors });
+    field(checked.errors.name ? "name" : "contact")?.focus();
+  }
+
+  async function onCopy(link: string) {
+    // No clipboard on a page without https, or the browser refuses.
+    const copy = await Promise.resolve()
+      .then(() => navigator.clipboard.writeText(link))
+      .then(
+        () => "copied" as const,
+        () => "refused" as const,
+      );
+    setState((now) => (now.made?.link === link ? { ...now, copy } : now));
+  }
+
+  /** One way of the ready step: a link with the same join link, the same email again, or a form. */
+  function wayOf(channel: InviteChannel, { invite: ready, link }: Made): DrawerActionRow {
+    const icon = ICONS[channel];
+    const label = t((ready.channel === channel ? AGAIN : OTHER)[channel]);
+    const href = openUrl(channel, ready.phone, inviteMessage(businessName, link));
+    if (href) return { icon, label, href, newTab: channel === "whatsapp" };
+    const { email } = ready;
+    return {
+      icon,
+      label,
+      disabled: busy,
+      onSelect:
+        channel === "email" && email !== null
+          ? () => {
+              const contact = { channel, email };
+              void send({ kind: "again", id: ready.id, name: ready.name, contact });
+            }
+          : () => set({ step: "again", form: contactForm(ready, channel), failed: null }),
+    };
+  }
+
+  function waysOf(now: Made): DrawerActionRow[] {
+    const used = now.invite.channel ?? "text";
+    return [
+      ...[used, ...CHANNELS.filter((one) => one !== used)].map((channel) => wayOf(channel, now)),
+      {
+        icon: "link",
+        label: t(state.copy === "copied" ? "team.ready.copied" : "team.ready.copy"),
+        onSelect: () => void onCopy(now.link),
+      },
+    ];
+  }
+
+  const isReady = step === "ready" && made !== null;
+  return {
+    step,
+    ...headOf(step, made, invite),
+    /** Back to the ready step, whose link still works. */
+    onBack: step === "again" && made && !busy ? () => set({ step: "ready", failed: null }) : null,
+    /** A waiting invite as it was opened, so it can still be canceled here. */
+    isWaiting: step === "again" && made === null,
+    form,
+    errors: state.errors,
+    /** Why the last send failed; what was typed stays. */
+    failed: state.failed,
+    ids: { name: `${id}-name`, contact: `${id}-contact` },
+    /** Where the focus starts in this step; null: at its top. */
+    startAt: () => field(step === "form" ? "name" : "contact"),
+    businessName,
+    defaultPercent,
+    ready: isReady
+      ? {
+          name: made.invite.name,
+          line: waitingUntil(made),
+          ways: waysOf(made),
+          /** To copy by hand, when the browser refused. */
+          link: state.copy === "refused" ? made.link : null,
+        }
+      : null,
+    main: {
+      label: t(step === "again" ? "team.again.send" : MAIN[form.channel]),
+      onPress,
+      busy,
+    },
+    onName: (name: string) => change({ name }, { name: undefined }),
+    onChannel: (channel: InviteChannel) => change({ channel }),
+    onContact: (text: string) =>
+      form.channel === "email"
+        ? change({ email: text }, { email: undefined })
+        : change({ phone: text }, { phone: undefined }),
+    onPickDefault: () => change({ share: { kind: "default" } }),
+    onPickCustom: () => {
+      if (form.share.kind === "custom") return;
+      change({ share: { kind: "custom", percent: defaultPercent ?? DEFAULT_TECH_PERCENT } });
+    },
+    onStep: (delta: number) => {
+      if (form.share.kind !== "custom") return;
+      change({ share: { kind: "custom", percent: stepPercent(form.share.percent, delta) } });
+    },
+    /** An empty form. The link is gone. */
+    reset: () => {
+      drop();
+      setState(startOf(null));
+    },
+  };
+}
