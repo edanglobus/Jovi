@@ -1,7 +1,7 @@
 // Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83),
 // customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
 // B25; search last address and last job 20261215064100, B105; by_id money
-// and last job 20261223223000, B502), customers.edit (20261223226000, B503).
+// and last job 20261223223000, B502), customers.edit (20261223230000, B503).
 import type { Customer, CustomerCard, CustomerLookup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";

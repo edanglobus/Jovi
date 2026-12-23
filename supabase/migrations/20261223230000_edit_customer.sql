@@ -15,10 +15,10 @@ on conflict do nothing;
 
 -- The fields the owner saved after this add: an undo of another add never fills them from this one.
 -- An add made after the save starts empty, so its values may fill an empty field as before.
-alter table jobs.tech_adds
-  add column owner_saved text[] not null default '{}'
-    constraint tech_adds_owner_saved_check
-    check (owner_saved <@ array['name', 'last_address', 'email']);
+-- The check is validated in 20261223230100.
+alter table jobs.tech_adds add column owner_saved text[] not null default '{}';
+alter table jobs.tech_adds add constraint tech_adds_owner_saved_check
+  check (owner_saved <@ array['name', 'last_address', 'email']) not valid;
 insert into audit.columns (table_name, column_name, personal) values
   ('jobs.tech_adds', 'owner_saved', false);
 
