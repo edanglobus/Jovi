@@ -39,6 +39,12 @@
 - Invoice email limits (B455): `documents.invoice_inbox` (`jovi_api`, rights as `documents.invoice`)
   answers a hash of the address a sent invoice went to, for the count per address. The hash can be
   guessed back: never log or answer it
+- A failed invoice email (B451): `documents.settle_invoice_email` (`jovi_api`, no caller, queue) sets or
+  clears `email_failed_at`; only the newest email (`last_email_id`) counts. The mark alone does
+  not move `updated_at`, and a tech who added the job never reads it: both would tell whether the
+  customer was known (B435). Lock order: job, then invoice. A notice's foreign key locks the job, so take
+  `jobs.lock_for_notice` (granted to no one) before the invoice. The trigger on `platform.queue` only plans: it runs inside `claim_queue`, where an
+  error stops the queue of every business
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
   that file then checks its RLS, grants and isolation by itself
 - `identity.custom_access_token_hook` puts `businesses` (business id -> permission keys) into each
@@ -144,6 +150,9 @@
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in
   `tests/business_isolation.sql`
+- An estimate write checks what the person saw (B486): `jobs.edit_estimate` and `jobs.send_estimate`
+  take `seen_at` like `jobs.decide_estimate_by_hand` (B417), compared under the job's lock: another
+  `updated_at` answers `estimate_changed`, null skips the check
 - Who sees a job's customer (B433): only `jobs.sees_customer(job, see_customers)`, granted to no one:
   `customer.view` in its business, or the caller's own job while accepted, on the way or arrived;
   never after the close. `see_customers` is `platform.my_business_ids_with('customer.view')`, read

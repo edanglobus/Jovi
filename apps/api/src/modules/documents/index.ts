@@ -1,6 +1,6 @@
 // Module: documents. Invoices (B335, light F16): lines, number, versions, frozen once sent, paid
-// marked by hand; a sent one becomes a PDF and an email on the queue (B410). Publishes
-// InvoiceSent (outbox).
+// marked by hand; a sent one becomes a PDF and an email on the queue (B410), and an email that failed
+// for good is marked (B451). Publishes InvoiceSent (outbox).
 // This file is the only public door into the module. Other modules import from here only.
 import type { FileStorage, StorageWriter } from "../../integrations/storage";
 import type { Db } from "../../platform/db";
@@ -12,8 +12,9 @@ import { mountInvoiceRoutes as mountRoutes } from "./adapters/http/invoices.rout
 import { createInvoiceFileWriter, createInvoiceLinkSigner } from "./adapters/storage/invoice-files";
 import { type EmailInvoiceDeps, emailInvoice } from "./application/email-invoice";
 import { pdfLink } from "./application/pdf-link";
-import { emailInvoiceKind } from "./application/queue-kinds";
+import { emailInvoiceKind, invoiceEmailFailedKind } from "./application/queue-kinds";
 import { sendInvoice } from "./application/send-invoice";
+import { settleFailedEmail } from "./application/settle-failed-email";
 
 export function createDocumentsModule(deps: {
   db: Db;
@@ -39,7 +40,7 @@ export function mountInvoiceRoutes(
 }
 
 /**
- * The module's queue handlers. `writer` holds the secret key: only this handler gets it, never
+ * The module's queue handlers. `writer` holds the secret key: only email_invoice gets it, never
  * the routes (ADR 0015).
  */
 export function documentsQueueHandlers(
@@ -47,5 +48,8 @@ export function documentsQueueHandlers(
   { writer, ...deps }: Omit<EmailInvoiceDeps, "invoices" | "files"> & { writer: StorageWriter },
 ): QueueHandlerEntry[] {
   const files = createInvoiceFileWriter(writer);
-  return [queueHandler(emailInvoiceKind, emailInvoice({ ...deps, invoices, files }))];
+  return [
+    queueHandler(emailInvoiceKind, emailInvoice({ ...deps, invoices, files })),
+    queueHandler(invoiceEmailFailedKind, settleFailedEmail({ invoices, logger: deps.logger })),
+  ];
 }

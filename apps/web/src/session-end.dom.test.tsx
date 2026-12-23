@@ -377,6 +377,9 @@ function type(input: HTMLInputElement | null, value: string) {
 /** Owner A signed in with their name, business and customers read. */
 async function ownerAWithReads(options: OpenOptions = {}) {
   const tab = await openPage(options);
+  // A log in before the page's first look at the cookie has its answer keeps the left-over flag up,
+  // and then Log out waits for Supabase. A person types for longer than that look takes.
+  if (options.servers) await tab.auth.getWebAuth().authClient.getSession();
   await tab.logInAs(ownerA, options.remember ?? options.stayLoggedIn);
   await shows(ownerA.login);
   await tab.goTo("/customers");

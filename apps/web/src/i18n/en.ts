@@ -998,6 +998,7 @@ export const en = {
   "notifications.category.job_closed": "Job closed",
   "notifications.category.job_stuck": "Job stuck",
   "notifications.category.job_added": "Job added by a tech",
+  "notifications.category.invoice_email_failed": "Invoice email failed",
   "notifications.category.evening_summary": "Evening summary",
   "notifications.category.new_device_login": "New sign-in on another device",
   "notifications.category.export_ready": "Excel file ready",
