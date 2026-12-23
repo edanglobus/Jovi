@@ -15,12 +15,12 @@ const carla = (pastJobCount: number, lastJobAmountCents: number | null): Custome
 });
 
 describe("customerChipText", () => {
-  it('Given a customer with 3 past jobs and a last amount of 18000 cents, when the chip shows, then it reads "3 previous jobs, last $180"', () => {
+  it('Given a customer with 3 past jobs and a last amount of 18000 cents, when the chip shows, then it reads "Carla · 3 past jobs, last $180"', () => {
     const customer = carla(3, 18000);
 
     const text = customerChipText(customer);
 
-    expect(text).toBe("3 previous jobs, last $180");
+    expect(text).toBe("Carla · 3 past jobs, last $180");
   });
 
   it('Given a last amount of 18050 cents, when the chip shows, then it reads "last $180.50"', () => {
@@ -28,23 +28,23 @@ describe("customerChipText", () => {
 
     const text = customerChipText(customer);
 
-    expect(text).toBe("3 previous jobs, last $180.50");
+    expect(text).toBe("Carla · 3 past jobs, last $180.50");
   });
 
-  it('Given a customer with 1 past job and a last amount of 0, when the chip shows, then it reads "1 previous job, last $0"', () => {
+  it('Given a customer with 1 past job and a last amount of 0, when the chip shows, then it reads "Carla · 1 past job, last $0"', () => {
     const customer = carla(1, 0);
 
     const text = customerChipText(customer);
 
-    expect(text).toBe("1 previous job, last $0");
+    expect(text).toBe("Carla · 1 past job, last $0");
   });
 
-  it('Given a customer with past jobs and no done job, when the chip shows, then it reads "2 previous jobs" with no amount', () => {
+  it('Given a customer with past jobs and no done job, when the chip shows, then it reads "Carla · 2 past jobs" with no amount', () => {
     const customer = carla(2, null);
 
     const text = customerChipText(customer);
 
-    expect(text).toBe("2 previous jobs");
+    expect(text).toBe("Carla · 2 past jobs");
   });
 
   it('Given a customer with no past jobs, when the chip shows, then it reads "New customer"', () => {

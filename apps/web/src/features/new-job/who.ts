@@ -39,21 +39,6 @@ export function whoOptions({ who, ...can }: WhoCan & { who: Who }): WhoOption[] 
     .map((id) => ({ id, selected: id === picked }));
 }
 
-/** On the board, taking offers and on no job. */
-const isFreeNow = (tech: TodayTech) => tech.available && tech.now === null;
-
-export interface Techs {
-  /** Everyone but the caller. */
-  others: TodayTech[];
-  /** Those of them free at this moment. */
-  freeNow: TodayTech[];
-}
-
-export function techsOf(techs: readonly TodayTech[], me: string): Techs {
-  const others = techs.filter((tech) => tech.id !== me);
-  return { others, freeNow: others.filter(isFreeNow) };
-}
-
 /** "Free", "Free until 5:15 PM", "On a job now", "Not taking offers". */
 export function techLine(tech: TodayTech, timeZone: string): string {
   if (tech.now) return t("newJob.tech.onJob");

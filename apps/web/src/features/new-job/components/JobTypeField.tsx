@@ -1,19 +1,10 @@
 // Job type as chips: the first few, More for the rest, then the picked type's required fields.
-import type { JobType } from "@jovi/shared";
+import { shownJobTypes } from "@jovi/shared";
 import { Button, ChoiceChips, DrawerField, DrawerNote } from "@jovi/ui/web";
 import { type ReactElement, useState } from "react";
 import { t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { CustomFields } from "./CustomFields";
-
-/** Shown before More, in the API's order. */
-const FIRST_TYPES = 4;
-
-/** The types on show; the picked one always is. One more than the first few needs no More. */
-function shownTypes(types: JobType[], picked: string | null, showAll: boolean): JobType[] {
-  if (showAll || types.length <= FIRST_TYPES + 1) return types;
-  return types.filter((type, index) => index < FIRST_TYPES || type.id === picked);
-}
 
 /** The line in place of the chips, while there are none. */
 function stateLine({ jobTypes }: NewJobForm): ReactElement | null {
@@ -39,7 +30,7 @@ export function JobTypeField({ form }: { form: NewJobForm }) {
   const { draft, errors, jobTypes } = form;
   const [showAll, setShowAll] = useState(false);
   const types = jobTypes.data ?? [];
-  const shown = shownTypes(types, draft.jobTypeId, showAll);
+  const shown = shownJobTypes(types, draft.jobTypeId, showAll);
   const line = stateLine(form);
   return (
     <>

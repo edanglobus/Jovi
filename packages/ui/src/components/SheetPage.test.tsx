@@ -47,4 +47,24 @@ describe("@jovi/ui SheetPage", () => {
     expect(shown).toEqual(["Who should take it?", "Rows"]);
     view.done();
   });
+
+  // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379), "Building blocks".
+  it("Given `SheetPage` with a footer, then the footer comes after the rows; given `titleEnd`, then it is beside the title and not part of the heading", () => {
+    const view = mount(
+      <SheetPage
+        title="New job"
+        titleEnd="Draft saved"
+        footer={<Badge>{"Send job"}</Badge>}
+        bottomInset={34}
+      >
+        <Badge>{ROWS}</Badge>
+      </SheetPage>,
+    );
+
+    const heading = view.one("heading");
+
+    expect(lines(view.host)).toEqual(["New job", "Draft saved", ROWS, "Send job"]);
+    expect(readAloud(heading)).toBe("New job");
+    view.done();
+  });
 });

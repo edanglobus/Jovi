@@ -112,6 +112,9 @@ npx expo-doctor              # diagnose dependency and config issues
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).
   Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
   after the sheet closes, when the person leaves, and at app start (B489)
+- New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
+  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A new field: in `MorePart`, and in
+  shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
 - New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
   `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
   401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start

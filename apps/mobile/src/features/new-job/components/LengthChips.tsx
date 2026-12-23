@@ -1,8 +1,8 @@
 // Length under the job type (design N.1, `209:8351`; Edit job E.1, B273): chips that start from
 // the job type, and Other with a minutes field. Rules live in features/job-time (lengthChipsFor).
-import { ChoiceChips, colors, space, TextField, textStyles } from "@jovi/ui";
+import { ChoiceChips, FormNote, Input, space } from "@jovi/ui";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { lengthChipsFor } from "../../job-time";
 
@@ -50,7 +50,7 @@ export function LengthChips({
         onPick={pick}
       />
       {otherOpen ? (
-        <TextField
+        <Input
           label={t("newJob.length.otherField")}
           value={otherTapped ? typed : String(minutes)}
           onChangeText={(value) => {
@@ -60,19 +60,16 @@ export function LengthChips({
             onChange(/^\d+$/.test(value.trim()) ? Number(value.trim()) : 0);
           }}
           keyboardType="number-pad"
-          error={error ?? null}
+          error={error}
           ltr
         />
-      ) : error ? (
-        <Text style={styles.error}>{error}</Text>
       ) : null}
-      <Text style={styles.helper}>{t("newJob.length.helper")}</Text>
+      {error && !otherOpen ? <FormNote tone="error">{error}</FormNote> : null}
+      <FormNote>{t("newJob.length.helper")}</FormNote>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: space.sm },
-  helper: { ...textStyles.footnote, color: colors.inkMuted },
-  error: { ...textStyles.footnote, color: colors.danger },
 });
