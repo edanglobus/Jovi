@@ -36,7 +36,8 @@ Code: `apps/api/src/platform/errors.ts`, `platform/http/errors.ts`, `@jovi/share
   `insufficient_privilege` for a missing action in a business; for a record the caller may not
   know exists it returns `not_found`
 - Turning a 42501 into a 404 (`notMemberIsNotFound`) keeps the database error as `cause`. The
-  `expected error` log line then has its code as `causeCode`: a broken grant is 42501 too
+  `expected error` log line then has its code as `causeCode`: a broken grant is 42501 too.
+  Only a code-shaped value is logged (`42501`, `ECONNRESET`), so no phone, email or sentence
 - A tech asking for another tech's job gets 404, not 403 (don't reveal it exists)
 - Every error body: `{ error: { code, message, requestId, details? } }` (`apiErrorSchema`)
 - 4xx messages are short, plain and safe to show. 5xx always say "Something went wrong"; the

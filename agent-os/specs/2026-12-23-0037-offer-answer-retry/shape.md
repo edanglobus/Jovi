@@ -19,7 +19,7 @@ offer is no longer open".
 
 **Rule.** One helper in `offer-press.ts`, used by `accept` and `pass` around `call`:
 
-1. Send. Status is not 403: done
+1. Remember who is signed in, then send. Status is not 403: done
 2. Refresh once. If it throws, log the error's name and go on
 3. Signed out, or another person: send nothing, keep the first result (their screens have changed)
 4. More than 30 s since the press or tap: send nothing, answer as no network (`service_unavailable`)
