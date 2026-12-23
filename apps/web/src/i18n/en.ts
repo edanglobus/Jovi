@@ -84,7 +84,6 @@ export const en = {
   "setUp.later": "Finish later",
   "setUp.trade.title": "What kind of work do you do?",
   "setUp.trade.subtitle": "We start your job list from this. Edit it any time.",
-  "setUp.trade.label": "Your work",
   "setUp.trade.missing": "Pick the work you do most.",
   "setUp.trade.preview": "Your job list, ready before the first call.",
   "setUp.trade.newJobNote": "What needs doing?",
@@ -103,7 +102,6 @@ export const en = {
   "setUp.phoneInvalid": "Enter the business's 10-digit US phone.",
   "setUp.limitReached": "This account already owns the most businesses it can have.",
   "setUp.failed": "We couldn't save your business. Try again.",
-  "setUp.loading": "Loading your business…",
 
   // A business's logo and the receipt with an example job, in setup and in Settings (B322)
   "logo.title": "Logo",
@@ -155,9 +153,7 @@ export const en = {
   "setUpJobTypes.title": "Check your jobs and prices",
   "setUpJobTypes.subtitle":
     "Untick what you don't do. Prices are only a guide, so leave them empty if you quote on site.",
-  "setUpJobTypes.loading": "Loading job types…",
   "setUpJobTypes.name": "Job type name",
-  "setUpJobTypes.newRow": "New job type",
   "setUpJobTypes.from": "From",
   "setUpJobTypes.to": "To",
   "setUpJobTypes.between": "to",
@@ -173,8 +169,6 @@ export const en = {
   "setUpJobTypes.addressExample": "12 Oak St, Dallas, TX 75206",
   "setUpJobTypes.phoneExample": "(512) 201-4410",
   "setUpJobTypes.charge": "You usually charge {price}",
-  "setUpJobTypes.chargeFrom": "You usually charge from {price}",
-  "setUpJobTypes.chargeUpTo": "You usually charge up to {price}",
 
   // Terms and Privacy (B325): links and labels. The pages' long text is in features/legal/content.
   "legal.termsOfService": "Terms of Service",
@@ -490,7 +484,6 @@ export const en = {
   "jobs.show": { one: "Show {count} job", other: "Show {count} jobs" },
   "jobs.number": "#{number}",
   "jobs.rowTitle": "{type} · #{number}",
-  "jobs.noTech": "No technician assigned",
   "jobs.none": "—",
   "jobs.urgent": "Urgent",
   // The v4 table (B345, design/v4/jobs-table.png): bands, totals, rows and their buttons.

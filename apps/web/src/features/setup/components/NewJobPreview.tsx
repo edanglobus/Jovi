@@ -3,21 +3,19 @@ import { centsOfText } from "@jovi/shared";
 import { PhoneFrame } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { priceLine, priceRangeText, priceText } from "../../ui";
+import { priceLine, usualPrice } from "../../ui";
 import { isOffered, type JobTypeRow, type RowText } from "../job-types-steps";
 
 const CHIPS = 3;
 
-/** "You usually charge $150 to $400", or null with no price or a wrong one. */
+/** "You usually charge $150 to $400", "From $150", or null with no price or a wrong one. */
 function chargeText(typed: RowText): string | null {
   if (priceLine(typed)) return null;
   const min = centsOfText(typed.min) ?? null;
   const max = centsOfText(typed.max) ?? null;
-  if (min === null && max === null) return null;
-  if (max === null) return t("setUpJobTypes.chargeFrom", { price: priceText(min) });
-  if (min === null) return t("setUpJobTypes.chargeUpTo", { price: priceText(max) });
-  const price = min === max ? priceText(min) : priceRangeText(min, max);
-  return t("setUpJobTypes.charge", { price });
+  const price = usualPrice({ priceMinCents: min, priceMaxCents: max });
+  const isWhole = min !== null && max !== null;
+  return price && isWhole ? t("setUpJobTypes.charge", { price }) : price;
 }
 
 /** The first ones, with the picked one always among them. */

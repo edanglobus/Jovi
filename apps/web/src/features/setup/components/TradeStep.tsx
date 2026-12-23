@@ -72,7 +72,7 @@ export function TradeStep({
       onContinue={onContinue}
     >
       <ChoiceTiles
-        label={t("setUp.trade.label")}
+        label={t("setUp.trade.title")}
         choices={TILES}
         picked={trade}
         onPick={onPick}

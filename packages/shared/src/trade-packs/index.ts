@@ -5,20 +5,23 @@ import { garageDoorsPack } from "./garage-doors";
 import { heatingAndAirPack } from "./heating-and-air";
 import { locksmithPack } from "./locksmith";
 import { otherPack } from "./other";
+import type { TradePack } from "./pack-schema";
 import { plumbingPack } from "./plumbing";
-import type { TradePack, TradePackKey } from "./schema";
+import type { TradePackKey } from "./schema";
 
+export {
+  type JobTypeTemplate,
+  jobTypeTemplateSchema,
+  type TradePack,
+  tradePackSchema,
+} from "./pack-schema";
 export {
   type FieldDefinition,
   fieldDefinitionSchema,
   type JobTypeIcon,
-  type JobTypeTemplate,
   jobTypeIcons,
-  jobTypeTemplateSchema,
-  type TradePack,
   type TradePackKey,
   tradePackKeys,
-  tradePackSchema,
 } from "./schema";
 
 export const tradePacks: Record<TradePackKey, TradePack> = {

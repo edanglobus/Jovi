@@ -14,7 +14,10 @@ import { ADDED_ICON, ADDED_MINUTES, percentOfText, priceText } from "./job-type"
 import { priceRangeText } from "./money-text";
 
 /** "$120 to $250", "From $120", "Up to $250", "$120", or null for no price. */
-export function usualPrice({ priceMinCents: min, priceMaxCents: max }: JobType): string | null {
+export function usualPrice({
+  priceMinCents: min,
+  priceMaxCents: max,
+}: Pick<JobType, "priceMinCents" | "priceMaxCents">): string | null {
   if (min === null && max === null) return null;
   if (max === null) return t("jobType.priceFrom", { price: priceText(min) });
   if (min === null) return t("jobType.priceUpTo", { price: priceText(max) });

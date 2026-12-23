@@ -1,5 +1,5 @@
 // Helpers for packs whose job types have no price and no custom fields.
-import type { JobTypeTemplate } from "./schema";
+import type { JobTypeTemplate } from "./pack-schema";
 
 export const simpleJobType = (
   key: string,

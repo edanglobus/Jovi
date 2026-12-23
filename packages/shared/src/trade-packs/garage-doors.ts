@@ -1,7 +1,7 @@
 // Garage doors pack. Durations are starting guesses; prices are left to the owner.
 // Spec: agent-os/specs/2026-12-23-0043-trade-packs
 import { otherJobType, simpleJobType } from "./job-type";
-import type { TradePack } from "./schema";
+import type { TradePack } from "./pack-schema";
 
 export const garageDoorsPack: TradePack = {
   key: "garage_doors",

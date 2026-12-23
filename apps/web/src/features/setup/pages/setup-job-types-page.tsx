@@ -27,7 +27,7 @@ function Notes({ state }: { state: SetupJobTypesState }) {
 }
 
 function Body({ state }: { state: SetupJobTypesState }) {
-  if (state.state === "loading") return <LoadingState label={t("setUpJobTypes.loading")} />;
+  if (state.state === "loading") return <LoadingState />;
   if (state.state === "failed") return <ErrorState onRetry={state.retry} />;
   return <JobTypeRows state={state} />;
 }

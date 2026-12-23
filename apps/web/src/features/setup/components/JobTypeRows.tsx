@@ -48,7 +48,7 @@ function Prices({ row, state, name }: { row: JobTypeRow; state: Rows; name: stri
 function Row({ row, state }: { row: JobTypeRow; state: Rows }) {
   const id = useId();
   const nameId = `${id}-name`;
-  const name = row.typed.name.trim() || t("setUpJobTypes.newRow");
+  const name = row.typed.name.trim() || t("setUpJobTypes.name");
   const line = state.lines[row.key]?.name;
   const isNew = state.focusKey === row.key;
   // Only a row just added asks for the focus, once, when it shows.

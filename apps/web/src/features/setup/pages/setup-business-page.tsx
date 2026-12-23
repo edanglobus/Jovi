@@ -1,6 +1,5 @@
 // `/setup/business`, setup step 2 of a business that is there (B322), after Back from step 3.
 import { Navigate, useNavigate, useSearch } from "@tanstack/react-router";
-import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { ErrorState, LoadingState } from "../../ui";
 import { BusinessStep } from "../components/BusinessStep";
@@ -32,7 +31,7 @@ function ReadStep({ businessId }: { businessId: string }) {
       {read.isError && !read.isFetching ? (
         <ErrorState onRetry={() => void read.refetch()} />
       ) : (
-        <LoadingState label={t("setUp.loading")} />
+        <LoadingState />
       )}
     </main>
   );

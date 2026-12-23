@@ -1,7 +1,6 @@
 import { t } from "../../../i18n";
 import { useLogOut } from "../hooks/use-log-out";
 import { AuthCard } from "./AuthCard";
-import { ErrorLine } from "./AuthField";
 import { authStyles } from "./styles";
 
 /** In place of the app once the session died after Log out was pressed: only the retry (B442). */
@@ -12,7 +11,9 @@ export function LogOutCard({ isLeaving }: { isLeaving: boolean }) {
     <AuthCard title={t("usePhoneApp.logOut")}>
       {isLeaving ? null : (
         <>
-          <ErrorLine error="logOut.failed" />
+          <p role="alert" style={authStyles.error}>
+            {t("logOut.failed")}
+          </p>
           <p style={authStyles.subtitle}>{t("logOut.failedBody")}</p>
         </>
       )}
