@@ -60,6 +60,7 @@ export {
   inviteMessage,
   isExpired,
   isRefused,
+  messageText,
   readSplit,
   sendInvite,
   splitQuery,
@@ -103,7 +104,7 @@ export {
 export { LoadingState } from "./LoadingState";
 export { LogoTile } from "./LogoTile";
 export * from "./layout";
-export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
+export { AppLink, type LinkComponent, type LinkProps, LinkProvider, RouterLink } from "./link";
 // Range words (B310).
 export { priceRangeText } from "./money-text";
 export { myBusinessesQuery } from "./my-businesses";
@@ -126,6 +127,8 @@ export { phoneText } from "./phone";
 export { ReceiptPreview } from "./ReceiptPreview";
 export { SearchBox } from "./SearchBox";
 export { ShareChoices } from "./ShareChoices";
+// Settings and setup (B472): the default tech share's field and its example job.
+export { ShareField, ShareStep } from "./ShareInput";
 export { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH, searchText } from "./search";
 // Job drawer tech share (B296): the choice and its save body.
 export { percentBody, type ShareChoice } from "./share-choice";
@@ -142,6 +145,7 @@ export {
 export { type Column, Table, TableRow, type TableRowState } from "./Table";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
+export { EXAMPLE_WORDS, exampleShares, shareOf } from "./tech-share";
 export { useDebouncedSearch } from "./use-debounced-search";
 export { type InviteView, useInvite } from "./use-invite";
 export { msToNextMinute, useNow } from "./use-now";

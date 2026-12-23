@@ -134,11 +134,50 @@ export const en = {
   "receipt.paidWithExample": "Card",
   "receipt.questions": "Questions about this job? Call {name} at {phone}.",
 
-  // Business setup step 3 (B290, design 154:9513): invite the first technician. Field, link and
-  // error words are the Team invite's (team.invite.*, team.ready.*).
-  "setUpInvite.title": "Invite your first technician",
-  "setUpInvite.subtitle": "Step 4 of 4 · You get a link to send them by text or chat.",
-  "setUpInvite.skip": "Skip, I work alone",
+  // Business setup step 4 (B472): techs or alone, and the tech share. The share's own words are
+  // Settings' (settings.share.*).
+  "setUpTechs.title": "Do you work with techs?",
+  "setUpTechs.subtitle":
+    "Set what a tech usually gets. You can give one tech, or one job, a different share.",
+  "setUpTechs.have": "I have techs",
+  "setUpTechs.haveLine": "They get a share of each job",
+  "setUpTechs.alone": "I work alone",
+  "setUpTechs.aloneLine": "Everything stays with you",
+  "setUpTechs.preview": "The split is worked out every time a job closes.",
+  "setUpTechs.example": "Example",
+  "setUpTechs.exampleJob": "A {amount} job with {parts} in parts",
+  "setUpTechs.parts": "Parts, back to whoever paid",
+  "setUpTechs.tech": "Your tech, {percent}% of {amount}",
+  "setUpTechs.keep": "You keep",
+
+  // Business setup step 5 (B290, B472): invite the first tech. Field, link and error words are the
+  // Team invite's (team.invite.*, team.ready.*).
+  "setUpInvite.title": "Invite your first tech",
+  "setUpInvite.subtitle": "They get a link, make a login and see the jobs you send them.",
+  "setUpInvite.skip": "Skip for now",
+  "setUpInvite.preview": "This is the message {name} gets.",
+  "setUpInvite.someone": "your tech",
+  "setUpInvite.messageTime": "9:41 AM",
+
+  // After setup (B472): what was set up. The picture's steps are Get started's (dashboard.getStarted.*).
+  "setUpReady.title": "You're ready.",
+  "setUpReady.titleName": "You're ready, {name}.",
+  "setUpReady.subtitle": "Here is what you set up. Edit it any time in Settings.",
+  "setUpReady.trade": "Trade",
+  "setUpReady.name": "Customers see",
+  "setUpReady.jobTypes": "Job types",
+  "setUpReady.withPrices": "{count}, {priced} with prices",
+  "setUpReady.share": "Tech share",
+  "setUpReady.shareValue": "{percent}% after parts",
+  "setUpReady.settleUp": "Settle-up day",
+  "setUpReady.suggested": "{day}, our suggestion",
+  "setUpReady.invited": "Invited",
+  "setUpReady.edit": "Edit",
+  "setUpReady.today": "Go to Today",
+  "setUpReady.firstJob": "Create your first job",
+  "setUpReady.preview": "Next, your first job.",
+  "setUpReady.noJobs": "{day} · no jobs yet",
+  "setUpReady.done": "{done} of {total} done",
 
   // Checks of a job type, in setup and in Settings (B475)
   "jobType.nameMissing": "Enter the job type name.",
@@ -1538,6 +1577,7 @@ export const en = {
   "team.invite.sendBy": "Send it by",
   "team.invite.phone": "Mobile phone",
   "team.invite.shareOf": "{percent}% of each job, after parts",
+  "team.invite.shareShort": "{percent}%, after parts",
   "team.invite.shareOwn": "Pick another share",
   "team.invite.them": "them",
   "team.invite.messageTitle": "Message, ready to send",

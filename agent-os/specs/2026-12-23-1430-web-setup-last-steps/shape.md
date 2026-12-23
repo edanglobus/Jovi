@@ -53,7 +53,7 @@ button ("Open WhatsApp") where Continue stands. No Finish later: Skip for now is
 
 Picture: the message as it goes out, in a phone, with the owner's name over it. "This is the message Luis gets.",
 with no name typed "This is the message your tech gets." It never holds the real link. From 900 px the form's own
-message box is hidden, as the picture shows the same words.
+message box is hidden to the eye, as the picture shows the same words (screen readers skip the picture, so they keep the box).
 
 ## Ready
 
@@ -113,6 +113,7 @@ or starts with written text (`dashboard.getStarted.title.${key}`), as PR 815's b
 | `setup/setup-invite.dom.test.tsx`                         | New title, subtitle, "Skip for now", Continue for Done; both open Ready                     |
 | `setup/set-up.dom.test.tsx`, `set-up-logo`, `setup-steps` | "of 5", five steps, the next address                                                        |
 | `router.test.ts`                                          | `/setup/techs` and `/setup/ready`                                                           |
+| `settings/hooks/use-business-logo.dom.test.tsx`           | Settings now reads the address, so the test shows it in a router                            |
 
 ## Touches
 

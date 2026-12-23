@@ -271,70 +271,9 @@
   font-size: 14px;
 }
 
-.settings-step {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 44px;
-  block-size: 44px;
-  padding: 0;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 50%;
-  background: var(--color-bg-surface);
-  color: var(--color-text-primary);
-  cursor: pointer;
-  outline: none;
-}
-
-.settings-step:disabled,
 .settings-field select:disabled {
   opacity: 0.5;
   cursor: default;
-}
-
-.settings-step:hover:enabled {
-  background: var(--color-bg-selected);
-}
-
-.settings-step:focus-visible {
-  box-shadow: 0 0 0 4px var(--color-focus-ring);
-}
-
-.settings-percent {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 96px;
-  block-size: 48px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 10px;
-  background: var(--color-bg-surface);
-  font-size: 20px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  cursor: text;
-}
-
-.settings-percent:focus-within {
-  border-color: var(--color-fg-brand);
-  box-shadow: 0 0 0 4px var(--color-focus-ring);
-}
-
-.settings-percent[data-wrong] {
-  border-color: var(--color-status-danger);
-}
-
-.settings-percent input {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 20px !important; /* ui.css makes phone fields 16 px; 20 does not zoom either */
-  color: inherit;
-  text-align: end;
-  outline: none;
 }
 
 .settings-example {

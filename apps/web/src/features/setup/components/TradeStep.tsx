@@ -59,9 +59,9 @@ export function TradeStep({
   return (
     <SetupPage
       step={1}
-      title="setUp.trade.title"
-      subtitle="setUp.trade.subtitle"
-      previewTitle="setUp.trade.preview"
+      title={t("setUp.trade.title")}
+      subtitle={t("setUp.trade.subtitle")}
+      previewTitle={t("setUp.trade.preview")}
       preview={
         <PhoneFrame>
           <p className="setup-phone-title">{t("newJob.title")}</p>

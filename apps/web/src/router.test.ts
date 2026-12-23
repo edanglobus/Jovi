@@ -296,7 +296,9 @@ describe("router web shell v4 (B344)", () => {
       "/setup",
       "/setup/business",
       "/setup/job-types",
+      "/setup/techs",
       "/setup/invite",
+      "/setup/ready",
     ];
     const memory = createRouter({
       routeTree,
@@ -381,7 +383,9 @@ describe("router split by section (B484)", () => {
     ["/settings/help", "HelpPage", () => import("./features/settings")],
     ["/settings/job-types", "JobTypesPage", () => import("./features/settings")],
     ["/setup/job-types", "SetupJobTypesPage", () => import("./features/setup")],
+    ["/setup/techs", "SetupTechsPage", () => import("./features/setup")],
     ["/setup/invite", "SetupInvitePage", () => import("./features/setup")],
+    ["/setup/ready", "SetupReadyPage", () => import("./features/setup")],
     ["/join", "JoinPage", () => import("./features/join")],
     ["/terms", "TermsPage", () => import("./features/legal")],
     ["/privacy", "PrivacyPage", () => import("./features/legal")],

@@ -58,7 +58,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Look (B449, `design/v4/login`): every page is `components/AuthPage.tsx`; a new name or icon is
   `PRODUCT_NAME`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
   clear). `linePlace` says under which field a line shows. `AuthCard` and `authStyles`
-  are only for the setup invite and the failed log out now (B348)
+  are only for the failed log out now (B348)
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
   first load: never import a trade pack, `JobTypeIcon` or a page from a file that is
@@ -68,13 +68,18 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     blocks). Once the business is there: no Back, step 2 at any address. Steps in `business-steps.ts`
   - Step 2 with a business: `SetupBusinessPage`, sends only what changed
   - Step 3, `/setup/job-types`: ticks and prices. `saveJobTypes` sends prices, added rows, then archives, through
-    `features/ui`'s `saveJobType`; then `confirmGetStartedSetup` (B488: a failure never blocks), then the invite
-  - `kept.ts`: typed rows and step 2's notes wait in the `QueryClient` (B390)
-  - Step 4 (B290): `SETUP_INVITE_PATH`, a bare card around the shared invite form of `features/ui`
-    (`useInvite`, `InviteBody`, B479); Skip and Done go to `/`. `hooks/use-setup-invite.ts` only picks the
-    business. A create's 403 or 404 keeps the form here (no `onLost`). Setup never imports team or settings
-  - Steps act on `?businessId=` (B291): `setupBusiness` picks it if the token holds it with the step's action (else
-    home, never another business); no id: the only such business. `watchSession()` after every wait
+    `features/ui`'s `saveJobType`
+  - Step 4, `/setup/techs` (B472): techs or alone, and the default tech share. Continue sends `setBusinessSplit` (also
+    unchanged; never when alone), then `confirmGetStartedSetup` (B488: 5 s at most, a failure never blocks).
+    The share's field, checks and example are `features/ui`'s (`ShareField`, `ShareStep`, `shareOf`, `exampleShares`)
+  - Step 5, `/setup/invite` (B290): the shared invite form of `features/ui` (`useInvite`, `InviteBody`, B479) by a
+    picture of the message, which never holds the real link. After a send only Continue. A create's 403 or 404
+    keeps the form here (no `onLost`). Setup never imports team or settings
+  - `/setup/ready` (B472): what was set up, read from the API; `&alone=true` hides the tech share and invites. No Edit
+    when Settings shows another business. The trade is only known in the visit that picked it. New job opens over it
+  - `kept.ts`: what was typed before Back, step 2's notes and the trade wait in the `QueryClient` (B390)
+  - Steps act on `?businessId=` (B291): `setupBusiness` picks it if the token holds it with every action the step
+    needs (else home, never another business); no id: the only such business. `watchSession()` after every wait
 - `src/features/join/` (B478): `/join#t=<token>`, the page an invite link opens in a browser, bare and
   shown to anyone (`gateFor`). The token stays in the hash and the preview's body; the API's page answer
   adds `no-referrer` and `noindex` there. Store buttons: `APP_STORE_URL`, `PLAY_STORE_URL` in the API's env
@@ -88,7 +93,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer as a row in three
   cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
-  focus goes in and back). A row's form is mounted only while open: `useRowForm` (checks, one save at a
+  focus goes in and back; `/settings?edit=share` opens one at once, B472). A row's form is mounted only while open: `useRowForm` (checks, one save at a
   time, problems) inside `RowForm`. Save sends only that row's field, then asks every read on screen again.
   Words and checks in `business-details.ts`; the logo row acts at once (`use-business-logo.ts`; the send, `LogoTile` and `ReceiptPreview` are `features/ui`'s, shared with setup). Tech
   share and Team need `team.manage` in the same business (`use-team-rows.ts`, `tech-share.ts`): always say who
