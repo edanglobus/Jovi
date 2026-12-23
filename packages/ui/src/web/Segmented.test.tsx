@@ -67,6 +67,16 @@ describe("@jovi/ui/web Segmented", () => {
     view.done();
   });
 
+  it("Given a form field (B321), then its label shows once for the eye, the group keeps the name, and the options share the width", () => {
+    const view = mount(<Segmented field label="How" options={options} value={null} />);
+    const group = view.host.querySelector('[role="radiogroup"]');
+    const label = [...view.host.querySelectorAll("span")].find((one) => one.textContent === "How");
+    expect(group?.getAttribute("aria-label")).toBe("How");
+    expect(label?.getAttribute("aria-hidden")).toBe("true");
+    expect(view.radios().every((radio) => radio.className.includes("basis-0"))).toBe(true);
+    view.done();
+  });
+
   it("Given native props (name, aria-*), then they reach the group", () => {
     const view = mount(
       <Segmented label="Range" options={options} name="range" aria-describedby="hint" />,

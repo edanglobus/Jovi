@@ -149,7 +149,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
   the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
-  An assign or a send that fails after the panel closed shows a banner on the page that names the job
+  Close the job (B321, `arrived` with `job.close`; `closeShown` in `close.ts` is the one place) opens the
+  form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in `close.ts`,
+  typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`, the send
+  in `use-close-send.ts` (one per job, photo first, same body = same key). `finished-photo.ts` draws the
+  photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
+  The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
+  An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443). An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount

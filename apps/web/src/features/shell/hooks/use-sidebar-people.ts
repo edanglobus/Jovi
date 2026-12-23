@@ -2,8 +2,8 @@
 // failed shows no card or footer, and the page renders anyway.
 import type { BusinessActions } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { viewAllBusiness } from "../../ui";
-import { readMyBusinesses, readMyLogin } from "../api";
+import { myBusinessesQuery, viewAllBusiness } from "../../ui";
+import { readMyLogin } from "../api";
 
 const FIVE_MINUTES = 5 * 60 * 1000;
 
@@ -11,11 +11,7 @@ const FIVE_MINUTES = 5 * 60 * 1000;
 export function useBusinessCard(
   businesses: BusinessActions,
 ): { name: string; owner: boolean } | null {
-  const { data } = useQuery({
-    queryKey: ["shell", "businesses"],
-    queryFn: readMyBusinesses,
-    staleTime: FIVE_MINUTES,
-  });
+  const { data } = useQuery(myBusinessesQuery);
   const shownId = viewAllBusiness(businesses);
   const shown = data?.businesses.find((business) => business.id === shownId);
   return shown ? { name: shown.name, owner: shown.owner } : null;

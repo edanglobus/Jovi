@@ -1,0 +1,134 @@
+// Spec: agent-os/specs/2026-12-23-0016-web-close-job (B321): the close rules both apps use. The
+// cases of the moved rules are the phone's, unchanged; the phone's own tests stay as they are.
+import { describe, expect, it } from "vitest";
+import {
+  addPart,
+  askPreview,
+  changeCount,
+  closeKey,
+  closeOutcome,
+  fitLongEdge,
+  MAX_CLOSE_CENTS,
+  needsPartsConfirm,
+  PHOTO_LONG_EDGE,
+  partsTotals,
+  photoRuleFor,
+  pickMethod,
+  pickPaidTo,
+  previewAnswered,
+  removePart,
+  startPreview,
+} from "./index";
+
+const businessId = "0193b6a0-7c00-7000-8000-0000000000b1";
+const emptyCloseForm = () => ({
+  paymentMethod: null,
+  paidTo: "tech" as const,
+  paidToByHand: false,
+});
+
+describe("Given the rules moved to `@jovi/shared`, then every phone close test passes with no change to its lines", () => {
+  it("Given a payment method, when it is picked, then paid to starts as me for cash, check, Zelle and Venmo and the business for card", () => {
+    const form = emptyCloseForm();
+    for (const method of ["cash", "check", "zelle", "venmo"] as const) {
+      expect(pickMethod(form, method).paidTo).toBe("tech");
+    }
+    expect(pickMethod(form, "card").paidTo).toBe("business");
+  });
+
+  it("Given the tech switched paid to by hand, when they pick another method, then their pick stays", () => {
+    const switched = pickPaidTo(pickMethod(emptyCloseForm(), "cash"), "business");
+    expect(pickMethod(switched, "zelle").paidTo).toBe("business");
+    expect(pickMethod(switched, "zelle").paymentMethod).toBe("zelle");
+  });
+
+  const capacitor = {
+    name: "Run capacitor",
+    eachCents: 640,
+    count: 2,
+    paidBy: "business" as const,
+  };
+  const nuts = { name: "Wire nuts", eachCents: 1820, count: 1, paidBy: "tech" as const };
+
+  it("Given parts with price each and count, when the totals show, then each line costs price × count and the totals split by who paid", () => {
+    const parts = addPart(addPart([], capacitor), nuts);
+    expect(partsTotals(parts)).toEqual({
+      lines: 2,
+      totalCents: 3100,
+      techPaidCents: 1820,
+      businessPaidCents: 1280,
+    });
+  });
+
+  it("Given a part line, when its count changes, then it stays between 1 and 999", () => {
+    const parts = addPart([], capacitor);
+    expect(changeCount(parts, 0, -1)[0]?.count).toBe(1);
+    expect(changeCount(parts, 0, -5)[0]?.count).toBe(1);
+    expect(changeCount([{ ...capacitor, count: 999 }], 0, 1)[0]?.count).toBe(999);
+  });
+
+  it("Given a part with no name or no price, when it is added, then it is not added", () => {
+    expect(addPart([], { ...capacitor, name: "  " })).toEqual([]);
+    expect(addPart([], { ...capacitor, eachCents: 0 })).toEqual([]);
+  });
+
+  it("Given 50 parts, when another is added, then it is not added (the API limit)", () => {
+    const fifty = Array.from({ length: 50 }, () => capacitor);
+    expect(addPart(fifty, nuts)).toHaveLength(50);
+  });
+
+  it("Given a part line, when it is removed, then the others stay", () => {
+    expect(removePart([capacitor, nuts], 0)).toEqual([nuts]);
+  });
+
+  it("Given parts that cost more than the amount, when the tech closes, then the confirm question is needed", () => {
+    expect(needsPartsConfirm(1000, [nuts])).toBe(true);
+    expect(needsPartsConfirm(1820, [nuts])).toBe(false);
+  });
+
+  const big = { name: "Safe", eachCents: MAX_CLOSE_CENTS / 2, count: 1, paidBy: "tech" as const };
+
+  it("Given a line that would cost more than the close limit, when it is added or counted up, then it is refused", () => {
+    expect(addPart([], { ...big, count: 3 })).toEqual([]);
+    const parts = addPart([], big);
+    expect(changeCount(changeCount(parts, 0, 1), 0, 1)[0]?.count).toBe(2);
+  });
+
+  const body = { businessId, result: "customer_canceled", cancelReason: "Left" } as const;
+  let n = 0;
+  const newId = () => `key-${++n}`;
+
+  it("Given the same close sent again after a lost answer, when it is sent, then it uses the same key", () => {
+    const first = closeKey(null, body, newId);
+    expect(closeKey(first, { ...body }, newId).key).toBe(first.key);
+  });
+
+  it("Given a changed body, when it is sent, then it uses a new key", () => {
+    const first = closeKey(null, body, newId);
+    expect(closeKey(first, { ...body, cancelReason: "Gone" }, newId).key).not.toBe(first.key);
+  });
+
+  it("Given two previews were asked and the older answer comes last, when it arrives, then it is dropped", () => {
+    const asked = { businessId, amountCents: 100, paymentMethod: "cash" as const };
+    const first = askPreview(startPreview(), asked);
+    const second = askPreview(first.state, asked);
+    const late = { ok: false as const, error: { code: "not_found", message: "" } };
+
+    const state = previewAnswered(second.state, first.ticket as number, late);
+
+    expect(state.view).toEqual({ kind: "loading" });
+  });
+
+  it("Given a 409 illegal_status_change or a 404, when the answer comes back, then the job changed", () => {
+    for (const code of ["illegal_status_change", "not_found"]) {
+      expect(closeOutcome({ ok: false, error: { code, message: "" } })).toEqual({
+        kind: "changed",
+      });
+    }
+  });
+
+  it("Given a 4000 x 3001 photo, when its size is worked out, then the long edge is exactly 1600 and both sides are whole pixels", () => {
+    expect(fitLongEdge(4000, 3001, PHOTO_LONG_EDGE)).toEqual({ width: 1600, height: 1200 });
+    expect(photoRuleFor("photo")).toEqual({ longEdge: 1600, quality: 0.7 });
+  });
+});

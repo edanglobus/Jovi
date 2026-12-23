@@ -83,6 +83,7 @@ export * from "./layout";
 export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./link";
 // Range words (B310).
 export { priceRangeText } from "./money-text";
+export { myBusinessesQuery } from "./my-businesses";
 // New owner home (B286): a page opens the shell's New job drawer.
 export { NewJobOpener, useOpenNewJob } from "./new-job-opener";
 // The job panel (B374): what still opens over it.

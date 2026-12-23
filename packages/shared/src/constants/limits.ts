@@ -9,6 +9,9 @@ export const INVITE_DAYS = 7;
 /** Upper limit for one amount or part line: $100,000. A typo, not a real job, above it. */
 export const MAX_CLOSE_CENTS = 10_000_000;
 
+/** Characters in the name of a part on a job. */
+export const MAX_PART_NAME = 100;
+
 /** Digits in a sign-in SMS code (login spec). */
 export const SMS_CODE_LENGTH = 6;
 

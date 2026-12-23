@@ -1,24 +1,33 @@
 // The open job's detail (B157): asked when a row opens, dropped from memory with the drawer.
-import type { JobDetail } from "@jovi/shared";
+import { codeOf, type JobDetail } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { readJobDetail } from "../api";
 
 /** What the drawer shows below the row's part. */
 export type JobDetailView =
   | { state: "loading" }
-  | { state: "error"; onRetry: () => void }
+  /** `refused`: gone, or no longer theirs to read. */
+  | { state: "error"; refused: boolean; onRetry: () => void }
   | { state: "ready"; job: JobDetail };
+
+const REFUSED = ["not_found", "forbidden", "permission_denied"];
+
+/** Under ["jobs"], so every jobs reload reads it again. */
+export const jobDetailKey = (businessId: string | null, jobId: string | null) =>
+  ["jobs", "detail", businessId, jobId] as const;
 
 export function useJobDetail(businessId: string | null, jobId: string | null): JobDetailView {
   const query = useQuery({
-    queryKey: ["jobs", "detail", businessId, jobId],
+    queryKey: jobDetailKey(businessId, jobId),
     queryFn: () => readJobDetail(businessId as string, jobId as string),
     enabled: businessId !== null && jobId !== null,
     staleTime: 0,
     // Contact and notes leave memory with the drawer.
     gcTime: 0,
   });
-  if (query.data) return { state: "ready", job: query.data };
-  if (query.isError) return { state: "error", onRetry: () => void query.refetch() };
+  // Refused: gone, or no longer theirs. What was read before must not stay on screen.
+  const refused = query.isError && REFUSED.includes(codeOf(query.error) ?? "");
+  if (query.data && !refused) return { state: "ready", job: query.data };
+  if (query.isError) return { state: "error", refused, onRetry: () => void query.refetch() };
   return { state: "loading" };
 }

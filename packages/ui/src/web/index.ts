@@ -27,6 +27,7 @@ export {
   DrawerAmount,
   type DrawerFact,
   DrawerFacts,
+  DrawerFields,
   type DrawerLine,
   DrawerLines,
   DrawerNote,
@@ -35,6 +36,8 @@ export {
   type DrawerPersonProps,
   DrawerPhoto,
   type DrawerPhotoProps,
+  DrawerRow,
+  type DrawerRowProps,
   DrawerSection,
   type DrawerSectionProps,
 } from "./DrawerParts";

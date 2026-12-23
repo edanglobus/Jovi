@@ -6,6 +6,7 @@ import {
   HELD_READ_MS,
   INVITE_DAYS,
   MAX_CLOSE_CENTS,
+  MAX_PART_NAME,
   OFFER_ALERT_MINUTES,
 } from "./limits";
 
@@ -27,6 +28,14 @@ describe("limits", () => {
       partLineSchema.safeParse({ name: "Key", quantity: 1, costCents, paidBy: "tech" }).success;
     expect(close(MAX_CLOSE_CENTS)).toBe(true);
     expect(close(MAX_CLOSE_CENTS + 1)).toBe(false);
+    const named = (length: number) =>
+      partLineSchema.safeParse({
+        name: "a".repeat(length),
+        quantity: 1,
+        costCents: 100,
+        paidBy: "tech",
+      }).success;
+    expect([named(MAX_PART_NAME), named(MAX_PART_NAME + 1)]).toEqual([true, false]);
   });
 });
 

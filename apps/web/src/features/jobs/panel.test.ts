@@ -99,12 +99,20 @@ describe("panel head", () => {
 });
 
 describe("panel footer", () => {
-  const all = { canAssign: true, canCancel: true, canEdit: true, canCorrect: true, freeTechs: 2 };
+  const all = {
+    canAssign: true,
+    canCancel: true,
+    canEdit: true,
+    canCorrect: true,
+    canClose: true,
+    freeTechs: 2,
+  };
   const none = {
     canAssign: false,
     canCancel: false,
     canEdit: false,
     canCorrect: false,
+    canClose: false,
     freeTechs: 2,
   };
 
@@ -116,11 +124,13 @@ describe("panel footer", () => {
     expect(footer("new", { freeTechs: 0 }).main).toBeNull();
     expect(footer("offered").main).toBe("resend");
     expect(footer("accepted").main).toBeNull();
+    expect(footer("on_the_way").main).toBeNull();
+    expect(footer("arrived")).toEqual({ main: "close", others: ["cancel", "edit"] });
     expect(footer("done", { canEdit: false })).toEqual({ main: null, others: ["correct"] });
   });
 
   it("Given no permissions, then no status has a button", () => {
-    for (const status of ["new", "offered", "accepted", "done", "canceled"] as const) {
+    for (const status of ["new", "offered", "accepted", "arrived", "done", "canceled"] as const) {
       expect(panelFooter({ status, ...none })).toEqual({ main: null, others: [] });
     }
   });
