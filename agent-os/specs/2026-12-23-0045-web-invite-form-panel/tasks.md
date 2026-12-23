@@ -1,0 +1,18 @@
+# Tasks: web invite form, ready state and waiting list (B479)
+
+Status: approved
+Spec approved by: Edan on 2026-12-22, for the parent spec `../2026-12-22-2345-invite-channels/`; autopilot
+derived these lines from it. "Differences from the pictures and the parent" are autopilot's small choices
+
+- [x] 1. Save spec documentation (no contract change, no table)
+- [ ] 2. Merge `pre-develop` with PR 784 in it
+- [ ] 3. Write failing tests for every acceptance line, change the old ones listed in `shape.md` (red)
+- [ ] 4. `smsUrl`, `whatsAppUrl` in `@jovi/shared`; icon names and `DrawerActions` in `packages/ui` (green)
+- [ ] 5. `ShareChoices` out of `MemberDrawer`; the tech panel's tests pass unchanged (green)
+- [ ] 6. `invite.ts`, `use-invite.ts`, `InviteBody`; drop `InviteLink` and the unused words (green)
+- [ ] 7. Team: `InviteDrawer`, `WaitingTable`, the waiting invite, Cancel invite; drop `InviteDialog` (green)
+- [ ] 8. Setup's invite page on the shared form, nothing else in `setup` (green)
+- [ ] 9. Help answer; `apps/web/AGENTS.md` (team, setup step, ui lines), `packages/ui/AGENTS.md`
+- [ ] 10. Compare with both pictures at 1440, 1000 and 390 px; first load under 350,000 bytes
+- [ ] 11. `pnpm verify` green, `code-reviewer`, `security-reviewer`, `spec-verifier`, retro
+- [ ] 12. Tick the web lines in the parent's `acceptance.md`; "Web and phone form" waits for B480
