@@ -1,4 +1,4 @@
-// Day by technician: Unassigned, then a column per tech; blocks by business-time start and
+// Day by technician: Needs a tech, then a column per tech; blocks by business-time start and
 // length. Many techs scroll sideways; long names are cut with "…".
 import type { Calendar } from "@jovi/shared";
 import { colors, space, textStyles } from "@jovi/ui";
@@ -18,7 +18,7 @@ export function DayGrid({
 }: {
   calendar: Calendar;
   nowMinute: number | null;
-  /** A tap on the grid: the column (null = Unassigned) and minutes since the day's midnight. */
+  /** A tap on the grid: the column (null = Needs a tech) and minutes since the day's midnight. */
   onTapSlot?: (techId: string | null, minute: number) => void;
 }) {
   const columns = dayColumns(calendar);

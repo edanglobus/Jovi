@@ -242,10 +242,10 @@ function PartsChecks({ correction, close }: Pick<JobDrawerProps, "correction" | 
 
 /** "Needs a tech · 1039" with its dot, and the urgent mark. */
 function Status({ job }: { job: JobListItem }) {
-  const { words, tone } = headStatus(job);
+  const { words, ...dot } = headStatus(job);
   return (
     <span style={{ display: "flex", flexWrap: "wrap", columnGap: "var(--space-md)" }}>
-      <Badge tone={tone}>{t("jobs.rowTitle", { type: words, number: job.number })}</Badge>{" "}
+      <Badge {...dot}>{t("jobs.rowTitle", { type: words, number: job.number })}</Badge>{" "}
       {job.urgent ? (
         <span style={{ color: "var(--color-status-danger)", fontWeight: 500 }}>
           {t("jobs.urgent")}

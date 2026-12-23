@@ -117,6 +117,17 @@ describe("Owner job", () => {
     expect(view.rows.map((row) => row.key)).toEqual(["status", "techShare"]);
   });
 
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given a new, an offered and an arrived job, when the owner's job opens, then it says Needs a tech, Needs a tech and Arrived", () => {
+    const statuses = ["new", "offered", "arrived"] as const;
+
+    const words = statuses.map(
+      (status) => rowOf(ownerJobView(job({ status }), 35, ctx), "status")?.value,
+    );
+
+    expect(words).toEqual(["Needs a tech", "Needs a tech", "Arrived"]);
+  });
+
   it("Given Owner job is loading, fails or is offline, when it shows, then it shows the loading, error with retry, or offline state card", () => {
     const loading = ownerJobState({ isPending: true, data: undefined, offline: false });
     const failed = ownerJobState({ isPending: false, data: undefined, offline: false });
@@ -157,10 +168,12 @@ describe("Owner job, given back", () => {
     });
   });
 
-  it('Given a given-back job that is `new`, when Owner job shows, then the Status row reads "Unassigned again"', () => {
+  // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  it("Given a job a tech gave back, when the owner's job opens, then the status says Needs a tech and the banner says who gave it back", () => {
     const view = ownerJobView(givenBack(), 35, noon);
 
-    expect(rowOf(view, "status")?.value).toBe("Unassigned again");
+    expect(rowOf(view, "status")?.value).toBe("Needs a tech");
+    expect(view.givenBack?.title).toBe("Dani gave this job back");
   });
 
   it("Given a hand-back on another day, when Owner job shows, then the banner's time reads `Mon D time`", () => {
@@ -181,7 +194,7 @@ describe("Owner job, given back", () => {
     const view = ownerJobView(job({ status: "new", techId: null, techName: null }), 35, noon);
 
     expect(view).toHaveProperty("givenBack", null);
-    expect(rowOf(view, "status")?.value).toBe("Unassigned");
+    expect(rowOf(view, "status")?.value).toBe("Needs a tech");
   });
 
   it("Given a 300-character reason, when Owner job shows, then the banner shows it in full (it wraps)", () => {

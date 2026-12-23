@@ -11,6 +11,7 @@ import {
   formatTime,
   type JobDetail,
   type JobStatus,
+  statusWord,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { ownerJobEditRoute } from "./routes";
@@ -75,10 +76,7 @@ export function ownerJobView(
 ): OwnerJobView {
   const customer = job.customer;
   const given = job.givenBack;
-  const status =
-    given && job.status === "new"
-      ? t("ownerJob.status.givenBack")
-      : t(`ownerJob.status.${job.status}`);
+  const status = t(`status.${statusWord(job.status)}`);
   const rows: OwnerJobRow[] = [{ key: "status", label: t("ownerJob.status"), value: status }];
   if (job.quotedPriceCents !== null) {
     rows.push({

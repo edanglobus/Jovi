@@ -1,36 +1,38 @@
 // Token colors for the legend's five looks, the same map as the phone's looks.ts. Tokens only.
-import type { StatusLook } from "../calendar";
+import type { StatusWord } from "@jovi/shared";
 
 export const looks: Record<
-  StatusLook,
+  StatusWord,
   { fill: string; edge: string; ink: string; dashed?: boolean }
 > = {
-  scheduled: { fill: "var(--color-soft)", edge: "var(--color-ink-muted)", ink: "var(--color-ink)" },
+  accepted: { fill: "var(--color-soft)", edge: "var(--color-ink-muted)", ink: "var(--color-ink)" },
   on_the_way: {
     fill: "var(--color-accent-soft)",
     edge: "var(--color-accent)",
     ink: "var(--color-ink)",
   },
-  in_progress: {
+  arrived: {
     fill: "var(--color-accent)",
     edge: "var(--color-accent)",
     ink: "var(--color-surface)",
   },
-  closed: {
+  done: {
     fill: "var(--color-success-soft)",
     edge: "var(--color-success)",
     ink: "var(--color-ink)",
   },
-  offered: {
+  needs_tech: {
     fill: "var(--color-warning-soft)",
     edge: "var(--color-warning)",
     ink: "var(--color-ink)",
     dashed: true,
   },
+  // The calendar leaves canceled jobs out; here so every word has a look.
+  canceled: { fill: "var(--color-soft)", edge: "var(--color-ink-muted)", ink: "var(--color-ink)" },
 };
 
-/** Legend order in the design. */
-export const legend: StatusLook[] = ["scheduled", "on_the_way", "in_progress", "closed", "offered"];
+/** Legend order: as a job moves. No Canceled: the calendar leaves it out. */
+export const legend: StatusWord[] = ["needs_tech", "accepted", "on_the_way", "arrived", "done"];
 
 /** Height of one hour on the grid and of the column heads, in px (design). */
 export const HOUR_HEIGHT = 52;

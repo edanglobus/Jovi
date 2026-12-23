@@ -77,7 +77,7 @@ export function OwnerCalendars({ businessIds }: { businessIds: readonly string[]
                 },
               ]}
             />
-            <Text style={styles.legendText}>{t(`calendar.look.${look}`)}</Text>
+            <Text style={styles.legendText}>{t(`status.${look}`)}</Text>
           </View>
         ))}
       </View>
