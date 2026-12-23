@@ -1,6 +1,7 @@
 # Shape: email-stopped-alert
 
-Backlog: B509. When emails stop, Edan gets an email from Google within minutes, not from a customer.
+Backlog: B509. When emails stop, Edan hears it from Google, not from a customer:
+within minutes for login codes, invites and limits, within about 15 minutes (the last retry) for customer emails.
 
 ## What exists today
 
@@ -21,7 +22,7 @@ Backlog: B509. When emails stop, Edan gets an email from Google within minutes, 
 | `email_business_cap_reached`                                                                             | error | yes   | The same for one business                       |
 | `... email failed` (receipt, invoice, on the way, review, feedback; soon estimate), reason `not_allowed` | error | yes   | Our key or domain is refused                    |
 | `event delivery gave up`, `queue item parked`, from `EmailSendFailed`                                    | error | yes   | The provider was down through every retry       |
-| `... email failed`, reason `rejected`                                                                    | error | no    | One bad address, not an outage                  |
+| `... email failed`, reason `rejected`                                                                    | error | no    | Mostly one bad address (see Known gaps)         |
 | `event delivery failed`, `queue item failed`                                                             | warn  | no    | A retry is coming                               |
 | `email_daily_cap_near`                                                                                   | warn  | no    | Emails still go out                             |
 
@@ -57,6 +58,15 @@ the person who decides on access.
 - `alert_email` has no default: an apply can't silently skip the alert. The address lives in the
   git-ignored `terraform.tfvars`; `terraform.tfvars.example` shows a made-up one
 - No API code change
+
+## Known gaps
+
+- **A mistyped log in or invite address can fire the alert**: Resend answers 400 or 422, and
+  `email_code_send_failed`, `invite_email_send_failed` and `email_change_notice_failed` don't say it was
+  `rejected`. The alert text says so. Follow-up (API code, not here): log the safe reason (`rejected`,
+  `not_allowed`, `unavailable`, never the vendor's error) on these lines and leave `rejected` out of the filter
+- **A bad `EMAIL_FROM` is `rejected` too** (Resend 400 or 422), so customer emails fail with no alert. Only a
+  failed login code, invite or change notice fires it then. The follow-up must keep one signal for this case
 
 ## Needs Edan (one bootstrap apply on his PC, same visit as B403)
 

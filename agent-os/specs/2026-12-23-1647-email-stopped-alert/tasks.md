@@ -1,8 +1,8 @@
 # Tasks: email-stopped-alert
 
-Status: approved
-Spec approved by: autopilot default (small, reversible, nothing changes until Edan applies) on 2026-12-23.
-Edan did not approve it himself; his apply on his own PC is the go-live step
+Status: built, waits for Edan's apply
+Spec approved by: nobody yet. An operations chore, built by autopilot's default on 2026-12-23. It takes
+effect only when Edan runs the apply himself, so his apply is the approval
 
 - [x] 1. Spec
 - [x] 2. Red: `scripts/email-alert.test.mjs`, and the `error.name` line in `apps/api/src/integrations/email/email.test.ts`
@@ -12,4 +12,4 @@ Edan did not approve it himself; his apply on his own PC is the go-live step
       `--payload-type=json --severity=ERROR --monitored-resource-type=cloud_run_revision` and
       `service_name=jovi-api`), quoted for PowerShell too
 - [x] 6. `standards/global/logging.md`: a new "emails stopped" event goes on the alert's list
-- [ ] 7. Reviews (code, security, spec), `pnpm verify`, retro, PR ready
+- [x] 7. Reviews (code, security, spec), `pnpm verify`, retro, PR ready

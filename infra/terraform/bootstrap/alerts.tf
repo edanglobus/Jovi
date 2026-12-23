@@ -14,8 +14,9 @@ locals {
     "invite_email_send_failed",
   ]
 
-  # The last line catches every customer email, also kinds added later. "rejected" is one bad
-  # address, not an outage. Retries are warnings, so they don't match.
+  # The last line catches every customer email, also kinds added later. "rejected" is mostly one bad
+  # address, not an outage. Retries are warnings, so they don't match. The names above can't tell a
+  # mistyped address from an outage: their lines don't say "rejected".
   email_stopped_filter = <<-EOT
     resource.type="cloud_run_revision"
     resource.labels.service_name="jovi-api"
@@ -71,7 +72,8 @@ resource "google_monitoring_alert_policy" "emails_stopped" {
       The API in **${each.key}** could not send an email, or reached a daily limit. People may not get
       login codes, invites or receipts.
 
-      1. The log line says which kind: [open the logs](https://console.cloud.google.com/logs/query?project=${each.value.project_id})
+      1. The log line says which kind: [open the logs](https://console.cloud.google.com/logs/query?project=${each.value.project_id}).
+         Only one `email_code_send_failed` or `invite_email_send_failed`? It may be a mistyped address, not an outage
       2. A name that ends in `_cap_reached` is our own limit: too many emails today, or someone abuses it
       3. Else look at Resend: its [status page](https://resend-status.com), then the quota and the domain in its dashboard
       4. All fine there? Check the key: the secret `email-api-key` in Secret Manager
