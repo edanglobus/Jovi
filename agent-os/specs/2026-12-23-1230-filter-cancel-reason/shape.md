@@ -8,11 +8,11 @@ product spec F9 "tap any number to open the filtered job list" and F10).
 
 Three new optional fields in `jobFiltersSchema`. No new route, no new error code.
 
-| Field          | Shape                             | Matches                                    |
-| -------------- | --------------------------------- | ------------------------------------------ |
-| `cancelKinds`  | 1 or more of `cancelKinds`        | canceled jobs with one of these reasons    |
-| `canceledFrom` | UTC time                          | canceled jobs closed at or after it        |
-| `canceledTo`   | UTC time, after `canceledFrom`    | canceled jobs closed before it             |
+| Field          | Shape                          | Matches                                 |
+| -------------- | ------------------------------ | --------------------------------------- |
+| `cancelKinds`  | 1 or more of `cancelKinds`     | canceled jobs with one of these reasons |
+| `canceledFrom` | UTC time                       | canceled jobs closed at or after it     |
+| `canceledTo`   | UTC time, after `canceledFrom` | canceled jobs closed before it          |
 
 - Taken by `POST /v1/jobs/search`, `POST /v1/jobs-table/search`, `POST /v1/exports/jobs` and
   `POST /v1/exports/jobs/queue`. Access and answers stay as they are
