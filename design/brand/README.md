@@ -8,7 +8,7 @@ Name **Servlex** and icon A approved by Edan on 2026-12-22 (Figma page "08 New l
 - **Name**: Inter Semi Bold beside the icon, written "Servlex", drawn by `Logo` in `@jovi/ui`
 - **In the apps**: always `AppLogo` from `features/brand` (web and phone have their own), with
   `collapsed` for the icon alone. Never a letter in a square, never a second copy of the picture.
-  The phone's start screen is `splash-icon.png`; Expo Go shows its own icon, only a real build shows ours
+  The phone's start screen is the mascot (`splash-mascot.png`); Expo Go shows its own icon, only a real build shows ours
 
 ## Change the name or the icon
 

@@ -5,6 +5,7 @@ import { PRODUCT_NAME, statusTexts } from "@jovi/shared";
 // later with the same keys. Words fit any service business, not only locksmiths.
 export const en = {
   "app.name": PRODUCT_NAME,
+  "app.starting": "Getting your day ready",
   "app.tagline": "Jobs, team and money in one place",
   "app.crash.title": "Something went wrong",
   "app.crash.body": "Your data is safe. Try again.",
@@ -175,7 +176,8 @@ export const en = {
   "me.data.failed": "We couldn't make your file. Check your connection and try again.",
   // Help (B328, design v0-release/phone-help). Never a promise of how soon we answer
   "me.help.title": "Help",
-  "me.help.heading": "How can we help?",
+  "me.help.heading": "Stuck? Ask me.",
+  "me.help.answer": "Write to us, or look at the questions below.",
   "me.help.emailUs": "Email us",
   "me.help.emailFailed": "We couldn't open an email app. Write to {address}.",
   "me.help.feedback": "Send feedback",

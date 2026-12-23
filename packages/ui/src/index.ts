@@ -33,6 +33,7 @@ export { MoreRow, type MoreRowProps } from "./components/MoreRow";
 export { NoteBox, type NoteBoxProps } from "./components/NoteBox";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
+export { PeekOver, type PeekOverProps } from "./components/PeekOver";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented";
 export {
@@ -41,6 +42,7 @@ export {
   type ShareChoicesProps,
 } from "./components/ShareChoices";
 export { SheetPage, type SheetPageProps } from "./components/SheetPage";
+export { StartPage, type StartPageProps } from "./components/StartPage";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { StepRow, type StepRowProps } from "./components/StepRow";
 export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";

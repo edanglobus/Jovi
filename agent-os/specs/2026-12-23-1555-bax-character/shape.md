@@ -53,6 +53,8 @@ His name and look may still change after the trademark check. Then only the bran
 
 ## Small choices (Claude's, easy to change)
 
+- The phone's own start screen shows him too, 300 wide on iOS and 160 on Android, which cuts that picture to a circle.
+  It needs a new app build; until then the icon shows first
 - Web log in and forgot password show him; create account keeps the phone picture, as someone new wants to see the product
 - Web Jobs with no job at all hides the search and filters, as drawn. "Bring in old jobs" is left out until the
   web can import (no row yet), and the text does not mention Excel. This replaces the B101 rule that the page said
