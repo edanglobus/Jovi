@@ -211,7 +211,7 @@ export function AssignDrawer(props: AssignDrawerProps) {
           }}
         >
           <Fact name={t("calendar.assign.when")}>{whenLine(job, now, timeZone)}</Fact>
-          <Fact name={t("calendar.assign.where")}>{job.address}</Fact>
+          {job.address ? <Fact name={t("calendar.assign.where")}>{job.address}</Fact> : null}
           {customer ? <Fact name={t("calendar.assign.customer")}>{customer}</Fact> : null}
         </dl>
         <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
