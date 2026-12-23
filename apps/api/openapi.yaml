@@ -1106,8 +1106,10 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description:
-            "rate_limited: Channel email: 20 invite emails a day for the business, or 3 to this
-            address. Nothing is saved or sent"
+            "rate_limited: Channel email: 20 invite emails a day for the business, 3 to this
+            address, or no email left today for the business or for all businesses (UTC day).
+            Retry-After gives the seconds to wait. Nothing is saved or sent; text and WhatsApp still
+            work"
           content:
             application/json:
               schema:
@@ -2409,8 +2411,10 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description:
-            "rate_limited: Channel email: 20 invite emails a day for the business, or 3 to this
-            address. Nothing is saved or sent"
+            "rate_limited: Channel email: 20 invite emails a day for the business, 3 to this
+            address, or no email left today for the business or for all businesses (UTC day).
+            Retry-After gives the seconds to wait. Nothing is saved or sent; text and WhatsApp still
+            work"
           content:
             application/json:
               schema:
