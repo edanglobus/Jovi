@@ -302,7 +302,7 @@ export const resendInvoice = defineRoute({
   path: "/v1/invoices/{invoiceId}/resend",
   tag: "documents",
   summary:
-    "Email a sent or paid invoice again, with the same PDF, to the address it was sent to. For another address make a new version",
+    "Email a sent or paid invoice again to the address it was sent to. A paid one goes with a PDF that says when and how it was paid; getInvoicePdf still answers the PDF as it was sent. For another address make a new version",
   access: "job.close",
   idempotent: true,
   params: invoiceParams,
