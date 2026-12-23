@@ -9,10 +9,10 @@ open the filtered job list". Web only: no API, contract or database change.
 
 The card counts jobs canceled in the month (business time), without "Made by mistake".
 
-| Part       | Value                                                                            |
-| ---------- | -------------------------------------------------------------------------------- |
-| URL        | `/jobs?month=2026-12&gotAway=true`, one more value of the B266 drill             |
-| Reasons    | `cancelKinds`: the shared list without `made_by_mistake`, so a new reason joins  |
+| Part       | Value                                                                             |
+| ---------- | --------------------------------------------------------------------------------- |
+| URL        | `/jobs?month=2026-12&gotAway=true`, one more value of the B266 drill              |
+| Reasons    | `cancelKinds`: the shared list without `made_by_mistake`, so a new reason joins   |
 | Month      | `canceledFrom`, `canceledTo`: `monthBounds` in the business zone, the whole month |
 | Never sent | `doneFrom`, `doneTo` (they match done jobs only), `from`, `to` (the start time)   |
 
