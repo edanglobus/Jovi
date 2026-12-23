@@ -127,7 +127,8 @@ sentences as the web's.
 ## Size
 
 5,400,000 bytes is the limit and about 140,000 are left. Icons `chat`, `message`, `mail` and `link` are already in the phone's `Icon`. Keep this
-under 30,000 bytes; measure with `expo export --clear --source-maps`. Never raise the limit here.
+under 32,000 bytes; measure with `expo export --clear --source-maps`. Never raise the limit here. The cap was 30,000: the review's
+fixes (a refusal clears what was read) needed about 900 more, and #818 gives back about 250,000.
 
 ## Decisions (autopilot, easy to change)
 

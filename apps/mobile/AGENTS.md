@@ -40,6 +40,8 @@ Before writing code that touches an Expo, EAS or React Native API:
   both apps share are in `@jovi/shared` (`invite-rules.ts`)
 - The join link lives only in the flow's state: never in the view, a query, a route, storage or a log. A new way to send it goes in
   `way()`; a failed resend that may have killed it goes through `end()`
+- A refused read (403, `no_business`, 404) is the query's answer, `{ refused: code }`, never its error: TanStack Query keeps the last
+  answer through errors, so names and phones would come back
 - After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
 ## Commands
