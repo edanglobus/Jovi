@@ -1,16 +1,30 @@
-// What setup's step 3 must still know when it opens (B322): typed rows after Back, and what step 2 has
-// to say. In the page's QueryClient, so a reload or the next person never gets it (B390).
+// What a setup step must still know when it opens (B322, B472): what was typed there before Back, what
+// step 2 has to say, and the trade for Ready. In the page's QueryClient, so a reload or the next person
+// never gets it (B390).
 import type { TradePackKey } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
+import type { InviteForm } from "../ui";
 import type { LogoEnd } from "./business-steps";
 import type { JobTypeRow } from "./job-types-steps";
 
+/** Step 4's answers. */
+export interface TechsAnswer {
+  isAlone: boolean;
+  /** The share as typed; null: nothing typed over the saved one. */
+  typed: string | null;
+}
+
 export interface Kept {
-  rows?: readonly JobTypeRow[];
+  rows?: readonly JobTypeRow[] | undefined;
   /** How step 2 left the picked logo. */
-  logo?: LogoEnd;
+  logo?: LogoEnd | undefined;
   /** The trade the business was first saved with, when another was picked later. */
-  savedPack?: TradePackKey | null;
+  savedPack?: TradePackKey | null | undefined;
+  /** The trade the job list came from: the API doesn't answer it. */
+  trade?: TradePackKey;
+  techs?: TechsAnswer | undefined;
+  /** Never the join link. */
+  invite?: InviteForm | undefined;
 }
 
 const KEPT = ["setup", "kept"] as const;

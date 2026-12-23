@@ -1,5 +1,5 @@
-// Web ChoiceTiles (design v4 onboarding, web-setup-1-trade): one pick from tiles with an icon, two in a
-// row, one on a phone. A radio group: the arrow keys move the pick.
+// Web ChoiceTiles (design v4 onboarding, web-setup-1-trade and -4-techs-and-share): one pick from tiles
+// with an icon or a second line, two in a row, one on a phone. A radio group: the arrow keys move the pick.
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { type ReactNode, useId } from "react";
@@ -9,7 +9,9 @@ import { FieldLine } from "./FieldLine";
 
 export type ChoiceTile<T extends string> = Choice<T> & {
   /** Decoration: it takes the tile's color. */
-  icon: ReactNode;
+  icon?: ReactNode;
+  /** What the pick means, under its label. */
+  line?: string;
 };
 
 export type ChoiceTilesProps<T extends string> = {
@@ -48,13 +50,22 @@ export function ChoiceTiles<T extends string>({
               "data-checked:border-fg-brand data-checked:bg-bg-brand-subtle",
             )}
           >
-            <span
-              aria-hidden="true"
-              className="flex shrink-0 text-text-secondary group-data-checked:text-fg-brand"
-            >
-              {choice.icon}
-            </span>
-            <span className="min-w-0 wrap-anywhere">{choice.label}</span>
+            {choice.icon ? (
+              <span
+                aria-hidden="true"
+                className="flex shrink-0 text-text-secondary group-data-checked:text-fg-brand"
+              >
+                {choice.icon}
+              </span>
+            ) : null}
+            {choice.line ? (
+              <span className="flex min-w-0 flex-col wrap-anywhere">
+                <span className="font-[600]">{choice.label}</span>{" "}
+                <span className="text-body-small font-[400] text-text-tertiary">{choice.line}</span>
+              </span>
+            ) : (
+              <span className="min-w-0 wrap-anywhere">{choice.label}</span>
+            )}
           </Radio.Root>
         ))}
       </RadioGroup>

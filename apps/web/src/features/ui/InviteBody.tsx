@@ -1,7 +1,7 @@
 // What a step of the invite form shows (B479, design/v4/invite-tech/web-invite.png and
 // web-invite-ready.png): no head, no buttons and no width of its own, so Team's side panel and
 // setup's page each draw around it.
-import { INVITE_NAME_MAX, PRODUCT_NAME } from "@jovi/shared";
+import { INVITE_NAME_MAX } from "@jovi/shared";
 import {
   DrawerActions,
   DrawerField,
@@ -16,7 +16,7 @@ import {
 import type { CSSProperties } from "react";
 import { t } from "../../i18n";
 import { firstNameOf } from "./first-name";
-import { inviteMessage } from "./invite";
+import { messageText } from "./invite";
 import { ShareChoices } from "./ShareChoices";
 import { muted, text } from "./styles";
 import type { InviteView } from "./use-invite";
@@ -38,8 +38,14 @@ const WAYS = [
   { value: "email", label: t("team.way.email") },
 ] as const;
 
+type FieldsProps = {
+  invite: InviteView;
+  /** `lg`: the fields of a page of their own (setup). */
+  size: "md" | "lg";
+};
+
 /** How to send it, and the phone or email that way needs. */
-function ContactFields({ invite }: { invite: InviteView }) {
+function ContactFields({ invite, size }: FieldsProps) {
   const { form, errors } = invite;
   const byEmail = form.channel === "email";
   return (
@@ -52,6 +58,7 @@ function ContactFields({ invite }: { invite: InviteView }) {
         onValueChange={invite.onChannel}
       />
       <Input
+        size={size}
         key={byEmail ? "email" : "phone"}
         id={invite.ids.contact}
         label={t(byEmail ? "team.way.email" : "team.invite.phone")}
@@ -65,28 +72,24 @@ function ContactFields({ invite }: { invite: InviteView }) {
   );
 }
 
-/** The message as it goes out, with a stand-in for the link. The API writes the email. */
+/** The message as it goes out. Setup's step hides it beside its picture of the same words. */
 function MessageBox({ invite }: { invite: InviteView }) {
-  const name = invite.businessName;
-  const byEmail = invite.form.channel === "email";
-  if (byEmail && name === null) return null;
+  const message = messageText(invite, `${window.location.origin}/join…`);
+  if (message === null) return null;
   return (
-    <div style={{ ...box, background: "var(--color-background)" }}>
+    <div className="invite-message" style={{ ...box, background: "var(--color-background)" }}>
       <p style={{ ...text("subhead"), ...muted, margin: 0 }}>{t("team.invite.messageTitle")}</p>
-      <p style={{ margin: 0 }}>
-        {byEmail
-          ? t("team.invite.emailMessage", { name: name ?? "", product: PRODUCT_NAME })
-          : inviteMessage(name, `${window.location.origin}/join…`)}
-      </p>
+      <p style={{ margin: 0 }}>{message}</p>
     </div>
   );
 }
 
-function NewInvite({ invite }: { invite: InviteView }) {
+function NewInvite({ invite, size }: FieldsProps) {
   const { form, defaultPercent } = invite;
   return (
     <>
       <Input
+        size={size}
         id={invite.ids.name}
         label={t("team.invite.name")}
         autoComplete="off"
@@ -95,7 +98,7 @@ function NewInvite({ invite }: { invite: InviteView }) {
         error={invite.errors.name}
         onChange={(event) => invite.onName(event.target.value)}
       />
-      <ContactFields invite={invite} />
+      <ContactFields invite={invite} size={size} />
       <DrawerField label={t("team.member.share")}>
         <ShareChoices
           name={firstNameOf(form.name) || t("team.invite.them")}
@@ -103,7 +106,10 @@ function NewInvite({ invite }: { invite: InviteView }) {
           defaultLine={
             defaultPercent === null
               ? t("team.member.shareOf")
-              : t("team.invite.shareOf", { percent: defaultPercent })
+              : // Setup sets the two choices side by side.
+                t(size === "lg" ? "team.invite.shareShort" : "team.invite.shareOf", {
+                  percent: defaultPercent,
+                })
           }
           customLine={t("team.invite.shareOwn")}
           onPickDefault={invite.onPickDefault}
@@ -137,13 +143,19 @@ function Ready({ ready }: { ready: NonNullable<InviteView["ready"]> }) {
   );
 }
 
-export function InviteBody({ invite }: { invite: InviteView }) {
+export function InviteBody({
+  invite,
+  size = "md",
+}: {
+  invite: InviteView;
+  size?: FieldsProps["size"];
+}) {
   return (
     <DrawerFields>
-      {invite.step === "form" ? <NewInvite invite={invite} /> : null}
+      {invite.step === "form" ? <NewInvite invite={invite} size={size} /> : null}
       {invite.step === "again" ? (
         <>
-          <ContactFields invite={invite} />
+          <ContactFields invite={invite} size={size} />
           <DrawerNote>{t("team.again.note")}</DrawerNote>
         </>
       ) : null}

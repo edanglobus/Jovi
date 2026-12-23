@@ -27,6 +27,8 @@ import { setupRoute } from "./routes/setup";
 import { setupBusinessRoute } from "./routes/setup-business";
 import { setupInviteRoute } from "./routes/setup-invite";
 import { setupJobTypesRoute } from "./routes/setup-job-types";
+import { setupReadyRoute } from "./routes/setup-ready";
+import { setupTechsRoute } from "./routes/setup-techs";
 import { shellRoute } from "./routes/shell";
 import { teamRoute } from "./routes/team";
 import { termsRoute } from "./routes/terms";
@@ -58,7 +60,9 @@ export const routeTree = rootRoute.addChildren([
   setupRoute,
   setupBusinessRoute,
   setupJobTypesRoute,
+  setupTechsRoute,
   setupInviteRoute,
+  setupReadyRoute,
 ]);
 
 export const router = createRouter({

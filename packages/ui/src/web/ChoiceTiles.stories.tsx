@@ -30,6 +30,21 @@ function Tiles({ start, error }: { start: Value | null; error?: string }) {
 }
 
 export const Picked: StoryObj = { render: () => <Tiles start="plumbing" /> };
+export const WithLines: StoryObj = {
+  render: () => (
+    <div className="max-w-[480px] bg-bg-surface p-3">
+      <ChoiceTiles
+        label="Do you work with techs?"
+        choices={[
+          { value: "techs", label: "I have techs", line: "They get a share of each job" },
+          { value: "alone", label: "I work alone", line: "Everything stays with you" },
+        ]}
+        picked="techs"
+        onPick={() => undefined}
+      />
+    </div>
+  ),
+};
 export const Missing: StoryObj = {
   render: () => <Tiles start={null} error="Pick the work you do most." />,
 };

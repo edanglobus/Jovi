@@ -1,29 +1,27 @@
-// Setup's invite step (B290): which business, Skip and Done. The form itself is features/ui's
-// `useInvite`, the same as Team's (B479). The business is the search's `businessId` (or the only
-// one) with `team.manage` (B291): display only, the API checks.
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { useBusinesses } from "../../auth";
+// Setup step 5 (B290, B472): where the invite step goes and what waits for Back. The form itself is
+// features/ui's `useInvite`, the same as Team's (B479).
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useInvite } from "../../ui";
-import { type SetupSearch, setupBusiness } from "../setup-steps";
+import { keep, keptOf } from "../kept";
+import { SETUP_READY_PATH, SETUP_TECHS_PATH } from "../setup-steps";
 
-export function useSetupInvite() {
-  const wanted = (useSearch({ strict: false }) as SetupSearch).businessId;
-  const businessId = setupBusiness(useBusinesses(), wanted, "team.manage");
+export function useSetupInvite(businessId: string) {
   const navigate = useNavigate();
-  const invite = useInvite({ businessId });
-
-  // No business to invite into: nothing to do here (the API would refuse anyway).
+  const client = useQueryClient();
+  const [start] = useState(() => keptOf(client, businessId).invite);
+  const invite = useInvite({ businessId, start });
+  const { step, form } = invite;
+  // Once it is sent, nothing typed waits.
   useEffect(() => {
-    if (businessId === null) void navigate({ to: "/" });
-  }, [businessId, navigate]);
+    keep(client, businessId, { invite: step === "form" ? form : undefined });
+  }, [client, businessId, step, form]);
 
   return {
     invite,
-    /** Skip and Done: the link goes with the form. */
-    leave: () => {
-      invite.reset();
-      void navigate({ to: "/" });
-    },
+    back: () => void navigate({ to: SETUP_TECHS_PATH, search: { businessId } }),
+    /** Skip for now and Continue. The link goes with the page. */
+    leave: () => void navigate({ to: SETUP_READY_PATH, search: { businessId } }),
   };
 }

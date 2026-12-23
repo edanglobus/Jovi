@@ -1,6 +1,6 @@
 // Setup step 3 (B322): the ticked job types and their usual prices, what Continue saves and in which
 // order, and the ways out. Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps. The business pick
-// is B291's, the confirm B488's. Real router, gate and session; how to find things on the page is in
+// is B291's. The confirm moved to step 4 (B472). Real router, gate and session; how to find things on the page is in
 // test/setup-pages.fake.tsx.
 import { tradePacks } from "@jovi/shared";
 import { act } from "react";
@@ -16,7 +16,6 @@ import {
   button,
   C,
   callsOf,
-  type Failure,
   fail,
   field,
   fillBusiness,
@@ -68,10 +67,9 @@ import "../../router";
 vi.setConfig({ testTimeout: 20_000 });
 
 const RETRY = /try again/i;
-const CONFIRM = "confirmGetStartedSetup";
 const ADD = "+ Add your own";
 const NAMES = pictureTypes().map((one) => one.name);
-const atInvite = (page: Page) => atPath(page, "/setup/invite");
+const atNext = (page: Page) => atPath(page, "/setup/techs");
 const failed = () => until(() => expect(lines()).toMatch(RETRY));
 /** Presses "+ Add your own" and types the name. */
 async function addOwn(name: string) {
@@ -83,7 +81,7 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe("step 3, jobs and prices", () => {
-  it('Given a business, then its live job types show ticked, in order, with their prices, "Step 3 of 4", and no sidebar or tech share', async () => {
+  it('Given a business, then its live job types show ticked, in order, with their prices, "Step 3 of 5", and no sidebar or tech share', async () => {
     await openStep3();
 
     expect(rowNames()).toEqual(NAMES);
@@ -91,7 +89,7 @@ describe("step 3, jobs and prices", () => {
     expect(prices("Drain cleaning")).toEqual(["120", "250"]);
     expect(prices("Water heater")).toEqual(["900", "1800"]);
     expect(prices("Toilet repair")).toEqual(["", ""]);
-    expect(shown()).toContain("Step 3 of 4");
+    expect(shown()).toContain("Step 3 of 5");
     expect(main()?.querySelector("h1")?.textContent).toBe("Check your jobs and prices");
     expect(document.querySelector("nav")).toBeNull();
     expect(shown()).not.toMatch(/tech share/i);
@@ -107,8 +105,8 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
-    expect(writes()).toEqual(["editJobType", "addJobType", "archiveJobType", CONFIRM]);
+    await atNext(page);
+    expect(writes()).toEqual(["editJobType", "addJobType", "archiveJobType"]);
     expect(callsOf("archiveJobType")[0]?.params.jobTypeId).toBe(sewer);
     expect(offered(A)).toEqual([...NAMES.filter((name) => name !== "Sewer line"), "Gas line"]);
   });
@@ -118,7 +116,7 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     expect(lines()).toBe("");
   });
 
@@ -146,8 +144,8 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
-    expect(writes()).toEqual(["archiveJobType", CONFIRM]);
+    await atNext(page);
+    expect(writes()).toEqual(["archiveJobType"]);
   });
 
   it("Given an unticked row with a bad price, when it is ticked again, then its typed prices are back", async () => {
@@ -171,7 +169,7 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     // In row order.
     expect(callsOf("editJobType").map(({ params, body }) => [params.jobTypeId, body])).toEqual([
       [leak, { businessId: A, priceMaxCents: 45_000 }],
@@ -193,7 +191,7 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     expect(added && isTicked(added)).toBe(true);
     expect(added?.contains(focused)).toBe(true);
     expect(focusedName).toBe("Job type name");
@@ -223,7 +221,7 @@ describe("step 3, jobs and prices", () => {
     const shownNames = rowNames();
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     expect(shownNames).toEqual([...NAMES, "Gas line repair"]);
     expect(offered(A)).toEqual([...NAMES, "Gas line repair"]);
   });
@@ -249,7 +247,7 @@ describe("step 3, jobs and prices", () => {
 
       await pressContinue();
 
-      await atInvite(page);
+      await atNext(page);
       expect(callsOf("addJobType")).toHaveLength(1);
       expect(callsOf("archiveJobType")).toHaveLength(1);
       expect(offered(A)).toEqual(NAMES);
@@ -267,7 +265,7 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     expect(callsOf("archiveJobType")).toEqual([]);
     expect(offered(A)).toEqual([...NAMES, "Gas line"]);
   });
@@ -282,7 +280,7 @@ describe("step 3, jobs and prices", () => {
     const path = page.path();
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     expect(path).toBe("/setup/job-types");
     expect(offered(A)).toEqual(NAMES);
   });
@@ -295,8 +293,8 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
-    expect(writes()).toEqual([CONFIRM]);
+    await atNext(page);
+    expect(writes()).toEqual([]);
   });
 
   it("Given Something else, then the list opens with one empty row", async () => {
@@ -341,15 +339,9 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     expect(left).toEqual(NAMES.filter((name) => name !== "Faucet or sink"));
-    expect(writes()).toEqual([
-      "editJobType",
-      "archiveJobType",
-      "archiveJobType",
-      "archiveJobType",
-      CONFIRM,
-    ]);
+    expect(writes()).toEqual(["editJobType", "archiveJobType", "archiveJobType", "archiveJobType"]);
     expect(callsOf("archiveJobType").at(-1)?.params.jobTypeId).toBe(sewer);
   });
 
@@ -366,7 +358,7 @@ describe("step 3, jobs and prices", () => {
 
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     const ids = callsOf("editJobType").map((one) => one.params.jobTypeId);
     expect(ids).toEqual([old, typeNamed(A, "Toilet repair").id]);
     expect(ids[1]).not.toBe(old);
@@ -384,7 +376,6 @@ describe("step 3, jobs and prices", () => {
     await until(() => expect(rowLines("leak repair")).toContain("Another job type has this name."));
     expect(prices("leak repair")).toEqual(["70", ""]);
     expect(rowLines("Leak repair")).toBe("");
-    expect(callsOf(CONFIRM)).toEqual([]);
     expect(page.path()).toBe("/setup/job-types");
   });
 
@@ -404,7 +395,7 @@ describe("step 3, jobs and prices", () => {
     expect(prices("Faucet or sink")).toEqual(["90", ""]);
     expect(page.path()).toBe("/setup/job-types");
     await pressContinue();
-    await atInvite(page);
+    await atNext(page);
     expect(typeNamed(A, "Faucet or sink").priceMinCents).toBe(9000);
   });
 
@@ -495,60 +486,25 @@ describe("step 3, jobs and prices", () => {
     await act(async () => button("Continue")?.click());
     release();
 
-    await atInvite(page);
-    expect(writes()).toEqual(["editJobType", CONFIRM]);
+    await atNext(page);
+    expect(writes()).toEqual(["editJobType"]);
   });
 });
 
 describe("leaving step 3", () => {
-  it("Given everything is saved, when Continue is pressed, then `confirmGetStartedSetup` is sent last and `/setup/invite` opens for the same business", async () => {
+  it("Given step 3 is saved, when Continue is pressed, then step 4 opens for the same business and no confirm is sent yet", async () => {
     const page = await openStep3();
     await typePrice("Toilet repair", "from", "80");
     await tick("Sewer line");
 
     await pressContinue();
 
-    await atInvite(page);
-    expect(writes()).toEqual(["editJobType", "archiveJobType", CONFIRM]);
-    expect(callsOf(CONFIRM)[0]?.body).toEqual({ businessId: A });
+    await atNext(page);
+    expect(writes()).toEqual(["editJobType", "archiveJobType"]);
     expect(page.search()).toEqual({ businessId: A });
   });
 
-  it.each([
-    ["answers", undefined],
-    ["answers 403", { status: 403, code: "permission_denied" }],
-    ["answers 503", BUSY],
-    ["fails on the network", "network"],
-  ] as [string, Failure | undefined][])(
-    "Given nothing changed, when Continue is pressed and the confirm %s, then only the confirm is sent and the invite opens",
-    async (_case, failure) => {
-      const page = await openStep3();
-      if (failure) fail(CONFIRM, failure);
-
-      await pressContinue();
-
-      await atInvite(page);
-      expect(writes()).toEqual([CONFIRM]);
-    },
-  );
-
-  it("Given the confirm takes over 5 seconds, then the invite still opens", async () => {
-    const page = await openStep3();
-    hold(CONFIRM);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-    await pressContinue();
-    await act(async () => void (await vi.advanceTimersByTimeAsync(4900)));
-    const early = page.path();
-    await act(async () => void (await vi.advanceTimersByTimeAsync(200)));
-    vi.useRealTimers();
-
-    expect(early).toBe("/setup/job-types");
-    await atInvite(page);
-    expect(callsOf(CONFIRM)).toHaveLength(1);
-  });
-
-  it("Given a job type that fails to save, then no confirm is sent and the step stays", async () => {
+  it("Given a job type that fails to save, then the step stays", async () => {
     const page = await openStep3();
     await typePrice("Toilet repair", "from", "80");
     fail("editJobType", BUSY);
@@ -604,7 +560,7 @@ describe("own business (B291)", () => {
 
     await pressContinue();
 
-    await atInvite(page);
+    await atNext(page);
     expect(page.search()).toEqual({ businessId: B });
     expect(callsOf("listJobTypes").map((one) => one.query.businessId)).toEqual([B]);
   });
@@ -642,7 +598,7 @@ describe("look and size", () => {
     expect(preview()?.querySelectorAll("a[href], button, input, [tabindex='0']")).toHaveLength(0);
     // The step is read, not only drawn as bars.
     const step = [...(main()?.querySelectorAll("*") ?? [])].find(
-      (one) => words(one) === "Step 3 of 4",
+      (one) => words(one) === "Step 3 of 5",
     );
     expect(step).toBeDefined();
     expect(step?.closest('[aria-hidden="true"]')).toBeNull();
@@ -723,7 +679,7 @@ describe("from step 2", () => {
     const page = await openStep3();
     await typePrice("Toilet repair", "from", "80");
     await pressContinue();
-    await atInvite(page);
+    await atNext(page);
     typeNamed(A, "Toilet repair").priceMinCents = 9500;
 
     await act(async () => void (await page.router.navigate({ href: step3(A) })));
