@@ -55,7 +55,9 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 - [x] Given One tech, then the button is off and reads "Pick a tech" until one is picked, then "Assign to Mike" sends `assignJob` for Mike
 - [x] Given Me, then `assignJob` gets the caller's id; given Decide later, then only `createJob` is sent
 - [x] Given `tech_busy`, then the dialog asks; Assign anyway sends `allowOverlap`, and Decide later closes the form and leaves the job with no tech
-- [x] Given the board fails, then One tech says so with Try again, and All free techs still sends as for a later time
+- [x] Given the board fails, then One tech says so with Try again, and All free techs sends the offer with no `techIds`, so the API picks who takes offers
+- [x] Given the board is still loading, when All free techs is sent, then the offer goes with no `techIds`
+- [x] Given a tech stopped taking offers after the board was read, when the API refuses the offer, then the board is read again and the offer goes once more to those still taking offers
 - [x] Given the job was made and the next step got no answer, when Try again is pressed, then only that step is sent, never a second `createJob`
 - [x] Given a 400 on an offer, then the footer says the job was created but not sent, with the API's words and Done
 
@@ -63,6 +65,8 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 
 - [x] Given phone, address or job type is empty, when the main button is pressed, then nothing is sent and each shows "Required"
 - [x] Given two quick presses, then `createJob` is sent once
+- [x] Given a send is on its way, when X, Escape or Cancel is pressed, then the form stays open until the answer
+- [x] Given a job was made and Try again is on its way, when Done or Escape is pressed, then the form stays open until the answer
 - [x] Given an open job for that customer, then the warning shows and Create anyway sends the same job id with `allowOpenJob`, then the same Who gets it step; another phone takes the warning away
 - [x] Given no connection, then everything typed is still there and the same job id is sent on the next try
 - [x] Given the job is made, then the draft is gone, the lists are read again and the panel closes
@@ -73,7 +77,7 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 ## New job for a customer (the door for B469)
 
 - [x] Given the opener is called with a customer, then New job opens with their phone, name and address filled in
-- [x] Given a saved draft, then those three replace the draft's, Apt and Email are cleared, and the rest typed stays
+- [x] Given a saved draft, then those three replace the draft's, what was typed for the earlier customer goes (Apt, Email, Notes, price, the job type's fields), the job id is new, and job type, When and Who gets it stay
 - [x] Given a customer with no name or no address, then that field is empty, never the last draft's
 - [x] Given a customer of business B, then the job, its draft and its lookups are B's
 - [x] Given the toolbar's New job after it, then no customer is filled in by the opener
@@ -84,7 +88,7 @@ Each line becomes one test with the same words. (k) runs in a real browser (`vis
 - [x] Given no `job.assign`, then there is no Who gets it, no board read, and the button is Create job
 - [x] Given no `job.accept`, then Me is not shown, and a draft that kept it reads All free techs
 - [x] Given no `customer.view`, then no lookup is sent
-- [x] Given no `job.view_all`, then the board is not asked for and All free techs works as for a later time
+- [x] Given no `job.view_all`, then the board is not asked for and All free techs sends the offer with no `techIds`
 - [x] Given a customer of a business where the person has no `job.create`, then nothing of theirs is filled in
 
 ## Out of scope

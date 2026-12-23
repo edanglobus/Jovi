@@ -6,9 +6,11 @@ import {
   assignJob,
   createJob,
   type FreeTechs,
+  getBoard,
   getFreeTechs,
   type JobType,
   sendOffers,
+  type TodayTech,
 } from "@jovi/shared";
 import { type FieldErrors, fieldErrorsFrom, type NewJobDraft, toCreateBody } from "./form";
 
@@ -35,13 +37,19 @@ type Input = {
 };
 /** `getApi().call` for the routes Create job uses; tests pass a fake. */
 export type DispatchCall = (
-  route: typeof createJob | typeof sendOffers | typeof assignJob | typeof getFreeTechs,
+  route:
+    | typeof createJob
+    | typeof sendOffers
+    | typeof assignJob
+    | typeof getFreeTechs
+    | typeof getBoard,
   input: Input,
 ) => Promise<ApiResult<unknown>>;
 
 /** What is left to do with a job that was made. */
 type NextStep =
-  | { kind: "offer"; techIds: readonly string[] }
+  /** No `techIds`: the API offers it to everyone else who takes offers. */
+  | { kind: "offer"; techIds?: readonly string[] }
   /** Who is free then is known only once the job exists. */
   | { kind: "find_free"; leaveOut: readonly string[] }
   | { kind: "assign"; techId: string; allowOverlap: boolean };
@@ -49,10 +57,10 @@ type NextStep =
 export interface SendOptions {
   jobType: JobType;
   allowOpenJob?: boolean;
-  /** All free techs, now: the ones the owner saw. Left out: found after create. */
+  /** All free techs, now: the ones the owner saw. */
   freeTechIds?: readonly string[] | undefined;
-  /** Never offered when they are found after create. */
-  leaveOut?: readonly string[];
+  /** All free techs, later: never offered. With neither list there is no board to name techs from. */
+  leaveOut?: readonly string[] | undefined;
   /** Whose job it is with Me. */
   me?: string;
 }
@@ -63,9 +71,10 @@ function nextStep(draft: NewJobDraft, options: SendOptions): NextStep | null {
   if (draft.who === "one") return assign(draft.techId);
   if (draft.who === "me") return assign(options.me);
   if (draft.who === "none") return null;
-  const { freeTechIds: techIds, leaveOut = [] } = options;
-  if (techIds === undefined) return { kind: "find_free", leaveOut };
-  return techIds.length > 0 ? { kind: "offer", techIds } : null;
+  const { freeTechIds: techIds, leaveOut } = options;
+  if (techIds) return techIds.length > 0 ? { kind: "offer", techIds } : null;
+  // `getFreeTechs` also lists who takes no offers, and one of them named refuses the whole send.
+  return leaveOut ? { kind: "find_free", leaveOut } : { kind: "offer" };
 }
 
 function createOutcome(result: ApiResult<unknown>): SendOutcome | null {
@@ -92,10 +101,23 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
   /** The created job, while its next step is still to be sent. */
   let pending: { jobId: string; step: NextStep } | null = null;
 
-  const offer = async (jobId: string, techIds: readonly string[]) =>
-    stepOutcome(
-      await call(sendOffers, { params: { jobId }, body: { businessId, techIds: [...techIds] } }),
-    );
+  const postOffers = (jobId: string, techIds?: readonly string[]) =>
+    call(sendOffers, {
+      params: { jobId },
+      body: { businessId, ...(techIds ? { techIds: [...techIds] } : {}) },
+    });
+
+  async function offer(jobId: string, techIds?: readonly string[]): Promise<SendOutcome> {
+    const sent = await postOffers(jobId, techIds);
+    if (sent.ok || !techIds || sent.error.code !== "validation_failed") return stepOutcome(sent);
+    // The board was old: one tech who stopped taking offers refuses all. Once more, without them.
+    const board = await call(getBoard, { query: { businessId } });
+    if (!board.ok) return stepOutcome(sent);
+    const { techs } = board.value as { techs: TodayTech[] };
+    const still = techIds.filter((id) => techs.some((tech) => tech.id === id && tech.available));
+    if (still.length === techIds.length) return stepOutcome(sent);
+    return still.length > 0 ? stepOutcome(await postOffers(jobId, still)) : { kind: "no_techs" };
+  }
 
   async function run(jobId: string, step: NextStep): Promise<SendOutcome> {
     if (step.kind === "offer") return offer(jobId, step.techIds);

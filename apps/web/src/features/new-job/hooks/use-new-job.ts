@@ -207,6 +207,11 @@ export function useNewJob({
     );
   }
 
+  /** Not while a send is on its way: its answer would have no one to tell. */
+  const whenIdle = (leave: () => void) => () => {
+    if (!isSending.current) leave();
+  };
+
   return {
     draft,
     errors,
@@ -237,9 +242,9 @@ export function useNewJob({
     tryAgain: () => void run(dispatch.tryAgain),
     assignAnyway: () => void run(dispatch.assignAnyway),
     /** Done after a note about the made job: the draft goes. */
-    done: finish,
+    done: whenIdle(finish),
     /** X, Escape and Cancel: once the job exists they close like Done, else the draft stays. */
-    close: () => (jobExists ? finish() : onClose()),
+    close: whenIdle(jobExists ? finish : onClose),
   };
 }
 

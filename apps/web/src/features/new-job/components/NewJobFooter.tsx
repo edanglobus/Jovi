@@ -51,7 +51,7 @@ function BusyCheck({ form }: { form: NewJobForm }) {
       }}
       footer={
         <>
-          <Button size="sm" variant="secondary" onClick={form.done}>
+          <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.done}>
             {t("newJob.busy.later")}
           </Button>
           <Button size="sm" disabled={form.sending} onClick={form.assignAnyway}>
@@ -77,7 +77,7 @@ function MadeJobButtons({ form }: { form: NewJobForm }) {
           {t("newJob.retry")}
         </Button>
       ) : null}
-      <Button ref={done} size="sm" onClick={form.done}>
+      <Button ref={done} size="sm" disabled={form.sending} onClick={form.done}>
         {t("newJob.done")}
       </Button>
     </>
@@ -88,7 +88,7 @@ export function NewJobFooter({ form }: { form: NewJobForm }) {
   if (form.jobExists) return <MadeJobButtons form={form} />;
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={form.close}>
+      <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.close}>
         {t("newJob.cancel")}
       </Button>
       <Button

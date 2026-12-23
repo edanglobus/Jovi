@@ -15,6 +15,7 @@ import {
   type LeadSource,
   leadSources,
   toE164,
+  uuidv7,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { centsOfText, type NewJobCustomer, phoneText, priceRangeText } from "../ui";
@@ -300,15 +301,22 @@ export function fillFromCustomer(draft: NewJobDraft, customer: CustomerLookup): 
   };
 }
 
-/** New job for a customer (B469): theirs replace the draft's, and what was another person's goes. */
+/**
+ * New job for a customer (B469): theirs replace the draft's. What was typed for the earlier customer
+ * goes, since a gate code must never reach another customer's job, and it is another job: a new id.
+ */
 export const withCustomer = (draft: NewJobDraft, customer: NewJobCustomer): NewJobDraft => ({
   ...draft,
+  id: uuidv7(),
   phone: phoneText(customer.phone),
   customerName: customer.name ?? "",
   address: customer.address ?? "",
   picked: null,
   aptNote: "",
   email: "",
+  notes: "",
+  customFields: {},
+  price: "",
 });
 
 /** True while the address is the customer's last one (the "Same as last time" line). */

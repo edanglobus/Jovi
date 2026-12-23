@@ -52,21 +52,28 @@ Opening moves the focus to its first field, Hide back to the link.
 The API can say who is free only for a job that exists (`getFreeTechs`) or for this moment
 (`getBoard`, `techs`). So, with nothing worked out in the app:
 
-| Case                                       | Shown                                                           | After `createJob`                                                                                        |
-| ------------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| All free techs, Now, board read            | The free ones: `available`, `now` null, not the caller          | `sendOffers` with exactly those ids                                                                      |
-| All free techs, a later time (or no board) | "We check who is free when you send it"                         | `getFreeTechs`, then `sendOffers` to those with `overlapMinutes` 0, not the caller, not off on the board |
-| All free techs, Now, no one free           | "No tech is free now. The job will wait for you in Needs you."  | nothing                                                                                                  |
-| One tech                                   | Every tech but the caller, pick one; free or busy only with Now | `assignJob`                                                                                              |
-| Me                                         | nothing more                                                    | `assignJob` with the caller's id                                                                         |
-| Decide later                               | nothing more                                                    | nothing                                                                                                  |
+| Case                                     | Shown                                                           | After `createJob`                                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| All free techs, Now, board read          | The free ones: `available`, `now` null, not the caller          | `sendOffers` with exactly those ids                                                                      |
+| All free techs, a later time, board read | "We check who is free when you send it"                         | `getFreeTechs`, then `sendOffers` to those with `overlapMinutes` 0, not the caller, not off on the board |
+| All free techs, no board, any time       | "We check who is free when you send it"                         | `sendOffers` with no `techIds`                                                                           |
+| All free techs, Now, no one free         | "No tech is free now. The job will wait for you in Needs you."  | nothing                                                                                                  |
+| One tech                                 | Every tech but the caller, pick one; free or busy only with Now | `assignJob`                                                                                              |
+| Me                                       | nothing more                                                    | `assignJob` with the caller's id                                                                         |
+| Decide later                             | nothing more                                                    | nothing                                                                                                  |
 
 - Main button: "Send to 2 free techs" with a count, "Send to free techs" without one, "Assign to
   Mike", "Pick a tech" (off), else "Create job". Without `job.assign`: "Create job" and no Who gets it
 - `getBoard` needs `job.view_all`; it is read when the form opens and every 60 s while it is open
   and visible, under `["newJob", "board", businessId]`. Row words: "Free", "Free until 5:15 PM",
   "On a job now", "Not taking offers"
-- The board fails: One tech says so with Try again; All free techs works as for a later time
+- The board fails: One tech says so with Try again; All free techs works as with no board
+- No board (loading, failed, or no `job.view_all`): the API then offers to everyone but the caller who
+  takes offers. There is no overlap filter then: a tech with a job at that time gets the offer too.
+  `getFreeTechs` can't name them, as it also lists who takes no offers and one such id refuses the send
+- A 400 on named techs means the board was old: it is read again and the offer goes once more, to
+  those of them still taking offers. None left: "no tech is available"
+- While a send is on its way the form stays open: X, Escape, Cancel and Done do nothing
 - `tech_busy`: a small dialog, Assign anyway (`allowOverlap`) or Decide later (the job stays, no tech)
 - Offers and assigns act on the kept job: Try again sends only the step that failed, never `createJob`
 
@@ -84,8 +91,10 @@ page does nothing; X, Escape and Cancel close and keep the draft.
 keeps it while the drawer is open and passes `customer` to `NewJobDrawer`. As on the phone (B84):
 
 - The form works in the customer's business; without `job.create` there it opens with nothing filled
-- Phone, name and address replace the draft's, once per opening. Apt and Email are cleared (they were
-  another person's), the rest typed stays. The lookup then runs as if typed
+- Phone, name and address replace the draft's, once per opening. What was typed for the
+  earlier customer goes (Apt, Email, Notes, price, the job type's fields) and the job gets a new id:
+  a gate code must never reach another customer's job. Job type, When, Who gets it and the rest stay.
+  The lookup then runs as if typed
 - Nothing goes in the URL. The button itself is B469's; `() => openNewJob()` stays the plain opening
 
 ## Differences from the pictures (the API does not send it)
@@ -96,6 +105,12 @@ keeps it while the drawer is open and passes `customer` to `NewJobDrawer`. As on
 
 - No suggestions for the customer's last address: they would push the rows down with nothing to pick
 - The picture has no line for Urgent, today's drawer does: "Techs see a red Urgent tag" stays
+
+## Out of scope
+
+- "1 job today" by each tech: backlog row B499 is the read for a chosen time
+- Picking several techs by hand: the approved picture has One tech or All free techs
+- Job type icons on the chips: the approved picture draws words only
 
 ## Files
 

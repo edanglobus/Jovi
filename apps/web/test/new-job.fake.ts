@@ -10,7 +10,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
 import { AppShell } from "../src/features/shell";
-import { A, api, auth, DRAIN, defaults, ME, NOW, OWNER } from "./new-job-api.fake";
+import { A, api, auth, DRAIN, defaults, ME, NOW, OFF, OWNER } from "./new-job-api.fake";
 
 export * from "./new-job-api.fake";
 
@@ -43,6 +43,7 @@ export function setUp() {
   vi.setSystemTime(NOW);
   api.calls = [];
   api.answers = defaults();
+  api.off = [OFF];
   auth.userId = ME;
   sessionStorage.clear();
   client = newClient();

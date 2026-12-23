@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { board, boardJob } from "../../../test/board.fake";
 import {
   A,
+  AC,
   api,
   asked,
   auth,
@@ -35,6 +36,7 @@ import {
   OFF,
   OWNER,
   ok,
+  oldDraft,
   open,
   openMore,
   openNewJob,
@@ -97,6 +99,14 @@ const ids = (index = 0) => [...((bodyOf("sendOffers", index)?.techIds as string[
 async function later() {
   await pick("when", "Later today");
   await type("time", "14:00");
+}
+async function pressEscape() {
+  await act(async () => {
+    panel()?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+  });
+  await settle();
 }
 const invalidDraftKeys = () =>
   Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i) ?? "").filter(
@@ -321,7 +331,7 @@ describe("Who gets it", () => {
     expect(asked("createJob")).toHaveLength(2);
   });
 
-  it("Given the board fails, then One tech says so with Try again, and All free techs still sends as for a later time", async () => {
+  it("Given the board fails, then One tech says so with Try again, and All free techs sends the offer with no `techIds`, so the API picks who takes offers", async () => {
     api.answers.getBoard = () => failed("service_unavailable");
     await open();
     await fillJob();
@@ -333,9 +343,56 @@ describe("Who gets it", () => {
 
     expect(broken[1]).toBeDefined();
     expect(broken[0]).toContain("couldn't load");
-    expect(api.calls.map((one) => one.route)).toContain("getFreeTechs");
-    expect(ids()).toEqual([MIKE, DANI].sort());
+    expect(asked("getFreeTechs")).toHaveLength(0);
+    expect(bodyOf("sendOffers")).toEqual({ businessId: A });
+    expect(panel()).toBeNull();
   });
+
+  it.each([
+    ["Now", false],
+    ["a later time", true],
+  ])(
+    "Given the board is still loading, when All free techs is sent, then the offer goes with no `techIds` (%s)",
+    async (_, isLater) => {
+      api.answers.getBoard = never;
+      await open();
+      await fillJob();
+      if (isLater) await later();
+
+      await pressButton("Send to free techs");
+
+      expect(asked("getFreeTechs")).toHaveLength(0);
+      expect(bodyOf("sendOffers")).toEqual({ businessId: A });
+      expect(panel()).toBeNull();
+    },
+  );
+
+  it.each([
+    ["Now", false],
+    ["a later time", true],
+  ])(
+    "Given a tech stopped taking offers after the board was read, when the API refuses the offer, then the board is read again and the offer goes once more to those still taking offers (%s)",
+    async (_, isLater) => {
+      await open();
+      await fillJob();
+      if (isLater) await later();
+      const label = clean(mainButton());
+      api.off = [DANI];
+      api.answers.getBoard = () =>
+        ok(
+          board({
+            techs: [tech(DANI, "Dani Reyes", { available: false }), tech(MIKE, "Mike Tan")],
+          }),
+        );
+
+      await pressButton(label);
+
+      expect(writes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
+      expect(ids(0)).toEqual([MIKE, DANI].sort());
+      expect(ids(1)).toEqual([MIKE]);
+      expect(panel()).toBeNull();
+    },
+  );
 
   it("Given the job was made and the next step got no answer, when Try again is pressed, then only that step is sent, never a second `createJob`", async () => {
     let first = true;
@@ -403,6 +460,47 @@ describe("Sending and drafts", () => {
     expect(asked("createJob")).toHaveLength(1);
   });
 
+  it.each(["Close", "Escape", "Cancel"])(
+    "Given a send is on its way, when X, Escape or Cancel is pressed, then the form stays open until the answer (%s)",
+    async (way) => {
+      let answer: (made: Awaited<ReturnType<typeof never>>) => void = () => undefined;
+      api.answers.createJob = () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        });
+      await open();
+      await fillJob();
+      await pressMain();
+
+      if (way === "Escape") await pressEscape();
+      else await pressButton(way);
+      const during = panel();
+      await act(async () => answer(failed("service_unavailable")));
+      await settle();
+
+      expect(during).not.toBeNull();
+      expect(shownIn("phone")).toBe("(718) 555-0142");
+      if (way === "Escape") await pressEscape();
+      else await pressButton(way);
+      expect(panel()).toBeNull();
+    },
+  );
+
+  it("Given a job was made and Try again is on its way, when Done or Escape is pressed, then the form stays open until the answer", async () => {
+    api.answers.assignJob = () => failed("service_unavailable");
+    await open();
+    await fillJob();
+    await pick("who", "Me");
+    await pressMain();
+    api.answers.assignJob = never;
+    await pressButton("Try again");
+
+    await pressButton("Done");
+    await pressEscape();
+
+    expect(panel()).not.toBeNull();
+  });
+
   it("Given an open job for that customer, then the warning shows and Create anyway sends the same job id with `allowOpenJob`, then the same Who gets it step; another phone takes the warning away", async () => {
     const made = api.answers.createJob;
     api.answers.createJob = (input) =>
@@ -466,14 +564,8 @@ describe("Sending and drafts", () => {
       await pick("who", "Me");
       await pressMain();
 
-      if (way === "Escape") {
-        await act(async () => {
-          panel()?.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-          );
-        });
-        await settle();
-      } else await pressButton(way);
+      if (way === "Escape") await pressEscape();
+      else await pressButton(way);
       await openNewJob();
 
       expect(shownIn("phone")).toBe("");
@@ -550,24 +642,37 @@ describe("New job for a customer (the door for B469)", () => {
     expect(shownIn("address")).toBe(sarah.address);
   });
 
-  it("Given a saved draft, then those three replace the draft's, Apt and Email are cleared, and the rest typed stays", async () => {
+  it("Given a saved draft, then those three replace the draft's, what was typed for the earlier customer goes (Apt, Email, Notes, price, the job type's fields), the job id is new, and job type, When and Who gets it stay", async () => {
     keepDraft({
       customerName: "Old Name",
       phone: "7185550100",
       aptNote: "Apt 9",
       email: "old@example.com",
-      notes: "Dog",
+      notes: "Gate code 4411",
       price: "150",
+      jobTypeId: AC,
+      customFields: { unit: "Honda Civic 2019" },
+      who: "none",
     });
 
     await openFor(sarah);
+    await openMore();
 
     expect(shownIn("customerName")).toBe("Sarah Miller");
     expect(shownIn("address")).toBe(sarah.address);
     expect(shownIn("aptNote")).toBe("");
     expect(shownIn("customerEmail")).toBe("");
-    expect(shownIn("notes")).toBe("Dog");
-    expect(shownIn("price")).toBe("150");
+    expect(shownIn("notes")).toBe("");
+    expect(shownIn("price")).toBe("");
+    expect(shownIn("customFields.unit")).toBe("");
+    expect(picked("jobTypeId")).toEqual(["AC service call"]);
+    expect(picked("who")).toEqual(["Decide later"]);
+
+    await pick("jobTypeId", "Drain cleaning");
+    await pressMain();
+
+    expect(bodyOf("createJob")?.id).toEqual(expect.any(String));
+    expect(bodyOf("createJob")?.id).not.toBe(oldDraft().id);
   });
 
   it("Given a customer with no name or no address, then that field is empty, never the last draft's", async () => {
@@ -662,7 +767,7 @@ describe("Permissions (display only; the API checks every call)", () => {
     expect(fields().slice(0, 2)).toEqual(["phone", "customerName"]);
   });
 
-  it("Given no `job.view_all`, then the board is not asked for and All free techs works as for a later time", async () => {
+  it("Given no `job.view_all`, then the board is not asked for and All free techs sends the offer with no `techIds`", async () => {
     await open(without("job.view_all"));
     await fillJob();
     const line = who();
@@ -672,8 +777,8 @@ describe("Permissions (display only; the API checks every call)", () => {
 
     expect(asked("getBoard")).toHaveLength(0);
     expect(line).toContain("We check who is free when you send it");
-    expect(api.calls.map((one) => one.route)).toContain("getFreeTechs");
-    expect(ids()).toEqual([MIKE, DANI].sort());
+    expect(asked("getFreeTechs")).toHaveLength(0);
+    expect(bodyOf("sendOffers")).toEqual({ businessId: A });
     expect(shown).toBeGreaterThan(0);
   });
 });

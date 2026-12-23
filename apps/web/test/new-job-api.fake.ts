@@ -115,8 +115,17 @@ export const theJob: Job = {
   durationMinutes: 60,
 };
 
-const offered = () =>
-  ok({ job: theJob, offers: [{ techId: MIKE, sentAt: NOW.toISOString(), state: "open" }] });
+/** As the API: one named tech who takes no offers refuses the whole send; with no names they are skipped. */
+const offered: Handler = ({ body }) => {
+  const details = ((body?.techIds as string[] | undefined) ?? []).flatMap((id, index) =>
+    api.off.includes(id) ? [{ path: `techIds.${index}`, message: "Not available for offers" }] : [],
+  );
+  if (details.length > 0) return failed("validation_failed", details, "Check the fields");
+  return ok({
+    job: theJob,
+    offers: [{ techId: MIKE, sentAt: NOW.toISOString(), state: "open" }],
+  });
+};
 
 export const freeTechsOf = (techs: { id: string; name: string; overlapMinutes?: number }[]) =>
   ok({
@@ -181,7 +190,12 @@ const routes = Object.fromEntries(
   ].map((route) => [route.id, route]),
 );
 
-export const api = { calls: [] as { route: string; input: Input }[], answers: defaults() };
+export const api = {
+  calls: [] as { route: string; input: Input }[],
+  answers: defaults(),
+  /** Who takes no offers, whatever the board said last. */
+  off: [OFF],
+};
 export const auth = { userId: ME };
 
 export const apiModule = {

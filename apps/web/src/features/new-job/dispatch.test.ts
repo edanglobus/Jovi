@@ -92,6 +92,64 @@ describe("Create job (B79)", () => {
   });
 });
 
+describe("An offer the API refuses (B380)", () => {
+  const [MIKE = "", DANI = ""] = FREE;
+  const refused = () =>
+    failed("validation_failed", [{ path: "techIds.1", message: "Not available" }]);
+  const boardOf = (...techs: [string, boolean][]) =>
+    ok({ techs: techs.map(([id, available]) => ({ id, available })) });
+  const send = (api: ReturnType<typeof fakeCall>) =>
+    flow(api.call).send(draft(), { jobType: acType, freeTechIds: FREE });
+
+  it("Given no board, when the job is made, then the offer names no tech", async () => {
+    const api = fakeCall({});
+
+    const outcome = await flow(api.call).send(draft(), { jobType: acType });
+
+    expect(outcome).toEqual({ kind: "sent" });
+    expect(api.routes()).toEqual(["createJob", "sendOffers"]);
+    expect(api.calls[1]?.input.body).toEqual({ businessId: A });
+  });
+
+  it("Given the second offer is refused too, then its words show and there is no third", async () => {
+    const api = fakeCall({
+      sendOffers: [refused(), refused()],
+      getBoard: [boardOf([MIKE, true], [DANI, false])],
+    });
+
+    const outcome = await send(api);
+
+    expect(outcome).toEqual({ kind: "dispatch_failed", message: "validation_failed words" });
+    expect(api.routes()).toEqual(["createJob", "sendOffers", "getBoard", "sendOffers"]);
+  });
+
+  it("Given nobody of them takes offers any more, then no tech can take it and nothing more is sent", async () => {
+    const api = fakeCall({
+      sendOffers: [refused()],
+      getBoard: [boardOf([MIKE, false])],
+    });
+
+    expect(await send(api)).toEqual({ kind: "no_techs" });
+    expect(api.routes()).toEqual(["createJob", "sendOffers", "getBoard"]);
+  });
+
+  it("Given the board can't be read again, or says the same as before, then the refusal shows", async () => {
+    const noBoard = fakeCall({
+      sendOffers: [refused()],
+      getBoard: [failed("service_unavailable")],
+    });
+    const same = fakeCall({
+      sendOffers: [refused()],
+      getBoard: [boardOf([MIKE, true], [DANI, true])],
+    });
+    const words = { kind: "dispatch_failed", message: "validation_failed words" };
+
+    expect(await send(noBoard)).toEqual(words);
+    expect(await send(same)).toEqual(words);
+    expect(same.routes()).toEqual(["createJob", "sendOffers", "getBoard"]);
+  });
+});
+
 describe("Leave unassigned (B79)", () => {
   it("Given Leave unassigned, when Create job is pressed, then only createJob is sent", async () => {
     const api = fakeCall({});

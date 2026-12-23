@@ -31,7 +31,7 @@ export function useWho({
   });
   const who = whoOf(draft, can);
   const isNow = draft.when === "now";
-  // A failed read may be old news: then who is free is found after create, as for a later time.
+  // A failed read may be old news: then the API picks who gets the offer, as with no board.
   const techs = canRead && board.data && !board.isError ? techsOf(board.data.techs, userId) : null;
   const freeNow = isNow && techs ? techs.freeNow : null;
   const tech = techs?.others.find((one) => one.id === draft.techId);
@@ -40,7 +40,7 @@ export function useWho({
     options: whoOptions({ ...can, who: draft.who }),
     isNow,
     others: techs?.others ?? null,
-    /** null: not known before the job exists. */
+    /** null: a later time, or no board. */
     freeNow,
     tech,
     timeZone: board.data?.timeZone ?? "UTC",
@@ -55,7 +55,7 @@ export function useWho({
     isMissing: who === "one" && tech === undefined,
     sendTo: {
       freeTechIds: freeNow?.map((one) => one.id),
-      leaveOut: techs?.leaveOut ?? [userId],
+      leaveOut: techs?.leaveOut,
       me: userId,
     },
   };

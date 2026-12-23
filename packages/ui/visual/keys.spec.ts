@@ -362,8 +362,7 @@ test("web-drawer new job: Given a page under 600 px, then the panel fills the sc
           [node, ...node.querySelectorAll("*")].filter(
             (one) =>
               ["auto", "scroll"].includes(getComputedStyle(one).overflowX) &&
-              one.scrollWidth > one.clientWidth &&
-              one.getAttribute("role") !== "radiogroup",
+              one.scrollWidth > one.clientWidth,
           ).length,
       ),
     ).toBe(0);
