@@ -1,4 +1,4 @@
-// The page's banners for assigns (B443) and sends (B374) that failed after their panel closed.
+// The page's banners for assigns (B443), sends (B374) and closes (B321) that failed after their panel closed.
 import { t } from "../../../i18n";
 import { Banner } from "../../ui";
 import type { LateFailure } from "../hooks/use-choose-tech";

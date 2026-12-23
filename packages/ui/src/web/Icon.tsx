@@ -6,6 +6,7 @@ import Bell from "lucide-react/icons/bell";
 import Bookmark from "lucide-react/icons/bookmark";
 import Briefcase from "lucide-react/icons/briefcase";
 import Calendar from "lucide-react/icons/calendar";
+import Camera from "lucide-react/icons/camera";
 import ChartColumn from "lucide-react/icons/chart-column";
 import Check from "lucide-react/icons/check";
 import ChevronLeft from "lucide-react/icons/chevron-left";
@@ -70,6 +71,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   phone: Phone,
   map: MapPin,
   "arrow-up-right": ArrowUpRight,
+  camera: Camera,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

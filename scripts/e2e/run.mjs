@@ -129,8 +129,8 @@ async function logInAndCreateJob(page) {
   await drawer.getByLabel("Name", { exact: true }).fill(customer.name);
   await drawer.getByLabel("Phone", { exact: true }).fill(customer.phone);
   await drawer.getByLabel("Address", { exact: true }).fill(customer.address);
-  await drawer.getByLabel("Job type").selectOption({ index: 1 });
-  await drawer.getByLabel("Leave unassigned").check();
+  await drawer.getByRole("radiogroup", { name: "Job type" }).getByRole("radio").first().click();
+  await drawer.getByRole("radio", { name: "Decide later" }).click();
   await drawer.getByRole("button", { name: "Create job" }).click();
   await drawer.waitFor({ state: "hidden" });
   say("ok create a job");

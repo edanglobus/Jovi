@@ -9,9 +9,20 @@ export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
   hint?: string;
   /** Error text under the field; marks the field invalid and is read out at once. */
   error?: string | undefined;
+  /** The request field the error is about (`data-error` on its line). */
+  errorPath?: string;
 };
 
-export function Textarea({ label, hint, error, id, rows = 3, className, ...props }: TextareaProps) {
+export function Textarea({
+  label,
+  hint,
+  error,
+  errorPath,
+  id,
+  rows = 3,
+  className,
+  ...props
+}: TextareaProps) {
   const ownId = useId();
   const fieldId = id ?? ownId;
   const lineId = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
@@ -32,7 +43,7 @@ export function Textarea({ label, hint, error, id, rows = 3, className, ...props
         )}
         {...props}
       />
-      <FieldLine id={lineId} hint={hint} error={error} />
+      <FieldLine id={lineId} {...{ hint, error, errorPath }} />
     </div>
   );
 }

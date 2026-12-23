@@ -30,7 +30,7 @@ export type DrawerProps = {
   /** A short line above the title (the job's status). */
   eyebrow?: ReactNode;
   /** The way back, above the title: "Sarah Miller · 1042" and what it does. */
-  back?: { label: string; onBack: () => void };
+  back?: { label: string; onBack: () => void; disabled?: boolean };
   /** The line under the title. */
   facts?: ReactNode;
   /** Call, Text and Map (`ButtonLink`s), under the facts. */
@@ -59,6 +59,8 @@ export type DrawerProps = {
   moreLabel?: string;
   /** Free content in place of `main` and `actions` (a form's buttons). */
   footer?: ReactNode;
+  /** What the last save or send said, read out, before `footer`. A long one takes its own line. */
+  footerNote?: string | null;
   className?: string;
 };
 
@@ -92,6 +94,11 @@ function useOpener(subject: string, isClosed: boolean, startAt?: () => HTMLEleme
   return { popup, goBackTo, onChange };
 }
 
+function isInOtherDialog(event: Event, own: HTMLElement | null) {
+  const dialog = (event.target as Element | null)?.closest?.('[aria-modal="true"]');
+  return dialog != null && dialog !== own;
+}
+
 export function Drawer({
   title,
   eyebrow,
@@ -112,6 +119,7 @@ export function Drawer({
   actions = [],
   moreLabel,
   footer,
+  footerNote,
   className,
 }: DrawerProps) {
   const wide = useMedia(BESIDE);
@@ -123,7 +131,12 @@ export function Drawer({
     <Base.Root
       open={open}
       defaultOpen={defaultOpen}
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
+        // Every open dialog hears Escape: one pressed in another (New job over a job) is not ours.
+        if (details.reason === "escape-key" && isInOtherDialog(details.event, popup.current)) {
+          details.cancel();
+          return;
+        }
         onChange(next);
         onOpenChange?.(next);
       }}
@@ -148,7 +161,7 @@ export function Drawer({
           <div className="flex shrink-0 items-start gap-3 border-0 border-b border-solid border-border-default px-6 py-5 max-[600px]:px-4">
             <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
               {back ? (
-                <TextLink onClick={back.onBack}>
+                <TextLink onClick={back.onBack} disabled={back.disabled}>
                   <span className="flex items-center gap-1.5">
                     <Icon name="chevron-back" size={16} />
                     {back.label}
@@ -176,12 +189,31 @@ export function Drawer({
           </div>
           {buttons ? (
             <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
-              {buttons}
+              <NoteAndButtons note={footerNote}>{buttons}</NoteAndButtons>
             </footer>
           ) : null}
         </Base.Popup>
       </Base.Portal>
     </Base.Root>
+  );
+}
+
+/** The note is drawn empty too: a screen reader reads out only what changes in a line it knows. */
+function NoteAndButtons({
+  note,
+  children,
+}: {
+  note: string | null | undefined;
+  children: ReactNode;
+}) {
+  if (note === undefined) return children;
+  return (
+    <>
+      <p role="status" className="m-0 min-w-0 flex-auto text-body-small text-text-tertiary">
+        {note}
+      </p>
+      <div className="ms-auto flex flex-wrap justify-end gap-2">{children}</div>
+    </>
   );
 }
 

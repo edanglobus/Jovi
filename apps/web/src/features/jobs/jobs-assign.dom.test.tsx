@@ -137,6 +137,8 @@ describe("web Jobs v4 an assign belongs to one job", () => {
       async () => {
         api.table = () => page([second]);
         await readAgain();
+        // The panel stays without its row (B321), so it is closed by hand.
+        await press(inDialog("Close"));
         api.table = () => page([first, second]);
         await readAgain();
       },
@@ -252,6 +254,8 @@ describe("web assign follow-ups: a late failed answer", () => {
     await sendTo("Job A", "Dani");
     api.table = () => page([jobB]);
     await readAgain();
+    // The panel stays without its row (B321), so it is closed by hand.
+    await press(inDialog("Close"));
     const inTable = shown().includes("Job A");
 
     await reply(0, failed("job_not_open"));

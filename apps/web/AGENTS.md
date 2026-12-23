@@ -149,7 +149,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
   the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
-  An assign or a send that fails after the panel closed shows a banner on the page that names the job
+  Close the job (B321, `arrived` with `job.close`; `closeShown` in `close.ts` is the one place) opens the
+  form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in `close.ts`,
+  typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`, the send
+  in `use-close-send.ts` (one per job, photo first, same body = same key). `finished-photo.ts` draws the
+  photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
+  The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
+  An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443). An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
@@ -159,7 +165,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `parts-confirm.ts`): Save anyway resends the same key with `confirmPartsAboveAmount: true`. An open
   job's Money (`team.manage`) is the quote or the type's range and the tech share with Change (B296,
   `hooks/use-job-share.ts`, `share.ts`, `setJobPercent`). Every save reads `["jobs"]` again.
-  Edit job, Resend, Filters, New job and the small dialogs are still `features/ui` ones, inside
+  Edit job, Resend, Filters and the small dialogs are still `features/ui` ones, inside
   `OverPanel`, which puts them over the panel and keeps their Escape (until B470).
   `JobsPanel` is the page without hooks (not in the door)
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
@@ -240,17 +246,18 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   has ended (`readEnded`: `!isFetching` is also true while a read is paused), sending nothing;
   `&business=<id>` of another business, or not an id, opens nothing;
   closing drops them
-- `src/features/new-job/`: the New job drawer (B156, Edan #183: a drawer, not a page; design
-  `212:10536`), opened by the toolbar's New job button (`AppShell` mounts it only while open) in
-  the first business with `job.create`. Cards: Customer (Name + Phone with lookup under
-  `customer.view`, Email, Address with suggestions from 3 characters and `placeId`, Apt note joined
-  into `address` by `addressWithNote` from `@jovi/shared`), Job (Job type `<select>` + Price with
-  the type's range as placeholder, custom fields, When read in the business zone, Urgent, lead
-  source, Notes for the tech; B366), Who gets it (`job.assign`: Send to free techs = `sendOffers`
-  with no `techIds`, or Leave unassigned). `dispatch.ts` keeps the created job for Try again (no second job). The draft lives
-  in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel and X keep it, the
-  end of the session clears it (B390). Logic in
-  `form.ts`, `when.ts`, `dispatch.ts`; state in `hooks/use-new-job.ts`
+- `src/features/new-job/`: New job (B380, `design/v4/side-panel/web-new-job.png`), the short form in the
+  shared side panel, opened by the toolbar's button or `useOpenNewJob()`. Rows: Phone and Name, Address,
+  Job type (4 chips, then More) with its required fields, When, Who gets it; the rest is `MorePart`
+  - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
+    (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
+  - Who is free: with Now the board's free techs, and `sendOffers` gets exactly the ones on screen;
+    for a later time `getFreeTechs` once the job exists. `dispatch.ts` keeps the created job, so Try
+    again sends only the step that failed
+  - The draft lives in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel, X
+    and Escape keep it, a made job and the end of the session clear it (B390)
+  - Logic in `form.ts`, `who.ts`, `when.ts`, `dispatch.ts`; state in `hooks/`. `Fields.tsx`,
+    `LengthChips.tsx` and `looks.ts` are for Edit job until B470
 - `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
   row opens the member drawer (B245, `hooks/use-member.ts`, logic in `member.ts`): tech share
@@ -275,7 +282,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

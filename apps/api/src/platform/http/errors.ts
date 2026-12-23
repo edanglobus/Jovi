@@ -40,9 +40,18 @@ function toBody(error: AppError, requestId: string): ApiError {
   };
 }
 
-/** Code only: a cause's message may hold database words or personal data. */
+/** A Postgres SQLSTATE (`42501`) or a Node or driver code (`ECONNRESET`). */
+const CODE_SHAPE = /^(?:[0-9A-Z]{5}|[A-Z][A-Z0-9_]{0,39})$/;
+
+/**
+ * Code only: a cause's message may hold database words or personal data. So may its `code`, so one
+ * that doesn't look like a code is left out (B395).
+ */
 const causeCode = (cause: unknown) =>
-  cause instanceof Error && "code" in cause && typeof cause.code === "string"
+  cause instanceof Error &&
+  "code" in cause &&
+  typeof cause.code === "string" &&
+  CODE_SHAPE.test(cause.code)
     ? { causeCode: cause.code }
     : {};
 
