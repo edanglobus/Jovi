@@ -3,7 +3,8 @@
 Status: approved
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-23
 
-Traces: backlog B492, v0-acceptance F1, the money rule in `AGENTS.md`, `centsOfText` from #734.
+Traces: product-spec F1 (optional price quoted on the phone, reference lines 92-102) and "money in
+integer cents" (section "Data and ops"); backlog B492; `centsOfText` from #734.
 
 - [x] 1. Save spec documentation; check every other phone money field
 - [ ] 2. Red: `form.test.ts` from `acceptance.md`. The last two lines may pass already: they guard
