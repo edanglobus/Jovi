@@ -49,10 +49,11 @@ business already knew this phone. Not even that something was hidden.
 
 - `customers.fill_for_job` (granted to no one): same phone joins; name, last address and email are written only
   where empty. It answers inside SQL only what it made or filled
-- **`jobs.tech_adds`**, one row per added job: `business_id`, `job_id`, `added_by`, the typed `customer_name`
-  and `customer_email`, `customer_made`, `filled` (which fields), `customer_had_open_job`, `undone_at`. RLS on, no
-  grant or policy for people: only definer functions read it. Name and email are personal: in `audit.columns`,
-  and wiped by `jobs.erase_customer_details`
+- **`jobs.tech_adds`**, one row per added job: `business_id`, `job_id`, `added_by`, the typed `customer_name`,
+  `customer_address` (the owner may edit the job's) and `customer_email`, `customer_made`, `filled` (which fields),
+  `customer_had_open_job`, `undone_at`. No `deleted_at`: an undone add keeps its row, so its id is never used
+  again. RLS on, no grant or policy for people: only definer functions read it. Name, address and email are
+  personal: in `audit.columns`, and wiped by `jobs.erase_customer_details`
 
 ### What the tech reads on a job they added
 
@@ -86,9 +87,14 @@ One helper gives the contact; every read below uses it. It applies to the caller
   tech, job type, start and "already has an open job". Never the customer
 - `customerHasOpenJob`: another open job of that customer at the save, whoever holds it
 - **Undo** locks the job, then `jobs.remove_added_job` (inner, granted to no one): soft deletes the job, writes
-  address `erased`, clears notes, custom fields, place and the typed name and email. The customer: `job_count`
+  address `erased`, clears notes, custom fields, place and the typed name, address and email. The customer: `job_count`
   down by one; deleted (all personal fields wiped) when this job made it and no other job uses it; else each
   field this job filled goes back to empty if nobody changed it since and the owner made no job for them since
+- **Another add of that customer is left**: an emptied field takes the typed value of the oldest one that has it, and
+  joins that row's `filled`, so its own undo clears it. As if the undone add never was: left empty, a new customer
+  would answer `no_customer_email` where a known one sends
+- **At the same moment**: the undo holds the job, then the customer (`customers.lock_customer`), and only then reads
+  who else uses them. A new job or another undo for that phone waits or is seen whole. "Since" goes by job number
 - An estimate or invoice made in those seconds: 409 `undo_too_late`, the customer may have it already and
   it holds their name and address
 - The job shows on the owner's live pages in those seconds. Only the notice waits

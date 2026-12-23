@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-23-0032-tech-adds-job
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(17);
 
 -- Short ids: u('a', '1') a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql immutable as $$
@@ -213,8 +213,20 @@ create temp table two_adds as
 select results_eq(
   $$select pg_temp.undo('2', '216'), pg_temp.customer_now('+15554359216'),
            pg_temp.undo('2', '217'), pg_temp.customer_now('+15554359216')$$,
-  $$values ('undone', '-|-|-|1', 'undone', null::text)$$,
-  'Given two adds for one new phone, when both are undone, then the customer is gone'
+  $$values ('undone', 'Tim|-|1 Typed St|1', 'undone', null::text)$$,
+  'Given two adds for one new phone, when the first is undone, then the customer has what the second typed; when both are undone, then the customer is gone'
+);
+create temp table three_adds as
+  select pg_temp.add('2', '240', '+15554359240', 'Tom', 'tom@example.com') as a,
+         pg_temp.add('3', '241', '+15554359240', null, 'tim@example.com', allow => true) as b,
+         pg_temp.add('2', '242', '+15554359240', 'Tia', 'tia@example.com', allow => true) as c;
+select results_eq(
+  $$select pg_temp.undo('2', '240'), pg_temp.customer_now('+15554359240'),
+           pg_temp.undo('3', '241'), pg_temp.customer_now('+15554359240'),
+           pg_temp.undo('2', '242'), pg_temp.customer_now('+15554359240')$$,
+  $$values ('undone', 'Tia|tim@example.com|1 Typed St|2', 'undone', 'Tia|tia@example.com|1 Typed St|1',
+            'undone', null::text)$$,
+  'Given three adds for one new phone, when they are undone one by one, then each empty field takes the oldest value typed on a job that is left'
 );
 create temp table same_name as select pg_temp.add('2', '218', '+15554359218', 'Tom') as a;
 create temp table same_name_owner as
@@ -226,6 +238,33 @@ select results_eq(
   $$values ('undone', 'Tom|-|1 Typed St|1')$$,
   'Given the owner typed the same name on their own job for that customer, then it stays after the undo'
 );
+
+-- The owner's call began before the add but waited for it: saved later, with the earlier time.
+create temp table waited as select pg_temp.add('2', '243', '+15554359243', 'Tom') as a;
+create temp table waited_owner as
+  select pg_temp.api('1', format('select jobs.create_job(%L, %L, %L, %L, %L, %L, null, false, null, null, null, %L, true)',
+    pg_temp.u('e', '244'), pg_temp.u('b', '1'), '+15554359243', 'Tom', '1 Typed St',
+    pg_temp.u('d', '1'), '{}')) as a;
+update jobs.jobs set created_at = now() - interval '1 second' where id = pg_temp.u('e', '244');
+select results_eq(
+  $$select pg_temp.undo('2', '243'), pg_temp.customer_now('+15554359243')$$,
+  $$values ('undone', 'Tom|-|1 Typed St|1')$$,
+  'Given the owner''s job for that customer began before the add but was saved after it, then the owner''s value stays after the undo'
+);
+
+-- The owner corrects the job's address in those seconds.
+select pg_temp.customer('4', '+15554359245', null, 'sally@example.com', null);
+create temp table moved as select pg_temp.add('2', '245', '+15554359245', 'Tom') as a;
+update jobs.jobs set address = '7 Owner Rd' where id = pg_temp.u('e', '245');
+select results_eq(
+  $$select pg_temp.undo('2', '245'), pg_temp.customer_now('+15554359245'),
+           pg_temp.peek($q$select to_jsonb(customer_address is null) from jobs.tech_adds
+                            where job_id = pg_temp.u('e', '245')$q$)$$,
+  $$values ('undone', '-|sally@example.com|-|1', 'true'::jsonb)$$,
+  'Given the owner changed the job''s address since, when it is undone, then the typed address leaves the customer and the row'
+);
+select has_trigger('jobs', 'tech_adds', 'set_updated_at',
+  'Given an undo writes on jobs.tech_adds, then updated_at follows');
 
 -- Again
 

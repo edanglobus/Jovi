@@ -53,6 +53,8 @@ Each with a customer B knows (saved name, email, address, past jobs) and a new o
       a search with the real `customerId` finds no job they added
 - [x] Given no typed email, when the tech sends the job's estimate or invoice, then both answer `no_customer_email`
 - [x] Given a typed email, when they send it, then both send; the known one goes to B's saved email
+- [x] Given two adds for one phone and the first undone, when the tech sends the second's invoice, then both answer the
+      same and send
 - [x] Given an open job, when the tech reads its invoice, then `billTo` has the typed name; its PDF link and the
       Storage policy refuse them
 - [x] Given the tech gave the job back and accepts it again, then the answer has the typed name
@@ -83,7 +85,15 @@ Each with a customer B knows (saved name, email, address, past jobs) and a new o
 - [x] Given B had the customer, then name, address, email and job count are as before the add
 - [x] Given the owner changed a field the job had filled, or made another job for that customer, then the owner's
       value and the customer stay
-- [x] Given two adds for one new phone, when both are undone, then the customer is gone
+- [x] Given two adds for one new phone, when the first is undone, then the customer has what the second typed; when both
+      are undone, also at the same moment, then the customer is gone
+- [x] Given three adds for one new phone, when they are undone one by one, then each empty field takes the oldest value
+      typed on a job that is left
+- [x] Given an undo while the owner or another tech saves a job for the same new phone, then the customer stays with
+      what they typed
+- [x] Given an undo while the tech closes another added job for that phone with an email, then both work and the email
+      stays
+- [x] Given the owner changed the job's address since, when it is undone, then the typed address leaves the customer
 - [x] Given the owner typed the same name on their own job for that customer, then it stays after the undo
 - [x] Given an estimate or invoice on the job, or a notice that already went out, then 409 `undo_too_late`
 - [x] Given the same undo again, then 200 and nothing changes
@@ -91,7 +101,7 @@ Each with a customer B knows (saved name, email, address, past jobs) and a new o
 
 ## Erase and audit
 
-- [x] Given the owner erases the customer after the close, then the typed name and email are gone too
+- [x] Given the owner erases the customer after the close, then the typed name, address and email are gone too
 - [x] Given an add and an undo, then the audit rows say who did it and show personal fields only as "changed"
 
 ## Permissions

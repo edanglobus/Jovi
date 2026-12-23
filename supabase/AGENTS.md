@@ -152,7 +152,8 @@
   the adder reads may tell that the business knew the phone: `jobs.my_typed_contacts` is the rule, granted
   to no one. A new answer with a customer's name, email or id asks `jobs.contact_seen` or
   `jobs.customer_id_seen`; one that differs by a saved value (like "no email") asks it too. A new personal
-  value on an added job joins `jobs.remove_added_job`
+  value on an added job joins `jobs.remove_added_job`. Lock order: job, customer
+  (`customers.lock_customer`), then `jobs.tech_adds`
 - Jobs table (B371): `jobs.jobs_table` (`jovi_api`, job.view_all live). It and `jobs.search_jobs`
   read one filter, `jobs.matching_jobs`, and one row, `jobs.list_row`: a new filter or a "who sees
   what" change goes there. When a job is late or needs the owner is only in `jobs.late_since` and

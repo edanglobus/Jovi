@@ -327,12 +327,14 @@ select results_eq(
                   where has_function_privilege(r, p.oid, 'EXECUTE')), 'none'), ';')
                 from pg_proc p where p.pronamespace::regnamespace || '.' || p.proname = w.name), 'missing')
       from unnest(array['customers.fill_for_job', 'jobs.add_own_job', 'jobs.remove_added_job',
-                        'jobs.undo_own_job', 'messaging.plan_job_added', 'messaging.tell_job_added'])
+                        'jobs.undo_own_job', 'messaging.plan_job_added', 'messaging.tell_job_added',
+                        'customers.lock_customer', 'customers.unfill_for_job'])
            with ordinality w(name, at)
      order by w.at$$,
   $$values ('customers.fill_for_job', 'none'), ('jobs.add_own_job', 'jovi_api'),
            ('jobs.remove_added_job', 'none'), ('jobs.undo_own_job', 'jovi_api'),
-           ('messaging.plan_job_added', 'none'), ('messaging.tell_job_added', 'jovi_api')$$,
+           ('messaging.plan_job_added', 'none'), ('messaging.tell_job_added', 'jovi_api'),
+           ('customers.lock_customer', 'none'), ('customers.unfill_for_job', 'none')$$,
   'Given the inner functions, then nobody can run them; the API runs only the add, the undo and the notice'
 );
 

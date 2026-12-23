@@ -1,7 +1,8 @@
-// Messaging's queue kinds (B201). System work only: the SQL plans each item, and neither kind
-// has a platform.queue_kinds row, so no caller can add one (B174). The SQL sets each delay too:
-// 2 hours after a done close (messaging.plan_review_request), 60 minutes after the move on the
-// way (messaging.plan_stuck_alert), 20 seconds after a tech's add (messaging.plan_job_added, B435), 19:00 business time (messaging.plan_evening_summaries, B294).
+// Messaging's queue kinds (B201). System work only: the SQL plans each item, and none has
+// a platform.queue_kinds row, so no caller can add one (B174). The SQL sets each delay too: 2 hours
+// after a done close (messaging.plan_review_request), 60 minutes after the move on the way
+// (messaging.plan_stuck_alert), 20 seconds after a tech's add (messaging.plan_job_added, B435),
+// 19:00 business time (messaging.plan_evening_summaries, B294).
 // Spec: agent-os/specs/2026-12-19-0430-scheduled-sends-queue
 import { z } from "zod";
 import { defineQueueKind } from "../../../platform/queue";

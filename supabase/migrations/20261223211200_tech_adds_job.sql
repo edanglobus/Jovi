@@ -361,24 +361,32 @@ begin
 end
 $$;
 
--- Door of customers for the undo: one job less, and each value in `filled` goes back to empty unless
--- it changed since. remove_empty: a customer with nothing left goes, phone too. Granted to no one.
-create function customers.unfill_for_job(business uuid, customer uuid, filled jsonb,
-                                         remove_empty boolean) returns void
+-- Door of customers for the undo: one job less, and each value in `filled` goes unless it changed
+-- since; the one in `refill` takes its place, or it is empty. Answers the fields that went.
+-- remove_empty: a customer with nothing left goes, phone too. The caller holds the customer
+-- (customers.lock_customer). Granted to no one.
+create function customers.unfill_for_job(business uuid, customer uuid, filled jsonb, refill jsonb,
+                                         remove_empty boolean) returns text[]
 language plpgsql set search_path = '' as $$
 declare
   c customers.customers;
+  went text[];
 begin
   select * into c from customers.customers x
    where x.business_id = unfill_for_job.business and x.id = unfill_for_job.customer
-     and x.deleted_at is null
-     for update;
+     and x.deleted_at is null;
   if not found then
-    return;
+    return '{}';
   end if;
-  if c.name = unfill_for_job.filled ->> 'name' then c.name := null; end if;
-  if c.last_address = unfill_for_job.filled ->> 'last_address' then c.last_address := null; end if;
-  if c.email = unfill_for_job.filled ->> 'email' then c.email := null; end if;
+  went := array_remove(array[
+    case when c.name = unfill_for_job.filled ->> 'name' then 'name' end,
+    case when c.last_address = unfill_for_job.filled ->> 'last_address' then 'last_address' end,
+    case when c.email = unfill_for_job.filled ->> 'email' then 'email' end], null);
+  if 'name' = any (went) then c.name := unfill_for_job.refill ->> 'name'; end if;
+  if 'last_address' = any (went) then
+    c.last_address := unfill_for_job.refill ->> 'last_address';
+  end if;
+  if 'email' = any (went) then c.email := unfill_for_job.refill ->> 'email'; end if;
   if unfill_for_job.remove_empty and num_nonnulls(c.name, c.last_address, c.email) = 0 then
     c.phone := null;
     c.deleted_at := now();
@@ -387,6 +395,7 @@ begin
      set phone = c.phone, name = c.name, last_address = c.last_address, email = c.email,
          job_count = greatest(x.job_count - 1, 0), deleted_at = c.deleted_at
    where x.id = c.id;
+  return went;
 end
 $$;
 
@@ -598,10 +607,10 @@ begin
   if jsonb_typeof(add_own_job.place) = 'object' then
     perform jobs.put_place(saved.business_id, saved.id, add_own_job.place);
   end if;
-  insert into jobs.tech_adds (business_id, job_id, added_by, customer_name, customer_email,
-                              customer_made, filled, customer_had_open_job)
+  insert into jobs.tech_adds (business_id, job_id, added_by, customer_name, customer_address,
+                              customer_email, customer_made, filled, customer_had_open_job)
   values (saved.business_id, saved.id, me, nullif(btrim(add_own_job.customer_name), ''),
-          add_own_job.customer_email, (customer ->> 'made')::boolean,
+          nullif(btrim(add_own_job.job_address), ''), add_own_job.customer_email, (customer ->> 'made')::boolean,
           array(select jsonb_array_elements_text(customer -> 'filled')), had_open_job);
   perform messaging.plan_job_added(saved.business_id, saved.id, saved.created_at);
   return jsonb_build_object('outcome', 'created', 'job', jobs.job_answer(saved));
@@ -617,9 +626,14 @@ declare
   added jobs.tech_adds;
   owner_used boolean;
   filled jsonb;
+  refill jsonb;
+  refill_from jsonb;
+  went text[];
 begin
   select * into was from jobs.jobs j
    where j.business_id = remove_added_job.business and j.id = remove_added_job.job;
+  -- Before every read below: a new job or another undo for this customer is seen whole or waits.
+  perform customers.lock_customer(was.business_id, was.customer_id);
   select * into added from jobs.tech_adds a
    where a.business_id = remove_added_job.business and a.job_id = remove_added_job.job;
 
@@ -627,22 +641,36 @@ begin
      set deleted_at = now(), address = 'erased', notes = null, custom_fields = '{}'
    where j.id = was.id;
   delete from jobs.job_places p where p.business_id = was.business_id and p.job_id = was.id;
-  update jobs.tech_adds a set customer_name = null, customer_email = null, undone_at = now()
+  update jobs.tech_adds a
+     set customer_name = null, customer_address = null, customer_email = null, undone_at = now()
    where a.id = added.id;
 
-  -- The owner made a job for them since: the same name typed again is the owner's now.
+  -- The owner made a job for them since: the same name typed again is the owner's now. By number, the
+  -- order they were saved in: created_at is when a call began, before it waited.
   owner_used := exists (
     select 1 from jobs.jobs j
      where j.business_id = was.business_id and j.customer_id = was.customer_id
-       and j.deleted_at is null and j.created_at >= was.created_at
+       and j.deleted_at is null and j.number > was.number
        and not exists (select 1 from jobs.tech_adds a
                         where a.business_id = j.business_id and a.job_id = j.id));
   select coalesce(jsonb_object_agg(v.key, v.value), '{}') into filled
-    from (values ('name', added.customer_name), ('last_address', was.address),
+    from (values ('name', added.customer_name), ('last_address', added.customer_address),
                  ('email', added.customer_email)) v(key, value)
    where v.key = any (added.filled) and not owner_used;
-  perform customers.unfill_for_job(
-    was.business_id, was.customer_id, filled,
+  -- As if this add never was: the oldest other add that typed a field would have filled it. Left
+  -- empty, the next answer would tell a new customer from a known one.
+  select coalesce(jsonb_object_agg(o.key, o.value), '{}'), coalesce(jsonb_object_agg(o.key, o.id), '{}')
+    into refill, refill_from
+    from (select distinct on (v.key) v.key, v.value, a.id
+            from jobs.jobs j
+            join jobs.tech_adds a on a.business_id = j.business_id and a.job_id = j.id
+           cross join lateral (values ('name', a.customer_name), ('last_address', a.customer_address),
+                                      ('email', a.customer_email)) v(key, value)
+           where j.business_id = was.business_id and j.customer_id = was.customer_id
+             and j.deleted_at is null and v.value is not null
+           order by v.key, j.number) o;
+  went := customers.unfill_for_job(
+    was.business_id, was.customer_id, filled, refill,
     -- Only a customer an add made, with no job left.
     remove_empty => exists (
         select 1 from jobs.tech_adds a
@@ -652,6 +680,11 @@ begin
         select 1 from jobs.jobs j
          where j.business_id = was.business_id and j.customer_id = was.customer_id
            and j.deleted_at is null));
+  -- Its own undo takes them away again.
+  update jobs.tech_adds a set filled = a.filled || o.keys
+    from (select f.value::uuid as id, array_agg(f.key) as keys
+            from jsonb_each_text(refill_from) f where f.key = any (went) group by f.value) o
+   where a.id = o.id;
 end
 $$;
 
@@ -700,7 +733,7 @@ revoke execute on function
   jobs.can_make_jobs(uuid), jobs.lock_job_id(uuid), jobs.lock_customer_phone(uuid, text),
   jobs.new_job_problem(uuid, uuid, timestamptz), jobs.put_place(uuid, uuid, jsonb),
   customers.fill_for_job(uuid, text, text, text, text),
-  customers.unfill_for_job(uuid, uuid, jsonb, boolean),
+  customers.unfill_for_job(uuid, uuid, jsonb, jsonb, boolean),
   messaging.plan_job_added(uuid, uuid, timestamptz), jobs.lock_added_job(uuid, uuid),
   messaging.tell_job_added(uuid, uuid), messaging.job_added_told(uuid),
   documents.has_invoice(uuid, uuid),

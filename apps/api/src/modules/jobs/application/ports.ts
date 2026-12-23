@@ -534,7 +534,10 @@ export interface AddressFinder {
   }): Promise<AddressLookup<ResolvedAddress | null>>;
 }
 
-/** The caller's live right to make jobs, job.create or job.add_own (B29: the token may be an hour old). No right: 42501. */
+/**
+ * The caller's live right to make jobs, job.create or job.add_own (B29: the token may be an hour
+ * old). No right: 42501.
+ */
 export interface JobCreateCheck {
   check(userId: string, businessId: string): Promise<void>;
 }

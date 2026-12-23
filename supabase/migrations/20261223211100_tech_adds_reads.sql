@@ -12,11 +12,13 @@ create table jobs.tech_adds (
   job_id uuid not null,
   added_by uuid not null references identity.users (id) on delete restrict,
   customer_name text,
+  customer_address text,
   customer_email text,
   customer_made boolean not null default false,
   filled text[] not null default '{}' check (filled <@ array['name', 'last_address', 'email']),
   customer_had_open_job boolean not null default false,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   undone_at timestamptz,
   -- One add per job; leads with business_id like every index, and serves lookups by job.
   unique (business_id, job_id),
@@ -29,6 +31,8 @@ create index tech_adds_added_by on jobs.tech_adds (added_by);
 alter table jobs.tech_adds enable row level security;
 revoke all on jobs.tech_adds from public, anon, authenticated, service_role;
 
+create trigger set_updated_at before update on jobs.tech_adds
+  for each row execute function platform.set_updated_at();
 create trigger audit after insert or update or delete on jobs.tech_adds
   for each row execute function audit.capture_change();
 insert into audit.columns (table_name, column_name, personal) values
@@ -37,11 +41,13 @@ insert into audit.columns (table_name, column_name, personal) values
   ('jobs.tech_adds', 'job_id', false),
   ('jobs.tech_adds', 'added_by', false),
   ('jobs.tech_adds', 'customer_name', true),
+  ('jobs.tech_adds', 'customer_address', true),
   ('jobs.tech_adds', 'customer_email', true),
   ('jobs.tech_adds', 'customer_made', false),
   ('jobs.tech_adds', 'filled', false),
   ('jobs.tech_adds', 'customer_had_open_job', false),
   ('jobs.tech_adds', 'created_at', false),
+  ('jobs.tech_adds', 'updated_at', false),
   ('jobs.tech_adds', 'undone_at', false);
 
 -- The one rule: the jobs whose saved customer is hidden from the caller, with what they typed. Jobs
@@ -531,6 +537,18 @@ begin
 end
 $$;
 
+-- Door of customers: holds the customer until commit. Its own statement, so what the caller reads next
+-- has every job saved before. Order: a job first, then its customer, then jobs.tech_adds. Granted to
+-- no one.
+create function customers.lock_customer(business uuid, customer uuid) returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform 1 from customers.customers c
+   where c.business_id = lock_customer.business and c.id = lock_customer.customer
+     for update;
+end
+$$;
+
 -- Door of customers: the email, only where there is none. Granted to no one.
 create function customers.fill_email(business uuid, customer uuid, email text) returns void
 language sql set search_path = '' as $$
@@ -563,6 +581,8 @@ begin
   -- them change any customer's. It counts as typed, and the answer is the same either way.
   if exists (select 1 from jobs.my_typed_contacts() t
               where t.business_id = saved.business_id and t.job_id = saved.id) then
+    -- An undo of another add may be emptying the email right now.
+    perform customers.lock_customer(saved.business_id, saved.customer_id);
     update jobs.tech_adds a set customer_email = save_customer_email.email
      where a.business_id = saved.business_id and a.job_id = saved.id
        and save_customer_email.email is not null;
@@ -613,13 +633,13 @@ begin
   perform pg_catalog.set_config('jobs.erasing', '', true);
 
   update jobs.tech_adds a
-     set customer_name = null, customer_email = null
+     set customer_name = null, customer_address = null, customer_email = null
     from jobs.jobs j
    where j.business_id = erase_customer_details.business
      and j.customer_id = erase_customer_details.customer
      and a.business_id = j.business_id
      and a.job_id = j.id
-     and num_nonnulls(a.customer_name, a.customer_email) > 0;
+     and num_nonnulls(a.customer_name, a.customer_address, a.customer_email) > 0;
 
   update jobs.job_events e
      set lat = null, lng = null, accuracy_m = null
@@ -641,5 +661,6 @@ $$;
 
 revoke execute on function
   jobs.my_typed_contacts(), jobs.customer_id_seen(jobs.jobs), jobs.contact_seen(jobs.jobs),
-  jobs.held_contact(uuid, uuid), customers.fill_email(uuid, uuid, text)
+  jobs.held_contact(uuid, uuid), customers.lock_customer(uuid, uuid),
+  customers.fill_email(uuid, uuid, text)
   from public, anon, authenticated, service_role;

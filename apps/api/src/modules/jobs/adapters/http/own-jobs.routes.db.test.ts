@@ -3,13 +3,25 @@
 // customer. Rules checked in SQL only are in supabase/tests/{add_own_job,undo_own_job,
 // job_added_notice}.sql. Spec: agent-os/specs/2026-12-23-0032-tech-adds-job
 import { randomUUID } from "node:crypto";
-import type { ApiError, Job, JobListItem, JobWork, ListedNotification } from "@jovi/shared";
+import {
+  type ApiError,
+  type Job,
+  type JobListItem,
+  type JobWork,
+  type ListedNotification,
+  UNDO_ADD_TAKEN_SECONDS,
+} from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
 import { createFakeMapsProvider, MapsUnavailable } from "../../../../integrations/maps";
 import { createFakePushSender } from "../../../../integrations/push";
 import { createFakeFileStorage } from "../../../../integrations/storage";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import {
+  expectNoCrash,
+  inOrderAtRow,
+  startTestDb,
+  type TestDb,
+} from "../../../../platform/testing";
 
 let db: TestDb;
 let pool: ReturnType<TestDb["openDb"]>;
@@ -181,10 +193,12 @@ async function sentJob(s: Shop, tech: Person | null, more: object = {}) {
   return { jobId: body.id, phone: body.phone };
 }
 
-async function close(s: Shop, who: Person, jobId: string, more: object = {}) {
+async function arrive(s: Shop, who: Person, jobId: string) {
   for (const status of ["on_the_way", "arrived"]) {
     await ok(call(who, "POST", `/v1/jobs/${jobId}/status`, { businessId: s.businessId, status }));
   }
+}
+const sendClose = (s: Shop, who: Person, jobId: string, more: object = {}) => {
   const body = {
     businessId: s.businessId,
     result: "done",
@@ -193,9 +207,11 @@ async function close(s: Shop, who: Person, jobId: string, more: object = {}) {
     paymentMethod: "card",
     ...more,
   };
-  return ok<{ job: Job; close: Record<string, unknown> }>(
-    call(who, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()),
-  );
+  return call(who, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID());
+};
+async function close(s: Shop, who: Person, jobId: string, more: object = {}) {
+  await arrive(s, who, jobId);
+  return ok<{ job: Job; close: Record<string, unknown> }>(sendClose(s, who, jobId, more));
 }
 
 const handBack = (s: Shop, who: Person, jobId: string) =>
@@ -767,6 +783,31 @@ describe("nothing tells the tech the customer was known", () => {
     );
   });
 
+  it("Given two adds for one phone and the first undone, when the tech sends the second's invoice, then both answer the same and send", async () => {
+    const s = await shop();
+    const both = await bothAdded(s);
+    const answers: string[] = [];
+    for (const side of [both.known, both.fresh]) {
+      const body = jobBody(s, { ...TYPED, phone: side.phone, allowOpenJob: true });
+      await ok(add(s.ann, body), 201);
+      await ok(undo(s, s.ann, side.jobId));
+
+      const invoiceId = await draftOf(s, body.id, "invoices");
+      const answer = await ok(sendDocument(s, s.ann, invoiceId, "invoices"));
+      expectNothingSaved(answer);
+      answers.push(sameBut(body.id, side.phone)(answer).replaceAll(invoiceId, "<document>"));
+    }
+
+    expect(answers[0]).toBe(answers[1]);
+    // Two items: each run claims what is due now.
+    await s.world.app.queue.runDue();
+    await s.world.app.queue.runDue();
+    const invoiced = s.world.email.sent.filter((mail) => mail.subject.startsWith("Invoice"));
+    expect(invoiced.map((mail) => mail.to).sort()).toEqual(
+      [SAVED.customerEmail, TYPED.customerEmail].sort(),
+    );
+  });
+
   it("Given an open job, when the tech reads its invoice, then `billTo` has the typed name; its PDF link refuses them", async () => {
     const s = await shop();
     const both = await bothAdded(s);
@@ -1008,10 +1049,90 @@ describe("undo", () => {
     ]).toContainEqual(both);
     expect(await countOf("jobs.jobs", s.businessId)).toBe(undone.status === 200 ? 0 : 1);
   });
+
+  /** Lines the calls up at the customer's row, so they run at once and in this order. */
+  const atCustomer = async (phone: string, calls: (() => Response | Promise<Response>)[]) => {
+    const answers = await inOrderAtRow(
+      db.admin,
+      (tx) => tx`select 1 from customers.customers where phone = ${phone} for update`,
+      calls,
+    );
+    await expectNoCrash(answers);
+    return answers.map((answer) => answer.status);
+  };
+
+  it.each([
+    { who: "the owner", path: "/v1/jobs" },
+    { who: "another tech", path: "/v1/own-jobs" },
+  ])(
+    "Given an undo while $who saves a job for the same new phone, then the customer stays with what they typed",
+    async ({ path }) => {
+      const s = await shop();
+      const { jobId, phone } = await added(s, { customerName: "Typed Tom" });
+      const typed = { customerName: "Typed Tom", address: "2 Side St, Austin" };
+      const body = jobBody(s, { ...typed, phone, allowOpenJob: true });
+      const saver = path === "/v1/jobs" ? s.owner : s.dan;
+
+      const statuses = await atCustomer(phone, [
+        () => call(saver, "POST", path, body),
+        () => undo(s, s.ann, jobId),
+      ]);
+
+      expect(statuses).toEqual([201, 200]);
+      expect(await customerOf(s, phone)).toMatchObject({
+        name: typed.customerName,
+        last_address: typed.address,
+        job_count: 1,
+      });
+    },
+  );
+
+  it("Given two adds for one new phone, when both are undone at the same moment, then the customer is gone", async () => {
+    const s = await shop();
+    const first = await added(s, TYPED);
+    const second = await added(s, { ...TYPED, phone: first.phone, allowOpenJob: true });
+
+    const statuses = await atCustomer(first.phone, [
+      () => undo(s, s.ann, first.jobId),
+      () => undo(s, s.ann, second.jobId),
+    ]);
+
+    expect(statuses).toEqual([200, 200]);
+    expect(await customerOf(s, first.phone)).toBeUndefined();
+  });
+
+  it("Given an undo while the tech closes another added job for that phone with an email, then both work and the email stays", async () => {
+    const s = await shop();
+    const first = await added(s, TYPED);
+    const second = await added(s, { customerName: "Tim", phone: first.phone, allowOpenJob: true });
+    await arrive(s, s.ann, second.jobId);
+
+    const statuses = await atCustomer(first.phone, [
+      () => undo(s, s.ann, first.jobId),
+      () => sendClose(s, s.ann, second.jobId, { customerEmail: "late@example.com" }),
+    ]);
+
+    expect(statuses).toEqual([200, 200]);
+    expect(await customerOf(s, first.phone)).toMatchObject({
+      name: "Tim",
+      email: "late@example.com",
+    });
+  });
+
+  it("Given `UNDO_ADD_TAKEN_SECONDS`, then the undo's limit and the notice's delay in SQL are the same number", async () => {
+    const [sql] = await db.admin<{ undo: string; notice: string }[]>`
+      select pg_get_functiondef('jobs.undo_own_job'::regproc) as undo,
+             pg_get_functiondef('messaging.plan_job_added'::regproc) as notice`;
+    const seconds = (text = "") =>
+      [...text.matchAll(/interval '(\d+) seconds'/g)].map((m) => Number(m[1]));
+
+    expect(seconds(sql?.undo)).toEqual([UNDO_ADD_TAKEN_SECONDS]);
+    expect(seconds(sql?.notice)).toEqual([UNDO_ADD_TAKEN_SECONDS]);
+  });
 });
 
 describe("erase and audit", () => {
-  it("Given the owner erases the customer after the close, then the typed name and email are gone too", async () => {
+  it("Given the owner erases the customer after the close, then the typed name, address and email are gone too", async () => {
     const s = await shop();
     const { jobId, phone } = await added(s, TYPED);
     await close(s, s.ann, jobId);
@@ -1021,8 +1142,9 @@ describe("erase and audit", () => {
     await ok(call(s.owner, "POST", `/v1/customers/${customer?.id}/erase`, body));
 
     const [typed] = await db.admin`
-      select customer_name, customer_email from jobs.tech_adds where job_id = ${jobId}`;
-    expect(typed).toEqual({ customer_name: null, customer_email: null });
+      select customer_name, customer_address, customer_email
+        from jobs.tech_adds where job_id = ${jobId}`;
+    expect(typed).toEqual({ customer_name: null, customer_address: null, customer_email: null });
   });
 
   it('Given an add and an undo, then the audit rows say who did it and show personal fields only as "changed"', async () => {
@@ -1049,6 +1171,7 @@ describe("erase and audit", () => {
     expect(new Set(rows.map((row) => row.actor_user_id))).toEqual(new Set([s.ann.userId]));
     const text = JSON.stringify(rows);
     expect(text).toContain('"customer_name":"changed"');
+    expect(text).toContain('"customer_address":"changed"');
     expect(text).toContain('"customer_email":"changed"');
     for (const secret of [TYPED.customerName, phone, "1 Main St", TYPED.customerEmail, "Gate 42"]) {
       expect(text).not.toContain(secret);
