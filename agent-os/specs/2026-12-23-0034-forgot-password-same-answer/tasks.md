@@ -7,4 +7,4 @@ Derived from it by autopilot on 2026-12-23. The 2 s is a technical default he ha
 - [x] 1. Spec, contract, notes in the B132 spec
 - [x] 2. Red: the lines of `acceptance.md`; replace the two old reset padding tests
 - [x] 3. Green: `requestPasswordReset` and its send in `email-codes.ts`, the wait passed in
-- [ ] 4. `pnpm verify` green, reviews (security too), retro, PR ready
+- [x] 4. `pnpm verify` green, reviews (security too), retro, PR ready

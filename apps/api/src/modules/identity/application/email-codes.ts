@@ -241,14 +241,19 @@ async function storeUnderLimits(
   return ok({ to: outgoing.to, senderName: SENDER_NAME, ...content });
 }
 
+/** Still sending when the reset had to answer, or the vendor's error. */
+type SendFailure = "too_slow" | "failed";
+
 /** The vendor error may hold the address: log and report a constant, never the error. */
-function reportSendFailed(deps: SendDeps, scope?: RequestScope) {
+function reportSendFailed(deps: SendDeps, reason: SendFailure, scope?: RequestScope) {
   (scope?.logger ?? deps.logger).error("email_code_send_failed", {
     code: "email_unavailable",
+    reason,
     ...(scope ? { route: scope.route } : {}),
   });
   deps.errorReporter.capture(new Error("email_code_send_failed"), {
     alert: "email_code_send_failed",
+    reason,
     ...(scope ? { requestId: scope.requestId, route: scope.route } : {}),
   });
 }
@@ -273,7 +278,7 @@ export async function sendUnderLimits(
     await deps.padding.timed(() => deps.email.send(message));
   } catch (error) {
     if (error instanceof VendorCallInTransaction) throw error;
-    reportSendFailed(deps, scope);
+    reportSendFailed(deps, "failed", scope);
     return err("email_unavailable");
   }
   return ok(undefined);
@@ -387,16 +392,20 @@ export const requestPasswordReset =
     const message = stored.value;
     const answerTime = deps.sleep(RESET_ANSWER_MS);
     if (message) {
+      // Timed for the email change's padding only: a reset's own wait is fixed.
       const sending = async () => {
-        await deps.email.send(message);
-        return true;
+        await deps.padding.timed(() => deps.email.send(message));
+        return null;
       };
       // Still sending at the answer time counts as failed. The race also catches a later error.
-      const sent = await Promise.race([sending(), answerTime.then(() => false)]).catch((error) => {
+      const failure = await Promise.race<SendFailure | null>([
+        sending(),
+        answerTime.then(() => "too_slow" as const),
+      ]).catch((error) => {
         if (error instanceof VendorCallInTransaction) throw error;
-        return false;
+        return "failed" as const;
       });
-      if (!sent) reportSendFailed(deps, scope);
+      if (failure) reportSendFailed(deps, failure, scope);
     }
     await answerTime;
     return ok(undefined);

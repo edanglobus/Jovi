@@ -29,6 +29,8 @@ import { letItRun, noWait } from "../../../../platform/testing";
 import {
   createSendPadding,
   EMAIL_SEND_GUESS_MS,
+  RESET_ANSWER_MS,
+  requestPasswordReset,
   requestSignUpCode,
   signUp as signUpUseCase,
 } from "../../application/email-codes";
@@ -1056,8 +1058,9 @@ describe("Forgot password hides a failed send (B468)", () => {
     const code = tried[0]?.text.match(CODE)?.[1] ?? "no code made";
     expect(response.status).toBe(202);
     expect(lines.map((line) => line.message)).toEqual([FAILED]);
+    expect(lines[0]?.fields).toMatchObject({ reason: "failed" });
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]?.context).toMatchObject({ alert: FAILED });
+    expect(alerts[0]?.context).toMatchObject({ alert: FAILED, reason: "failed" });
     // The request id is random and may hold any 6 digits by chance: read without it.
     const written = [...lines, ...alerts.flatMap((a) => [String(a.error), a.context])]
       .map((part) => JSON.stringify(part, (key, value) => (key === "requestId" ? "" : value)))
@@ -1081,17 +1084,17 @@ describe("Forgot password hides a failed send (B468)", () => {
   });
 
   it.each([
-    { how: "answers fast", send: answersFast },
-    { how: "fails fast", send: failsFast },
-    { how: "never answers", send: neverAnswers },
+    { how: "answers fast", send: answersFast, logged: [] },
+    { how: "fails fast", send: failsFast, logged: [FAILED] },
+    { how: "never answers", send: neverAnswers, logged: [FAILED] },
   ])(
     "Given a vendor that $how, when a reset is asked for a known and an unknown name, then both answer after the same fixed 2 s",
-    async ({ send }) => {
+    async ({ send, logged }) => {
       const { tried, sender } = vendor(send);
       const wait = ownWait();
-      const { askReset } = setup({ accounts: [account], email: sender, sleep: wait.sleep });
+      const app = setup({ accounts: [account], email: sender, sleep: wait.sleep });
 
-      const asking = [askReset(EMAIL, IP), askReset(UNKNOWN, OTHER_IP)];
+      const asking = [app.askReset(EMAIL, IP), app.askReset(UNKNOWN, OTHER_IP)];
       const early = await Promise.all(asking.map(answerByNow));
       const triedEarly = tried.map((message) => message.to);
       const lengths = [...wait.lengths];
@@ -1105,6 +1108,9 @@ describe("Forgot password hides a failed send (B468)", () => {
       expect(answers.map((response) => response?.status)).toEqual([202, 202]);
       // Nobody waits a second time.
       expect(wait.lengths).toHaveLength(2);
+      const { lines, alerts } = failures(app);
+      expect(lines.map((line) => line.message)).toEqual(logged);
+      expect(alerts.map((alert) => alert.context?.alert)).toEqual(logged);
     },
   );
 
@@ -1124,7 +1130,9 @@ describe("Forgot password hides a failed send (B468)", () => {
     const { lines, alerts } = failures(app);
     expect(await bodyOf(answer)).toEqual(SENT);
     expect(lines.map((line) => line.message)).toEqual([FAILED]);
+    expect(lines[0]?.fields).toMatchObject({ reason: "too_slow" });
     expect(alerts.map((alert) => alert.context?.alert)).toEqual([FAILED]);
+    expect(alerts[0]?.context).toMatchObject({ reason: "too_slow" });
   });
 
   it("Given a reset email that fails after the API answered, when the error comes, then it is caught and nothing more is logged or alerted", async () => {
@@ -1421,6 +1429,22 @@ describe("Send padding (B132, choice 3)", () => {
 
     expect(email.sent.map((m) => m.to)).toEqual([EMAIL, "new@example.com"]);
     expect(slept).toEqual([]);
+  });
+
+  it("Given a reset took 250 ms to send, when an email change asks for a taken address, then it waits about as long and the reset still waits its fixed 2 s (B468)", async () => {
+    const { deps, askEmailChange, slept } = timingSetup(250);
+    const resetWaits: number[] = [];
+    const sleep = (ms: number) => {
+      resetWaits.push(ms);
+      return noWait(ms);
+    };
+
+    const reset = await requestPasswordReset({ ...deps, sleep })(EMAIL, IP);
+    const taken = await askEmailChange(EMAIL);
+
+    expect([reset.ok, taken.ok]).toEqual([true, true]);
+    expect(resetWaits).toEqual([RESET_ANSWER_MS]);
+    expect(slept).toEqual([250]);
   });
 
   it("Given sends of 100 ms then 400 ms, when the padding waits, then it waits their running average", async () => {

@@ -24,8 +24,9 @@ Only a known name sends an email, so two things still tell who has an account:
   arrive, and its code works. Not "answer first, send after": Cloud Run slows the CPU after the
   answer (`cpu_idle`), so emails and alerts could get lost
 - **Log and alert as today**, now the only sign of a failure: one ERROR line
-  `email_code_send_failed` and one `ErrorReporter` capture with that `alert`. No name, address,
-  code or vendor text
+  `email_code_send_failed` and one `ErrorReporter` capture with that `alert`. Both hold a
+  constant `reason`: `too_slow` (still sending at 2 s) or `failed`. No name, address, code or
+  vendor text
 - **Known gap**: today this alert reaches only the logs. The `ErrorReporter` is a no-op until Sentry
   is set up, and `infra/` has no Cloud Monitoring alert. Nothing new is built here, but a failed
   reset also no longer counts as a 5xx, so that alert setup matters more (follow-up)
@@ -37,7 +38,7 @@ Only a known name sends an email, so two things still tell who has an account:
 - **Delete account**: the code goes to the signed-in person's own email. Nothing to hide
 - **Email change** has the same leak (a taken address sends nothing, so only a free one can get
   503), but needs a login and the current password. Out of scope, reported as a follow-up. It
-  keeps `createSendPadding`
+  keeps `createSendPadding`, and a reset's send still counts in that average
 
 ## Contract
 
