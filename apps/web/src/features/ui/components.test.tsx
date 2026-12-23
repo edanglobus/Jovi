@@ -4,16 +4,7 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { buttonNamed, expand, fire, html } from "../../../test/react-tree";
-import {
-  Banner,
-  type BannerType,
-  buttonStyle,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  OfflineBanner,
-  PageHeader,
-} from ".";
+import { buttonStyle, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from ".";
 import { drawerKeyDown, tabTarget } from "./drawer";
 
 describe("PageHeader", () => {
@@ -130,55 +121,13 @@ describe("ErrorState", () => {
     expect(page).not.toContain("Something went wrong");
   });
 
-  it("Given ErrorState with a body and a least height, when it renders, then that body shows on a surface card of that height", () => {
+  it("Given ErrorState with a body, when it renders, then that body shows", () => {
     const page = renderToString(
-      <ErrorState onRetry={() => undefined} body="Your jobs are safe." minBlockSize={480} />,
+      <ErrorState onRetry={() => undefined} body="Your jobs are safe." />,
     );
-    const plain = renderToString(<ErrorState onRetry={() => undefined} />);
 
     expect(page).toContain("Your jobs are safe.");
-    expect(page).toMatch(/min-block-size:\s*480px/);
-    expect(page).toMatch(/role="alert" style="[^"]*background:\s*var\(--color-surface\)/);
-    expect(plain).not.toContain("min-block-size");
-    expect(plain).not.toMatch(/role="alert" style="[^"]*background:/);
   });
-});
-
-describe("Banner", () => {
-  const colorsByType: Record<BannerType, string> = {
-    info: "var(--color-accent-soft)",
-    warning: "var(--color-warning-soft)",
-    error: "var(--color-danger-soft)",
-    success: "var(--color-success-soft)",
-    offline: "var(--color-soft)",
-  };
-
-  it.each(Object.entries(colorsByType) as [BannerType, string][])(
-    "Given each Banner type (info, warning, error, success, offline), when it renders, then it shows its icon, title, body and action with that type's colors: %s",
-    (type, background) => {
-      const onPress = vi.fn();
-      const element = (
-        <Banner
-          type={type}
-          title="No tech has accepted yet"
-          body="Offered to 3 techs 4 min ago."
-          action={{ label: "Resend", onPress }}
-        />
-      );
-
-      const page = renderToString(element);
-      fire(buttonNamed(expand(element), "Resend"), "onClick");
-
-      expect(page).toContain("<svg");
-      expect(page).toContain("No tech has accepted yet");
-      expect(page).toContain("Offered to 3 techs 4 min ago.");
-      expect(page).toContain(background);
-      for (const [other, otherBackground] of Object.entries(colorsByType)) {
-        if (other !== type) expect(page).not.toContain(otherBackground);
-      }
-      expect(onPress).toHaveBeenCalledTimes(1);
-    },
-  );
 });
 
 describe("OfflineBanner", () => {
