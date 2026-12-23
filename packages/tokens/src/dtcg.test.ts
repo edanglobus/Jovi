@@ -45,6 +45,13 @@ describe("DTCG source", () => {
       "brand/600": "#155EEF",
       "brand/700": "#004EEB",
       "brand/800": "#0040C1",
+      // B460, the charts of Insights.
+      "chart-blue/50": "#E4EDFF",
+      "chart-blue/100": "#CADCFF",
+      "chart-blue/200": "#BBD2FC",
+      "chart-blue/300": "#A3C2FB",
+      "chart-blue/400": "#7AA6F5",
+      "chart-blue/500": "#5086EE",
       "gray/25": "#FBFAF8",
       "gray/50": "#F7F6F3",
       "gray/100": "#F1EFEA",

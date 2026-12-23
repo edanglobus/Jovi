@@ -18,6 +18,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { finishedValue, novemberOf142 } from "../../../test/owner-insights.fake";
 import { AppShell } from "../shell";
 import { InsightsPage } from ".";
 
@@ -53,6 +54,11 @@ vi.mock("../../api", () => ({
 
 /** The fake API's answer per route id; each keeps what it was asked. */
 const fakeRoutes: Record<string, (input: Input) => unknown> = {
+  // What This month asks since B460; the two under it are what it asked before.
+  getOwnerInsights: ({ query }) => ({
+    ok: true,
+    value: finishedValue(typeof query?.month === "string" ? query.month : "2026-11", novemberOf142),
+  }),
   getMonthInsights: (input) => monthAnswer(input.query ?? {}),
   getMonthBreakdowns: (input) => noBreakdowns(input.query ?? {}),
   getTechPay: (input) => ({

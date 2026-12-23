@@ -50,6 +50,21 @@ describe("router", () => {
     expect(component).toBe(money.MoneyPage);
   });
 
+  // Spec: agent-os/specs/2026-12-23-0012-web-insights (One tech).
+  it("Given `/insights/techs/<id>`, when it opens, then the tech page shows inside the shell and its search keeps only a month", async () => {
+    const insights = (await import("./features/insights")) as Record<string, unknown>;
+
+    const route = byPath["/insights/techs/$techId"];
+    const search = route?.options.validateSearch as (raw: unknown) => unknown;
+
+    expect(route).toBeDefined();
+    expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
+    expect(insights.TechPage).toBeTypeOf("function");
+    expect(await pageOf(route)).toBe(insights.TechPage);
+    expect(search({ month: "2026-11", other: "x" })).toEqual({ month: "2026-11" });
+    expect(search({ month: "soon" })).toEqual({});
+  });
+
   it("Given the log in page, when it shows, then there is no sidebar (it is not under the shell)", () => {
     const logIn = byPath["/log-in"];
 
@@ -352,6 +367,7 @@ describe("router split by section (B484)", () => {
     ["/insights", "InsightsPage", () => import("./features/insights")],
     ["/insights/compare", "ComparePage", () => import("./features/insights")],
     ["/insights/history", "ArchivePage", () => import("./features/insights")],
+    ["/insights/techs/$techId", "TechPage", () => import("./features/insights")],
     ["/team", "TeamPage", () => import("./features/team")],
     ["/settings", "SettingsPage", () => import("./features/settings")],
     ["/settings/account", "AccountPage", () => import("./features/settings")],

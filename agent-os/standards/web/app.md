@@ -48,6 +48,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
 - **A session that dies after that press** (a 401, or supabase-js finds it dead) takes the data and
   the tokens away, not the retry: the page shows only the small `LogOutCard` (B442). With "1" or no
   flag a 401 ends the tab's session and log in shows
+- **A 401 is compared with the newest token** of this person that the tab handed out or holds, also one
+  that supabase-js got while a log in runs (B491). A 401 for an older one is late and does nothing
 - **Per-person state goes with the session run** (B390): saved reads, page state and drafts end when
   the person logs out or changes (`src/session-end.tsx`). State kept outside React and the page's
   `QueryClient` (a module value, `sessionStorage`) needs its own `sessionRun.onEnd` step, and a
@@ -77,7 +79,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `routes/<section>.tsx` from `ComingSoonPage` to `lazyPage` over its page file
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Table`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `StatusPill` (glossary status words, keys `status.*`), `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`, `minBlockSize` card), `Banner`/`OfflineBanner`,
-  `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `StatCard` (optional change line, good/bad news colour) and `cardStyle`. Reuse them, named like the Figma library. `Table` without `onSelect` has
+  `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `cardStyle`; numbers in a row are `StatStrip`, charts `ChartCard` with one of its charts (`packages/ui/AGENTS.md`), all from `@jovi/ui/web`. Reuse them, named like the Figma library. `Table` without `onSelect` has
   read-only rows. Owner tables also take from there `SearchBox`, `useDebouncedSearch`
   (`SEARCH_DEBOUNCE_MS`, `searchText`), `PagingFooter` (words passed in), `oneLine`/`tableCard`,
   `useBusinessDay` (time zone) and `firstBusinessWith(businesses, actions)`. Links use `AppLink` (plain `<a>` in tests, the router's
