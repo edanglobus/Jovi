@@ -6,7 +6,7 @@
     "node": ">=22.9"
   },
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --concurrency=10",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

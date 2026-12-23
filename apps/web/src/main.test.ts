@@ -17,7 +17,7 @@ describe("web build", () => {
   it("Given the web build, then its CSS still holds the rules of `features/ui/ui.css` (`[data-skeleton]`)", () => {
     const build = spawnSync(
       process.execPath,
-      [join(viteDir, "bin/vite.js"), "build", "--outDir", out, "--emptyOutDir"],
+      [join(viteDir, "bin/vite.js"), "build", "--bypass-lock", "--outDir", out, "--emptyOutDir"],
       { cwd: webDir, encoding: "utf8", env: { PATH: dirname(process.execPath) } },
     );
     const files = build.status === 0 ? readdirSync(join(out, "assets")) : [];

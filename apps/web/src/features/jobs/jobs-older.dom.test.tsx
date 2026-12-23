@@ -91,7 +91,8 @@ describe("web Jobs v4 Show older jobs", () => {
   it('Given Last 7 days with no `nextCursor`, when Show older jobs is pressed, then the date chip reads "Up to today", the other filters stay, and it asks page one from no start to the same end, with a `limit` of the rows held plus 25, 100 at most', async () => {
     const pressWith = async (held: number) => {
       const jobs = manyJobs(held);
-      api.table = () => page(jobs);
+      // Rows only once Dani is picked: 80 rows drawn on every press before it are slow (B446).
+      api.table = (body) => page(body.techIds ? jobs : []);
       await openFresh(<JobsPage />);
       await filterBy("Last 7 days", "Dani");
       await press(older());
