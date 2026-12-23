@@ -20,6 +20,7 @@ Each line becomes one test with the same words. Source: backlog B533 (review of 
 ## Races
 
 - [x] Given a page that was read as open, when the email is corrected before the decision is saved, then `jobs.decide_estimate` answers email_changed, nothing changes and the page is closed
+- [x] Given an estimate approved by link and then a corrected email, when the same press comes again from a page read before, then `jobs.decide_estimate` answers email_changed and nothing changes
 - [x] Given a correction that is not committed yet, when Approve is pressed, then it waits and is refused; given an Approve that is not committed yet, when the email is corrected, then the correction waits and the approval stands
 
 ## Token and deploy

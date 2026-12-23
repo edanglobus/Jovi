@@ -43,6 +43,7 @@ no write path has to remember to revoke, and a new one is covered too.
 customer, as the rest), then compares. A miss answers the new outcome `email_changed`; the API reads the page again and shows 410.
 
 - Correction first: the answer waits, then changes nothing. Answer first: it stands, and the owner sees it
+- The same press again, after the decision, is compared too, without the lock: nothing is written, the decision stays
 - Only a job still open gets that far, and `customers.erase` refuses those before it takes a job: no deadlock
 
 ## Database (one migration, `20261224020000_estimate_link_email.sql`)
@@ -75,6 +76,11 @@ no longer the customer's" (pages are not in `openapi.yaml`).
 
 - The provider took the first email but its answer was lost, and the email was corrected before the retry: Resend refuses the same
   key with another body, so the new address gets nothing. Logged and reported today; B532 will mark it failed
+- The same happens to a send whose answer was lost during the deploy: the new API retries it with a changed body (the
+  link now carries the hash) under the same key
+- While the old API still runs, a corrected email does not close links: it sends no hash and mails links without one
+- `customers.re_erase` locks the customer before the jobs, the other way round. It runs only in a restored copy, before
+  customers use it, so it can't meet an answer
 
 ## Out of scope: next rows
 

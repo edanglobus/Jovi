@@ -4,7 +4,7 @@
 -- The links, the listener and the races are in apps/api/.../estimate.page.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(16);
 set local jobs.emails_estimates = 'on';
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Bob owns Bob Locks.
@@ -184,6 +184,17 @@ select is(
     where s.name = 'decided' and e.id = pg_temp.est(3) and j.id = pg_temp.job(3)),
   array['decided', 'closed', 'approved', '9743'],
   'Given an estimate approved by link, when the email is corrected, then the link is closed, and the decision and the job''s price stay'
+);
+
+-- The second press of a page read before the correction: its answer would show the name and the price.
+create temp table pressed on commit drop as select pg_temp.everything(3) as before;
+select is(
+  array[pg_temp.decide(3, 'approved', pg_temp.first(3)),
+        pg_temp.decide(3, 'approved', pg_temp.hash('corrected@example.com')),
+        pg_temp.decide(3, 'approved', null),
+        (select (pg_temp.everything(3) = before)::text from pressed)],
+  array['email_changed', 'decided', 'decided', 'true'],
+  'Given an estimate approved by link and then a corrected email, when the same press comes again, then it answers email_changed and nothing changes; the new address''s link and one with no address still answer decided'
 );
 
 -- An erased customer has no email and no contact.

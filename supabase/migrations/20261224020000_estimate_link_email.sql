@@ -124,6 +124,10 @@ begin
   select e.* into current from jobs.estimates e where e.id = current.id for update;
   if current.status in ('approved', 'declined') then
     if current.status = decide_estimate.decision then
+      -- The answer shows the name and the price. Nothing is saved, so the customer is not locked.
+      if not messaging.still_sent_to(job_row.business_id, job_row.customer_id, decide_estimate.inbox) then
+        return jsonb_build_object('outcome', 'email_changed');
+      end if;
       return jsonb_build_object('outcome', 'decided', 'estimate_id', current.id,
                                 'decision', current.status, 'decided_at', current.decided_at);
     end if;
