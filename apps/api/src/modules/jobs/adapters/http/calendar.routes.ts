@@ -11,6 +11,12 @@ export interface CalendarRouteDeps {
 export function mountCalendarRoutes(app: Hono<AppEnv>, deps: CalendarRouteDeps) {
   mountRoute(app, getCalendarRoute, async ({ caller, query }) => {
     assertCan(caller, query.businessId, "job.view_all");
-    return deps.getCalendar(caller.userId, query.businessId, query.from, query.days);
+    return deps.getCalendar(
+      caller.userId,
+      query.businessId,
+      query.from,
+      query.days,
+      query.includeCanceled === "true",
+    );
   });
 }

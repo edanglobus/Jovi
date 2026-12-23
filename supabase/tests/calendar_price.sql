@@ -173,14 +173,14 @@ select is(
      from answers, jsonb_array_elements(answer->'jobs') r,
           lateral (select string_agg(k, ',' order by k) keys from jsonb_object_keys(r) k) x
     where name = 'olive'),
-  'address,id,job_type,minutes,offered_to,quoted_price_cents,start,status,tech_id,urgent',
-  'Given the calendar answer, when it is read, then each job still carries no phone, customer or paid amount (only the two new fields are added)'
+  'address,customer_name,id,job_type,late_since,minutes,offered_to,quoted_price_cents,start,status,tech_id,tech_phone,urgent',
+  'Given the calendar answer, when it is read, then each job carries only the fields of the block: no customer phone, customer id or paid amount (customer name, late and tech phone: B502)'
 );
 select is(
-  (select (answer->'jobs')::text ~* 'phone|customer|amount|\+1555|carla|18000'
+  (select (answer->'jobs')::text ~* 'customer_id|customer_phone|amount|15552647777|18000'
      from answers where name = 'olive'),
   false,
-  'and no job carries the customer''s phone or name, or the paid amount'
+  'and no job carries the customer''s phone or the paid amount'
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000002640a1');

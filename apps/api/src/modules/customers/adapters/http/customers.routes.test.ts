@@ -1,4 +1,4 @@
-import type { ApiError, Customer } from "@jovi/shared";
+import type { ApiError, CustomerCard } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeDb, dbRefused } from "../../../../platform/db";
@@ -241,8 +241,9 @@ describe("POST /v1/customers/{customerId}/erase", () => {
 //   spent_cents, last_address, last_job: { start, job_type } | null, created_at }], total } with
 //   up to page_size items (last_address and last_job: B105).
 //   `select customers.by_id($1, $2) as answer`: $1 business, $2 customer. Answers
-//   { outcome: "found", id, business_id, phone, name, last_address, job_count } or
-//   { outcome: "not_found" }.
+//   { outcome: "found", id, business_id, phone, name, last_address, job_count, email, spent_cents,
+//   last_job: { start, job_type } | null, created_at } (the last three: B502, as in
+//   customers.search) or { outcome: "not_found" }.
 describe("customer history (B25)", () => {
   const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
   const MIKE = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -306,6 +307,9 @@ describe("customer history (B25)", () => {
     last_address: "2100 Ross Ave",
     job_count: 4,
     email: null,
+    spent_cents: 22550,
+    last_job: { start: "2026-12-11T16:00:00.123456+00:00", job_type: "Lockout" },
+    created_at: createdOf(1),
   });
 
   function setup(rows: Record<string, unknown>[] = [row(1)], total = rows.length) {
@@ -575,13 +579,13 @@ describe("customer history (B25)", () => {
   });
 
   describe("GET /v1/customers/{customerId}", () => {
-    it("given an owner and a customer of their business, when they get the customer, then they get 200 with name, phone, last address and past job count", async () => {
+    it("given an owner and a customer of their business, when they get the customer, then they get 200 with name, phone, last address, past job count, `spentCents`, `lastJob` and `createdAt` (B502)", async () => {
       const { get, db } = setup();
 
       const response = await get(MARIA, `?businessId=${BUSINESS}`);
 
       expect(response.status).toBe(200);
-      const body = (await response.json()) as { customer: Customer };
+      const body = (await response.json()) as { customer: CustomerCard };
       expect(body.customer).toEqual({
         id: MARIA,
         businessId: BUSINESS,
@@ -590,9 +594,29 @@ describe("customer history (B25)", () => {
         lastAddress: "2100 Ross Ave",
         pastJobCount: 4,
         email: null,
+        spentCents: 22550,
+        lastJob: { start: "2026-12-11T16:00:00.123Z", jobType: "Lockout" },
+        createdAt: "2026-12-14T19:00:00.123Z",
       });
       expect(db.calls[0]?.text).toContain("customers.by_id(");
       expect(db.calls[0]?.params).toEqual([BUSINESS, MARIA]);
+    });
+
+    // Spec: agent-os/specs/2026-12-23-0651-calendar-customers (B502)
+    it("given a customer with done jobs, when they are read, then `spentCents` and `lastJob` match the customers list", async () => {
+      const { get, search } = setup();
+
+      const card = await get(MARIA, `?businessId=${BUSINESS}`);
+      const list = await search({ businessId: BUSINESS });
+
+      expect([card.status, list.status]).toEqual([200, 200]);
+      const { customer } = (await card.json()) as { customer: CustomerCard };
+      const listed = ((await list.json()) as ListPage).items[0];
+      expect(listed).toBeDefined();
+      expect({ spentCents: customer.spentCents, lastJob: customer.lastJob }).toEqual({
+        spentCents: listed?.spentCents,
+        lastJob: listed?.lastJob,
+      });
     });
 
     it("given an erased customer, when the owner gets them, then 404 `not_found`", async () => {
@@ -695,6 +719,9 @@ describe("customer email (B124)", () => {
     job_count: 1,
     last_job_amount_cents: null,
     email,
+    spent_cents: 0,
+    last_job: null,
+    created_at: "2026-12-14T19:00:00.123456+00:00",
   });
 
   /** customers.find_by_phone and customers.by_id both answer Dana with this email. */

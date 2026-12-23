@@ -10,13 +10,14 @@
 -- B105 (agent-os/specs/2026-12-15-0555-web-customers): each item also has last_address and
 -- last_job ({ start, job_type } of the newest live job in its business by start, or null), read
 -- through jobs.customer_last_job(business, ids).
--- by_id answers { outcome: 'found', id, business_id, phone, name, last_address, job_count } or
+-- by_id answers { outcome: 'found', id, business_id, phone, name, last_address, job_count, email,
+-- spent_cents, last_job, created_at } (the last three as search answers them, B502) or
 -- { outcome: 'not_found' }. Dates are in 2031 (no clock needed) except the closed jobs around now().
 begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(40);
 
 -- Short ids: u('a','10') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -285,6 +286,38 @@ select is(
        || ',' || pg_temp.ids(pg_temp.s(biz => '7', term => 'live'))),
   '4,71,72,73',
   'Given the B105 change, when R is listed and searched, then the order, total and search are unchanged'
+);
+
+-- B502: the card has the list's money, last job and since when.
+-- Spec: agent-os/specs/2026-12-23-0651-calendar-customers
+create function pg_temp.money_of(item jsonb) returns jsonb language sql as $$
+  select jsonb_build_object('id', item -> 'id', 'spent_cents', item -> 'spent_cents',
+    'last_job', item -> 'last_job', 'created_at', item -> 'created_at')
+$$;
+-- The same customers read one by one, in the list's order.
+create function pg_temp.cards_of(biz text, answer jsonb) returns jsonb language sql as $$
+  select jsonb_agg(pg_temp.money_of(customers.by_id(pg_temp.u('b', biz), (i.value ->> 'id')::uuid))
+                   order by i.ordinality)
+    from jsonb_array_elements(answer -> 'items') with ordinality i(value, ordinality)
+$$;
+create function pg_temp.rows_of(answer jsonb) returns jsonb language sql as $$
+  select jsonb_agg(pg_temp.money_of(i.value) order by i.ordinality)
+    from jsonb_array_elements(answer -> 'items') with ordinality i(value, ordinality)
+$$;
+select is(
+  pg_temp.cards_of('1', pg_temp.s(biz => '1')), pg_temp.rows_of(pg_temp.s(biz => '1')),
+  'Given customers with done, canceled, open and deleted jobs, when each is read, then spentCents, lastJob and createdAt match the customers list'
+);
+select is(
+  pg_temp.cards_of('7', pg_temp.s(biz => '7')), pg_temp.rows_of(pg_temp.s(biz => '7')),
+  'and they match where the newest job is canceled or deleted, or there is none'
+);
+select is(
+  (pg_temp.card('1', '11') ->> 'spent_cents') || '|'
+    || pg_temp.last_job(jsonb_build_object('items', jsonb_build_array(pg_temp.card('1', '11'))), '11')
+    || '|' || pg_temp.last_job(jsonb_build_object('items', jsonb_build_array(pg_temp.card('7', '74'))), '74'),
+  '22550|2031-03-04 10:00 Car lockout|null',
+  'Given a customer with done jobs of 18000 and 4550 cents, when they are read, then spentCents is 22550 with their newest job; with no job, lastJob is null'
 );
 
 select pg_temp.as_caller(pg_temp.u('a', '1'));
