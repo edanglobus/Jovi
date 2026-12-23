@@ -23,6 +23,7 @@ import { personName, type TextKey, t } from "../../i18n";
 import { whoTakesItRoute } from "../who-takes-it";
 import {
   filtersChip,
+  type JobsListState,
   jobRowRoute,
   jobsLine,
   jobsQuery,
@@ -32,7 +33,7 @@ import {
   pickChips,
   type SearchContext,
   type SearchPicks,
-  type StateAction,
+  type StateWords,
   seesAll,
   stateCard,
   statusLabel,
@@ -305,8 +306,15 @@ export function tableTotals({ totals }: JobsTablePage, filters: TabFilters) {
 }
 
 /** An empty list: narrowed, only Needs you on, or no job at all. */
-export function emptyCard(filters: TabFilters): { title: string; action: StateAction } {
+export function emptyCard(filters: TabFilters): StateWords {
   const isOnlyNeedsYou = filters.quick === "needs_you" && !isNarrowed({ ...filters, quick: null });
   if (isOnlyNeedsYou) return { title: t("search.nothingNeedsYou"), action: null };
-  return isNarrowed(filters) ? stateCard("empty") : { title: t("search.none"), action: null };
+  if (isNarrowed(filters)) return stateCard("empty");
+  return { title: t("search.none"), action: null, pose: "asleep" };
 }
+
+/** Nothing to search in: no job at all, or no internet. Typed words or a pick keep the box and chips. */
+export const isQuiet = (state: JobsListState, typed: string, filters: TabFilters): boolean =>
+  (state === "empty" || state === "offline") &&
+  typed === "" &&
+  emptyCard(filters).pose === "asleep";

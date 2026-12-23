@@ -13,7 +13,6 @@ export const en = {
 
   // Log in (B97), by email or username and password (B134). Forgot password words as the phone (B132).
   // Beside every log in and create account page (B449).
-  "auth.mascot.title": "You do the job.\nI do the math.",
   "auth.preview.title": "See what needs you, then get on with the day.",
   "logIn.title": "Welcome back",
   "logIn.subtitle": "Log in to see where the day stands.",

@@ -1143,16 +1143,16 @@ export const en = {
   "search.loading": "Loading filtered jobs…",
   "search.empty": "No jobs match",
   "search.nothingNeedsYou": "Nothing needs you right now",
-  "search.none": "No jobs yet",
+  "search.none": "Quiet. Too quiet.",
+  "search.noneBody": "When a customer calls, add the job here and send it to a tech.",
+  "search.noneBodyTech": "New jobs for you show up here.",
   "search.emptyBody": "No jobs match these filters or this search.",
   "search.clear": "Clear filters",
   "search.failed": "Filtered jobs couldn't load",
   "search.failedBody": "No change was confirmed. Try again before continuing.",
   "search.retry": "Try again",
-  "search.offline": "You're offline",
-  "search.offlineBody":
-    "This view can't verify the latest record while offline. Reconnect before relying on the details or taking action.",
-  "search.checkConnection": "Check connection",
+  "search.offline": "No internet",
+  "search.offlineBody": "Connect, then try again to see your jobs.",
   // Settle-ups (B194). Design: design/mobile/new-settle-ups-job-share-and-give-backs
   // Owner job and its Tech share sheet (B187). Design new-settle-ups-job-share-and-give-backs S.4, S.5.
   "ownerJob.back": "Jobs",

@@ -64,6 +64,23 @@ describe("the screen's parts", () => {
   });
 });
 
+describe("nothing to show (B541)", () => {
+  it("Given no job at all, then New job shows only for someone who may create one, and a tech reads other words", () => {
+    const code = read("features/search/components/ListState.tsx");
+
+    expect(code).toMatch(/const newJob = useNewJobAction\(\);/);
+    expect(code).toMatch(/newJob \? "search\.noneBody" : "search\.noneBodyTech"/);
+    expect(en["search.noneBody"]).toBe(
+      "When a customer calls, add the job here and send it to a tech.",
+    );
+    expect(en["search.noneBodyTech"]).not.toContain("customer calls");
+  });
+
+  it("Given nothing to search in, then the search box and chips are gone", () => {
+    expect(screen()).toMatch(/isQuiet\(state, typed, filters\) \? undefined : /);
+  });
+});
+
 describe("another business or person", () => {
   it("Given a search and picks, when the business or the person changes, then the screen starts new", () => {
     expect(screen()).toMatch(/<Jobs\b[^>]*\bkey=\{`\$\{signedIn\.userId\}\/\$\{businessId\}`\}/);
