@@ -3,8 +3,8 @@ import type { PushTokensRepo } from "./ports";
 
 export const registerPushToken =
   ({ pushTokens }: { pushTokens: PushTokensRepo }) =>
-  (userId: string, token: string) =>
-    pushTokens.register(userId, token);
+  (userId: string, token: string, sessionId: string | null) =>
+    pushTokens.register(userId, token, sessionId);
 
 export const removePushToken =
   ({ pushTokens }: { pushTokens: PushTokensRepo }) =>

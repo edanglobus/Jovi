@@ -28,6 +28,10 @@ export const refreshSession = async (): Promise<void> => {
   await supabaseClient?.refreshSession();
 };
 
+/** Is a session still saved on this phone (B512)? Yes without Supabase: then nothing is stopped. */
+export const hasSavedSession = async (): Promise<boolean> =>
+  (await supabaseClient?.hasSavedSession()) ?? true;
+
 /** This install's one id (B262), sent by Log in and New password (B281). */
 export const deviceId = createDeviceId(deviceStorage, randomUUID);
 

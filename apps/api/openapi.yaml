@@ -20190,7 +20190,7 @@ paths:
       summary:
         Save this phone's push token for the caller, so their pushes reach it. Sending it again
         only refreshes it; a token another person saved moves to the caller (one phone, one person).
-        A person keeps at most 10; the oldest goes
+        A person keeps at most 10; the oldest goes. Pushes stop when the session that saved it ends
       tags:
         - messaging
       security:

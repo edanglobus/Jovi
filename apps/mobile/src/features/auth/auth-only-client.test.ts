@@ -18,10 +18,15 @@ const phone = vi.hoisted(() => {
   return {
     keychain: new Map<string, string>(),
     appStateListeners: new Set<(state: string) => void>(),
+    /** The error every keychain read throws, or null. */
+    readFail: null as Error | null,
   };
 });
 vi.mock("expo-secure-store", () => ({
-  getItemAsync: async (key: string) => phone.keychain.get(key) ?? null,
+  getItemAsync: async (key: string) => {
+    if (phone.readFail !== null) throw phone.readFail;
+    return phone.keychain.get(key) ?? null;
+  },
   setItemAsync: async (key: string, value: string) => void phone.keychain.set(key, value),
   deleteItemAsync: async (key: string) => void phone.keychain.delete(key),
 }));
@@ -170,6 +175,7 @@ beforeEach(() => {
 
 afterEach(() => {
   closeApp();
+  phone.readFail = null;
   phone.keychain.clear();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -300,5 +306,124 @@ describe("Nobody is logged out (B530)", () => {
 
     expect(now).toEqual({ inFront: 1, inBack: 0, inFrontAgain: 1 });
     expect(now).toEqual(before);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2110-push-stops-dead-session: only a session that is gone from
+// the phone stops its pushes.
+describe("Is a session still saved (B512)", () => {
+  /** How Supabase answers a refresh; "works" leaves it to fakeServer. */
+  type Refresh = "works" | "refused" | "no network" | 500 | 503;
+
+  /** Dani's session is saved and expired, the app is closed. Then every refresh gets `first`. */
+  async function expiredSession(first: Refresh) {
+    const server = { refresh: first };
+    const requests = fakeServer();
+    const answered = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+      const isRefresh = String(input).includes("grant_type=refresh_token");
+      if (!isRefresh || server.refresh === "works") return answered(input, init);
+      if (server.refresh === "no network") throw new TypeError("Network request failed");
+      const [status, code] =
+        server.refresh === "refused" ? [400, "refresh_token_not_found"] : [server.refresh, "down"];
+      return new Response(JSON.stringify({ code: status, error_code: code, msg: code }), {
+        status: Number(status),
+        headers: { "content-type": "application/json" },
+      });
+    });
+    await startNewClient(URL_HOSTED).adoptSession(tokens("saved"));
+    await settle();
+    closeApp();
+    vi.setSystemTime(NOW.getTime() + 2 * HOUR);
+    return { server, requests };
+  }
+
+  /** Opens the app and waits until the client gave up its retries (30 s). */
+  async function openApp() {
+    const client = startNewClient(URL_HOSTED);
+    const people: (string | null)[] = [];
+    client.onSessionChange((session) => people.push(session?.userId ?? null));
+    const reading = client.getSession();
+    await passTime(MINUTE);
+    return { client, people, session: await reading };
+  }
+
+  /** Time passes in small steps, so work between two timers gets done. */
+  async function passTime(time: number) {
+    for (let passed = 0; passed < time; passed += 1000) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await settle();
+    }
+  }
+
+  it("Given a saved session whose refresh Supabase refuses, when the app opens, then no session is saved on the phone", async () => {
+    await expiredSession("refused");
+
+    const { client, session } = await openApp();
+
+    expect(session).toBeNull();
+    expect(await client.hasSavedSession()).toBe(false);
+    expect(phone.keychain.size).toBe(0);
+  });
+
+  it.each(["no network", 500, 503] as const)(
+    "Given a saved session and no network or a 5xx, when the app opens, then the session is still saved; when a later refresh is refused, it is gone then; when it works, it is still saved (%s)",
+    async (problem) => {
+      const later = async (next: Refresh) => {
+        phone.keychain.clear();
+        vi.setSystemTime(NOW);
+        const { server } = await expiredSession(problem);
+        const { client, people, session } = await openApp();
+        const savedAtOpen = await client.hasSavedSession();
+        server.refresh = next;
+        await passTime(3 * MINUTE);
+        const answer = {
+          session,
+          savedAtOpen,
+          savedLater: await client.hasSavedSession(),
+          lastPerson: people.at(-1),
+        };
+        closeApp();
+        return answer;
+      };
+
+      const refused = await later("refused");
+      const works = await later("works");
+
+      const atOpen = { session: null, savedAtOpen: true };
+      expect(refused).toEqual({ ...atOpen, savedLater: false, lastPerson: null });
+      expect(works).toEqual({ ...atOpen, savedLater: true, lastPerson: DANI });
+    },
+  );
+
+  it("Given no saved session (never logged in), when the app opens, then the answer is no and nothing is asked from the server", async () => {
+    const requests = fakeServer();
+
+    const saved = await startNewClient(URL_HOSTED).hasSavedSession();
+
+    expect(saved).toBe(false);
+    expect(requests).toEqual([]);
+  });
+
+  it.each(ADDRESSES)(
+    "Given a session the client saved under its own name, when the app opens, then the answer is yes (%j)",
+    async (url) => {
+      fakeServer();
+      await startNewClient(url).adoptSession(tokens("saved"));
+      closeApp();
+
+      expect(await startNewClient(url).hasSavedSession()).toBe(true);
+    },
+  );
+
+  it("Given reading the saved session fails, when the app opens, then the question fails too: it never says no", async () => {
+    fakeServer();
+    const client = startNewClient(URL_HOSTED);
+    await settle();
+    phone.readFail = new TypeError("keychain is locked");
+
+    const answer = await client.hasSavedSession().catch((error: unknown) => error);
+
+    expect(answer).toBe(phone.readFail);
   });
 });
