@@ -1387,8 +1387,21 @@ export const calendarJobPriceSchema = z.object({
 
 export type CalendarJobPrice = z.infer<typeof calendarJobPriceSchema>;
 
-// Spec: agent-os/specs/2026-12-14-2030-calendar
-/** One job block on the owner's calendar (F11). Canceled jobs never show. */
+// Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
+/** Since when a job is late and who to call: one rule in the Jobs table and the calendar (B502). */
+export const jobLateSchema = z.object({
+  lateSince: z.iso
+    .datetime()
+    .nullable()
+    .describe("UTC. Count the minutes late from here; null when the tech is not late"),
+  techPhone: z
+    .string()
+    .nullable()
+    .describe("Only with team.manage, and only while the tech holds the open job"),
+});
+
+// Spec: agent-os/specs/2026-12-14-2030-calendar, 2026-12-23-0651-calendar-customers (B502)
+/** One job block on the owner's calendar (F11). Canceled jobs show only when asked for. */
 export const calendarJobSchema = z.object({
   id: z.uuid(),
   status: z.enum(jobStatuses),
@@ -1402,6 +1415,10 @@ export const calendarJobSchema = z.object({
   /** Length from the job type. */
   minutes: z.int().min(1),
   ...calendarJobPriceSchema.shape,
+  customerName: boardJobSchema.shape.customerName.describe(
+    "Null without customer.view, with no saved name, or once the customer is erased",
+  ),
+  ...jobLateSchema.shape,
 });
 
 export type CalendarJob = z.infer<typeof calendarJobSchema>;
@@ -1418,6 +1435,11 @@ export const getCalendar = defineRoute({
     businessId: z.uuid(),
     from: z.iso.date().describe("First day, `yyyy-mm-dd` in the business time zone"),
     days: z.coerce.number().int().min(1).max(MAX_CALENDAR_DAYS).default(1),
+    // Text, not a boolean: z.coerce.boolean() reads "false" as true.
+    includeCanceled: z
+      .enum(["true", "false"])
+      .optional()
+      .describe("`true` adds canceled jobs; left out, they stay out (B502)"),
   }),
   response: {
     status: 200,
@@ -1428,7 +1450,7 @@ export const getCalendar = defineRoute({
       days: z.int(),
       /** Active members who can take jobs, plus anyone holding a job in these days, by name. */
       techs: z.array(z.object({ id: z.uuid(), name: z.string() })),
-      /** Not canceled, not deleted, starting in these days; ordered by start. */
+      /** Not deleted, starting in these days, by start; canceled only with includeCanceled. */
       jobs: z.array(calendarJobSchema),
     }),
   },
@@ -1759,14 +1781,7 @@ export const jobsTableRowSchema = jobListItemSchema.extend({
   day: z.iso.date().describe("The day it starts, in the business time zone"),
   quotedPriceCents: z.int().nullable().describe("Open jobs only; null when not set"),
   needsYou: z.enum(needsYouReasons).nullable().describe("Null when it can wait"),
-  lateSince: z.iso
-    .datetime()
-    .nullable()
-    .describe("UTC. Count the minutes late from here; null when the tech is not late"),
-  techPhone: z
-    .string()
-    .nullable()
-    .describe("Only with team.manage, and only while the tech holds the open job"),
+  ...jobLateSchema.shape,
 });
 
 export type JobsTableRow = z.infer<typeof jobsTableRowSchema>;

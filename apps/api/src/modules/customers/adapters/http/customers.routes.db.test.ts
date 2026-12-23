@@ -1,7 +1,7 @@
 // Specs: agent-os/specs/2026-12-14-2030-db-api-tests (acceptance "Permissions"),
 // agent-os/specs/2026-12-15-0059-customer-erase (B59, route lines).
 import { randomUUID } from "node:crypto";
-import type { ApiError, JobSearchPage } from "@jovi/shared";
+import type { ApiError, CustomerCard, CustomerSearchPage, JobSearchPage } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
@@ -614,5 +614,78 @@ describe("customer email against the real database (B124)", () => {
     expect([found.status, card.status]).toEqual([404, 404]);
     expect(await found.text()).not.toContain("dana@example.com");
     expect(await card.text()).not.toContain("dana@example.com");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0651-calendar-customers (B502). The card and the customers list
+// answer the same money and last job. Which jobs count is in supabase/tests/customer_history.sql.
+describe("GET /v1/customers/{customerId} money, last job and since when (B502)", () => {
+  const getCard = async (userId: string, businessId: string, customerId: string) => {
+    const { bearer } = await db.tokenFor(userId);
+    return db.app().request(`/v1/customers/${customerId}?businessId=${businessId}`, {
+      headers: { authorization: `Bearer ${bearer}` },
+    });
+  };
+  const listedOf = async (userId: string, businessId: string, customerId: string) => {
+    const response = await post(userId, "/v1/customers/search", { businessId });
+    expect(response.status).toBe(200);
+    const { items } = (await response.json()) as CustomerSearchPage;
+    return items.find((item) => item.id === customerId);
+  };
+
+  it("Given a customer with done jobs, when they are read, then `spentCents`, `lastJob` and `createdAt` match the customers list", async () => {
+    const a = await ownerWithBusiness("+15125555021");
+    const carla = await customerOf(a.businessId, "+15125555091", "Carla Ruiz", 3);
+    await jobFor(a.businessId, a.userId, carla, "done");
+    await jobFor(a.businessId, a.userId, carla, "done");
+    await jobFor(a.businessId, a.userId, carla, "canceled");
+    const since = new Date("2026-03-05T16:00:00.000Z");
+    await db.admin`update customers.customers set created_at = ${since} where id = ${carla}`;
+
+    const response = await getCard(a.userId, a.businessId, carla);
+
+    expect(response.status).toBe(200);
+    const { customer } = (await response.json()) as { customer: CustomerCard };
+    const listed = await listedOf(a.userId, a.businessId, carla);
+    expect(listed).toMatchObject({ spentCents: 36000, lastJob: { jobType: expect.any(String) } });
+    expect(customer).toMatchObject({
+      spentCents: listed?.spentCents,
+      lastJob: listed?.lastJob,
+      createdAt: since.toISOString(),
+    });
+  });
+
+  it("Given a customer with no job, when they are read, then `spentCents` is 0 and `lastJob` is null, as in the customers list", async () => {
+    const a = await ownerWithBusiness("+15125555022");
+    const eve = await customerOf(a.businessId, "+15125555092", "Eve");
+
+    const response = await getCard(a.userId, a.businessId, eve);
+
+    expect(response.status).toBe(200);
+    const { customer } = (await response.json()) as { customer: CustomerCard };
+    const listed = await listedOf(a.userId, a.businessId, eve);
+    expect(listed).toMatchObject({ spentCents: 0, lastJob: null });
+    expect(customer).toMatchObject({ spentCents: 0, lastJob: null });
+  });
+
+  it("Given a tech, or an owner or tech of another business, when they read a customer, then they are refused and no money shows", async () => {
+    const a = await ownerWithBusiness("+15125555023");
+    const b = await ownerWithBusiness("+15125555024");
+    const ownTech = await techOf(a.businessId, "+15125555025");
+    const otherTech = await techOf(b.businessId, "+15125555026");
+    const carla = await customerOf(a.businessId, "+15125555093", "Carla Ruiz", 1);
+    await jobFor(a.businessId, a.userId, carla, "done");
+
+    const answers = [
+      await getCard(ownTech, a.businessId, carla),
+      await getCard(b.userId, a.businessId, carla),
+      await getCard(b.userId, b.businessId, carla),
+      await getCard(otherTech, a.businessId, carla),
+    ];
+
+    // The other tech holds customer.view nowhere, so the gate refuses before the business is looked at.
+    expect(answers.map((answer) => answer.status)).toEqual([403, 404, 404, 403]);
+    const texts = await Promise.all(answers.map((answer) => answer.text()));
+    expect(texts.join()).not.toMatch(/spentCents|Carla|createdAt/);
   });
 });

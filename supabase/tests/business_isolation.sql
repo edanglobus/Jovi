@@ -772,7 +772,7 @@ select is(
         -- B435: a tech adds a job for themself (undo_own_job takes it back).
         'jobs.add_own_job(uuid,uuid,text,text,text,text,uuid,timestamp with time zone,integer,text,jsonb,boolean,jsonb)',
         'jobs.archive_job_type(uuid,uuid)',
-        'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer)', 'jobs.cancel_job(uuid,uuid,text)',
+        'jobs.board(uuid)', 'jobs.calendar(uuid,date,integer,boolean)', 'jobs.cancel_job(uuid,uuid,text)',
         'jobs.canceled_view(uuid,uuid)',
         'jobs.check_job_create(uuid)',
         'jobs.close_job(uuid,uuid,text,jsonb,text)', 'jobs.close_view(uuid,uuid,text)',

@@ -261,10 +261,12 @@ export {
 } from "./contract/client";
 export {
   type Customer,
+  type CustomerCard,
   type CustomerListItem,
   type CustomerLookup,
   type CustomerSearch,
   type CustomerSearchPage,
+  customerCardSchema,
   customerEmailSchema,
   customerListItemSchema,
   customerLookupSchema,
