@@ -457,6 +457,8 @@ export interface UserLoginStore {
   userIdByUsername(username: string): Promise<string | null>;
   /** The live person's login, or null. */
   loginOf(userId: string): Promise<UserLogin | null>;
+  /** The caller's own name, trimmed; null when they never gave one (B483). */
+  nameOf(userId: string): Promise<string | null>;
   /**
    * Saves a username with its reserved HMAC, ends the person's other sessions (all but
    * `keepSession`) and writes an audit row with no values. "taken": someone else has or had it

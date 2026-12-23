@@ -1,5 +1,5 @@
-// The help screens of both apps (B328): which questions show, the version and device sent with
-// feedback, and where Terms and Privacy live.
+// The help screens of both apps (B328): which questions show, and the version and device sent with
+// feedback.
 // Spec: agent-os/specs/2026-12-22-2308-help-screens
 import { feedbackLimits } from "./contract/support";
 import type { BusinessActions, PermissionKey } from "./permissions";
@@ -21,13 +21,6 @@ export function helpQuestions(app: "phone" | "web", businesses: BusinessActions)
     ({ needs, webOnly }) => (app === "web" || !webOnly) && (!needs || held.has(needs)),
   ).map(({ key }) => key);
 }
-
-/** The legal pages on the web's own address. B325 serves them and turns `areLive` on. */
-export const LEGAL_PAGES = {
-  areLive: false as boolean,
-  terms: "/terms",
-  privacy: "/privacy",
-} as const;
 
 /** "1.0.0 (42)": the build is a store build number or a short commit; none: "1.0.0". */
 export const versionText = (version: string, build: string | null): string =>

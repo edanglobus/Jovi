@@ -49,6 +49,9 @@ npx expo-doctor              # diagnose dependency and config issues
 - `metro.config.js` wraps Expo's Metro in Uniwind (B349); `_layout.tsx` imports `@jovi/ui/styles.css`
   first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
   No `babel.config.js`: Expo's preset adds the worklets plugin
+- `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515)
+- The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
+  `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:
   a version change, or the first screen that loads them (none yet: B350's press uses React Native's
   `Animated`), needs a new development build

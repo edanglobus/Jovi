@@ -2,6 +2,7 @@ import { Button, FormNote, Input } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
 import { PasswordField } from "../components/form-parts";
+import { LegalLinks } from "../components/LegalLinks";
 import { useCreateAccount } from "../hooks/use-create-account";
 
 /** Design: design/v4/login/web-create-account.png on the phone (B450, B132) */
@@ -57,6 +58,7 @@ export function CreateAccountScreen() {
       <Button loading={account.sending} onPress={() => void account.submit()}>
         {t("auth.signUp.send")}
       </Button>
+      <LegalLinks />
     </AuthScreen>
   );
 }

@@ -3,7 +3,7 @@
 // Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
 import { type Cents, formatMoney } from "@jovi/shared";
 import { escapeHtml } from "../../../platform/html";
-import { composeCustomerEmail, type LogoUrl } from "./customer-email";
+import { composeCustomerEmail, type LogoUrl, type WebAddress } from "./customer-email";
 import type { EmailPort, PostalAddress } from "./ports";
 
 export interface InvoiceEmail {
@@ -24,11 +24,12 @@ interface Deps {
   email: EmailPort;
   unsubscribeUrl: (businessId: string, email: string) => string;
   logoUrl?: LogoUrl | undefined;
+  webAddress: WebAddress;
 }
 
 /** Throws the provider's failure; the caller decides whether to try again. */
 export const sendInvoiceEmail =
-  ({ email, unsubscribeUrl, logoUrl }: Deps) =>
+  ({ email, unsubscribeUrl, logoUrl, webAddress }: Deps) =>
   async (invoice: InvoiceEmail): Promise<void> => {
     const { business, number } = invoice;
     const total = formatMoney(invoice.totalCents);
@@ -52,8 +53,7 @@ export const sendInvoiceEmail =
           { fileName: `invoice-${number}.pdf`, bytes: invoice.pdf, mimeType: "application/pdf" },
         ],
       },
-      unsubscribeUrl,
-      logoUrl,
+      { unsubscribeUrl, logoUrl, webAddress },
     );
     // Can't happen: a sent invoice always has its address, and an invoice is never suppressed.
     if (prepared.outcome === "skipped") throw new Error(`invoice email: ${prepared.reason}`);

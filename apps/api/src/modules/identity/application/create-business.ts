@@ -1,5 +1,6 @@
 // Owner onboarding (F18): the business, its owner and roles, then the trade pack's job types.
 // Both steps are idempotent, so a device retry with the same id finishes a half-done signup.
+// With another trade the first pack stays (jobs.load_trade_pack, B471).
 import {
   type Business,
   err,

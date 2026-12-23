@@ -4,5 +4,11 @@ import type { CalendarRepo } from "./ports";
 
 export const getCalendar =
   ({ calendars }: { calendars: CalendarRepo }) =>
-  (userId: string, businessId: string, from: string, days: number): Promise<Calendar> =>
-    calendars.read(userId, businessId, from, days);
+  (
+    userId: string,
+    businessId: string,
+    from: string,
+    days: number,
+    includeCanceled: boolean,
+  ): Promise<Calendar> =>
+    calendars.read(userId, businessId, from, days, includeCanceled);
