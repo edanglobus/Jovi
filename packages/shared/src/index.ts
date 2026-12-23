@@ -158,6 +158,7 @@ export {
   type CustomerNumbers,
   callAgainSchema,
   cancelKinds,
+  confirmGetStartedSetup,
   customerNumbersSchema,
   DAY_HOURS,
   EXPORT_GIVE_UP_MINUTES,
