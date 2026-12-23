@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-14-2105-close-split-preview (B90: split preview on Parts used,
 // "You keep" on Check and close). The numbers shown are the API's, never the app's own split.
-import { type Cents, type ClosePreview, formatMoney } from "@jovi/shared";
+import type { ClosePreview } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import {
@@ -9,6 +9,7 @@ import {
   closeBody,
   emptyCloseForm,
   nextAction,
+  noPart,
   pickMethod,
   pickPaidTo,
   removePart,
@@ -16,10 +17,9 @@ import {
 import {
   askPreview,
   CLOSE_PREVIEW_DEBOUNCE_MS,
-  checkLines,
   previewAnswered,
   previewBody,
-  previewCard,
+  splitCard,
   startPreview,
 } from "./close-preview";
 
@@ -52,10 +52,9 @@ const fail = (code: string, status = 409) => ({
   status,
   error: { code, message: code },
 });
-const money = (cents: number) => formatMoney(cents as Cents);
 
-describe("Parts used: split preview", () => {
-  it("Given the amount and method are set, when the tech adds, removes or counts a part or changes paid to, then the app asks for a new preview after the debounce and shows Collected, Parts back to you and Your share (P%) from the answer", () => {
+describe("Close the job: the split", () => {
+  it("Given the amount and method are set, when the tech adds, removes or counts a part or changes paid to, then the app asks for a new preview after the debounce and shows You keep and what the tech gives the business from the answer", () => {
     const form = filledForm();
     const first = previewBody(businessId, form);
 
@@ -80,12 +79,13 @@ describe("Parts used: split preview", () => {
       expect(changed).not.toBeNull();
       expect(changed).not.toEqual(first);
     }
-    expect(previewCard(shown.view)).toEqual({
+    expect(splitCard(shown.view)).toEqual({
       kind: "split",
-      collectedCents: 20000,
-      partsBackCents: 4000,
-      cutCents: 5600,
-      percent: 35,
+      lines: [
+        { key: "keep", label: "You keep", amount: "$96.00", look: "positive" },
+        { key: "move", label: "You give the business", amount: "$104.00" },
+      ],
+      note: "$40.00 back for parts, plus 35%: $56.00",
     });
   });
 
@@ -105,12 +105,12 @@ describe("Parts used: split preview", () => {
     expect(afterOlder.view).toEqual({ kind: "ready", preview: newest });
   });
 
-  it("Given no amount or no method yet, when Parts used shows, then no preview is asked and the card says the split shows after them", () => {
+  it("Given no amount or no method yet, when the page shows, then no preview is asked and the card says the split shows after them", () => {
     const noAmount = pickMethod(emptyCloseForm(), "cash");
     const noMethod = { ...emptyCloseForm(), amountText: "200" };
 
     const asked = askPreview(startPreview(), previewBody(businessId, noMethod));
-    const card = previewCard(asked.state.view);
+    const card = splitCard(asked.state.view);
 
     expect(previewBody(businessId, noAmount)).toBeNull();
     expect(previewBody(businessId, noMethod)).toBeNull();
@@ -119,15 +119,15 @@ describe("Parts used: split preview", () => {
     expect(card.kind === "message" && t(card.textKey)).toMatch(/split shows after/i);
   });
 
-  it('Given the preview is loading, failed or the phone is offline, when Parts used shows, then the card shows loading, "The split couldn\'t load" with Try again, or "The split shows when you\'re back online", and Continue still works', () => {
+  it('Given the preview is loading, failed or the phone is offline, when the page shows, then the card shows loading, "The split couldn\'t load" with Try again, or "The split shows when you\'re back online", and Close job still works', () => {
     const asked = askPreview(startPreview(), previewBody(businessId, filledForm()));
     const ticket = asked.ticket ?? -1;
 
-    const loading = previewCard(asked.state.view);
-    const failed = previewCard(
+    const loading = splitCard(asked.state.view);
+    const failed = splitCard(
       previewAnswered(asked.state, ticket, fail("internal_error", 500)).view,
     );
-    const offline = previewCard(
+    const offline = splitCard(
       previewAnswered(asked.state, ticket, fail("service_unavailable", 503)).view,
     );
 
@@ -138,34 +138,48 @@ describe("Parts used: split preview", () => {
     expect(offline.kind === "message" && t(offline.textKey)).toBe(
       "The split shows when you're back online",
     );
-    expect(nextAction("done", 2, 20000, filledForm().parts)).toBe("next");
+    expect(nextAction(filledForm(), noPart())).toBe("send");
   });
 });
 
-describe("Check and close: You keep", () => {
-  it('Given a preview answer, when Check and close shows, then "You keep" is the API\'s tech share and the "How it\'s split" line uses its percent', () => {
-    const lines = checkLines(preview({ techPercent: 30, techShareCents: 8800 }));
+describe("You keep and You give (B353)", () => {
+  const split = (change: Partial<ClosePreview>) => {
+    const card = splitCard({ kind: "ready", preview: preview(change) });
+    if (card.kind !== "split") throw new Error("no split");
+    return card;
+  };
 
-    const howSplit = t(lines.howSplit.textKey, lines.howSplit.params);
+  it("Given the business has the money, then the second line is what it gives the tech", () => {
+    const { lines } = split({ paidTo: "business", balanceChangeCents: 9600 });
 
-    expect(lines.keepCents).toBe(8800);
-    expect(howSplit).toContain("30% to you");
-    expect(howSplit).toContain("70% to the business");
+    expect(lines.map((line) => line.label)).toEqual(["You keep", "The business gives you"]);
+    expect(lines[1]?.amount).toBe("$96.00");
   });
 
-  it('Given a balance change below zero, above zero or zero, when Check and close shows, then it says "$X to the business, added to your balance", "The business owes you $X" or "Nothing to settle"', () => {
-    const text = (balanceChangeCents: number) => {
-      const { move } = checkLines(preview({ balanceChangeCents }));
-      return t(move.textKey, { amount: money(move.cents) });
-    };
+  it("Given the balance does not change, then there is only You keep", () => {
+    expect(split({ balanceChangeCents: 0 }).lines).toHaveLength(1);
+  });
 
-    const owes = text(-10400);
-    const owed = text(9600);
-    const none = text(0);
+  it("Given no parts of the tech, then the note is only the percent", () => {
+    expect(split({ techPartsCents: 0 }).note).toBe("35%: $56.00");
+  });
 
-    expect(owes).toBe("$104.00 to the business, added to your balance");
-    expect(owed).toBe("The business owes you $96.00");
-    expect(none).toBe("Nothing to settle");
+  it("Given parts that cost more than the job, then a loss has its own words, never a minus or green", () => {
+    const { lines, note } = split({
+      techPartsCents: 0,
+      techCutCents: -3150,
+      techShareCents: -3150,
+      balanceChangeCents: -4150,
+    });
+
+    expect(lines).toEqual([
+      { key: "keep", label: "You pay on top", amount: "$31.50" },
+      { key: "move", label: "You give the business", amount: "$41.50" },
+    ]);
+    expect(note).toBe("35% of the loss: $31.50");
+    expect(split({ techCutCents: -350 }).note).toBe(
+      "$40.00 back for parts, minus 35% of the loss: $3.50",
+    );
   });
 
   it("Given the preview failed or the phone is offline, when the tech taps Close job, then the close is still sent (or queued offline, B28) as before", () => {
@@ -177,7 +191,7 @@ describe("Check and close: You keep", () => {
     const body = closeBody(businessId, { kind: "done", form: filledForm() }, false);
 
     expect([failed.view.kind, offline.view.kind]).toEqual(["failed", "offline"]);
-    expect(nextAction("done", 3, 20000, filledForm().parts)).toBe("send");
+    expect(nextAction(filledForm(), noPart())).toBe("send");
     expect(body).toMatchObject({ result: "done", amountCents: 20000, paymentMethod: "cash" });
   });
 
@@ -188,7 +202,7 @@ describe("Check and close: You keep", () => {
 
     const gone = previewAnswered(asked.state, ticket, fail("not_found", 404));
     const moved = previewAnswered(asked.state, ticket, fail("illegal_status_change"));
-    const card = previewCard(gone.view);
+    const card = splitCard(gone.view);
 
     expect([gone.view.kind, moved.view.kind]).toEqual(["changed", "changed"]);
     expect(card.kind === "message" && t(card.textKey)).toBe(

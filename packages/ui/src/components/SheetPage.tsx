@@ -26,11 +26,14 @@ export type SheetPageProps = {
   note?: string;
   /** Stays under the content while it scrolls, and over the keyboard: the main button. */
   footer?: ReactNode;
+  /** Room of the phone's clock, on a route that fills the screen. */
+  topInset?: number;
   /** Room of the phone's home bar, from the app's safe area. */
   bottomInset: number;
 };
 
 const END = 16;
+const TOP = 24;
 const FILL = { flex: 1 } as const;
 
 export function SheetPage({
@@ -42,6 +45,7 @@ export function SheetPage({
   children,
   note,
   footer,
+  topInset = 0,
   bottomInset,
 }: SheetPageProps) {
   const room = bottomInset + END;
@@ -55,7 +59,7 @@ export function SheetPage({
       // A field stays over the keyboard; with a footer `OverKeyboard` does it, and both would lift twice.
       automaticallyAdjustKeyboardInsets={!footer}
     >
-      <View className="gap-4 px-4 pt-6">
+      <View className="gap-4 px-4" style={{ paddingTop: topInset + TOP }}>
         <View className="gap-0.5">
           <View
             className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
