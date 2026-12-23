@@ -7,6 +7,6 @@ gets the same answer as a free one. Also "neutral answers", #210. He has not see
 outage now shows no error here, or the 2 s
 
 - [x] 1. Spec, contract, notes in the B132 and B278 specs
-- [ ] 2. Red: the lines of `acceptance.md`; replace the old email change and average padding tests
-- [ ] 3. Green: one shared send and wait in `email-codes.ts`, used by `requestEmailChange` and `requestPasswordReset`; remove `createSendPadding`
+- [x] 2. Red: the lines of `acceptance.md`; replace the old email change and average padding tests
+- [x] 3. Green: one shared send and wait in `email-codes.ts`, used by `requestEmailChange` and `requestPasswordReset`; remove `createSendPadding`
 - [ ] 4. `pnpm verify` green, reviews (security too), retro, PR ready

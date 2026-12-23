@@ -156,7 +156,7 @@ export interface AppDeps {
   loginAttempts?: LoginAttemptStore;
   /** Not set: the fake knows a few leaked passwords (server.ts picks the adapter from config). */
   leakedPasswords?: LeakedPasswords;
-  /** The waits that hide if an email was sent (B132, B468). Not set: a real timer. */
+  /** The waits that hide if an email was sent (B468, B510). Not set: a real timer. */
   sleep?: (ms: number) => Promise<void>;
   /** TRUSTED_PROXY_COUNT. Not set: 1 (Cloud Run alone). */
   trustedProxyCount?: number;
