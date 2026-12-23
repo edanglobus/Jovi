@@ -12,10 +12,10 @@ No API route, status value, table or migration changes.
   `status.arrived`, `status.done`, `status.canceled`, and `status.on_the_way_for`
   ("On the way for {time}"). Both `en.ts` files spread it once and define none of these keys themselves
 - `statusWord(status: JobStatus)`: `needs_tech` for `new` and `offered`, else the status itself. Screens
-  call `t(`status.${statusWord(job.status)}`)`; the Excel export reads `statusTexts`
+  call ``t(`status.${statusWord(job.status)}`)``; the Excel export reads `statusTexts`
 - `statusDot(status: JobStatus)`: `{ tone, hollow? }`, tone one of the Badge's five. needs_tech warning,
   accepted neutral, on_the_way info and hollow, arrived info, done success, canceled error
-- `lateNote(job, now)`: see below. It replaces nothing in the API
+- `lateNote(job, now)`: see "Not late before the start" below
 
 `Badge` (web and phone, `@jovi/ui`) gets `hollow`: a ring in the tone's color. `StatusLook` and
 `statusLook` in `calendar.ts` go away: blocks and legends use the status word.

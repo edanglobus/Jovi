@@ -1,8 +1,8 @@
 # Tasks: one word per job status, and no "late" before the start (B481, B482)
 
 Status: approved
-Spec approved by: Edan on 2026-12-23 (B481: spec `2026-12-23-0651-calendar-customers`; B482: backlog row
-from the design review of 2026-12-22, small choices are Autopilot defaults in `shape.md`)
+Spec approved by: Edan on 2026-12-23 for B481 (`2026-12-23-0651-calendar-customers`). B482: derived by
+autopilot from its backlog row, not read by Edan yet. Autopilot defaults for both are in `shape.md`
 
 - [x] 1. Spec
 - [ ] 2. Red: shared list and `lateNote`, Badge, web, phone, export
