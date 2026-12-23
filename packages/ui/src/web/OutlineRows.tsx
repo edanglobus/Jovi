@@ -54,7 +54,7 @@ export function OutlineRows({ rows = 3 }: OutlineRowsProps) {
         <div
           key={opacity}
           style={{ opacity }}
-          className="flex h-16 items-center gap-4 border-0 border-t border-solid border-border-default px-4"
+          className="flex h-16 items-center gap-4 border-0 border-t border-solid border-border-default px-4 @min-[400px]:px-[var(--empty-row-x,20px)]"
         >
           <div className="flex-1">
             <OutlineCell index={i} />
