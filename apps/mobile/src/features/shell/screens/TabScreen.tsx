@@ -15,8 +15,8 @@ import type { AppTab } from "../tabs";
  * B154), the offline bar (F15), then a feature's button (`action`, Jobs: Customers), then its
  * content (`children`, Today: a tech's job offers, B15). `scroll` scrolls the content and keeps the
  * tab bar's room under it; content that scrolls itself leaves it out and uses `useTabBarRoom`. With
- * no content, the "coming soon" state shows until the tab's feature lands (B19, B20). Me signs out,
- * with a warning while changes wait (B243).
+ * no content, the "coming soon" state shows until the tab's feature lands (B19, B20). Me always
+ * scrolls and signs out at the end, with a warning while changes wait (B243).
  */
 export function TabScreen({
   tab,
@@ -48,7 +48,7 @@ export function TabScreen({
       {notice}
       <OfflineBar />
       {action}
-      {scroll ? (
+      {scroll || tab === "me" ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: room + space.xxl }]}>
           {children}
           {tab === "me" ? <SignOutButton /> : null}

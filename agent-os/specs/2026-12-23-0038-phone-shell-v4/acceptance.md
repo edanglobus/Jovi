@@ -46,6 +46,7 @@ result in the PR. "Dani" is a tech, "Avi" an owner.
 ## Content and the bar
 
 - [x] Given the board, the calendar, the jobs list and the balances, then the end of each has the bar's room under it
+- [x] Given the jobs list is loading, empty, failed or offline, then its card scrolls with the bar's room under it
 - [x] Given the Me tab, then it scrolls, and Log out is above the bar at the end
 - [x] Given a tech with only offers on Today, then the page scrolls
 - [x] Given Today, Jobs, Money or Me, when the phone is offline, then the offline bar shows under the title with the
@@ -59,6 +60,7 @@ result in the PR. "Dani" is a tech, "Avi" an owner.
 - [x] Given `sheetOptions()`, then it is a `formSheet` with a grabber at full height; given heights, then it uses them
 - [x] Given the root layout, then `new-job` uses `sheetOptions`, and `delete-account` and `team/invite` are still `modal`
 - [x] Given New job opened from a calendar slot or a customer card, then the route still passes the same values
+- [x] Given New job is a sheet on Android, then its form scrolls inside the sheet
 - [x] Given a push tap on an offer or a job, or an invite link, then the same route opens as before
 - [x] Given the tabs layout, then saved moves are still sent and the push token still saved while the tabs are open
 

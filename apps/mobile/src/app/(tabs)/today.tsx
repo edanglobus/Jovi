@@ -29,7 +29,6 @@ export default function TodayTab() {
   // Someone who works jobs gets the "My schedule" row (B138).
   const schedule = hasScheduleRow(businesses);
   const hasContent = content !== null || schedule;
-  // The board and the calendar, only for someone with a board, scroll by themselves.
   // The businesses left out notice comes first, for owners and techs (B154). Saved moves and
   // closes the API refused (B28, B94) show on top of the content. No content keeps the
   // "coming soon" state.
@@ -38,6 +37,7 @@ export default function TodayTab() {
       <TabScreen
         tab="today"
         notice={<BusinessesLeftOutNotice />}
+        // The board and the calendar, only for someone with a board, scroll by themselves.
         scroll={hasContent && boards.length === 0}
       >
         {hasContent ? (

@@ -75,10 +75,23 @@ describe("content and the bar", () => {
   ])("Given %s, then its end has the bar's room under it", (_name, path) => {
     const code = read(path);
 
-    const content = code.split("contentContainerStyle=")[1]?.slice(0, 160) ?? "";
+    const ends = code
+      .split("contentContainerStyle=")
+      .slice(1)
+      .map((part) => part.slice(0, 160));
 
     expect(code).toContain("useTabBarRoom()");
-    expect(content).toContain("paddingBottom");
+    expect(ends).not.toEqual([]);
+    expect(ends.filter((end) => !end.includes("paddingBottom: room"))).toEqual([]);
+  });
+
+  it("Given the jobs list is loading, empty, failed or offline, then its card scrolls with the bar's room under it", () => {
+    const code = read("features/search/screens/JobsList.tsx");
+    const card = code.split('if (state !== "ready")')[1]?.split("const line =")[0] ?? "";
+
+    expect(tagOf(card, "ScrollView")).toContain("paddingBottom: room");
+    expect(card.indexOf("<StateCard")).toBeGreaterThan(card.indexOf("<ScrollView"));
+    expect(card.indexOf("<StateCard")).toBeLessThan(card.indexOf("</ScrollView>"));
   });
 
   it("Given the Me tab, then it scrolls, and Log out is above the bar at the end", () => {
@@ -86,7 +99,8 @@ describe("content and the bar", () => {
     const afterScroll = screen.slice(screen.lastIndexOf("</ScrollView>")).split("\nfunction ")[0];
 
     expect(tagOf(tabRoute("me"), "TabScreen")).toMatch(/\bscroll\b/);
-    expect(screen).toContain("<ScrollView");
+    // Log out never depends on the route passing `scroll`.
+    expect(screen).toMatch(/\{scroll \|\| tab === "me" \? \(\s*<ScrollView/);
     expect(screen).toContain("useTabBarRoom()");
     expect(screen).toContain("<SignOutButton");
     expect(afterScroll).not.toContain("<SignOutButton");
@@ -95,8 +109,8 @@ describe("content and the bar", () => {
   it("Given a tech with only offers on Today, then the page scrolls", () => {
     const tag = tagOf(tabRoute("today"), "TabScreen");
 
-    // The board and the calendar scroll by themselves, so it depends on what shows.
-    expect(tag).toMatch(/\bscroll=\{(?!true\})/);
+    // The board and the calendar scroll by themselves, so only a Today without them scrolls here.
+    expect(tag).toContain("scroll={hasContent && boards.length === 0}");
   });
 
   it("Given Today, Jobs, Money or Me, when the phone is offline, then the offline bar shows under the title with the count of waiting updates, as before", () => {
@@ -168,6 +182,12 @@ describe("sheet and links", () => {
       "address",
     ]);
     expect(route).toContain("<NewJobScreen slot={slot} customer={customer} />");
+  });
+
+  it("Given New job is a sheet on Android, then its form scrolls inside the sheet", () => {
+    const form = read("features/new-job/screens/NewJobScreen.tsx");
+
+    expect(tagOf(form, "ScrollView")).toContain("nestedScrollEnabled");
   });
 
   it("Given a push tap on an offer or a job, or an invite link, then the same route opens as before", () => {
