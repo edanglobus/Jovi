@@ -1124,3 +1124,110 @@ describe("the migration that adds the signals", () => {
     }
   });
 });
+
+// B501 only free techs. Spec: agent-os/specs/2026-12-23-1120-offers-free-techs-only
+// (acceptance lines marked (a)). The SQL rules are in supabase/tests/offers_free_techs_only.sql.
+describe("send offers to free techs only against the real database (B501)", () => {
+  const sendOnly = (
+    s: Shop,
+    jobId: string,
+    body: { techIds?: string[]; only?: string },
+    caller: Person = s.owner,
+  ) => call(caller, "POST", `/v1/jobs/${jobId}/offers`, { businessId: s.businessId, ...body });
+
+  /** Gives the tech a job that runs now, so they are busy for another job made now. */
+  async function makeBusy(s: Shop, tech: Person) {
+    const assigned = await assign(s, await newJob(s), tech.userId);
+    expect(assigned.status).toBe(200);
+  }
+
+  /** What a send could leave behind for a job. */
+  async function savedFor(jobId: string) {
+    const [job] = await db.admin`select status from jobs.jobs where id = ${jobId}`;
+    const offers = await db.admin`select 1 from dispatch.job_offers where job_id = ${jobId}`;
+    const events = await db.admin`
+      select 1 from platform.outbox where payload->>'jobId' = ${jobId} and name = 'OffersSent'`;
+    return { status: job?.status, offers: offers.length, events: events.length };
+  }
+
+  it("Given `only` skips everyone, then the answer is 409 `no_techs`, no offer or event is saved and a new job stays new", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    await makeBusy(s, ann);
+    await makeBusy(s, dan);
+    const jobId = await newJob(s);
+
+    const answer = await sendOnly(s, jobId, { only: "free" });
+
+    expect(answer.status, await answer.clone().text()).toBe(409);
+    expect((await errorOf(answer)).code).toBe("no_techs");
+    expect(await savedFor(jobId)).toEqual({ status: "new", offers: 0, events: 0 });
+  }, 60_000);
+
+  it("Given a send with `only`, then the API answers 201 with `askedTechIds` and `skipped`, and the asked techs get the push", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    await makeBusy(s, dan);
+    const jobId = await newJob(s);
+    const push = createFakePushSender();
+    const owner: Person = { ...s.owner, app: db.app({ db: db.openDb(2), push }) };
+
+    const answer = await sendOnly(s, jobId, { only: "free" }, owner);
+
+    expect(answer.status, await answer.clone().text()).toBe(201);
+    expect(await answer.json()).toMatchObject({
+      askedTechIds: [ann.userId],
+      skipped: [{ techId: dan.userId, reason: "busy" }],
+    });
+    const pushed = push.sent.filter((m) => m.jobId === jobId && m.category === "job_offer");
+    expect(pushed.map((m) => m.userId)).toEqual([ann.userId]);
+  }, 60_000);
+
+  it("Given an unknown `only`, then the answer is 400 `validation_failed`", async () => {
+    const s = await shop(1);
+    const jobId = await newJob(s);
+
+    const answer = await sendOnly(s, jobId, { only: "nearby" });
+
+    expect(answer.status).toBe(400);
+    expect((await errorOf(answer)).code).toBe("validation_failed");
+    expect(await savedFor(jobId)).toEqual({ status: "new", offers: 0, events: 0 });
+  }, 60_000);
+
+  it("Given no `only` and a listed tech who takes no offers, then the whole send is refused with 400 at `techIds.<n>`, as before", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const jobId = await newJob(s);
+    expect((await setAvailable(s, dan, false)).status).toBe(200);
+
+    const answer = await sendOnly(s, jobId, { techIds: [ann.userId, dan.userId] });
+
+    expect(answer.status).toBe(400);
+    expect((await errorOf(answer)).details).toEqual([
+      { path: "techIds.1", message: "Not available for offers" },
+    ]);
+    expect(await savedFor(jobId)).toEqual({ status: "new", offers: 0, events: 0 });
+  }, 60_000);
+
+  it("Given a caller without `job.assign`, then the send is refused with `only` too", async () => {
+    const s = await shop(2);
+    const [ann, dan] = s.techs as [Person, Person];
+    const jobId = await newJob(s);
+
+    const answer = await sendOnly(s, jobId, { techIds: [dan.userId], only: "free" }, ann);
+
+    expect(answer.status).toBe(403);
+    expect(await savedFor(jobId)).toEqual({ status: "new", offers: 0, events: 0 });
+  }, 60_000);
+
+  it("Given an owner of business A, when they send a job of business B with `only`, then they get 404", async () => {
+    const a = await shop(1);
+    const b = await shop(1);
+    const jobOfB = await newJob(b);
+
+    const answer = await sendOnly(a, jobOfB, { only: "taking_offers" });
+
+    expect(answer.status).toBe(404);
+    expect(await savedFor(jobOfB)).toEqual({ status: "new", offers: 0, events: 0 });
+  }, 60_000);
+});

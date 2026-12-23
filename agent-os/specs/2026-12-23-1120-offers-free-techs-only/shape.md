@@ -38,7 +38,7 @@ keeps the ticks and shows the words. With a 201 they would say "sent" and hide w
 
 ## Database
 
-Migration `20261223229000_offers_free_techs_only.sql`, from the body in `20261220223000`:
+Migration `20261223231000_offers_free_techs_only.sql`, from the body in `20261220223000`:
 
 - New `dispatch.send_offers(business uuid, job uuid, techs uuid[], only_who text)`, no default on
   `only_who` (a default makes 3-argument calls ambiguous). Same checks and lock order; unknown

@@ -26,7 +26,6 @@ import {
   field,
   fields,
   fillJob,
-  freeTechsOf,
   input,
   keepDraft,
   ME,
@@ -204,7 +203,7 @@ describe("Who gets it", () => {
     for (const name of ["Olga Owner", "Bo Busy", "Fay Off"]) expect(who()).not.toContain(name);
   });
 
-  it('Given 2 free techs and Now, when "Send to 2 free techs" is pressed, then the job is made and `sendOffers` gets exactly those 2 ids', async () => {
+  it("Given Now and 2 free techs on screen, then one `sendOffers` goes with exactly those 2 ids and `only: taking_offers`", async () => {
     everyone();
     await open();
     await fillJob();
@@ -213,16 +212,10 @@ describe("Who gets it", () => {
 
     expect(writes()).toEqual(["createJob", "sendOffers"]);
     expect(ids()).toEqual([MIKE, DANI].sort());
+    expect(bodyOf("sendOffers")?.only).toBe("taking_offers");
   });
 
-  it("Given a later time, then no list and no count show; the job is made, `getFreeTechs` is asked, and only those free then get the offer", async () => {
-    api.answers.getFreeTechs = () =>
-      freeTechsOf([
-        { id: MIKE, name: "Mike Tan" },
-        { id: ME, name: "Olga Owner" },
-        { id: OFF, name: "Fay Off" },
-        { id: DANI, name: "Dani Reyes", overlapMinutes: 30 },
-      ]);
+  it("Given a later time and the board read, then one `sendOffers` goes with `only: free` and no ids, and `getFreeTechs` is not asked", async () => {
     everyone();
     await open();
     await fillJob();
@@ -233,14 +226,13 @@ describe("Who gets it", () => {
 
     expect(before).toContain("We check who is free when you send it");
     expect(before).not.toContain("Mike Tan");
-    expect(api.calls.map((one) => one.route)).toContain("getFreeTechs");
     expect(writes()).toEqual(["createJob", "sendOffers"]);
-    expect(ids()).toEqual([MIKE]);
+    expect(bodyOf("sendOffers")).toEqual({ businessId: A, only: "free" });
+    expect(asked("getFreeTechs")).toHaveLength(0);
   });
 
-  it("Given a later time and no one free then, then the footer says the job was created but no tech can take it, with Done", async () => {
-    api.answers.getFreeTechs = () =>
-      freeTechsOf([{ id: MIKE, name: "Mike Tan", overlapMinutes: 60 }]);
+  it("Given 409 `no_techs`, then the footer says the job was created but no tech can take it, with Done", async () => {
+    api.answers.sendOffers = () => failed("no_techs");
     await open();
     await fillJob();
     await later();
@@ -249,7 +241,7 @@ describe("Who gets it", () => {
 
     expect(text()).toContain("The job was created, but no tech is available to take it now.");
     expect(button("Done")).toBeDefined();
-    expect(writes()).toEqual(["createJob"]);
+    expect(writes()).toEqual(["createJob", "sendOffers"]);
   });
 
   it("Given Now and no one free, then the line says so, the button is Create job, and only `createJob` is sent", async () => {
@@ -367,33 +359,6 @@ describe("Who gets it", () => {
     },
   );
 
-  it.each([
-    ["Now", false],
-    ["a later time", true],
-  ])(
-    "Given a tech stopped taking offers after the board was read, when the API refuses the offer, then the board is read again and the offer goes once more to those still taking offers (%s)",
-    async (_, isLater) => {
-      await open();
-      await fillJob();
-      if (isLater) await later();
-      const label = clean(mainButton());
-      api.off = [DANI];
-      api.answers.getBoard = () =>
-        ok(
-          board({
-            techs: [tech(DANI, "Dani Reyes", { available: false }), tech(MIKE, "Mike Tan")],
-          }),
-        );
-
-      await pressButton(label);
-
-      expect(writes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
-      expect(ids(0)).toEqual([MIKE, DANI].sort());
-      expect(ids(1)).toEqual([MIKE]);
-      expect(panel()).toBeNull();
-    },
-  );
-
   it("Given the job was made and the next step got no answer, when Try again is pressed, then only that step is sent, never a second `createJob`", async () => {
     let first = true;
     const sent = api.answers.assignJob;
@@ -413,7 +378,7 @@ describe("Who gets it", () => {
     expect(panel()).toBeNull();
   });
 
-  it("Given a 400 on an offer, then the footer says the job was created but not sent, with the API's words and Done", async () => {
+  it("Given a 400 on the offer, then its words show, the board is not read again and nothing is sent twice", async () => {
     api.answers.sendOffers = () =>
       failed(
         "validation_failed",
@@ -422,12 +387,19 @@ describe("Who gets it", () => {
       );
     await open();
     await fillJob();
+    const boardReads = asked("getBoard").length;
+    api.answers.getBoard = () =>
+      ok(
+        board({ techs: [tech(DANI, "Dani Reyes", { available: false }), tech(MIKE, "Mike Tan")] }),
+      );
 
     await pressButton("Send to 2 free techs");
 
     expect(text()).toContain("The job was created, but it wasn't sent.");
     expect(text()).toContain("Mike is unavailable");
     expect(document.activeElement).toBe(button("Done"));
+    expect(asked("getBoard")).toHaveLength(boardReads);
+    expect(writes()).toEqual(["createJob", "sendOffers"]);
   });
 });
 
