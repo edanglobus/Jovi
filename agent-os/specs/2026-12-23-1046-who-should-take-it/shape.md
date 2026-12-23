@@ -43,18 +43,18 @@ offer, who declined, who took it), `listUnavailableTechs`. Writes: `assignJob`, 
 
 ## States
 
-| State                  | When                                          | Shows                                                                      |
-| ---------------------- | --------------------------------------------- | -------------------------------------------------------------------------- |
-| Loading                | first read                                    | "Loading techs…"                                                           |
-| No techs               | `techs` is empty                              | "No tech can take jobs yet."                                               |
-| Nobody free            | every tech is busy                            | the list, no offer button, the line in 3                                   |
-| Failed                 | free techs or job detail failed               | "Couldn't load the techs." and Try again                                   |
-| Offline                | the same, `isOffline`                         | "You're offline" and Try again                                             |
-| Taken                  | detail is past `offered`, or 409 job_not_open | "Mike has this job now." (no name: "This job was already taken.") and Close |
-| Closed                 | detail is done or canceled                    | "This job is closed." and Close                                            |
-| Gone                   | 404 or 403, or no `job.assign`                | "This job is no longer there." and Close                                   |
-| Call failed            | other codes, no answer                        | the list stays, a red line over the offer button; no answer: Try again     |
-| A tech can't get it    | 400 on `techId` or `techIds.<n>`              | the list reads again; refused techs are marked and left out                |
+| State               | When                                          | Shows                                                                       |
+| ------------------- | --------------------------------------------- | --------------------------------------------------------------------------- |
+| Loading             | first read                                    | "Loading techs…"                                                            |
+| No techs            | `techs` is empty                              | "No tech can take jobs yet."                                                |
+| Nobody free         | every tech is busy                            | the list, no offer button, the line in 3                                    |
+| Failed              | free techs or job detail failed               | "Couldn't load the techs." and Try again                                    |
+| Offline             | the same, `isOffline`                         | "You're offline" and Try again                                              |
+| Taken               | detail is past `offered`, or 409 job_not_open | "Mike has this job now." (no name: "This job was already taken.") and Close |
+| Closed              | detail is done or canceled                    | "This job is closed." and Close                                             |
+| Gone                | 404 or 403, or no `job.assign`                | "This job is no longer there." and Close                                    |
+| Call failed         | other codes, no answer                        | the list stays, a red line over the offer button; no answer: Try again      |
+| A tech can't get it | 400 on `techId` or `techIds.<n>`              | the list reads again; refused techs are marked and left out                 |
 
 `listUnavailableTechs` failing only drops the marks, as on New job.
 
