@@ -46,12 +46,13 @@ begin
 end
 $$;
 select pg_temp.seed(n) from generate_series(1, 6) n;
--- 1 went out at 02:00 UTC before this shipped (no issued_on, not asked to be emailed).
+-- 1 went out at 02:00 UTC before this shipped (no issued_on, not asked to be emailed). Its address
+-- has capitals: only a direct write can, customers.email is lower case.
 update documents.invoices
    set status = 'sent', sent_at = '2026-12-22 02:00:00+00', business_name = 'Key Pro',
        business_phone = '+15550041099',
        business_address = '{"street": "9 Oak St", "unit": null, "city": "Austin", "region": "TX", "postal_code": "78701", "country": "US"}',
-       customer_name = 'Carla', job_address = '1 Main St', sent_to = 'carla@example.com'
+       customer_name = 'Carla', job_address = '1 Main St', sent_to = 'Carla@Example.com'
  where id = pg_temp.inv(1);
 
 -- One value as text, or the SQLSTATE when the statement fails, so each line fails on its own.
@@ -299,10 +300,11 @@ $$;
 create function pg_temp.hash_of(email text) returns text language sql as $$
   select encode(sha256(convert_to(email, 'UTF8')), 'hex')
 $$;
--- The customer's email changed after the send (above), so this is the frozen address.
+-- The customer's email changed after the send (above), so this is the frozen address. Invoice 1 has
+-- it with capitals and must hash the same.
 select is(
-  array[pg_temp.inbox('a00', 2), pg_temp.inbox('a01', 2)],
-  array_fill(pg_temp.hash_of('carla@example.com'), array[2]),
+  array[pg_temp.inbox('a00', 2), pg_temp.inbox('a01', 2), pg_temp.inbox('a00', 1)],
+  array_fill(pg_temp.hash_of('carla@example.com'), array[3]),
   'Given a sent invoice, when the owner or the job''s own tech asks for `documents.invoice_inbox`, then both get the same hash and never the address'
 );
 
