@@ -185,9 +185,11 @@ describe("sheet and links", () => {
   });
 
   it("Given New job is a sheet on Android, then its form scrolls inside the sheet", () => {
-    const form = read("features/new-job/screens/NewJobScreen.tsx");
+    const form = read("features/new-job/components/NewJobForm.tsx");
+    const sheet = read("../../../packages/ui/src/components/SheetPage.tsx");
 
-    expect(tagOf(form, "ScrollView")).toContain("nestedScrollEnabled");
+    expect(form).toContain("<SheetPage");
+    expect(tagOf(sheet, "ScrollView")).toContain("nestedScrollEnabled");
   });
 
   it("Given a push tap on an offer or a job, or an invite link, then the same route opens as before", () => {

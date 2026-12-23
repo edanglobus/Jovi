@@ -13,7 +13,7 @@ autopilot's, not Edan's words
 - [x] 6. One board read for zone and techs, then the hook, the rows and the screen; old components and words go
 - [x] 7. Compare with `phone-new-job.png`, both pictures in the PR; New job line in `apps/mobile/AGENTS.md`
 - [x] 8. App size: `expo export --clear --source-maps`, under `bundle-limit.json` (don't raise it)
-- [ ] 9. `pnpm verify` green, reviews, retro
+- [ ] 9. `pnpm verify` green (done 2026-12-23), reviews (not run yet), retro
 
 ## Old test lines that change
 
@@ -25,6 +25,8 @@ Only these, to the new words and rules; every other rule they check stays.
 - `customer-prefill.test.ts`: notes go when the card is another customer's
 - `form.test.ts`: the email label is "Email". `address-suggest.test.ts`: the last address reads "Same as last time"
 - `when.test.ts`: Pick date & time becomes Pick a day. `zone-read.test.ts`: the read also gives the techs
+- `phone-shell.test.ts`, `shared-dialog.test.ts`: they read files, and the scroll view moved to `SheetPage`, the
+  busy dialog to `BusyDialog.tsx`; same rules
 
 Order matters: `packages/ui/AGENTS.md`, `en.ts` and stories are also changed by open PRs 820 and 821. Add
 lines next to your own area and keep both sides.
