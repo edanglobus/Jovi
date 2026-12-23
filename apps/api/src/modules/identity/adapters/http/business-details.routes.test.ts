@@ -27,6 +27,8 @@ function setup() {
     time_zone: "America/New_York",
     google_place: null,
     settle_up_weekday: 5,
+    trade: null,
+    works_alone: null,
   });
   const db = createFakeDb((text, params) => {
     if (text.includes("update_business")) {
@@ -133,6 +135,8 @@ function daySetup(weekday = 5) {
     time_zone: "America/New_York",
     google_place: null,
     settle_up_weekday: state.weekday,
+    trade: null,
+    works_alone: null,
   });
   const db = createFakeDb((text, params) => {
     if (text.includes("update_business")) {
@@ -279,5 +283,110 @@ describe("settle-up day (B195)", () => {
       expect(updates()).toEqual([]);
       expect(after.settleUp).toEqual({ weekday: 5, nextOn: "2026-12-25" });
     });
+  });
+});
+
+// B537 acceptance, API side: `worksAlone` on business details, through the app with a fake database.
+// The saving, its audit row and the live right are in business-details.routes.db.test.ts.
+// Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
+//
+// Doors the builder must match: the business row has `trade` and `works_alone` (null: left out of
+// the answer), and identity.update_business takes `new_works_alone` as $11 (null: kept).
+describe("works alone (B537)", () => {
+  function aloneSetup() {
+    const state = { worksAlone: null as unknown };
+    const answerOf = (outcome: string) => [
+      {
+        answer: {
+          outcome,
+          business: {
+            id: BUSINESS,
+            name: "Key Pro",
+            phone: null,
+            address: null,
+            time_zone: "America/New_York",
+            google_place: null,
+            settle_up_weekday: 5,
+            trade: "plumbing",
+            works_alone: state.worksAlone,
+          },
+        },
+      },
+    ];
+    const db = createFakeDb((text, params) => {
+      if (!text.includes("update_business")) return answerOf("found");
+      state.worksAlone = params[10] ?? state.worksAlone;
+      return answerOf("updated");
+    });
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async (token) => dayCallers[token] as Caller,
+      db,
+    });
+    const send = (method: string, token = "olive", body?: unknown) =>
+      app.request(`/v1/businesses/${BUSINESS}`, {
+        method,
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    return {
+      state,
+      read: () => send("GET"),
+      patch: (body: unknown, token?: string) => send("PATCH", token, body),
+      updates: () => db.calls.filter((call) => call.text.includes("update_business")),
+    };
+  }
+
+  it("Given a new business, when its details are read, then `worksAlone` is left out and the trade is there; given the owner sends true, then the answer and the next read have true; the same with false", async () => {
+    const { read, patch } = aloneSetup();
+
+    const fresh = await businessOf(await read());
+    const answers = [];
+    for (const worksAlone of [true, false]) {
+      const saved = await patch({ worksAlone });
+      expect(saved.status, await saved.clone().text()).toBe(200);
+      answers.push(
+        (await businessOf(saved)).worksAlone,
+        (await businessOf(await read())).worksAlone,
+      );
+    }
+
+    expect(fresh.trade).toBe("plumbing");
+    expect(fresh).not.toHaveProperty("worksAlone");
+    expect(answers).toEqual([true, true, false, false]);
+  });
+
+  it("Given `worksAlone` is null or no boolean, when the details are changed, then the answer is 400 `validation_failed` and nothing is saved", async () => {
+    const { patch, updates, state } = aloneSetup();
+
+    const answers = [];
+    for (const worksAlone of [null, "true", 1]) {
+      const response = await patch({ name: "Lock Pro", worksAlone });
+      answers.push([response.status, ((await response.json()) as ApiError).error.code]);
+    }
+    const refused = updates().length;
+    await patch({ worksAlone: true });
+
+    expect(answers).toEqual(Array(3).fill([400, "validation_failed"]));
+    expect(refused).toBe(0);
+    expect(state.worksAlone).toBe(true);
+  });
+
+  it("Given a tech or dispatcher of business A (no `business.manage`), when they send `worksAlone`, then they get 403 `permission_denied` and nothing is saved", async () => {
+    const { patch, updates, state } = aloneSetup();
+
+    const answers = [];
+    for (const token of ["ann", "dina"]) {
+      const response = await patch({ worksAlone: true }, token);
+      answers.push([response.status, ((await response.json()) as ApiError).error.code]);
+    }
+    const refused = updates().length;
+    await patch({ worksAlone: true });
+
+    expect(answers).toEqual(Array(2).fill([403, "permission_denied"]));
+    expect(refused).toBe(0);
+    // The same body does save for the owner.
+    expect(state.worksAlone).toBe(true);
   });
 });

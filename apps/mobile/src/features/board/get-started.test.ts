@@ -85,14 +85,14 @@ const world = {
   started: (_businessId: string): Answer | Promise<Answer> => ok(checklist(TWO_DONE)),
   hide: (_businessId: string): Answer | Promise<Answer> => ok(checklist(TWO_DONE, true)),
 };
-let calls: { route: string; businessId: string | undefined }[] = [];
+let calls: { route: string; businessId: string | undefined; steps?: string | undefined }[] = [];
 const api = {
   call: (async (
     route: RouteContract,
-    input: { query?: { businessId: string }; body?: { businessId: string } },
+    input: { query?: { businessId: string; steps?: string }; body?: { businessId: string } },
   ) => {
     const businessId = (input.query ?? input.body)?.businessId ?? "";
-    calls.push({ route: route.id, businessId });
+    calls.push({ route: route.id, businessId, steps: input.query?.steps });
     return route.id === "hideGetStarted" ? world.hide(businessId) : world.started(businessId);
   }) as unknown as ApiClient["call"],
 };
@@ -154,7 +154,7 @@ describe("get started card on the phone", () => {
 
     const card = today.card();
 
-    expect(calls).toEqual([{ route: "getGetStarted", businessId: A }]);
+    expect(calls).toEqual([{ route: "getGetStarted", businessId: A, steps: "needed" }]);
     expect(card?.title).toBe("Get started");
     expect(card?.line).toContain("2 of 5 done");
     expect(card?.progress).toEqual({ value: 2, max: 5 });
@@ -166,6 +166,27 @@ describe("get started card on the phone", () => {
       [4, "Close your first job"],
       [5, "Settle up with a tech"],
     ]);
+  });
+
+  // B537. Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
+  it("Given the phone's Today, when it reads get started, then it asks with `steps=needed`; given 3 steps come, then the card shows those 3", async () => {
+    const three = ["job_types_and_split", "create_job", "close_job"] as const;
+    world.started = () =>
+      ok({
+        steps: three.map((key) => ({ key, done: key === "job_types_and_split" })),
+        doneCount: 1,
+        allDone: false,
+        hidden: false,
+        show: true,
+      } satisfies GetStarted);
+
+    const today = await open();
+
+    const card = today.card();
+    expect(callsOf("getGetStarted").map((one) => one.steps)).toEqual(["needed"]);
+    expect(card?.steps.map((one) => one.key)).toEqual([...three]);
+    expect(card?.line).toContain("1 of 3 done");
+    expect(card?.progress).toEqual({ value: 1, max: 3 });
   });
 
   it('Given the first job is not created, then the line says "about 5 minutes"; given it is, then it does not', () => {

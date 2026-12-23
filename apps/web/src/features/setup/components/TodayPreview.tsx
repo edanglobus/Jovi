@@ -5,19 +5,32 @@ import {
   formatDay,
   type GetStartedStepKey,
   getStartedStepKeys,
+  getStartedTechStepKeys,
 } from "@jovi/shared";
 import { Icon, PhoneFrame, ProgressBar } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 
 const NEXT: GetStartedStepKey = "create_job";
 
-export function TodayPreview({ timeZone, isInvited }: { timeZone: string; isInvited: boolean }) {
+const isAboutTechs = (key: GetStartedStepKey) => getStartedTechStepKeys.some((one) => one === key);
+
+export function TodayPreview({
+  timeZone,
+  isInvited,
+  isAlone,
+}: {
+  timeZone: string;
+  isInvited: boolean;
+  /** Then without the steps about techs, as the card on Today. */
+  isAlone: boolean;
+}) {
   const day = formatDay(businessClock(new Date(), timeZone).day, DEFAULT_LOCALE);
   const done: GetStartedStepKey[] = [
     "job_types_and_split",
     ...(isInvited ? ["invite_tech" as const] : []),
   ];
-  const total = getStartedStepKeys.length;
+  const steps = getStartedStepKeys.filter((key) => !isAlone || !isAboutTechs(key));
+  const total = steps.length;
   return (
     <PhoneFrame>
       <p className="setup-phone-title">{t("nav.today")}</p>
@@ -28,7 +41,7 @@ export function TodayPreview({ timeZone, isInvited }: { timeZone: string; isInvi
           <p>{t("setUpReady.done", { done: done.length, total })}</p>
           <ProgressBar label={t("dashboard.getStarted")} value={done.length} max={total} />
         </div>
-        {getStartedStepKeys.map((key, index) => (
+        {steps.map((key, index) => (
           <div key={key} className="setup-started-step" data-done={done.includes(key) || undefined}>
             <i>{done.includes(key) ? <Icon name="check" size={20} /> : index + 1}</i>
             <span>{t(`dashboard.getStarted.title.${key}`)}</span>

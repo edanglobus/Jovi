@@ -1,6 +1,7 @@
 // Setup step 4 (B472): techs or alone, the default tech share with an example, and what Continue sends in
 // which order. Spec: agent-os/specs/2026-12-23-1430-web-setup-last-steps. Design:
-// design/v4/onboarding/web-setup-4-techs-and-share.png. Real router, gate and session; how to find things
+// design/v4/onboarding/web-setup-4-techs-and-share.png. "I work alone" is saved since B537:
+// agent-os/specs/2026-12-23-2030-business-keeps-trade. Real router, gate and session; how to find things
 // on the page is in test/setup-pages.fake.tsx.
 import { type Cents, DEFAULT_LOCALE, exampleSplit, formatMoney } from "@jovi/shared";
 import { act } from "react";
@@ -61,10 +62,12 @@ vi.setConfig({ testTimeout: 20_000 });
 const TECHS = "I have techs";
 const ALONE = "I work alone";
 const SAVE = "setBusinessSplit";
+const WORKS = "updateBusinessDetails";
 const CONFIRM = "confirmGetStartedSetup";
 const WRONG = "Type a whole number from 0 to 100.";
 const atInvite = (page: Page) => atPath(page, "/setup/invite");
 const sentShares = () => callsOf(SAVE).map((one) => one.body.defaultTechPercent);
+const sentAlone = () => callsOf(WORKS).map((one) => one.body);
 const money = (cents: Cents) => formatMoney(cents, DEFAULT_LOCALE, "USD", { trimZeroCents: true });
 
 beforeEach(setUp);
@@ -135,7 +138,7 @@ describe("step 4, techs or alone", () => {
     expect(share()).toBe("50");
   });
 
-  it("Given a share of 45%, when Continue is pressed, then the business default is 45%, then the setup is confirmed, then step 5 opens", async () => {
+  it("Given a share of 45%, when Continue is pressed, then the business default is 45%, then `worksAlone` false is saved, then the setup is confirmed, then step 5 opens", async () => {
     const page = await openStep4();
     await typeShare("45");
 
@@ -143,7 +146,8 @@ describe("step 4, techs or alone", () => {
 
     await atInvite(page);
     expect(businessOf(A).percent).toBe(45);
-    expect(writes()).toEqual([SAVE, CONFIRM]);
+    expect(writes()).toEqual([SAVE, WORKS, CONFIRM]);
+    expect(sentAlone()).toEqual([{ worksAlone: false }]);
     expect(callsOf(CONFIRM)[0]?.body).toEqual({ businessId: A });
     expect(page.search()).toEqual({ businessId: A });
   });
@@ -155,7 +159,7 @@ describe("step 4, techs or alone", () => {
 
     await atInvite(page);
     expect(sentShares()).toEqual([35]);
-    expect(writes()).toEqual([SAVE, CONFIRM]);
+    expect(writes()).toEqual([SAVE, WORKS, CONFIRM]);
   });
 
   it.each(["", "101", "12.5", "some"])(
@@ -173,7 +177,7 @@ describe("step 4, techs or alone", () => {
     },
   );
 
-  it('Given "I work alone", then the share is hidden and the example has no tech line; when Continue is pressed, then no share is sent, the setup is confirmed, step 5 is skipped and Ready opens', async () => {
+  it('Given "I work alone", then the share is hidden and the example has no tech line; when Continue is pressed, then no share is sent, `worksAlone` true is saved, then the setup is confirmed, then Ready opens with only the business in its address', async () => {
     const page = await openStep4();
 
     await pickChoice(ALONE);
@@ -184,8 +188,83 @@ describe("step 4, techs or alone", () => {
     expect(hidden).toBeUndefined();
     expect(picture).toMatch(/You keep ?\$260/);
     expect(picture).not.toContain("Your tech");
-    expect(writes()).toEqual([CONFIRM]);
-    expect(page.search()).toEqual({ businessId: A, alone: true });
+    expect(writes()).toEqual([WORKS, CONFIRM]);
+    expect(sentAlone()).toEqual([{ worksAlone: true }]);
+    expect(page.search()).toEqual({ businessId: A });
+  });
+
+  it.each([
+    ["alone", true, [CONFIRM]],
+    ["with techs", false, [SAVE, CONFIRM]],
+  ] as const)(
+    "Given the picked answer is already saved (%s), when Continue is pressed, then `worksAlone` is not sent",
+    async (_case, worksAlone, sent) => {
+      const page = await openStep4(35, { worksAlone });
+      const picked = [isPicked(ALONE), isPicked(TECHS)];
+
+      await pressContinue();
+
+      await (worksAlone ? atReady(page) : atInvite(page));
+      expect(picked).toEqual([worksAlone, !worksAlone]);
+      expect(writes()).toEqual(sent);
+    },
+  );
+
+  it.each([
+    [ALONE, "is refused", BUSY],
+    [ALONE, "gets no answer", "lost"],
+    [TECHS, "is refused", BUSY],
+  ] as [string, string, Failure][])(
+    'Given "%s" and `worksAlone` %s, then the line shows, the choice stays, no confirm is sent and the page stays; when Continue is pressed again, then it is sent again',
+    async (picked, _case, failure) => {
+      const page = await openStep4();
+      await pickChoice(picked);
+      fail(WORKS, failure);
+
+      await pressContinue();
+      await until(() => expect(lines()).toMatch(/try again/i));
+      const kept = [isPicked(picked), page.path(), callsOf(CONFIRM).length];
+      await pressContinue();
+
+      await (picked === ALONE ? atReady(page) : atInvite(page));
+      const worksAlone = picked === ALONE;
+      expect(kept).toEqual([true, "/setup/techs", 0]);
+      expect(sentAlone()).toEqual([{ worksAlone }, { worksAlone }]);
+      expect(callsOf(CONFIRM)).toHaveLength(1);
+    },
+  );
+
+  it('Given `worksAlone` true was saved but its answer got lost, when "I have techs" is picked and Continue is pressed, then `worksAlone` false is sent', async () => {
+    // False is what the page read: only the failed try says it may be another by now.
+    const page = await openStep4(35, { worksAlone: false });
+    await pickChoice(ALONE);
+    fail(WORKS, "lost");
+    await pressContinue();
+    await until(() => expect(lines()).toMatch(/try again/i));
+
+    await pickChoice(TECHS);
+    await pressContinue();
+
+    await atInvite(page);
+    expect(sentAlone()).toEqual([{ worksAlone: true }, { worksAlone: false }]);
+    expect(businessOf(A).details.worksAlone).toBe(false);
+  });
+
+  it('Given a business that is alone, when step 4 opens or is reloaded, then "I work alone" is picked; given no answer, then "I have techs" is', async () => {
+    const page = await openStep4(35, { worksAlone: true });
+    const first = [isPicked(TECHS), isPicked(ALONE)];
+    const again = await reload(page);
+    await atStep4(again);
+    const reloaded = [isPicked(TECHS), isPicked(ALONE)];
+    delete businessOf(A).details.worksAlone;
+
+    await atStep4(await reload(again));
+
+    expect([first, reloaded]).toEqual([
+      [false, true],
+      [false, true],
+    ]);
+    expect([isPicked(TECHS), isPicked(ALONE)]).toEqual([true, false]);
   });
 
   it('Given a wrong share, when "I work alone" is picked and Continue is pressed, then Ready opens and no line stops it', async () => {
@@ -234,7 +313,7 @@ describe("step 4, techs or alone", () => {
       await pressContinue();
 
       await atInvite(page);
-      expect(writes()).toEqual([SAVE, CONFIRM]);
+      expect(writes()).toEqual([SAVE, WORKS, CONFIRM]);
     },
   );
 
@@ -265,7 +344,7 @@ describe("step 4, techs or alone", () => {
 
     await atInvite(page);
     expect(sent).toBe(1);
-    expect(writes()).toEqual([SAVE, CONFIRM]);
+    expect(writes()).toEqual([SAVE, WORKS, CONFIRM]);
   });
 
   it.each([
@@ -296,21 +375,27 @@ describe("step 4, techs or alone", () => {
     expect([first, share()]).toEqual(["45", "45"]);
   });
 
-  it("Given the share can't be read, then the error state with Try again shows and Continue is off", async () => {
-    hasBusiness(A);
-    fail("getBusinessSplit", BUSY);
-    const page = await open(step4(A));
+  it.each([
+    ["share", "getBusinessSplit"],
+    ["business", "getBusinessDetails"],
+  ])(
+    "Given the %s can't be read, then the error state with Try again shows and Continue is off",
+    async (_case, route) => {
+      hasBusiness(A);
+      fail(route, BUSY);
+      const page = await open(step4(A));
 
-    await until(() => expect(button("Try again")).toBeDefined());
-    const off = isOff(button("Continue"));
-    const fieldThen = share();
-    await press("Try again");
+      await until(() => expect(button("Try again")).toBeDefined());
+      const off = isOff(button("Continue"));
+      const fieldThen = share();
+      await press("Try again");
 
-    await atStep4(page);
-    expect(off).toBe(true);
-    expect(fieldThen).toBeUndefined();
-    expect(share()).toBe("35");
-  });
+      await atStep4(page);
+      expect(off).toBe(true);
+      expect(fieldThen).toBeUndefined();
+      expect(share()).toBe("35");
+    },
+  );
 
   it("Given Finish later on step 4, then Today opens with the Get started card and nothing is sent", async () => {
     const page = await openStep4();
@@ -323,7 +408,7 @@ describe("step 4, techs or alone", () => {
     expect(writes()).toEqual([]);
   });
 
-  it("Given step 3 was left with typed rows, when step 4 is saved after it, then nothing but the share and the confirm is sent", async () => {
+  it("Given step 3 was left with typed rows, when step 4 is saved after it, then nothing but the share, `worksAlone` and the confirm is sent", async () => {
     const page = await openStep3();
     await pressContinue();
     await atStep4(page);
@@ -331,7 +416,7 @@ describe("step 4, techs or alone", () => {
     await pressContinue();
 
     await atInvite(page);
-    expect(writes()).toEqual([SAVE, CONFIRM]);
+    expect(writes()).toEqual([SAVE, WORKS, CONFIRM]);
   });
 });
 
@@ -413,22 +498,29 @@ describe("permissions", () => {
     await atStep4(page);
   });
 
-  it("Given the person changes while the share is saved, then no confirm is sent in the next person's name", async () => {
-    const page = await openStep4();
-    const release = hold(SAVE);
-    await pressContinue();
-    await until(() => expect(callsOf(SAVE)).toHaveLength(1));
-    await page.logOut();
-    world.members["user-2"] = { ...world.members["user-1"] };
-    world.userId = "user-2";
-    await page.logIn();
+  it.each([
+    ["the share", SAVE],
+    ["`worksAlone`", WORKS],
+  ])(
+    "Given the person changes while %s is saved, then no confirm is sent in the next person's name",
+    async (_case, route) => {
+      const page = await openStep4();
+      const release = hold(route);
+      await pressContinue();
+      await until(() => expect(callsOf(route)).toHaveLength(1));
+      await page.logOut();
+      world.members["user-2"] = { ...world.members["user-1"] };
+      world.userId = "user-2";
+      await page.logIn();
 
-    await act(async () => release());
-    await settle();
+      await act(async () => release());
+      await settle();
 
-    expect(callsOf(CONFIRM)).toEqual([]);
-    expect(page.path()).not.toBe("/setup/invite");
-  });
+      expect(callsOf(CONFIRM)).toEqual([]);
+      expect(callsOf(WORKS).filter((one) => one.userId === "user-2")).toEqual([]);
+      expect(page.path()).not.toBe("/setup/invite");
+    },
+  );
 
   it("Given the session ends in step 4, then nothing typed is left for the next person", async () => {
     const page = await openStep4();

@@ -5,6 +5,7 @@ import {
   createBusiness,
   createInvite,
   endWebSession,
+  getBusinessDetails,
   getMyLogin,
   inviteSchema,
   isTimeZone,
@@ -53,6 +54,29 @@ describe("createBusiness contract", () => {
     expect(createBusiness.errors).toContainEqual(
       expect.objectContaining({ status: 409, code: "business_limit_reached" }),
     );
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade (B537)
+describe("business details contract", () => {
+  it("Given a trade this app does not know, when it reads the details, then `trade` is left out and the rest is there", () => {
+    const business = {
+      id: body.id,
+      name: "Key Pro",
+      phone: null,
+      address: null,
+      timeZone: "America/New_York",
+      googlePlace: null,
+      settleUp: { weekday: 5, nextOn: "2026-12-25" },
+      worksAlone: true,
+    };
+    const { reads } = getBusinessDetails.response;
+
+    const later = reads?.parse({ business: { ...business, trade: "roofing" } });
+    const known = reads?.parse({ business: { ...business, trade: "plumbing" } });
+
+    expect(JSON.parse(JSON.stringify(later))).toEqual({ business });
+    expect(known).toEqual({ business: { ...business, trade: "plumbing" } });
   });
 });
 

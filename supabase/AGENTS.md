@@ -202,6 +202,10 @@
   `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum,
   jobs and last settle-up of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
   `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one
+- Setup answers (B537): `identity.businesses.trade` (the first one stays, unless it was `other`; only
+  `identity.create_business` writes it) and `works_alone` (`identity.update_business`), null when not
+  known. `analytics.get_started_needed` (`jovi_api`) is `analytics.get_started` without the two steps
+  about techs while `works_alone` and no tech was ever invited; older apps need all 5 from the old one
 - Cross-module doors (definer, granted to no one; only the named caller runs them). Month
   breakdowns by job type (B238, plain `sql`): `jobs.latest_job_types` maps each type version to its newest
   (`replaced_by` walked), so a renamed type is one row under its current name. Month by area (B242):

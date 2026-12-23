@@ -1,5 +1,4 @@
-// What setup ends with (B472): all of it read from the API, but the trade, which only this visit knows
-// (kept.ts), and the ways on.
+// What setup ends with (B472), all of it read from the API, and the ways on.
 import {
   getBusinessDetails,
   getBusinessSplit,
@@ -13,22 +12,27 @@ import { useEffect, useState } from "react";
 import { getApi } from "../../../api";
 import { loadNewJob } from "../../new-job";
 import { isExpired, myLoginQuery } from "../../ui";
-import { dropKept, keptOf } from "../kept";
+import { dropKept } from "../kept";
 
-async function readSetup(businessId: string, isAlone: boolean) {
+async function readSetup(businessId: string) {
   const api = getApi();
   const inPath = { params: { businessId } };
   const inQuery = { query: { businessId } };
-  const [details, jobTypes, split, invites] = await Promise.all([
+  const [details, jobTypes] = await Promise.all([
     api.call(getBusinessDetails, inPath),
     api.call(listJobTypes, inQuery),
-    // An owner who works alone never answered these two.
+  ]);
+  const { business } = valueOrThrow(details);
+  const isAlone = business.worksAlone === true;
+  // An owner who works alone was asked neither.
+  const [split, invites] = await Promise.all([
     isAlone ? null : api.call(getBusinessSplit, inPath),
     isAlone ? null : api.call(listInvites, inQuery),
   ]);
   const now = new Date();
   return {
-    business: valueOrThrow(details).business,
+    business,
+    isAlone,
     jobTypes: valueOrThrow(jobTypes).jobTypes,
     percent: split && valueOrThrow(split).split.defaultTechPercent,
     invited: invites
@@ -38,13 +42,13 @@ async function readSetup(businessId: string, isAlone: boolean) {
 }
 export type SetupAnswers = Awaited<ReturnType<typeof readSetup>>;
 
-export function useSetupReady(businessId: string, isAlone: boolean) {
+export function useSetupReady(businessId: string) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const { data: login } = useQuery(myLoginQuery);
   const read = useQuery({
-    queryKey: ["setup", "ready", businessId, isAlone],
-    queryFn: () => readSetup(businessId, isAlone),
+    queryKey: ["setup", "ready", businessId],
+    queryFn: () => readSetup(businessId),
     // Names leave memory with the page.
     staleTime: 0,
     gcTime: 0,
@@ -58,7 +62,6 @@ export function useSetupReady(businessId: string, isAlone: boolean) {
   };
   return {
     name: login?.name ?? null,
-    trade: keptOf(client, businessId).trade ?? null,
     answers: read.data ?? null,
     hasFailed: read.isError && !read.isFetching && !read.data,
     retry: () => void read.refetch(),

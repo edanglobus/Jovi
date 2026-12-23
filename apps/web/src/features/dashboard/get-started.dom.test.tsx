@@ -291,7 +291,7 @@ describe("get started card", () => {
     await open();
 
     const bar = card()?.querySelector('[role="progressbar"]');
-    expect(callsOf("getGetStarted")).toEqual([{ query: { businessId: A } }]);
+    expect(callsOf("getGetStarted")).toEqual([{ query: { businessId: A, steps: "needed" } }]);
     expect(words(card())).toContain("2 of 5 done");
     expect(bar?.getAttribute("aria-valuenow")).toBe("2");
     expect(bar?.getAttribute("aria-valuemax")).toBe("5");
@@ -300,6 +300,31 @@ describe("get started card", () => {
     );
     // Above the day's numbers.
     expect(pageWords().indexOf("Get started")).toBeLessThan(pageWords().indexOf("Jobs today"));
+  });
+
+  // B537. Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade
+  it('Given the web\'s Today, when it reads get started, then it asks with `steps=needed`; given 3 steps come, then the card shows 3, "1 of 3 done" and Start on Create a job', async () => {
+    const three = ["job_types_and_split", "create_job", "close_job"] as const;
+    world.started = () =>
+      ok({
+        steps: three.map((key) => ({ key, done: key === "job_types_and_split" })),
+        doneCount: 1,
+        allDone: false,
+        hidden: false,
+        show: true,
+      } satisfies GetStarted);
+
+    await open();
+
+    const starts = steps().filter((one) => texts(one).includes("Start"));
+    expect(callsOf("getGetStarted")).toEqual([{ query: { businessId: A, steps: "needed" } }]);
+    expect(steps().map((one) => TITLES.find((title) => texts(one).includes(title)))).toEqual([
+      "Job types and split",
+      "Create a job",
+      "Close a job",
+    ]);
+    expect(words(card())).toContain("1 of 3 done");
+    expect(starts).toEqual([step("Create a job")]);
   });
 
   it("Given the card shows, then the mascot looks over it, once and in silence; given it is hidden, then he is gone (B545)", async () => {

@@ -676,7 +676,8 @@ select is(
         'analytics.confirm_get_started_setup(uuid)',
         'analytics.export_to_build(uuid,uuid)',
         'analytics.fail_export(uuid,uuid)', 'analytics.finish_export(uuid,uuid,integer)',
-        'analytics.get_started(uuid)', 'analytics.hide_get_started(uuid)',
+        'analytics.get_started(uuid)', 'analytics.get_started_needed(uuid)', -- B537
+        'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.own_month(uuid,text)',
@@ -731,7 +732,7 @@ select is(
         'identity.cancel_invite(uuid,uuid)',
         'identity.change_login_email(uuid,text,uuid)', 'identity.change_password(uuid,text,uuid)',
         'identity.check_business_manage(uuid)',
-        'identity.create_business(uuid,text,text,smallint)',
+        'identity.create_business(uuid,text,text,smallint,text)',
         'identity.create_invite(uuid,text,text,smallint,bytea)',
         'identity.create_invite(uuid,text,text,text,text,smallint,bytea)', -- B477
         'identity.delete_my_account(boolean)', 'identity.disable_member(uuid,uuid)',
@@ -770,7 +771,7 @@ select is(
         'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.team_members(uuid)',
-        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint)',
+        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean)',
         'identity.user_id_by_phone(text)', 'identity.user_login_by_email(text)',
         'identity.user_login_by_username(text)', 'identity.user_login_email_taken(text)',
         'identity.user_login_of(uuid)',

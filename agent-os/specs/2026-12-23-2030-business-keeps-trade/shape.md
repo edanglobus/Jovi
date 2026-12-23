@@ -75,9 +75,9 @@ steps it gets.
 
 ## Database (additive)
 
-- `20261224010000_business_setup_answers.sql`: the two nullable columns; a named check on `trade` (`^[a-z][a-z_]{0,39}$`,
+- `20261224030000_business_setup_answers.sql`: the two nullable columns; a named check on `trade` (`^[a-z][a-z_]{0,39}$`,
   `not valid`; the API holds the list, so a new trade needs no migration); `audit.columns` rows, not personal
-- `20261224010100_validate_business_trade.sql`: validates the check
+- `20261224030100_validate_business_trade.sql`: validates the check
 - RLS, grants and the audit trigger are the table's own; nothing new is granted on it
 - `identity.create_business` gains `new_trade text default null`, its answer gains `trade` (inside the API only).
   `identity.update_business` gains `new_works_alone boolean default null` (null keeps it). Both are dropped and made
@@ -87,7 +87,7 @@ steps it gets.
 - New `analytics.get_started_needed(business uuid)`: takes the answer of `analytics.get_started` (its live checks and
   errors too) and leaves the two steps out. Granted to `jovi_api` only. The old function stays as it is
 
-Check the numbers again before the build commit: on 2026-12-23 the newest is `20261224001000` and no open PR has a migration.
+The numbers leave room for the open PRs #847 (`20261224010000`) and #848 (`20261224020000`).
 
 ## Decided by autopilot (small, Edan can change)
 
@@ -100,15 +100,18 @@ Check the numbers again before the build commit: on 2026-12-23 the newest is `20
 
 ## Existing tests that change
 
-| File                                                                                          | Change                                                                                                       |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `setup/setup-ready.dom.test.tsx`                                                              | After a reload the Trade row stays (B472 said it goes)                                                       |
-| `setup/setup-techs.dom.test.tsx`                                                              | The writes gain `updateBusinessDetails`; Ready's address has no `alone`; Continue starts on the saved answer |
-| `setup/setup-steps.test.ts`                                                                   | `setupReadySearch` drops `alone`                                                                             |
-| `apps/web/test/setup-pages.fake.tsx`                                                          | The fake business keeps `trade` and `worksAlone`                                                             |
-| `dashboard/get-started.dom.test.tsx`, `board/get-started.test.ts`                             | The read's query has `steps`                                                                                 |
-| `businesses.repo.test.ts`, `business-details.repo.test.ts`, `business-details.routes.test.ts` | One more SQL parameter                                                                                       |
-| `supabase/tests`: `business_details.sql`, `owner_onboarding.sql`, `business_isolation.sql`    | New signatures, the new function                                                                             |
+| File                                                                                                                                      | Change                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `setup/setup-ready.dom.test.tsx`                                                                                                          | After a reload the Trade row stays (B472 said it goes)                                                       |
+| `setup/setup-techs.dom.test.tsx`                                                                                                          | The writes gain `updateBusinessDetails`; Ready's address has no `alone`; Continue starts on the saved answer |
+| `setup/setup-steps.test.ts`                                                                                                               | `setupReadySearch` drops `alone`                                                                             |
+| `apps/web/test/setup-pages.fake.tsx`                                                                                                      | The fake business keeps `trade` and `worksAlone`                                                             |
+| `dashboard/get-started.dom.test.tsx`, `board/get-started.test.ts`                                                                         | The read's query has `steps`                                                                                 |
+| `businesses.repo.test.ts`, `business-details.repo.test.ts`, `business-details.routes.test.ts`                                             | One more SQL parameter                                                                                       |
+| `supabase/tests`: `business_details.sql`, `owner_onboarding.sql`, `business_isolation.sql`, `google_review_link.sql`, `settle_up_day.sql` | New signatures, the new function                                                                             |
+| `identity.routes.test.ts`, `create-business.test.ts`, `business-places.routes.test.ts`                                                    | The fake database's answer has the trade (and `works_alone`)                                                 |
+| `identity.routes.db.test.ts`                                                                                                              | A create's saved row and audit row have the trade                                                            |
+| `own-jobs.routes.db.test.ts`                                                                                                              | The business from before is made by the call of that time, on the database of that time                      |
 
 ## Touches
 

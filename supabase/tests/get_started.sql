@@ -13,7 +13,7 @@
 -- a day ago; what is done later through doors or plain writes leaves audit rows now.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(58);
 
 grant usage on schema extensions to jovi_api;
 
@@ -658,6 +658,145 @@ select is(
     where has_function_privilege(r, to_regprocedure('analytics.confirm_get_started_setup(uuid)')::oid, 'EXECUTE')),
   array['jovi_api'],
   'Given the new database function, then only `jovi_api` may run it'
+);
+
+-- Steps needed (B537) ------------------------------------------------------------------------
+-- Spec: agent-os/specs/2026-12-23-2030-business-keeps-trade. analytics.get_started_needed(business)
+-- answers like analytics.get_started, without invite_tech and settle_up while the business's
+-- works_alone is true and invite_tech is not done; the counts and show follow.
+
+create function pg_temp.needed(person text, business text) returns jsonb language sql as $$
+  select pg_temp.call_as(person, format('select analytics.get_started_needed(%L)::jsonb', pg_temp.id(business)))
+$$;
+
+-- The ok answer with only the 3 steps of an owner who works alone.
+create function pg_temp.want_alone(j boolean, c boolean, cl boolean, hidden boolean)
+returns jsonb language sql immutable as $$
+  select jsonb_build_object(
+    'outcome', 'ok',
+    'steps', jsonb_build_array(
+      jsonb_build_object('key', 'job_types_and_split', 'done', j),
+      jsonb_build_object('key', 'create_job', 'done', c),
+      jsonb_build_object('key', 'close_job', 'done', cl)),
+    'done_count', j::int + c::int + cl::int,
+    'all_done', j and c and cl,
+    'hidden', hidden,
+    'show', not hidden and not (j and c and cl))
+$$;
+
+-- Saves works_alone with no audit row; does nothing before the column is there (is_alone says so).
+create function pg_temp.set_alone(n text, answer boolean) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  execute 'update identity.businesses set works_alone = $1 where id = $2' using answer, pg_temp.id('a' || n);
+  set local session_replication_role = origin;
+exception when undefined_column then
+  set local session_replication_role = origin;
+end
+$$;
+create function pg_temp.is_alone(n text) returns text language sql as $$
+  select to_jsonb(b) ->> 'works_alone' from identity.businesses b where b.id = pg_temp.id('a' || n)
+$$;
+
+-- a21 alone with a job; a22 alone with its 3 done; a23 said no and a24 nothing, a job each.
+select pg_temp.old_business(n) from unnest(array['21', '22', '23', '24', '25', '26', '27', '28']) n;
+select pg_temp.set_alone(n, true) from unnest(array['21', '22', '25', '26', '27', '28']) n;
+select pg_temp.set_alone('23', false);
+select pg_temp.new_job(n, 'c' || n) from unnest(array['21', '22', '23', '24']) n;
+
+select is(
+  pg_temp.needed('121', 'a21'),
+  pg_temp.want_alone(false, true, false, false),
+  'Given an owner who is alone and never invited anyone, then the steps are job types and split, create a job, close a job, in this order, and `doneCount` counts only these'
+);
+select results_eq(
+  $$select pg_temp.is_alone('21'), pg_temp.read('121', 'a21')$$,
+  $$values ('true', pg_temp.want(false, false, true, false, false, false))$$,
+  'Given an app that sends no `steps`, when an owner who is alone reads get started, then the answer has all 5 steps, counted over 5'
+);
+
+select pg_temp.confirm('122', 'a22');
+select pg_temp.done('c22', '122');
+select is(
+  pg_temp.needed('122', 'a22'),
+  pg_temp.want_alone(true, true, true, false),
+  'Given alone and these 3 are done, then `allDone` is true and `show` is false'
+);
+select pg_temp.invite('22', '+15553292201', now() + interval '1 day');
+select is(
+  pg_temp.needed('122', 'a22'),
+  pg_temp.want(true, true, true, true, false, false),
+  'Given alone and the 3 done, when a tech is invited, then `doneCount` is 4 of 5 and `show` is true'
+);
+
+select results_eq(
+  $$select pg_temp.needed('1' || n, 'a' || n), pg_temp.read('1' || n, 'a' || n)
+      from unnest(array['23', '24']) with ordinality u(n, k) order by k$$,
+  $$select a, a from (values (1, pg_temp.want(false, false, true, false, false, false)),
+                             (2, pg_temp.want(false, false, true, false, false, false))) v(k, a) order by k$$,
+  'Given `worksAlone` false or left out, then all 5 steps come, the same answer as without `steps`'
+);
+
+-- Invites: a25 open, a08 expired, a09 used, a0a replaced. Techs: a14 is a member, a26 was one.
+select pg_temp.set_alone(n, true) from unnest(array['08', '09', '0a', '14']) n;
+select pg_temp.invite('25', '+15553292501', now() + interval '1 day');
+select pg_temp.member('26', '226', 'technician');
+update identity.memberships set active = false, deleted_at = now()
+ where business_id = pg_temp.id('a26') and user_id = pg_temp.id('226');
+select results_eq(
+  $$select n, pg_temp.is_alone(n), pg_temp.needed('1' || n, 'a' || n)
+      from unnest(array['25', '08', '09', '0a', '14', '26']) with ordinality u(n, k) order by k$$,
+  $$select n, 'true', pg_temp.want(false, true, false, false, false, false)
+      from unnest(array['25', '08', '09', '0a', '14', '26']) with ordinality u(n, k) order by k$$,
+  'Given alone, when an invite was made (open, expired, used or replaced) or a tech is or was a member, then all 5 come, `invite_tech` done and `settle_up` open'
+);
+
+select pg_temp.hide('127', 'a27');
+create temp table alone_hidden as select pg_temp.needed('127', 'a27') as answer;
+select pg_temp.invite('27', '+15553292701', now() + interval '1 day');
+select results_eq(
+  $$select (select answer from alone_hidden), pg_temp.needed('127', 'a27')$$,
+  $$values (pg_temp.want_alone(false, false, false, true), pg_temp.want(false, true, false, false, false, true))$$,
+  'Given alone and hidden, when a tech is invited, then `hidden` stays true and `show` false'
+);
+
+create temp table alone_confirm as select pg_temp.confirm('128', 'a28') as answer;
+select results_eq(
+  $$select pg_temp.is_alone('28'), (select answer from alone_confirm), pg_temp.hide('128', 'a28')$$,
+  $$values ('true', pg_temp.want(true, false, false, false, false, false),
+            pg_temp.want(true, false, false, false, false, true))$$,
+  'Given alone, when the owner hides the card or confirms setup, then the answer still has all 5 steps'
+);
+
+-- a01 is Olive's: it never said. a21 is alone.
+select is(
+  pg_temp.needed('101', 'a01'),
+  pg_temp.want(false, false, false, false, false, false),
+  'Given business B is alone, when the owner of A reads A''s get started, then A''s steps are not changed by it'
+);
+
+-- a11 has a tech (211) and a dispatcher (311); a12's owner lost business.manage; 110 owns a10.
+select results_eq(
+  $$select pg_temp.needed('211', 'a11') ->> 'error', pg_temp.needed('311', 'a11') ->> 'error'$$,
+  $$values ('42501', '42501')$$,
+  'Given a tech or dispatcher of business A (no `business.manage`), when they read get started with `steps=needed`, then they get 403 `permission_denied`'
+);
+select is(
+  pg_temp.needed('112', 'a12') ->> 'error', '42501',
+  'Given the owner lost `business.manage` after the token was issued, when they read with `steps=needed`, then they get 403 (checked live)'
+);
+select is(
+  pg_temp.needed('110', 'a11'), '{"outcome": "not_found"}'::jsonb,
+  'Given the owner of business B, when they read with `steps=needed` for business A, then they get 404 `not_found`'
+);
+
+select results_eq(
+  $$select f, array(select r from unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
+                     where has_function_privilege(r, to_regprocedure(f)::oid, 'EXECUTE') order by r)
+      from unnest(array['analytics.get_started_needed(uuid)', 'identity.get_started_signals(uuid)']) f order by f$$,
+  $$values ('analytics.get_started_needed(uuid)', array['jovi_api']),
+           ('identity.get_started_signals(uuid)', array[]::text[])$$,
+  'Given the changed and new database functions, then only `jovi_api` may run `analytics.get_started_needed`, and no app role `identity.get_started_signals`'
 );
 
 select * from finish();

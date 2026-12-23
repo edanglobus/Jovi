@@ -1,7 +1,9 @@
 // Setup step 5 in its page, and Ready (B472): what was set up, where each Edit goes, and the first job.
 // Spec: agent-os/specs/2026-12-23-1430-web-setup-last-steps. Design: design/v4/onboarding/web-setup-5-invite.png
-// and web-setup-ready.png. The invite form's own lines are in setup-invite.dom.test.tsx. Real router, gate
+// and web-setup-ready.png. The trade and "I work alone" come from the API since B537:
+// agent-os/specs/2026-12-23-2030-business-keeps-trade. The invite form's own lines are in setup-invite.dom.test.tsx. Real router, gate
 // and session; how to find things on the page is in test/setup-pages.fake.tsx.
+import { tradePacks } from "@jovi/shared";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -255,7 +257,7 @@ describe("Ready", () => {
     await atReady(page);
   }
 
-  it("Given a trade was picked in this visit, then Ready shows it; after a reload there is no Trade row", async () => {
+  it("Given a trade was picked, then Ready shows it, also after a reload", async () => {
     const page = await openStep2("Plumbing");
     await fillBusiness();
     await pressContinue();
@@ -265,8 +267,22 @@ describe("Ready", () => {
     await atReady(await reload(page));
 
     expect(first).toBe("Plumbing");
+    expect(rowOf("Trade")).toBe("Plumbing");
     expect(button("Edit Trade")).toBeUndefined();
-    expect(rowOf("Trade")).toBeUndefined();
+  });
+
+  it("Given a trade was picked, then Ready shows it in another visit; given a business with no trade, then there is no Trade row", async () => {
+    hasBusiness(A, { trade: "heating_and_air" });
+    hasBusiness(B);
+    const page = await openReady();
+    const first = rowOf("Trade");
+
+    await act(async () => void (await page.router.navigate({ href: ready(B) })));
+    await until(() => expect(setupCalls().some((one) => one.params.businessId === B)).toBe(true));
+    await atReady(page);
+
+    expect(first).toBe(tradePacks.heating_and_air.name);
+    expect(readyRows().map(([row]) => row)).not.toContain("Trade");
   });
 
   it("Given an earlier try saved another trade, then Ready shows the saved one", async () => {
@@ -299,6 +315,41 @@ describe("Ready", () => {
     const rows = ["Customers see", "Job types", "Settle-up day"];
     expect([first, readyRows().map(([row]) => row)]).toEqual([rows, rows]);
   });
+
+  it("Given a business that is alone, then in another visit Ready has no Tech share and no Invited row, reads neither, and its picture has the 3 steps", async () => {
+    hasBusiness(A, { worksAlone: true });
+    businessOf(A).invites = [invite("Luis Perez")];
+
+    await openReady();
+
+    const picture = words(preview());
+    expect(readyRows().map(([row]) => row)).toEqual([
+      "Customers see",
+      "Job types",
+      "Settle-up day",
+    ]);
+    expect([...callsOf("getBusinessSplit"), ...callsOf("listInvites")]).toEqual([]);
+    expect(picture).toContain("1 of 3 done");
+    for (const step of ["Job types and split", "Create a job", "Close a job"]) {
+      expect(picture).toContain(step);
+    }
+    expect(picture).not.toMatch(/Invite a tech|Settle up/);
+  });
+
+  it.each([
+    ["false", { worksAlone: false }],
+    ["left out", {}],
+  ])(
+    "Given `worksAlone` %s, then Tech share shows, also with an old `alone=true` in the address",
+    async (_case, parts) => {
+      hasBusiness(A, parts);
+
+      await openReady(`${ready(A)}&alone=true`);
+
+      expect(rowOf("Tech share")).toBe("35% after parts");
+      expect(words(preview())).toContain("1 of 5 done");
+    },
+  );
 
   it("Given another settle-up day than Friday, then only the day shows", async () => {
     hasBusiness(A, { settleUp: { weekday: 1, nextOn: "2026-12-28" } });
