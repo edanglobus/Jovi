@@ -9,6 +9,7 @@ import {
   formatUsPhone,
   type JobListItem,
   type JobSearchPage,
+  oneLine,
   type PhoneE164,
   statusDot,
   statusWord,
@@ -88,7 +89,7 @@ export function customersScreenState(query: {
 
 /** The search sent to the API: 2 or more characters, else the whole list. */
 export const searchTerm = (typed: string): string | undefined => {
-  const term = typed.trim();
+  const term = oneLine(typed);
   return term.length >= 2 ? term : undefined;
 };
 

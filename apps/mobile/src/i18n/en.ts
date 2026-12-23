@@ -583,6 +583,7 @@ export const en = {
   "close.paidBy.tech": "I paid",
   "close.addPart": "Add a part",
   "close.partName": "Part name",
+  "close.partNoName": "Part",
   "close.partPrice": "Price for one",
   "close.partPriceInvalid": "Enter the price, like 6.40 (up to $100,000)",
   "close.partPaidBy": "Who paid",

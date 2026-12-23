@@ -1,7 +1,14 @@
 // The owner cancels a job from Today (B220): what Job actions and the reason sheet show, the body
 // sent to B108's route and what each answer means. The sheets only draw this.
 // Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app
-import { type ApiResult, type BoardJob, type CallInput, cancelJob, statusWord } from "@jovi/shared";
+import {
+  type ApiResult,
+  type BoardJob,
+  type CallInput,
+  cancelJob,
+  cleanLines,
+  statusWord,
+} from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import type { RowKind } from "./board";
 
@@ -48,12 +55,13 @@ export const cancelSheetStart = (): { choice: CancelChoice; note: string } => ({
   note: "",
 });
 
-/** The choice's words, then ": note" when the trimmed note is not empty. */
+/** The choice's words, then ": note" when the clean note is not empty. */
 export function cancelReason(choice: CancelChoice, note: string): string {
   const picked = CANCEL_REASONS.find((reason) => reason.value === choice) ?? CANCEL_REASONS[0];
   const words = t(picked.label);
-  const trimmed = note.trim().slice(0, CANCEL_NOTE_MAX);
-  return trimmed ? t("board.cancel.reasonWithNote", { choice: words, note: trimmed }) : words;
+  // Cleaned after the cut: the cut can leave half an emoji.
+  const clean = cleanLines(note.trim().slice(0, CANCEL_NOTE_MAX));
+  return clean ? t("board.cancel.reasonWithNote", { choice: words, note: clean }) : words;
 }
 
 export const toCancelInput = (

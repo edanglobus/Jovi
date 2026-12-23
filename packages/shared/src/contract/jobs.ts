@@ -8,11 +8,11 @@ import {
   UNDO_ADD_SECONDS,
   UNDO_ADD_TAKEN_SECONDS,
 } from "../constants/limits";
-import { anyControl, controlExceptLines, halfCharacter } from "../control-characters";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
+import { cleanLine, linesInput, searchInput } from "./text-inputs";
 
 export const jobTypeSchema = z.object({
   id: z.uuid(),
@@ -71,22 +71,9 @@ export type CustomFields = z.infer<typeof customFieldsSchema>;
 // Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B524)
 // The text a job takes in, one piece per field so createJob, addOwnJob and editJob can't differ.
 // Answers keep the schemas above: a job saved with a tab before this must still be read.
-const NO_CONTROL = "No control characters";
-const NO_HALF = "No broken characters";
-const cleanLine = (text: z.ZodString) =>
-  text
-    .refine((value) => !anyControl.test(value), NO_CONTROL)
-    .refine((value) => !halfCharacter.test(value), NO_HALF);
 const nameInput = cleanLine(z.string().trim().min(1).max(80));
 const addressInput = cleanLine(z.string().trim().min(1).max(300));
-/** Tabs and line breaks stay; every line break is saved as one kind. */
-const notesInput = z
-  .string()
-  .trim()
-  .overwrite((value) => value.replace(/\r\n?/g, "\n"))
-  .max(1000)
-  .refine((value) => !controlExceptLines.test(value), NO_CONTROL)
-  .refine((value) => !halfCharacter.test(value), NO_HALF);
+const notesInput = linesInput(1000);
 const customFieldsInput = z.record(
   z.string(),
   z.union([cleanLine(z.string().max(200)), z.number(), z.boolean()]),
@@ -377,6 +364,10 @@ export const partLineSchema = z.object({
   paidBy: z.enum(moneyParties),
 });
 export type PartLine = z.infer<typeof partLineSchema>;
+/** A part a close takes in. Answers keep `partLineSchema` (see text-inputs.ts). */
+export const partLineInput = partLineSchema.extend({
+  name: cleanLine(z.string().trim().min(1).max(MAX_PART_NAME)),
+});
 
 export const closeResults = ["done", "customer_canceled"] as const;
 export type CloseResult = (typeof closeResults)[number];
@@ -421,7 +412,7 @@ export const closeJob = defineRoute({
       businessId: z.uuid(),
       result: z.literal("done"),
       amountCents: closeCents.describe("What the customer paid, in cents"),
-      parts: z.array(partLineSchema).max(50).default([]),
+      parts: z.array(partLineInput).max(50).default([]),
       paymentMethod: z.enum(paymentMethods),
       paidTo: z
         .enum(moneyParties)
@@ -438,7 +429,7 @@ export const closeJob = defineRoute({
     z.object({
       businessId: z.uuid(),
       result: z.literal("customer_canceled"),
-      cancelReason: z.string().trim().min(1).max(300),
+      cancelReason: linesInput(300).min(1),
     }),
   ]),
   response: { status: 200, schema: z.object({ job: jobSchema, close: closeSchema }) },
@@ -619,7 +610,7 @@ export const cancelJob = defineRoute({
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
     businessId: z.uuid(),
-    reason: z.string().trim().min(1).max(300),
+    reason: linesInput(300).min(1),
   }),
   response: {
     status: 200,
@@ -739,7 +730,7 @@ export const editJob = defineRoute({
 // Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
 /** Longest job type name, counted as zod does (`name.length`, after trim). */
 export const JOB_TYPE_NAME_MAX = 60;
-const jobTypeName = z.string().trim().min(1).max(JOB_TYPE_NAME_MAX);
+const jobTypeName = cleanLine(z.string().trim().min(1).max(JOB_TYPE_NAME_MAX));
 const jobTypePrice = quotedPriceCents.nullable();
 const jobTypeNameTaken = {
   status: 409,
@@ -1694,11 +1685,7 @@ const filterCents = z.int().min(0).max(MAX_CLOSE_CENTS);
 /** The filters of the job list (F10). Search and the Excel export (B27) take the same ones. */
 export const jobFiltersSchema = z.object({
   businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
-  q: z
-    .string()
-    .trim()
-    .min(2)
-    .max(100)
+  q: searchInput
     .optional()
     .describe("Part of the customer name, phone digits, address or notes, or a job number (#1042)"),
   statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),

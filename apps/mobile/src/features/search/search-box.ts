@@ -1,6 +1,7 @@
 // The Jobs tab search box: waits for typing to stop (product spec F10: 250 ms), then asks with
 // `q`, or without it under MIN_QUERY_CHARS (the API refuses a shorter `q`). Plain TS so it is
 // tested without React; screens/JobsList.tsx wraps it.
+import { oneLine } from "@jovi/shared";
 
 export const SEARCH_TYPING_WAIT_MS = 250;
 /** jobFiltersSchema `q` takes 2 to 100 characters. */
@@ -11,9 +12,9 @@ export function createSearchBox(deps: { onQuery(q: string | undefined): void }) 
   return {
     type(text: string) {
       clearTimeout(timer);
-      const trimmed = text.trim();
+      const line = oneLine(text);
       timer = setTimeout(
-        () => deps.onQuery(trimmed.length >= MIN_QUERY_CHARS ? trimmed : undefined),
+        () => deps.onQuery(line.length >= MIN_QUERY_CHARS ? line : undefined),
         SEARCH_TYPING_WAIT_MS,
       );
     },

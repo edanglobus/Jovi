@@ -3,7 +3,14 @@
 // `features/ui/job-type-save.ts`, tested on the pages of setup and Settings.
 import { JOB_TYPE_NAME_MAX, type JobType, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { checkRows, type JobTypeRow, newRow, rowsOf, saveOrder } from "./job-types-steps";
+import {
+  checkRows,
+  isOffered,
+  type JobTypeRow,
+  newRow,
+  rowsOf,
+  saveOrder,
+} from "./job-types-steps";
 
 const jobType = (key: string): JobType => ({
   id: `id-${key}`,
@@ -105,5 +112,14 @@ describe("saveOrder", () => {
     const order = saveOrder(rows).map((row) => row.key);
 
     expect(order).toEqual(["b", "c", "n1", "gone"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("isOffered", () => {
+  it("Given a ticked row whose name is control characters only, when it is checked, then it is not offered", () => {
+    const offered = [added("a", { name: "\u0000\u0007" }), added("b", { name: "Safe\topening" })];
+
+    expect(offered.map(isOffered)).toEqual([false, true]);
   });
 });

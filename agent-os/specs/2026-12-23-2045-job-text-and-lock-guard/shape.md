@@ -5,8 +5,9 @@ error code, table or permission.
 
 ## B552: the other texts
 
-A NUL or half a surrogate pair reaches Postgres and ends as a 500; other control characters are saved and
-hide text. Now 400 `validation_failed` on the field, with the rules `contract/jobs.ts` already has.
+A NUL reaches Postgres and ends as a 500. Half a surrogate pair ends as a 500 where the text goes in as JSON;
+elsewhere it is saved as a broken character. Other control characters are saved and hide text. Now 400
+`validation_failed` on the field, with the rules `contract/jobs.ts` already had.
 
 | Field                    | Routes                                                                              | Rule                          |
 | ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------- |
@@ -16,8 +17,8 @@ hide text. Now 400 `validation_failed` on the field, with the rules `contract/jo
 | `name`, `lastAddress`    | `editCustomer`                                                                      | has `anyControl`, gets halves |
 | `reason`, `cancelReason` | `cancelJob`, `closeJob` customer canceled                                           | as `notes`: lines, tabs stay  |
 
-- `cleanLine` and the notes rule are private to `contract/jobs.ts`. `customers.ts` and `ledger.ts` need them
-  too: move them to one contract file, not exported from the package. Watch for an import loop
+- `cleanLine` and the notes rule were private to `contract/jobs.ts`. `customers.ts` and `ledger.ts` need them
+  too: moved to `contract/text-inputs.ts`, not exported from the package.
 - **Only inputs.** `partLineSchema` is also in answers (`closeSchema`). It stays as it is; the two bodies take
   a new input schema, so an old close with a tab can still be read
 - Trim first, so a tab at the ends is dropped, not refused. Length limits don't change
@@ -67,20 +68,10 @@ and `business_isolation.sql` stay:
 Answers don't change. The action check still runs first (42501, a 403), and a job that is missing, of another
 business or of another tech is still `not_found` (404; `estimate_job` answers null).
 
-## `jobs_read` asks for `customer.view` too
+## Not here: the `jobs_read` policy
 
-The policy opens the whole row (address, notes, customer id) to `job.view_all`. It gets a second
-`business_id = any ((select platform.my_business_ids_with('customer.view'))::uuid[])`.
-
-Who is affected: no one today.
-
-- Only two roles exist and no route makes another. Owner holds both actions. Technician holds neither and
-  reads through `jobs_read_given`, not touched
-- `jobs` is not in the Data API, and the API reads through definer functions, which skip row policies
-- `job_events_read` and `job_parts_read` look the job up as the caller, so they narrow the same way
-- `board_changes_read` does not read `jobs.jobs`: the board signal stays with `job.view_all`, like the board
-
-If a pgTAP file reads `jobs.jobs` as a role with `job.view_all` only, check why before you touch it.
+It opens the whole row (address, notes, customer id) to `job.view_all`, also without `customer.view`. Edan
+decides, as in 2026-12-23-1432. No policy changes in this item.
 
 ## Our defaults
 
@@ -89,11 +80,14 @@ If a pgTAP file reads `jobs.jobs` as a role with `job.view_all` only, check why 
 - `q` is refused, not cleaned, by the API, as the row says; the apps clean it
 - A close whose first send was saved by the server but never answered, with a tab in it, is sent again with a
   cleaned body: the same key with another body is refused. The job is closed already, so no money is lost
+- A saved offline close whose part name or reason has nothing left after cleaning gets a plain word: "Part"
+  (`close.partNoName`) or "Customer canceled" (`close.canceledTitle`). Dropping the part would drop its cost,
+  and an empty text would lose the whole saved list
+- The part forms, the reason field and the web job type name also count such a text as blank
 - An export queued with a tab in `q` just before the deploy ends as failed; the person asks again
 
 ## Docs and other open PRs
 
-- `standards/database/rls.md` and `supabase/AGENTS.md`: the new `jobs_read` rule, and "own-job rule in the
-  `where` of the lock"
+- `standards/database/rls.md` and `supabase/AGENTS.md`: "own-job rule in the `where` of the lock"
 - #841, #842, #843, #844 change none of the app files above. #844 changes `packages/shared/src/index.ts`: no
   new export is needed here

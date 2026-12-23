@@ -4,12 +4,14 @@
 // agent-os/specs/2026-12-15-1510-photo-shrink
 import {
   type ApiResult,
+  cleanLines,
   closeJob,
   type Job,
   type JobClose,
   type JobStatus,
   type MovableStatus,
   moveJobStatus,
+  oneLine,
   type PaymentMethod,
 } from "@jovi/shared";
 import { z } from "zod";
@@ -112,6 +114,22 @@ const entryShape = {
   notSent: errorSchema.nullable(),
 };
 const bodyOf = (schema: z.ZodType) => z.unknown().refine((body) => schema.safeParse(body).success);
+// A build before B552 could save a text the contract now refuses, and one bad entry loses the whole
+// list, which is money. So the texts are cleaned, and one with nothing left gets a plain word.
+const cleanTexts = (body: unknown) => {
+  const old = body as { parts?: unknown; cancelReason?: unknown } | null;
+  if (typeof old?.cancelReason === "string") {
+    return { ...old, cancelReason: cleanLines(old.cancelReason) || t("close.canceledTitle") };
+  }
+  if (!Array.isArray(old?.parts)) return body;
+  const parts = old.parts.map((part) =>
+    typeof part?.name === "string"
+      ? { ...part, name: oneLine(part.name) || t("close.partNoName") }
+      : part,
+  );
+  return { ...old, parts };
+};
+const closeBodySchema = z.preprocess(cleanTexts, bodyOf(closeJob.body));
 // An entry whose body names another business is not sent.
 const sameBusiness = (s: { body: unknown; businessId: string }) =>
   (s.body as { businessId?: unknown }).businessId === s.businessId;
@@ -119,7 +137,7 @@ const savedSchema = z.array(
   z
     .discriminatedUnion("kind", [
       z.object({ ...entryShape, kind: z.literal("move"), body: bodyOf(moveJobStatus.body) }),
-      z.object({ ...entryShape, kind: z.literal("close"), body: bodyOf(closeJob.body) }),
+      z.object({ ...entryShape, kind: z.literal("close"), body: closeBodySchema }),
       z.object({
         ...entryShape,
         kind: z.literal("photo"),
@@ -130,9 +148,7 @@ const savedSchema = z.array(
     .refine(sameBusiness),
 );
 // B28 saved closes with no kind.
-const oldSchema = z.array(
-  z.object({ ...entryShape, body: bodyOf(closeJob.body) }).refine(sameBusiness),
-);
+const oldSchema = z.array(z.object({ ...entryShape, body: closeBodySchema }).refine(sameBusiness));
 
 // secure-store keys allow only letters, digits, ".", "-" and "_".
 const keyPart = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "");

@@ -3,6 +3,7 @@
 // The parts, method, body and key rules moved down to @jovi/shared, for the web too (B321).
 import {
   type CloseBody,
+  cleanLines,
   customerEmailSchema,
   doneCloseBody,
   MAX_CLOSE_CENTS,
@@ -112,7 +113,7 @@ export function closeBody(
   confirmPartsAboveAmount: boolean,
 ): CloseBody | null {
   if (choice.kind === "canceled") {
-    const cancelReason = choice.reason.trim();
+    const cancelReason = cleanLines(choice.reason);
     return cancelReason ? { businessId, result: "customer_canceled", cancelReason } : null;
   }
   const { form } = choice;

@@ -5,8 +5,11 @@ import {
   addPart,
   askPreview,
   changeCount,
+  closeJob,
   closeKey,
   closeOutcome,
+  doneCloseBody,
+  donePreviewBody,
   fitLongEdge,
   MAX_CLOSE_CENTS,
   needsPartsConfirm,
@@ -16,6 +19,7 @@ import {
   pickMethod,
   pickPaidTo,
   previewAnswered,
+  previewJobClose,
   removePart,
   startPreview,
 } from "./index";
@@ -130,5 +134,37 @@ describe("Given the rules moved to `@jovi/shared`, then every phone close test p
   it("Given a 4000 x 3001 photo, when its size is worked out, then the long edge is exactly 1600 and both sides are whole pixels", () => {
     expect(fitLongEdge(4000, 3001, PHOTO_LONG_EDGE)).toEqual({ width: 1600, height: 1200 });
     expect(photoRuleFor("photo")).toEqual({ longEdge: 1600, quality: 0.7 });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("the text of a part name", () => {
+  const typed = (name: string) => ({ name, eachCents: 500, count: 1, paidBy: "tech" as const });
+
+  it("Given a part name with a tab or half an emoji inside, when the app builds the body, then it is one clean line the contract accepts", () => {
+    const close = {
+      businessId,
+      amountCents: 20_000,
+      parts: [typed("Dead\tbolt"), typed("Pins\r\nset \ud83d")],
+      paymentMethod: "cash" as const,
+      paidTo: "tech" as const,
+    };
+
+    const preview = donePreviewBody(close);
+    const body = doneCloseBody(close, false);
+
+    for (const { parts } of [preview, body]) {
+      expect(parts?.map((part) => part.name)).toEqual(["Dead bolt", "Pins set"]);
+    }
+    expect(previewJobClose.body.safeParse(preview).success).toBe(true);
+    expect(closeJob.body.safeParse(body).success).toBe(true);
+  });
+
+  it("Given a part name of control characters only, when it is typed, then it counts as blank", () => {
+    const names = ["\u0000", "\u0007 \u009f", "\ud83d"];
+
+    const added = names.map((name) => addPart([], typed(name)));
+
+    expect(added).toEqual([[], [], []]);
   });
 });

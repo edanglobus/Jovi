@@ -1,6 +1,6 @@
 // Close job / Parts used: the lines on this job with a count stepper, and "Add a part". Van
 // search, scan and recent parts wait on inventory (later versions). Rules: ../close-form.ts
-import { type Cents, formatMoney, MAX_PART_NAME, type MoneyParty } from "@jovi/shared";
+import { type Cents, formatMoney, MAX_PART_NAME, type MoneyParty, oneLine } from "@jovi/shared";
 import {
   LegacyButton as Button,
   ChoiceChips,
@@ -144,12 +144,12 @@ function AddPart({ onAdd }: { onAdd: (part: PartDraft) => boolean }) {
       <Button
         variant="tinted"
         label={t("close.savePart")}
-        disabled={name.trim() === ""}
+        disabled={oneLine(name) === ""}
         onPress={() => {
           setTried(true);
           if (eachCents === null) return;
           // Refused: keep what was typed and say why, so nothing vanishes.
-          if (!onAdd({ name: name.trim(), eachCents, count: 1, paidBy })) {
+          if (!onAdd({ name: oneLine(name), eachCents, count: 1, paidBy })) {
             setRefused(true);
             return;
           }

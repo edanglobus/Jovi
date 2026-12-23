@@ -1,7 +1,7 @@
 // Setup step 3 as plain steps (B285, B322): a row with a tick per job type, every check at once, and
 // Continue's save. The calls and what a failure says are `features/ui`'s job-type-save.ts, the same as
 // in Settings. The API decides.
-import type { ApiClient, JobType } from "@jovi/shared";
+import { type ApiClient, type JobType, oneLine } from "@jovi/shared";
 import type { TextKey } from "../../i18n";
 import {
   isJobTypeChanged,
@@ -75,7 +75,7 @@ const isBlank = (row: JobTypeRow) =>
   row.saved === null && Object.values(row.typed).every((value) => value.trim() === "");
 
 /** Ticked with a name: what New job will offer. */
-export const isOffered = (row: JobTypeRow) => row.isTicked && row.typed.name.trim() !== "";
+export const isOffered = (row: JobTypeRow) => row.isTicked && oneLine(row.typed.name) !== "";
 
 /** Every ticked row's lines at once; an added empty row is skipped. Empty means send. */
 export function checkRows(rows: readonly JobTypeRow[]): Lines {
@@ -160,7 +160,7 @@ const after = (row: JobTypeRow, { end, saved, unsure }: JobTypeSaveResult): JobT
   saved: saved.jobType,
   unsure,
   // The key keeps the first text the API got.
-  triedName: end.kind === "failed" ? (row.triedName ?? row.typed.name.trim()) : row.triedName,
+  triedName: end.kind === "failed" ? (row.triedName ?? oneLine(row.typed.name)) : row.triedName,
 });
 
 /**
