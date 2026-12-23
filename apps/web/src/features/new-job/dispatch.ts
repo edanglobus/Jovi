@@ -5,6 +5,7 @@ import {
   type ApiResult,
   assignJob,
   createJob,
+  type Job,
   type JobType,
   type OfferFilter,
   sendOffers,
@@ -91,6 +92,7 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
   const { call, businessId } = options;
   /** The created job, while its next step is still to be sent. */
   let pending: { jobId: string; step: NextStep } | null = null;
+  let madeNumber: number | null = null;
 
   async function run(jobId: string, step: NextStep): Promise<SendOutcome> {
     const params = { jobId };
@@ -120,8 +122,10 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
     async send(draft: NewJobDraft, send: SendOptions): Promise<SendOutcome> {
       const { jobType, allowOpenJob = false } = send;
       const body = toCreateBody(draft, { businessId, jobType, allowOpenJob });
-      const refused = createOutcome(await call(createJob, { body }));
+      const created = await call(createJob, { body });
+      const refused = createOutcome(created);
       if (refused) return refused;
+      if (created.ok) madeNumber = (created.value as { job?: Job }).job?.number ?? null;
       const step = nextStep(draft, send);
       if (!step) {
         // Me or One tech with nobody to name: the job has no tech, so never say it was given out.
@@ -133,6 +137,8 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
       pending = { jobId: draft.id, step };
       return sendStep();
     },
+    /** The made job's number, or null while none is made. */
+    madeNumber: () => madeNumber,
     /** Sends only the step that failed. */
     tryAgain: sendStep,
     /** The owner saw that the tech is busy. */

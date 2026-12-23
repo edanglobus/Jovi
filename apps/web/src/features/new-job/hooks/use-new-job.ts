@@ -4,9 +4,11 @@
 import { type BusinessActions, type CustomerLookup, type JobType, uuidv7 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { t } from "../../../i18n";
 import { useUserId } from "../../auth";
 import {
   firstBusinessWith,
+  myBusinessesQuery,
   type NewJobCustomer,
   SEARCH_DEBOUNCE_MS,
   useBusinessDay,
@@ -30,20 +32,13 @@ import {
   withCustomer,
   withJobType,
 } from "../form";
+import { isMade, type LateJob, lateJob } from "../outcome";
 import { useWho } from "./use-who";
 
 /** Suggestions are asked from this many typed characters (contract `min(3)`). */
 const SUGGEST_MIN_LENGTH = 3;
 /** Lists the drawer changes: asked again after a job is created. */
 const CHANGED_LISTS = [["dashboard"], ["calendar"], ["jobs"], ["customers"]] as const;
-
-/** Outcomes after Create job succeeded. */
-const JOB_EXISTS: ReadonlySet<SendOutcome["kind"]> = new Set([
-  "no_techs",
-  "tech_busy",
-  "dispatch_offline",
-  "dispatch_failed",
-]);
 
 const tab = (): Storage => sessionStorage;
 // Job ids are UUIDv7 (time-ordered rows); the place lookup token is not a record id, so random.
@@ -70,6 +65,8 @@ export function openingFor(businesses: BusinessActions, asked: NewJobCustomer | 
   return { businessId, customer };
 }
 
+type MyBusinesses = Awaited<ReturnType<typeof myBusinessesQuery.queryFn>>;
+
 type Saved = "none" | "saved" | "refused";
 
 function openDraft(kept: NewJobDraft | null, startWith: NewJobCustomer | null) {
@@ -82,10 +79,13 @@ export function useNewJob({
   businesses,
   customer: openedFor,
   onClose,
+  onLate,
 }: {
   businesses: BusinessActions;
   customer?: NewJobCustomer | undefined;
   onClose: () => void;
+  /** A send failed after the business changed and this form went (B519). */
+  onLate: (late: LateJob) => void;
 }) {
   const userId = useUserId() ?? "";
   const { businessId, customer: startWith } = openingFor(businesses, openedFor);
@@ -107,10 +107,17 @@ export function useNewJob({
   const [sending, setSending] = useState(false);
   // State comes too late for the second of two quick presses.
   const isSending = useRef(false);
+  const isGone = useRef(false);
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+    };
+  }, []);
   const [sessionToken] = useState(newSessionToken);
   // One flow while the drawer is open: the created job is kept for Try again.
   const dispatch = useMemo(() => createDispatch({ call: dispatchCall, businessId }), [businessId]);
-  const jobExists = outcome !== null && JOB_EXISTS.has(outcome.kind);
+  const jobExists = isMade(outcome);
 
   const jobTypes = useQuery({ ...jobTypesQuery(businessId), enabled: businessId !== "" });
   const jobType: JobType | undefined = jobTypes.data?.find((one) => one.id === draft.jobTypeId);
@@ -160,9 +167,12 @@ export function useNewJob({
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
   const who = useWho({ businessId, held, userId, draft });
 
+  const readListsAgain = () => {
+    for (const key of CHANGED_LISTS) void client.invalidateQueries({ queryKey: [...key] });
+  };
   const finish = () => {
     clearDraft(tab(), userId, businessId);
-    for (const key of CHANGED_LISTS) void client.invalidateQueries({ queryKey: [...key] });
+    readListsAgain();
     onClose();
   };
 
@@ -173,10 +183,25 @@ export function useNewJob({
     setRefusals((count) => count + 1);
   };
 
+  const tellThePage = (next: SendOutcome) => {
+    if (isMade(next)) readListsAgain();
+    const known = client.getQueryData<MyBusinesses>(myBusinessesQuery.queryKey);
+    onLate(
+      lateJob(next, {
+        id: draft.id,
+        type: jobType?.name ?? t("newJob.title"),
+        number: dispatch.madeNumber(),
+        business: known?.businesses.find((one) => one.id === businessId)?.name,
+        who: who.who,
+      }),
+    );
+  };
+
   const show = (next: SendOutcome) => {
     if (next.kind === "sent") return finish();
     // The job exists; only its next step is left. The draft must not make it again.
-    if (JOB_EXISTS.has(next.kind)) clearDraft(tab(), userId, businessId);
+    if (isMade(next)) clearDraft(tab(), userId, businessId);
+    if (isGone.current) return tellThePage(next);
     if (next.kind === "invalid") refuse(next.fieldErrors);
     setOutcome(next);
   };

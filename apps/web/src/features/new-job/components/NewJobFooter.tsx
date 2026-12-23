@@ -3,34 +3,17 @@ import { Button, Dialog } from "@jovi/ui/web";
 import { useEffect, useRef } from "react";
 import { personName, t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
-
-/** What the last send left to say, or null. */
-function outcomeLine({ outcome, errors, who }: NewJobForm): string | null {
-  const isAssign = who.who === "one" || who.who === "me";
-  switch (outcome?.kind) {
-    case "offline":
-      return t("newJob.offline");
-    case "failed":
-      return t("newJob.failed", { message: outcome.message });
-    case "no_techs":
-      return t("newJob.offers.noTechs");
-    case "dispatch_offline":
-      return t(isAssign ? "newJob.assign.offline" : "newJob.offers.offline");
-    case "dispatch_failed":
-      return t(isAssign ? "newJob.assign.failed" : "newJob.offers.failed", {
-        message: outcome.message,
-      });
-    default:
-      return Object.keys(errors).length > 0 ? t("newJob.check") : null;
-  }
-}
+import { outcomeLine } from "../outcome";
 
 export function footerLine(form: NewJobForm): string | null {
+  const said = outcomeLine(form.outcome, form.who.who);
   // A made job has no draft any more.
-  if (form.jobExists) return outcomeLine(form);
+  if (form.jobExists) return said;
   // Said first: "Your draft is saved" must not cover that it is not.
   if (form.saved === "refused") return t("newJob.draftNotSaved");
-  return outcomeLine(form) ?? (form.saved === "saved" ? t("newJob.draftSaved") : null);
+  if (said) return said;
+  if (Object.keys(form.errors).length > 0) return t("newJob.check");
+  return form.saved === "saved" ? t("newJob.draftSaved") : null;
 }
 
 /** 409 tech_busy: the job is made, so the only choice left is who has it. */

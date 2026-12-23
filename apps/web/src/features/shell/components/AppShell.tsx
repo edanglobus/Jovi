@@ -3,7 +3,7 @@ import { Button } from "@jovi/ui/web";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { t } from "../../../i18n";
 import { AppLogo } from "../../brand";
-import { loadNewJob, NewJobDrawer } from "../../new-job";
+import { type LateJob, loadNewJob, NewJobDrawer } from "../../new-job";
 import { NotificationsBell } from "../../notifications";
 import {
   Banner,
@@ -44,6 +44,12 @@ export function AppShell({
   const [newJob, setNewJob] = useState<{ customer: NewJobCustomer | undefined } | null>(null);
   const openNewJob = useCallback((customer?: NewJobCustomer) => setNewJob({ customer }), []);
   const closeNewJob = useCallback(() => setNewJob(null), []);
+  // New job sends that failed after the business changed: their form is gone (B519). Newest first.
+  const [lateJobs, setLateJobs] = useState<LateJob[]>([]);
+  const dropLate = (jobId: string) =>
+    setLateJobs((all) => all.filter((one) => one.jobId !== jobId));
+  const addLate = (late: LateJob) =>
+    setLateJobs((all) => [late, ...all.filter((one) => one.jobId !== late.jobId)]);
   // How many page headers draw the toolbar now: none, and the shell gives it a line of its own.
   const [headers, setHeaders] = useState(0);
   const claim = useCallback(() => {
@@ -97,10 +103,21 @@ export function AppShell({
         }}
       >
         <div style={{ maxInlineSize: CONTENT_MAX_WIDTH, marginInline: "auto" }}>
-          {account?.failed ? (
+          {account?.failed || lateJobs.length > 0 ? (
             // Sticky, so it shows on a scrolled page too.
             <div style={{ position: "sticky", insetBlockStart: "var(--space-md)", zIndex: 1 }}>
-              <Banner type="error" title={t("logOut.failed")} body={t("logOut.failedBody")} />
+              {account?.failed ? (
+                <Banner type="error" title={t("logOut.failed")} body={t("logOut.failedBody")} />
+              ) : null}
+              {lateJobs.map((one) => (
+                <Banner
+                  key={one.jobId}
+                  type="error"
+                  title={one.title}
+                  body={one.line}
+                  action={{ label: t("ui.close"), onPress: () => dropLate(one.jobId) }}
+                />
+              ))}
             </div>
           ) : null}
           {/* A phone has no room by the title: the toolbar is its own line, after the menu. */}
@@ -141,7 +158,12 @@ export function AppShell({
         </div>
       </main>
       {newJob ? (
-        <NewJobDrawer businesses={businesses} customer={newJob.customer} onClose={closeNewJob} />
+        <NewJobDrawer
+          businesses={businesses}
+          customer={newJob.customer}
+          onClose={closeNewJob}
+          onLate={addLate}
+        />
       ) : null}
     </div>
   );
