@@ -22,6 +22,7 @@ import { StateBanner } from "../components/StateBanner";
 import { filterChips } from "../filter-chips";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { CloseJobView } from "../hooks/use-close-job";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { EditJobView } from "../hooks/use-edit-job";
@@ -64,6 +65,8 @@ type PanelProps = {
   cancel?: CancelView;
   /** B273: Edit job (display only with `job.create`). */
   edit?: EditJobView;
+  /** B321: Close the job (display only with `job.close`). */
+  close?: CloseJobView;
   /** B314: the open done job's close photo. */
   closePhoto?: ClosePhotoView;
   /** B334: the open job's Estimate card, only with `job.close` (display only). */
@@ -139,7 +142,13 @@ export function JobsPanel(props: PanelProps) {
     <>
       {/* Its own layer, so the banners stay under an open drawer. An open job keeps its room free. */}
       <div className={openJob && DRAWER_ROOM} style={{ isolation: "isolate" }}>
-        <LateAssigns late={[...(props.choose?.late ?? []), ...(props.sendFree?.late ?? [])]} />
+        <LateAssigns
+          late={[
+            ...(props.choose?.late ?? []),
+            ...(props.sendFree?.late ?? []),
+            ...(props.close?.late ?? []),
+          ]}
+        />
         {header}
         <div
           style={{
@@ -192,6 +201,7 @@ export function JobsPanel(props: PanelProps) {
         canCancel={props.canCancel ?? false}
         cancel={props.cancel}
         edit={props.edit}
+        close={props.close}
         closePhoto={props.closePhoto}
         estimate={props.estimate}
         userId={props.userId ?? null}

@@ -9,14 +9,17 @@ import { DRAWER_ROOM, Drawer } from "./Drawer";
 import {
   DrawerAmount,
   DrawerFacts,
+  DrawerFields,
   DrawerLines,
   DrawerNote,
   DrawerPeople,
   DrawerPerson,
   DrawerPhoto,
+  DrawerRow,
   DrawerSection,
 } from "./DrawerParts";
 import { Input } from "./Input";
+import { Segmented } from "./Segmented";
 import { TextLink } from "./TextLink";
 
 const meta: Meta = { title: "Web/Drawer" };
@@ -239,6 +242,71 @@ export const WithBack: StoryObj = {
         actions={[{ label: "Cancel", onSelect: nothing }]}
       >
         <Input label="New amount" defaultValue="185.00" />
+      </Drawer>
+    </div>
+  ),
+};
+
+/** A form: fields with their label over them, rows, and the numbers they make (web-close-job). */
+export const CloseJob: StoryObj = {
+  render: () => (
+    <div className="h-[600px] bg-bg-page p-6 font-sans">
+      <Drawer
+        defaultOpen
+        title="Close the job"
+        back={{ label: "Omar Haddad · #1041", onBack: nothing }}
+        closeLabel="Close"
+        footer={
+          <>
+            <Button size="sm" variant="secondary">
+              Cancel
+            </Button>
+            <Button size="sm" icon="check">
+              Close job · $130.00
+            </Button>
+          </>
+        }
+      >
+        <DrawerSection>
+          <DrawerFields>
+            <Input label="Customer paid" start="$" defaultValue="130.00" hint="Same as the quote" />
+            <Segmented
+              field
+              label="How"
+              options={[
+                { value: "cash", label: "Cash" },
+                { value: "card", label: "Card" },
+                { value: "zelle", label: "Zelle" },
+                { value: "other", label: "Other" },
+              ]}
+              defaultValue="cash"
+            />
+          </DrawerFields>
+        </DrawerSection>
+        <DrawerSection>
+          <DrawerRow
+            icon="briefcase"
+            title="Parts Dani paid for"
+            line="1 part · $12.00"
+            end={<TextLink>Edit</TextLink>}
+          />
+          <DrawerRow
+            icon="camera"
+            title="Photo of the finished work"
+            line="Optional"
+            end={<TextLink>Add</TextLink>}
+          />
+        </DrawerSection>
+        <DrawerSection title="The split">
+          <DrawerLines
+            size="lg"
+            items={[
+              { key: "tech", label: "Dani keeps", value: "$53.30" },
+              { key: "you", label: "Dani gives you", value: "$76.70", look: "positive" },
+            ]}
+          />
+          <DrawerNote>Dani gets $12.00 back for parts, plus 35%: $41.30</DrawerNote>
+        </DrawerSection>
       </Drawer>
     </div>
   ),

@@ -11,6 +11,8 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
   hideLabel?: boolean;
   /** Icon at the start, e.g. search. */
   icon?: IconName;
+  /** One sign inside the field at the start, e.g. "$" before an amount. */
+  start?: string;
   /** md 40 px, lg 48 px with 16 px text (a page with one form). */
   size?: "md" | "lg";
   /** `end`: numbers and money, so their digits line up. */
@@ -29,10 +31,32 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
 const cornerOf = (type: string | undefined) =>
   type === "search" ? "rounded-full" : "rounded-control";
 
+type BeforeProps = { icon: IconName | undefined; start: string | undefined };
+
+const roomBefore = (icon: IconName | undefined, start: string | undefined) =>
+  icon ? "ps-10" : start && "ps-5 max-[600px]:ps-5.5";
+
+/** The icon or the sign inside the field; the label says what the field is. */
+function Before({ icon, start }: BeforeProps) {
+  if (!icon && !start) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute start-3 top-1/2 flex -translate-y-1/2",
+        icon ? "text-fg-icon" : "text-body-small text-text-primary max-[600px]:text-body",
+      )}
+    >
+      {icon ? <Icon name={icon} size={18} /> : start}
+    </span>
+  );
+}
+
 export function Input({
   label,
   hideLabel,
   icon,
+  start,
   size = "md",
   align = "start",
   hint,
@@ -60,11 +84,7 @@ export function Input({
         {label}
       </label>
       <div className="relative">
-        {icon ? (
-          <span className="pointer-events-none absolute start-3 top-1/2 flex -translate-y-1/2 text-fg-icon">
-            <Icon name={icon} size={18} />
-          </span>
-        ) : null}
+        <Before icon={icon} start={start} />
         <input
           id={inputId}
           type={type}
@@ -76,7 +96,7 @@ export function Input({
             size === "lg" ? "h-12 px-3.5 text-body" : "h-10 px-3 text-body-small",
             "placeholder:text-text-placeholder focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50",
             align === "end" && "text-end tabular-nums",
-            icon && "ps-10",
+            roomBefore(icon, start),
             end && "pe-18",
             error && "border-status-danger",
           )}

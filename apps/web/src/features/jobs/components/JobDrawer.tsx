@@ -11,6 +11,7 @@ import { type FooterButton, panelFooter } from "../footer";
 import { panelFacts, panelLinks, panelTitle } from "../head";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { CloseJobView } from "../hooks/use-close-job";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { EditJobView } from "../hooks/use-edit-job";
@@ -21,6 +22,7 @@ import type { SendFreeView } from "../hooks/use-send-free";
 import { jobTitle } from "../jobs";
 import { headStatus } from "../table";
 import { CancelDialog } from "./CancelDialog";
+import { CloseJobFooter, CloseJobForm } from "./CloseJob";
 import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { EditJobDrawer } from "./EditJob";
@@ -53,6 +55,8 @@ export type JobDrawerProps = {
   cancel?: CancelView | undefined;
   /** B273: Edit job shows only with `job.create` (display only; the API decides). */
   edit?: EditJobView | undefined;
+  /** B321: Close the job shows only with `job.close` (display only; the API decides). */
+  close?: CloseJobView | undefined;
   /** B314: a done job's photo under Money, and its full size overlay. */
   closePhoto?: ClosePhotoView | undefined;
   /** B334: the Estimate card of a job in this status; none without `job.close`. */
@@ -102,7 +106,7 @@ function techsOf({ detail, choose, sendFree, userId = null }: OpenJob, now: Date
 
 /** The footer's buttons by the detail's status; none while the details load or failed. */
 function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
-  const { detail, correction, share, resend, sendFree, cancel, edit } = props;
+  const { detail, correction, share, resend, sendFree, cancel, edit, close } = props;
   if (detail.state !== "ready") return {};
   if (share?.change) return { footer: <ShareFooter change={share.change} /> };
   const { status } = detail.job;
@@ -112,6 +116,7 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
     canCancel: cancel !== undefined && (props.canCancel ?? false),
     canEdit: edit?.shown(status) ?? false,
     canCorrect: correction.shown,
+    canClose: close?.canClose ?? false,
     freeTechs: toSend.length,
   });
   const buttons: Record<FooterButton, DrawerAction> = {
@@ -121,6 +126,7 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
       disabled: sending,
     },
     resend: { label: t("jobs.offers.resend"), onSelect: () => resend?.onOpen() },
+    close: { label: t("jobs.close.title"), onSelect: () => close?.onOpen() },
     cancel: { label: t("jobs.cancel.open"), onSelect: () => cancel?.onOpen(), destructive: true },
     edit: { label: t("jobs.edit.open"), onSelect: () => edit?.onOpen() },
     correct: {
@@ -150,6 +156,8 @@ function JobPanel(props: OpenJob) {
     },
   };
   const form = correction.shown && correction.open ? correction : null;
+  const { close } = props;
+  const back = t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number });
   return (
     <>
       {form ? (
@@ -157,15 +165,22 @@ function JobPanel(props: OpenJob) {
           {...shared}
           subject={`${job.id} correction`}
           title={t("jobs.correct.title")}
-          back={{
-            label: t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number }),
-            onBack: form.onBack,
-          }}
+          back={{ label: back, onBack: form.onBack }}
           footer={<CorrectionFooter correction={form} />}
         >
           <div style={{ display: "grid", gap: "var(--space-lg)" }}>
             <CorrectionCards job={job} correction={form} timeZone={timeZone} />
           </div>
+        </Drawer>
+      ) : close?.open ? (
+        <Drawer
+          {...shared}
+          subject={`${job.id} close`}
+          title={t("jobs.close.title")}
+          back={{ label: back, onBack: close.onBack, disabled: close.sending }}
+          footer={<CloseJobFooter close={close} />}
+        >
+          <CloseJobForm close={close} />
         </Drawer>
       ) : (
         <Drawer
@@ -183,9 +198,35 @@ function JobPanel(props: OpenJob) {
       )}
       {choose ? <TechBusyCheck choose={choose} /> : null}
       <PhotoOverlay job={job} closePhoto={closePhoto} timeZone={timeZone} />
-      <PartsConfirmDialog correction={correction} />
+      <PartsChecks correction={correction} close={close} />
       {cancel ? (
         <CancelDialog cancel={cancel} line={cancelLine({ status, techId, techName }, userId)} />
+      ) : null}
+    </>
+  );
+}
+
+/** "Are you sure?" when the parts cost more than the job: a correction (B267) or a close (B321). */
+function PartsChecks({ correction, close }: Pick<JobDrawerProps, "correction" | "close">) {
+  return (
+    <>
+      {correction.shown && correction.partsConfirm !== null ? (
+        <PartsConfirmDialog
+          body={`${t("jobs.correct.partsBody")} ${correction.partsConfirm}`}
+          anyway={t("jobs.correct.saveAnyway")}
+          sending={correction.saving}
+          onCancel={correction.onCancelParts}
+          onAnyway={correction.onConfirmParts}
+        />
+      ) : null}
+      {close?.asking ? (
+        <PartsConfirmDialog
+          body={t("jobs.close.partsCostMore")}
+          anyway={t("jobs.close.anyway")}
+          sending={close.sending}
+          onCancel={close.onKeepForm}
+          onAnyway={close.onCloseAnyway}
+        />
       ) : null}
     </>
   );
@@ -231,6 +272,7 @@ function Body({
   choose,
   sendFree,
   resend,
+  close,
   closePhoto,
   estimate,
   timeZone,
@@ -254,6 +296,7 @@ function Body({
     <>
       <PanelBanners
         job={detail.job}
+        closeNotice={close?.notice}
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
       {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}

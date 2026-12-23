@@ -1,0 +1,215 @@
+// The rules for closing a job as done that both apps use (F4, moved down from the phone for B321):
+// parts, method, who has the money, the body and its key, the split preview, and what an answer
+// means. The API splits the money: nothing here works out a share.
+// Spec: agent-os/specs/2026-12-23-0016-web-close-job
+import { MAX_CLOSE_CENTS } from "./constants/limits";
+import type { ApiResult } from "./contract/client";
+import {
+  type closeJob,
+  defaultPaidTo,
+  type JobClose,
+  type MoneyParty,
+  type PaymentMethod,
+} from "./contract/jobs";
+import type { ClosePreview, previewJobClose } from "./contract/ledger";
+
+/** The contract's part line limit and count range. */
+const MAX_PARTS = 50;
+const MAX_COUNT = 999;
+
+/** A part as it is typed: price for one, and how many. */
+export interface PartDraft {
+  name: string;
+  eachCents: number;
+  count: number;
+  paidBy: MoneyParty;
+}
+
+export interface MethodPick {
+  paymentMethod: PaymentMethod | null;
+  paidTo: MoneyParty;
+  /** Who has the money was picked by hand: a new method no longer changes it. */
+  paidToByHand: boolean;
+}
+
+export const pickMethod = <F extends MethodPick>(form: F, method: PaymentMethod): F => ({
+  ...form,
+  paymentMethod: method,
+  paidTo: form.paidToByHand ? form.paidTo : defaultPaidTo(method),
+});
+
+export const pickPaidTo = <F extends MethodPick>(form: F, paidTo: MoneyParty): F => ({
+  ...form,
+  paidTo,
+  paidToByHand: true,
+});
+
+const lineCents = (part: PartDraft): number => part.eachCents * part.count;
+
+/** The contract caps one line's cost at the close limit: a bigger line is refused here. */
+const lineFits = (part: PartDraft): boolean => lineCents(part) <= MAX_CLOSE_CENTS;
+
+export function addPart(parts: PartDraft[], part: PartDraft): PartDraft[] {
+  if (parts.length >= MAX_PARTS || part.name.trim() === "" || part.eachCents <= 0) return parts;
+  return lineFits(part) ? [...parts, part] : parts;
+}
+
+export const removePart = (parts: PartDraft[], index: number): PartDraft[] =>
+  parts.filter((_, i) => i !== index);
+
+export const changeCount = (parts: PartDraft[], index: number, by: number): PartDraft[] =>
+  parts.map((part, i) => {
+    if (i !== index) return part;
+    const next = { ...part, count: Math.min(MAX_COUNT, Math.max(1, part.count + by)) };
+    return lineFits(next) ? next : part;
+  });
+
+export function partsTotals(parts: PartDraft[]) {
+  const paidBy = (who: MoneyParty) =>
+    parts.filter((part) => part.paidBy === who).reduce((sum, part) => sum + lineCents(part), 0);
+  const techPaidCents = paidBy("tech");
+  const businessPaidCents = paidBy("business");
+  return {
+    lines: parts.length,
+    totalCents: techPaidCents + businessPaidCents,
+    techPaidCents,
+    businessPaidCents,
+  };
+}
+
+/** F4: "Are you sure? The parts cost more than the job." The API checks it again. */
+export const needsPartsConfirm = (amountCents: number, parts: PartDraft[]): boolean =>
+  partsTotals(parts).totalCents > amountCents;
+
+export type CloseBody = (typeof closeJob)["body"]["_input"];
+export type PreviewBody = (typeof previewJobClose)["body"]["_input"];
+
+/** A filled close form. The amount is cents: each app reads its own typed text. */
+export interface DoneClose {
+  businessId: string;
+  amountCents: number;
+  parts: PartDraft[];
+  paymentMethod: PaymentMethod;
+  paidTo: MoneyParty;
+}
+
+const partLines = (parts: PartDraft[]) =>
+  parts.map((part) => ({
+    name: part.name.trim(),
+    quantity: part.count,
+    costCents: lineCents(part),
+    paidBy: part.paidBy,
+  }));
+
+/** The body to ask the split with. */
+export const donePreviewBody = (close: DoneClose): PreviewBody => ({
+  businessId: close.businessId,
+  amountCents: close.amountCents,
+  parts: partLines(close.parts),
+  paymentMethod: close.paymentMethod,
+  paidTo: close.paidTo,
+});
+
+/** The body to close a job as done with. */
+export const doneCloseBody = (close: DoneClose, confirmPartsAboveAmount: boolean) => ({
+  businessId: close.businessId,
+  result: "done" as const,
+  amountCents: close.amountCents,
+  parts: partLines(close.parts),
+  paymentMethod: close.paymentMethod,
+  paidTo: close.paidTo,
+  confirmPartsAboveAmount,
+});
+
+export interface SentClose {
+  key: string;
+  body: CloseBody;
+}
+
+/** Same body, same Idempotency-Key: a retry after a lost answer closes once. */
+export function closeKey(prev: SentClose | null, body: CloseBody, newId: () => string): SentClose {
+  const same = prev !== null && JSON.stringify(prev.body) === JSON.stringify(body);
+  return { key: same ? prev.key : newId(), body };
+}
+
+export type CloseOutcome =
+  | { kind: "closed"; close: JobClose }
+  /** 409 parts_above_amount_not_confirmed: ask the F4 question, then send with the flag. */
+  | { kind: "confirm_parts" }
+  /** The job moved on or is no longer theirs. What they typed stays. */
+  | { kind: "changed" }
+  | { kind: "offline" }
+  | { kind: "failed"; error: { code: string; message: string } };
+
+export function closeOutcome(result: ApiResult<{ close: JobClose }>): CloseOutcome {
+  if (result.ok) return { kind: "closed", close: result.value.close };
+  const { code, message } = result.error;
+  switch (code) {
+    case "parts_above_amount_not_confirmed":
+      return { kind: "confirm_parts" };
+    case "illegal_status_change":
+    case "not_found":
+      return { kind: "changed" };
+    case "service_unavailable":
+      return { kind: "offline" };
+    default:
+      return { kind: "failed", error: { code, message } };
+  }
+}
+
+/** Ask again this long after the last change of amount, method, paid to or parts. */
+export const CLOSE_PREVIEW_DEBOUNCE_MS = 300;
+
+export type PreviewView =
+  | { kind: "waiting" }
+  | { kind: "loading" }
+  | { kind: "ready"; preview: ClosePreview }
+  | { kind: "failed" }
+  | { kind: "offline" }
+  /** 404 or 409: the job moved on or is no longer theirs. */
+  | { kind: "changed" };
+
+export interface PreviewState {
+  /** The ticket of the newest ask; any other answer is old and dropped. */
+  current: number | null;
+  last: number;
+  view: PreviewView;
+}
+
+export const startPreview = (): PreviewState => ({
+  current: null,
+  last: 0,
+  view: { kind: "waiting" },
+});
+
+/** A new ask for this body, or none (and old answers dropped) when the body is not ready. */
+export function askPreview(
+  state: PreviewState,
+  body: PreviewBody | null,
+): { state: PreviewState; ticket: number | null } {
+  if (!body) return { state: { ...state, current: null, view: { kind: "waiting" } }, ticket: null };
+  const ticket = state.last + 1;
+  return { state: { current: ticket, last: ticket, view: { kind: "loading" } }, ticket };
+}
+
+export function previewAnswered(
+  state: PreviewState,
+  ticket: number,
+  result: ApiResult<{ preview: ClosePreview }>,
+): PreviewState {
+  if (ticket !== state.current) return state;
+  return { ...state, view: viewOf(result) };
+}
+
+function viewOf(result: ApiResult<{ preview: ClosePreview }>): PreviewView {
+  if (result.ok) return { kind: "ready", preview: result.value.preview };
+  switch (result.error.code) {
+    case "not_found":
+    case "illegal_status_change":
+      return { kind: "changed" };
+    case "service_unavailable":
+      return { kind: "offline" };
+    default:
+      return { kind: "failed" };
+  }
+}

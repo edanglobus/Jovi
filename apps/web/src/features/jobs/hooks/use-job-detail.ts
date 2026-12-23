@@ -9,9 +9,13 @@ export type JobDetailView =
   | { state: "error"; onRetry: () => void }
   | { state: "ready"; job: JobDetail };
 
+/** Under ["jobs"], so every jobs reload reads it again. */
+export const jobDetailKey = (businessId: string | null, jobId: string | null) =>
+  ["jobs", "detail", businessId, jobId] as const;
+
 export function useJobDetail(businessId: string | null, jobId: string | null): JobDetailView {
   const query = useQuery({
-    queryKey: ["jobs", "detail", businessId, jobId],
+    queryKey: jobDetailKey(businessId, jobId),
     queryFn: () => readJobDetail(businessId as string, jobId as string),
     enabled: businessId !== null && jobId !== null,
     staleTime: 0,

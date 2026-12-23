@@ -120,3 +120,7 @@ number pad text, and "1,250" there is `NaN`, so the web must never use it.
 - Customer email (phone, B133) is not drawn and the job answer has no saved email: not asked here, and
   not sent, so the saved one stays
 - Customer canceled is already Cancel job in the panel
+- A part typed but not added stops the close: "A part isn't added yet". It would be lost, and the split wrong
+- After a try with no answer, a job read as done says "Your last try may have closed it: check the
+  amount", never "Nothing was saved from here"
+- Unpicked options are darker than in the picture, so they read well on the gray track

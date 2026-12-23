@@ -35,6 +35,7 @@ export const ICONS = {
   phone: { lucide: "phone" },
   map: { lucide: "map-pin" },
   "arrow-up-right": { lucide: "arrow-up-right" },
+  camera: { lucide: "camera" },
 } as const satisfies Record<string, { lucide: string; mirror?: true }>;
 
 export type IconName = keyof typeof ICONS;

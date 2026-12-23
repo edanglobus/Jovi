@@ -16,6 +16,7 @@ import { drillChip } from "../drill";
 import { type JobFilters, NO_FILTERS } from "../jobs";
 import { useCancel } from "./use-cancel";
 import { useChooseTech } from "./use-choose-tech";
+import { useCloseJob } from "./use-close-job";
 import { useClosePhoto } from "./use-close-photo";
 import { useCorrection } from "./use-correction";
 import { useEditJob } from "./use-edit-job";
@@ -137,6 +138,8 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
   const userId = useUserId();
   // B273: Edit job; `job.create` is for display only, the API decides.
   const edit = useEditJob(businessId, selectedId, detail, actions);
+  // B321: Close the job; `job.close` is for display only, the API decides.
+  const close = useCloseJob(businessId, selected ?? null, detail, actions);
   // B314: a done job's close photo, asked when its drawer opens.
   const closePhoto = useClosePhoto(businessId, selectedId, status, timeZone ?? "UTC");
 
@@ -166,6 +169,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     canCancel,
     cancel,
     edit,
+    close,
     closePhoto,
     /** B334: the business whose jobs may have an Estimate card (`job.close`), else null. */
     estimatesOf: actions.includes("job.close") ? businessId : null,
