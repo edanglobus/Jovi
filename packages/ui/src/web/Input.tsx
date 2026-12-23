@@ -21,6 +21,8 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
   hint?: string;
   /** Error text under the field; marks the field invalid and is read out at once. */
   error?: string | undefined;
+  /** The request field the error is about (`data-error` on its line). */
+  errorPath?: string;
   /** Across from the label, e.g. a "Forgot password?" link. Tab reaches it after the field. */
   labelEnd?: ReactNode;
   /** Inside the field at the end, e.g. Show. Needs its own room: keep it to one short word. */
@@ -61,6 +63,7 @@ export function Input({
   align = "start",
   hint,
   error,
+  errorPath,
   labelEnd,
   end,
   id,
@@ -109,7 +112,7 @@ export function Input({
       {labelEnd !== undefined ? (
         <span className="absolute end-0 top-0 flex h-5 items-center">{labelEnd}</span>
       ) : null}
-      <FieldLine id={lineId} hint={hint} error={error} />
+      <FieldLine id={lineId} {...{ hint, error, errorPath }} />
     </div>
   );
 }

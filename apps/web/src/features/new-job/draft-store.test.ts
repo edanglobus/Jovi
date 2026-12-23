@@ -116,6 +116,7 @@ describe("New job draft from before the phone's fields (B366)", () => {
       urgent: _urgent,
       leadSource: _leadSource,
       notes: _notes,
+      techId: _techId,
       ...older
     } = emptyDraft(JOB) as unknown as Record<string, unknown>;
     tab.setItem(
@@ -137,6 +138,7 @@ describe("New job draft from before the phone's fields (B366)", () => {
       urgent: false,
       leadSource: null,
       notes: "",
+      techId: null,
     });
   });
 

@@ -1,9 +1,10 @@
-// Looks of the New job drawer (design 212:10536). Tokens only. `chip` matches the jobs page's
+// Looks of Edit job's cards (design 212:10536, until B470) and the address suggestions. Tokens only.
+// `chip` matches the jobs page's
 // chip; move both down to features/ui when a third page needs them.
 import type { CSSProperties } from "react";
 import { cardStyle, text } from "../../ui";
 
-/** A When chip; `on` when picked. */
+/** A chip; `on` when picked. */
 export const chip = (on: boolean): CSSProperties => ({
   ...text("subhead"),
   display: "inline-flex",
@@ -52,13 +53,6 @@ export const note: CSSProperties = {
 
 export const problem: CSSProperties = { ...note, color: "var(--color-danger)" };
 
-/** Two fields side by side (design: "two columns where it fits"). */
-export const twoColumns: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "1fr 1fr",
-  gap: "var(--space-md)",
-};
-
 export const fieldset: CSSProperties = { border: "none", margin: 0, padding: 0, minInlineSize: 0 };
 
 export const card: CSSProperties = { ...cardStyle, gap: "var(--space-md)" };
@@ -69,16 +63,21 @@ export const cardTitle: CSSProperties = {
   color: "var(--color-ink)",
 };
 
-/** A Who gets it row: a radio and its words, the picked one in the accent color. */
-export const choiceRow = (on: boolean): CSSProperties => ({
-  ...text("body"),
-  display: "flex",
-  alignItems: "center",
-  gap: "var(--space-md)",
-  padding: "var(--space-md)",
-  borderRadius: "var(--radius-md)",
-  border: `1px solid ${on ? "var(--color-accent)" : "var(--color-separator)"}`,
-  background: on ? "var(--color-accent-soft)" : "var(--color-surface)",
+export const suggestionList: CSSProperties = {
+  listStyle: "none",
+  margin: "var(--space-xs) 0 0",
+  padding: "var(--space-xs) 0",
+  border: "1px solid var(--color-separator)",
+  borderRadius: "var(--radius-sm)",
+};
+
+export const suggestion: CSSProperties = {
+  ...note,
+  inlineSize: "100%",
+  textAlign: "start",
+  padding: "var(--space-sm) var(--space-md)",
+  border: "none",
+  background: "var(--color-surface)",
   color: "var(--color-ink)",
   cursor: "pointer",
-});
+};

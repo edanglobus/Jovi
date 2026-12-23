@@ -13,6 +13,8 @@ export type CheckboxProps = Omit<
   label: string;
   /** Keeps the label for screen readers only (a table row's box). */
   hideLabel?: boolean;
+  /** A short line under the label. */
+  hint?: string;
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
@@ -25,6 +27,7 @@ export type CheckboxProps = Omit<
 export function Checkbox({
   label,
   hideLabel,
+  hint,
   onCheckedChange,
   disabled,
   indeterminate,
@@ -32,7 +35,8 @@ export function Checkbox({
   ...props
 }: CheckboxProps) {
   const id = useId();
-  return (
+  const hintId = hint ? `${id}-hint` : undefined;
+  const box = (
     <span
       className={cn(
         "inline-flex items-center gap-2 font-sans text-body-small text-text-primary",
@@ -41,6 +45,7 @@ export function Checkbox({
       )}
     >
       <Base.Root
+        aria-describedby={hintId}
         {...props}
         id={id}
         disabled={disabled}
@@ -68,6 +73,15 @@ export function Checkbox({
       >
         {label}
       </label>
+    </span>
+  );
+  if (!hint) return box;
+  return (
+    <span className="flex flex-col items-start font-sans">
+      {box}
+      <span id={hintId} className="ps-8 text-caption font-[400] text-text-tertiary">
+        {hint}
+      </span>
     </span>
   );
 }

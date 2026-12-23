@@ -22,10 +22,6 @@ export function Problem({ path, message }: { path: string; message: string | und
   );
 }
 
-export function Note({ children }: { children: ReactNode }) {
-  return children ? <p style={note}>{children}</p> : null;
-}
-
 /** A labelled text input; `field` marks it as one of the drawer's fields, in screen order. */
 export function TextInput({
   field,
@@ -85,7 +81,7 @@ export interface ChipChoice {
   selected: boolean;
 }
 
-/** A titled row of chips (When). */
+/** A titled row of chips. */
 export function ChipGroup({
   field,
   path = field ?? "",
@@ -132,10 +128,7 @@ export function ChipGroup({
   );
 }
 
-/**
- * One of the drawer's cards (design: Customer, Job, Who gets it). `line`: a read-only line under
- * the title (B187).
- */
+/** One of Edit job's cards. `line`: a read-only line under the title. */
 export function Card({
   title,
   line,

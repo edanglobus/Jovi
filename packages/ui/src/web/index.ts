@@ -15,6 +15,7 @@ export {
 export { ChartLegend, type ChartLegendProps } from "./ChartLegend";
 export type { ChartTone } from "./ChartLink";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
+export { type Choice, ChoiceChips, type ChoiceChipsProps } from "./ChoiceChips";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
 export { ColumnChart, type ColumnChartColumn, type ColumnChartProps } from "./ColumnChart";
 export { cn } from "./cn";
@@ -23,6 +24,15 @@ export { DataTableText, type DataTableTextProps } from "./DataTableText";
 export { Dialog, type DialogProps } from "./Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./DisclosureRow";
 export { DRAWER_ROOM, Drawer, type DrawerAction, type DrawerProps } from "./Drawer";
+export {
+  DrawerField,
+  type DrawerFieldProps,
+  DrawerMore,
+  type DrawerMoreProps,
+  DrawerPair,
+  type DrawerPick,
+  DrawerPicks,
+} from "./DrawerForm";
 export {
   DrawerAmount,
   type DrawerFact,
@@ -86,6 +96,7 @@ export {
 } from "./RankTable";
 export { RunningChart, type RunningChartLine, type RunningChartProps } from "./RunningChart";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
+export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { SplitBar, type SplitBarProps } from "./SplitBar";
