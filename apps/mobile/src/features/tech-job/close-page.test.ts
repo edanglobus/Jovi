@@ -77,4 +77,13 @@ describe("Close the job on one page", () => {
     expect(saved).not.toContain("Mascot");
     expect(read("./components/CloseForm.tsx")).not.toContain("Mascot");
   });
+
+  it("Given the page and the parts lines, then they use the same blank rules as the body", () => {
+    const editor = read("./components/PartsEditor.tsx");
+    const page = read("./hooks/use-close-page.ts");
+
+    expect(editor).toContain("const name = partName(part);");
+    expect(editor).toContain("isPartTyped(part)");
+    expect(page).toContain('triedReason && cleanLines(reason) === ""');
+  });
 });

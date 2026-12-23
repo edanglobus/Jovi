@@ -1,6 +1,6 @@
 // The parts of Close the job (B321): one row that says how many and what they cost, and the lines
 // that open under it. Same rules as the phone (@jovi/shared `close-job`).
-import { MAX_PART_NAME, partsTotals } from "@jovi/shared";
+import { MAX_PART_NAME, oneLine, partsTotals } from "@jovi/shared";
 import {
   Button,
   DrawerFields,
@@ -110,7 +110,7 @@ function PartLines({ close, draft }: Props) {
 /** What is wrong with a part after Add was pressed. */
 function partProblems(part: TypedPart) {
   if (!part.tried) return {};
-  const name = part.name.trim() === "" ? t("jobs.close.partNameNeeded") : undefined;
+  const name = oneLine(part.name) === "" ? t("jobs.close.partNameNeeded") : undefined;
   const price = partPriceCents(part) === null ? t("jobs.close.partPriceInvalid") : undefined;
   return { name, price, refused: name || price ? undefined : t("jobs.close.partRefused") };
 }

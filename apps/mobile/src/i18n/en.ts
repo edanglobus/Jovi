@@ -578,6 +578,7 @@ export const en = {
   "close.paidBy.business": "Business stock",
   "close.paidBy.tech": "I paid",
   "close.partName": "Part name",
+  "close.partNoName": "Part",
   "close.partNameNeeded": "Type the part's name",
   "close.partPrice": "Price for one",
   "close.partPriceInvalid": "Enter the price, like 6.40 (up to $100,000)",

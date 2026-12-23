@@ -2,7 +2,7 @@
 // reasons, the line under the title, the call and what each answer means. Plain so it is tested
 // in node; the dialog and hook only show and send. The API decides what may be canceled.
 // Spec: agent-os/specs/2026-12-18-2041-web-cancel-reason
-import type { JobStatus } from "@jovi/shared";
+import { cleanLines, type JobStatus } from "@jovi/shared";
 import { t } from "../../i18n";
 
 /** The API's reason limit (cancelJob: trimmed, 1 to 300). */
@@ -25,9 +25,9 @@ export const cancelStart = (): { choice: CancelChoice; other: string } => ({
   other: "",
 });
 
-/** A fixed choice sends its words; Other sends its trimmed text. */
+/** A fixed choice sends its words; Other sends its text made clean. */
 export const cancelReason = (choice: CancelChoice, other: string): string =>
-  choice === "other" ? other.trim() : t(`jobs.cancel.${choice}`);
+  choice === "other" ? cleanLines(other) : t(`jobs.cancel.${choice}`);
 
 /** A cancel needs a reason (F1): off while Other is blank. */
 export const cancelSendable = (choice: CancelChoice, other: string): boolean =>

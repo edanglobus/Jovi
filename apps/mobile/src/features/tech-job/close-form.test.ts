@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-14-1620-close-job-screens (F4 close form)
-import { MAX_CLOSE_CENTS } from "@jovi/shared";
+import { closeJob, MAX_CLOSE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import {
@@ -13,9 +13,11 @@ import {
   emailProblem,
   emptyCloseForm,
   howOf,
+  isPartTyped,
   needsPartsConfirm,
   nextAction,
   noPart,
+  partName,
   partsTotals,
   pickHow,
   pickMethod,
@@ -337,5 +339,47 @@ describe("close customer email", () => {
 
     expect(label).toBe("Customer email (optional)");
     expect(hint).toBe("For the receipt and review request.");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("the text of a customer canceled reason", () => {
+  it("Given a close reason with an invisible control character, when the app builds the body, then it is gone and the lines stay", () => {
+    const reason = "Gate\u0000\u000742\r\nDog\t😀\nBye \ud83d";
+
+    const body = closeBody(businessId, { kind: "canceled", reason }, false);
+
+    expect(body).toMatchObject({ cancelReason: "Gate 42\nDog\t😀\nBye" });
+    expect(closeJob.body.safeParse(body).success).toBe(true);
+  });
+
+  it("Given a reason of control characters only, when it is typed, then it counts as blank", () => {
+    const typed = ["\u0000", "\u0007 \u009f", "\ud83d"];
+
+    const bodies = typed.map((reason) =>
+      closeBody(businessId, { kind: "canceled", reason }, false),
+    );
+
+    expect(bodies).toEqual([null, null, null]);
+  });
+});
+
+describe("the text of a part being typed", () => {
+  it("Given a part name with a tab or half an emoji inside, when it is added, then it is one clean line", () => {
+    expect(partName({ ...noPart(), name: " Dead\tbolt \ud83d" })).toBe("Dead bolt");
+  });
+
+  it("Given a part name or price of control characters only, when Close job is tapped, then it counts as blank and does not wait", () => {
+    const form = { ...pickMethod(emptyCloseForm(), "cash"), amountText: "50" };
+
+    const blank = [
+      { ...noPart(), name: "\u0000 \u0007" },
+      { ...noPart(), name: "\ud83d" },
+      { ...noPart(), price: "\u0000" },
+    ];
+
+    expect(blank.map((part) => isPartTyped(part))).toEqual([false, false, false]);
+    expect(blank.map((part) => nextAction(form, part))).toEqual(["send", "send", "send"]);
+    expect(isPartTyped({ ...noPart(), name: "Key" })).toBe(true);
   });
 });

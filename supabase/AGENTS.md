@@ -172,6 +172,8 @@
 - An estimate write checks what the person saw (B486): `jobs.edit_estimate` and `jobs.send_estimate`
   take `seen_at` like `jobs.decide_estimate_by_hand` (B417), compared under the job's lock: another
   `updated_at` answers `estimate_changed`, null skips the check
+- Own job before the lock (B553): `jobs.move_status`, `jobs.close_check` and `jobs.estimate_job` have the
+  own-job rule in the `where` of the lock. Keep it there when you replace one
 - Who sees a job's customer (B433): only `jobs.sees_customer(job, see_customers)`, granted to no one:
   `customer.view` in its business, or the caller's own job while accepted, on the way or arrived;
   never after the close. `see_customers` is `platform.my_business_ids_with('customer.view')`, read

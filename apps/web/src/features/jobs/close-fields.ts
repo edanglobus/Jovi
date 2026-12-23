@@ -3,6 +3,7 @@ import {
   addPart,
   changeCount,
   type MoneyParty,
+  oneLine,
   type PaymentMethod,
   pickPaidTo,
   removePart,
@@ -35,7 +36,7 @@ export const fieldsOf = (change: Change) => ({
       if (now.part === null) return now;
       const { name, paidBy } = now.part;
       const eachCents = partPriceCents(now.part) ?? 0;
-      const parts = addPart(now.parts, { name: name.trim(), eachCents, count: 1, paidBy });
+      const parts = addPart(now.parts, { name: oneLine(name), eachCents, count: 1, paidBy });
       return parts === now.parts
         ? { ...now, part: { ...now.part, tried: true } }
         : { ...now, parts, part: null };

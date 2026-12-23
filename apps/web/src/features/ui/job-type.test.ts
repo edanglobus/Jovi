@@ -60,3 +60,12 @@ describe("job type checks", () => {
     expect(added).toEqual(["wrench", 60]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("the text of a job type name", () => {
+  it("Given a name of control characters only, when it is typed, then it counts as missing", () => {
+    const lines = ["\u0000", "\u0007 \u009f", "\ud83d"].map(nameLine);
+
+    expect(lines).toEqual(["jobType.nameMissing", "jobType.nameMissing", "jobType.nameMissing"]);
+  });
+});
