@@ -90,7 +90,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (top end of the content), opens the panel (`role="dialog"`, Escape or a click outside closes):
   the first page of `listNotifications`; an `export_ready` row reads its export by the row's own
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
-  (`download.ts`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
+  (`downloadLink` of `features/ui`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
 - `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
@@ -168,7 +168,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Filters are page state. The job opens in the `@jovi/ui/web` `Drawer` (design/v4/side-panel): beside
   the list from 1200 px (`DRAWER_ROOM` on the page), over it below. `JobDrawer` puts the parts together:
   `head.ts` (title, facts, Call / Text / Map), `PanelBanners`, `WhoCanTakeIt`, `JobDetails`, `JobMoney`,
-  `ClosePhotoCard`, the Estimate card, `JobHistory`; `footer.ts` says which buttons a status has. A done
+  `ClosePhotoCard`, the Estimate and Invoice cards, `JobHistory`; `footer.ts` says which buttons a status has. A done
   job starts with its Money. All from `GET /v1/jobs/{id}` (B157, `getJobDetail`, `gcTime` 0); until it
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
   the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
@@ -213,9 +213,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   from (`base`), so a background read never changes it; one action runs at a time; a save or send
   reads again first and stops if `updatedAt` moved. A save sends the `updatedAt` of `base`, a send and a
   decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
-  save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `use-action-keys.ts` keeps one Idempotency-Key
+  save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `useActionKeys` (`features/ui`) keeps one Idempotency-Key
   per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Send by email" emails the customer a link to approve or decline (B333)
+- `src/features/invoices/` (B336): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
+  (only once there is an invoice; `JobPanel` passes it in with the Estimate card). Both need `job.close` and
+  share `invoiceQuery`: the current version, the one a draft fixes, and each version already seen, all read
+  again together. `invoiceActions` (`invoices.ts`) is the table of what a version offers.
+  `hooks/use-invoice-actions.ts`: one action at a time; the page stays on the version the API answered, then
+  reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A send
+  reads the draft first and stops if `updatedAt` moved. `use-focus-back.ts`: the focus after a check
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
   the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
