@@ -3,7 +3,8 @@
 // who is unavailable: 2026-12-15-0800-unavailable-mark, hand back: 2026-12-15-1025-hand-back,
 // take back: 2026-12-15-1947-take-back-job, pull back: 2026-12-18-1600-undo-job-sent,
 // resend to picked techs: 2026-12-20-2033-resend-pick-techs,
-// only free techs: 2026-12-23-1120-offers-free-techs-only
+// only free techs: 2026-12-23-1120-offers-free-techs-only,
+// who is free later: 2026-12-23-2115-who-is-free-later
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -344,6 +345,51 @@ export const listUnavailableTechs = defineRoute({
   },
   errors: [
     { status: 400, code: "validation_failed", when: "businessId is not a UUID" },
+    notInBusiness,
+  ],
+});
+
+/** One tech at a chosen time. No name, clash, job or address: the time alone answers who is free. */
+export const techFreeAtSchema = z.object({
+  techId: z.uuid(),
+  isFree: z.boolean().describe("No other taken job overlaps the time, by the assignJob rule"),
+  freeUntil: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "UTC. Earliest start of the tech's jobs that business day, after the start; null when there is none, or not free",
+    ),
+  takesOffers: z
+    .boolean()
+    .nullable()
+    .describe("false: turned new offers off now. Null without job.view_all"),
+});
+export type TechFreeAt = z.infer<typeof techFreeAtSchema>;
+
+/** B499: who is free at a time before the job exists. Only shown: sendOffers and assignJob decide. */
+export const listTechsFreeAt = defineRoute({
+  id: "listTechsFreeAt",
+  method: "get",
+  path: "/v1/free-techs",
+  tag: "dispatch",
+  summary:
+    "Who is free at a time before the job exists: every tech who can take jobs, except you. sendOffers and assignJob check again",
+  access: "job.assign",
+  query: z.object({
+    businessId: z.uuid(),
+    start: z.iso.datetime().describe("UTC. When the job would start"),
+    minutes: z.coerce.number().int().min(5).max(1440).describe("The job's length"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({ techs: z.array(techFreeAtSchema).describe("Sorted by techId") }),
+  },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "businessId is not a UUID, start is not a UTC time, or minutes is not a whole number from 5 to 1440",
+    },
     notInBusiness,
   ],
 });

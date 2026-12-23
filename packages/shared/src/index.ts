@@ -293,6 +293,7 @@ export {
   getOffer,
   handBackJob,
   listMyOffers,
+  listTechsFreeAt,
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
   measureOfferDistance,
@@ -311,7 +312,9 @@ export {
   sendOffers,
   setAvailability,
   skippedTechSchema,
+  type TechFreeAt,
   takeBackJob,
+  techFreeAtSchema,
 } from "./contract/dispatch";
 export {
   createEstimate,
