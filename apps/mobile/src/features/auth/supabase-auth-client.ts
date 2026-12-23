@@ -1,7 +1,9 @@
-// AuthClient on Supabase phone OTP (login spec, B11). The only file that imports supabase-js.
+// AuthClient on Supabase phone OTP (login spec, B11). The only file that imports
+// auth-js: the phone loads Supabase's auth client only, never all of supabase-js (B530).
 // The anon key is public by design; RLS and the API protect data.
 import { type AuthClient, type AuthSession, err, ok, type SessionAdopter } from "@jovi/shared";
-import { createClient, type Session } from "@supabase/supabase-js";
+import { type Session, AuthClient as SupabaseAuth } from "@supabase/auth-js";
+import { version } from "@supabase/auth-js/dist/main/lib/version";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import { createChunkedStorage } from "./chunked-storage";
@@ -18,29 +20,38 @@ export function createSupabaseAuthClient(
   url: string,
   publishableKey: string,
 ): AuthClient & SessionAdopter & SessionRefresher {
-  const supabase = createClient(url, publishableKey, {
-    auth: {
-      // The session stays in the keychain or keystore, never AsyncStorage.
-      storage: createChunkedStorage(SecureStore),
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: false,
+  // Address, saved name and headers are the same as supabase-js makes them: another `storageKey`
+  // would log everyone out.
+  const address = url.trim();
+  const base = new URL(address.endsWith("/") ? address : `${address}/`);
+  const auth = new SupabaseAuth({
+    url: new URL("auth/v1", base).href,
+    headers: {
+      Authorization: `Bearer ${publishableKey}`,
+      apikey: publishableKey,
+      "X-Client-Info": `supabase-js/${version}; framework=react-native`,
     },
+    storageKey: `sb-${base.hostname.split(".")[0]}-auth-token`,
+    // The session stays in the keychain or keystore, never AsyncStorage.
+    storage: createChunkedStorage(SecureStore),
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false,
   });
 
   // Supabase's advice for apps: refresh tokens only while the app is in front.
   AppState.addEventListener("change", (state) => {
-    if (state === "active") supabase.auth.startAutoRefresh();
-    else supabase.auth.stopAutoRefresh();
+    if (state === "active") auth.startAutoRefresh();
+    else auth.stopAutoRefresh();
   });
 
   return {
     async sendCode(phone) {
-      const { error } = await supabase.auth.signInWithOtp({ phone });
+      const { error } = await auth.signInWithOtp({ phone });
       return error ? err("send_failed") : ok(null);
     },
     async verifyCode(phone, code) {
-      const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
+      const { data, error } = await auth.verifyOtp({ phone, token: code, type: "sms" });
       const session = toSession(data.session);
       if (session && !error) return ok(session);
       // 4xx is a wrong or expired code; anything else (network, 5xx, 429) is "try again".
@@ -51,7 +62,7 @@ export function createSupabaseAuthClient(
     },
     // Sign up and reset (B132): the API minted this session; Supabase keeps and refreshes it.
     async adoptSession({ accessToken, refreshToken }) {
-      const { data, error } = await supabase.auth.setSession({
+      const { data, error } = await auth.setSession({
         access_token: accessToken,
         refresh_token: refreshToken,
       });
@@ -59,23 +70,21 @@ export function createSupabaseAuthClient(
     },
     async refreshSession() {
       // A failed refresh keeps the old token; it refreshes again on its own before it expires.
-      await supabase.auth.refreshSession();
+      await auth.refreshSession();
     },
     async getSession() {
       // An error here (bad saved session) means nobody is signed in: Welcome shows, fail closed.
-      const { data } = await supabase.auth.getSession();
+      const { data } = await auth.getSession();
       return toSession(data.session);
     },
     onSessionChange(listener) {
-      const { data } = supabase.auth.onAuthStateChange((_event, session) =>
-        listener(toSession(session)),
-      );
+      const { data } = auth.onAuthStateChange((_event, session) => listener(toSession(session)));
       return () => data.subscription.unsubscribe();
     },
     async signOut() {
       // "local": this phone only, so it clears the saved session even when the server call
       // fails; that error needs no handling. Signing out everywhere is Login & security (B44).
-      await supabase.auth.signOut({ scope: "local" });
+      await auth.signOut({ scope: "local" });
     },
   };
 }

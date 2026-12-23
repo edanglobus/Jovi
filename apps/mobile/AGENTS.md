@@ -78,6 +78,8 @@ npx expo-doctor              # diagnose dependency and config issues
   AsyncStorage. Who may do what: `useSignedIn().businesses` (token claim, display only)
 - Login logic (the `AuthClient` port, code steps, session store, token claims) is in `@jovi/shared`
   (`src/auth/`), shared with the web; `features/auth` keeps the Supabase adapter and screens
+- The phone imports `@supabase/auth-js`, never `@supabase/supabase-js` (250 KB more, B530). Its
+  version is the one the web's supabase-js uses: update both together
 - Photos go through `features/photos` (shrink by kind: job photo 1600 px, receipt 2400 px; metadata removed, kept by
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
   The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A

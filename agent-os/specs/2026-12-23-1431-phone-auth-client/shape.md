@@ -50,6 +50,9 @@ auth-js alone would save under `supabase.auth.token`: that is the trap, so `stor
 4. `ios-android-only.test.ts` finds the storage option by `auth: {`. Its pattern follows the new
    code and stays as strict
 5. `apps/mobile/AGENTS.md`: one line, the phone imports auth-js, never supabase-js
+6. `.github/dependabot.yml`: a `supabase` group, first in the list, so one PR moves both packages
+
+Built and measured again: iOS 4,715,288 (246,704 less), Android 4,719,520 (246,692 less).
 
 ## The zod check
 
