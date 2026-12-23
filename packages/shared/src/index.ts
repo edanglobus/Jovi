@@ -299,15 +299,21 @@ export {
   listUnavailableTechs,
   MAX_HAND_BACK_REASON,
   measureOfferDistance,
+  type OfferFilter,
+  type OfferSkipReason,
   type OfferState,
   type OfferView,
+  offerFilters,
   offerSchema,
+  offerSkipReasons,
   offerStates,
   offerViewSchema,
   phonePointSchema,
   pullBackJob,
+  type SkippedTech,
   sendOffers,
   setAvailability,
+  skippedTechSchema,
   takeBackJob,
 } from "./contract/dispatch";
 export {
@@ -842,3 +848,11 @@ export {
   tradePackSchema,
   tradePacks,
 } from "./trade-packs";
+// Who can get a job that waits for a tech (B377).
+export {
+  freeFirst,
+  freeToOffer,
+  isFreeTech,
+  refusedTechIds,
+  waitsForTech,
+} from "./who-takes-it";

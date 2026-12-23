@@ -7,6 +7,8 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import { whoTakesItRoute } from "../../who-takes-it";
 import { boardSections, isEmptyBoard, type RowKind } from "../board";
 import { opensJobActions } from "../cancel";
 import { useBoard } from "../hooks/use-board";
@@ -26,6 +28,7 @@ const sections: {
 
 export function BusinessBoard({ businessId }: { businessId: string }) {
   const { board, state, unavailableIds } = useBoard(businessId);
+  const businesses = useSignedIn()?.businesses ?? {};
   const [picked, setPicked] = useState<BoardJob | null>(null);
 
   if (state !== "ready" || !board.data) {
@@ -63,6 +66,10 @@ export function BusinessBoard({ businessId }: { businessId: string }) {
   // Minutes count from the last read, so they move with each refresh.
   const now = new Date(board.dataUpdatedAt);
   const lists = boardSections(data);
+  const assignPress = (job: BoardJob) => {
+    const route = whoTakesItRoute(job, businessId, businesses);
+    return route ? () => router.push(route) : undefined;
+  };
   return (
     <View style={styles.box}>
       {sections.map(({ kind, title, hint }) =>
@@ -87,6 +94,7 @@ export function BusinessBoard({ businessId }: { businessId: string }) {
                 timeZone={data.timeZone}
                 unavailableIds={unavailableIds}
                 onPress={opensJobActions(kind) ? () => setPicked(job) : undefined}
+                onAssign={assignPress(job)}
               />
             ))}
           </View>

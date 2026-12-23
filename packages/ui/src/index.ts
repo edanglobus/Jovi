@@ -38,6 +38,7 @@ export {
   ShareChoices,
   type ShareChoicesProps,
 } from "./components/ShareChoices";
+export { SheetPage, type SheetPageProps } from "./components/SheetPage";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { StepRow, type StepRowProps } from "./components/StepRow";
 export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";

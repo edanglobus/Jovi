@@ -1,16 +1,13 @@
 // Create job (B79) on web: create, then the Who gets it step: offer it to the free techs, or give it
 // to one person. The created job is kept, so Try again and Create anyway never make a second job.
-// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
+// Specs: agent-os/specs/2026-12-23-0017-web-new-job-short, 2026-12-23-1120-offers-free-techs-only
 import {
   type ApiResult,
   assignJob,
   createJob,
-  type FreeTechs,
-  getBoard,
-  getFreeTechs,
   type JobType,
+  type OfferFilter,
   sendOffers,
-  type TodayTech,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { type FieldErrors, fieldErrorsFrom, type NewJobDraft, toCreateBody } from "./form";
@@ -38,21 +35,14 @@ type Input = {
 };
 /** `getApi().call` for the routes Create job uses; tests pass a fake. */
 export type DispatchCall = (
-  route:
-    | typeof createJob
-    | typeof sendOffers
-    | typeof assignJob
-    | typeof getFreeTechs
-    | typeof getBoard,
+  route: typeof createJob | typeof sendOffers | typeof assignJob,
   input: Input,
 ) => Promise<ApiResult<unknown>>;
 
 /** What is left to do with a job that was made. */
 type NextStep =
-  /** No `techIds`: the API offers it to everyone else who takes offers. */
-  | { kind: "offer"; techIds?: readonly string[] }
-  /** Who is free then is known only once the job exists. */
-  | { kind: "find_free"; leaveOut: readonly string[] }
+  /** No `techIds`: everyone else. `only`: the API skips who can't get it, else it asks them all. */
+  | { kind: "offer"; techIds?: readonly string[]; only?: OfferFilter }
   | { kind: "assign"; techId: string; allowOverlap: boolean };
 
 export interface SendOptions {
@@ -60,8 +50,8 @@ export interface SendOptions {
   allowOpenJob?: boolean;
   /** All free techs, now: the ones the owner saw. */
   freeTechIds?: readonly string[] | undefined;
-  /** All free techs, later: never offered. With neither list there is no board to name techs from. */
-  leaveOut?: readonly string[] | undefined;
+  /** All free techs, later: the API finds who is free then. With neither, there is no board. */
+  isLater?: boolean;
   /** Whose job it is with Me. */
   me?: string;
 }
@@ -72,10 +62,10 @@ function nextStep(draft: NewJobDraft, options: SendOptions): NextStep | null {
   if (draft.who === "one") return assign(draft.techId);
   if (draft.who === "me") return assign(options.me);
   if (draft.who === "none") return null;
-  const { freeTechIds: techIds, leaveOut } = options;
-  if (techIds) return techIds.length > 0 ? { kind: "offer", techIds } : null;
-  // `getFreeTechs` also lists who takes no offers, and one of them named refuses the whole send.
-  return leaveOut ? { kind: "find_free", leaveOut } : { kind: "offer" };
+  const { freeTechIds: techIds, isLater = false } = options;
+  // Not `free`: a tech shown as "Free until 3:30 PM" is counted on the button, so they get it too.
+  if (techIds) return techIds.length > 0 ? { kind: "offer", techIds, only: "taking_offers" } : null;
+  return isLater ? { kind: "offer", only: "free" } : { kind: "offer" };
 }
 
 function createOutcome(result: ApiResult<unknown>): SendOutcome | null {
@@ -102,37 +92,20 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
   /** The created job, while its next step is still to be sent. */
   let pending: { jobId: string; step: NextStep } | null = null;
 
-  const postOffers = (jobId: string, techIds?: readonly string[]) =>
-    call(sendOffers, {
-      params: { jobId },
-      body: { businessId, ...(techIds ? { techIds: [...techIds] } : {}) },
-    });
-
-  async function offer(jobId: string, techIds?: readonly string[]): Promise<SendOutcome> {
-    const sent = await postOffers(jobId, techIds);
-    if (sent.ok || !techIds || sent.error.code !== "validation_failed") return stepOutcome(sent);
-    // The board was old: one tech who stopped taking offers refuses all. Once more, without them.
-    const board = await call(getBoard, { query: { businessId } });
-    if (!board.ok) return stepOutcome(sent);
-    const { techs } = board.value as { techs: TodayTech[] };
-    const still = techIds.filter((id) => techs.some((tech) => tech.id === id && tech.available));
-    if (still.length === techIds.length) return stepOutcome(sent);
-    return still.length > 0 ? stepOutcome(await postOffers(jobId, still)) : { kind: "no_techs" };
-  }
-
   async function run(jobId: string, step: NextStep): Promise<SendOutcome> {
-    if (step.kind === "offer") return offer(jobId, step.techIds);
+    const params = { jobId };
     if (step.kind === "assign") {
       const { techId, allowOverlap } = step;
       const body = { businessId, techId, allowOverlap };
-      return stepOutcome(await call(assignJob, { params: { jobId }, body }));
+      return stepOutcome(await call(assignJob, { params, body }));
     }
-    const found = await call(getFreeTechs, { params: { jobId }, query: { businessId } });
-    if (!found.ok) return stepOutcome(found);
-    const techIds = (found.value as FreeTechs).techs
-      .filter((tech) => tech.overlapMinutes === 0 && !step.leaveOut.includes(tech.id))
-      .map((tech) => tech.id);
-    return techIds.length > 0 ? offer(jobId, techIds) : { kind: "no_techs" };
+    const { techIds, only } = step;
+    const body = {
+      businessId,
+      ...(techIds ? { techIds: [...techIds] } : {}),
+      ...(only ? { only } : {}),
+    };
+    return stepOutcome(await call(sendOffers, { params, body }));
   }
 
   async function sendStep(): Promise<SendOutcome> {

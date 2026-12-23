@@ -1,18 +1,16 @@
 // The overlap dialog's words on 409 tech_busy (F11): New job's assign and Edit job (B273).
 // Spec: agent-os/specs/2026-12-15-0110-calendar-slot-new-job
-import { type Calendar, DEFAULT_LOCALE, formatTime } from "@jovi/shared";
+import type { Calendar } from "@jovi/shared";
 import { t } from "../../i18n";
+import { timeSpan } from "./clock";
 import { lengthText } from "./length";
 
 const MINUTE_MS = 60_000;
 
 /** "4:30–5:30 PM"; both periods when they differ ("11:30 AM–12:30 PM"). */
 function rangeText(start: Date, end: Date, timeZone: string): string {
-  const from = formatTime(start, { locale: DEFAULT_LOCALE, timeZone });
-  const to = formatTime(end, { locale: DEFAULT_LOCALE, timeZone });
-  const period = (text: string) => text.split(" ")[1];
-  const shortFrom = period(from) === period(to) ? from.split(" ")[0] : from;
-  return `${shortFrom}–${to}`;
+  const { from, to } = timeSpan(start, end, timeZone);
+  return `${from}–${to}`;
 }
 
 /** The overlap dialog's words: the first busy job found in the held calendar, else the short form. */

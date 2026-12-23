@@ -1,0 +1,376 @@
+// Spec: agent-os/specs/2026-12-23-1046-who-should-take-it (B377), "The list", "Offer to all free techs", "States" and
+// "Permissions": what the sheet shows. Design: design/v4/ux-review/phone-assign-tech.png.
+// Assumed: whoTakesItView({ read, send, selfId, now, canOpen }) with
+//   read: { isPending, data?: WhoRead, errorCode: string | null }
+//   send: SendState { sending: { kind: "assign", techId } | { kind: "offer" } | null,
+//     overlap: { id, name } | null, refused: string[], failed: string | null (the last code),
+//     isDone: it worked and the sheet is closing }
+// gives { kind: "list", subtitle, rows, offer, problem, overlap, noOffer } or
+//   { kind: "loading" | "failed" | "offline" | "none" | "taken" | "closed" | "gone", text, action }
+//   rows: { id, name, line, tone, assign: { label, spoken, variant, loading, disabled } }[]
+//   offer: { label, techIds, loading, disabled } | null; noOffer: the line in its place | null
+//   problem: { text, action: "Try again" | null } | null
+//   overlap: { title, body, pickAnother, anyway } | null
+import { describe, expect, it } from "vitest";
+import {
+  CARLOS,
+  carlos,
+  clash,
+  DANI,
+  daniBusy,
+  freeTechs,
+  jobDetail,
+  ME,
+  MIKE,
+  mike,
+  NOW,
+  tech,
+} from "./fake-who";
+import type { WhoRead } from "./read";
+import type { SendState } from "./send";
+import { whoTakesItView } from "./view";
+
+const idle: SendState = {
+  sending: null,
+  overlap: null,
+  refused: [],
+  failed: null,
+  isDone: false,
+};
+const loaded = (parts: Partial<WhoRead> = {}): WhoRead => ({
+  free: freeTechs([carlos, mike, daniBusy]),
+  job: jobDetail(),
+  unavailableIds: [],
+  ...parts,
+});
+
+type ViewInput = Parameters<typeof whoTakesItView>[0];
+const show = (data: WhoRead | undefined, parts: Partial<ViewInput> = {}) =>
+  whoTakesItView({
+    read: { isPending: false, data, errorCode: null },
+    send: idle,
+    selfId: ME,
+    now: NOW,
+    canOpen: true,
+    ...parts,
+  });
+/** The view as a list; anything else fails the test. */
+function list(parts: Partial<WhoRead> = {}, send: Partial<SendState> = {}) {
+  const view = show(loaded(parts), { send: { ...idle, ...send } });
+  if (view.kind !== "list") throw new Error(`shows ${view.kind}, not the list`);
+  return view;
+}
+const lineOf = (view: ReturnType<typeof list>, id: string) =>
+  view.rows.find((row) => row.id === id)?.line;
+const free = (...techs: Parameters<typeof freeTechs>[0]) => ({ free: freeTechs(techs) });
+
+describe("the list", () => {
+  it("Given the techs, then free ones come first and busy ones show the clash time", () => {
+    const view = list(free(daniBusy, carlos, mike));
+
+    const shown = view.rows.map(({ name, tone, assign }) => [name, tone, assign.variant]);
+
+    expect(shown).toEqual([
+      ["Carlos Mendez", "neutral", "secondary"],
+      ["Mike Tan", "neutral", "secondary"],
+      ["Dani", "warning", "tertiary"],
+    ]);
+    expect(lineOf(view, DANI)).toBe("Busy 2:30 to 4:00 PM");
+  });
+
+  it('Given a free tech, then the line says "Free at 3:00 · 1 job today"; for a "now" job "Free now"; for another day "1 job that day"', () => {
+    const none = tech(MIKE, "Mike Tan", { jobsThatDay: 0 });
+    const onTheDay = freeTechs([carlos, none], { start: "2026-12-24T21:00:00.000Z" });
+
+    const today = list(free(carlos, none));
+    const now = list({
+      free: freeTechs([carlos], { start: NOW.toISOString() }),
+      job: jobDetail({ scheduledAt: null }),
+    });
+    const otherDay = list({
+      free: onTheDay,
+      job: jobDetail({ scheduledAt: "2026-12-24T21:00:00.000Z" }),
+    });
+
+    expect([lineOf(today, CARLOS), lineOf(today, MIKE)]).toEqual([
+      "Free at 3:00 · 1 job today",
+      "Free at 3:00 · no jobs today",
+    ]);
+    expect(lineOf(now, CARLOS)).toBe("Free now · 1 job today");
+    expect([lineOf(otherDay, CARLOS), lineOf(otherDay, MIKE)]).toEqual([
+      "Free at 3:00 · 1 job that day",
+      "Free at 3:00 · no jobs that day",
+    ]);
+  });
+
+  it("Given a tech with two clashes, then the busy time runs from the first start to the last end", () => {
+    // 2:30 to 4:30 PM holds the later 3:30 to 4:00 PM one, so the last start is not the last end.
+    const clashes = [clash("2026-12-22T20:30:00.000Z", 120), clash("2026-12-22T21:30:00.000Z", 30)];
+
+    const view = list(free(tech(DANI, "Dani", { overlapMinutes: 60, clashes })));
+
+    expect(lineOf(view, DANI)).toBe("Busy 2:30 to 4:30 PM");
+  });
+
+  it("Given a clash from 11:30 AM to 12:30 PM, then both AM and PM show", () => {
+    const clashes = [clash("2026-12-22T17:30:00.000Z", 60)];
+
+    const view = list(free(tech(DANI, "Dani", { overlapMinutes: 30, clashes })));
+
+    expect(lineOf(view, DANI)).toBe("Busy 11:30 AM to 12:30 PM");
+  });
+
+  it("Given the subtitle, then it says customer, job type, time and length on the business clock; without a customer name it starts at the job type", () => {
+    const noName = { number: 1042, customerName: null, quotedPriceCents: null, offeredTo: 0 };
+    const start = "2026-12-24T21:00:00.000Z";
+
+    const subtitles = [
+      list(),
+      list({ free: freeTechs([carlos], { job: noName }) }),
+      list({ free: freeTechs([carlos], { start }), job: jobDetail({ scheduledAt: start }) }),
+      list({ job: jobDetail({ scheduledAt: null }) }),
+    ].map(({ subtitle }) => subtitle);
+
+    expect(subtitles).toEqual([
+      "Kevin Brooks · Car key · 3:00 PM, about 1 hr",
+      "Car key · 3:00 PM, about 1 hr",
+      "Kevin Brooks · Car key · Dec 24, 3:00 PM, about 1 hr",
+      "Kevin Brooks · Car key · now, about 1 hr",
+    ]);
+  });
+
+  it("Given a tech who takes no offers, then the row says so and still has Assign", () => {
+    const view = list({ unavailableIds: [CARLOS, DANI] });
+
+    const [row] = view.rows;
+
+    expect(row?.line).toBe("Free at 3:00 · 1 job today · takes no offers");
+    expect(row?.assign).toMatchObject({ label: "Assign", disabled: false });
+    expect(lineOf(view, DANI)).toBe("Busy 2:30 to 4:00 PM · takes no offers");
+  });
+
+  it("Given a tech who has the offer or declined it, then the row says so", () => {
+    const openOffers = [{ techId: CARLOS, techName: "Carlos", sentAt: NOW.toISOString() }];
+
+    const view = list({
+      job: jobDetail({ status: "offered", openOffers, declinedTechIds: [MIKE] }),
+    });
+
+    expect(lineOf(view, CARLOS)).toBe("Free at 3:00 · 1 job today · has the offer");
+    expect(lineOf(view, MIKE)).toBe("Free at 3:00 · 1 job today · declined");
+  });
+
+  it('Given a row, then its button is read "Assign to Carlos Mendez"', () => {
+    const [row] = list().rows;
+
+    expect(row?.assign.spoken).toBe("Assign to Carlos Mendez");
+  });
+});
+
+describe("the overlap question", () => {
+  it('Given a busy tech is picked, then the question has "Assign to Dani anyway" and "Pick another tech"', () => {
+    const view = list({}, { overlap: { id: DANI, name: "Dani" } });
+
+    expect(view.overlap).toMatchObject({
+      title: "Dani is busy then",
+      pickAnother: "Pick another tech",
+      anyway: "Assign to Dani anyway",
+    });
+    expect(list().overlap).toBeNull();
+  });
+});
+
+describe("offer to all free techs", () => {
+  it("Given Offer to all free techs, then only free techs get the offer", () => {
+    const { offer } = list();
+
+    expect(offer).toMatchObject({ techIds: [CARLOS, MIKE], disabled: false });
+  });
+
+  it("Given free techs who are the person themselves, declined, were refused or take no offers, then they are not in techIds and not in the button's count", () => {
+    const [declined, refused, off] = ["b1", "b2", "b3"].map((end) => MIKE.replace(/a2$/, end));
+    const others = [ME, declined, refused, off].map((id) => tech(id as string, "Someone"));
+
+    const { offer } = list(
+      {
+        ...free(carlos, ...others),
+        job: jobDetail({ declinedTechIds: [declined as string] }),
+        unavailableIds: [off as string],
+      },
+      { refused: [refused as string] },
+    );
+
+    expect(offer).toMatchObject({ techIds: [CARLOS], label: "Offer to the free tech" });
+  });
+
+  it('Given one, two or three techs to ask, then the button says "Offer to the free tech", "Offer to both free techs" or "Offer to all 3 free techs"', () => {
+    const techs = [carlos, mike, tech(DANI, "Dani")];
+
+    const labels = [1, 2, 3].map((count) => list(free(...techs.slice(0, count))).offer?.label);
+
+    expect(labels).toEqual([
+      "Offer to the free tech",
+      "Offer to both free techs",
+      "Offer to all 3 free techs",
+    ]);
+  });
+
+  it("Given a 400 for one tech, then that tech is marked and left out of the next tap", () => {
+    const view = list({}, { refused: [MIKE] });
+
+    expect(lineOf(view, MIKE)).toBe("Free at 3:00 · 1 job today · can't get offers now");
+    expect(view.offer?.techIds).toEqual([CARLOS]);
+  });
+});
+
+describe("states", () => {
+  const failedRead = (errorCode: string, data?: WhoRead) =>
+    show(undefined, { read: { isPending: false, data, errorCode } });
+
+  it('Given the first read, then "Loading techs…" shows', () => {
+    const view = show(undefined, { read: { isPending: true, data: undefined, errorCode: null } });
+
+    expect(view).toMatchObject({ kind: "loading", text: "Loading techs…", action: null });
+  });
+
+  it('Given no tech in the business, then "No tech can take jobs yet." shows and no offer button', () => {
+    const view = show(loaded(free()));
+
+    expect(view).toMatchObject({ kind: "none", text: "No tech can take jobs yet." });
+    expect(view).not.toHaveProperty("offer");
+  });
+
+  it("Given every tech is busy, then the list shows, with no offer button and a line that says why", () => {
+    const view = list(free(daniBusy));
+
+    expect(view.rows.map(({ name }) => name)).toEqual(["Dani"]);
+    expect(view.offer).toBeNull();
+    expect(view.noOffer).toBe("No free tech can get an offer. You can still assign one.");
+    expect(list().noOffer).toBeNull();
+  });
+
+  it('Given the read failed, then the error and Try again show; offline, "You\'re offline" shows', () => {
+    const [failed, offline] = [failedRead("internal_error"), failedRead("service_unavailable")];
+
+    expect(failed).toMatchObject({
+      kind: "failed",
+      text: "Couldn't load the techs.",
+      action: "Try again",
+    });
+    expect(offline).toMatchObject({
+      kind: "offline",
+      text: "You're offline",
+      action: "Try again",
+    });
+  });
+
+  it("Given someone took the job before the sheet opened, or while it was open (409 job_not_open), then it says who has it now, with no Assign and no offer button", () => {
+    const taken = jobDetail({ status: "accepted", techId: MIKE, techName: "Mike" });
+    const conflict = { send: { ...idle, failed: "job_not_open" } };
+
+    const before = show(loaded({ job: taken }));
+    const whileOpen = show(loaded({ job: taken }), conflict);
+    const notReadYet = show(loaded(), conflict);
+    const noName = show(loaded({ job: { ...taken, techName: null } }));
+
+    const words = { kind: "taken", text: "Mike has this job now.", action: "Close" };
+    expect(before).toMatchObject(words);
+    expect(whileOpen).toMatchObject(words);
+    expect(noName).toMatchObject({ kind: "taken", text: "This job was already taken." });
+    for (const view of [before, whileOpen, notReadYet]) {
+      expect(view).not.toHaveProperty("rows");
+      expect(view).not.toHaveProperty("offer");
+    }
+  });
+
+  it.each(["done", "canceled"] as const)(
+    "Given the job was closed or canceled (%s), then it says the job is closed",
+    (status) => {
+      const view = show(loaded({ job: jobDetail({ status, techId: MIKE, techName: "Mike" }) }));
+
+      expect(view).toMatchObject({
+        kind: "closed",
+        text: "This job is closed.",
+        action: "Close",
+      });
+    },
+  );
+
+  it("Given no answer to an assign or an offer, then the list stays with Try again; another failure has no Try again", () => {
+    const silent = list({}, { failed: "service_unavailable" });
+    const other = list({}, { failed: "internal_error" });
+
+    expect(silent.rows).toHaveLength(3);
+    expect(silent.problem?.action).toBe("Try again");
+    expect(other.problem?.text).toBeTruthy();
+    expect(other.problem?.action).toBeNull();
+    expect(list().problem).toBeNull();
+  });
+
+  it("Given the picked tech can't take jobs now, then the sheet says so over the list", () => {
+    const view = list({}, { failed: "validation_failed" });
+
+    expect(view.rows).toHaveLength(3);
+    expect(view.problem?.text).toContain("can't take jobs now");
+    expect(view.problem?.action).toBeNull();
+  });
+
+  it("Given it worked, then every button stays off until the sheet is closed", () => {
+    const view = list({}, { isDone: true });
+
+    const off = [...view.rows.map(({ assign }) => assign.disabled), view.offer?.disabled];
+
+    expect(off).toEqual([true, true, true, true]);
+  });
+
+  it("Given a call on its way, then the pressed button is read as busy and the others as off", () => {
+    const assigning = list({}, { sending: { kind: "assign", techId: CARLOS } });
+    const offering = list({}, { sending: { kind: "offer" } });
+
+    const looks = (view: ReturnType<typeof list>) => [
+      ...view.rows.map(({ assign }) => [assign.loading, assign.disabled]),
+      [view.offer?.loading, view.offer?.disabled],
+    ];
+
+    expect(looks(assigning).map(([loading]) => loading)).toEqual([true, false, false, false]);
+    expect(looks(assigning).slice(1)).toEqual([
+      [false, true],
+      [false, true],
+      [false, true],
+    ]);
+    expect(looks(offering).map(([loading]) => loading)).toEqual([false, false, false, true]);
+    expect(looks(offering).slice(0, 3)).toEqual([
+      [false, true],
+      [false, true],
+      [false, true],
+    ]);
+  });
+});
+
+describe("permissions", () => {
+  const gone = { kind: "gone", text: "This job is no longer there.", action: "Close" };
+
+  it('Given a person without job.assign, then the route by itself shows "This job is no longer there."', () => {
+    const view = show(undefined, {
+      read: { isPending: true, data: undefined, errorCode: null },
+      canOpen: false,
+    });
+
+    expect(view).toMatchObject(gone);
+  });
+
+  it.each(["permission_denied", "not_found"])(
+    "Given a 403 or 404 (%s), then no tech name stays on the sheet",
+    (code) => {
+      const fromRead = show(undefined, {
+        read: { isPending: false, data: loaded(), errorCode: code },
+      });
+      const fromCall = show(loaded(), { send: { ...idle, failed: code } });
+
+      for (const view of [fromRead, fromCall]) {
+        expect(view).toMatchObject(gone);
+        expect(JSON.stringify(view)).not.toMatch(/Carlos|Mike|Dani/);
+      }
+    },
+  );
+});

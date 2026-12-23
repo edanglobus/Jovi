@@ -1,6 +1,7 @@
 import type { Board, BoardJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
+  assignLabel,
   BOARD_REFRESH_MS,
   boardBusinesses,
   boardSections,
@@ -46,6 +47,15 @@ const board = (parts: Partial<Board> = {}): Board => ({
   totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
   settleUpOn: "2026-12-18",
   ...parts,
+});
+
+// Spec: agent-os/specs/2026-12-23-1046-who-should-take-it (B377)
+describe("assignLabel", () => {
+  it("Given two open jobs of one type on Today, then a screen reader hears their Assign buttons apart", () => {
+    const jobs = [job("01", "new"), { ...job("02", "new"), number: 1002 }];
+
+    expect(jobs.map(assignLabel)).toEqual(["Assign #1001 Car lockout", "Assign #1002 Car lockout"]);
+  });
 });
 
 describe("boardBusinesses", () => {

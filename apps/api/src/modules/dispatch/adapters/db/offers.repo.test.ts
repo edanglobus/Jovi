@@ -42,11 +42,13 @@ describe("offers repo", () => {
       outcome: "sent",
       job: { ...savedJob, status: "offered", tech_id: null },
       offers: [],
+      asked_tech_ids: [],
+      skipped: [],
     });
     const refused = repoAnswering({ outcome: "not_open" });
 
-    await sent.repo.send(OLIVE, BUSINESS, JOB, null);
-    await refused.repo.send(OLIVE, BUSINESS, JOB, null);
+    await sent.repo.send(OLIVE, BUSINESS, JOB, null, null);
+    await refused.repo.send(OLIVE, BUSINESS, JOB, null, null);
 
     expect(sent.db.calls.map((call) => call.userId)).toEqual([OLIVE, OLIVE]);
     expect(sent.db.calls[1]?.text).toContain("add_event");
@@ -60,10 +62,12 @@ describe("offers repo", () => {
       outcome: "sent",
       job: { ...savedJob, status: "offered", tech_id: null },
       offers: [{ tech_id: ANN, sent_at: SENT, state: "declined" }],
+      asked_tech_ids: [],
+      skipped: [],
     });
-    const answer = await repo.send(OLIVE, BUSINESS, JOB, null);
-    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB, null] });
-    expect(db.calls[0]?.text).toContain("dispatch.send_offers($1, $2, $3::uuid[])");
+    const answer = await repo.send(OLIVE, BUSINESS, JOB, null, null);
+    expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB, null, null] });
+    expect(db.calls[0]?.text).toContain("dispatch.send_offers($1, $2, $3::uuid[], $4)");
     expect(answer).toMatchObject({
       outcome: "sent",
       job: { status: "offered", techId: null, createdAt: "2026-12-14T00:20:00.123Z" },
@@ -71,9 +75,25 @@ describe("offers repo", () => {
     });
   });
 
+  it("given a send with only, when it runs, then only is passed on and the asked and skipped techs come back (B501)", async () => {
+    const { repo, db } = repoAnswering({
+      outcome: "sent",
+      job: { ...savedJob, status: "offered", tech_id: null },
+      offers: [],
+      asked_tech_ids: [ANN],
+      skipped: [{ tech_id: OLIVE, reason: "busy" }],
+    });
+    const answer = await repo.send(OLIVE, BUSINESS, JOB, [ANN, OLIVE], "free");
+    expect(db.calls[0]?.params).toEqual([BUSINESS, JOB, [ANN, OLIVE], "free"]);
+    expect(answer).toMatchObject({
+      askedTechIds: [ANN],
+      skipped: [{ techId: OLIVE, reason: "busy" }],
+    });
+  });
+
   it("given bad techs, when a send runs, then their ids come back", async () => {
     const { repo } = repoAnswering({ outcome: "bad_techs", tech_ids: [ANN] });
-    expect(await repo.send(OLIVE, BUSINESS, JOB, [ANN])).toEqual({
+    expect(await repo.send(OLIVE, BUSINESS, JOB, [ANN], null)).toEqual({
       outcome: "bad_techs",
       techIds: [ANN],
     });
@@ -190,6 +210,6 @@ describe("offers repo", () => {
 
   it("given an answer outside the shape, when it is parsed, then it throws", async () => {
     const { repo } = repoAnswering({ outcome: "sent" });
-    await expect(repo.send(OLIVE, BUSINESS, JOB, null)).rejects.toThrow();
+    await expect(repo.send(OLIVE, BUSINESS, JOB, null, null)).rejects.toThrow();
   });
 });
