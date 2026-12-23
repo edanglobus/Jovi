@@ -129,12 +129,12 @@ most seeded jobs.
 
 ## Permissions
 
-| Who                                         | `unpaidInvoice`, `unpaid`, `unpaidCents`                   |
-| ------------------------------------------- | ---------------------------------------------------------- |
-| `job.close` and `job.view_all` (owner)      | Every job of the business                                  |
-| `job.close` only (a tech)                   | Own jobs, in `searchJobs`; they can already read that bill |
-| No `job.close` in the business              | Null, the filter finds nothing, 0. A done job counts as paid |
-| Not in the business                         | 404 as today                                               |
+| Who                                    | `unpaidInvoice`, `unpaid`, `unpaidCents`                     |
+| -------------------------------------- | ------------------------------------------------------------ |
+| `job.close` and `job.view_all` (owner) | Every job of the business                                    |
+| `job.close` only (a tech)              | Own jobs, in `searchJobs`; they can already read that bill   |
+| No `job.close` in the business         | Null, the filter finds nothing, 0. A done job counts as paid |
+| Not in the business                    | 404 as today                                                 |
 
 It is the right of `getJobInvoice` (`jobs.estimate_job`), checked live. The lists pass the door only
 `platform.my_business_ids_with('job.close')`, and join it only to jobs the caller already sees. Two
@@ -142,14 +142,14 @@ businesses never mix: the join is on business and job.
 
 ## Web: the page
 
-| Part                | What changes                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------ |
-| Every table read    | Sends `withUnpaid: true`                                                                               |
-| Views               | All jobs, Needs you 3, In progress, **Unpaid**, Canceled. Unpaid sends `unpaid: true`, no number on it |
-| Strip               | Jobs, Total, Paid, **Unpaid** (amber above $0), Still to do. Under 900 px "8 jobs · $835 paid · $95 unpaid"; the last part only above $0 |
-| Amount of a row     | Any row with `unpaidInvoice`: its total over an amber "Unpaid", also open and canceled ones            |
-| Button of a row     | The one of its reason first (Assign tech, Call). Else **Mark paid** when `unpaidInvoice` is there      |
-| Empty Unpaid view   | "No unpaid jobs", "Invoices you sent that aren't paid yet show here."                                  |
+| Part              | What changes                                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Every table read  | Sends `withUnpaid: true`                                                                                                                 |
+| Views             | All jobs, Needs you 3, In progress, **Unpaid**, Canceled. Unpaid sends `unpaid: true`, no number on it                                   |
+| Strip             | Jobs, Total, Paid, **Unpaid** (amber above $0), Still to do. Under 900 px "8 jobs · $835 paid · $95 unpaid"; the last part only above $0 |
+| Amount of a row   | Any row with `unpaidInvoice`: its total over an amber "Unpaid", also open and canceled ones                                              |
+| Button of a row   | The one of its reason first (Assign tech, Call). Else **Mark paid** when `unpaidInvoice` is there                                        |
+| Empty Unpaid view | "No unpaid jobs", "Invoices you sent that aren't paid yet show here."                                                                    |
 
 **Mark paid** uses the invoices feature's flow, through its door:
 
