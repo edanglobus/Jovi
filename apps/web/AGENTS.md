@@ -73,14 +73,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Step 3, `/setup/job-types`: ticks and prices. `saveJobTypes` sends prices, added rows, then archives, through
     `features/ui`'s `saveJobType`
   - Step 4, `/setup/techs` (B472): techs or alone, and the default tech share. Continue sends `setBusinessSplit` (also
-    unchanged; never when alone), then `confirmGetStartedSetup` (B488: 5 s at most, a failure never blocks).
+    unchanged; never when alone), then `worksAlone` when it is not what is saved (B537: a failure keeps the page),
+    then `confirmGetStartedSetup` (B488: 5 s at most, a failure never blocks).
     The share's field, checks and example are `features/ui`'s (`ShareField`, `ShareStep`, `shareOf`, `exampleShares`)
   - Step 5, `/setup/invite` (B290): the shared invite form of `features/ui` (`useInvite`, `InviteBody`, B479) by a
     picture of the message, which never holds the real link. After a send only Continue. A create's 403 or 404
     keeps the form here (no `onLost`). Setup never imports team or settings
-  - `/setup/ready` (B472): what was set up, read from the API; `&alone=true` hides the tech share and invites. No Edit
-    when Settings shows another business. The trade is only known in the visit that picked it. New job opens over it
-  - `kept.ts`: what was typed before Back, step 2's notes and the trade wait in the `QueryClient` (B390)
+  - `/setup/ready` (B472): what was set up, all read from the API; `worksAlone` hides the tech share and invites (B537). No
+    Edit when Settings shows another business. No Trade row when the API has none. New job opens over it
+  - `kept.ts`: what was typed before Back and step 2's notes wait in the `QueryClient` (B390)
   - Steps act on `?businessId=` (B291): `setupBusiness` picks it if the token holds it with every action the step
     needs (else home, never another business); no id: the only such business. `watchSession()` after every wait
 - `src/features/join/` (B478): `/join#t=<token>`, the page an invite link opens in a browser, bare and
@@ -132,7 +133,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   drawer's business (first with `job.create`) asks `searchJobs` (`businessId`, `limit` 1) on the same poll (B286): with
   no job at all the schedule's row is "Your first job goes here" with New job (`useOpenNewJob`).
   Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
-  (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
+  (`["dashboard", "get-started", id]`, every 60 s, `steps=needed`: 3 steps for an owner who works alone, B537), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again
 - `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
   and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.

@@ -6,8 +6,10 @@ import type { GetStartedRepo } from "./ports";
 
 export const getGetStarted =
   ({ getStarted }: { getStarted: GetStartedRepo }) =>
-  (userId: string, businessId: string): Promise<GetStarted | null> =>
-    getStarted.read(userId, businessId);
+  (userId: string, businessId: string, steps?: "needed"): Promise<GetStarted | null> =>
+    steps === "needed"
+      ? getStarted.readNeeded(userId, businessId)
+      : getStarted.read(userId, businessId);
 
 export const hideGetStarted =
   ({ getStarted }: { getStarted: GetStartedRepo }) =>

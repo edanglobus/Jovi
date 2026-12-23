@@ -1699,11 +1699,18 @@ export const getStartedStepKeys = [
 ] as const;
 export type GetStartedStepKey = (typeof getStartedStepKeys)[number];
 
+/** The steps about techs: an owner who works alone is not asked for them (B537). */
+export const getStartedTechStepKeys = [
+  "invite_tech",
+  "settle_up",
+] as const satisfies readonly GetStartedStepKey[];
+
 export const getStartedSchema = z.object({
-  /** Always the 5 steps, in `getStartedStepKeys` order. A done step never goes back. */
+  /** In `getStartedStepKeys` order. A done step never goes back. All 5, unless `needed` was asked. */
   steps: z
     .array(z.object({ key: z.enum(getStartedStepKeys), done: z.boolean() }))
-    .length(getStartedStepKeys.length),
+    .min(1)
+    .max(getStartedStepKeys.length),
   doneCount: z.int().min(0).max(getStartedStepKeys.length),
   allDone: z.boolean(),
   /** The owner pressed Hide (for the whole business, kept). */
@@ -1729,9 +1736,17 @@ export const getGetStarted = defineRoute({
   path: "/v1/get-started",
   tag: "analytics",
   summary:
-    "The owner's get started checklist: 5 steps, each done or not from the business's data, and whether the card shows",
+    "The owner's get started checklist: its steps, each done or not from the business's data, and whether the card shows",
   access: "business.manage",
-  query: z.object({ businessId: z.uuid() }),
+  query: z.object({
+    businessId: z.uuid(),
+    steps: z
+      .literal("needed")
+      .optional()
+      .describe(
+        "B537. needed: without the steps about techs (invite_tech, settle_up) while the owner works alone and never invited one; the counts and show follow. Left out: always all 5, as older apps expect",
+      ),
+  }),
   response: { status: 200, schema: getStartedSchema },
   errors: [...getStartedErrors],
 });
