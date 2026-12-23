@@ -58,7 +58,7 @@ for update
 Postgres locks only rows that match, and checks the `where` again on the new row after a wait, so one
 read does both (`jobs.take_back` does this already; tried on Postgres 16). The check after the read goes away.
 
-Migration `20261224050000_own_job_before_lock.sql`, `create or replace` with the same signatures, so grants
+Migration `20261224060000_own_job_before_lock.sql`, `create or replace` with the same signatures, so grants
 and `business_isolation.sql` stay:
 
 | Function                                                      | Newest body                            | Used by                                       |
