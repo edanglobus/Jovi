@@ -11,6 +11,7 @@ Spec approved by: Edan (pictures of 2026-12-22 and the ui-shift-v4 rules, lines 
 - [x] 5. Team: row words, balances read, search, members table, cards (green)
 - [x] 6. Past members table, Turn off and Erase confirms (green)
 - [x] 7. Delete `Table`, `PagingFooter`, `SearchBox`, `tableCard`, their tests, css and unused words
-- [x] 8. Look at 390, 900, 1200 and 1440 px in a real browser next to the pictures; pictures in the PR
+- [x] 8. Look at 390, 900, 1200 and 1440 px in a real browser next to the pictures
+- [ ] 8b. Pictures in the PR
 - [x] 9. `apps/web/AGENTS.md` and `packages/ui/AGENTS.md`; first load budget still holds
 - [x] 10. `pnpm verify` green, retro done

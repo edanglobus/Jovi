@@ -2,6 +2,9 @@
 import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
 
+/** The page's title, for a dialog whose opener goes away with no panel open (`returnTo`). */
+export const pageHeading = (): HTMLElement | null => document.querySelector("h1");
+
 export type PageHeaderProps = {
   title: string;
   /** Above the title: the way back, e.g. "Jobs / #1042". */
@@ -16,7 +19,12 @@ export type PageHeaderProps = {
 };
 
 export function PageHeader({ title, eyebrow, avatar, badge, subtitle, actions }: PageHeaderProps) {
-  const heading = <h1 className="m-0 text-heading-1 text-text-primary">{title}</h1>;
+  // Not a tab stop: it only takes the focus when a dialog gives it (`pageHeading`).
+  const heading = (
+    <h1 tabIndex={-1} className="m-0 text-heading-1 text-text-primary outline-none">
+      {title}
+    </h1>
+  );
   const named = (
     <>
       {badge ? (

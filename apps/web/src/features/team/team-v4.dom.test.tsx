@@ -353,6 +353,20 @@ describe("web Team v4 permissions", () => {
     expect(seen).toEqual([none, none]);
   });
 
+  it("Given 899 px and no `balance.view_all` in this business, then no card has a balance and nothing is asked", async () => {
+    setWindowWidth(899);
+    await setBusinesses({ [A]: without("balance.view_all") });
+    setTeam(owner(), dani());
+
+    await openPage("/team");
+
+    expect([lines(cardOf("Olga Owner")), lines(cardOf("Dani Reyes"))]).toEqual([
+      ["Olga Owner", "Owner · (347) 555-0199", "—", "Active"],
+      ["Dani Reyes", "(512) 555-0142", "40%", "Active"],
+    ]);
+    expect(sentTo("listBalances")).toEqual([]);
+  });
+
   it("Given the page changes from business A to B, then no tech or amount of A shows or is asked for B", async () => {
     world.members[B] = [sam()];
     world.balances[B] = [balance(SAM, 5_000)];

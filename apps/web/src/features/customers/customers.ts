@@ -124,9 +124,12 @@ export function heldPage(pages: readonly CustomerSearchPage[]): CustomerSearchPa
   return { ...last, items: [...items.values()] };
 }
 
-/** "25 of 412 customers" */
+/** "25 of 412 customers"; with no next page the rows are all there is, whatever the last count said. */
 export const heldText = (page: CustomerSearchPage): string =>
-  t("customers.held", { shown: page.items.length, count: page.total });
+  t("customers.held", {
+    shown: page.items.length,
+    count: page.nextCursor === null ? page.items.length : page.total,
+  });
 
 /** The customer's job count and done total in their business (totals are per business). */
 export function jobTotals(

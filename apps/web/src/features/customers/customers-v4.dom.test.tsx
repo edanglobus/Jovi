@@ -297,6 +297,21 @@ describe("web Customers v4 search and pages", () => {
     expect(names()).toEqual(["Bo", "Ana", "Cy"]);
   });
 
+  it('Given a customer on two loaded pages left 3 of 4 with no next page, then the footer reads "3 of 3 customers"', async () => {
+    const [ana, bo, cy] = [maria({ name: "Ana" }), maria({ name: "Bo" }), maria({ name: "Cy" })];
+    api.answers.searchCustomers = ({ body }) =>
+      body?.cursor === "c2"
+        ? ok({ items: [ana, cy], nextCursor: null, total: 4 })
+        : ok({ items: [bo, ana], nextCursor: "c2", total: 4 });
+    await openPage("/customers");
+    const before = lines(host).includes("2 of 4 customers");
+
+    await press(button(MORE));
+
+    expect(before).toBe(true);
+    expect(lines(host)).toContain("3 of 3 customers");
+  });
+
   it("Given a click on a row, or Enter on its open button, then the customer's panel opens and the row is marked; when it closes, then the focus is back on that row's open button", async () => {
     answerWith(maria(), maria({ name: "Tom Becker" }));
     const seen = [];

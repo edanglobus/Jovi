@@ -111,7 +111,7 @@ export {
   NoticePage,
   type NoticePageProps,
 } from "./NoticePage";
-export { PageHeader, type PageHeaderProps } from "./PageHeader";
+export { PageHeader, type PageHeaderProps, pageHeading } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PeekOver, type PeekOverProps } from "./PeekOver";
 export { PeriodPicker, type PeriodPickerProps } from "./PeriodPicker";

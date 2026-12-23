@@ -3,7 +3,7 @@
 // text/secondary, actions in a row at the end, top aligned.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PageHeader } from "./index";
+import { PageHeader, pageHeading } from "./index";
 
 function mount(node: React.ReactElement) {
   const host = document.createElement("div");
@@ -84,5 +84,14 @@ describe("@jovi/ui/web PageHeader", () => {
     expect(back && h1 ? back.compareDocumentPosition(h1) : 0).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it("Given a dialog gives the focus to `pageHeading`, then the `<h1>` takes it and is no tab stop", () => {
+    const host = mount(<PageHeader title="Team" />);
+
+    pageHeading()?.focus();
+
+    expect(document.activeElement).toBe(host.querySelector("h1"));
+    expect(host.querySelector("h1")?.tabIndex).toBe(-1);
   });
 });

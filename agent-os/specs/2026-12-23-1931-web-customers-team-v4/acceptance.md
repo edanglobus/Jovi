@@ -55,7 +55,7 @@ Each line becomes one test with the same words. Words, columns and sources: `sha
 - [x] Given past members, then their table has the title and line of today, Person, Left, What stays, and Erase data named "Erase Jordan's data"; an erased one has no button
 - [x] Given 899 px, then each past member is a card with the same facts and button
 - [x] Given Turn off or an erase (from the panel or Past members), then the confirm is an `alertdialog` over the page and any open panel, with the safe button first, and Escape closes only the confirm
-- [x] Given a confirm closes with the safe button, Escape or after it worked, then the focus goes back to the button that opened it, or to the panel when that button is gone
+- [x] Given a confirm closes with the safe button, Escape or after it worked, then the focus goes back to the button that opened it, or to the panel when that button is gone, or to the page's title with no panel open
 - [x] Given a confirm's own lines (open jobs, errors, sent once, 403 and 404), then their tests pass as before
 
 ## Permissions

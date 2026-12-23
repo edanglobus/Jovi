@@ -4,6 +4,7 @@
 // The confirms' own lines (open jobs, errors, sent once, 403 and 404): components/*.dom.test.tsx.
 // Assumed markup: the confirm is `Dialog` of @jovi/ui/web (440 px wide).
 import type { PastMember } from "@jovi/shared";
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tomsInvite, waitingInvite } from "../../../test/invites.fake";
 import {
@@ -12,6 +13,7 @@ import {
   B,
   DANI,
   dialog,
+  failed,
   host,
   inDialog,
   lines,
@@ -29,6 +31,7 @@ import {
   confirm,
   EVERY,
   headersOf,
+  hold,
   member,
   openPage,
   pageRow,
@@ -318,4 +321,76 @@ describe("web Team v4 confirms", () => {
     }).toEqual(gone);
     expect(panels()).toHaveLength(1);
   });
+
+  it("Given an erase from Past members worked with no panel open, then the focus goes to the page's heading, also when the search drops the row", async () => {
+    const seen = [];
+    for (const search of ["", "jordan"]) {
+      api.answers.listPastMembers = () => ok({ pastMembers: [jordan(), removed()] });
+      api.answers.eraseMember = () => {
+        api.answers.listPastMembers = () => ok({ pastMembers: [removed()] });
+        return ok({
+          member: { businessId: A, userId: JORDAN, erasedAt: "2026-12-22T20:10:00.000Z" },
+        });
+      };
+      await openPage("/team");
+      if (search) await find(search);
+      await pressFocused(named(host, "Erase Jordan's data"));
+      await press(inConfirm("Erase for good"));
+      await calm();
+      seen.push([confirm(), document.activeElement === host.querySelector("h1")]);
+    }
+
+    expect(seen).toEqual([
+      [null, true],
+      [null, true],
+    ]);
+  });
+
+  it("Given the page changes from business A to B with an erase confirm open, then it is closed in B, stays closed back in A, and nothing is sent", async () => {
+    world.members[B] = [member()];
+    const both = { [A]: ERASER, [B]: ERASER };
+    await openPage("/team");
+    await pressFocused(named(host, "Erase Jordan's data"));
+    const inA = words(confirm()).includes("Erase Jordan's data?");
+
+    await setBusinesses({ [B]: ERASER });
+    const inB = { confirm: confirm(), rows: people().flat().includes("Jordan Hayes") };
+    await setBusinesses(both);
+    await setBusinesses({ [A]: ERASER });
+
+    expect(inA).toBe(true);
+    expect(inB).toEqual({ confirm: null, rows: true });
+    expect(confirm()).toBeNull();
+    expect(sentTo("eraseMember")).toEqual([]);
+  });
+
+  it.each(["member_has_started_job", "permission_denied", "ok"])(
+    "Given an erase in A answers %s after the page changed to B, then B's own confirm for the same person and B's team stay as they are",
+    async (answer) => {
+      world.members[B] = [member()];
+      await openPage("/team");
+      await pressFocused(named(host, "Erase Jordan's data"));
+      const release = hold("eraseMember");
+      await press(inConfirm("Erase for good"));
+      await setBusinesses({ [B]: ERASER });
+      await pressFocused(named(host, "Erase Jordan's data"));
+      const before = words(confirm());
+
+      await act(async () =>
+        release(
+          (answer === "ok"
+            ? ok({
+                member: { businessId: A, userId: JORDAN, erasedAt: "2026-12-22T20:10:00.000Z" },
+              })
+            : failed(answer)) as never,
+        ),
+      );
+      await calm();
+
+      expect(before).toContain("Erase Jordan's data?");
+      expect(words(confirm())).toBe(before);
+      expect(people().flat()).toContain("Dani Reyes");
+      expect(sentTo("eraseMember").map(({ input }) => input.body?.businessId)).toEqual([A]);
+    },
+  );
 });
