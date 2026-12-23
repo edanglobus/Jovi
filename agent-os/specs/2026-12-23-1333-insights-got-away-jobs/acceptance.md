@@ -5,23 +5,23 @@ Each line becomes one test with the same words. Sources: product spec F9 and F10
 
 ## Card (`features/insights/owner-insights.dom.test.tsx`)
 
-- [ ] Given 5 jobs got away in December 2026, when Insights shows, then the card has a link "See the 5 jobs" to `/jobs?month=2026-12&gotAway=true`
-- [ ] Given 1 job got away, when Insights shows, then the link reads "See the job"
-- [ ] Given a past month is picked, when Insights shows, then the link holds that month
-- [ ] Given no job got away, when Insights shows, then the card has no link
+- [x] Given 5 jobs got away in December 2026, when Insights shows, then the card has a link "See the 5 jobs" to `/jobs?month=2026-12&gotAway=true`
+- [x] Given 1 job got away, when Insights shows, then the link reads "See the job"
+- [x] Given a past month is picked, when Insights shows, then the link holds that month
+- [x] Given no job got away, when Insights shows, then the card has no link
 
 ## URL (`features/ui/jobs-drill.test.ts`)
 
-- [ ] Given a got away drill, when its link is made and read back, then it is the same drill
-- [ ] Given `gotAway` with any value but true, or next to another value, when the URL is read, then there is no drill
+- [x] Given a got away drill, when its link is made and read back, then it is the same drill
+- [x] Given `gotAway` with any value but true, or next to another value, when the URL is read, then there is no drill
 
 ## Jobs list (`features/jobs/drill.test.ts`)
 
-- [ ] Given a got away drill, when the search body is made, then `cancelKinds` has every reason but `made_by_mistake`
-- [ ] Given a got away drill for November 2026 in America/Chicago, when the search body is made, then `canceledFrom` is 2026-11-01T05:00:00.000Z and `canceledTo` is 2026-12-01T06:00:00.000Z (the clock changes in between)
-- [ ] Given a got away drill, when the search body is made, then it has no `doneFrom`, `doneTo`, `from` or `to`
-- [ ] Given any other drill, when the search body is made, then it has no cancel filter
-- [ ] Given a got away drill, when the chip is worded, then it reads "What got away · December 2026"
+- [x] Given a got away drill, when the search body is made, then `cancelKinds` has every reason but `made_by_mistake`
+- [x] Given a got away drill for November 2026 in America/Chicago, when the search body is made, then `canceledFrom` is 2026-11-01T05:00:00.000Z and `canceledTo` is 2026-12-01T06:00:00.000Z (the clock changes in between)
+- [x] Given a got away drill, when the search body is made, then it has no `doneFrom`, `doneTo`, `from` or `to`
+- [x] Given any other drill, when the search body is made, then it has no cancel filter
+- [x] Given a got away drill, when the chip is worded, then it reads "What got away · December 2026"
 
 ## Permissions
 

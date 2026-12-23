@@ -1,7 +1,8 @@
 // A This month drill on the jobs page (B266): the search body parts and the chip words. The bar
 // counts done jobs closed in the month (business time), so the list asks the same: the done range,
 // never the start-time from/to. Spec: agent-os/specs/2026-12-18-2201-month-drilldown
-import { type JobSearch, monthBounds } from "@jovi/shared";
+// What got away counts canceled jobs, so its drill asks the canceled range (B523).
+import { cancelKinds, type JobSearch, monthBounds } from "@jovi/shared";
 import { t } from "../../i18n";
 import {
   type DrillNames,
@@ -10,6 +11,9 @@ import {
   type JobsDrill,
   jobsDrillSearch,
 } from "../ui";
+
+/** A job made by mistake is not one that got away. */
+const GOT_AWAY = cancelKinds.filter((kind) => kind !== "made_by_mistake");
 
 /** The value's own filter, if the drill has one. */
 function valuePart(drill: JobsDrill): Partial<JobSearch> {
@@ -22,9 +26,10 @@ function valuePart(drill: JobsDrill): Partial<JobSearch> {
   return {};
 }
 
-/** The drill's search parts: its value and the month's done range in the business time zone. */
+/** The drill's search parts: its value and the month's range in the business time zone. */
 export function drillBody(drill: JobsDrill, timeZone: string): Partial<JobSearch> {
   const { from, to } = monthBounds(drill.month, timeZone);
+  if (drill.gotAway) return { cancelKinds: GOT_AWAY, canceledFrom: from, canceledTo: to };
   return { ...valuePart(drill), doneFrom: from, doneTo: to };
 }
 
