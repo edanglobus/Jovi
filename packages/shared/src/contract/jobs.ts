@@ -1,7 +1,12 @@
 // Jobs routes and shapes. Job types belong to the jobs module (architecture.md).
 // Create job spec: agent-os/specs/2026-12-13-2230-create-job
 import { z } from "zod";
-import { MAX_CALENDAR_DAYS, MAX_CLOSE_CENTS } from "../constants/limits";
+import {
+  MAX_CALENDAR_DAYS,
+  MAX_CLOSE_CENTS,
+  UNDO_ADD_SECONDS,
+  UNDO_ADD_TAKEN_SECONDS,
+} from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
@@ -198,6 +203,87 @@ export const createJob = defineRoute({
       when: "The phone has an open job and allowOpenJob is not true. details lists each open job (path openJobIds, message = job id) when the caller may see all jobs",
     },
     { status: 409, code: "job_id_taken", when: "Another job, not the caller's own, has this id" },
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-23-0032-tech-adds-job (B435)
+/**
+ * A job as the tech who added it gets it back. No customerId: the same id on two jobs would tell
+ * the tech that the business already knew the customer.
+ */
+export const ownJobSchema = jobSchema.omit({ customerId: true });
+export type OwnJob = z.infer<typeof ownJobSchema>;
+
+export const addOwnJob = defineRoute({
+  id: "addOwnJob",
+  method: "post",
+  path: "/v1/own-jobs",
+  tag: "jobs",
+  summary:
+    "A tech adds a job for a business they work for. It is theirs at once (accepted), with their usual split. The answer is the same whether or not the business knows the customer. Sending the same id again answers the saved job",
+  access: "job.add_own",
+  body: createJob.body
+    // The owner's to set, and not on the tech's form.
+    .omit({ leadSource: true, urgent: true, durationMinutes: true })
+    .extend({
+      customerName: z
+        .string()
+        .trim()
+        .min(1)
+        .max(80)
+        .optional()
+        .describe("Kept on the job; fills the business's customer only where it has no name"),
+      customerEmail: customerEmailSchema
+        .optional()
+        .describe("Kept on the job; fills the business's customer only where it has no email"),
+      allowOpenJob: z
+        .boolean()
+        .default(false)
+        .describe("Send true after the tech saw the warning about their own open job"),
+    }),
+  response: { status: 201, schema: z.object({ job: ownJobSchema }) },
+  errors: [
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "As createJob: a field is missing or wrong, a custom field breaks its job type (path customFields.<key>), the job type is not in the business (path jobTypeId), or scheduledAt is too far in the past (path scheduledAt). Sending the same id again answers the saved job, never this",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+    {
+      status: 409,
+      code: "open_job_exists",
+      when: "The caller holds an open job for this phone in this business and allowOpenJob is not true. details lists each one (path openJobIds, message = job id). An open job the caller does not hold is never told",
+    },
+    {
+      status: 409,
+      code: "job_id_taken",
+      when: "Another job has this id, or the caller added it and it is not theirs any more (undone, given back or given to someone else)",
+    },
+  ],
+});
+
+export const undoOwnJob = defineRoute({
+  id: "undoOwnJob",
+  method: "post",
+  path: "/v1/own-jobs/{jobId}/undo",
+  tag: "jobs",
+  summary: `Undo a job the caller just added: it is gone and the owner never gets a notice. The app offers it for ${UNDO_ADD_SECONDS} seconds; the API takes it until ${UNDO_ADD_TAKEN_SECONDS} seconds after the save. A repeat answers the same`,
+  access: "job.add_own",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({ businessId: z.uuid() }),
+  // Nothing about the customer: it must not tell whether the business knew them before.
+  response: { status: 200, schema: z.object({ jobId: z.uuid() }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or did not add this job as a tech",
+    },
+    {
+      status: 409,
+      code: "undo_too_late",
+      when: `More than ${UNDO_ADD_TAKEN_SECONDS} seconds passed, or the job is not theirs and accepted any more`,
+    },
   ],
 });
 

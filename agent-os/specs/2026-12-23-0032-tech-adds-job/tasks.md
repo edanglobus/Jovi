@@ -1,10 +1,17 @@
-# Tasks: {Feature name}
+# Tasks: a tech adds a job for a business (B435)
 
-Status: draft | approved | in progress | done
-Spec approved by: {person} on {date}
+Status: approved
+Spec approved by: Edan on 2026-12-22 (parent spec `2026-12-22-2200-tech-web-accounts`, slice derived by autopilot)
 
-- [ ] 1. Save spec documentation
-- [ ] 2. Write failing tests for {area} (red)
-- [ ] 3. Make them pass (green), refactor
-- [ ] 4. ...
-- [ ] N. `pnpm verify` green, retro done, PR opened
+- [x] 1. Spec; contract `addOwnJob` and `undoOwnJob` defined and exported, not in `jobRoutes` yet; key `job.add_own`
+      with its catalog migration
+- [ ] 2. Red, contract: both routes in `jobRoutes`, list access on the address routes, `job_added` and `addedJob`,
+      descriptions of `workContactSchema.email` and `customerId`; `pnpm contract`
+- [ ] 3. Red, SQL: the three new files, `business_isolation.sql`, `create_business` role lines
+- [ ] 4. Red, API: routes, use cases, repo and queue handler tests; words of the category in both apps
+- [ ] 5. Migration: tech role and `create_business`, `jobs.tech_adds`, add, undo, notice; then the reads of the table in
+      `shape.md` through one contact helper. `hot_query_plans.sql` stays green
+- [ ] 6. API: list access, use cases, repo, routes, queue handler, wired in `index.ts` and `app.ts`
+- [ ] 7. Words in `apps/web` and `apps/mobile` `en.ts`; `architecture.md` doors, `supabase/AGENTS.md`, F17 in
+      `product-spec.md`
+- [ ] 8. `pnpm verify` and `pnpm test:db` green, reviewers (code, spec, security, db), retro, PR ready
