@@ -228,6 +228,9 @@ const BLOCKS = [
   // Spec: agent-os/specs/2026-12-22-2301-get-started-card (B330).
   "ProgressBar",
   "StepRow",
+  // Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4 (B351).
+  "TabBar",
+  "TabPage",
 ];
 const parsed = new Map();
 

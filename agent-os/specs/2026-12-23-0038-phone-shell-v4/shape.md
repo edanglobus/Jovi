@@ -49,7 +49,7 @@ No API, contract or table change.
   does not grow them at all)
 
 `TabPage`: `bg/page`, title `text-large-title` (34/41, 700) with `role="heading"`, subtitle `body` in
-`text/tertiary`, title 20 from the side, content 16, 16 between blocks. The title stays in place while the content
+`text/tertiary`, title 20 from the side, content 16, 16 between blocks (14 under the title, as drawn). The title stays in place while the content
 scrolls, as today.
 
 ### `features/shell`

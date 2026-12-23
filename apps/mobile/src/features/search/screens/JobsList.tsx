@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
 import { FilterSheet } from "../components/FilterSheet";
 import { SavedSetsSheet } from "../components/SavedSetsSheet";
@@ -83,6 +84,7 @@ function Jobs({
   onSetsClose: () => void;
 }) {
   const router = useRouter();
+  const room = useTabBarRoom();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [picks, setPicks] = useState<SearchPicks>(noPicks);
@@ -248,7 +250,7 @@ function Jobs({
             </View>
           </View>
         }
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: room + space.sm }]}
         onEndReached={() => {
           if (jobs.list.hasNextPage && !jobs.list.isFetchingNextPage) {
             void jobs.list.fetchNextPage();

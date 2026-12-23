@@ -22,6 +22,14 @@ Before writing code that touches an Expo, EAS or React Native API:
   `personName(name)` for a row with a person id and a null name ("Removed person", B283)
 - Standards: `@agent-os/standards/mobile/features.md`, `components.md`, `ui-and-design.md`
 
+## Shell (B351, `features/shell`)
+
+- The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
+  list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
+- A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
+- A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
+  Long typed flows stay `modal`
+
 ## Commands
 
 ```bash
