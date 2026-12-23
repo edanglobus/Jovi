@@ -52,6 +52,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Estimate          | Priced line items sent to the customer before the work; approved by email link or by hand. Say "estimate", never "quote" (V0 light F16)     | `estimate`, `estimateId`                       |
 | Invoice           | The receipt with line items and an invoice number per business; frozen once sent, paid marked by hand in V0                                 | `invoice`, `invoiceId`                         |
 | Undo paid         | The owner takes back a paid mark made by mistake: the invoice is unpaid (`sent`) again. Moves no money, not a refund (B421)                 | `undoInvoicePaid`, `paid_undone_at`            |
+| Went out paid     | The invoice was sent marked paid, that was undone and it is unpaid now: its PDF still says paid, so make a new version, not a resend (B494) | `wentOutPaid`, `sent_as_paid`                  |
 | Delete my account | A person deletes their own login and personal data. Not "erase", which the owner does to a member                                           | `deleteMyAccount`                              |
 | Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |
 | Entitlement       | What the subscription allows (e.g. `jobs.create` needs an active plan)                                                                      | `entitlement`                                  |
