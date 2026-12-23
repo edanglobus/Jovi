@@ -26403,7 +26403,7 @@ paths:
         "409":
           description:
             "attachment_id_taken: The id is already used for another job, kind or person, or the
-            file is finished"
+            file is finished, or its file is already in Storage: finish it"
           content:
             application/json:
               schema:

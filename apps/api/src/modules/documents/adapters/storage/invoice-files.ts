@@ -1,12 +1,12 @@
 // The storage integration as the documents ports (B410): the signer uses the caller's token
 // (request path), the writer the secret key (queue handler only, ADR 0015).
-import { type FileStorage, type StorageWriter, signed } from "../../../../integrations/storage";
+import { type FileStorage, type StorageWriter, signedRead } from "../../../../integrations/storage";
 import type { InvoiceFileWriter, InvoiceLinkSigner } from "../../application/ports";
 
 export function createInvoiceLinkSigner(storage: FileStorage): InvoiceLinkSigner {
   return {
     read: ({ bucket, path }, accessToken, seconds) =>
-      signed(() => storage.signRead({ bucket, path, accessToken, seconds })),
+      signedRead(() => storage.signRead({ bucket, path, accessToken, seconds })),
   };
 }
 

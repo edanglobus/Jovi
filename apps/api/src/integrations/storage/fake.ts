@@ -19,8 +19,8 @@ export type FakeStorageCall =
 /** Every port in one fake, so a test sees every call in one list. */
 export interface FakeFileStorage extends FileStorage, StorageRemover, StorageWriter {
   calls: FakeStorageCall[];
-  /** Set to act out Storage saying no or being down; undefined signs again. */
-  fail: "refused" | "unavailable" | undefined;
+  /** Set to act out Storage saying no, having the file already (uploads) or being down; undefined signs again. */
+  fail: "refused" | "already_there" | "unavailable" | undefined;
 }
 
 const link = (kind: string, bucket: string, path: string, seconds: number): SignedLink => ({
@@ -35,6 +35,7 @@ export function createFakeFileStorage(): FakeFileStorage {
     fail: undefined,
     async signUpload({ bucket, path, accessToken }) {
       storage.calls.push({ op: "signUpload", bucket, path, accessToken });
+      if (storage.fail === "already_there") throw new StorageRefused("sign_upload", 400, true);
       failIfSet("sign_upload");
       return link("upload/sign", bucket, path, UPLOAD_LINK_SECONDS);
     },

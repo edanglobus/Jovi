@@ -71,6 +71,12 @@ export interface SignFailure {
 }
 export type Signed = { ok: true; link: SignedLink } | { ok: false; failure: SignFailure };
 
+/** An upload link can also fail because Storage has the file already (B500). */
+export type UploadFailure =
+  | SignFailure
+  | { reason: "already_there"; step: string; status: number | undefined };
+export type SignedUpload = { ok: true; link: SignedLink } | { ok: false; failure: UploadFailure };
+
 /** A use case's answer when Storage did not sign: the route logs `storage` and picks the code. */
 export interface StorageFailed {
   ok: false;
@@ -78,15 +84,15 @@ export interface StorageFailed {
   storage: SignFailure;
 }
 
-export const storageFailed = (failure: SignFailure): StorageFailed => ({
-  ok: false,
-  error: failure.reason === "refused" ? "storage_refused" : "storage_unavailable",
-  storage: failure,
-});
+/** `already_there` is a refusal like any other, unless the use case answered it before (photos do). */
+export const storageFailed = ({ reason, step, status }: UploadFailure): StorageFailed =>
+  reason === "unavailable"
+    ? { ok: false, error: "storage_unavailable", storage: { reason, step, status } }
+    : { ok: false, error: "storage_refused", storage: { reason: "refused", step, status } };
 
 /** Signs Storage links with the caller's own access token. */
 export interface LinkSigner {
-  upload(target: FileTarget, accessToken: string): Promise<Signed>;
+  upload(target: FileTarget, accessToken: string): Promise<SignedUpload>;
   read(target: FileTarget, accessToken: string, seconds: number): Promise<Signed>;
 }
 

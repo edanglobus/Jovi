@@ -36,6 +36,8 @@ export const startUpload =
     if (started.outcome === "too_many_pending") return err(`too_many_pending_${started.limit}`);
     if (started.outcome !== "started") return err(started.outcome);
     const signed = await signer.upload(started, accessToken);
+    // The same person's own pending file whose PUT landed (B500): the caller goes on to finish.
+    if (!signed.ok && signed.failure.reason === "already_there") return err("taken");
     if (!signed.ok) return storageFailed(signed.failure);
     return ok({ attachmentId: request.id, upload: { ...signed.link, method: "PUT" as const } });
   };

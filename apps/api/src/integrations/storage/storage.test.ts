@@ -10,6 +10,8 @@ import {
   createSupabaseStorageRemover,
   StorageRefused,
   StorageUnavailable,
+  signed,
+  signedRead,
 } from "./index";
 
 const SUPABASE_URL = "https://abc.supabase.co";
@@ -185,7 +187,48 @@ describe("Supabase Storage adapter", () => {
   );
 });
 
+// Spec: agent-os/specs/2026-12-23-2335-photo-upload-try-again (B500).
+describe("a link for a file Storage already has", () => {
+  it.each(["409", 409])(
+    "given Storage answers a Duplicate (`statusCode` %j) to the link request, when an upload link is signed, then the failure says `already_there`, and no body, path or token is in it",
+    async (statusCode) => {
+      const message = "The resource already exists";
+      const { storage } = adapter({
+        "POST /storage/v1/object/upload/sign/": {
+          status: 400,
+          body: { statusCode, error: "Duplicate", message },
+        },
+      });
+
+      const answer = await signed(() =>
+        storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN }),
+      );
+
+      expect(answer).toEqual({
+        ok: false,
+        failure: { reason: "already_there", step: "sign_upload", status: 400 },
+      });
+      for (const secret of [message, "Duplicate", PATH, ACCESS_TOKEN]) {
+        expect(JSON.stringify(answer)).not.toContain(secret);
+      }
+    },
+  );
+});
+
 describe("fake Storage", () => {
+  it("given the fake has the file already, when a link is signed, then an upload says `already_there` and `signedRead` only `refused`", async () => {
+    const storage = createFakeFileStorage();
+    storage.fail = "already_there";
+    const upload = () => storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: "t" });
+
+    const asUpload = await signed(upload);
+    const asRead = await signedRead(upload);
+
+    const failure = { step: "sign_upload", status: 400 };
+    expect(asUpload).toEqual({ ok: false, failure: { reason: "already_there", ...failure } });
+    expect(asRead).toEqual({ ok: false, failure: { reason: "refused", ...failure } });
+  });
+
   it("given a path, when an upload link is signed, then the link points at the bucket and path and the call is kept", async () => {
     const storage = createFakeFileStorage();
 

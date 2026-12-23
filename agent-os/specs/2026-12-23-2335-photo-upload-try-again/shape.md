@@ -23,7 +23,7 @@ test "signing upload url of an existent key" (400, body `409`). Not run against 
   409 for other things too, so 409 in the body alone is not enough
 - API: `signUpload` uses it, and the failure's `reason` gains `already_there`. `startUpload` answers it as
   `taken`, so the route answers the existing 409 `attachment_id_taken`. Phone and web already go on to
-  finish on that code, so apps installed today are fixed too
+  finish on that code, so apps installed today are fixed too. Read links use `signedRead`, which never says `already_there`
 - Phone `putAnswerFor(status, body)` and web `put()` in `finished-photo.ts` use it. The body is read only
   when the PUT was not ok, and never logged
 

@@ -12,6 +12,7 @@ import * as storageIntegration from "../../../../integrations/storage";
 import {
   createFakeFileStorage,
   createFakeLogoReader,
+  createSupabaseFileStorage,
   type LogoReader,
 } from "../../../../integrations/storage";
 import { loadConfig } from "../../../../platform/config";
@@ -1672,5 +1673,111 @@ describe("business logo permissions (B148)", () => {
     await expectNotFound(answers);
     expect(await logoRows(a.businessId)).toEqual(rowsBefore);
     expect((await logoOf(await readLogo(a, a.olive)))?.id).toBe(current);
+  });
+});
+
+// B500. Spec: agent-os/specs/2026-12-23-2335-photo-upload-try-again. The real Storage adapter
+// answers the upload link here, over a fake fetch, so the whole way from Storage's body is tested.
+const DUPLICATE = { statusCode: "409", error: "Duplicate", message: "The resource already exists" };
+
+/** The same app and database, with Storage saying `body` (HTTP 400) to every upload link. */
+function refusingLinks<S extends Shop>(
+  s: S,
+  body: Record<string, unknown>,
+  deps: Record<string, unknown> = {},
+): S {
+  const real = createSupabaseFileStorage({
+    url: "https://abc.supabase.co",
+    publishableKey: "sb_publishable_fake_test_key",
+    fetch: (async () => new Response(JSON.stringify(body), { status: 400 })) as typeof fetch,
+  });
+  const app = db.app({
+    ...deps,
+    storage: { ...s.storage, signUpload: real.signUpload },
+  } as Parameters<TestDb["app"]>[0]);
+  return { ...s, app };
+}
+
+/** Ann's photo: started, its file in Storage, never finished (the PUT's answer was lost). */
+async function lostPhoto() {
+  const s = await shop();
+  const jobId = await job(s, s.ann);
+  const body = photo(s, jobId);
+  const started = await start(s, s.ann, body);
+  expect(started.status, await started.clone().text()).toBe(201);
+  await putInStorage("job-media", `${s.businessId}/${jobId}/${body.id}`);
+  return { s, jobId, body };
+}
+
+describe("try again after a lost answer (B500)", () => {
+  it("Given a pending photo whose file is in Storage, when the same person starts it again, then the answer is 409 `attachment_id_taken`, and finish then answers it as ready", async () => {
+    const { s, body } = await lostPhoto();
+    const hosted = refusingLinks(s, DUPLICATE);
+
+    const again = await start(hosted, s.ann, body);
+    const finished = await finish(hosted, s.ann, body.id);
+
+    expect(again.status, await again.clone().text()).toBe(409);
+    expect(await codeOf(again)).toBe("attachment_id_taken");
+    expect(finished.status, await finished.clone().text()).toBe(200);
+    expect((await rowsOf(body.id))[0]?.state).toBe("ready");
+  });
+
+  it("Given Storage refuses the link for any other reason, when a photo is started, then the answer is still 404 `not_found`", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.ann);
+    const hosted = refusingLinks(s, { statusCode: "409", error: "InvalidRequest" });
+
+    const response = await start(hosted, s.ann, photo(s, jobId));
+
+    expect(response.status, await response.clone().text()).toBe(404);
+    expect(await codeOf(response)).toBe("not_found");
+  });
+
+  it("Given a logo whose file is in Storage, when its id is started again, then the answer is still 404 `not_found`", async () => {
+    const s = await logoShop();
+    const body = logoBody();
+    const started = await startLogo(s, s.olive, body);
+    expect(started.status, await started.clone().text()).toBe(201);
+    await putInStorage("logos", `${s.businessId}/${body.id}`, body.sizeBytes, body.mimeType);
+    const hosted = refusingLinks(s, DUPLICATE, { logoReader: s.reader });
+
+    const again = await startLogo(hosted, s.olive, body);
+
+    expect(again.status, await again.clone().text()).toBe(404);
+    expect(await codeOf(again)).toBe("not_found");
+  });
+
+  it("Given another person, or a person of business B, when they start a photo id whose file is in Storage, then they get what they get today (409 `attachment_id_taken` or 404) and can't finish it (404)", async () => {
+    const { s, body } = await lostPhoto();
+    const other = await shop();
+    const otherJobId = await job(other, other.ann);
+    const hosted = refusingLinks(s, DUPLICATE);
+    const hostedOther = refusingLinks(other, DUPLICATE);
+
+    const starts = {
+      owner: await start(hosted, s.olive, body),
+      otherTech: await start(hosted, s.al, body),
+      businessBNamingA: await start(hostedOther, other.ann, body),
+      businessBOwnJob: await start(
+        hostedOther,
+        other.ann,
+        photo(other, otherJobId, { id: body.id }),
+      ),
+    };
+    const finishes = [
+      await finish(hosted, s.olive, body.id),
+      await finish(hosted, s.al, body.id),
+      await finish(hostedOther, other.ann, body.id, s.businessId),
+      await finish(hostedOther, other.ann, body.id),
+    ];
+
+    expect(
+      Object.fromEntries(Object.entries(starts).map(([who, answer]) => [who, answer.status])),
+    ).toEqual({ owner: 409, otherTech: 404, businessBNamingA: 404, businessBOwnJob: 409 });
+    for (const response of finishes) {
+      expect(response.status, await response.clone().text()).toBe(404);
+    }
+    expect((await rowsOf(body.id))[0]?.state).toBe("pending");
   });
 });
