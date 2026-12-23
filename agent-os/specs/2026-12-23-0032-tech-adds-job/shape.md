@@ -9,10 +9,10 @@ business already knew this phone. Not even that something was hidden.
 
 ## Routes (contract first: `packages/shared/src/contract/jobs.ts`)
 
-| Method | Path                         | Access        | Id           | Answer                              |
-| ------ | ---------------------------- | ------------- | ------------ | ----------------------------------- |
-| POST   | `/v1/own-jobs`               | `job.add_own` | `addOwnJob`  | 201 `{ job }`, with no `customerId` |
-| POST   | `/v1/own-jobs/{jobId}/undo`  | `job.add_own` | `undoOwnJob` | 200 `{ jobId }`                     |
+| Method | Path                        | Access        | Id           | Answer                              |
+| ------ | --------------------------- | ------------- | ------------ | ----------------------------------- |
+| POST   | `/v1/own-jobs`              | `job.add_own` | `addOwnJob`  | 201 `{ job }`, with no `customerId` |
+| POST   | `/v1/own-jobs/{jobId}/undo` | `job.add_own` | `undoOwnJob` | 200 `{ jobId }`                     |
 
 - **addOwnJob input**: createJob's body without `leadSource`, `urgent` and `durationMinutes` (not on the form)
 - **addOwnJob errors**: 400 `validation_failed` as createJob; 404 `not_found` (not in the business); 409
@@ -59,15 +59,15 @@ business already knew this phone. Not even that something was hidden.
 One helper gives the contact; every read below uses it. It applies to the caller who added the job and lacks
 `customer.view`. Other techs and the owner read as today.
 
-| Read                                        | Today it would leak         | Now                                            |
-| ------------------------------------------- | --------------------------- | ---------------------------------------------- |
-| `getJobWork`, `acceptOffer` (given again)   | saved name, saved email     | typed name and email, null when not typed      |
-| `searchJobs` rows                           | saved name                  | typed name                                     |
-| `searchJobs` term                           | a hit on the saved name     | matches the typed name, phone, address, notes  |
-| `customerId` in every job answer and row    | same id before and after    | the empty UUID (all zeros); filter finds none  |
-| Estimate and invoice send                   | sent, or `no_customer_email`| `no_customer_email` when no email was typed    |
-| Invoice `billTo` while open                 | saved name                  | typed name                                     |
-| Invoice PDF link while open                 | saved name in the file      | 404, as after close                            |
+| Read                                      | Today it would leak          | Now                                           |
+| ----------------------------------------- | ---------------------------- | --------------------------------------------- |
+| `getJobWork`, `acceptOffer` (given again) | saved name, saved email      | typed name and email, null when not typed     |
+| `searchJobs` rows                         | saved name                   | typed name                                    |
+| `searchJobs` term                         | a hit on the saved name      | matches the typed name, phone, address, notes |
+| `customerId` in every job answer and row  | same id before and after     | the empty UUID (all zeros); filter finds none |
+| Estimate and invoice send                 | sent, or `no_customer_email` | `no_customer_email` when no email was typed   |
+| Invoice `billTo` while open               | saved name                   | typed name                                    |
+| Invoice PDF link while open               | saved name in the file       | 404, as after close                           |
 
 - The email itself still goes to the business's saved address with the saved name: the customer is the owner's
 - **Email typed at close**: on a job they added it fills only an empty email, and counts as typed. On a job the
