@@ -149,19 +149,21 @@ export function weekBlockLine(calendar: Calendar, job: CalendarJob): string {
   });
 }
 
+/** "offered to 2" while offers are open (no price then), else the price, else "". */
+function offerOrPrice(job: CalendarJob): string {
+  if (job.status === "offered" && job.offeredTo > 0)
+    return t("calendar.assign.offeredTo", { count: job.offeredTo });
+  if (job.quotedPriceCents === null) return "";
+  return formatMoney(job.quotedPriceCents as Cents, DEFAULT_LOCALE, "USD", { trimZeroCents: true });
+}
+
 /**
- * A Day block's second line: "Sunset Park · $120", or "Bay Ridge · offered to 2" while offers are
- * open (no price then), or the address alone with no price.
+ * A Day block's second line: "Sunset Park · $120" or "Bay Ridge · offered to 2". Only the part
+ * there is when the address is hidden ("") or there is no price.
  */
 export function dayBlockLine(job: CalendarJob): string {
-  if (job.status === "offered" && job.offeredTo > 0) {
-    const what = t("calendar.assign.offeredTo", { count: job.offeredTo });
-    return t("calendar.dayBlockLine", { place: job.address, what });
-  }
-  if (job.quotedPriceCents === null) return job.address;
-  const what = formatMoney(job.quotedPriceCents as Cents, DEFAULT_LOCALE, "USD", {
-    trimZeroCents: true,
-  });
+  const what = offerOrPrice(job);
+  if (job.address === "" || what === "") return job.address || what;
   return t("calendar.dayBlockLine", { place: job.address, what });
 }
 

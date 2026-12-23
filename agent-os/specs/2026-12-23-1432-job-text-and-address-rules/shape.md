@@ -85,6 +85,9 @@ lands first.
 
 - Tabs and line breaks in a name or address are refused too, not only NUL: same as `editCustomer`
 - Cancel, close and the other text fields of jobs are not in this PR (see acceptance, out of scope)
+- Half a surrogate pair is refused in the same fields ("No broken characters"): the same 500 in a custom
+  field or an edit. `oneLine` drops it, so a cut emoji never blocks the form
+- Text of control characters only counts as blank in both forms
 - `jobs_read` is not changed: a policy is an access choice, and nothing can reach it. A question for Edan
 
 ## Other open PRs

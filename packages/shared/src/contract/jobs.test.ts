@@ -14,6 +14,7 @@ import {
   editJobType,
   exportJobs,
   getBoard,
+  getCalendar,
   getCanceledJob,
   getFreeTechs,
   getJobDetail,
@@ -1173,5 +1174,167 @@ describe("Cancel reason filters: input", () => {
 
     expect(equal).toEqual(bodies.map(() => ["canceledTo"]));
     expect(after).toEqual(bodies.map(() => ["canceledTo"]));
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules
+describe("text of a job (B524)", () => {
+  type Fields = Record<string, unknown>;
+  interface Parsed {
+    success: boolean;
+    data?: Fields;
+    error?: { issues: { path: PropertyKey[]; message: string }[] };
+  }
+  /** The three routes that take job text, each with a good body plus `fields`. */
+  const routes: Record<string, (fields: Fields) => Parsed> = {
+    createJob: (fields) => createJob.body.safeParse({ ...body, ...fields }),
+    addOwnJob: (fields) => addOwnJob.body.safeParse({ ...body, ...fields }),
+    editJob: (fields) =>
+      editJob.body.safeParse({
+        businessId: BUSINESS,
+        jobTypeId: TYPE,
+        customFields: {},
+        ...fields,
+      }),
+  };
+  const all = Object.keys(routes);
+  const NOT_LINES = ["\u0000", "\u0007", "\u000b", "\u001b", "\u007f", "\u0085", "\u009f"];
+  const ANY = [...NOT_LINES, "\t", "\n", "\r", "\r\n"];
+
+  /** One line per route and character: "createJob 0000 -> address: No control characters". */
+  const answers = (names: string[], characters: string[], fields: (text: string) => Fields) =>
+    names.flatMap((name) =>
+      characters.map((character) => {
+        const parsed = routes[name]?.(fields(`Car${character}la`));
+        const said = parsed?.success
+          ? "passes"
+          : parsed?.error?.issues.map((one) => `${one.path.join(".")}: ${one.message}`).join(", ");
+        return `${name} ${codes(character)} -> ${said}`;
+      }),
+    );
+  const codes = (text: string) =>
+    [...text].map((one) => one.charCodeAt(0).toString(16).padStart(4, "0")).join(" ");
+  const refusedOn = (names: string[], characters: string[], path: string) =>
+    names.flatMap((name) =>
+      characters.map((one) => `${name} ${codes(one)} -> ${path}: No control characters`),
+    );
+
+  it("Given a NUL, tab, line break, DEL or C1 character inside `customerName`, when `createJob` or `addOwnJob` is parsed, then it fails on `customerName`", () => {
+    const names = ["createJob", "addOwnJob"];
+
+    const said = answers(names, ANY, (customerName) => ({ customerName }));
+
+    expect(said).toEqual(refusedOn(names, ANY, "customerName"));
+  });
+
+  it("Given the same inside `address`, when `createJob`, `addOwnJob` or `editJob` is parsed, then it fails on `address`", () => {
+    const said = answers(all, ANY, (address) => ({ address }));
+
+    expect(said).toEqual(refusedOn(all, ANY, "address"));
+  });
+
+  it("Given the same inside a text custom field, when `createJob`, `addOwnJob` or `editJob` is parsed, then it fails on `customFields.<key>`", () => {
+    const said = answers(all, ANY, (vehicle_make) => ({ customFields: { vehicle_make } }));
+
+    expect(said).toEqual(refusedOn(all, ANY, "customFields.vehicle_make"));
+  });
+
+  it("Given a control character other than a tab or line break inside `notes`, when any of the three is parsed, then it fails on `notes`", () => {
+    const said = answers(all, NOT_LINES, (notes) => ({ notes }));
+
+    expect(said).toEqual(refusedOn(all, NOT_LINES, "notes"));
+  });
+
+  it("Given `notes` with tabs, `\\n`, `\\r\\n` and `\\r`, when any of the three is parsed, then it passes and every line break is `\\n`", () => {
+    const notes = "Gate\t42\nDog\r\nCall first\rRing twice\r\n\r\nBye";
+
+    const saved = all.map((name) => routes[name]?.({ notes }).data?.notes);
+
+    expect(saved).toEqual(all.map(() => "Gate\t42\nDog\nCall first\nRing twice\n\nBye"));
+  });
+
+  it("Given a tab or line break only at the ends of a name or address, when it is parsed, then it is trimmed and passes", () => {
+    const fields = { customerName: "\tCarla\r\n", address: "\n1 Main St\t" };
+
+    const created = routes.createJob?.(fields).data;
+    const added = routes.addOwnJob?.(fields).data;
+    const edited = routes.editJob?.({ address: fields.address }).data;
+
+    const trimmed = { customerName: "Carla", address: "1 Main St" };
+    expect(created).toMatchObject(trimmed);
+    expect(added).toMatchObject(trimmed);
+    expect(edited).toMatchObject({ address: "1 Main St" });
+  });
+
+  it('Given letters of other languages, emoji and "·", when they are in any of these fields, then they pass', () => {
+    const text = "José Иван דנה محمد 王芳 👩‍🔧 · 4B";
+    const shared = { address: text, notes: text, customFields: { vehicle_make: text } };
+
+    const created = routes.createJob?.({ ...shared, customerName: text }).data;
+    const added = routes.addOwnJob?.({ ...shared, customerName: text }).data;
+    const edited = routes.editJob?.(shared).data;
+
+    expect(created).toMatchObject({ ...shared, customerName: text });
+    expect(added).toMatchObject({ ...shared, customerName: text });
+    expect(edited).toMatchObject(shared);
+  });
+
+  it("Given half a surrogate pair in a name, address, notes or custom field, when any of the three is parsed, then it fails on that field", () => {
+    const cut = "Dana \ud83d";
+    const said = (name: string, fields: Fields) =>
+      routes[name]?.(fields).error?.issues.map((one) => `${one.path.join(".")}: ${one.message}`);
+
+    const shared = all.map((name) =>
+      said(name, { address: cut, notes: cut, customFields: { vehicle_make: cut } })?.sort(),
+    );
+    const names = ["createJob", "addOwnJob"].map((name) => said(name, { customerName: cut }));
+
+    const problem = (path: string) => `${path}: No broken characters`;
+    expect(shared).toEqual(
+      all.map(() => ["address", "customFields.vehicle_make", "notes"].map(problem)),
+    );
+    expect(names).toEqual([[problem("customerName")], [problem("customerName")]]);
+  });
+
+  it("Given a saved job whose custom field has a tab, when an answer with it is parsed, then it passes", () => {
+    const customFields = { vehicle_make: "Honda\tCivic" };
+    const list = [{ key: "vehicle_make", label: "Vehicle make", value: "Honda\tCivic" }];
+
+    const saved = jobSchema.shape.customFields.safeParse(customFields);
+    const shown = getJobWork.response.schema.shape.customFieldList.safeParse(list);
+
+    expect(saved.data).toEqual(customFields);
+    expect(shown.data).toEqual(list);
+  });
+});
+
+describe("getCalendar contract: hidden address (B531)", () => {
+  it('Given an answer with `address` `""`, when it is parsed with the contract, then it passes', () => {
+    const job = {
+      id: JOB,
+      status: "accepted",
+      urgent: false,
+      techId: null,
+      jobType: { name: "Rekey", icon: "key" },
+      address: "",
+      start: "2026-12-14T15:00:00.000Z",
+      minutes: 30,
+      quotedPriceCents: null,
+      offeredTo: 0,
+      customerName: null,
+      lateSince: null,
+      techPhone: null,
+    };
+    const answer = {
+      timeZone: "America/Chicago",
+      from: "2026-12-14",
+      days: 1,
+      techs: [],
+      jobs: [job],
+    };
+
+    const parsed = getCalendar.response.schema.safeParse(answer);
+
+    expect(parsed.data?.jobs[0]?.address).toBe("");
   });
 });

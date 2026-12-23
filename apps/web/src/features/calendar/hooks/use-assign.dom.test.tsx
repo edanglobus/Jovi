@@ -1254,3 +1254,15 @@ describe("calendar assign an erased tech", () => {
     expect(clean(mainButton())).toBe("Move to Removed person");
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules
+describe("calendar assign a job with no address (B531)", () => {
+  it("Given a job with no address, when the web assign drawer opens, then there is no Where row", async () => {
+    world.jobs = thursday().map((one) => (one.id === DRAIN ? { ...one, address: "" } : one));
+    await open();
+
+    await openJob(DRAIN);
+
+    expect(factNames()).toEqual(["When", "Customer"]);
+  });
+});

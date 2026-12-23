@@ -14,6 +14,7 @@ import {
   jobLengthMinutesSchema,
   type LeadSource,
   leadSources,
+  oneLine,
   toE164,
   uuidv7,
 } from "@jovi/shared";
@@ -132,7 +133,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
 });
 
 const blank = (value: string | boolean | undefined) =>
-  value === undefined || (typeof value === "string" && value.trim() === "");
+  value === undefined || (typeof value === "string" && oneLine(value) === "");
 
 /** The E.164 number once the phone is a full US number; else null. */
 export function lookupPhone(phone: string): string | null {
@@ -344,8 +345,8 @@ function customFieldValues(draft: NewJobDraft, jobType: JobType) {
   for (const field of jobType.fields) {
     const value = draft.customFields[field.key];
     if (value === undefined || blank(value)) continue;
-    values[field.key] =
-      field.type === "number" && typeof value === "string" ? Number(value.trim()) : value;
+    if (typeof value !== "string") values[field.key] = value;
+    else values[field.key] = field.type === "number" ? Number(value.trim()) : oneLine(value);
   }
   return values;
 }
@@ -357,15 +358,16 @@ export function toCreateBody(
   draft: NewJobDraft,
   options: { businessId: string; jobType: JobType; allowOpenJob?: boolean },
 ): CallInput<typeof createJob>["body"] {
-  const address = draft.address.trim();
+  // A paste may have a tab or line break the person can't see; the API refuses it (B524).
+  const address = oneLine(draft.address);
   const body: CallInput<typeof createJob>["body"] = {
     id: draft.id,
     businessId: options.businessId,
     // Sent as E.164, so "(718) 555-0142" and "7185550142" are one customer (F1).
     phone: lookupPhone(draft.phone) ?? draft.phone,
-    customerName: optional(draft.customerName),
+    customerName: optional(oneLine(draft.customerName)),
     customerEmail: optional(draft.email),
-    address: addressWithNote(address, draft.aptNote),
+    address: addressWithNote(address, oneLine(draft.aptNote)),
     jobTypeId: options.jobType.id,
     // "Now" sends no time, even if one was picked before.
     scheduledAt: draft.when !== "now" ? (draft.scheduledAt ?? undefined) : undefined,
@@ -377,7 +379,8 @@ export function toCreateBody(
     // Always the shown length, so the job is booked for what the owner saw.
     durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
-    placeId: draft.picked?.address.trim() === address ? draft.picked.placeId : undefined,
+    placeId:
+      draft.picked && oneLine(draft.picked.address) === address ? draft.picked.placeId : undefined,
   };
   // Leave out what was not typed, so the body is what the owner gave.
   return Object.fromEntries(

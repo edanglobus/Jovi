@@ -313,3 +313,16 @@ describe("calendar day block line", () => {
     expect(line).toBe("1 Main St");
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules
+describe("Day block line with no address (B531)", () => {
+  it('Given a job with no address, when the web Day block draws, then the second line is the price or "offered to 2" alone, or empty, with no "·"', () => {
+    const priced = job({ address: "", quotedPriceCents: 12000 });
+    const offered = job({ address: "", status: "offered", techId: null, offeredTo: 2 });
+    const plain = job({ address: "" });
+
+    const lines = [priced, offered, plain].map(dayBlockLine);
+
+    expect(lines).toEqual(["$120", "offered to 2", ""]);
+  });
+});

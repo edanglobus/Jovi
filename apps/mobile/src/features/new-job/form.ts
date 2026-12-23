@@ -11,6 +11,7 @@ import {
   jobLengthMinutesSchema,
   type LeadSource,
   leadSources,
+  oneLine,
   type RandomBytes,
   toE164,
   uuidv7,
@@ -103,7 +104,7 @@ export function startDraft(found: NewJobDraft | null, randomBytes: RandomBytes):
 }
 
 const blank = (value: string | boolean | undefined) =>
-  value === undefined || (typeof value === "string" && value.trim() === "");
+  value === undefined || (typeof value === "string" && oneLine(value) === "");
 
 /** True when nothing was typed: no draft to keep. */
 export function isBlankDraft(draft: NewJobDraft): boolean {
@@ -211,8 +212,8 @@ function customFieldValues(draft: NewJobDraft, jobType: JobType) {
   for (const field of jobType.fields) {
     const value = draft.customFields[field.key];
     if (value === undefined || blank(value)) continue;
-    values[field.key] =
-      field.type === "number" && typeof value === "string" ? Number(value.trim()) : value;
+    if (typeof value !== "string") values[field.key] = value;
+    else values[field.key] = field.type === "number" ? Number(value.trim()) : oneLine(value);
   }
   return values;
 }
@@ -224,18 +225,19 @@ export function toCreateBody(
   draft: NewJobDraft,
   options: { businessId: string; jobType: JobType; allowOpenJob?: boolean },
 ): z.input<typeof createJob.body> {
-  const street = draft.street.trim();
+  // A paste may have a tab or line break the person can't see; the API refuses it (B524).
+  const street = oneLine(draft.street);
   const cents = centsOfText(draft.price);
   const body: z.input<typeof createJob.body> = {
     id: draft.id,
     businessId: options.businessId,
     // Sent as E.164, so "(555) 123-4567" and "5551234567" are one customer (F1).
     phone: lookupPhone(draft.phone) ?? draft.phone,
-    customerName: optional(draft.customerName),
+    customerName: optional(oneLine(draft.customerName)),
     customerEmail: blank(draft.customerEmail)
       ? undefined
       : customerEmailSchema.parse(draft.customerEmail),
-    address: addressWithNote(street, draft.aptNote),
+    address: addressWithNote(street, oneLine(draft.aptNote)),
     jobTypeId: options.jobType.id,
     urgent: draft.urgent,
     // "Now" sends no time, even if one was picked before.
@@ -248,7 +250,8 @@ export function toCreateBody(
     durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
     // Only while the street is the picked one; the API looks the place up (B207).
-    placeId: draft.picked?.street.trim() === street ? draft.picked.placeId : undefined,
+    placeId:
+      draft.picked && oneLine(draft.picked.street) === street ? draft.picked.placeId : undefined,
   };
   // Leave out what was not typed, so the body is what the owner gave.
   return Object.fromEntries(
