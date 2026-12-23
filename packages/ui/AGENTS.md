@@ -102,6 +102,10 @@ VoiceOver reads a radio as one thing).
 `TabBar` floats over the page: what scrolls under it ends with `tabBarRoom(bottomInset)` free. Its height is fixed, so its
 words grow only to 1.2.
 
+A list that never had any (B561, `design/v4/empty-states`), inside its `GroupCard`: `EmptyRow` (`title`, `body?`, `icon?` plus,
+one `Button`), then `OutlineRows` (`rows?` 3, `avatar?`, `picture?` with `words?` over the faded rows). `EmptyState` is for a page
+with no frame to keep (no internet).
+
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
 - The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`
@@ -204,7 +208,8 @@ string, `packages/ui` never calls `t()`.
 - A list that never had any (B559) shows an `EmptyRow` (`title`, `body?`, `icon?` plus, `tone?` next or done, one button as
   `children`) where its first row will be, then `OutlineRows` (`rows?` 3) or a day's `HourLines` (`hours`). In a `DataTable`:
   `empty={<EmptyRow/>}` and `outline` (a column's `outline` is its shape: lines, line, person), `emptyPicture` `{picture, words}`
-  over the faded rows. In a `GroupCard`: `empty`. Outlines are still and hidden from screen readers: loading is `Skeleton`
+  over the faded rows. In a `GroupCard`: `empty`. A `ChartCard` with nothing to show yet draws
+  `OutlineChart` (`look` bars, grid, line), and `ProgressBar` with `steps` one piece per job to go. Outlines are still and hidden from screen readers: loading is `Skeleton`
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`

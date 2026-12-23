@@ -13,6 +13,7 @@ export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
 export { DonePage, type DonePageProps } from "./components/DonePage";
+export { EmptyRow, type EmptyRowProps } from "./components/EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
@@ -47,6 +48,7 @@ export { type MoneyLine, MoneyLines, type MoneyLinesProps } from "./components/M
 export { MoreRow, type MoreRowProps } from "./components/MoreRow";
 export { NoteBox, type NoteBoxProps } from "./components/NoteBox";
 export { Notice, type NoticeProps, type NoticeTone } from "./components/Notice";
+export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { PeekOver, type PeekOverProps } from "./components/PeekOver";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";

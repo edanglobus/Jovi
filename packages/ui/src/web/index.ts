@@ -118,6 +118,7 @@ export {
   NoticePage,
   type NoticePageProps,
 } from "./NoticePage";
+export { OutlineChart, type OutlineChartProps } from "./OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./OutlineRows";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";

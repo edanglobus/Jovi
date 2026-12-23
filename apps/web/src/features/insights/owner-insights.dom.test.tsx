@@ -724,7 +724,7 @@ describe("insights: first jobs", () => {
   const first = (firstJobs: OwnerInsights["firstJobs"]) =>
     ok(finishedValue("2026-12", numbersOf(0, 0, 0, 0, 0), { firstJobs }));
 
-  it("Given fewer than 10 jobs ever, then the page shows the jobs and no charts", async () => {
+  it("Given fewer than 10 jobs ever, then the page shows the jobs, and the charts to come only as silent outlines (B560)", async () => {
     api.answers.getOwnerInsights = () => first(threeJobs);
 
     await open();
@@ -732,7 +732,15 @@ describe("insights: first jobs", () => {
     // The jobs are from all months, so an empty month shows them too.
     expect(shown()).toContain("Rekey");
     expect(shown()).not.toContain("No collected revenue in this period");
-    for (const name of TOPICS) expect(topic(name), name).toBeUndefined();
+    const coming = ["Job types", "Your techs", HOURS];
+    for (const name of TOPICS.filter((one) => !coming.includes(one))) {
+      expect(topic(name), name).toBeUndefined();
+    }
+    for (const name of coming) {
+      expect(topic(name)?.querySelector('[aria-hidden="true"]'), name).not.toBeNull();
+      expect(topic(name)?.querySelector("table, a, li"), name).toBeNull();
+      expect(said(topic(name)), name).not.toMatch(/\$|\d/);
+    }
     expect(strip()).toBeUndefined();
   });
 
@@ -785,12 +793,12 @@ describe("insights: first jobs", () => {
 
     await reload();
 
-    expect(named).toMatch(/rekey.*the most/i);
+    expect(named).toMatch(/rekey kept you the most/i);
     expect(shown()).toContain("Rekey");
-    expect(headings()).not.toMatch(/the most/i);
+    expect(headings()).not.toMatch(/kept you the most/i);
   });
 
-  it("Given no job yet, then it says so and New job opens the shell's drawer; without `job.create` there is no button", async () => {
+  it("Given no job yet, then the page keeps its cards: $0 kept, ten jobs to go, the cards to come (B560); New job opens the shell's drawer; without `job.create` there is no button", async () => {
     signIn({ [A]: [...OWNER, "job.create"] });
     api.answers.getOwnerInsights = () => first(noJobYet);
     await open();
@@ -802,9 +810,12 @@ describe("insights: first jobs", () => {
 
     await open();
 
-    expect(empty).toMatch(/no jobs? (done )?yet/i);
+    expect(empty).toMatch(/kept so far.*\$0/i);
+    expect(empty).toContain("10 closed jobs and this page can compare");
+    expect(empty).toContain("Which jobs bring the most");
+    expect(document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("0");
     expect(opened).toBe(1);
-    expect(shown()).toMatch(/no jobs? (done )?yet/i);
+    expect(shown()).toContain("10 closed jobs and this page can compare");
     expect(button("New job")).toBeUndefined();
   });
 });
