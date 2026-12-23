@@ -78,6 +78,7 @@ import {
 import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
 import { emailLinks, realAddress } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
+import { createEmailCap } from "./platform/email-cap";
 import { createInMemoryEventBus } from "./platform/events";
 import {
   type AppEnv,
@@ -267,6 +268,12 @@ export function createApp(deps: AppDeps) {
     logger: deps.logger,
     errorReporter: deps.errorReporter,
   });
+  // One count of the day's customer, invite and feedback emails, for every module (B467).
+  const emailCap = createEmailCap({
+    rateLimits,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
   const jobs = createJobsModule({
     db,
     maps,
@@ -282,6 +289,7 @@ export function createApp(deps: AppDeps) {
     errorReporter: deps.errorReporter,
     sms,
     email,
+    emailCap,
     webAddress: realAddress(links),
     sessions,
     smsCodes: deps.smsCodes,
@@ -332,6 +340,7 @@ export function createApp(deps: AppDeps) {
     push,
     pushReceipts: outsideTransaction("pushReceipts", deps.pushReceipts ?? createFakePushReceipts()),
     email,
+    emailCap,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
     emailLinks: links,
@@ -351,6 +360,7 @@ export function createApp(deps: AppDeps) {
     db,
     rateLimits,
     email,
+    emailCap,
     supportEmail: deps.supportEmail,
     logger: deps.logger,
     errorReporter: deps.errorReporter,

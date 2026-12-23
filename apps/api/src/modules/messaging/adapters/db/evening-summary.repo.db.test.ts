@@ -8,7 +8,7 @@ import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { outsideTransaction } from "../../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../../platform/queue";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { createTestEmailCap, startTestDb, type TestDb } from "../../../../platform/testing";
 import { createMessagingModule, messagingQueueHandlers } from "../../index";
 
 let testDb: TestDb;
@@ -96,6 +96,7 @@ describe("evening summary item on Postgres", () => {
     const push = createFakePushSender();
     const reporter = createFakeErrorReporter();
     const messaging = createMessagingModule({
+      emailCap: createTestEmailCap(),
       db,
       push,
       logger: silent,

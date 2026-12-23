@@ -1,6 +1,7 @@
 // Test helpers for API tests, most of them for a real database (`pnpm test:db`). Only test files
 // may import them.
 
+export { createTestEmailCap } from "./email-cap";
 export { errorTextWithoutId } from "./error-text";
 export {
   expectNoCrash,

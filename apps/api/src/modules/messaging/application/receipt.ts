@@ -5,6 +5,7 @@
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email
 import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
+import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -29,6 +30,7 @@ const payloadSchema = z.object({ jobId: z.uuid(), eventId: z.uuid() });
 interface Deps {
   receipts: ReceiptRepo;
   email: EmailPort;
+  emailCap: EmailCap;
   /** Stable links: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
   receiptUrl: (businessId: string, jobId: string) => string;
@@ -51,12 +53,13 @@ export const receiptDate = (at: string, timeZone: string) =>
 /**
  * JobDone: one receipt email when the customer gave an email. Throws on a database error or an
  * unavailable provider, so the outbox retries; the same event twice carries one idempotency key
- * and the same body. Logs ids and reasons only, never the address, a name or the text.
+ * and the same body. Over the daily cap (B467) it waits for the next day. Logs ids and reasons only, never the address, a name or the text.
  */
 export const sendReceipt =
   ({
     receipts,
     email,
+    emailCap,
     unsubscribeUrl,
     receiptUrl,
     logoUrl,
@@ -80,6 +83,7 @@ export const sendReceipt =
     const thanks = `Thanks for choosing ${facts.name}.`;
     const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney(facts.amountCents)} paid`;
     const link = receiptUrl(event.businessId, jobId);
+    const key = `receipt-${eventId}`;
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -89,7 +93,7 @@ export const sendReceipt =
         subject: `Your receipt from ${facts.name}`,
         text: [thanks, line, `Your receipt: ${link}`].join("\n\n"),
         html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(line)}</p><p><a href="${escapeHtml(link)}">Your receipt</a></p>`,
-        idempotencyKey: `receipt-${eventId}`,
+        idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },
     );
@@ -97,6 +101,7 @@ export const sendReceipt =
       log.info("receipt email skipped", { reason: prepared.reason });
       return;
     }
+    await emailCap.takeOrWait({ kind: "receipt", businessId: event.businessId, key });
     try {
       await email.send(prepared.message);
     } catch (error) {
