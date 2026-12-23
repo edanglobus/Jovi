@@ -4,10 +4,10 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Price (`apps/mobile/src/features/new-job/form.test.ts`)
 
-- [ ] Given a price with a comma that is not between groups of three ("12,50", "1,25", "1250,000"), when checked, then the price is marked as not an amount
-- [ ] Given a price with a space inside or a misplaced "$" ("1 250", "$", "$$45", "45$"), when checked, then the price is marked as not an amount
-- [ ] Given "1,250", "$1,250.50", "12.50" or "0", when checked and sent, then there is no problem and the body has 125000, 125050, 1250 or 0 cents
-- [ ] Given a blank price, when checked and sent, then there is no problem and the body has no price
+- [x] Given a price with a comma that is not between groups of three ("12,50", "1,25", "1250,000"), when checked, then the price is marked as not an amount
+- [x] Given a price with a space inside or a misplaced "$" ("1 250", "$", "$$45", "45$"), when checked, then the price is marked as not an amount
+- [x] Given "1,250", "$1,250.50", "12.50" or "0", when checked and sent, then there is no problem and the body has 125000, 125050, 1250 or 0 cents
+- [x] Given a blank price, when checked and sent, then there is no problem and the body has no price
 
 ## Permissions
 
