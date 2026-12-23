@@ -79,7 +79,7 @@ describe("job drawer timeline", () => {
     expect(lines.map((line) => line.text)).toEqual(["Created", "Accepted · Dani", "On the way"]);
   });
 
-  it('Given a change back to New from a later status, when the timeline shows, then it reads "Back to Unassigned" and who did it ("Back to Unassigned · Avi")', () => {
+  it('Given a change back to New from a later status, when the timeline shows, then it reads "Needs a tech again" and who did it ("Needs a tech again · Avi")', () => {
     const lines = timelineLines(
       detail({
         timeline: [
@@ -94,7 +94,42 @@ describe("job drawer timeline", () => {
       CHICAGO,
     );
 
-    expect(lines[0]?.text).toBe("Back to Unassigned · Avi");
+    expect(lines[0]?.text).toBe("Needs a tech again · Avi");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481)
+describe("job history words", () => {
+  it('Given a job that lost its tech and is done, when its history shows, then it says "Needs a tech again" and "Done"', () => {
+    const at = (minute: number) => `2026-12-18T21:0${minute}:00.000Z`;
+    const job = detail({
+      status: "done",
+      timeline: [
+        { fromStatus: "accepted", toStatus: "new", byName: null, at: at(0) },
+        { fromStatus: "arrived", toStatus: "done", byName: null, at: at(5) },
+      ],
+    });
+
+    const words = timelineLines(job, CHICAGO).map((line) => line.text);
+
+    expect(words).toEqual(["Needs a tech again", "Done"]);
+  });
+
+  it("Given a job that was offered before a tech took it, when its history shows, then that line still says Offered", () => {
+    const job = detail({
+      status: "accepted",
+      timeline: [
+        { fromStatus: "new", toStatus: "offered", byName: null, at: "2026-12-18T21:00:00.000Z" },
+        {
+          fromStatus: "offered",
+          toStatus: "accepted",
+          byName: null,
+          at: "2026-12-18T21:05:00.000Z",
+        },
+      ],
+    });
+
+    expect(timelineLines(job, CHICAGO).map((line) => line.text)).toEqual(["Offered", "Accepted"]);
   });
 });
 

@@ -4,7 +4,7 @@
 // Spec: agent-os/specs/2026-12-18-2131-shared-assign-helpers
 import { businessClock, type CalendarJob, type FreeTech } from "@jovi/shared";
 import { t } from "../../i18n";
-import type { PillTone } from "./StatusPill";
+import type { PillTone } from "./Pill";
 
 const MINUTE_MS = 60_000;
 

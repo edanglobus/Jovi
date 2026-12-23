@@ -13,6 +13,9 @@ import {
   type MySchedule,
   type NotificationSetting,
   type ScheduleJob,
+  type StatusDot,
+  statusDot,
+  statusWord,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 
@@ -153,13 +156,11 @@ const clock = (iso: string, timeZone: string): string =>
 /** "2:00 PM" in the job's business zone. */
 export const timeLabel = (job: ScheduleJob, timeZone: string): string => clock(job.start, timeZone);
 
-export type PillTone = "scheduled" | "working";
-
-/** Accepted = Scheduled; on the way and arrived = Working. */
-export const statusPill = (status: ScheduleJob["status"]): { tone: PillTone; label: string } =>
-  status === "accepted"
-    ? { tone: "scheduled", label: t("mySchedule.scheduled") }
-    : { tone: "working", label: t("mySchedule.working") };
+/** The Badge of a job: its status word and dot (B481). */
+export const statusPill = (status: ScheduleJob["status"]): StatusDot & { label: string } => ({
+  ...statusDot(status),
+  label: t(`status.${statusWord(status)}`),
+});
 
 /**
  * "Reminder at 1:30 PM" for an accepted job with a scheduled time, unless the tech turned

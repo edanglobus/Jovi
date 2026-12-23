@@ -42,7 +42,7 @@ function JobGroup({
 }
 
 /**
- * The tech's open jobs: those not yet started go back to Unassigned, started ones stay with the
+ * The tech's open jobs: those not yet started will need a tech again, started ones stay with the
  * tech (B256). Until the list loads, the team list's count stands in.
  */
 function OpenJobsBox({ count, name, jobs }: { count: number; name: string; jobs: OpenJobs }) {

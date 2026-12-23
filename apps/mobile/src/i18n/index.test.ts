@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-19-1100-removed-person-label (B283): personName and the old fallbacks.
-import { colors, commonErrorCodes, PRODUCT_NAME } from "@jovi/shared";
+import { colors, commonErrorCodes, PRODUCT_NAME, statusTexts } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
 import { errorMessage, personName, t } from "./index";
@@ -23,6 +23,26 @@ describe("app text", () => {
       "Job is closed",
     );
     expect(errorMessage({ code: "job_already_closed", message: "" })).toBe(en["errors.general"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481)
+describe("job status words", () => {
+  it("Given this app's `en.ts`, when it is read, then every `status.*` word is the shared list's", () => {
+    const own = Object.entries(en).filter(([key]) => key.startsWith("status."));
+
+    expect(statusTexts).toBeDefined();
+    expect(Object.fromEntries(own)).toEqual(statusTexts);
+  });
+
+  it("Given this app's `en.ts`, when it is read, then no other key of a job's status says Unassigned, Scheduled, Working, On site or Sent to techs", () => {
+    const oldWord = /unassigned|^(scheduled|working|on site|sent to techs)$/i;
+
+    const found = Object.entries(en).filter(([, text]) =>
+      (typeof text === "string" ? [text] : Object.values(text)).some((one) => oldWord.test(one)),
+    );
+
+    expect(found.map(([key]) => key)).toEqual([]);
   });
 });
 

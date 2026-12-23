@@ -3,6 +3,7 @@
 // Doors: `drillBody(drill, timeZone)` answers the search body parts; `searchBody({..., drill})`
 // adds them to the page's own filters; `drillChip(drill, names)` words the chip, `names` being
 // { techs: {id, name}[], jobTypes: {id, name}[] } the page knows.
+import { cancelKinds } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { drillBody, drillChip } from "./drill";
 import { NO_FILTERS, searchBody, withTech, withView } from "./jobs";
@@ -105,5 +106,51 @@ describe("drill chip words", () => {
 
     expect(drillChip({ month: "2026-11", tech: DANI }, none)).toBe("Technician · November 2026");
     expect(drillChip({ month: "2026-11", jobType: REKEY }, none)).toBe("Job type · November 2026");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-1333-insights-got-away-jobs (B523).
+describe("what got away drill (B523)", () => {
+  const gotAway = { month: "2026-11", gotAway: true } as const;
+
+  it("Given a got away drill, when the search body is made, then `cancelKinds` has every reason but `made_by_mistake`", () => {
+    const body = drillBody(gotAway, CHICAGO);
+
+    expect(body.cancelKinds).toHaveLength(cancelKinds.length - 1);
+    expect(new Set([...(body.cancelKinds ?? []), "made_by_mistake"])).toEqual(new Set(cancelKinds));
+  });
+
+  it("Given a got away drill for November 2026 in America/Chicago, when the search body is made, then `canceledFrom` is 2026-11-01T05:00:00.000Z and `canceledTo` is 2026-12-01T06:00:00.000Z (the clock changes in between)", () => {
+    const body = drillBody(gotAway, CHICAGO);
+
+    expect(body).toMatchObject({
+      canceledFrom: "2026-11-01T05:00:00.000Z",
+      canceledTo: "2026-12-01T06:00:00.000Z",
+    });
+  });
+
+  it("Given a got away drill, when the search body is made, then it has no `doneFrom`, `doneTo`, `from` or `to`", () => {
+    const body = drillBody(gotAway, CHICAGO);
+
+    for (const key of ["doneFrom", "doneTo", "from", "to"]) expect(key in body, key).toBe(false);
+  });
+
+  it("Given any other drill, when the search body is made, then it has no cancel filter", () => {
+    const others = [
+      { month: "2026-11" },
+      { month: "2026-11", payment: "cash" as const },
+      { month: "2026-11", tech: DANI },
+    ];
+
+    const keys = others.flatMap((drill) => Object.keys(drillBody(drill, CHICAGO)));
+
+    expect("cancelKinds" in drillBody(gotAway, CHICAGO)).toBe(true);
+    expect(keys.filter((key) => key.startsWith("cancel"))).toEqual([]);
+  });
+
+  it('Given a got away drill, when the chip is worded, then it reads "What got away · December 2026"', () => {
+    expect(drillChip({ month: "2026-12", gotAway: true }, known)).toBe(
+      "What got away · December 2026",
+    );
   });
 });

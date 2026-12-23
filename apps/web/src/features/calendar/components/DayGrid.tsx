@@ -58,7 +58,7 @@ function ColumnHead({ column }: { column: DayColumn }) {
 }
 
 /**
- * The day: hour rail, Unassigned then one column per tech, blocks by business time, and the
+ * The day: hour rail, Needs a tech then one column per tech, blocks by business time, and the
  * red now line when the day is today in the business time zone. Scrolls sideways with many techs.
  * With a picked tech in the assign drawer, a dashed preview shows in that tech's column.
  */
