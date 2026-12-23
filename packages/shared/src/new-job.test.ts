@@ -197,4 +197,15 @@ describe("New job rules both apps use", () => {
     expect(noBoard).toEqual({});
     expect(nobody).toBeNull();
   });
+
+  // B499. Spec: agent-os/specs/2026-12-23-2115-who-is-free-later
+  it("Given ids and a later time, then `offerTo` gives those ids with `only: free`; ids and Now stay `taking_offers`", () => {
+    const later = offerTo({ freeTechIds: ["mike", "dani"], isLater: true });
+    const now = offerTo({ freeTechIds: ["mike", "dani"], isLater: false });
+    const nobodyThen = offerTo({ freeTechIds: [], isLater: true });
+
+    expect(later).toEqual({ techIds: ["mike", "dani"], only: "free" });
+    expect(now).toEqual({ techIds: ["mike", "dani"], only: "taking_offers" });
+    expect(nobodyThen).toBeNull();
+  });
 });

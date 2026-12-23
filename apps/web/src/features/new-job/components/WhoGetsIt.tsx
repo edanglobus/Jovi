@@ -4,28 +4,38 @@ import type { TodayTech } from "@jovi/shared";
 import { Button, DrawerNote, DrawerPicks, Segmented } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { techLine } from "../who";
+
+type WhoView = NewJobForm["who"];
+
+const itemOf = (tech: TodayTech, who: WhoView) => ({
+  id: tech.id,
+  name: personName(tech.name),
+  line: who.lineOf(tech),
+});
+
+/** All free techs: who gets the offer, or why nobody is named. */
+function FreeTechs({ who }: { who: WhoView }) {
+  // No board: the offer goes out without a check on who is free.
+  if (!who.others) return <DrawerNote>{t("newJob.who.everyone")}</DrawerNote>;
+  if (who.isAsking) return <DrawerNote role="status">{t("newJob.who.loading")}</DrawerNote>;
+  if (!who.free) return <DrawerNote>{t("newJob.who.checkLater")}</DrawerNote>;
+  if (who.free.length === 0) {
+    const none = who.isNow ? "newJob.who.noneFree" : "newJob.who.noneFreeThen";
+    return <DrawerNote>{t(none)}</DrawerNote>;
+  }
+  return (
+    <DrawerPicks label={t("newJob.who.free")} items={who.free.map((tech) => itemOf(tech, who))} />
+  );
+}
 
 /** What is under the choice: the techs, or the line in their place. */
 function Techs({ form }: { form: NewJobForm }) {
   const { who } = form;
-  const itemOf = (tech: TodayTech) => ({
-    id: tech.id,
-    name: personName(tech.name),
-    // The board knows this moment only, so a later job shows no word on who is free.
-    line: who.isNow ? techLine(tech, who.timeZone) : undefined,
-  });
   if (who.who === "me" || who.who === "none") return null;
   if (who.isLoading && (who.isNow || who.who === "one")) {
     return <DrawerNote role="status">{t("newJob.who.loading")}</DrawerNote>;
   }
-  if (who.who === "free") {
-    // No board: the offer goes out without a check on who is free.
-    if (!who.others) return <DrawerNote>{t("newJob.who.everyone")}</DrawerNote>;
-    if (!who.freeNow) return <DrawerNote>{t("newJob.who.checkLater")}</DrawerNote>;
-    if (who.freeNow.length === 0) return <DrawerNote>{t("newJob.who.noneFree")}</DrawerNote>;
-    return <DrawerPicks label={t("newJob.who.free")} items={who.freeNow.map(itemOf)} />;
-  }
+  if (who.who === "free") return <FreeTechs who={who} />;
   if (!who.others) {
     return (
       <DrawerNote
@@ -44,7 +54,7 @@ function Techs({ form }: { form: NewJobForm }) {
   return (
     <DrawerPicks
       label={t("newJob.pickTech")}
-      items={who.others.map(itemOf)}
+      items={who.others.map((tech) => itemOf(tech, who))}
       picked={who.tech?.id ?? null}
       onPick={(id) => form.setField("techId", id)}
     />
