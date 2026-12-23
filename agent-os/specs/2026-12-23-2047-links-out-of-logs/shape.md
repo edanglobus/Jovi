@@ -7,16 +7,16 @@ could open them. And the "emails stopped" alert must not fire for one mistyped a
 
 ### Where a token can land
 
-| Place                                            | Today                                                                                      | Here                |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------- |
-| Cloud Run's request log, `requestUrl`            | Full URL: `/e/`, `/r/`, `/logo/`, `/email/unsubscribe/`                                    | Left out            |
-| The same log, `referer`                          | The pages say `no-referrer`, but a 404 or 429 there does not (the browser's favicon call)  | Left out            |
-| The API's own request line (`http/context.ts`)   | Route pattern only (`/e/:token`), with method, status, time, `requestId`                   | Nothing to do       |
-| Error lines and `ErrorReporter` (Sentry is a no-op) | Route pattern only                                                                      | Nothing to do       |
-| Invite link                                      | `/join#t=...`: a browser never sends what is after `#`                                     | Nothing to do       |
-| Exports, photos, invoice PDFs                    | Signed links on Supabase's address, not ours                                               | Nothing to do       |
-| Sign up, reset, email change                     | Codes in a POST body, no links                                                             | Nothing to do       |
-| Cloud Trace (samples Cloud Run requests)         | May hold the URL                                                                           | Known gap, below    |
+| Place                                               | Today                                                                                     | Here             |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------- |
+| Cloud Run's request log, `requestUrl`               | Full URL: `/e/`, `/r/`, `/logo/`, `/email/unsubscribe/`                                   | Left out         |
+| The same log, `referer`                             | The pages say `no-referrer`, but a 404 or 429 there does not (the browser's favicon call) | Left out         |
+| The API's own request line (`http/context.ts`)      | Route pattern only (`/e/:token`), with method, status, time, `requestId`                  | Nothing to do    |
+| Error lines and `ErrorReporter` (Sentry is a no-op) | Route pattern only                                                                        | Nothing to do    |
+| Invite link                                         | `/join#t=...`: a browser never sends what is after `#`                                    | Nothing to do    |
+| Exports, photos, invoice PDFs                       | Signed links on Supabase's address, not ours                                              | Nothing to do    |
+| Sign up, reset, email change                        | Codes in a POST body, no links                                                            | Nothing to do    |
+| Cloud Trace (samples Cloud Run requests)            | May hold the URL                                                                          | Known gap, below |
 
 ### Design
 
@@ -52,12 +52,12 @@ changes in the cloud. The plan then says 9 to add instead of 6 (3 more if the al
 
 ### A bad `EMAIL_FROM` still alerts
 
-| What is wrong                       | Resend answers                | Reason today  | Now                       |
-| ----------------------------------- | ----------------------------- | ------------- | ------------------------- |
-| Not an address                      | (the API refuses to start)    | -             | -                         |
-| Domain not verified, or a wrong key | 401 or 403                    | `not_allowed` | the same                  |
-| Resend dislikes the `from`          | 400 or 422                    | `rejected`    | `not_allowed`: it alerts  |
-| One bad `to` address                | 400 or 422, naming `` `to` `` | `rejected`    | the same: no alert        |
+| What is wrong                       | Resend answers                | Reason today  | Now                      |
+| ----------------------------------- | ----------------------------- | ------------- | ------------------------ |
+| Not an address                      | (the API refuses to start)    | -             | -                        |
+| Domain not verified, or a wrong key | 401 or 403                    | `not_allowed` | the same                 |
+| Resend dislikes the `from`          | 400 or 422                    | `rejected`    | `not_allowed`: it alerts |
+| One bad `to` address                | 400 or 422, naming `` `to` `` | `rejected`    | the same: no alert       |
 
 So `integrations/email/resend.ts` reads the answer of a 400 or 422: `rejected` only when its message names
 the quoted `to` field, or there is no message. Any other message means our side is wrong: `not_allowed`. If
