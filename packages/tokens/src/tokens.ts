@@ -13,6 +13,9 @@ export const tokens = {
         "700": "#004EEB",
         "800": "#0040C1"
       },
+      "sunny": {
+        "400": "#FFC83D"
+      },
       "chart-blue": {
         "50": "#E4EDFF",
         "100": "#CADCFF",
@@ -69,7 +72,8 @@ export const tokens = {
         "hover": "#F7F6F3",
         "selected": "#F1EFEA",
         "brandSubtle": "#F5F8FF",
-        "brandSelected": "#EFF4FF"
+        "brandSelected": "#EFF4FF",
+        "mascot": "#FFC83D"
       },
       "border": {
         "default": "#E6E3DC",

@@ -59,6 +59,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `PRODUCT_NAME`, `public/app-mark.svg` and `assets/app-today.webp` (Figma 362:4803 at 2x, corners
   clear). `linePlace` says under which field a line shows. `AuthCard` and `authStyles`
   are only for the failed log out now (B348)
+  Beside the form: the mascot; on create account (`isNew`) the phone picture (B545)
+- `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`) and `MascotPeek` (wraps the one card that needs a
+  look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
+  New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
   first load: never import a trade pack, `JobTypeIcon` or a page from a file that is

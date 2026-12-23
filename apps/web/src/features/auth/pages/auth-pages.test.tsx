@@ -49,6 +49,7 @@ async function renderPages(values: Record<string, string> = CONFIGURED) {
   return {
     t,
     logIn: renderToString(<auth.LogInPage />),
+    createAccount: renderToString(<auth.CreateAccountPage />),
     usePhoneApp: renderToString(<auth.UsePhoneAppPage />),
   };
 }
@@ -70,14 +71,22 @@ describe("log in page", () => {
     expect(logIn).not.toMatch(/technician/i);
   });
 
-  // B449
-  it("Given the phone picture, then it adds no words a screen reader reads but the headline", async () => {
+  // B449, B545
+  it("Given the mascot's picture, then it adds no words a screen reader reads but the headline", async () => {
     const { logIn } = await renderPages();
 
     const pictures = logIn.match(/<img[^>]*>/g) ?? [];
     expect(pictures.length).toBeGreaterThan(0);
     for (const picture of pictures) expect(picture).toContain('alt=""');
-    expect(wordsOn(logIn)).toContain("See what needs you, then get on with the day.");
+    expect(wordsOn(logIn)).toContain("You do the job.\nI do the math.");
+  });
+
+  // B545
+  it("Given someone new on create account, then the product's phone is beside the form, not the mascot", async () => {
+    const { createAccount } = await renderPages();
+
+    expect(wordsOn(createAccount)).toContain("See what needs you, then get on with the day.");
+    expect(createAccount).not.toContain("mascot-");
   });
 });
 

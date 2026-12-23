@@ -302,6 +302,19 @@ describe("get started card", () => {
     expect(pageWords().indexOf("Get started")).toBeLessThan(pageWords().indexOf("Jobs today"));
   });
 
+  it("Given the card shows, then the mascot looks over it, once and in silence; given it is hidden, then he is gone (B545)", async () => {
+    const mascots = () => [...document.querySelectorAll('img[src*="mascot-"]')];
+    await open();
+
+    expect(mascots()).toHaveLength(1);
+    expect(card()?.contains(mascots()[0] ?? null)).toBe(true);
+    expect(mascots()[0]?.getAttribute("alt")).toBe("");
+
+    world.started = () => ok({ ...checklist(THREE_DONE), show: false });
+    await openAgain();
+    expect(mascots()).toHaveLength(0);
+  });
+
   it('Given the first job is not created, then the line says "about 5 minutes"; given it is, then it does not', async () => {
     await open();
     const before = words(card());

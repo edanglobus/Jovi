@@ -94,6 +94,7 @@ export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChi
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
+export { HeadlinePanel, type HeadlinePanelProps } from "./HeadlinePanel";
 export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
@@ -112,6 +113,7 @@ export {
 } from "./NoticePage";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
+export { PeekOver, type PeekOverProps } from "./PeekOver";
 export { PeriodPicker, type PeriodPickerProps } from "./PeriodPicker";
 export { PhoneFrame, type PhoneFrameProps } from "./PhoneFrame";
 export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";

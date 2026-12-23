@@ -618,12 +618,16 @@ describe("jobs page states", () => {
     expect(searchBox()?.value).toBe("");
   });
 
-  it('Given no filter or search is on and the business has no job, when the page shows, then "No jobs match these filters" shows without Clear filters', async () => {
-    api.search = () => pageOf([]);
+  it('Given no filter or search is on and the business has no job, when the page shows, then "Quiet. Too quiet." shows with the mascot, and there is nothing to search or filter (B545)', async () => {
+    api.search = () => ({ ok: true, value: tablePage([], { allJobs: 0 }) });
 
     await open();
 
-    expect(shown()).toContain("No jobs match these filters");
+    expect(shown()).toContain("Quiet. Too quiet.");
+    expect(shown()).toContain("When a customer calls, add the job here and send it to a tech.");
+    expect(document.querySelector('img[src*="mascot-asleep"]')?.getAttribute("alt")).toBe("");
+    expect(shown()).not.toContain("No jobs match these filters");
+    expect(searchBox()).toBeFalsy();
     expect(button("Clear filters")).toBeUndefined();
   });
 });

@@ -17,6 +17,7 @@ import { JobPanel } from "../components/JobPanel";
 import { JobsTable } from "../components/JobsTable";
 import { JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
+import { NoJobsYet } from "../components/NoJobsYet";
 import { StateBanner } from "../components/StateBanner";
 import { filterChips } from "../filter-chips";
 import type { JobPanelView } from "../hooks/use-job-panel";
@@ -28,6 +29,9 @@ import { shownText } from "../table";
 type PanelProps = JobPanelView & {
   page: JobsTablePage | undefined;
   state: JobsPageState;
+  /** The business has no job at all: the page is only the way to the first one (B545). */
+  noJobsYet: boolean;
+  canCreate: boolean;
   timeZone: string;
   techs: { id: string; name: string }[];
   filters: JobFilters;
@@ -91,6 +95,16 @@ export function JobsPanel(props: PanelProps) {
       <>
         {header}
         <EmptyState icon="user" title={t("jobs.noAccess")} body={t("jobs.noAccessBody")} />
+      </>
+    );
+  }
+  if (props.noJobsYet && props.state !== "error") {
+    return (
+      <>
+        <LateAssigns late={props.late} />
+        {header}
+        <StateBanner state={props.state} onRetry={props.onRetry} />
+        <NoJobsYet canCreate={props.canCreate} />
       </>
     );
   }
