@@ -9,6 +9,20 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 
 - `src/routes/`: thin TanStack Router routes, wired in `src/router.ts`. A route renders a page
   from a feature, nothing more
+- **Add a route** (B484, each section loads on its own):
+  1. The page goes in the feature's door
+  2. `src/routes/pages/<route>.ts`, one line: `export { MoneyPage } from "../../features/money";`
+  3. `src/routes/<route>.tsx`: `component: lazyPage(() => import("./pages/money"), "MoneyPage")`. Only a
+     search check or a path comes from the door here. Never `import()` a door: it brings all of it.
+     Not lazy: the shell, not found, log in, create account, setup step 1
+  4. Wire it in `src/router.ts`, add its line to the sections in `router.test.ts` (`pageOf` loads a page)
+- `src/lazy-page.tsx`: `lazyPage`, and `PageError`, the router's error view: a page file that is gone (an
+  old tab after a deploy) reloads the page once in 10 minutes, never offline or with a form open in a
+  dialog; else Try again. Any other error keeps TanStack's view
+- `sideEffects` in `package.json` (here, `packages/ui`, `packages/shared`) lets the build take one
+  export from a door. A file that does work on import (a CSS import, a global) must be listed there,
+  or the build drops it with no warning
+- First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it)
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the

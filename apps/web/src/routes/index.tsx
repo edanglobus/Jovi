@@ -1,9 +1,9 @@
 import { createRoute } from "@tanstack/react-router";
-import { DashboardPage } from "../features/dashboard";
+import { lazyPage } from "../lazy-page";
 import { shellRoute } from "./shell";
 
 export const indexRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/",
-  component: DashboardPage,
+  component: lazyPage(() => import("./pages/index"), "DashboardPage"),
 });
