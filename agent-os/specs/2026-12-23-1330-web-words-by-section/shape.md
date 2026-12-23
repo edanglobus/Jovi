@@ -13,7 +13,7 @@ would be 325,651.
 
 1. It reads the words of `en.ts` (`parseSync` from `vite`) and leaves `en` an empty object in the build
 2. Each word becomes a tiny module that puts itself into `en`
-3. Each source file (ours, not `node_modules`) gets, as its first lines, an import of every word it names: a
+3. Each source file in `apps/web/src` (no package names a key) gets, as its first lines, an import of every word it names: a
    whole key in quotes (`"jobs.open"`), or every key that starts with the text before a `${`
    (`` `jobs.status.${status}` ``)
 
@@ -39,7 +39,8 @@ uses, 0 missing), and the build had 90 files. The first load kept 260 words.
   Calendar, so it gets all of those sections. Fixing that means moving code in features with open PRs
 - **A `t` per section**: changes the imports of every feature
 
-No file in `src/features/` changes, and open PRs that add words to `en.ts` don't conflict.
+One file in `src/features/` changes: `app.name` was named only by tests, so the tab title now uses it
+(same text as `shell.logo`). Open PRs that add words to `en.ts` don't conflict.
 
 ## Never a missing word
 

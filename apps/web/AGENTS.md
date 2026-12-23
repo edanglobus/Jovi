@@ -23,6 +23,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   export from a door. A file that does work on import (a CSS import, a global) must be listed there,
   or the build drops it with no warning
 - First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it)
+- Words load with the code that names them (B518, `scripts/words-where-used.ts`, build only: dev and Vitest have
+  them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
+  word no file names, on ``t(`${section}.title`)``, and over `MAX_FIRST_LOAD_WORDS` in the first load
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the

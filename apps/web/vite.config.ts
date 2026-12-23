@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { devConfigFromRootEnv } from "./scripts/dev-config";
+import { wordsWhereUsed } from "./scripts/words-where-used";
 
 const webDir = new URL(".", import.meta.url).pathname;
 const BUILD_ONLY = "JOVI_BUILD_ONLY_";
@@ -10,8 +11,10 @@ const commit = loadEnv("production", webDir, BUILD_ONLY).JOVI_BUILD_ONLY_COMMIT 
 // Static single page app. No env baked in: settings come from /config.json at startup.
 export default defineConfig({
   // Dev only: /config.json from the root .env (scripts/dev-config.ts)
+  // Build only: each word of en.ts loads with the code that names it (scripts/words-where-used.ts)
   // Tailwind v4 for @jovi/ui/web/styles.css (B341); the theme and classes live in packages/ui.
   plugins: [
+    wordsWhereUsed(webDir),
     tailwindcss(),
     react(),
     devConfigFromRootEnv(new URL("../..", import.meta.url).pathname),
