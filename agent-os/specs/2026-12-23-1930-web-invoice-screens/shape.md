@@ -30,15 +30,15 @@ Part 2 is the phone, its own row and spec.
 
 ## What each version offers
 
-| Version shown                         | Badge    | Offers                                                           |
-| ------------------------------------- | -------- | ---------------------------------------------------------------- |
-| Draft                                 | Draft    | Send by email (not on a canceled job)                            |
-| Sent                                  | Unpaid   | Download PDF, Resend, Mark as paid                               |
-| Sent, `wentOutPaid`                   | Unpaid   | Download PDF, Make a new version instead of Resend, Mark as paid |
-| Sent, `wentOutPaid`, a newer draft    | Unpaid   | Download PDF, Mark as paid, See version 2                        |
-| Paid                                  | Paid     | Download PDF, Resend, Undo paid (owner's right)                  |
-| Replaced                              | Replaced | Download PDF                                                     |
-| Customer erased (sent, `sentTo` null) | as it is | Only Mark as paid or Undo paid; the rest answers 404             |
+| Version shown                          | Badge    | Offers                                                           |
+| -------------------------------------- | -------- | ---------------------------------------------------------------- |
+| Draft                                  | Draft    | Send by email (not on a canceled job)                            |
+| Sent                                   | Unpaid   | Download PDF, Resend, Mark as paid                               |
+| Sent, `wentOutPaid`                    | Unpaid   | Download PDF, Make a new version instead of Resend, Mark as paid |
+| Sent, `wentOutPaid`, a newer draft     | Unpaid   | Download PDF, Mark as paid, See version 2                        |
+| Paid                                   | Paid     | Download PDF, Resend, Undo paid (owner's right)                  |
+| Replaced                               | Replaced | Download PDF                                                     |
+| Customer erased (sent, `sentTo` null)  | as it is | Only Mark as paid or Undo paid; the rest answers 404             |
 | Customer erased (draft, `billTo` null) | Draft    | Nothing; a send answers 404                                      |
 
 - Undo paid shows with `job.change_amount_after_close`. Make a new version is off the page on a canceled job
