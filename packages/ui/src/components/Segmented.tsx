@@ -11,8 +11,11 @@ export type SegmentedOption<T extends string> = { value: T; label: string };
 export type SegmentedProps<T extends string> = Omit<NativeProps<ViewProps>, "children"> & {
   /** Names the group for screen readers, e.g. "When". */
   label: string;
+  /** In a form: the label shows over it, as an Input's. */
+  field?: boolean;
   options: readonly SegmentedOption<T>[];
-  value?: T;
+  /** `null`: none is picked. */
+  value?: T | null;
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   disabled?: boolean;
@@ -20,6 +23,7 @@ export type SegmentedProps<T extends string> = Omit<NativeProps<ViewProps>, "chi
 
 export function Segmented<T extends string>({
   label,
+  field = false,
   options,
   value,
   defaultValue,
@@ -28,14 +32,14 @@ export function Segmented<T extends string>({
   ...props
 }: SegmentedProps<T>) {
   const [own, setOwn] = useState(defaultValue);
-  const picked = value ?? own;
+  const picked = value === undefined ? own : value;
   const pick = (next: T) => {
     if (next === picked) return;
     haptic("tick");
     setOwn(next);
     onValueChange?.(next);
   };
-  return (
+  const group = (
     <View
       {...props}
       role="radiogroup"
@@ -53,6 +57,16 @@ export function Segmented<T extends string>({
           onPress={() => pick(option.value)}
         />
       ))}
+    </View>
+  );
+  if (!field) return group;
+  return (
+    <View className="gap-0.5">
+      {/* The group says its label itself. */}
+      <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
+        {label}
+      </Text>
+      {group}
     </View>
   );
 }

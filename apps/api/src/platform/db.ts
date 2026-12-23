@@ -49,6 +49,24 @@ export const systemSetup = (limits: DbLimits) => callSetup("", limits);
 export const isRefusedByDb = (error: unknown) =>
   error instanceof postgres.PostgresError && error.code === "42501";
 
+const lostCodes = new Set([
+  "CONNECTION_CLOSED",
+  "CONNECTION_ENDED",
+  "CONNECTION_DESTROYED",
+  "CONNECT_TIMEOUT",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "EPIPE",
+  // The server stopped, crashed or is starting up.
+  "57P01",
+  "57P02",
+  "57P03",
+]);
+/** The connection failed. When it was lost at the commit, the write may have been saved. */
+export const isConnectionLost = (error: unknown) =>
+  error instanceof Error && lostCodes.has(String((error as { code?: unknown }).code));
+
 /**
  * Postgres errors the caller caused. 57014 (statement timeout) and 55P03 (lock timeout) mean the
  * database was too busy: answer 503, retry-safe. 42501 means the database's live rights said no while the

@@ -46,7 +46,7 @@ const notificationSaved = z.object({
   notificationId: z.uuid(),
   userId: z.uuid(),
   jobId: z.uuid().nullable(),
-  category: notificationCategorySchema,
+  category: z.string(),
 });
 
 /**
@@ -61,11 +61,18 @@ export const EXPORT_READY_PUSH_TEXT = {
 /**
  * NotificationSaved: one push for a row the database already saved and marked push. A bad payload
  * throws, so the outbox retries and finally reports it. A failed push is reported and not retried.
+ * A kind this API does not know (rolled back past it, B527) has no words here: no push, and no retry.
  */
 export const pushSaved =
   ({ push, logger, errorReporter }: Omit<SendDeps, "notifications">) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
-    const { notificationId, userId, jobId, category } = notificationSaved.parse(event.payload);
+    const { notificationId, userId, jobId, ...saved } = notificationSaved.parse(event.payload);
+    const kind = notificationCategorySchema.safeParse(saved.category);
+    if (!kind.success) {
+      logger.warn("push of an unknown kind dropped", { notificationId, category: saved.category });
+      return;
+    }
+    const category = kind.data;
     try {
       const text = category === "export_ready" ? { ...EXPORT_READY_PUSH_TEXT } : null;
       await push.send({

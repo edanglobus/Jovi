@@ -1,7 +1,6 @@
 // Messaging routes and shapes: the notification center and category settings (F17).
 // Spec: agent-os/specs/2026-12-14-0900-notifications, quiet hours: 2026-12-14-2350-quiet-hours
 import { z } from "zod";
-import { definePage, pageTokenSchema } from "./page";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
 /** Product spec F17. Who a category is for; the app shows those of the person's role. */
@@ -24,6 +23,9 @@ export const notificationAudience = {
   // B451: an invoice email that failed for good.
   invoice_email_failed: "owner",
   evening_summary: "owner",
+  // B333: the customer answered an estimate. For who sees every job, and the job's tech.
+  estimate_approved: "everyone",
+  estimate_declined: "everyone",
   // B262: a login from a device the person has not used before. For whoever logged in.
   new_device_login: "everyone",
   // B173: the large Excel export the person queued is saved. Anyone holding export.run may
@@ -135,7 +137,7 @@ export type ClientListedNotification = z.infer<typeof clientListedNotificationSc
 
 export const notificationSettingSchema = z.object({
   category: notificationSwitchSchema,
-  audience: z.enum(["tech", "owner"]),
+  audience: z.enum(["tech", "owner", "everyone"]),
   enabled: z.boolean(),
   locked: z.boolean().describe("true: always on, the switch can't change it"),
 });
@@ -297,6 +299,8 @@ export const pushChannelOf = {
   job_stuck: "jobs",
   job_added: "jobs",
   invoice_email_failed: "jobs",
+  estimate_approved: "jobs",
+  estimate_declined: "jobs",
   week_closed: "updates",
   evening_summary: "updates",
   new_device_login: "updates",
@@ -352,42 +356,3 @@ export const messagingRoutes = [
   registerPushToken,
   removePushToken,
 ] as const;
-
-// Email unsubscribe pages (B125, ADR 0020 point 4, CAN-SPAM). No login: the token is the proof.
-// Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
-const unsubscribeParams = z.object({ token: pageTokenSchema });
-
-export const showUnsubscribe = definePage({
-  id: "showUnsubscribe",
-  method: "get",
-  path: "/email/unsubscribe/{token}",
-  tag: "messaging",
-  summary:
-    "The footer link: a page with the business name and one Unsubscribe button. Changes nothing (mail scanners open links)",
-  params: unsubscribeParams,
-});
-
-export const confirmUnsubscribe = definePage({
-  id: "confirmUnsubscribe",
-  method: "post",
-  path: "/email/unsubscribe/{token}",
-  tag: "messaging",
-  summary:
-    "The button, and the mail app's one-click unsubscribe (List-Unsubscribe-Post): adds the address to the business's suppression list",
-  params: unsubscribeParams,
-});
-
-// The receipt page (B126, product spec F6 "Receipt is a web page with a unique link", ADR 0020).
-// No login: the sealed token names the business and the job. Read only.
-// Spec: agent-os/specs/2026-12-19-0135-receipt-email
-export const showReceipt = definePage({
-  id: "showReceipt",
-  method: "get",
-  path: "/r/{token}",
-  tag: "messaging",
-  summary:
-    "The receipt link in the receipt email: the done job's receipt in the business's name. Changes nothing; 7 days after the close it shows only how to reach the business",
-  params: z.object({ token: pageTokenSchema }),
-});
-
-export const messagingPages = [showUnsubscribe, confirmUnsubscribe, showReceipt] as const;

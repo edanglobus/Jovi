@@ -244,14 +244,15 @@ export const editEstimate = defineRoute({
   ],
 });
 
-// Specs: agent-os/specs/2026-12-22-1400-estimates, 2026-12-23-0320-estimate-changed-check
+// Specs: agent-os/specs/2026-12-22-1400-estimates, 2026-12-23-0320-estimate-changed-check,
+// 2026-12-23-1332-estimate-approve-page
 export const sendEstimate = defineRoute({
   id: "sendEstimate",
   method: "post",
   path: "/v1/estimates/{estimateId}/send",
   tag: "jobs",
   summary:
-    "Freeze a draft and send it: sets sentAt and validUntil, the version it fixes becomes replaced, and EstimateSent goes out (the email is B333)",
+    "Freeze a draft and send it: sets sentAt and validUntil, the version it fixes becomes replaced, and the customer gets an email with a link to approve or decline",
   access: "job.close",
   idempotent: true,
   params: z.object({ estimateId: z.uuid() }),
@@ -272,6 +273,16 @@ export const sendEstimate = defineRoute({
       status: 422,
       code: "no_customer_email",
       when: "The job's customer has no email to send the estimate to",
+    },
+    {
+      status: 422,
+      code: "no_business_address",
+      when: "The business has no postal address, which every customer email must show",
+    },
+    {
+      status: 429,
+      code: "rate_limited",
+      when: "Too many estimate emails in an hour: for this job (all versions), to this address or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
     },
   ],
 });

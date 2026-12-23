@@ -74,7 +74,7 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
         <PartsEditor close={close} draft={draft} />
         <PhotoRow close={close} />
       </DrawerSection>
-      <CloseSplit close={close} />
+      {close.splitShows ? <CloseSplit close={close} /> : null}
     </>
   );
 }

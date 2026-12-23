@@ -7,7 +7,8 @@ import {
   createJob,
   type Job,
   type JobType,
-  type OfferFilter,
+  type OfferTo,
+  offerTo,
   sendOffers,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -43,8 +44,7 @@ export type DispatchCall = (
 /** What is left to do with a job that was made. */
 type NextStep =
   /** No `techIds`: everyone else. `only`: the API skips who can't get it, else it asks them all. */
-  | { kind: "offer"; techIds?: readonly string[]; only?: OfferFilter }
-  | { kind: "assign"; techId: string; allowOverlap: boolean };
+  ({ kind: "offer" } & OfferTo) | { kind: "assign"; techId: string; allowOverlap: boolean };
 
 export interface SendOptions {
   jobType: JobType;
@@ -63,10 +63,8 @@ function nextStep(draft: NewJobDraft, options: SendOptions): NextStep | null {
   if (draft.who === "one") return assign(draft.techId);
   if (draft.who === "me") return assign(options.me);
   if (draft.who === "none") return null;
-  const { freeTechIds: techIds, isLater = false } = options;
-  // Not `free`: a tech shown as "Free until 3:30 PM" is counted on the button, so they get it too.
-  if (techIds) return techIds.length > 0 ? { kind: "offer", techIds, only: "taking_offers" } : null;
-  return isLater ? { kind: "offer", only: "free" } : { kind: "offer" };
+  const offer = offerTo(options);
+  return offer && { kind: "offer", ...offer };
 }
 
 function createOutcome(result: ApiResult<unknown>): SendOutcome | null {
@@ -101,12 +99,8 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
       const body = { businessId, techId, allowOverlap };
       return stepOutcome(await call(assignJob, { params, body }));
     }
-    const { techIds, only } = step;
-    const body = {
-      businessId,
-      ...(techIds ? { techIds: [...techIds] } : {}),
-      ...(only ? { only } : {}),
-    };
+    const { kind: _kind, ...offer } = step;
+    const body = { businessId, ...offer };
     return stepOutcome(await call(sendOffers, { params, body }));
   }
 

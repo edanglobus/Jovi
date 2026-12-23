@@ -10,6 +10,26 @@ export default meta;
 // Stories only show the look: a pick does nothing.
 const noop = (_value: string | null) => undefined;
 
+const jobTypes = ["Lockout", "Rekey", "Car key", "Lock change"].map((label) => ({
+  value: label,
+  label,
+}));
+
+export const WithMore: StoryObj = {
+  parameters: {
+    design: "https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=331-3368",
+  },
+  render: () => (
+    <ChoiceChips
+      label="Job type"
+      choices={jobTypes}
+      picked="Lockout"
+      onPick={noop}
+      more={{ label: "More", onMore: () => undefined }}
+    />
+  ),
+};
+
 const methods = [
   { value: "cash", label: "Cash" },
   { value: "card", label: "Card" },

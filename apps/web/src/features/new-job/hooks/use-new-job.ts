@@ -1,7 +1,14 @@
 // The New job drawer's state: the draft (kept in the tab), job types, the customer lookup, address
 // suggestions, who is free, the business time zone and Create job. Logic lives in the plain .ts files.
 // Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
-import { type BusinessActions, type CustomerLookup, type JobType, uuidv7 } from "@jovi/shared";
+import {
+  type BusinessActions,
+  type CustomerLookup,
+  hasMoreProblem,
+  hasMoreValue,
+  type JobType,
+  uuidv7,
+} from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../i18n";
@@ -22,8 +29,6 @@ import {
   fillFromCustomer,
   fillFromPick,
   formProblems,
-  hasMoreProblem,
-  hasMoreValue,
   isLastAddress,
   lookupPhone,
   type NewJobDraft,
@@ -37,8 +42,8 @@ import { useWho } from "./use-who";
 
 /** Suggestions are asked from this many typed characters (contract `min(3)`). */
 const SUGGEST_MIN_LENGTH = 3;
-/** Lists the drawer changes: asked again after a job is created. */
-const CHANGED_LISTS = [["dashboard"], ["calendar"], ["jobs"], ["customers"]] as const;
+/** Lists the drawer changes: asked again after a job is created. "jobs" holds the calendar too. */
+const CHANGED_LISTS = [["dashboard"], ["jobs"], ["customers"]] as const;
 
 const tab = (): Storage => sessionStorage;
 // Job ids are UUIDv7 (time-ordered rows); the place lookup token is not a record id, so random.

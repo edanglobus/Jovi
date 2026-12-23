@@ -83,15 +83,19 @@ describe("opening the form", () => {
     expect(footerButtons()).toEqual(["Cancel job", "Edit job", "Close the job"]);
   });
 
-  it("Given `accepted` or `on_the_way`, then there is no Close the job (waits for Edan, see `shape.md`)", async () => {
-    const seen = [];
-    for (const status of ["accepted", "on_the_way", "arrived"] as const) {
+  // Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
+  it("Given an accepted or on the way job, `job.close` and `job.view_all`, then Close the job shows and opens the form with its split", async () => {
+    for (const status of ["accepted", "on_the_way"] as const) {
       await openJob(<JobsPage />, omar({ status }));
-      seen.push(footerButtons().includes("Close the job"));
-    }
+      const buttons = footerButtons();
+      await startClose();
+      await pick("Cash");
+      await wait(400);
 
-    // `arrived` is the control: without it this would pass with no button at all.
-    expect(seen).toEqual([false, false, true]);
+      expect(buttons, status).toEqual(["Cancel job", "Edit job", "Close the job"]);
+      expect(panel(), status).toContain("Dani keeps");
+      expect(isOff(closeButton()), status).toBe(false);
+    }
   });
 
   it("Given Close the job is pressed, then the form opens in the same panel, dimmed, with a Back link to the job, and nothing is sent but the preview", async () => {

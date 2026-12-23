@@ -32,12 +32,12 @@ export const listNotifications =
       rows: input.limit + 1,
     });
     if (page.outcome === "not_found") return err("not_found");
-    return ok(
-      pageOfRows(
-        page.notifications.map((n) => ({ at: n.at, id: n.notification.id, value: n.notification })),
-        input.limit,
-      ),
+    const { items, nextCursor } = pageOfRows(
+      page.notifications.map((n) => ({ at: n.at, id: n.id, value: n.notification })),
+      input.limit,
     );
+    // Left out only now: the cursor counts the rows of a kind this API does not know (B527).
+    return ok({ items: items.filter((n) => n !== null), nextCursor });
   };
 
 /** One category's setting as the app shows it. No saved row = on; locked ones are always on. */

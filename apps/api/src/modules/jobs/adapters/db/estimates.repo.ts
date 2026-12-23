@@ -1,7 +1,7 @@
 // Postgres side of EstimatesRepo: jobs.create_estimate, job_estimate, estimate, edit_estimate,
-// send_estimate, revise_estimate (migration 20261222140000), decide_estimate (20261223000000) and
-// decide_estimate_by_hand (20261223120000), with the Idempotency-Key claimed in the write's own
-// transaction.
+// send_estimate, revise_estimate (migration 20261222140000), decide_estimate (20261223000000),
+// decide_estimate_by_hand (20261223120000) and estimate_inbox (20261224000000), with the
+// Idempotency-Key claimed in the write's own transaction.
 import {
   type Estimate,
   estimateDecidedHow,
@@ -10,7 +10,10 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, type Query, utcTime } from "../../../../platform/db";
+import { documentEmailLimits } from "../../../../platform/document-email-limits";
+import { rateLimited } from "../../../../platform/errors";
 import { onceAsCaller, Refused } from "../../../../platform/idempotency";
+import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
 import type {
   DecideEstimateOutcome,
   EditEstimateRefusal,
@@ -144,6 +147,13 @@ const changesJson = (changes: EstimateChanges) =>
     ...(changes.note !== undefined && { note: changes.note }),
   });
 
+/**
+ * Tells the database that this API sends the estimate email and knows its notices and its refusal
+ * (B333); it holds them back from the version before. For the rest of the transaction.
+ */
+const sayEmailsEstimates = (query: Query) =>
+  query("select set_config('jobs.emails_estimates', 'on', true)");
+
 /** Runs one write function; a refusal throws, so nothing it did (or the key) is kept. */
 async function write(query: Query, sql: string, params: unknown[]) {
   const [row] = await query<{ answer: unknown }>(sql, params);
@@ -167,9 +177,16 @@ async function once<R extends string>(
   scope: { businessId: string } & OnceRequest,
   sql: string,
   params: unknown[],
+  /** In the write's transaction, the first time only: its throw undoes the write. */
+  afterWrite?: (query: Query, estimate: Estimate) => Promise<void>,
 ): Promise<OnceEstimateOutcome<R>> {
   const done = await onceAsCaller<{ estimate: Estimate }, R>(db, userId, scope, {
-    work: async (query) => ({ estimate: await write(query, sql, params) }),
+    work: async (query) => {
+      await sayEmailsEstimates(query);
+      const estimate = await write(query, sql, params);
+      await afterWrite?.(query, estimate);
+      return { estimate };
+    },
     readAgain: async (query, stored) => {
       const { id } = storedAnswer.parse(stored).estimate;
       const estimate = await readById(query, scope.businessId, id);
@@ -182,7 +199,23 @@ async function once<R extends string>(
     : { outcome: done.error };
 }
 
-export function createEstimatesRepo(db: Db): EstimatesRepo {
+export function createEstimatesRepo(db: Db, rateLimits: RateLimits): EstimatesRepo {
+  /** Counts one email to the customer. Throws 429 when full, so the send is undone. */
+  const countEmail =
+    (userId: string) =>
+    async (query: Query, { id, businessId, jobId }: Estimate) => {
+      const [row] = await query<{ inbox: string | null }>(
+        "select jobs.estimate_inbox($1, $2) as inbox",
+        [businessId, id],
+      );
+      // An email is never sent uncounted.
+      if (!row?.inbox) throw new Error("A sent estimate has no inbox to count");
+      const full = await rateLimits.take(
+        documentEmailLimits("estimate", { userId, businessId, jobId, inbox: row.inbox }),
+        query,
+      );
+      if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
+    };
   const read = async (userId: string, sql: string, params: unknown[]) => {
     const [row] = await db.asCaller(userId, (query) => query<{ answer: unknown }>(sql, params));
     return foundEstimate(row?.answer);
@@ -226,6 +259,7 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
         { businessId, key, requestHash },
         "select jobs.send_estimate($1, $2, $3) as answer",
         [businessId, estimateId, updatedAt ?? null],
+        countEmail(userId),
       ),
     revise: (userId, { businessId, estimateId, key, requestHash }) =>
       once(
@@ -247,13 +281,14 @@ export function createEstimatesRepo(db: Db): EstimatesRepo {
         [businessId, estimateId, decision, how, totalCents, updatedAt ?? null],
       ),
     decide: async (businessId, estimateId, decision) => {
-      const [row] = await db.asSystem((query) =>
-        query<{ answer: unknown }>("select jobs.decide_estimate($1, $2, $3) as answer", [
+      const [row] = await db.asSystem(async (query) => {
+        await sayEmailsEstimates(query);
+        return query<{ answer: unknown }>("select jobs.decide_estimate($1, $2, $3) as answer", [
           businessId,
           estimateId,
           decision,
-        ]),
-      );
+        ]);
+      });
       return decideAnswer.parse(row?.answer);
     },
   };

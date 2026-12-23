@@ -1,0 +1,181 @@
+// Web CalendarWeek (design v4 web-calendar-week): a row per tech and a column per day, each job a
+// small card. A real table, so a card is read with its tech and day. Scrolls sideways with no room;
+// the techs stay.
+import { useId } from "react";
+import { Badge } from "./Badge";
+import { type CalendarMove, type CalendarStatus, MoveButton, OPEN_BUTTON } from "./CalendarBlock";
+import { CalendarHead } from "./CalendarDay";
+import { cn } from "./cn";
+
+export type CalendarCard = {
+  id: string;
+  title: string;
+  /** "5:15 PM" */
+  time: string;
+  /** Read aloud; the dot shows it. */
+  status: CalendarStatus;
+  look: "open" | "taken" | "closed";
+  /** "late", after the time. */
+  late?: string | undefined;
+  move?: CalendarMove | undefined;
+  onOpen: () => void;
+};
+
+export type CalendarWeekDay = {
+  /** `yyyy-mm-dd` */
+  id: string;
+  /** "Mon", or "Today". */
+  weekday: string;
+  date: string;
+  isToday: boolean;
+  onOpen: () => void;
+};
+
+export type CalendarWeekRow = {
+  id: string;
+  name: string;
+  line: string;
+  isPerson: boolean;
+  /** One list per day, in the days' order. */
+  days: readonly (readonly CalendarCard[])[];
+};
+
+export type CalendarWeekProps = {
+  /** Names the table: "December 21 to 27". */
+  label: string;
+  days: readonly CalendarWeekDay[];
+  rows: readonly CalendarWeekRow[];
+};
+
+const LINE = "border-0 border-solid border-border-default";
+const TODAY = "bg-bg-page/50";
+const FIRST = "sticky start-0 z-[2] w-[176px] bg-bg-surface max-[600px]:w-[132px]";
+
+export function CalendarWeek({ label, days, rows }: CalendarWeekProps) {
+  return (
+    <div className="overflow-x-auto rounded-card border border-solid border-border-default bg-bg-surface font-sans">
+      <table
+        aria-label={label}
+        className="m-0 w-full min-w-[1080px] table-fixed border-separate border-spacing-0"
+      >
+        <thead>
+          <tr>
+            <td className={cn("p-0", FIRST)} />
+            {days.map((day) => (
+              <th
+                key={day.id}
+                scope="col"
+                aria-current={day.isToday ? "date" : undefined}
+                className={cn(LINE, "h-16 border-s p-0 text-start", day.isToday && TODAY)}
+              >
+                <button
+                  type="button"
+                  onClick={day.onOpen}
+                  className="m-0 box-border flex size-full cursor-pointer flex-col justify-center border-0 bg-transparent px-3 text-start font-sans outline-none hover:bg-bg-hover focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-inset"
+                >
+                  <span className="text-[13px] leading-[18px] font-[400] text-text-tertiary">
+                    {day.weekday}
+                  </span>{" "}
+                  <span
+                    className={cn(
+                      "text-title leading-6 tabular-nums",
+                      day.isToday ? "text-text-link" : "text-text-primary",
+                    )}
+                  >
+                    {day.date}
+                  </span>
+                </button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} data-row={row.name}>
+              <th
+                scope="row"
+                data-head=""
+                className={cn(LINE, "border-t py-3.5 ps-3.5 pe-2 text-start align-top", FIRST)}
+              >
+                <div className="flex items-center gap-2.5">
+                  <CalendarHead name={row.name} line={row.line} isPerson={row.isPerson} />
+                </div>
+              </th>
+              {days.map((day, index) => (
+                <td
+                  key={day.id}
+                  data-day={day.id}
+                  className={cn(
+                    LINE,
+                    "border-s border-t px-2 py-2 pb-3.5 align-top",
+                    day.isToday && TODAY,
+                  )}
+                >
+                  <div className="flex flex-col gap-1.5">
+                    {row.days[index]?.map((card) => (
+                      <Card key={card.id} card={card} />
+                    ))}
+                  </div>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Card({ card }: { card: CalendarCard }) {
+  const details = useId();
+  const { late, move, status } = card;
+  // "1:30 PM, late" takes the whole line, so the button is beside the name then.
+  const button = move ? <MoveButton move={move} className="-my-1 -me-1.5 size-6" /> : null;
+  return (
+    <div
+      data-job={card.id}
+      className={cn(
+        "relative box-border rounded-control border bg-bg-surface px-2.5 py-[5px]",
+        card.look === "open"
+          ? "border-dashed border-status-warning"
+          : "border-solid border-border-default hover:border-border-strong",
+      )}
+    >
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={card.onOpen}
+          aria-describedby={details}
+          title={card.title}
+          className={cn(
+            OPEN_BUTTON,
+            "text-[13px] leading-[18px]",
+            card.look === "closed" ? "text-text-secondary" : "text-text-primary",
+          )}
+        >
+          {card.title}
+        </button>{" "}
+        {late ? button : null}
+      </div>
+      <div className="flex h-[18px] items-center justify-between">
+        <Badge
+          id={details}
+          tone={status.tone}
+          hollow={status.hollow}
+          className="font-[400] text-text-tertiary tabular-nums"
+        >
+          <span className="sr-only">{status.words} </span>
+          <span>
+            {card.time}
+            {late ? (
+              <>
+                , <span className="text-status-danger">{late}</span>
+              </>
+            ) : null}
+          </span>
+        </Badge>{" "}
+        {late ? null : button}
+      </div>
+    </div>
+  );
+}

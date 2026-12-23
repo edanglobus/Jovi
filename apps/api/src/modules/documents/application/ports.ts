@@ -56,7 +56,7 @@ export interface InvoicesRepo {
   byId(userId: string, input: OneInvoice): InvoiceResult;
   edit(userId: string, input: OneInvoice & InvoiceChanges): InvoiceResult;
   /** With a payment method it goes out paid. send and resend email the customer: they throw 429
-   * over the limits of email-limits.ts, and a repeat of a key counts nothing. */
+   * over the limits of platform/document-email-limits.ts, and a repeat of a key counts nothing. */
   send(
     userId: string,
     input: OneInvoice & { paymentMethod?: PaymentMethod | undefined },

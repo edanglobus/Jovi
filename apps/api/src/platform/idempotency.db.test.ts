@@ -65,7 +65,7 @@ async function person(): Promise<Person> {
   return { userId, bearer: (await db.tokenFor(userId)).bearer };
 }
 
-/** An owner and one tech (Ann) who joined by invite. */
+/** An owner and one tech (Ann) who joined by invite. An estimate's send needs the address (B333). */
 async function shop() {
   const signedUp = await person();
   const businessId = randomUUID();
@@ -78,6 +78,11 @@ async function shop() {
     }),
     201,
   );
+  await db.admin`
+    update identity.businesses
+       set address_street = '100 Congress Ave', address_city = 'Austin', address_region = 'TX',
+           address_postal_code = '78701', address_country = 'US'
+     where id = ${businessId}`;
   const owner = { ...signedUp, bearer: (await db.tokenFor(signedUp.userId)).bearer };
 
   const tech = await person();
