@@ -4,7 +4,6 @@
 // markup: a part is a `<section>` with a heading, the buttons sit in the panel's `<footer>`).
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago. Design: design/v4/side-panel/.
 import type { JobDetail, JobsTableRow } from "@jovi/shared";
-import { DRAWER_ROOM } from "@jovi/ui/web";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -20,10 +19,10 @@ import {
   DANI,
   detailsOf,
   dialog,
+  dimmed,
   doneJob,
   failed,
   footerButtons,
-  host,
   inDialog,
   job,
   kevin,
@@ -41,6 +40,7 @@ import {
   press,
   pressEscape,
   renderAgain,
+  room,
   rowOf,
   STATUS_BADGES,
   STATUSES,
@@ -71,12 +71,6 @@ const title = () => words(dialog()?.querySelector("h2"));
 const panelText = () => words(dialog());
 const links = () => [...(dialog()?.querySelectorAll("a") ?? [])];
 const link = (name: string) => links().find((one) => words(one) === name);
-const dimmed = () => document.querySelector('[class*="bg-text-primary/40"]');
-/** The element of the page that keeps the panel's room free. */
-const room = () =>
-  [host, ...host.querySelectorAll("*")].find((one) =>
-    (DRAWER_ROOM ?? "no room class").split(" ").every((name) => one.classList.contains(name)),
-  );
 
 /** Opens the page with this one job and presses its row. */
 async function openJob(row: JobsTableRow, parts: Partial<JobDetail> = {}) {

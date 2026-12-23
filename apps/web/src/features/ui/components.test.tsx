@@ -8,7 +8,6 @@ import {
   Banner,
   type BannerType,
   buttonStyle,
-  Drawer,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -17,8 +16,7 @@ import {
   Table,
   TableRow,
 } from ".";
-import { DrawerPanel } from "./Drawer";
-import { tabTarget } from "./drawer";
+import { drawerKeyDown, tabTarget } from "./drawer";
 
 const columns = [
   { key: "customer", header: "Customer", cell: (row: Row) => row.customer },
@@ -131,54 +129,18 @@ describe("Button", () => {
   });
 });
 
-describe("Drawer", () => {
-  const drawer = (
-    <Drawer
-      open
-      title="Job 1042"
-      onClose={() => undefined}
-      footer={<button type="button">Save job</button>}
-    >
-      <p>Drawer body</p>
-    </Drawer>
-  );
-
-  it("Given an open Drawer, when it renders, then it is a dialog named by its title, at the inline end, with a close button and a footer slot", () => {
-    const page = renderToString(drawer);
-    const dialog = page.match(/<[a-z]+\b[^>]*role="dialog"[^>]*>/)?.[0] ?? "";
-    const labelledBy = dialog.match(/aria-labelledby="([^"]+)"/)?.[1];
-
-    expect(dialog).not.toBe("");
-    expect(dialog).toContain('aria-modal="true"');
-    expect(
-      dialog.includes('aria-label="Job 1042"') ||
-        (labelledBy !== undefined && new RegExp(`id="${labelledBy}"[^>]*>Job 1042<`).test(page)),
-    ).toBe(true);
-    expect(page).toMatch(/inset-inline-end:0/);
-    expect(page).toMatch(/<button\b[^>]*aria-label="Close"/);
-    expect(page).toContain("Drawer body");
-    expect(page).toContain("Save job");
-    expect(page).not.toMatch(/\b(left|right)\b/);
-  });
-
-  it("Given an open drawer, when Escape is pressed or the close button is clicked, then onClose runs", () => {
+// The keys of the old Dialog and the photo, until they are a `@jovi/ui/web` Dialog.
+describe("dialog keys", () => {
+  it("Given an open dialog, when Escape is pressed, then onClose runs; another key does nothing", () => {
     const onClose = vi.fn();
-    const tree = expand(
-      <DrawerPanel title="Job 1042" titleId="drawer-title" onClose={onClose}>
-        <p>Drawer body</p>
-      </DrawerPanel>,
-    );
-    const dialog = allOf(tree).find((element) => element.props.role === "dialog");
 
-    fire(dialog, "onKeyDown", { key: "Enter" });
+    drawerKeyDown({ key: "Enter" }, onClose);
     expect(onClose).not.toHaveBeenCalled();
-    fire(dialog, "onKeyDown", { key: "Escape" });
+    drawerKeyDown({ key: "Escape" }, onClose);
     expect(onClose).toHaveBeenCalledTimes(1);
-    fire(buttonNamed(tree, "Close"), "onClick");
-    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("Given an open drawer, when Tab is pressed on its last control or Shift+Tab on its first, then focus wraps inside the drawer", () => {
+  it("Given an open dialog, when Tab is pressed on its last control or Shift+Tab on its first, then focus wraps inside it", () => {
     const [close, field, save] = ["close", "field", "save"];
     const controls = [close, field, save];
     const preventDefault = vi.fn();
@@ -193,22 +155,9 @@ describe("Drawer", () => {
     expect(tabTarget({ key: "Escape", target: save, preventDefault }, controls)).toBeUndefined();
     expect(preventDefault).toHaveBeenCalledTimes(3);
 
-    // Through the Drawer's own onKeyDown: Tab on its last control focuses the first.
     const first = { focus: vi.fn() };
     const last = { focus: vi.fn() };
-    const dialog = allOf(
-      expand(
-        <DrawerPanel title="Job 1042" titleId="drawer-title" onClose={() => undefined}>
-          <p>Drawer body</p>
-        </DrawerPanel>,
-      ),
-    ).find((element) => element.props.role === "dialog");
-    fire(dialog, "onKeyDown", {
-      key: "Tab",
-      target: last,
-      currentTarget: { querySelectorAll: () => [first, last] },
-      preventDefault,
-    });
+    drawerKeyDown({ key: "Tab", target: last, preventDefault }, vi.fn(), () => [first, last]);
     expect(first.focus).toHaveBeenCalledTimes(1);
     expect(last.focus).not.toHaveBeenCalled();
   });

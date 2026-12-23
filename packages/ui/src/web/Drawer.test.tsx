@@ -156,6 +156,14 @@ describe("@jovi/ui/web Drawer: the shared panel (B374)", () => {
     view.done();
   });
 
+  // B416, moved from the owner web's old drawer (B470).
+  it("Given a footer, then its buttons may wrap on a phone", async () => {
+    const view = await mountPanel({ footer: <Button>Save</Button> });
+
+    expect(panel()?.querySelector("footer")?.className).toContain("flex-wrap");
+    view.done();
+  });
+
   it("Given `modal` false and a page 1200 px or wider, then there is no dimmed page and no `aria-modal`, and a press outside does not close it", async () => {
     setWindowWidth(1200);
     const view = await mountPanel({ modal: false });

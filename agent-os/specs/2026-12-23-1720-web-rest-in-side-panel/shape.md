@@ -47,6 +47,9 @@ asks only that the old Drawer goes.
 - **The answer to a question is typing**: it has amounts to fill in. The list before it is looking
 - **Cancel in Edit and Resend goes back to the job**, X closes the whole panel, as today. No Back link beside it
 
+- **Beside a panel, Money's table drops what does not fit** (Last settled, the Settle up button: the panel
+  has Close week), as the Jobs table does, and the calendar brings the picked tech's preview into view
+
 ## Keep in mind
 
 - The shared Drawer gives the focus back only when it closes itself. One taken away by a Cancel button or a

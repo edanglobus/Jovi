@@ -1,5 +1,6 @@
 // Web CalendarDay (design v4 web-calendar-day): the hours at the start and a column per tech, each
 // job placed by its time. Scrolls sideways when the columns have no room; the hours stay.
+import { useEffect, useRef } from "react";
 import { Avatar } from "./Avatar";
 import {
   BLOCK_GAP,
@@ -183,7 +184,8 @@ export function CalendarHead({
   );
 }
 
-/** Dashed, over the tech's other jobs; the drawer says the same in words. */
+/** Dashed, over the tech's other jobs; the drawer says the same in words. Its column may be out of
+ * sight beside that drawer, so it comes into view. */
 function Preview({
   preview,
   top,
@@ -191,8 +193,13 @@ function Preview({
   preview: NonNullable<CalendarDayColumn["preview"]>;
   top: number;
 }) {
+  const block = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    block.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, []);
   return (
     <div
+      ref={block}
       data-preview=""
       data-start-minute={preview.startMinute}
       data-minutes={preview.minutes}

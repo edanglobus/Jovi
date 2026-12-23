@@ -20,7 +20,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, boardJob } from "../../../test/board.fake";
+import { dimmed, isShared, PANEL, roomIn } from "../../../test/jobs-page.fake";
 import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
+import { stubWindowWidth } from "../../../test/match-media.fake";
 import { NewJobOpener } from "../ui";
 import { DashboardPage } from ".";
 
@@ -357,8 +359,8 @@ const control = (scope: Element | null | undefined, name: string) =>
   controls(scope).find((one) => nameOf(one) === name || words(one) === name);
 const hrefOf = (one: Element | undefined) => one?.getAttribute("href");
 
-const drawer = () => host.querySelector<HTMLElement>('[role="dialog"]');
-const busy = () => host.querySelector<HTMLElement>('[role="alertdialog"]');
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const busy = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 const techRow = (id: string) =>
   drawer()?.querySelector<HTMLElement>(`[data-tech="${id}"]`) ?? undefined;
 const callsOf = (route: string) =>
@@ -414,6 +416,7 @@ afterEach(() => {
   host.remove();
   onlineManager.setOnline(true);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -798,6 +801,52 @@ describe("today needs you", () => {
     expect(words(drawer())).toMatch(/couldn.t open/i);
     expect(control(drawer(), "Try again")).toBeDefined();
     expect(callsOf("getFreeTechs")).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-23-1720-web-rest-in-side-panel (B470).
+  it("Given Today 1200 px or wider, when Assign is pressed, then the shared panel is beside the page, which keeps its room, also while the job loads or can't be read", async () => {
+    stubWindowWidth(1200);
+    const look = () => ({
+      shared: isShared(document.querySelector(PANEL)),
+      dimmed: dimmed() !== null,
+      room: roomIn(host) !== undefined,
+    });
+    kevinWaits();
+    let answerDay: (result: Result) => void = () => undefined;
+    world.calendar = () => new Promise<Result>((resolve) => (answerDay = resolve));
+    await open();
+    const before = look();
+
+    await pressAssign();
+    const loading = look();
+    answerDay(failed("internal"));
+    await settle();
+    const refused = look();
+    world.calendar = null;
+    await press(control(document.querySelector(PANEL), "Try again"));
+    const ready = look();
+    await press(control(document.querySelector(PANEL), "Cancel"));
+
+    const beside = { shared: true, dimmed: false, room: true };
+    expect(before).toEqual({ shared: false, dimmed: false, room: false });
+    expect([loading, refused, ready]).toEqual([beside, beside, beside]);
+    expect(look()).toEqual(before);
+  });
+
+  it("Given Assign is open on Today, when Cancel is pressed, then the focus is back on the button that opened it", async () => {
+    kevinWaits();
+    await open();
+    const assign = control(host, "Assign: Kevin Brooks · Car key") ?? control(host, "Assign");
+    assign?.focus();
+    await press(assign);
+    const focusIn = drawer()?.contains(document.activeElement);
+
+    await press(control(drawer(), "Cancel"));
+    await settle();
+
+    expect(focusIn).toBe(true);
+    expect(drawer()).toBeNull();
+    expect(document.activeElement).toBe(assign);
   });
 
   it("Given the drawer was closed, when Assign is pressed again, then it opens again", async () => {
@@ -1366,7 +1415,7 @@ describe("today permissions", () => {
     expect(wasOpen).toBe(true);
     expect(drawer()).toBeNull();
     expect(pageWords()).toContain("Other Person");
-    expect(pageWords()).not.toContain("Kevin Brooks");
+    expect(words(document.body)).not.toContain("Kevin Brooks");
   });
 
   it("Given no business with `job.view_all`, then the no access state shows, as before", async () => {

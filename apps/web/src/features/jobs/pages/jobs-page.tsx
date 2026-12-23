@@ -9,7 +9,6 @@ import {
   type JobsDrill,
   jobsDrillSearch,
   LoadingState,
-  OverPanel,
   PageHeader,
 } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
@@ -138,17 +137,15 @@ export function JobsPanel(props: PanelProps) {
         </div>
         <Body {...props} />
       </div>
-      <OverPanel>
-        <FilterDrawer
-          open={props.filtersOpen}
-          filters={props.filters}
-          techs={props.techs}
-          count={shown?.totals.jobs ?? 0}
-          onFilters={props.onFilters}
-          onReset={props.onReset}
-          onClose={props.onCloseFilters}
-        />
-      </OverPanel>
+      <FilterDrawer
+        open={props.filtersOpen}
+        filters={props.filters}
+        techs={props.techs}
+        count={shown?.totals.jobs ?? 0}
+        onFilters={props.onFilters}
+        onReset={props.onReset}
+        onClose={props.onCloseFilters}
+      />
       <JobPanel view={{ ...props, openJob }} timeZone={props.timeZone} onClose={props.onCloseJob} />
     </>
   );

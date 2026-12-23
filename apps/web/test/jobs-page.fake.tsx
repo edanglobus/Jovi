@@ -5,6 +5,7 @@
 // 900 px; its first button is the open button (`DataTable`); the drawers are `role="dialog"`. The job's
 // panel beside the page (B374) may be a `role="region"` named by its title instead.
 import type { CorrectionPreview, FreeTech, JobDetail, JobsTableRow } from "@jovi/shared";
+import { DRAWER_ROOM } from "@jovi/ui/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cloneElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -362,6 +363,39 @@ export const button = (name: string) => named(document, name);
 /** A drawer or the job's panel, dimmed or beside the page. */
 export const PANEL = '[role="dialog"], [role="region"][aria-labelledby]';
 export const dialog = () => document.querySelector<HTMLElement>(PANEL);
+/** Is this the one shared panel (`@jovi/ui/web` Drawer, 560 px wide)? */
+export const isShared = (panel: Element | null) => panel?.classList.contains("w-[560px]") ?? false;
+/** What dims the page behind a panel. */
+export const dimmed = () => document.querySelector<HTMLElement>('[class*="bg-text-primary/40"]');
+/** The element of the page that keeps the panel's room free. */
+export const roomIn = (page: Element) =>
+  [page, ...page.querySelectorAll("*")].find((one) =>
+    DRAWER_ROOM.split(" ").every((name) => one.classList.contains(name)),
+  );
+export const room = () => roomIn(host);
+/** Presses the dimmed page, as a mouse does. */
+export async function pressDimmed() {
+  act(() => {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+      dimmed()?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+    }
+  });
+  await settle();
+}
+/** The check over a panel ("Dani is busy then"), found by its title's words. */
+export const checkOf = (title: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find((one) =>
+    words(one.querySelector("h2")).includes(title),
+  );
+export async function escapeIn(target: HTMLElement | undefined) {
+  if (!target) throw new Error("Nothing to press Escape in");
+  act(() => {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+  });
+  await settle();
+}
 export const inDialog = (name: string) => {
   const panel = dialog();
   return panel ? named(panel, name) : undefined;

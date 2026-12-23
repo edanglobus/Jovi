@@ -188,7 +188,9 @@ const inDrawer = (name: string) => {
   const panel = drawer();
   return panel ? named(panel, name) : undefined;
 };
-const busyDialog = () => dialogs().find((one) => words(one).includes("is busy then"));
+/** The check over the panel, by its title: the panel's push line says "is busy then" too. */
+const busyDialog = () =>
+  dialogs().find((one) => words(one.querySelector("h2")).includes("is busy then"));
 const field = (name: string) => drawer()?.querySelector<HTMLElement>(`[data-field="${name}"]`);
 const select = (name: string) =>
   drawer()?.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
@@ -443,8 +445,8 @@ describe("Web Edit job drawer (B273)", () => {
     const busy = busyDialog();
     await press(busy && named(busy, "Change time"));
 
-    // The drawer's push line also says "is busy then"; the check's own button is gone.
-    expect(inDrawer("Save anyway")).toBeUndefined();
+    expect(busy).toBeDefined();
+    expect(busyDialog()).toBeUndefined();
     expect(edits()).toHaveLength(1);
     expect(drawerText()).toContain(`Edit job · ${NO}`);
     expect(picked("startTime")).toBe("5:00 PM");

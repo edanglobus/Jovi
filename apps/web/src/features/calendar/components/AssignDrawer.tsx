@@ -1,7 +1,8 @@
 import type { CalendarJob, FreeTech, FreeTechsJob } from "@jovi/shared";
+import { Drawer, Button as PanelButton } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Banner, Button, Drawer, muted, Pill, statusColor, text } from "../../ui";
+import { Banner, Button, muted, Pill, statusColor, text } from "../../ui";
 import {
   customerLine,
   type DrawerKind,
@@ -39,6 +40,8 @@ export interface AssignDrawerProps {
   onPick: (techId: string) => void;
   onSend: () => void;
   onClose: () => void;
+  /** Where the focus goes on closing: the button that opened it. */
+  returnTo: () => HTMLElement | null;
 }
 
 const line = { margin: 0 };
@@ -153,7 +156,10 @@ function List({
   );
 }
 
-/** Assign tech / Move to another tech (design 188:9350, 188:9768): the job, the techs, one action. */
+/**
+ * Assign tech / Move to another tech (design 188:9350, 188:9768) in the shared side panel (B470), beside
+ * the page so that the calendar's preview is seen: the job, the techs, one action.
+ */
 export function AssignDrawer(props: AssignDrawerProps) {
   const { job, kind, timeZone, now, holder, list, failure, sending, onSend, onClose } = props;
   const view = { timeZone, jobs: props.jobs };
@@ -165,7 +171,11 @@ export function AssignDrawer(props: AssignDrawerProps) {
   return (
     <Drawer
       open
+      modal={false}
+      subject={job.id}
       title={job.jobType.name}
+      closeLabel={t("ui.close")}
+      returnTo={props.returnTo}
       eyebrow={
         <span
           data-status={job.status}
@@ -174,15 +184,17 @@ export function AssignDrawer(props: AssignDrawerProps) {
           {headerLine({ status: job.status, job: props.header, holder })}
         </span>
       }
-      onClose={onClose}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
       footer={
         <>
-          <Button variant="ghost" onPress={onClose}>
+          <PanelButton variant="secondary" size="sm" onClick={onClose}>
             {t("calendar.assign.cancel")}
-          </Button>
-          <Button onPress={onSend} disabled={button.disabled || sending}>
+          </PanelButton>
+          <PanelButton size="sm" onClick={onSend} disabled={button.disabled || sending}>
             {button.label}
-          </Button>
+          </PanelButton>
         </>
       }
     >

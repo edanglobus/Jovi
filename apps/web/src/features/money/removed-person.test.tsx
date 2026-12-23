@@ -1,11 +1,8 @@
 // Spec: agent-os/specs/2026-12-19-1100-removed-person-label (B283, Web money and reports): Dani
 // was erased in Key Pro, so her balance, settlements and fix requests keep her tech id and the
-// API answers her name as null.
+// API answers her name as null. Her open balance is in money-panels.dom.test.tsx.
 import type { Balance, FixRequest, Settlement } from "@jovi/shared";
-import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { wordsOn } from "../../../test/react-tree";
-import { TechDrawer } from "./components/TechDrawer";
 import { historyRows, moneyCards, techRows } from "./money";
 import { askBlock, questionsTitle, rowName } from "./questions";
 import { settleDialog } from "./settle";
@@ -45,38 +42,8 @@ const danisAsk: FixRequest = {
   answeredAt: null,
 };
 
-const drawer = (tech: Balance) =>
-  wordsOn(
-    renderToString(
-      <TechDrawer
-        tech={tech}
-        lines={{
-          entries: [],
-          state: "ready",
-          hasMore: false,
-          onMore: () => undefined,
-          onRetry: () => undefined,
-        }}
-        settle={{
-          confirming: null,
-          failed: null,
-          sending: false,
-          note: null,
-          open: () => undefined,
-          cancel: () => undefined,
-          confirm: () => undefined,
-          reset: () => undefined,
-        }}
-        timeZone={ZONE}
-        canSettle
-        canSend
-        onClose={() => undefined}
-      />,
-    ),
-  );
-
 describe("Removed person on web money", () => {
-  it("Given Dani's balance with a null name, when Olivia opens Money, then the cards, Dani's row, her drawer, her settlement history and the settle words name \"Removed person\"", () => {
+  it("Given Dani's balance with a null name, when Olivia opens Money, then the cards, Dani's row, her settlement history and the settle words name \"Removed person\"", () => {
     const owesUs = [balance(DANI, null, -41650), balance(MIKE, "Mike", 6300)];
     const dani = balance(DANI, null, -41650);
 
@@ -84,7 +51,6 @@ describe("Removed person on web money", () => {
     const rows = techRows(owesUs, [danisSettlement], ZONE);
     const history = historyRows([danisSettlement], owesUs, ZONE);
     const words = settleDialog(dani);
-    const drawerWords = drawer(dani);
 
     expect(cards.owedToYou.detail).toBe("From Removed person");
     expect(cards.owedToYou.amount).toBe("$416.50");
@@ -95,8 +61,6 @@ describe("Removed person on web money", () => {
     expect(history[0]?.name).toBe("Removed person");
     expect(words.body).toContain("Removed person");
     expect(words.body).not.toContain("Former tech");
-    expect(drawerWords).toContain("Removed person");
-    expect(drawerWords).toContain("Removed person owes you");
   });
 
   it('Given an open fix request of Dani with a null name, when Olivia reads the questions line and drawer, then they name "Removed person"', () => {

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { personName } from "../../../i18n";
 import { useBusinesses } from "../../auth";
-import { viewAllBusiness } from "../../ui";
+import { useReturnFocus, viewAllBusiness } from "../../ui";
 import { assignTech, moveTech, readFreeTechs } from "../api";
 import {
   anywayLabel,
@@ -30,6 +30,8 @@ export interface AssignView {
   preview: PreviewBlock | null;
   drawer: AssignDrawerProps | null;
   busy: TechBusyProps | null;
+  /** A job's panel takes its place: the focus is that one's, not the pressed button's. */
+  onReplace: () => void;
 }
 
 type Opened = { job: CalendarJob; kind: DrawerKind; businessId: string };
@@ -92,9 +94,14 @@ export function useAssign(
     setBusy(false);
     setFailure(null);
   };
-  const close = () => {
+  const focus = useReturnFocus(jobId);
+  const onReplace = () => {
     setOpened(null);
     reset();
+  };
+  const close = () => {
+    focus.closing();
+    onReplace();
     start?.onClose();
   };
 
@@ -162,13 +169,15 @@ export function useAssign(
     return () => {
       change.reset();
       reset();
+      focus.remember(job.id);
       setOpened({ job, kind, businessId });
     };
   };
 
-  if (!opened) return { opener, preview: null, drawer: null, busy: null };
+  if (!opened) return { opener, onReplace, preview: null, drawer: null, busy: null };
   return {
     opener,
+    onReplace,
     ...openView({
       opened,
       calendar,
@@ -195,6 +204,7 @@ export function useAssign(
           fire(again);
         },
         close,
+        returnTo: focus.returnTo,
       },
     }),
   };
@@ -216,8 +226,9 @@ function openView(input: {
     send: (allowOverlap: boolean) => void;
     retry: (send: Send) => void;
     close: () => void;
+    returnTo: () => HTMLElement | null;
   };
-}): Omit<AssignView, "opener"> {
+}): Omit<AssignView, "opener" | "onReplace"> {
   const { opened, calendar, free, failure, actions } = input;
   // The calendar's newest copy of the job, else the one clicked.
   const job = calendar?.jobs.find((one) => one.id === opened.job.id) ?? opened.job;
@@ -244,6 +255,7 @@ function openView(input: {
       onPick: actions.pick,
       onSend: () => actions.send(false),
       onClose: actions.close,
+      returnTo: actions.returnTo,
     },
     busy:
       input.busy && pickedTech

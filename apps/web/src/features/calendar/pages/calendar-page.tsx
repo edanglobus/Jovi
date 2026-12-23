@@ -71,7 +71,7 @@ export function CalendarPage() {
     );
   };
   const onOpen = (job: CalendarJob) => {
-    assign.drawer?.onClose();
+    assign.onReplace();
     side.onOpen(job);
   };
 
@@ -109,7 +109,10 @@ export function CalendarPage() {
   return (
     <>
       {/* Its own layer, so the banners stay under an open panel, which keeps its room free. */}
-      <div className={side.job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
+      <div
+        className={side.job || assign.drawer ? DRAWER_ROOM : undefined}
+        style={{ isolation: "isolate" }}
+      >
         {state === "error" ? null : <LateAssigns late={side.panel.late} />}
         <PageHeader
           title={t("calendar.title")}

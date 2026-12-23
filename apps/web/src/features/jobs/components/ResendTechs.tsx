@@ -1,9 +1,10 @@
-// Resend to (B297, design jobs-resend-pick-techs 223:12143): the job drawer's tech list with
+// Resend to (B297, design jobs-resend-pick-techs 223:12143): the tech list in the job's panel with
 // checkboxes, Cancel and "Resend to N". Words, order and the button come from resend.ts.
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
 import type { JobOpenOffer } from "@jovi/shared";
+import { Button as PanelButton } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Banner, Button, Drawer, muted, text, useNow } from "../../ui";
+import { Banner, Button, muted, text } from "../../ui";
 import type { ResendView } from "../hooks/use-resend";
 import { pickedInOrder, type ResendRow, resendButton, resendRows } from "../resend";
 
@@ -77,69 +78,70 @@ function TechList({ resend, rows }: { resend: ResendView; rows: ResendRow[] }) {
   ));
 }
 
-/** The job drawer while picking: the list in place of the job, Cancel and "Resend to N". */
-export function ResendDrawer({
-  title,
-  resend,
-  openOffers,
-  declinedTechIds,
-  userId,
-  onClose,
-}: {
-  title: string;
+type ResendProps = {
   resend: ResendView;
   openOffers: readonly JobOpenOffer[];
   declinedTechIds: readonly string[];
   userId: string | null;
-  onClose: () => void;
-}) {
-  const now = useNow();
-  const { list, failure } = resend;
-  const rows =
-    list.state === "ready"
-      ? resendRows({
-          techs: list.free.techs,
-          openOffers,
-          callerId: userId,
-          timeZone: list.free.timeZone,
-          now,
-          refused: resend.refused,
-          declined: declinedTechIds,
-        })
-      : [];
+  now: Date;
+};
+
+function rowsOf({ resend, openOffers, declinedTechIds, userId, now }: ResendProps): ResendRow[] {
+  const { list, refused } = resend;
+  if (list.state !== "ready") return [];
+  const { techs, timeZone } = list.free;
+  return resendRows({
+    techs,
+    openOffers,
+    callerId: userId,
+    timeZone,
+    now,
+    refused,
+    declined: declinedTechIds,
+  });
+}
+
+/** The panel's body while picking: the tech list in place of the job. */
+export function ResendForm(props: ResendProps) {
+  const { resend } = props;
+  const { failure } = resend;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+      {failure ? (
+        <Banner
+          type="error"
+          title={failure.message}
+          body=""
+          action={{ label: t("calendar.assign.tryAgain"), onPress: failure.onRetry }}
+        />
+      ) : null}
+      <div>
+        <h3 style={{ ...text("headline"), ...line, color: "var(--color-ink)" }}>
+          {t("jobs.resend.title")}
+        </h3>
+        <p style={{ ...text("subhead"), ...muted, ...line }}>{t("jobs.resend.sub")}</p>
+      </div>
+      <TechList resend={resend} rows={rowsOf(props)} />
+    </div>
+  );
+}
+
+/** Cancel and "Resend to N". */
+export function ResendFooter(props: ResendProps) {
+  const { resend } = props;
   const button = resendButton(resend.picked.length, resend.sending);
-  const footer = (
+  return (
     <>
-      <Button variant="ghost" onPress={resend.onCancel}>
+      <PanelButton variant="secondary" size="sm" onClick={resend.onCancel}>
         {t("jobs.resend.cancel")}
-      </Button>
-      <Button
-        onPress={() => resend.onSend(pickedInOrder(rows, resend.picked))}
+      </PanelButton>
+      <PanelButton
+        size="sm"
+        onClick={() => resend.onSend(pickedInOrder(rowsOf(props), resend.picked))}
         disabled={button.disabled}
       >
         {button.label}
-      </Button>
+      </PanelButton>
     </>
-  );
-  return (
-    <Drawer open title={title} onClose={onClose} footer={footer}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
-        {failure ? (
-          <Banner
-            type="error"
-            title={failure.message}
-            body=""
-            action={{ label: t("calendar.assign.tryAgain"), onPress: failure.onRetry }}
-          />
-        ) : null}
-        <div>
-          <h3 style={{ ...text("headline"), ...line, color: "var(--color-ink)" }}>
-            {t("jobs.resend.title")}
-          </h3>
-          <p style={{ ...text("subhead"), ...muted, ...line }}>{t("jobs.resend.sub")}</p>
-        </div>
-        <TechList resend={resend} rows={rows} />
-      </div>
-    </Drawer>
   );
 }

@@ -1,5 +1,5 @@
-import type { Board } from "@jovi/shared";
-import { Button, Card, StatStrip, EmptyState as WebEmptyState } from "@jovi/ui/web";
+import type { Board, BoardJob } from "@jovi/shared";
+import { Button, Card, DRAWER_ROOM, StatStrip, EmptyState as WebEmptyState } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
@@ -27,9 +27,17 @@ import { useGetStarted } from "../hooks/use-get-started";
 import { dayStats, greeting, jobDay, subtitle } from "../today";
 
 /** The day in one line, Needs you by Your techs, then the schedule. */
-function TodayBody({ board, data, now }: { board: Board; data: DashboardData; now: Date }) {
-  const assigning = useAssigning(data.businessId, data.can.assign);
-  const { job } = assigning;
+function TodayBody({
+  board,
+  data,
+  now,
+  onAssign,
+}: {
+  board: Board;
+  data: DashboardData;
+  now: Date;
+  onAssign: (job: BoardJob) => void;
+}) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
       <StatStrip items={dayStats(board)} />
@@ -42,26 +50,10 @@ function TodayBody({ board, data, now }: { board: Board; data: DashboardData; no
           gap: "var(--space-xl)",
         }}
       >
-        <NeedsYou
-          board={board}
-          now={now}
-          can={data.can}
-          onAssign={(item) => assigning.onOpen(item.job)}
-        />
+        <NeedsYou board={board} now={now} can={data.can} onAssign={(item) => onAssign(item.job)} />
         <YourTechs board={board} />
       </div>
       <Schedule board={board} schedule={data.schedule} onRetry={data.retrySchedule} />
-      {job ? (
-        <AssignJob
-          key={job.id}
-          jobId={job.id}
-          day={jobDay(job, board.timeZone)}
-          title={job.jobType.name}
-          now={now}
-          onClose={() => assigning.onClose(job.id)}
-          onChanged={assigning.onChanged}
-        />
-      ) : null}
     </div>
   );
 }
@@ -101,6 +93,7 @@ function DayBody({
   now,
   setUp,
   onNewJob,
+  onAssign,
 }: {
   board: Board;
   data: DashboardData;
@@ -108,8 +101,9 @@ function DayBody({
   /** The Get started card shows. */
   setUp: boolean;
   onNewJob: (() => void) | null;
+  onAssign: (job: BoardJob) => void;
 }) {
-  if (!onNewJob) return <TodayBody board={board} data={data} now={now} />;
+  if (!onNewJob) return <TodayBody board={board} data={data} now={now} onAssign={onAssign} />;
   if (setUp) return <NothingToday onNewJob={onNewJob} />;
   return (
     <EmptyState
@@ -148,6 +142,9 @@ export function DashboardPage() {
   const openNewJob = useOpenNewJob();
   // After a 403 or 404 the held board must not show.
   const board = data.state === "error" || data.state === "no_access" ? undefined : data.board;
+  // Outside the shell there is no drawer, so nothing that opens it.
+  const newOwner = data.newOwner && openNewJob !== null;
+  const assigning = useAssigning(board && !newOwner ? data.businessId : null, data.can.assign);
   if (!board || data.businessId === null) {
     return (
       <>
@@ -157,8 +154,7 @@ export function DashboardPage() {
     );
   }
   const { businessId } = data;
-  // Outside the shell there is no drawer, so nothing that opens it.
-  const newOwner = data.newOwner && openNewJob !== null;
+  const { job } = assigning;
   const newJob = () => openNewJob?.();
   const card = started ? (
     <GetStartedCard
@@ -174,21 +170,37 @@ export function DashboardPage() {
   ) : null;
   return (
     <>
-      <PageHeader
-        title={greeting(now, board.timeZone, login?.name)}
-        subtitle={subtitle(board, newOwner && card !== null)}
-      />
-      <StateBanner data={data} />
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
-        {card}
-        <DayBody
-          board={board}
-          data={data}
-          now={now}
-          setUp={card !== null}
-          onNewJob={newOwner ? newJob : null}
+      {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
+      <div className={job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
+        <PageHeader
+          title={greeting(now, board.timeZone, login?.name)}
+          subtitle={subtitle(board, newOwner && card !== null)}
         />
+        <StateBanner data={data} />
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
+          {card}
+          <DayBody
+            board={board}
+            data={data}
+            now={now}
+            setUp={card !== null}
+            onNewJob={newOwner ? newJob : null}
+            onAssign={assigning.onOpen}
+          />
+        </div>
       </div>
+      {job ? (
+        <AssignJob
+          key={job.id}
+          jobId={job.id}
+          day={jobDay(job, board.timeZone)}
+          title={job.jobType.name}
+          now={now}
+          onClose={() => assigning.onClose(job.id)}
+          onChanged={assigning.onChanged}
+          returnTo={assigning.returnTo}
+        />
+      ) : null}
     </>
   );
 }
