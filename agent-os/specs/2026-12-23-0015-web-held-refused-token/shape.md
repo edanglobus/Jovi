@@ -10,14 +10,14 @@ No new screen, words, route, contract, table, cookie or storage key.
 All in `apps/web/src/features/auth`. A is signed in with the box off (kept in the tab). T1 is A's
 token, T2 the next one of the same session. The owner's `current.session` is the token a 401 is compared with.
 
-| Step | What happens                                                            | What the code does                                                                                                                                         |
-| ---- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | B's log in starts while A is signed in                                  | `logIn` calls `tab.hold()`: what supabase-js writes goes to `held`, not to the tab                                                                         |
-| 2    | supabase-js refreshes A: T2                                             | T2 goes to `held`. `tabChanged` returns at once because `tab.isHeld()`, so `current` still has **T1**                                                      |
-| 3    | A page of A calls the API                                               | `read()` gets T2 from `readTab()` (storage reads `held` first), sees that it is A's and hands it out. `current` is not updated. The call goes out with T2 |
-| 4    | The API answers 401 for T2                                              | `endAfter401(T2)` compares with T1: not the same, so **nothing happens**                                                                                   |
-| 5    | B's log in fails                                                        | `release(true)` puts T2 in the tab. No one tells the owner: `current` still has T1                                                                         |
-| 6    | Every later call goes out with T2 and gets a 401                        | As step 4, each time. A dead session stays on screen, until supabase-js refreshes again (up to an hour) or a reload                                       |
+| Step | What happens                                     | What the code does                                                                                                                                        |
+| ---- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | B's log in starts while A is signed in           | `logIn` calls `tab.hold()`: what supabase-js writes goes to `held`, not to the tab                                                                        |
+| 2    | supabase-js refreshes A: T2                      | T2 goes to `held`. `tabChanged` returns at once because `tab.isHeld()`, so `current` still has **T1**                                                     |
+| 3    | A page of A calls the API                        | `read()` gets T2 from `readTab()` (storage reads `held` first), sees that it is A's and hands it out. `current` is not updated. The call goes out with T2 |
+| 4    | The API answers 401 for T2                       | `endAfter401(T2)` compares with T1: not the same, so **nothing happens**                                                                                  |
+| 5    | B's log in fails                                 | `release(true)` puts T2 in the tab. No one tells the owner: `current` still has T1                                                                        |
+| 6    | Every later call goes out with T2 and gets a 401 | As step 4, each time. A dead session stays on screen, until supabase-js refreshes again (up to an hour) or a reload                                       |
 
 Checked on 2026-12-23 with a throwaway test on the real supabase-js and the server fakes (not
 committed): after steps 1 to 6 and three more 401s the tab still showed A. After a reload the next 401 ended
@@ -46,15 +46,15 @@ token it hands out, and `logIn` does the same for what `release` puts in the tab
 
 ## Event orders considered
 
-| #   | What happens, in the order it lands                                                  | Result                                                                          |
-| --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| 56  | T2 held, 401 for T2, B's log in fails                                                | **New**: log in at the 401, and it stays. No token in the tab                   |
-| 57  | T2 held, 401 for T2, B's log in works                                                | **New** at the 401: log in. Then B                                              |
-| 58  | T2 held, B's log in fails, then a 401 for T2                                         | **New**: log in                                                                 |
-| 59  | As 56 or 58, Log out pressed with the flag up                                        | **New**: small card, with the retry                                             |
-| 60  | T1 sent, T2 held, B's log in fails, then the 401 for T1                              | **New**: nothing, A stays                                                       |
-| 61  | T2 held, B's log in works, then the 401 for T2                                       | As today: nothing, B stays                                                      |
-| 62  | T1 sent, T2 held but not handed out, the 401 for T1 lands before B's log in settles  | As today (2303, row 55): it ends. Ending too much is the safe side              |
+| #   | What happens, in the order it lands                                                 | Result                                                             |
+| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 56  | T2 held, 401 for T2, B's log in fails                                               | **New**: log in at the 401, and it stays. No token in the tab      |
+| 57  | T2 held, 401 for T2, B's log in works                                               | **New** at the 401: log in. Then B                                 |
+| 58  | T2 held, B's log in fails, then a 401 for T2                                        | **New**: log in                                                    |
+| 59  | As 56 or 58, Log out pressed with the flag up                                       | **New**: small card, with the retry                                |
+| 60  | T1 sent, T2 held, B's log in fails, then the 401 for T1                             | **New**: nothing, A stays                                          |
+| 61  | T2 held, B's log in works, then the 401 for T2                                      | As today: nothing, B stays                                         |
+| 62  | T1 sent, T2 held but not handed out, the 401 for T1 lands before B's log in settles | As today (2303, row 55): it ends. Ending too much is the safe side |
 
 ## Out of scope
 
