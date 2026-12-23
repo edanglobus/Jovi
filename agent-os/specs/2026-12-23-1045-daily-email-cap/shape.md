@@ -61,11 +61,11 @@ the first hit still gives a calendar day:
 
 ## Over the cap
 
-| Email                    | What happens                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| Receipt, invoice         | **Waits**, goes out just after the next UTC midnight; again if that day is full too  |
-| Review request, feedback | Waits the same way. A review request older than 24 hours is then skipped, as today   |
-| On the way               | **Skipped**: useless tomorrow. Logged with reason `daily_cap`                        |
+| Email                    | What happens                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| Receipt, invoice         | **Waits**, goes out just after the next UTC midnight; again if that day is full too   |
+| Review request, feedback | Waits the same way. A review request older than 24 hours is then skipped, as today    |
+| On the way               | **Skipped**: useless tomorrow. Logged with reason `daily_cap`                         |
 | Invite                   | **Refused**: 429 `rate_limited` with `Retry-After`; nothing saved, the old link lives |
 
 - **Waiting is not failing.** Listeners throw `TryLater(at)` (new, `platform/try-later.ts`); the outbox
@@ -73,8 +73,8 @@ the first hit still gives a calendar day:
   waits is never parked, reported as an error, or marked `emailFailedAt` (B451)
 - `at` is one minute past midnight. What the email says is read again then, so an unsubscribe,
   an erased customer or a replaced invoice in between is respected
-- Two small functions: `platform.event_later(id uuid, at timestamptz)` and `platform.queue_later(id uuid,
-at timestamptz)`. Only a `waiting` row moves; the try count drops by one, never under 0; `at` more
+- Two small functions, `platform.event_later` and `platform.queue_later`, both
+  `(id uuid, at timestamptz)`. Only a `waiting` row moves; the try count drops by one, never under 0; `at` more
   than 25 hours ahead is refused (22023). `security definer`, `search_path = ''`, `jovi_api` only
 - During a deploy the old version sends uncounted, as today
 
