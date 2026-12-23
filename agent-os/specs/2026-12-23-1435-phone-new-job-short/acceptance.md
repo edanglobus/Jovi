@@ -93,5 +93,5 @@ Each line becomes one test with the same words. App lines test plain `.ts` rules
 
 ## Out of scope
 
-- Who is free at a later time before the job exists (B499); a tech adds a job (B436)
+- Who is free at a later time before the job exists (B499, done on the phone in B567: `../2026-12-23-2300-phone-who-is-free-later`); a tech adds a job (B436)
 - The Pick techs step's look, Edit job's form, any change on the web a person can see

@@ -58,7 +58,14 @@ export {
   welcomeWays,
 } from "./auth";
 // Balance logic both apps use (B102, moved down from the phone).
-export { type BalanceSide, balanceTotals, compareBalances, settleSide } from "./balances";
+export {
+  type BalanceSide,
+  balanceBusinesses,
+  balanceTotals,
+  compareBalances,
+  seesOwnOnly,
+  settleSide,
+} from "./balances";
 export {
   addDays,
   businessClock,
@@ -752,7 +759,6 @@ export {
   type Result,
 } from "./errors";
 export {
-  basisPointsOfText,
   checkEstimateForm,
   EMPTY_ESTIMATE_LINE,
   type EstimateAction,
@@ -768,7 +774,6 @@ export {
   estimateFormChanged,
   isBlankEstimateLine,
   isJobOpen,
-  taxPercentText,
 } from "./estimate-form";
 // Send feedback on both help screens (B328).
 export {
@@ -866,6 +871,24 @@ export {
   RECEIPT_LONG_EDGE,
   RECEIPT_QUALITY,
 } from "./photo-size";
+// The form of an estimate and an invoice (B562).
+export {
+  basisPointsOfText,
+  checkPricedForm,
+  EMPTY_PRICED_LINE,
+  isBlankPricedLine,
+  type PricedForm,
+  type PricedFormBody,
+  type PricedFormField,
+  type PricedFormLine,
+  type PricedFormProblem,
+  type PricedFormProblems,
+  type PricedSaved,
+  pricedAmountsChanged,
+  pricedForm,
+  pricedFormChanged,
+  taxPercentText,
+} from "./priced-form";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,
@@ -911,12 +934,16 @@ export {
 // Who can get a job that waits for a tech (B377).
 export {
   freeFirst,
+  freeThen,
   freeToOffer,
   isFreeTech,
+  type LaterTime,
+  laterTime,
   type OfferTo,
   offerTo,
   refusedTechIds,
   type Techs,
   techsOf,
   waitsForTech,
+  waitUntil,
 } from "./who-takes-it";

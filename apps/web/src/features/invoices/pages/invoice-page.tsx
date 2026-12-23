@@ -1,5 +1,6 @@
 import { isUuid } from "@jovi/shared";
 import { useParams } from "@tanstack/react-router";
+import { useState } from "react";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import {
@@ -10,10 +11,11 @@ import {
   OfflineBanner,
   viewAllBusiness,
 } from "../../ui";
+import { CreateInvoice } from "../components/CreateInvoice";
 import { InvoiceScreen } from "../components/InvoiceScreen";
 import { type NotReadyState, useInvoice } from "../hooks/use-invoice";
 
-/** `/jobs/$jobId/invoice`: see, resend and mark a job's invoice paid (B336, light F16). */
+/** `/jobs/$jobId/invoice`: create, edit, send and follow a job's invoice (B336, B562, light F16). */
 export function InvoicePage() {
   const { jobId = "" } = useParams({ strict: false }) as { jobId?: string };
   const businesses = useBusinesses();
@@ -26,11 +28,12 @@ export function InvoicePage() {
   }
   if (!isUuid(jobId)) return <NoJob />;
   return (
-    // Another job or business starts from nothing: no version, check or answer moves over.
+    // Another job or business starts from nothing: no version, text, check or answer moves over.
     <JobInvoice
       key={`${businessId} ${jobId}`}
       businessId={businessId}
       jobId={jobId}
+      canSeeCustomer={actions.includes("customer.view")}
       canUndo={actions.includes("job.change_amount_after_close")}
     />
   );
@@ -42,9 +45,6 @@ const NoJob = () => (
 
 function NotReady({ state, onRetry }: { state: NotReadyState; onRetry: () => void }) {
   if (state === "no_job") return <NoJob />;
-  if (state === "no_invoice") {
-    return <EmptyState icon="briefcase" title={t("invoices.none")} body={t("invoices.noneBody")} />;
-  }
   if (state === "offline") return <OfflineBanner onRetry={onRetry} />;
   if (state === "failed") {
     return <ErrorState title={t("invoices.loadFailed")} onRetry={onRetry} />;
@@ -55,27 +55,51 @@ function NotReady({ state, onRetry }: { state: NotReadyState; onRetry: () => voi
 function JobInvoice({
   businessId,
   jobId,
+  canSeeCustomer,
   canUndo,
 }: {
   businessId: string;
   jobId: string;
+  canSeeCustomer: boolean;
   canUndo: boolean;
 }) {
-  const { online, view, readAgain } = useInvoice(businessId, jobId);
-  if (view.state !== "ready") return <NotReady state={view.state} onRetry={readAgain} />;
-  const { state: _, isStale, ...parts } = view;
+  const { online, view, readAgain } = useInvoice(businessId, jobId, canSeeCustomer);
+  /** Create invoice was pressed: the invoice that shows next takes the focus and says this line. */
+  const [arrived, setArrived] = useState<{ line: string | null } | null>(null);
+  if (view.state !== "ready" && view.state !== "no_invoice")
+    return <NotReady state={view.state} onRetry={readAgain} />;
   return (
     <>
       {online ? null : <OfflineBanner onRetry={readAgain} />}
-      {online && isStale ? (
+      {online && view.isStale ? (
         <Banner
           type="warning"
           title={t("jobs.stale")}
-          body={t("invoices.staleBody")}
+          body={view.state === "ready" ? t("invoices.staleBody") : ""}
           action={{ label: t("ui.error.retry"), onPress: readAgain }}
         />
       ) : null}
-      <InvoiceScreen businessId={businessId} canUndo={canUndo} online={online} {...parts} />
+      {view.state === "ready" ? (
+        <InvoiceScreen
+          businessId={businessId}
+          job={view.job}
+          held={view.held}
+          current={view.current}
+          timeZone={view.timeZone}
+          email={view.email}
+          canUndo={canUndo}
+          online={online}
+          arrived={arrived}
+        />
+      ) : (
+        <CreateInvoice
+          businessId={businessId}
+          job={view.job}
+          canSeeCustomer={canSeeCustomer}
+          online={online}
+          onArrive={(line) => setArrived({ line })}
+        />
+      )}
     </>
   );
 }

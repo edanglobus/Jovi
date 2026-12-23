@@ -2,13 +2,12 @@ import { isJobOpen, type JobStatus } from "@jovi/shared";
 import { Badge, Button, ButtonLink, DrawerSection } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
-import { AppLink, muted, text } from "../../ui";
+import { AppLink, centsText, muted, text } from "../../ui";
 import { estimateQuery } from "../api";
 import {
   countingEstimate,
   estimateHref,
   type HeldEstimate,
-  moneyText,
   numberText,
   STATUS_TONES,
 } from "../estimates";
@@ -99,7 +98,7 @@ function CardBody({
             </Badge>
           </span>{" "}
           <span data-money="" style={{ fontWeight: 600 }}>
-            {moneyText(estimate.totalCents)}
+            {centsText(estimate.totalCents)}
           </span>
         </div>
       ) : null}

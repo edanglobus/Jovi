@@ -41,6 +41,7 @@ import { dropMissingTech, mainButton, sendTo, withTech, withWho } from "../who";
 import { useAddressSuggestions } from "./use-address-suggestions";
 import { useCustomerLookup } from "./use-customer-lookup";
 import { useDraft } from "./use-draft";
+import { useFreeAt } from "./use-free-at";
 import { useJobTypes } from "./use-job-types";
 import { useZoneAndTechs } from "./use-zone-and-techs";
 
@@ -179,6 +180,7 @@ export function useNewJob({
   const board = useZoneAndTechs({ businessId, userId, canList });
   const { techs, timeZone } = board;
   const can = { canAssign, canAccept, canList };
+  const freeAt = useFreeAt({ businessId, who: draft && { draft, can, techs }, jobType });
   const isLoaded = draft !== null;
   // The board may answer without a tech kept from a slot or an old draft.
   useEffect(() => {
@@ -372,7 +374,8 @@ export function useNewJob({
       refuse(Object.fromEntries(problems.map(([path, one]) => [path, t(`newJob.problem.${one}`)])));
       return;
     }
-    const view = { draft: current, can, techs };
+    // Only an answer for the time and length being sent: they may have changed since the last draw.
+    const view = freeAt.addTo({ draft: current, can, techs });
     if (mainButton(view).disabled) return;
     setBanner(null);
     // Saved with the draft: with no answer, the job may be made.
@@ -404,7 +407,7 @@ export function useNewJob({
     jobType,
     customer,
     /** What the Who gets it rules take; null while the draft loads. */
-    who: draft && { draft, can, techs },
+    who: draft && freeAt.addTo({ draft, can, techs }),
     techsLoading: board.techsLoading,
     choose,
     pickTech,

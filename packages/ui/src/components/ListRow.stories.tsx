@@ -73,3 +73,17 @@ export const Off: StoryObj = {
     </GroupCard>
   ),
 };
+
+/** A day before the title (design/v4/insights/phone-my-month.png). */
+export const WithDate: StoryObj = {
+  render: () => (
+    <GroupCard>
+      <ListRow
+        date={{ weekday: "Fri", day: "25", title: "Friday, December 25" }}
+        title="You owe $310.00"
+        line="Settle up with Bright Home"
+        onPress={noop}
+      />
+    </GroupCard>
+  ),
+};

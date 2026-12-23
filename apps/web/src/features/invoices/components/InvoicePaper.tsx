@@ -3,8 +3,8 @@ import type { Invoice } from "@jovi/shared";
 import { Card, LineItems } from "@jovi/ui/web";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { phoneText, text } from "../../ui";
-import { addressText, dayText, moneyText, totalsText } from "../invoices";
+import { itemLabels, phoneText, savedRows, text } from "../../ui";
+import { addressText, dayText, totalsText } from "../invoices";
 
 const line: CSSProperties = { ...text("callout"), margin: 0 };
 const quiet: CSSProperties = { ...line, color: "var(--color-text-secondary)" };
@@ -38,20 +38,9 @@ export function InvoicePaper({ invoice, timeZone }: { invoice: Invoice; timeZone
       <BillTo billTo={invoice.billTo} />
       <LineItems
         plain
-        label={t("invoices.items")}
-        labels={{
-          item: t("invoices.item"),
-          quantity: t("invoices.quantity"),
-          price: t("invoices.price"),
-          total: t("invoices.total"),
-        }}
-        rows={invoice.lines.map((one, at) => ({
-          id: String(at),
-          item: one.text,
-          quantity: String(one.quantity),
-          price: moneyText(one.unitCents),
-          total: moneyText(one.totalCents),
-        }))}
+        label={t("priced.items")}
+        labels={itemLabels()}
+        rows={savedRows(invoice.lines)}
         totals={totalsText(invoice)}
       />
       {closing.length > 0 ? (

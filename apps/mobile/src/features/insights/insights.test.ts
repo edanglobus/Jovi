@@ -1,7 +1,7 @@
 // B26 acceptance, app side: the logic the This month screen calls. The API decides the numbers;
 // this only turns them into tiles, offers months and picks the state.
 // Spec: agent-os/specs/2026-12-14-2035-monthly-insights
-import { type MonthInsights, type MonthNumbers, type MyMonth, monthChoices } from "@jovi/shared";
+import { type MonthInsights, type MonthNumbers, monthChoices } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import {
@@ -11,9 +11,6 @@ import {
   insightsQuery,
   insightsState,
   insightTiles,
-  myMonthBestDays,
-  myMonthJobTypes,
-  myMonthLine,
 } from "./insights";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -241,12 +238,13 @@ describe("Money This month link (B139)", () => {
     expect(link).not.toBeNull();
   });
 
-  it("shows the This month link to a tech in a business too", () => {
-    const businesses = { [A]: ["job.view_own"] } as never;
+  // An employer's month is My month (B462).
+  it("shows no This month link to a tech: their employer's month is My month", () => {
+    const businesses = { [A]: ["job.view_own", "balance.view_own"] } as never;
 
     const link = insightsLink(businesses);
 
-    expect(link).not.toBeNull();
+    expect(link).toBeNull();
   });
 
   it("shows no This month link to a person in no business", () => {
@@ -265,182 +263,19 @@ describe("Money This month link (B139)", () => {
 
   it("uses the same business as the This month screen for a person in two businesses", () => {
     const businesses = { [B]: [], [A]: [] } as never;
+    const techInFirst = { [B]: ["balance.view_all"], [A]: ["balance.view_own"] } as never;
 
     const link = insightsLink(businesses);
 
-    expect(link).not.toBeNull();
     expect(insightsBusiness(businesses)).toBe(A);
     expect(link).toEqual({ href: "/insights" });
+    // This month skips an employer (B462).
+    expect(insightsBusiness(techInFirst)).toBe(B);
+    expect(insightsLink(techInFirst)).toEqual({ href: "/insights" });
   });
 });
 
-// B144 acceptance: Tech "My month". Spec: agent-os/specs/2026-12-15-0019-tech-my-month
-const myMonthOf = (parts: Partial<MyMonth> = {}): MyMonth => ({
-  averageEarningsCents: 9600,
-  bestDays: [0, 0, 0, 0, 0, 0, 0],
-  byJobType: [],
-  ...parts,
-});
-
-const ownMonth = (
-  current: Partial<MonthNumbers>,
-  previous: Partial<MonthNumbers>,
-  my?: Partial<MyMonth>,
-) =>
-  insights({
-    month: "2026-11",
-    scope: "own",
-    current: numbers({ jobsDone: 41, ...current }),
-    previous: numbers(previous),
-    myMonth: myMonthOf(my),
-  });
-
-describe("myMonthLine", () => {
-  it("given scope own, when This month shows, then it shows You earned with the month's earnings in whole dollars", () => {
-    const month = ownMonth({ earningsCents: 396000 }, { earningsCents: 366700 });
-
-    const line = myMonthLine(month);
-
-    expect(line.earned).toBe("$3,960");
-    expect(t("insights.youEarned")).toBe("You earned");
-  });
-
-  it("given earnings of $3,960 this month and $3,667 last month, 41 jobs done and an average of 9600 cents, when the line shows, then it reads ↑ 8% vs October · 41 jobs · $96 average", () => {
-    const month = ownMonth({ earningsCents: 396000 }, { earningsCents: 366700 });
-
-    const line = myMonthLine(month);
-
-    expect(line.text).toBe("↑ 8% vs October · 41 jobs · $96 average");
-    expect(line.change?.direction).toBe("up");
-  });
-
-  it("given last month's earnings are 0, when the line shows, then it leaves out the % part and shows jobs and average", () => {
-    const month = ownMonth({ earningsCents: 396000 }, { earningsCents: 0 });
-
-    const line = myMonthLine(month);
-
-    expect(line.text).toBe("41 jobs · $96 average");
-    expect(line.change).toBeNull();
-  });
-
-  it("given last month has no earnings value (null), when the line shows, then it leaves out the % part", () => {
-    const month = ownMonth({ earningsCents: 396000 }, { earningsCents: null });
-
-    expect(myMonthLine(month).text).toBe("41 jobs · $96 average");
-  });
-
-  it("given earnings lower than last month, when the line shows, then it shows ↓ with the % in the danger direction", () => {
-    const month = ownMonth({ earningsCents: 300000 }, { earningsCents: 400000 });
-
-    const line = myMonthLine(month);
-
-    expect(line.text).toBe("↓ 25% vs October · 41 jobs · $96 average");
-    expect(line.change?.direction).toBe("down");
-  });
-
-  it("given earnings lower than last month, when the line shows, then only the % part is its own danger piece and the rest stays plain", () => {
-    const month = ownMonth({ earningsCents: 300000 }, { earningsCents: 400000 });
-
-    const line = myMonthLine(month);
-
-    expect(line.change).toEqual({ text: "↓ 25% vs October", direction: "down", danger: true });
-    expect(line.rest).toBe("41 jobs · $96 average");
-  });
-
-  it("given earnings higher than last month, when the line shows, then the % part is not coloured", () => {
-    const month = ownMonth({ earningsCents: 396000 }, { earningsCents: 366700 });
-
-    expect(myMonthLine(month).change?.danger).toBe(false);
-  });
-
-  it("given earnings equal to last month, when the line shows, then it says Same as October", () => {
-    const month = ownMonth({ earningsCents: 366700 }, { earningsCents: 366700 });
-
-    const line = myMonthLine(month);
-
-    expect(line.text).toBe("Same as October · 41 jobs · $96 average");
-    expect(line.change?.direction).toBe("same");
-  });
-
-  it("given a change of 12.5%, when the line shows, then the percent rounds half up to 13", () => {
-    const month = ownMonth({ earningsCents: 900 }, { earningsCents: 800 });
-
-    expect(myMonthLine(month).text).toContain("↑ 13% vs October");
-  });
-
-  it("given no average (no job done), when the line shows, then the average part is left out", () => {
-    const month = ownMonth(
-      { earningsCents: 0, jobsDone: 0 },
-      { earningsCents: 0 },
-      { averageEarningsCents: null },
-    );
-
-    expect(myMonthLine(month).text).toBe("0 jobs");
-  });
-});
-
-describe("myMonthBestDays", () => {
-  it("given best days with Saturday highest, when Best days shows, then 7 bars M to S show with Saturday highlighted and Saturday paid the most", () => {
-    const days = myMonthBestDays([1000, 2000, 0, 500, 0, 9000, 0]);
-
-    expect(days.bars.map((bar) => bar.label)).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
-    expect(days.bars.map((bar) => bar.highlighted)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      false,
-      true,
-      false,
-    ]);
-    expect(days.subtitle).toBe("Saturday paid the most");
-  });
-
-  it("given two days tie for highest, when Best days shows, then the earlier day is highlighted", () => {
-    const days = myMonthBestDays([0, 5000, 0, 5000, 0, 0, 0]);
-
-    expect(days.bars.filter((bar) => bar.highlighted)).toHaveLength(1);
-    expect(days.bars[1]?.highlighted).toBe(true);
-    expect(days.subtitle).toBe("Tuesday paid the most");
-  });
-
-  it("given every day is 0, when Best days shows, then no bar is highlighted and no paid the most line shows", () => {
-    const days = myMonthBestDays([0, 0, 0, 0, 0, 0, 0]);
-
-    expect(days.bars.some((bar) => bar.highlighted)).toBe(false);
-    expect(days.subtitle).toBeNull();
-  });
-
-  it("given best days, when the bars show, then each bar's length is relative to the highest day", () => {
-    const days = myMonthBestDays([0, 5000, 0, 0, 0, 10000, 0]);
-
-    expect(days.bars.map((bar) => bar.ratio)).toEqual([0, 0.5, 0, 0, 0, 1, 0]);
-  });
-});
-
-describe("myMonthJobTypes", () => {
-  it("given earnings by job type, when the card shows, then each type shows its name and dollars, with a bar relative to the top type", () => {
-    const rows = myMonthJobTypes([
-      {
-        jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e1",
-        name: "Car lockout",
-        earningsCents: 200000,
-      },
-      { jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e2", name: "Rekey", earningsCents: 50000 },
-    ]);
-
-    expect(rows.map((row) => [row.name, row.value, row.ratio])).toEqual([
-      ["Car lockout", "$2,000", 1],
-      ["Rekey", "$500", 0.25],
-    ]);
-  });
-
-  it("given no job type, when the card shows, then there are no rows", () => {
-    expect(myMonthJobTypes([])).toEqual([]);
-  });
-});
-
-describe("insightsState for My month", () => {
+describe("the owner's This month", () => {
   it("given scope business, when This month shows, then the owner tiles show as before", () => {
     const tiles = insightTiles(insights());
 
@@ -452,22 +287,6 @@ describe("insightsState for My month", () => {
       "Cancel rate",
     ]);
   });
-
-  it("given no job closed in the month, when My month shows, then the empty state shows", () => {
-    const data = ownMonth({ jobsDone: 0, jobsCanceled: 0, earningsCents: 0 }, {});
-
-    const state = insightsState({ isPending: false, data, errorCode: null, offline: false });
-
-    expect(state).toBe("empty");
-  });
-
-  it("given loading, failed or offline, when My month shows, then the B26 states show", () => {
-    const base = { data: undefined, errorCode: null };
-
-    expect(insightsState({ ...base, isPending: true, offline: false })).toBe("loading");
-    expect(insightsState({ ...base, isPending: false, offline: false })).toBe("failed");
-    expect(insightsState({ ...base, isPending: false, offline: true })).toBe("offline");
-  });
 });
 
 // Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381). Assumed: each feature gives its Look
@@ -478,12 +297,15 @@ describe("This month in Look back (B381)", () => {
 
   it('Given `analytics.view_all` in the business This month shows, then its line reads "Income, profit, best job types"; without it, "Your earnings and best job types"', () => {
     const owner = insightsLookBack({ [A]: ["analytics.view_all"] });
+    // Neither right: a dispatcher. A tech has My month in its place (B462).
+    const neither = insightsLookBack({ [A]: ["job.create"] });
     const tech = insightsLookBack({ [A]: ["balance.view_own"] });
     // This month shows the first business by id: the right in the other one doesn't count.
-    const other = insightsLookBack({ [B]: ["analytics.view_all"], [A]: ["balance.view_own"] });
+    const other = insightsLookBack({ [B]: ["analytics.view_all"], [A]: ["job.create"] });
 
     expect(owner).toMatchObject({ title: "This month", line: "Income, profit, best job types" });
-    expect(tech?.line).toBe("Your earnings and best job types");
+    expect(neither?.line).toBe("Your earnings and best job types");
+    expect(tech).toBeNull();
     expect(other?.line).toBe("Your earnings and best job types");
   });
 

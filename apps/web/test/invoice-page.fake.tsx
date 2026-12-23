@@ -1,4 +1,4 @@
-// The invoice page (B336) in happy-dom: invoices kept the way the real API answers them
+// The invoice page (B336, B562) in happy-dom: invoices kept the way the real API answers them
 // (contract/invoices.ts), on the router, API and signed in person of estimate-page.fake.tsx.
 // Never shipped. A test file mocks "../../api" with `fakeApi` from here and
 // "../auth/hooks/use-session" with `fakeSession` from estimate-session.fake.ts.
@@ -7,8 +7,11 @@
 // - buttons by their words (`ACTIONS`, "See version 1", "Try again")
 // - Payment and History are `SideCard`s: `role="group"` named by their heading
 // - a check is `role="alertdialog"` with "Confirm" and "Cancel"; marking paid has "Cash" and so on
+// - a draft's form has the fields of estimate-page.fake.tsx, without `validDays`; "Send to" is a `SideCard`
+// - the check of a send has a `role="radio"` per way it was paid, "Not paid yet" first
 // - news, banners and refusals are in a live region: `role="status"`, `role="alert"` or `aria-live`
-import type { Invoice, PaymentMethod } from "@jovi/shared";
+import type { Invoice, JobDetail, PaymentMethod } from "@jovi/shared";
+import { act } from "react";
 import { vi } from "vitest";
 import {
   A,
@@ -21,6 +24,7 @@ import {
   EMAIL,
   estimate,
   failed,
+  goOnline,
   host,
   type Input,
   JOB,
@@ -28,6 +32,8 @@ import {
   OWNER,
   ok,
   open,
+  press,
+  real,
   SENT_AT,
   sentTo,
   server,
@@ -102,7 +108,11 @@ export const draftOver = (first: Invoice, parts: Partial<Invoice> = {}) =>
   invoice({ status: "draft", version: 2, previousVersionId: first.id, ...parts });
 
 /** Versions of the job's invoice, oldest first. */
-export const store = { invoices: [] as Invoice[] };
+export const store = {
+  invoices: [] as Invoice[],
+  /** What the API copies into a new invoice, over the design's lines and tax. */
+  starts: {} as Partial<Invoice>,
+};
 export const last = () => store.invoices.at(-1) as Invoice;
 let ticks = 0;
 /** Changes a kept invoice, as the API or another person does. */
@@ -123,6 +133,12 @@ const over = (answer: (found: Invoice, input: Input) => unknown) => (input: Inpu
   return found ? answer(found, input) : failed(404, "not_found");
 };
 const saved = (id: string, parts: Partial<Invoice>) => ok({ invoice: change(id, parts) });
+
+/** The API's amounts for these lines and tax. */
+function amounts({ lines, taxBasisPoints }: Pick<Invoice, "lines" | "taxBasisPoints">) {
+  const { subtotalCents, taxCents, totalCents, ...rest } = estimate({ lines, taxBasisPoints });
+  return { lines: rest.lines, taxBasisPoints, subtotalCents, taxCents, totalCents };
+}
 
 let links = 0;
 addRoutes({
@@ -170,10 +186,25 @@ addRoutes({
     if (found.status === "draft") return failed(409, "invoice_draft");
     if (isPaid()) return failed(409, "invoice_paid");
     if (found.id !== last().id) return failed(409, "not_newest");
-    store.invoices.push(draftOver(found, { version: found.version + 1 }));
+    const { lines, subtotalCents, taxBasisPoints, taxCents, totalCents, note } = found;
+    const copied = { lines, subtotalCents, taxBasisPoints, taxCents, totalCents, note };
+    store.invoices.push(draftOver(found, { version: found.version + 1, ...copied }));
     return ok({ invoice: last() });
   }),
-  sendInvoice: over((found) => {
+  createInvoice: () => {
+    if (server.jobStatus === "canceled") return failed(409, "job_canceled");
+    if (store.invoices.length > 0) return failed(409, "invoice_exists");
+    store.invoices.push(invoice({ status: "draft", ...store.starts }));
+    return ok({ invoice: last() });
+  },
+  editInvoice: over((found, { body = {} }) => {
+    if (server.jobStatus === "canceled") return failed(409, "job_canceled");
+    if (found.status !== "draft") return failed(409, "invoice_frozen");
+    if (isPaid()) return failed(409, "invoice_paid");
+    const next = { ...found, ...(body as Partial<Invoice>) };
+    return saved(found.id, { ...amounts(next), note: next.note || null });
+  }),
+  sendInvoice: over((found, { body }) => {
     if (server.jobStatus === "canceled") return failed(409, "job_canceled");
     if (found.status !== "draft") return failed(409, "invoice_frozen");
     if (isPaid()) return failed(409, "invoice_paid");
@@ -186,7 +217,14 @@ addRoutes({
         wentOutPaid: false,
       });
     }
-    return saved(found.id, { status: "sent", sentAt: SENT_AT, sentTo: server.email });
+    const paymentMethod = body?.paymentMethod as PaymentMethod | undefined;
+    return saved(found.id, {
+      status: paymentMethod ? "paid" : "sent",
+      sentAt: SENT_AT,
+      sentTo: server.email,
+      paidAt: paymentMethod ? SENT_AT : null,
+      paymentMethod: paymentMethod ?? null,
+    });
   }),
 });
 
@@ -213,6 +251,7 @@ export const cached = () =>
 export function setUp() {
   basicSetUp();
   store.invoices = [];
+  store.starts = {};
   opened = [];
   signedIn({ businesses: { [A]: FULL_OWNER } });
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
@@ -232,17 +271,27 @@ export function setUp() {
 }
 /** Call in `afterEach`. */
 export function tearDown() {
+  // While the page still listens, or a failed offline test leaves the next ones offline.
+  goOnline();
   basicTearDown();
   vi.restoreAllMocks();
 }
 
 /** Opens the page over these versions, with nothing sent or answered before. */
-export async function openWith(page: Parameters<typeof open>[0], ...versions: Invoice[]) {
+export const openWith = (page: Page, ...versions: Invoice[]) => openOver(page, {}, ...versions);
+type Page = Parameters<typeof open>[0];
+/** The same, with a test's own answers from the first read on. */
+export async function openOver(page: Page, answers: typeof server.answers, ...versions: Invoice[]) {
   store.invoices = versions;
   server.sent = [];
-  server.answers = {};
+  server.answers = answers;
   await open(page, invoiceUrl());
 }
+/** The job as answered once its customer is erased, or to a person without `customer.view`. */
+export const jobWithoutCustomer = (input: Input) => {
+  const { value } = real("getJobDetail", input) as { value: { job: JobDetail } };
+  return ok({ job: { ...value.job, customer: null } });
+};
 
 export const invoiceReads = () => sentTo("getJobInvoice").length + sentTo("getInvoice").length;
 export const invoiceAsks = () => server.sent.filter((one) => /Invoice/.test(one.id));
@@ -270,6 +319,24 @@ export const ACTIONS = [
 export const offered = () => ACTIONS.filter((name) => button(name));
 /** Of those, the ones that can be pressed. */
 export const pressable = () => offered().filter((name) => !button(name)?.disabled);
+
+export const isOff = (name: string) => button(name)?.disabled;
+export const removeButton = (item: string) =>
+  [...host.querySelectorAll("button")].find((one) => {
+    const name = one.getAttribute("aria-label") ?? words(one);
+    return name.includes("Remove") && name.includes(item);
+  });
+/** As a keyboard does: the button has the focus when it is pressed. */
+export async function pressFocused(name: string) {
+  act(() => button(name)?.focus());
+  await press(button(name));
+}
+/** The browser asks before closing when the event's default is prevented. */
+export function browserAsks() {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 /** The status of the version on the page. */
 export const badge = () =>

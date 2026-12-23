@@ -12,6 +12,7 @@ export { QueryProvider } from "./components/QueryProvider";
 export { accountWipe, onAccountWipe } from "./hooks/app-account-wipe";
 export { shareDeviceNow } from "./hooks/app-export-files";
 export { useAppActive } from "./hooks/use-app-active";
+export { useBusinessName, useBusinessNames } from "./hooks/use-business-name";
 export { useBusinessTimeZone } from "./hooks/use-business-time-zone";
 export { useTabBarRoom } from "./hooks/use-tab-bar-room";
 export { currentUnsentSource, setUnsentSource, setWaitingCount } from "./hooks/use-waiting";

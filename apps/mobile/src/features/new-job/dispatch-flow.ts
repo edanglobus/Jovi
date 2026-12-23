@@ -116,9 +116,9 @@ export function createDispatchFlow(options: {
         /** What the button was drawn with, so what is sent is what it said. */
         can: WhoCan;
         allowOpenJob?: boolean;
-        /** All free techs, now: the ones the owner saw. */
+        /** All free techs, now or at the chosen time: the ones the owner saw. */
         freeTechIds?: readonly string[];
-        /** All free techs, later: the API finds who is free then. With neither, there is no board. */
+        /** A chosen time: with no ids the API finds who is free then. With neither, there is no board. */
         isLater?: boolean;
       },
     ): Promise<DispatchOutcome> {
