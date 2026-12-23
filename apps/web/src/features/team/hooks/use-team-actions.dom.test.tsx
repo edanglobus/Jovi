@@ -20,6 +20,7 @@ vi.mock("../../ui", async (real) => ({
   sendInvite: async (_businessId: string, invite: { phone: string; name: string }) => ({
     invite: { ...invite },
     token: TOKEN,
+    link: `https://app.example.com/join#t=${TOKEN}`,
   }),
 }));
 

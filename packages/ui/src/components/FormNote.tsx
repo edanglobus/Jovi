@@ -5,11 +5,13 @@ import { useAnnounce } from "../use-announce";
 export type FormNoteProps = {
   /** `error` is red and read out at once. */
   tone?: "neutral" | "error";
+  /** Reads a neutral line out too, when it is the answer to a press ("Sent"). */
+  announce?: boolean;
   children: string;
 };
 
-export function FormNote({ tone = "neutral", children }: FormNoteProps) {
-  useAnnounce(tone === "error" ? children : undefined);
+export function FormNote({ tone = "neutral", announce = false, children }: FormNoteProps) {
+  useAnnounce(tone === "error" || announce ? children : undefined);
   return tone === "error" ? (
     <Text
       role="alert"
@@ -19,6 +21,12 @@ export function FormNote({ tone = "neutral", children }: FormNoteProps) {
       {children}
     </Text>
   ) : (
-    <Text className="font-sans text-body-small text-text-tertiary">{children}</Text>
+    <Text
+      role={announce ? "status" : undefined}
+      aria-live={announce ? "polite" : undefined}
+      className="font-sans text-body-small text-text-tertiary"
+    >
+      {children}
+    </Text>
   );
 }

@@ -4,10 +4,17 @@ import { getOffer, type OfferView } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ApiFailure, api, useSignedIn, valueOrThrow } from "../../auth";
+import {
+  ApiFailure,
+  api,
+  refreshSession,
+  sessionStore,
+  useSignedIn,
+  valueOrThrow,
+} from "../../auth";
+import { workKeyFor } from "../moved-job";
 import { type OfferAnswer, offerFlow, pressDecides } from "../offer-press";
 import { screenState } from "../screen-state";
-import { workKeyFor } from "./use-job-work";
 import { offersKey } from "./use-offer-list";
 import { pressHold } from "./use-open-offer";
 
@@ -42,6 +49,9 @@ export function useOffer(businessId: string, jobId: string) {
     jobId,
     hold: pressHold,
     call: api.call,
+    refreshSession,
+    session: sessionStore,
+    now: Date.now,
     router,
     reread: () => {
       void queryClient.invalidateQueries({ queryKey: offerKey(businessId, jobId) });

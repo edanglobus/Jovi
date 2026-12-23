@@ -1,31 +1,28 @@
 // The New job drawer's form as plain data, so its rules are tested without React (F1). The API
 // checks everything again; this only keeps a half-filled job from being sent.
-// Specs: agent-os/specs/2026-12-18-0900-web-new-job-drawer and 2026-12-22-1300-web-new-job-fields
-// (apt note, urgent, lead source, notes). The phone has the same rules in
+// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short. The phone has the same rules in
 // apps/mobile/src/features/new-job/form.ts with a bigger draft (picked and kept techs).
 import {
   addressWithNote,
   type CallInput,
+  type Cents,
   type CustomerLookup,
   type createJob,
-  DEFAULT_LOCALE,
   type FieldProblem,
-  formatDate,
+  formatMoney,
   type JobType,
   jobLengthMinutesSchema,
   type LeadSource,
   leadSources,
   toE164,
+  uuidv7,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { centsOfText, priceRangeText } from "../ui";
+import { centsOfText, type NewJobCustomer, phoneText, priceRangeText } from "../ui";
+import { type Who, whoChoices } from "./who";
 
-/**
- * Who gets it on web (design 212:10536): Send to free techs (offer, the API picks who is free) or
- * Leave unassigned. Assign one tech waits for a route that lists techs before the job exists.
- */
-export const whoChoices = ["free", "none"] as const;
-export type Who = (typeof whoChoices)[number];
+export const whenChoices = ["now", "today", "scheduled"] as const;
+export type When = (typeof whenChoices)[number];
 
 /** What the owner typed, as typed. Kept in the tab until the job is created. */
 export interface NewJobDraft {
@@ -45,7 +42,8 @@ export interface NewJobDraft {
   customFields: Record<string, string | boolean>;
   /** Dollars as typed, like "150" or "$150.50". */
   price: string;
-  when: "now" | "scheduled";
+  /** `scheduled` is Pick a day; the name is older than Later today (B380). */
+  when: When;
   /** The picked time in UTC; null until one is picked. */
   scheduledAt: string | null;
   urgent: boolean;
@@ -56,6 +54,8 @@ export interface NewJobDraft {
   /** The suggestion the address came from (B207); sent only while the address is unchanged. */
   picked: { placeId: string; address: string } | null;
   who: Who;
+  /** The tech picked under One tech. */
+  techId: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -63,13 +63,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTextOrNull = (value: unknown) => value === null || isText(value);
 
-/** Fields added after the first drafts (B272, B366): a draft saved before them reads as these. */
+/** Fields added after the first drafts (B272, B366, B380): a draft saved before them reads as these. */
 const laterFields = {
   durationMinutes: null,
   aptNote: "",
   urgent: false,
   leadSource: null,
   notes: "",
+  techId: null,
 } satisfies Partial<NewJobDraft>;
 
 /** A draft read back from the tab, or null when it no longer has the draft's shape. */
@@ -90,10 +91,11 @@ export function asDraft(value: unknown): NewJobDraft | null {
     ].every(isText) &&
     isTextOrNull(draft.jobTypeId) &&
     isTextOrNull(draft.scheduledAt) &&
+    isTextOrNull(draft.techId) &&
     typeof draft.urgent === "boolean" &&
     (leadSource === null || leadSources.includes(leadSource as LeadSource)) &&
     (durationMinutes === null || typeof durationMinutes === "number") &&
-    (draft.when === "now" || draft.when === "scheduled") &&
+    whenChoices.includes(draft.when as When) &&
     whoChoices.includes(draft.who as Who) &&
     isRecord(customFields) &&
     Object.values(customFields).every((one) => isText(one) || typeof one === "boolean") &&
@@ -178,7 +180,7 @@ export function formProblems(
     !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
   )
     problems.durationMinutes = "lengthInvalid";
-  if (draft.when === "scheduled") {
+  if (draft.when !== "now") {
     if (draft.scheduledAt === null) problems.scheduledAt = "required";
     else if (Date.parse(draft.scheduledAt) <= now.getTime()) problems.scheduledAt = "scheduledPast";
   }
@@ -197,6 +199,39 @@ export const withJobType = (draft: NewJobDraft, jobTypeId: string | null): NewJo
 /** The job's length in minutes: the one picked, else the job type's. */
 export const draftLength = (draft: NewJobDraft, jobType: JobType): number =>
   draft.durationMinutes ?? jobType.durationMinutes;
+
+const optionalFields = (jobType: JobType | undefined) =>
+  (jobType?.fields ?? []).filter((field) => !field.required);
+
+/** Is something typed in the part under "Add price, notes or source"? The type's length is not. */
+export const hasMoreValue = (draft: NewJobDraft, jobType: JobType | undefined): boolean =>
+  [draft.price, draft.aptNote, draft.email, draft.notes].some((value) => !blank(value)) ||
+  draft.durationMinutes !== null ||
+  draft.leadSource !== null ||
+  draft.urgent ||
+  optionalFields(jobType).some((field) => !blank(draft.customFields[field.key]));
+
+const MORE_PATHS = [
+  "quotedPriceCents",
+  "durationMinutes",
+  "customerEmail",
+  "notes",
+  "leadSource",
+  "urgent",
+];
+
+/** Is one of the problems on a field of that part? */
+export const hasMoreProblem = (errors: FieldErrors, jobType: JobType | undefined): boolean =>
+  [...MORE_PATHS, ...optionalFields(jobType).map((field) => `customFields.${field.key}`)].some(
+    (path) => errors[path] !== undefined,
+  );
+
+/** The Length list: 1 h, 1 h 30 min, 2 h, the shown length when it is another, then Other. */
+export function lengthOptions(shown: number): { minutes: number; label: string }[] {
+  const isKnown = (lengthChoices as readonly number[]).includes(shown);
+  const all = isKnown || shown < 1 ? [...lengthChoices] : [...lengthChoices, shown];
+  return all.sort((a, b) => a - b).map((minutes) => ({ minutes, label: chipText(minutes) }));
+}
 
 /** The Length chips in minutes (design 212:10536); Other holds any other length. */
 export const lengthChoices = [60, 90, 120] as const;
@@ -266,57 +301,42 @@ export function fillFromCustomer(draft: NewJobDraft, customer: CustomerLookup): 
   };
 }
 
-/** True while the address is the customer's last one (the "Last used address" note). */
+/**
+ * New job for a customer (B469): theirs replace the draft's. What was typed for the earlier customer
+ * goes, since a gate code must never reach another customer's job, and it is another job: a new id.
+ */
+export const withCustomer = (draft: NewJobDraft, customer: NewJobCustomer): NewJobDraft => ({
+  ...draft,
+  id: uuidv7(),
+  phone: phoneText(customer.phone),
+  customerName: customer.name ?? "",
+  address: customer.address ?? "",
+  picked: null,
+  aptNote: "",
+  email: "",
+  notes: "",
+  customFields: {},
+  price: "",
+});
+
+/** True while the address is the customer's last one (the "Same as last time" line). */
 export const isLastAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
   customer?.lastAddress != null && !blank(draft.address) && draft.address === customer.lastAddress;
 
-/** "Found: Maria Lopez · 3 jobs" under the phone. */
-export const foundLine = (customer: CustomerLookup): string =>
-  t("newJob.found", {
-    name: customer.name ?? t("newJob.found.noName"),
-    jobs: t("newJob.found.jobs", { count: customer.pastJobCount }),
-  });
+/** Under the phone: "4 past jobs, last $185.00", the count alone, or "New customer". */
+export function foundLine({ pastJobCount, lastJobAmountCents }: CustomerLookup): string {
+  if (pastJobCount === 0) return t("newJob.found.new");
+  const jobs = t("newJob.found.jobs", { count: pastJobCount });
+  return lastJobAmountCents === null
+    ? jobs
+    : t("newJob.found.last", { jobs, amount: formatMoney(lastJobAmountCents as Cents) });
+}
 
-/** "$95 to $185" in the empty Price box, when the job type has a range; else "". */
-export function pricePlaceholder(jobType: JobType | undefined): string {
+/** "$95 to $185" for the line under Price, when the job type has a range; else "". */
+export function usualPrice(jobType: JobType | undefined): string {
   if (!jobType || jobType.priceMinCents === null || jobType.priceMaxCents === null) return "";
   return priceRangeText(jobType.priceMinCents, jobType.priceMaxCents);
 }
-
-export interface WhoOption {
-  id: Who;
-  selected: boolean;
-}
-
-/** The Who gets it rows: none without `job.assign`. */
-export function whoOptions(input: { canAssign: boolean; who: Who }): WhoOption[] {
-  if (!input.canAssign) return [];
-  return whoChoices.map((id) => ({ id, selected: id === input.who }));
-}
-
-/**
- * The line under the Who gets it title (B187, design 212:10536): when the job is, then the tech
- * share it follows, `Now · tech share 35% (business default)`. Without the default (loading,
- * failed or not allowed), the time only.
- */
-export function whoLine(input: {
-  draft: Pick<NewJobDraft, "when" | "scheduledAt">;
-  timeZone: string | null;
-  defaultTechPercent: number | null;
-}): string {
-  const { draft, timeZone } = input;
-  const when =
-    draft.when === "scheduled" && draft.scheduledAt && timeZone
-      ? formatDate(draft.scheduledAt, { locale: DEFAULT_LOCALE, timeZone, show: "dateTime" })
-      : t("newJob.now");
-  return input.defaultTechPercent === null
-    ? when
-    : t("newJob.whoLine", { when, percent: input.defaultTechPercent });
-}
-
-/** What Create job does after create; without `job.assign` the job is only created. */
-export const whoOf = (draft: NewJobDraft, can: { canAssign: boolean }): Who =>
-  can.canAssign ? draft.who : "none";
 
 /** Only this job type's fields, blanks left out, numbers as numbers. */
 function customFieldValues(draft: NewJobDraft, jobType: JobType) {
@@ -348,7 +368,7 @@ export function toCreateBody(
     address: addressWithNote(address, draft.aptNote),
     jobTypeId: options.jobType.id,
     // "Now" sends no time, even if one was picked before.
-    scheduledAt: draft.when === "scheduled" ? (draft.scheduledAt ?? undefined) : undefined,
+    scheduledAt: draft.when !== "now" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: priceCents(draft.price) ?? undefined,
     urgent: draft.urgent,
     leadSource: draft.leadSource ?? undefined,

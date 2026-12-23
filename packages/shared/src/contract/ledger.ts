@@ -104,10 +104,25 @@ export const closeSettlement = defineRoute({
     "Close week for one tech: settles every entry not settled yet, so the balance starts again at 0",
   access: "settlement.manage",
   idempotent: true,
-  body: z.object({ businessId: z.uuid(), techId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    techId: z.uuid(),
+    // Spec: agent-os/specs/2026-12-23-0001-settle-up-seen-amount (B441)
+    seenBalanceCents: z
+      .int()
+      .optional()
+      .describe(
+        "The balance the person saw and confirmed, signed as in listBalances. Always send it; without it (older apps) the live balance is settled unchecked",
+      ),
+  }),
   response: { status: 201, schema: z.object({ settlement: settlementSchema }) },
   errors: [
     notFound,
+    {
+      status: 409,
+      code: "balance_changed",
+      when: "The live balance is not seenBalanceCents. Nothing was settled: read it again",
+    },
     { status: 409, code: "nothing_to_settle", when: "The tech has no entries left to settle" },
   ],
 });

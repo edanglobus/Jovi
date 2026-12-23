@@ -35,6 +35,10 @@ Edan the same day. Pictures: `design/v4/side-panel/`, Figma 386:5890. Look: Ledg
 | Done                        | none                 | Correct the amount                  |
 | Canceled                    | none                 | none                                |
 
+Close the job shows on arrived only for now: the API refuses a close from accepted and on the way.
+Edan said yes to both for someone with `job.view_all` on 2026-12-23 (issue 770); B508 builds it
+(`../2026-12-23-0016-web-close-job/shape.md`).
+
 Buttons still follow the permissions the drawer checks today. Until B321 lands, Close the job is
 not shown.
 

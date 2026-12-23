@@ -1,14 +1,8 @@
 // Which state a tech job screen shows. "gone" is checked before data: a refetch that answers
 // 404 keeps the old data in TanStack Query, and the customer's details must not stay (8.6).
+import { isGoneCode } from "@jovi/shared";
 
 export type ScreenState = "loading" | "offline" | "failed" | "gone" | "ready";
-
-/**
- * The API says this person has no such record: it is gone, or their access is (disabled, removed,
- * the permission taken away). no_business: removed from their only one, with a newer token.
- */
-export const isGoneCode = (code: string | null): boolean =>
-  code === "not_found" || code === "permission_denied" || code === "no_business";
 
 /** `errorCode`: the failed call's API error code (ApiFailure), null when it did not fail so. */
 export function screenState(query: {

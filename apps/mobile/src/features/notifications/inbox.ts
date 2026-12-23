@@ -16,6 +16,7 @@ import {
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import { ownerJobRoute } from "../owner-job";
 import type { ShareDevice } from "../shell";
 
 export interface InboxRow {
@@ -228,6 +229,7 @@ export type TapTarget =
       pathname: "/offer/[jobId]" | "/job/[jobId]" | "/question-line/[jobId]";
       params: { jobId: string; businessId: string };
     }
+  | ReturnType<typeof ownerJobRoute>
   | "/today"
   | null;
 
@@ -242,12 +244,15 @@ const techScreens: Partial<
 
 /**
  * A tap marks an unread row read, then opens: an offer (or a canceled one) its offer screen, an answered fix the
- * job's money line (the job is done), other tech categories the job screen, owner categories
- * the Today tab (no owner job screen yet). No job: nothing.
+ * job's money line (the job is done), other tech categories the job screen, a failed invoice email
+ * the owner's job screen (B451), other owner categories the Today tab. No job: nothing.
  */
 export function tapAction(n: Notification): { markRead: boolean; open: TapTarget } {
   const markRead = n.readAt === null;
   if (n.jobId === null) return { markRead, open: null };
+  if (n.category === "invoice_email_failed") {
+    return { markRead, open: ownerJobRoute(n.jobId, n.businessId) };
+  }
   if (notificationAudience[n.category] === "owner") return { markRead, open: "/today" };
   const params = { jobId: n.jobId, businessId: n.businessId };
   const pathname = techScreens[n.category] ?? "/job/[jobId]";

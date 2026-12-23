@@ -5,6 +5,8 @@
 import { type ApiResult, type CallInput, handBackJob, MAX_HAND_BACK_REASON } from "@jovi/shared";
 import { t } from "../../i18n";
 
+import type { JobLeft } from "./close-outbox";
+
 export type HandBackChoice = "late" | "vehicle" | "other";
 
 /** The quick choices, in order. One place to change them; their words live in en.ts. */
@@ -66,6 +68,7 @@ export function handBackFlow(deps: {
   call: Call;
   newKey: () => string;
   reread: () => Promise<void>;
+  jobLeft?: JobLeft;
 }) {
   // Guards a second press before React shows the hook's `sending`; not a second screen state.
   let running = false;
@@ -93,6 +96,7 @@ export function handBackFlow(deps: {
 
   async function outcomeOf(answer: ApiResult<undefined>): Promise<HandBackOutcome> {
     if (answer.ok) {
+      await deps.jobLeft?.(deps.businessId, deps.jobId);
       return { kind: "given_back", home: "/today", note: t("techJob.handBack.done") };
     }
     switch (answer.error.code) {

@@ -23,6 +23,7 @@ function note(over: Partial<ListedNotification> = {}): ListedNotification {
     jobNumber: null,
     amountCents: null,
     exportId: null,
+    addedJob: null,
     ...over,
   };
 }
@@ -111,6 +112,8 @@ describe("inboxRows", () => {
       "job_not_taken",
       "job_closed",
       "job_stuck",
+      "job_added",
+      "invoice_email_failed",
       "evening_summary",
     ] as const;
 
@@ -123,6 +126,27 @@ describe("inboxRows", () => {
     expect(rows.map((r) => r.title)).toEqual(
       categories.map((c) => t(`notifications.category.${c}`)),
     );
+  });
+
+  // B435. Spec: agent-os/specs/2026-12-23-0032-tech-adds-job (the row's own words: B438)
+  it("Given a job_added notification, when its row is made, then its title says a tech added a job", () => {
+    const { rows } = inboxRows([note({ category: "job_added", jobTitle: null })], NOW, ZONE);
+
+    expect(rows[0]?.title).toBe("Job added by a tech");
+  });
+
+  // B451. Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
+  it('Given an `invoice_email_failed` notice, when the phone inbox shows it, then its title says "Invoice email failed" and a tap opens the job', () => {
+    const failed = note({ category: "invoice_email_failed", businessId: B, jobTitle: "Rekey" });
+
+    const { rows } = inboxRows([failed], NOW, ZONE);
+    const action = tapAction(failed);
+
+    expect(rows[0]?.title).toBe("Invoice email failed · Rekey");
+    expect(action).toEqual({
+      markRead: true,
+      open: { pathname: "/owner-job/[jobId]", params: { jobId: JOB, businessId: B } },
+    });
   });
 
   it('Given notifications from today, yesterday and earlier, when their time is shown, then today shows the time, yesterday says "Yesterday" and older shows the date', () => {
@@ -178,6 +202,7 @@ describe("tapAction", () => {
       "job_not_taken",
       "job_closed",
       "job_stuck",
+      "job_added",
       "evening_summary",
     ] as const) {
       const { open } = tapAction(note({ category }));

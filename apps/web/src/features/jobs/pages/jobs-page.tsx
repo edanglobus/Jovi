@@ -1,18 +1,20 @@
-import type { JobsTablePage } from "@jovi/shared";
-import { FilterChips } from "@jovi/ui/web";
+import type { JobListItem, JobsTablePage } from "@jovi/shared";
+import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
+import { EstimateCard } from "../../estimates";
 import {
   EmptyState,
   ErrorState,
   type JobsDrill,
   jobsDrillSearch,
   LoadingState,
+  OverPanel,
   PageHeader,
 } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
-import { JobDrawer } from "../components/JobDrawer";
+import { type EstimateCardOf, JobDrawer } from "../components/JobDrawer";
 import { JobsTable } from "../components/JobsTable";
 import { JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
@@ -20,6 +22,7 @@ import { StateBanner } from "../components/StateBanner";
 import { filterChips } from "../filter-chips";
 import type { CancelView } from "../hooks/use-cancel";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { CloseJobView } from "../hooks/use-close-job";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { EditJobView } from "../hooks/use-edit-job";
@@ -28,6 +31,7 @@ import type { ShareView } from "../hooks/use-job-share";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
 import type { ResendView } from "../hooks/use-resend";
+import type { SendFreeView } from "../hooks/use-send-free";
 import { type DateFilter, filtersOn, type JobFilters, type JobsPageState } from "../jobs";
 import { shownText } from "../table";
 
@@ -44,23 +48,31 @@ type PanelProps = {
   drillChip: string | null;
   onDropDrill: () => void;
   selectedId: string | null;
+  /** The open job, also once the list dropped it. */
+  openJob: JobListItem | undefined;
   /** The open job's contact and timeline (B157). */
   detail: JobDetailView;
   /** The open done job's Money card and correction (B240). */
   correction: CorrectionView;
   /** An open job's Money card and tech share change (B296). */
   share?: ShareView;
-  /** B255: Resend and Choose a tech show only with `job.assign` (display only). */
+  /** Who can take it, Send and Resend show only with `job.assign` (display only). */
   canAssign: boolean;
   resend?: ResendView;
   choose?: ChooseTechView;
+  /** Send to N free techs (B374). */
+  sendFree?: SendFreeView;
   /** B227: Cancel job shows only with `job.cancel` (display only). */
   canCancel?: boolean;
   cancel?: CancelView;
   /** B273: Edit job (display only with `job.create`). */
   edit?: EditJobView;
+  /** B321: Close the job (display only with `job.close`). */
+  close?: CloseJobView;
   /** B314: the open done job's close photo. */
   closePhoto?: ClosePhotoView;
+  /** B334: the open job's Estimate card, only with `job.close` (display only). */
+  estimate?: EstimateCardOf | undefined;
   userId?: string | null;
   filtersOpen: boolean;
   onSearch: (text: string) => void;
@@ -70,7 +82,7 @@ type PanelProps = {
   onCloseFilters: () => void;
   onSelect: (id: string) => void;
   onCloseJob: () => void;
-  /** Assign tech in a row: opens the drawer on its Choose a tech list. */
+  /** Assign tech in a row: opens the job's panel. */
   onAssign: (id: string) => void;
   older: JobsPages["older"];
   onRetry: () => void;
@@ -120,6 +132,7 @@ export function JobsPanel(props: PanelProps) {
   }
   // After a 403 or 404 the held jobs must not show, the drawer's either.
   const shown = props.state === "error" ? undefined : props.page;
+  const openJob = props.state === "error" ? undefined : props.openJob;
   const chips = filterChips({
     filters: props.filters,
     techs: props.techs,
@@ -129,9 +142,15 @@ export function JobsPanel(props: PanelProps) {
   });
   return (
     <>
-      {/* Its own layer, so the banners stay under an open drawer. */}
-      <div style={{ isolation: "isolate" }}>
-        <LateAssigns late={props.choose?.late ?? []} />
+      {/* Its own layer, so the banners stay under an open drawer. An open job keeps its room free. */}
+      <div className={openJob && DRAWER_ROOM} style={{ isolation: "isolate" }}>
+        <LateAssigns
+          late={[
+            ...(props.choose?.late ?? []),
+            ...(props.sendFree?.late ?? []),
+            ...(props.close?.late ?? []),
+          ]}
+        />
         {header}
         <div
           style={{
@@ -161,27 +180,32 @@ export function JobsPanel(props: PanelProps) {
         </div>
         <Body {...props} />
       </div>
-      <FilterDrawer
-        open={props.filtersOpen}
-        filters={props.filters}
-        techs={props.techs}
-        count={shown?.totals.jobs ?? 0}
-        onFilters={props.onFilters}
-        onReset={props.onReset}
-        onClose={props.onCloseFilters}
-      />
+      <OverPanel>
+        <FilterDrawer
+          open={props.filtersOpen}
+          filters={props.filters}
+          techs={props.techs}
+          count={shown?.totals.jobs ?? 0}
+          onFilters={props.onFilters}
+          onReset={props.onReset}
+          onClose={props.onCloseFilters}
+        />
+      </OverPanel>
       <JobDrawer
-        job={shown?.items.find((job) => job.id === props.selectedId)}
+        job={openJob}
         detail={props.detail}
         correction={props.correction}
         share={props.share}
         canAssign={props.canAssign}
         resend={props.resend}
         choose={props.choose}
+        sendFree={props.sendFree}
         canCancel={props.canCancel ?? false}
         cancel={props.cancel}
         edit={props.edit}
+        close={props.close}
         closePhoto={props.closePhoto}
+        estimate={props.estimate}
         userId={props.userId ?? null}
         timeZone={props.timeZone}
         onClose={props.onCloseJob}
@@ -199,10 +223,17 @@ function JobsWithDrill({
   onDropDrill: () => void;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const jobs = useJobs(drill, onDropDrill);
+  const { estimatesOf, ...jobs } = useJobs(drill, onDropDrill);
   return (
     <JobsPanel
       {...jobs}
+      estimate={
+        estimatesOf === null
+          ? undefined
+          : (jobId, status) => (
+              <EstimateCard key={jobId} businessId={estimatesOf} jobId={jobId} status={status} />
+            )
+      }
       filtersOpen={filtersOpen}
       onOpenFilters={() => setFiltersOpen(true)}
       onCloseFilters={() => setFiltersOpen(false)}

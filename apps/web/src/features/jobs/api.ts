@@ -2,15 +2,20 @@
 import {
   assignJob,
   type CallInput,
+  type CloseBody,
   cancelJob,
+  closeJob,
   editJob,
   getCalendar,
   getFreeTechs,
   getJobClosePhoto,
   getJobDetail,
+  getJobMoney,
   HELD_READ_MS,
   type JobsTableSearch,
   listJobTypes,
+  type PreviewBody,
+  previewJobClose,
   previewJobPercent,
   searchJobsTable,
   sendOffers,
@@ -39,6 +44,11 @@ export const jobTypesQuery = (businessId: string) => ({
 /** One job as the owner sees it: contact (with customer.view) and timeline (B157). */
 export const readJobDetail = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(getJobDetail, { params: { jobId }, query: { businessId } })).job;
+
+/** A done job's saved money: an open job the list has dropped has no amount of its own (B321). */
+export const readJobMoney = async (businessId: string, jobId: string) =>
+  valueOrThrow(await getApi().call(getJobMoney, { params: { jobId }, query: { businessId } }))
+    .money;
 
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
 export { readCorrectionPreview, saveCorrection } from "../ui";
@@ -73,6 +83,14 @@ export const assignTech = async (
 /** Cancels a job with its reason (B227); the API decides if it may and who is told. */
 export const cancelTheJob = async (businessId: string, jobId: string, reason: string) =>
   valueOrThrow(await getApi().call(cancelJob, cancelInput(businessId, jobId, reason)));
+
+/** The split a close would make (B321). Writes nothing. */
+export const askClosePreview = (jobId: string, body: PreviewBody) =>
+  getApi().call(previewJobClose, { params: { jobId }, body });
+
+/** Closes the job as done (B321): the same key and body again closes once. */
+export const closeTheJob = (jobId: string, body: CloseBody, idempotencyKey: string) =>
+  getApi().call(closeJob, { params: { jobId }, body, idempotencyKey });
 
 /** An open job's tech share (B296): the saved job percent and what it follows. Writes nothing. */
 export const readJobShare = async (businessId: string, jobId: string) =>

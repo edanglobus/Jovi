@@ -34,6 +34,7 @@ export type InputProps = Omit<
 
 const { text, fg } = tokens.color.semantic;
 
+const TOP = { textAlignVertical: "top" } as const;
 const LTR = { direction: "ltr" } as const;
 
 function lineOf(error: string | undefined, focused: boolean) {
@@ -51,6 +52,7 @@ export function Input({
   error,
   disabled = false,
   ltr = false,
+  multiline = false,
   style,
   accessibilityHint,
   onFocus,
@@ -84,6 +86,7 @@ export function Input({
         {/* Size without line height: iOS draws a one-line field with a line height too low. */}
         <TextInput
           {...props}
+          multiline={multiline}
           aria-label={label}
           aria-disabled={disabled}
           accessibilityHint={spoken || undefined}
@@ -97,7 +100,9 @@ export function Input({
             setFocused(false);
             onBlur?.(event);
           }}
-          className={`min-w-0 flex-1 py-2 pe-4 font-sans text-[16px] text-text-primary ${icon ? "ps-2.5" : "ps-4"}`}
+          className={`min-w-0 flex-1 py-2 pe-4 font-sans text-[16px] text-text-primary ${icon ? "ps-2.5" : "ps-4"} ${multiline ? "min-h-24" : ""}`}
+          // Android centers more than one line; an iPhone starts at the top.
+          style={multiline ? TOP : undefined}
         />
         {end !== undefined ? <View className="self-center pe-4">{end}</View> : null}
       </View>

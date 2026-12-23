@@ -14,7 +14,6 @@ import {
   LoadingState,
   OfflineBanner,
   PageHeader,
-  StatCard,
   Table,
   TableRow,
 } from ".";
@@ -329,14 +328,5 @@ describe("OfflineBanner", () => {
     expect(page).toContain("<svg");
     expect(page).toContain(html("Retry connection"));
     expect(onRetry).toHaveBeenCalledTimes(1);
-  });
-});
-
-// Spec: agent-os/specs/2026-12-22-0400-inter-font (B339): money digits line up.
-describe("StatCard", () => {
-  it("Given a StatCard, then its value has data-money", () => {
-    const page = renderToString(<StatCard label="Revenue" value="$1,240" />);
-
-    expect(page).toMatch(/<p[^>]*data-money[^>]*>\$1,240<\/p>/);
   });
 });

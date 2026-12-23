@@ -9,13 +9,13 @@ const range = (priceMinCents: number | null, priceMaxCents: number | null) => ({
 });
 
 describe("Price row words (B310)", () => {
-  it("Given an open job quoted $180 whose job type is $180 to $420, when the Money card shows, then the Price row reads `$180`", () => {
+  it("Given an open job quoted $180 whose job type is $180 to $420, when the Money card shows, then the Quote row reads `$180.00`", () => {
     const text = priceText(18000, range(18000, 42000));
 
-    expect(text).toBe("$180");
+    expect(text).toBe("$180.00");
   });
 
-  it("Given an open job with no quote whose job type is $180 to $420, when the Money card shows, then the Price row reads `$180 to $420`", () => {
+  it("Given an open job with no quote whose job type is $180 to $420, when the Money card shows, then the Price range row reads `$180 to $420`", () => {
     const text = priceText(null, range(18000, 42000));
 
     expect(text).toBe("$180 to $420");

@@ -19,6 +19,8 @@ export const invoiceRefusals = [
   "invoice_paid",
   "invoice_draft",
   "invoice_replaced",
+  "invoice_not_paid",
+  "sent_as_paid",
   "not_newest",
   "total_too_large",
   "no_lines",
@@ -67,13 +69,25 @@ export interface InvoicesRepo {
     input: OneInvoice & { paymentMethod: PaymentMethod },
     once: OnceRequest,
   ): InvoiceResult;
+  /** Makes a paid invoice unpaid (sent) again (B421). Also needs job.change_amount_after_close,
+   * checked live by the database. */
+  undoPaid(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
   /** Queues one more email of a sent or paid invoice (B410). */
   resend(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
   /** Where the saved PDF is, older versions too. */
   pdf(userId: string, input: OneInvoice): Promise<Result<InvoiceFile, InvoiceRefusal>>;
   /** For the queue handler, with no caller. */
   toEmail(input: OneInvoice): Promise<InvoiceToEmailAnswer>;
+  /** For the queue handlers, with no caller: how this email ended (B451). A failed newest email marks
+   * the invoice and tells the owner once; one that went out clears the mark. */
+  settleEmail(input: OneInvoice & { emailId: string; failed: boolean }): Promise<SettledEmail>;
 }
+
+/** What documents.settle_invoice_email answers. unchanged: already so, or not the newest email. */
+export type SettledEmail =
+  | { outcome: "failed"; notifications: number }
+  | { outcome: "cleared" }
+  | { outcome: "unchanged" };
 
 /** Where an invoice's PDF lives in Storage. */
 export interface InvoiceFile {

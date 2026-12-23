@@ -262,10 +262,20 @@ export const suggestBusinessPlaces = defineRoute({
   ],
 });
 
+/** How an owner sends an invite (B477): their own Messages or WhatsApp app, or our email. */
+export const INVITE_CHANNELS = ["text", "whatsapp", "email"] as const;
+export type InviteChannel = (typeof INVITE_CHANNELS)[number];
+
+const inviteContact = {
+  phone: z.string().nullable().describe("E.164; null when invited by email"),
+  email: z.string().nullable().describe("Lower case; null when invited by phone"),
+  channel: z.enum(INVITE_CHANNELS).nullable().describe("Null when the app did not say"),
+};
+
 export const inviteSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
-  phone: z.string().describe("E.164"),
+  ...inviteContact,
   name: z.string(),
   techPercent: z.int().min(0).max(100),
   expiresAt: z.iso.datetime(),
@@ -276,27 +286,67 @@ export type Invite = z.infer<typeof inviteSchema>;
 /** Longest name on an invite, counted like zod (`.length`). */
 export const INVITE_NAME_MAX = 80;
 
+/** Where an invite goes: `email` for the email channel, else `phone`. Never both. */
+const inviteContactFields = {
+  channel: z
+    .enum(INVITE_CHANNELS)
+    .optional()
+    .describe("email: the API sends it. text, whatsapp or not set: the API sends nothing"),
+  phone: phoneSchema.optional().describe("Typed any way; saved as E.164"),
+  email: customerEmailSchema.optional().describe("For channel email; saved lower case"),
+};
+const contactFits = (body: { channel?: string | undefined; phone?: unknown; email?: unknown }) =>
+  body.channel === "email"
+    ? body.email !== undefined && body.phone === undefined
+    : body.phone !== undefined && body.email === undefined;
+const contactProblem = {
+  path: ["channel"],
+  message: "Channel email needs an email; text, whatsapp or none need a phone. Never both",
+};
+
+const madeInviteSchema = z.object({
+  invite: inviteSchema,
+  token: z.string(),
+  link: z.string().describe("The https join link to send: the web address, with the token after #"),
+  emailSent: z
+    .boolean()
+    .optional()
+    .describe("Only for channel email. False: the invite is there but the email did not go out"),
+});
+
+const alreadyMember = {
+  status: 409,
+  code: "already_member",
+  when: "The phone or login email is an active member of this business",
+} as const;
+
+const inviteEmailsLimited = {
+  status: 429,
+  code: "rate_limited",
+  when: "Channel email: 20 invite emails a day for the business, or 3 to this address. Nothing is saved or sent",
+} as const;
+
 export const createInvite = defineRoute({
   id: "createInvite",
   method: "post",
   path: "/v1/invites",
   tag: "identity",
   summary:
-    "Invite a tech by phone into a business. The link works for 7 days and only for that phone. An open invite for the same phone stops working. The token comes back once, here",
+    "Invite a tech into a business by text, WhatsApp or email. With channel email the API sends the link; else the owner sends it from their own phone. The link works once, for 7 days. An open invite for the same phone or email stops working. The token and link come back once, here",
   access: "team.manage",
-  body: z.object({
-    businessId: z.uuid(),
-    phone: phoneSchema.describe("Typed any way; saved as E.164"),
-    name: z.string().trim().min(1).max(INVITE_NAME_MAX),
-    techPercent: z.int().min(0).max(100).optional().describe("Default: the business's percent"),
-  }),
-  response: {
-    status: 201,
-    schema: z.object({ invite: inviteSchema, token: z.string() }),
-  },
+  body: z
+    .object({
+      businessId: z.uuid(),
+      ...inviteContactFields,
+      name: z.string().trim().min(1).max(INVITE_NAME_MAX),
+      techPercent: z.int().min(0).max(100).optional().describe("Default: the business's percent"),
+    })
+    .refine(contactFits, contactProblem),
+  response: { status: 201, schema: madeInviteSchema },
   errors: [
     { status: 404, code: "not_found", when: "The caller is not in the business" },
-    { status: 409, code: "already_member", when: "The phone is already an active member" },
+    alreadyMember,
+    inviteEmailsLimited,
   ],
 });
 
@@ -338,6 +388,7 @@ export const joinInvite = defineRoute({
 export const invitePreviewSchema = z.object({
   businessName: z.string(),
   invitedName: z.string().describe("The name the owner typed on the invite"),
+  expiresAt: z.iso.datetime(),
 });
 
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
@@ -666,7 +717,7 @@ export const listPastMembers = defineRoute({
 export const pendingInviteSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  phone: z.string().describe("E.164"),
+  ...inviteContact,
   techPercent: splitPercent,
   sentAt: z.iso.datetime().describe("When this link was made"),
   expiresAt: z.iso.datetime(),
@@ -702,11 +753,19 @@ export const resendInvite = defineRoute({
   path: "/v1/invites/{inviteId}/resend",
   tag: "identity",
   summary:
-    "Make a new link for a pending invite, expired or not: same phone, name and percent, 7 days from now. It replaces the old invite, whose link stops working. The app shares the new link from the owner's phone; the API sends nothing. The token comes back once, here",
+    "Make a new link for a pending invite, expired or not: same name and percent, 7 days from now. It replaces the old invite, whose link stops working. With a channel it goes to the phone or email in the body, and channel email is sent by the API; without one the contact stays and the API sends nothing. The token and link come back once, here",
   access: "team.manage",
   params: inviteParams,
-  body: z.object({ businessId: z.uuid() }),
-  response: { status: 201, schema: z.object({ invite: inviteSchema, token: z.string() }) },
+  body: z
+    .object({ businessId: z.uuid(), ...inviteContactFields })
+    .refine(
+      (body) =>
+        body.channel === undefined
+          ? body.phone === undefined && body.email === undefined
+          : contactFits(body),
+      contactProblem,
+    ),
+  response: { status: 201, schema: madeInviteSchema },
   errors: [
     {
       status: 404,
@@ -714,7 +773,8 @@ export const resendInvite = defineRoute({
       when: "The caller is not in the business, or it has no pending invite with this id (canceled, replaced or unknown)",
     },
     inviteUsed,
-    { status: 409, code: "already_member", when: "The phone is already an active member" },
+    alreadyMember,
+    inviteEmailsLimited,
   ],
 });
 
@@ -896,19 +956,36 @@ export const sendSignUpCode = defineRoute({
   path: "/auth/sign-up/codes",
   tag: "identity",
   summary:
-    "Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a 'you already have an account' email instead. The same answer either way. A new code replaces the address's earlier ones",
+    "Email a 6-digit sign up code (valid 10 minutes). An address that already logs in gets a 'you already have an account' email instead. The same answer either way. A new code replaces the address's earlier ones. With a password, its rules come first, so a refused one sends no code",
   access: "public",
   noBusinessCheck: "Before sign up: no caller and no business yet, limits guard it instead",
-  body: z.object({ email: loginEmailSchema }),
+  body: z.object({
+    email: loginEmailSchema,
+    password: newPasswordSchema
+      .optional()
+      .describe(
+        "The password the account will get, only checked here, never kept. Older apps leave it out",
+      ),
+  }),
   response: { status: 202, schema: codeSentSchema },
   errors: [
+    {
+      status: 422,
+      code: "password_rejected",
+      when: "The password is under 10 or over 128 characters, or on the leaked list. No code is sent",
+    },
     resendTooSoon,
     {
       status: 429,
       code: "rate_limited",
-      when: "5 sign up codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+      when: "5 sign up codes to this address or 20 from this IP in the last hour, or the daily cap for everyone; or 20 leaked-password checks from this IP in 15 minutes",
     },
     emailUnavailable,
+    {
+      status: 503,
+      code: "auth_unavailable",
+      when: "The leaked-password check could not be reached. No code is sent; retry",
+    },
     databaseBusy,
   ],
 });
@@ -951,7 +1028,7 @@ export const requestPasswordReset = defineRoute({
   path: "/auth/password-resets",
   tag: "identity",
   summary:
-    "Email a 6-digit reset code to the account's login email for an email or username. The same answer for a known and an unknown name, and never the email",
+    "Email a 6-digit reset code to the account's login email for an email or username. The same answer for a known and an unknown name, also when the email could not be sent, and never the email",
   access: "public",
   noBusinessCheck: "Before login: no caller and no business yet, limits guard it instead",
   body: z.object({
@@ -965,7 +1042,6 @@ export const requestPasswordReset = defineRoute({
       code: "rate_limited",
       when: "5 reset codes for this name or 20 from this IP in the last hour, or the daily cap for everyone",
     },
-    emailUnavailable,
     databaseBusy,
   ],
 });

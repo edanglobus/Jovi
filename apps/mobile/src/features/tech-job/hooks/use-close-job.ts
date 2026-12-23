@@ -13,8 +13,8 @@ import { lostPhotoCode, sendCloseInOrder } from "../close-order";
 import { type Round, type SendOutcome, waitingFor } from "../close-outbox";
 import type { AddedPhoto } from "../close-photo";
 import { closeOutcome } from "../close-send";
-import { useCloseOutbox } from "./use-close-outbox";
-import { workKey } from "./use-job-work";
+import { workKey } from "../moved-job";
+import { afterClose, afterRound, useCloseOutbox } from "./use-close-outbox";
 
 export interface CloseSend {
   body: CloseBody;
@@ -34,7 +34,7 @@ export function useCloseJob(businessId: string, jobId: string) {
   // A move or close that landed in the round makes the job, offers and balance read again.
   const runRound = async (run: () => Promise<Round>) => {
     const round = await run();
-    if (round.moved.length > 0 || round.closed.length > 0) void queryClient.invalidateQueries();
+    afterRound(round, queryClient);
     return round;
   };
 
@@ -55,14 +55,17 @@ export function useCloseJob(businessId: string, jobId: string) {
               rounds: { run: () => runRound(outbox.rounds.run) },
               send: sendNow,
               device: outbox.device,
+              jobLeft: outbox.jobLeft,
             },
           )
         : closeOutcome(await sendNow(body, key));
       const lost = lostPhotoCode(photo !== null, result);
       if (lost) onPhotoLost?.(lost);
       setOutcome(result);
-      // Closed or changed: the job screen below must read the job again (gone once closed).
-      if (result.kind === "closed" || result.kind === "changed") {
+      // Closed: the screens below drop the customer at once (8.6), then read again.
+      if (result.kind === "closed") await afterClose([{ businessId, jobId }], queryClient);
+      // Changed: it must read the job again.
+      if (result.kind === "changed") {
         await queryClient.invalidateQueries({ queryKey: workKey(businessId, jobId) });
       }
     },

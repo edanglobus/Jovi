@@ -78,6 +78,33 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
+// Closing a job, both apps (B321, moved down from the phone).
+export {
+  addPart,
+  askPreview,
+  CLOSE_PREVIEW_DEBOUNCE_MS,
+  type CloseBody,
+  type CloseOutcome,
+  changeCount,
+  closeKey,
+  closeOutcome,
+  type DoneClose,
+  doneCloseBody,
+  donePreviewBody,
+  type MethodPick,
+  needsPartsConfirm,
+  type PartDraft,
+  type PreviewBody,
+  type PreviewState,
+  type PreviewView,
+  partsTotals,
+  pickMethod,
+  pickPaidTo,
+  previewAnswered,
+  removePart,
+  type SentClose,
+  startPreview,
+} from "./close-job";
 export {
   type AppConfig,
   type AppEnv,
@@ -89,6 +116,7 @@ export {
   parseAppConfig,
   parseEnv,
   passwordLogin,
+  storeUrlSchema,
   webStayLoggedIn,
 } from "./config/app-config";
 export {
@@ -98,13 +126,15 @@ export {
   JOB_REMINDER_MINUTES,
   MAX_CALENDAR_DAYS,
   MAX_CLOSE_CENTS,
+  MAX_PART_NAME,
   OFFER_ALERT_MINUTES,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PHONE_SEARCH_MIN_DIGITS,
   SMS_CODE_LENGTH,
   SMS_RESEND_SECONDS,
-  TECH_CONTACT_HOURS,
+  UNDO_ADD_SECONDS,
+  UNDO_ADD_TAKEN_SECONDS,
 } from "./constants/limits";
 export {
   type AppLocale,
@@ -118,7 +148,17 @@ export { PRODUCT_NAME } from "./constants/product";
 export {
   analyticsRoutes,
   BREAKDOWN_TREND_MONTHS,
+  BUSY_BLOCK_HOURS,
+  BUSY_MONTHS,
+  type CallAgain,
+  type CancelKind,
+  COME_BACK_MONTHS,
+  COME_BACK_RATE_MONTHS,
   type CompareExport,
+  type CustomerNumbers,
+  callAgainSchema,
+  cancelKinds,
+  customerNumbersSchema,
   DAY_HOURS,
   EXPORT_GIVE_UP_MINUTES,
   EXPORT_INSTANT_MAX_JOBS,
@@ -138,6 +178,10 @@ export {
   getMonthBreakdowns,
   getMonthByArea,
   getMonthInsights,
+  getOwnerInsights,
+  getOwnMonth,
+  getOwnWeek,
+  getReturningCustomers,
   getSettleUp,
   getStartedSchema,
   getStartedStepKeys,
@@ -150,10 +194,18 @@ export {
   highlightKinds,
   highlightSchema,
   historyMonthSchema,
+  type InsightNumbers,
+  insightNumbersSchema,
   type JobsExport,
+  listCallAgain,
   listHistoryMonths,
   listSettleUps,
+  MAX_BEST_CUSTOMERS,
+  MAX_CALL_AGAIN,
   MAX_HIGHLIGHTS,
+  MIN_JOBS_FOR_CHARTS,
+  MIN_JOBS_OF_GOOD_CUSTOMER,
+  MIN_JOBS_TO_NAME,
   type MonthBreakdowns,
   type MonthByArea,
   type MonthInsights,
@@ -164,8 +216,19 @@ export {
   monthScopes,
   monthSettlementStates,
   myMonthSchema,
+  type OwnerInsights,
+  type OwnJobPay,
+  type OwnMonth,
+  type OwnWeek,
+  ownerInsightsSchema,
+  ownJobPaySchema,
+  ownMonthSchema,
+  ownWeekSchema,
+  QUIET_MONTHS,
   type QueueJobsExportBody,
   queueJobsExport,
+  type ReturningCustomers,
+  returningCustomersSchema,
   type SavedExport,
   type SettlementExport,
   type SettleUp,
@@ -180,12 +243,13 @@ export {
   type TechPayExport,
   type TechPayLine,
   type TechPayNumbers,
+  techBestColumns,
   techPayLineSchema,
   techPayNumbersSchema,
   WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "./contract/analytics";
-export { ApiFailure, codeOf, valueOrThrow } from "./contract/api-failure";
+export { ApiFailure, codeOf, isGoneCode, valueOrThrow } from "./contract/api-failure";
 export {
   type ApiClient,
   type ApiClientOptions,
@@ -330,8 +394,10 @@ export {
   getBusinessTimeZone,
   getMyLogin,
   googlePlaceSchema,
+  INVITE_CHANNELS,
   INVITE_NAME_MAX,
   type Invite,
+  type InviteChannel,
   type InvitePreview,
   invitePreviewSchema,
   inviteSchema,
@@ -402,12 +468,14 @@ export {
   resendInvoice,
   reviseInvoice,
   sendInvoice,
+  undoInvoicePaid,
 } from "./contract/invoices";
 export {
   type AddressPlace,
   type AddressSuggestion,
   activeJobStatuses,
   addJobType,
+  addOwnJob,
   addressPlaceSchema,
   addressSuggestionSchema,
   archiveJobType,
@@ -510,6 +578,8 @@ export {
   moveJobStatus,
   type NeedsYouReason,
   needsYouReasons,
+  type OwnJob,
+  ownJobSchema,
   type PartLine,
   type PaymentMethod,
   partLineSchema,
@@ -544,6 +614,7 @@ export {
   todayItemSchema,
   todayReasons,
   todayTechSchema,
+  undoOwnJob,
 } from "./contract/jobs";
 export {
   type Balance,
@@ -653,9 +724,44 @@ export {
   parseApiError,
   type Result,
 } from "./errors";
+export {
+  basisPointsOfText,
+  checkEstimateForm,
+  EMPTY_ESTIMATE_LINE,
+  type EstimateAction,
+  type EstimateForm,
+  type EstimateFormBody,
+  type EstimateFormCheck,
+  type EstimateFormField,
+  type EstimateFormLine,
+  type EstimateFormProblem,
+  type EstimateFormProblems,
+  estimateActions,
+  estimateForm,
+  estimateFormChanged,
+  isBlankEstimateLine,
+  isJobOpen,
+  taxPercentText,
+} from "./estimate-form";
+// Send feedback on both help screens (B328).
+export {
+  createFeedbackSteps,
+  type FeedbackDeps,
+  type FeedbackState,
+  type FeedbackSteps,
+} from "./feedback-steps";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
+// Help screens (B328).
+export {
+  cleanDevice,
+  type HelpQuestion,
+  helpQuestions,
+  LEGAL_PAGES,
+  versionText,
+  versionToSend,
+} from "./help";
 export { errorText, GENERAL_ERROR_KEY } from "./i18n/error-text";
 export {
   createTranslator,
@@ -667,8 +773,8 @@ export {
 // New record ids (B184).
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
 // Join link for an invite (B103 web, B38 phone).
-export { inviteLink, inviteTokenFrom } from "./invite-link";
-export { type Cents, centsSchema, formatMoney, toCents } from "./money";
+export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export {
   type BusinessActions,
   type PermissionKey,
@@ -677,6 +783,27 @@ export {
   readBusinessesClaim,
 } from "./permissions";
 export { callUrl, type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+// How big a photo is sent (B171, for the web too since B321).
+export {
+  fitLongEdge,
+  PHOTO_LONG_EDGE,
+  PHOTO_QUALITY,
+  type PhotoRule,
+  type PhotoSize,
+  photoRuleFor,
+  RECEIPT_LONG_EDGE,
+  RECEIPT_QUALITY,
+} from "./photo-size";
+// The job split and its example (B474): moved down from the API's ledger.
+export {
+  EXAMPLE_JOB,
+  exampleSplit,
+  type JobSplit,
+  type Party,
+  type SplitError,
+  type SplitInput,
+  splitJob,
+} from "./split";
 export {
   colors,
   radius,

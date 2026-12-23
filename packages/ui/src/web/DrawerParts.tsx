@@ -1,0 +1,220 @@
+// What a Drawer's body is made of (design/v4/side-panel): sections with a line under each, facts in
+// two columns, and rows of people. The app can't style with classes, so the looks live here.
+import type { HTMLAttributes, ReactNode } from "react";
+import { Avatar } from "./Avatar";
+import { cn } from "./cn";
+import { Icon, type IconName } from "./Icon";
+
+export type DrawerSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
+  /** Leave it out for a part with its own heading (a card); with nothing in it, it is not drawn. */
+  title?: string;
+  /** At the end of the title's line ("At 3:00 PM"). */
+  aside?: ReactNode;
+};
+
+export function DrawerSection({ title, aside, children, className, ...props }: DrawerSectionProps) {
+  const look = cn(
+    "-mx-6 my-0 box-border border-0 border-b border-solid border-border-default px-6 py-5 empty:hidden first:-mt-4 max-[600px]:-mx-4 max-[600px]:px-4",
+    className,
+  );
+  if (title === undefined) {
+    return (
+      <div {...props} className={look}>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <section {...props} className={look}>
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="m-0 text-body font-[600] text-text-primary">{title}</h3>{" "}
+        {aside ? <span className="text-body-small text-text-tertiary">{aside}</span> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export type DrawerFact = {
+  label: string;
+  value: ReactNode;
+  /** Takes the whole line (notes). */
+  wide?: boolean;
+};
+
+/** Label over value, two in a line. */
+export function DrawerFacts({ items }: { items: DrawerFact[] }) {
+  return (
+    <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3">
+      {items.map(({ label, value, wide }) => (
+        <div key={label} className={cn("min-w-0 wrap-anywhere", wide && "col-span-2")}>
+          <dt className="text-body-small text-text-tertiary">{label}</dt>{" "}
+          <dd className="m-0 whitespace-pre-line text-body-small text-text-primary">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The fields of a form, one under the other. */
+export function DrawerFields({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-5">{children}</div>;
+}
+
+export type DrawerRowProps = { icon?: IconName; title: string; line?: string; end?: ReactNode };
+
+/** One thing of a form (parts, a photo): an icon, its name over a line, what to do at the end. */
+export function DrawerRow({ icon, title, line, end }: DrawerRowProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 py-2.5 first:-mt-2.5 last:-mb-2.5">
+      {icon ? (
+        <span className="flex shrink-0 text-fg-icon">
+          <Icon name={icon} />
+        </span>
+      ) : null}
+      <div className="min-w-0 flex-1 basis-32 wrap-anywhere">
+        <p className="m-0 text-body-small font-[500] text-text-primary">{title}</p>{" "}
+        {line ? <p className="m-0 text-body-small text-text-tertiary">{line}</p> : null}
+      </div>
+      {end ? <div className="flex shrink-0 items-center gap-3">{end}</div> : null}
+    </div>
+  );
+}
+
+export type DrawerPersonProps = { name: string; line: string; end?: ReactNode };
+
+/** The list its `DrawerPerson`s sit in. */
+export function DrawerPeople({ children }: { children: ReactNode }) {
+  return <ul className="m-0 list-none p-0">{children}</ul>;
+}
+
+/** A person in `DrawerPeople`: name over a line, a button at the end. No avatar under 600 px. */
+export function DrawerPerson({ name, line, end }: DrawerPersonProps) {
+  return (
+    <li className="m-0 flex items-center gap-3 border-0 border-solid border-border-default py-2.5 not-last:border-b">
+      <span aria-hidden="true" className="flex max-[600px]:hidden">
+        <Avatar name={name} size="sm" />
+      </span>
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        <p className="m-0 text-body-small font-[500] text-text-primary">{name}</p>{" "}
+        <p className="m-0 text-body-small text-text-tertiary">{line}</p>
+      </div>{" "}
+      {end}
+    </li>
+  );
+}
+
+export type DrawerLine = {
+  key: string;
+  label: string;
+  value: ReactNode;
+  /** money (dark), positive (green, what comes to you) or time (gray). */
+  look?: "money" | "positive" | "time";
+  /** strong: the newest or main one. faint: not happened yet. */
+  tone?: "strong" | "faint";
+};
+
+const VALUE_LOOKS = {
+  money: "font-[500] text-text-primary",
+  positive: "font-[500] text-money-positive",
+  time: "whitespace-nowrap text-text-tertiary",
+};
+const LINE_TONES = { strong: "text-text-primary", faint: "text-text-tertiary" };
+
+/** Label at the start, value at the end, one under the other (money, history). */
+export function DrawerLines({
+  items,
+  size = "md",
+}: {
+  items: DrawerLine[];
+  /** lg: the values stand out (the split before a close). */
+  size?: "md" | "lg";
+}) {
+  const big = size === "lg";
+  return (
+    <ul
+      className={cn(
+        "m-0 list-none p-0 text-body-small text-text-secondary",
+        big && "-mt-0.5 mb-1.5",
+      )}
+    >
+      {items.map(({ key, label, value, look = "money", tone }) => (
+        <li
+          key={key}
+          className={cn(
+            "flex items-baseline justify-between gap-4 py-1",
+            big && "py-[5px]",
+            tone && LINE_TONES[tone],
+          )}
+        >
+          <span className="min-w-0 wrap-anywhere">{label}</span>{" "}
+          <span className={cn("tabular-nums", VALUE_LOOKS[look], big && "text-body font-[600]")}>
+            {value}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The one big number of a panel ("$185.00"). */
+export function DrawerAmount({ children }: { children: string }) {
+  return <p className="m-0 mb-2 text-heading-1 text-text-primary tabular-nums">{children}</p>;
+}
+
+/** A calm line in a section; `action` stands at its end (Try again). */
+export function DrawerNote({
+  children,
+  action,
+  role,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  /** status: loading. alert: it failed. */
+  role?: "status" | "alert";
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-body-small text-text-tertiary">
+      <span role={role}>{children}</span>
+      {action}
+    </div>
+  );
+}
+
+export type DrawerPhotoProps = {
+  /** Leave it out while it loads or when it failed: a gray box holds its place. */
+  photo?: { src: string; alt: string; onOpen: () => void; onError: () => void };
+  title?: string;
+  line?: string;
+  action?: ReactNode;
+};
+
+const PHOTO = "block h-20 w-28 shrink-0 rounded-control bg-bg-selected object-cover";
+
+/** A small photo that opens in full, with its words beside it. */
+export function DrawerPhoto({ photo, title, line, action }: DrawerPhotoProps) {
+  return (
+    <div className="flex items-center gap-3 text-body-small">
+      {photo ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            // Focus comes back to the photo; not every browser focuses a clicked button.
+            event.currentTarget.focus();
+            photo.onOpen();
+          }}
+          className="m-0 cursor-zoom-in rounded-control border-0 bg-transparent p-0 outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
+        >
+          <img src={photo.src} alt={photo.alt} onError={photo.onError} className={PHOTO} />
+        </button>
+      ) : (
+        <span aria-hidden="true" className={PHOTO} />
+      )}
+      <div className="flex min-w-0 flex-col items-start wrap-anywhere">
+        {title ? <span className="font-[500] text-text-primary">{title}</span> : null}{" "}
+        {line ? <span className="text-text-tertiary">{line}</span> : null}
+        {action ? <div className="mt-2">{action}</div> : null}
+      </div>
+    </div>
+  );
+}

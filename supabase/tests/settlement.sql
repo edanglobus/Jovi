@@ -3,7 +3,7 @@
 -- The API calls these functions as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(21);
 -- Signals run at commit (B420); a table with waiting ones can't be altered or truncated below.
 set constraints all immediate;
 
@@ -192,6 +192,91 @@ $$;
 
 -- Ann's unsettled entries: c1 -12200, c2 +3000, c6 +300 (deleted job, still counts) = -8900.
 
+-- The amount the person saw (B441). Spec: agent-os/specs/2026-12-23-0001-settle-up-seen-amount
+
+create function pg_temp.written(tech uuid) returns text language sql security definer as $$
+  select format('%s settlements, %s entries', count(distinct s.id), count(se.entry_id))
+    from ledger.settlements s left join ledger.settlement_entries se on se.settlement_id = s.id
+   where s.business_id = pg_temp.key_pro() and s.tech_id = written.tech
+$$;
+create function pg_temp.balance_of(tech uuid) returns text language sql security definer as $$
+  select coalesce(sum(e.cents), 0)::text from ledger.entries e
+   where e.business_id = pg_temp.key_pro() and e.tech_id = balance_of.tech
+     and not exists (select 1 from ledger.settlement_entries se where se.entry_id = e.id)
+$$;
+
+-- Closes the week with a seen amount, reads what it did, then undoes it: every case starts the same.
+create function pg_temp.try_seen(tech uuid, seen bigint, first text default null) returns text[] language plpgsql as $$
+declare
+  answer jsonb;
+  found text[];
+begin
+  begin
+    if try_seen.first is not null then
+      execute try_seen.first;
+    end if;
+    answer := ledger.close_settlement(pg_temp.key_pro(), try_seen.tech, try_seen.seen);
+    found := array[answer ->> 'outcome', answer -> 'settlement' ->> 'amount_cents',
+                   pg_temp.written(try_seen.tech), pg_temp.balance_of(try_seen.tech)];
+    raise exception 'undo' using errcode = 'JV001';
+  exception
+    when sqlstate 'JV001' then null;
+    when undefined_function then found := array[sqlerrm];
+  end;
+  return found;
+end
+$$;
+
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000042a0');
+select is(
+  pg_temp.try_seen(pg_temp.ann(), -8900), array['closed', '-8900', '1 settlements, 3 entries', '0'],
+  'Given a tech at -8900, when the week is closed with seen -8900, then it is settled for -8900 and the balance is 0'
+);
+select is(
+  pg_temp.try_seen(pg_temp.ann(), -5400), array['balance_changed', null, '0 settlements, 0 entries', '-8900'],
+  'Given a tech at -8900, when the week is closed with seen -5400, then the answer is balance_changed, no settlement or settlement entry is written and the balance stays -8900'
+);
+select is(
+  pg_temp.try_seen(pg_temp.ann(), 8900), array['balance_changed', null, '0 settlements, 0 entries', '-8900'],
+  'Given a tech at -8900, when the week is closed with seen 8900 (the other sign), then the answer is balance_changed'
+);
+select is(
+  pg_temp.try_seen(pg_temp.ann(), 0), array['balance_changed', null, '0 settlements, 0 entries', '-8900'],
+  'Given a tech at -8900, when the week is closed with seen 0, then the answer is balance_changed'
+);
+-- Dan's c3 (move -3000) corrected to $0 adds +3000.
+select is(
+  pg_temp.try_seen(pg_temp.dan(), 0, 'select pg_temp.correct(''c3'', 0, 0, 0, 0)'),
+  array['closed', '0', '1 settlements, 2 entries', '0'],
+  'Given open lines that add up to 0, when the week is closed with seen 0, then it is settled for 0'
+);
+select is(
+  (select array_agg(pg_temp.try_seen('00000000-0000-0000-0000-0000000042a4', seen)) from unnest(array[0, -8900]::bigint[]) seen),
+  array[array['nothing_to_settle', null, '0 settlements, 0 entries', '0'],
+        array['nothing_to_settle', null, '0 settlements, 0 entries', '0']],
+  'Given a tech with no open lines, when the week is closed with any seen amount, then the answer is nothing_to_settle'
+);
+select is(
+  pg_temp.try_seen(pg_temp.ann(), null), array['closed', '-8900', '1 settlements, 3 entries', '0'],
+  'Given no seen amount, when the week is closed, then the live balance is settled as before'
+);
+select pg_temp.as_caller(pg_temp.ann());
+select ok(
+  pg_temp.fails_with($q$select ledger.close_settlement(pg_temp.key_pro(), pg_temp.ann(), -8900)$q$, '42501')
+  and pg_temp.fails_with($q$select ledger.close_settlement(pg_temp.key_pro(), pg_temp.ann(), -5400)$q$, '42501'),
+  'Given a caller without settlement.manage, when the database function is called with a seen amount, then the database refuses before it compares'
+);
+select pg_temp.as_owner();
+select is(
+  (select array_agg(format('%s: %s', pg_get_function_identity_arguments(p.oid),
+            (select string_agg(r, ', ' order by r)
+               from unnest(array['anon', 'authenticated', 'service_role', 'public', 'jovi_api']) r
+              where has_function_privilege(r, p.oid, 'EXECUTE'))))
+     from pg_proc p where p.proname = 'close_settlement' and p.pronamespace = 'ledger'::regnamespace),
+  array['business uuid, tech uuid, seen_cents bigint: jovi_api'],
+  'Given ledger.close_settlement with its new argument, when the grants are read, then only jovi_api may run it and the two-argument function is gone'
+);
+
 -- Close week
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000042a0');
@@ -318,7 +403,7 @@ select is(
 
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
-     from unnest(array['ledger.close_settlement(uuid,uuid)', 'ledger.settlements_page(uuid,uuid,timestamptz,uuid,integer)',
+     from unnest(array['ledger.close_settlement(uuid,uuid,bigint)', 'ledger.settlements_page(uuid,uuid,timestamptz,uuid,integer)',
                        'ledger.settlement_view(uuid,uuid)', 'ledger.lock_tech_week(uuid,uuid)']) f
     cross join (values ('anon'), ('authenticated'), ('service_role'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE')

@@ -72,4 +72,33 @@ describe("contrast pairs (AA, CI)", () => {
     expect(contrastPairs).toEqual(expect.arrayContaining(wanted));
     expect(checkContrast(contrastPairs, semantic)).toEqual([]);
   });
+
+  // Spec: agent-os/specs/2026-12-23-0012-web-insights (Shared parts). The hexes are the spec's; the
+  // names are free, as long as they say the use.
+  it("Given the chart colors, then they come from tokens, and text on the tint passes the contrast test", () => {
+    const named = (hex: string) => Object.keys(semantic).filter((name) => semantic[name] === hex);
+
+    const kept = named("#5086EE");
+    const [tint] = named("#E4EDFF");
+
+    expect(kept).toHaveLength(1);
+    expect(tint).toBeDefined();
+    for (const foreground of ["text/primary", "text/secondary"]) {
+      expect(contrastPairs).toContainEqual({ foreground, background: tint, kind: "text" });
+    }
+    expect(checkContrast(contrastPairs, semantic)).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4 (Color).
+  it("Given the semantic colors, then bg/brand-selected is #EFF4FF and text/link on it meets WCAG AA", () => {
+    const pair = {
+      foreground: "text/link",
+      background: "bg/brand-selected",
+      kind: "text",
+    } as const;
+
+    expect(semantic["bg/brand-selected"]).toBe("#EFF4FF");
+    expect(contrastPairs).toContainEqual(pair);
+    expect(checkContrast([pair], semantic)).toEqual([]);
+  });
 });

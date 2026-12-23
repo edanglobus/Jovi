@@ -1,8 +1,8 @@
-import { colors, textStyles } from "@jovi/ui";
-import { Tabs } from "expo-router";
+import { Tabs } from "expo-router/js-tabs";
+import { JobSentToast, useNewJobAction } from "../../features/new-job";
 import { usePushSignUp } from "../../features/notifications";
-import { APP_TABS } from "../../features/shell";
-import { useOutboxRounds } from "../../features/tech-job";
+import { AboveTabBar, APP_TABS, AppTabBar } from "../../features/shell";
+import { HandBackToast, useOutboxRounds } from "../../features/tech-job";
 import { t } from "../../i18n";
 
 // The same four tabs for owner and tech (standards/mobile/features.md).
@@ -11,19 +11,21 @@ export default function TabsLayout() {
   useOutboxRounds();
   // This phone's push token is saved while signed in and removed before sign out (B359).
   usePushSignUp();
+  const newJob = useNewJobAction();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.inkFaint,
-        tabBarLabelStyle: textStyles.caption,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.separator },
-      }}
-    >
-      {APP_TABS.map((tab) => (
-        <Tabs.Screen key={tab} name={tab} options={{ title: t(`tabs.${tab}`) }} />
-      ))}
-    </Tabs>
+    <>
+      <Tabs
+        screenOptions={{ headerShown: false }}
+        tabBar={(bar) => <AppTabBar {...bar} action={newJob} />}
+      >
+        {APP_TABS.map(({ id }) => (
+          <Tabs.Screen key={id} name={id} options={{ title: t(`tabs.${id}`) }} />
+        ))}
+      </Tabs>
+      <AboveTabBar>
+        <JobSentToast />
+        <HandBackToast />
+      </AboveTabBar>
+    </>
   );
 }

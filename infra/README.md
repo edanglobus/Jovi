@@ -176,7 +176,7 @@ The API image also holds the web build (`/app/web`, `WEB_DIR`), so the web lives
 own URL (dev: https://dev.servlex.app). Same origin: `/v1` and the "Stay logged
 in" cookie (`/auth/web-session`, B118) need no CORS and no proxy, and `TRUSTED_PROXY_COUNT` stays
 at one. The API answers `/config.json` from its own env (`APP_ENV`, `PUBLIC_API_URL`,
-`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `WEB_STAY_LOGGED_IN`), so each environment needs
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `WEB_STAY_LOGGED_IN`, `APP_STORE_URL`, `PLAY_STORE_URL`), so each environment needs
 `public_api_url` and `supabase_publishable_key` in its `envs/<env>.tfvars`. Set
 `api.web_stay_logged_in = "on"` only after the GoTrue hand check
 (`agent-os/specs/2026-12-15-0555-web-session-hardening/shape.md`) passed on that environment's
@@ -195,7 +195,8 @@ values, not new code. Dev uses `dev.servlex.app`; prod waits until the product n
    Behind the orange cloud Google can't make the certificate, and `TRUSTED_PROXY_COUNT` is wrong
 3. Set `custom_domain` and apply: Terraform imports the mapping. The certificate takes about 15 minutes, up to 24 hours
 4. Only when `https://<domain>/health` answers: set `site_url` and `api.public_api_url` to it. From
-   then on the web works only on the new address (one origin); the API still answers on both
+   then on the web works only on the new address (one origin): a browser on the run.app url is sent
+   there. The API still answers on both
 
 Email (dev): Resend sends from `mail.dev.servlex.app` (its MX, SPF and DKIM records are under that name
 in Cloudflare; DMARC is `_dmarc.servlex.app`), so prod's sender keeps its own good name. The key has
@@ -423,7 +424,8 @@ then `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_P
 deployed, `EXPO_PUBLIC_API_URL` (https only outside local; the app fails fast otherwise).
 For `development` and `preview` these are the dev values: `EXPO_PUBLIC_APP_ENV=dev`,
 `EXPO_PUBLIC_API_URL=https://dev.servlex.app`, the dev `SUPABASE_URL` and
-`supabase_publishable_key` from `envs/dev.tfvars`. `eas env:list --environment preview` shows them.
+`supabase_publishable_key` from `envs/dev.tfvars`. `EXPO_PUBLIC_SUPPORT_EMAIL` (B328) is the same address
+as the API's `support_email` there: without it the phone's Help has no Email us. `eas env:list --environment preview` shows them.
 
 What each kind of build needs:
 

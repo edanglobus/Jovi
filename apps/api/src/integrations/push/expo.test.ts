@@ -142,6 +142,8 @@ describe("Expo push sender", () => {
       fix_requested: "Fix requested",
       job_closed: "Job closed",
       job_stuck: "Job stuck",
+      job_added: "Job added by a tech",
+      invoice_email_failed: "Invoice email failed",
       evening_summary: "Evening summary",
       new_device_login: "New sign-in on another device",
       export_ready: "Excel file ready",
@@ -156,6 +158,17 @@ describe("Expo push sender", () => {
     expect(sent).toMatchObject(
       notificationCategories.map((category) => [category, { title: words[category], body: "" }]),
     );
+  });
+
+  // B451. Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
+  it('Given a push of `invoice_email_failed`, when it is sent, then its title is "Invoice email failed"', async () => {
+    const { sender, sentMessages } = setup({ tokens: [PHONE] });
+
+    await sender.send(message({ category: "invoice_email_failed", text: null }));
+
+    expect(sentMessages()).toMatchObject([
+      { title: "Invoice email failed", body: "", channelId: "jobs" },
+    ]);
   });
 
   it("Given a job_offer push, when it is sent, then each message has interruptionLevel time-sensitive, priority high and channelId job_offers", async () => {

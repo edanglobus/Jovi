@@ -46,4 +46,14 @@ describe("screenState", () => {
       "ready",
     );
   });
+
+  // Spec: agent-os/specs/2026-12-23-0005-tech-job-details (B369). The page draws rows only when ready.
+  it('Given a job that is no longer the tech\'s (404), when its page is read again, then it shows "gone" and no rows, even with held data', () => {
+    const whileReading = screenState({ isPending: false, hasData: true, errorCode: null });
+
+    const afterRead = screenState({ isPending: false, hasData: true, errorCode: "not_found" });
+
+    expect(whileReading).toBe("ready");
+    expect(afterRead).toBe("gone");
+  });
 });

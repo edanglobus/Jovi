@@ -10,7 +10,7 @@
 //   shareInvite({ call, share, businessId, businessName }, draft): checks, sends createInvite,
 //     then opens the system share sheet -> { kind: "shared" } | { kind: "invalid", errors }
 //     | { kind: "failed", text }
-import { type ApiResult, inviteLink } from "@jovi/shared";
+import type { ApiResult } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   inviteTechEntry,
@@ -53,16 +53,20 @@ function fakeShare() {
   return { share, shared };
 }
 
+const LINK = `https://app.example.com/join#t=${TOKEN}`;
 const created = ok({
   invite: {
     id: "0193b6a0-7c00-7000-8000-0000000000f1",
     businessId: BUSINESS,
     phone: "+15551234567",
+    email: null,
+    channel: null,
     name: "Tia Lopez",
     techPercent: 35,
     expiresAt: "2026-12-28T03:00:00.000Z",
   },
   token: TOKEN,
+  link: LINK,
 });
 
 function sendSetup(answer: Answer = created) {
@@ -157,7 +161,7 @@ describe("Invite a tech screen", () => {
     ]);
   });
 
-  it("Given the invite is made, when the share sheet opens, then the message holds the business name and the `jovi://join#t=` link, and no phone, percent or tech name", async () => {
+  it("Given the invite is made, when the share sheet opens, then the message holds the business name and the https join link of the answer, and no phone, percent or tech name", async () => {
     const { send, shared } = sendSetup();
 
     const outcome = await send(pickCustom(filled(), 40));
@@ -166,8 +170,7 @@ describe("Invite a tech screen", () => {
     expect(shared).toHaveLength(1);
     const [content] = shared;
     expect(content?.message).toContain("Key Pro");
-    expect(content?.message).toContain(inviteLink(TOKEN));
-    expect(content?.message).toContain("jovi://join#t=");
+    expect(content?.message).toContain(LINK);
     expect(JSON.stringify(content)).not.toMatch(/555|123-4567|40|35|%|Tia|Lopez/);
   });
 

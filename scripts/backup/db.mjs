@@ -49,6 +49,8 @@ insert into platform.erased_customers (business_id, customer_id, erased_at)
 insert into identity.deleted_accounts (user_id, deleted_at)
   select id, now() from identity.users on conflict do nothing;
 do $$ begin perform platform.re_erase(); end $$;
+-- Triggers the erase left waiting for the commit run now: a table with one can't be altered.
+set constraints all immediate;
 -- Append-only and audit triggers stay off here.
 set local session_replication_role = replica;
 ${NOT_HISTORY.map((table) => `delete from ${table};`).join("\n")}

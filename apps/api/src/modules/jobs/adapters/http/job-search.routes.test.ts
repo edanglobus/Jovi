@@ -1,5 +1,5 @@
-// Spec: agent-os/specs/2026-12-14-2130-search-filters (B24). Who sees which job, the 24 hour
-// window and the filters live in jobs.search_jobs (supabase/tests/job_search.sql and
+// Spec: agent-os/specs/2026-12-14-2130-search-filters (B24). Who sees which job and its
+// customer, and the filters, live in jobs.search_jobs (supabase/tests/job_search.sql and
 // job-search.routes.db.test.ts). These tests check the route: input, paging, the call to the
 // database, and the answer.
 //

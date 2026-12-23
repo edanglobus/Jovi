@@ -62,27 +62,38 @@ export function StepTile({
     <li
       className={cn(
         "relative m-0 box-border flex min-w-0 list-none flex-col wrap-anywhere rounded-card border border-border-default p-4 font-sans",
-        done ? "bg-bg-page" : "bg-bg-surface",
+        // On a phone the tiles stack, so a done step folds to one line: check, title, Done.
+        done
+          ? "bg-bg-page max-[600px]:flex-row max-[600px]:items-center max-[600px]:gap-3 max-[600px]:px-4 max-[600px]:py-3"
+          : "bg-bg-surface",
       )}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div
+        className={cn("flex items-center justify-between gap-2", done && "max-[600px]:contents")}
+      >
         <span
           aria-hidden="true"
           className={cn("flex", done ? "text-text-tertiary" : "text-text-secondary")}
         >
           <Icon name={done ? "check" : icon} />
         </span>
-        <span className="text-caption text-text-tertiary">{mark}</span>
+        <span className={cn("text-caption text-text-tertiary", done && "max-[600px]:order-last")}>
+          {mark}
+        </span>
       </div>
       <h3
         className={cn(
           "m-0 mt-5 text-body font-[600]",
-          done ? "text-text-tertiary" : "text-text-primary",
+          done ? "text-text-tertiary max-[600px]:mt-0 max-[600px]:flex-1" : "text-text-primary",
         )}
       >
         {opens ? <Title title={title} href={href} render={render} onOpen={onOpen} /> : title}
       </h3>
-      <p className="m-0 mt-1 text-body-small text-text-tertiary">{line}</p>
+      <p
+        className={cn("m-0 mt-1 text-body-small text-text-tertiary", done && "max-[600px]:hidden")}
+      >
+        {line}
+      </p>
       {action && !done ? <div className="mt-auto flex pt-3">{action}</div> : null}
     </li>
   );

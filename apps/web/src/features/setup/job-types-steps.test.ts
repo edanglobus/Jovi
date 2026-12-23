@@ -55,11 +55,11 @@ describe("checkRows", () => {
       newRow("e", { min: "10" }),
     ]);
     expect(lines).toEqual({
-      a: { name: "setUpJobTypes.nameMissing" },
-      b: { price: "setUpJobTypes.priceInvalid" },
-      c: { price: "setUpJobTypes.priceTooHigh" },
-      d: { price: "setUpJobTypes.minAboveMax" },
-      e: { name: "setUpJobTypes.nameMissing" },
+      a: { name: "jobType.nameMissing" },
+      b: { price: "jobType.priceInvalid" },
+      c: { price: "jobType.priceTooHigh" },
+      d: { price: "jobType.minAboveMax" },
+      e: { name: "jobType.nameMissing" },
     });
   });
 
@@ -68,12 +68,12 @@ describe("checkRows", () => {
     const atMax = "a".repeat(JOB_TYPE_NAME_MAX);
     expect(checkRows([savedRow("a", { name: ` ${atMax} ` })])).toEqual({});
     expect(checkRows([savedRow("a", { name: `${atMax}b` })])).toEqual({
-      a: { name: "setUpJobTypes.nameTooLong" },
+      a: { name: "jobType.nameTooLong" },
     });
     // 30 emoji are 30 code points but 60 units: fits; 31 do not.
     expect(checkRows([savedRow("a", { name: "🔑".repeat(30) })])).toEqual({});
     expect(checkRows([savedRow("a", { name: "🔑".repeat(31) })])).toEqual({
-      a: { name: "setUpJobTypes.nameTooLong" },
+      a: { name: "jobType.nameTooLong" },
     });
   });
 });
@@ -114,29 +114,29 @@ describe("failureOf", () => {
   it("puts a taken name on the row", () => {
     expect(failureOf(failed(409, "job_type_name_taken"), "a")).toEqual({
       kind: "lines",
-      lines: { a: { name: "setUpJobTypes.nameTaken" } },
+      lines: { a: { name: "jobType.nameTaken" } },
     });
   });
 
   it("puts a 400 on a row field as that row's line", () => {
     expect(failureOf(failed(400, "invalid_input", ["priceMinCents"]), "a")).toEqual({
       kind: "lines",
-      lines: { a: { price: "setUpJobTypes.minAboveMax" } },
+      lines: { a: { price: "jobType.minAboveMax" } },
     });
     expect(failureOf(failed(400, "invalid_input", ["priceMaxCents"]), "a")).toEqual({
       kind: "lines",
-      lines: { a: { price: "setUpJobTypes.priceTooHigh" } },
+      lines: { a: { price: "jobType.priceTooHigh" } },
     });
     expect(failureOf(failed(400, "invalid_input", ["name", "priceMaxCents"]), "a")).toEqual({
       kind: "lines",
-      lines: { a: { name: "setUpJobTypes.nameTooLong", price: "setUpJobTypes.priceTooHigh" } },
+      lines: { a: { name: "jobType.nameTooLong", price: "jobType.priceTooHigh" } },
     });
   });
 
   it("gives the full line for job_types_full", () => {
     expect(failureOf(failed(409, "job_types_full"), "a")).toEqual({
       kind: "error",
-      error: "setUpJobTypes.full",
+      error: "jobType.full",
     });
   });
 

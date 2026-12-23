@@ -7,8 +7,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
 import { useShellScreen } from "../features/auth";
+import { AppLogo } from "../features/brand";
 import { useOfferPresses } from "../features/notifications";
-import { QueryProvider } from "../features/shell";
+import { QueryProvider, sheetOptions } from "../features/shell";
 import { useOpenOffer } from "../features/tech-job";
 import { t } from "../i18n";
 
@@ -17,7 +18,14 @@ import { t } from "../i18n";
 export default function RootLayout() {
   const screen = useShellScreen();
   useOfferPresses(useOpenOffer(screen === "tabs"));
-  if (screen === "loading") return <View style={styles.loading} />;
+  // The same picture as the start screen in app.json, so nothing jumps while the session loads.
+  if (screen === "loading") {
+    return (
+      <View style={styles.loading}>
+        <AppLogo collapsed size={96} />
+      </View>
+    );
+  }
   return (
     <QueryProvider>
       <StatusBar style="dark" />
@@ -30,7 +38,7 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="new-job" options={{ presentation: "modal" }} />
+          <Stack.Screen name="new-job" options={sheetOptions()} />
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
           <Stack.Screen name="close/[jobId]" />
@@ -48,6 +56,7 @@ export default function RootLayout() {
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
           <Stack.Screen name="login-security" />
+          <Stack.Screen name="help" />
           <Stack.Screen name="job-types/[businessId]" />
           <Stack.Screen name="team/invite/[businessId]" options={{ presentation: "modal" }} />
           <Stack.Screen name="change-password" />
@@ -66,6 +75,7 @@ export default function RootLayout() {
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
     <View style={styles.screen}>
+      <AppLogo collapsed size={64} />
       <Text style={styles.title}>{t("app.crash.title")}</Text>
       <Text style={styles.body}>{t("app.crash.body")}</Text>
       <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
@@ -76,7 +86,12 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 
 const styles = StyleSheet.create({
-  loading: { flex: 1, backgroundColor: colors.background },
+  loading: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+  },
   screen: {
     flex: 1,
     alignItems: "center",

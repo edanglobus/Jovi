@@ -349,11 +349,15 @@ export interface Round {
   closed: SavedClose[];
 }
 
+/** A taken close or hand back takes the job out of the phone's saved copy (B433). */
+export type JobLeft = (businessId: string, jobId: string) => Promise<void>;
+
 export interface Senders {
   move: (saved: SavedMove) => Promise<ApiResult<{ job: Job }>>;
   close: (saved: SavedClose) => Promise<ApiResult<{ close: JobClose }>>;
   /** Reads a moved job again, after a 409: the move may have landed before. */
   readJob: (saved: SavedMove) => Promise<ApiResult<{ job: Pick<Job, "status"> }>>;
+  jobLeft?: JobLeft;
 }
 
 // The legal order (supabase/migrations/20261214030000_job_status.sql); canceled is not on it.
@@ -395,7 +399,11 @@ export function createActionRounds(
 
   const sent = async (saved: SavedAction, round: Round): Promise<"sent"> => {
     if (saved.kind === "move") round.moved.push(saved);
-    else if (saved.kind === "close") round.closed.push(saved);
+    else if (saved.kind === "close") {
+      round.closed.push(saved);
+      // Before it leaves the list: an app killed here sends the same close again, and drops it then.
+      await senders.jobLeft?.(saved.businessId, saved.jobId);
+    }
     await queue.remove(saved.key);
     // Deleted only once it left the list: a file still listed is never gone.
     await removeFile(photos?.device ?? null, saved);

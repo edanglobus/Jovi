@@ -28,6 +28,7 @@ import { createFakeDb } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { noWait } from "../../../../platform/testing";
 import {
   createMemoryEmailCodeStore,
   createMemoryLoginAttemptStore,
@@ -117,6 +118,7 @@ function setup(options: { leakedPasswords?: LeakedPasswords } = {}) {
     leakedPasswords: options.leakedPasswords ?? leaked,
     trustedProxyCount: 1,
     limitsHmacSecret: LIMITS_SECRET,
+    sleep: noWait,
     reservedNamesHmacSecret: RESERVED_SECRET,
   });
   // Each sign up its own IP, so the code limits of setup never touch a test's own calls.

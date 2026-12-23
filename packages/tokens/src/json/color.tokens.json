@@ -67,6 +67,50 @@
         }
       }
     },
+    "chart-blue": {
+      "50": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8941, 0.9294, 1.0],
+          "hex": "#E4EDFF"
+        }
+      },
+      "100": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7922, 0.8627, 1.0],
+          "hex": "#CADCFF"
+        }
+      },
+      "200": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7333, 0.8235, 0.9882],
+          "hex": "#BBD2FC"
+        }
+      },
+      "300": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6392, 0.7608, 0.9843],
+          "hex": "#A3C2FB"
+        }
+      },
+      "400": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4784, 0.651, 0.9608],
+          "hex": "#7AA6F5"
+        }
+      },
+      "500": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.3137, 0.5255, 0.9333],
+          "hex": "#5086EE"
+        }
+      }
+    },
     "gray": {
       "25": {
         "$value": {
@@ -273,6 +317,10 @@
       },
       "brand-subtle": {
         "$value": "{primitive.brand.25}"
+      },
+      "brand-selected": {
+        "$value": "{primitive.brand.50}",
+        "$description": "The picked tab"
       }
     },
     "border": {
@@ -351,6 +399,44 @@
       },
       "icon": {
         "$value": "{primitive.gray.500}"
+      }
+    },
+    "chart": {
+      "card-tint": {
+        "$value": "{primitive.chart-blue.50}",
+        "$description": "The Insights card with the money kept; also the quietest hours"
+      },
+      "kept": {
+        "$value": "{primitive.chart-blue.500}",
+        "$description": "Money the business kept, the bar that matters, the busiest hours"
+      },
+      "light": {
+        "$value": "{primitive.chart-blue.200}",
+        "$description": "Every other bar"
+      },
+      "stripe": {
+        "$value": "{primitive.chart-blue.300}",
+        "$description": "Stripes of techs' pay, on card-tint"
+      },
+      "parts": {
+        "$value": "{primitive.gray.300}"
+      },
+      "none": {
+        "$value": "{primitive.gray.100}",
+        "$description": "An hour with no job"
+      },
+      "busy-2": {
+        "$value": "{primitive.chart-blue.100}"
+      },
+      "busy-3": {
+        "$value": "{primitive.chart-blue.300}"
+      },
+      "busy-4": {
+        "$value": "{primitive.chart-blue.400}"
+      },
+      "best": {
+        "$value": "{primitive.brand.800}",
+        "$description": "The best number of a column, on status/info-bg"
       }
     }
   }

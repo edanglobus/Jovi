@@ -11,6 +11,8 @@
 // rows are `<tr>`, and a row's first button is its open button (`aria-current` when open).
 // B345 (agent-os/specs/2026-12-22-2006-web-jobs-v4) moved the table, views and paging tests to
 // jobs-table, jobs-filters and jobs-older.dom.test.tsx.
+// B374 (agent-os/specs/2026-12-23-0011-web-side-panel-job): the drawer is the shared panel. Its title
+// is the customer, Choose a tech is Assign on each tech, Timeline is History (newest first).
 import { getCalendar, type JobListItem, type JobSearch, searchJobsTable } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -53,10 +55,36 @@ const api = vi.hoisted(() => ({
   answers: {} as Record<string, (input: Record<string, unknown>) => unknown>,
   sent: [] as { id: string; params: unknown; query: unknown; body: unknown }[],
 }));
+/** What the API always sends in a detail, for the tests that name only their own fields. */
+const DETAIL = {
+  status: "accepted",
+  urgent: false,
+  leadSource: null,
+  durationMinutes: 60,
+  jobType: {
+    name: "Water heater repair",
+    icon: "wrench",
+    priceMinCents: null,
+    priceMaxCents: null,
+    durationMinutes: 60,
+  },
+  techId: null,
+  techName: null,
+  quotedPriceCents: null,
+  jobPercent: null,
+  customer: null,
+  customFieldList: [],
+  timeline: [],
+  openOffers: [],
+  declinedTechIds: [],
+  givenBack: null,
+};
 /** The job detail's fake answer (B157), apart so the fake call stays simple. */
-function detailAnswer(input: Record<string, Record<string, unknown>>) {
+async function detailAnswer(input: Record<string, Record<string, unknown>>) {
   api.detailAsked.push({ ...input.params, ...input.query });
-  return api.detail ? api.detail() : new Promise(() => undefined);
+  if (!api.detail) return new Promise(() => undefined);
+  const answer = (await api.detail()) as { ok: boolean; value?: { job: object } };
+  return answer.value ? { ok: true, value: { job: { ...DETAIL, ...answer.value.job } } } : answer;
 }
 /** B255: an action's fake answer (sendOffers, getFreeTechs, assignJob), kept with what was sent. */
 function actionAnswer(id: string, input: Record<string, Record<string, unknown>>) {
@@ -140,13 +168,12 @@ const pageOf = (
   nextCursor: string | null = null,
 ): Answer => ({ ok: true, value: tablePage(items, { totals: { jobs }, nextCursor }) });
 
-/** 40 jobs: page one is 25 with cursor "c2", page two the last 15. */
+/** Two pages of a 40 job list, page two on cursor "c2". One row each: every press draws them again (B446). */
 const fortyJobs = () => {
-  const all = Array.from({ length: 40 }, (_, i) =>
-    job({ jobType: { name: `Job ${i + 1}`, icon: "key" } }),
-  );
+  const first = job({ jobType: { name: "Job 1", icon: "key" } });
+  const older = job({ jobType: { name: "Job 26", icon: "key" } });
   return (body: Record<string, unknown>) =>
-    body.cursor === "c2" ? pageOf(all.slice(25), 40, null) : pageOf(all.slice(0, 25), 40, "c2");
+    body.cursor === "c2" ? pageOf([older], 40) : pageOf([first], 40, "c2");
 };
 
 let host: HTMLElement;
@@ -453,7 +480,7 @@ describe("jobs page quick views and filters", () => {
 });
 
 describe("jobs page job drawer", () => {
-  it('Given the table, when the owner clicks a row or presses Enter on its open button, then the job drawer opens with the job type as title, the status pill, the start in the business time zone, customer name and address, and the tech (or "No technician assigned"), and the row shows selected', async () => {
+  it('Given the table, when the owner clicks a row or presses Enter on its open button, then the job panel opens with the customer as title, the status, number, job type, the start in the business time zone, the address, and the tech (or "Needs a tech"), and the row shows selected', async () => {
     api.search = () =>
       pageOf([
         job({
@@ -469,6 +496,22 @@ describe("jobs page job drawer", () => {
           techName: null,
         }),
       ]);
+    api.detail = () => ({
+      ok: true,
+      value: {
+        job: {
+          techId: NAOMI,
+          techName: "Naomi",
+          customer: {
+            id: CUSTOMER,
+            name: "Alexandra Montgomery-Williams",
+            phone: "+13475550190",
+            address: "5925 Belmont Ave",
+            notes: null,
+          },
+        },
+      },
+    });
     await open();
 
     await press(rowOf("Drain cleaning"));
@@ -477,22 +520,26 @@ describe("jobs page job drawer", () => {
     const text = panel ? words(panel) : "";
     const selected = openButton(rowOf("Drain cleaning"))?.getAttribute("aria-current");
     await press(inDialog("Close"));
+    // The second job's details are still loading: its head comes from the row.
+    api.detail = null;
     // Enter on a button is a click; happy-dom does not turn the key into one.
     await press(openButton(rowOf("Rekey")));
 
-    expect(title).toBe(`Drain cleaning · ${jobNumber(1001)}`);
+    expect(title).toBe("Alexandra Montgomery-Williams");
     for (const part of [
       "Accepted",
-      "Dec 15, 9:30 PM",
-      "Alexandra Montgomery-Williams",
+      jobNumber(1001),
+      "Drain cleaning",
+      "Today, 9:30 PM",
       "5925 Belmont Ave",
       "Naomi",
     ]) {
       expect(text).toContain(part);
     }
     expect(selected).toBe("true");
-    expect(dialog()?.querySelector("h2")?.textContent).toBe(`Rekey · ${jobNumber(1001)}`);
-    expect(words(dialog() as HTMLElement)).toContain("No technician assigned");
+    expect(dialog()?.querySelector("h2")?.textContent).toBe("Jordan Lee");
+    expect(words(dialog() as HTMLElement)).toContain("Rekey");
+    expect(words(dialog() as HTMLElement)).toContain("Needs a tech");
   });
 
   it("Given a done job, when its drawer shows, then it shows the amount, the payment method and the closed time", async () => {
@@ -506,6 +553,7 @@ describe("jobs page job drawer", () => {
           paymentMethod: "cash",
         }),
       ]);
+    api.detail = () => ({ ok: true, value: { job: { status: "done" } } });
     await open();
 
     await press(rowOf("Drain cleaning"));
@@ -721,7 +769,9 @@ describe("jobs page job detail (B157)", () => {
     value: {
       job: {
         leadSource: "google",
+        techName: "Dani",
         customer: {
+          id: CUSTOMER,
           name: "John Reed",
           phone: "+13475550190",
           address: "7101 Shore Rd, Bay Ridge 11209",
@@ -742,7 +792,7 @@ describe("jobs page job detail (B157)", () => {
     },
   });
 
-  it("Given a job row is opened, when the detail loads, then the Customer card shows name · phone, address and notes, and the Timeline card shows a line per change with its time in the business zone", async () => {
+  it("Given a job row is opened, when the detail loads, then the title is the customer, Details shows phone, address, notes and the lead source, and History shows a line per change with its time in the business zone, newest first", async () => {
     const row = heater();
     api.search = () => pageOf([row]);
     api.detail = detailOf({});
@@ -752,22 +802,24 @@ describe("jobs page job detail (B157)", () => {
 
     const text = words(dialog() as HTMLElement);
     expect(api.detailAsked).toEqual([{ jobId: row.id, businessId: A }]);
+    expect(words(dialog()?.querySelector("h2") as Element)).toBe("John Reed");
     for (const part of [
-      "John Reed · (347) 555-0190",
+      "(347) 555-0190",
       "7101 Shore Rd, Bay Ridge 11209",
       "No hot water since last night. Has a dog.",
-      "Timeline",
-      "Everything that happened on this job",
-      "Created by Avi · source Google",
-      "2:36 PM",
+      "Google",
+      "History",
       "Accepted · Dani",
       "2:40 PM",
+      "Created by Avi",
+      "2:36 PM",
     ]) {
       expect(text).toContain(part);
     }
+    expect(text.indexOf("Accepted · Dani")).toBeLessThan(text.indexOf("Created by Avi"));
   });
 
-  it('Given no customer.view (customer null), when the drawer shows, then the Customer card reads "No access to customer details"', async () => {
+  it('Given no customer.view (customer null), when the panel shows, then it reads "No access to customer details"', async () => {
     api.search = () => pageOf([heater()]);
     api.detail = detailOf({ customer: null });
     await open();
@@ -779,36 +831,42 @@ describe("jobs page job detail (B157)", () => {
     expect(text).not.toContain("Jordan Lee");
   });
 
-  it('Given the detail is loading or failed, when the drawer shows, then "Loading details…" or "Details couldn\'t load" with Try again shows, and the row\'s status, When and Technician still show', async () => {
+  it('Given the detail is loading or failed, when the drawer shows, then "Loading details…" or "The details didn\'t load" with Try again shows with no footer button, and the row\'s status, time and tech still show', async () => {
     api.search = () => pageOf([heater()]);
     let fail: (answer: unknown) => void = () => undefined;
     api.detail = () =>
       new Promise((resolve) => {
         fail = resolve;
       });
+    auth.businesses = { [A]: ["job.view_all", "customer.view", "job.create", "job.cancel"] };
     await open();
 
     await press(rowOf("Water heater repair"));
     const loading = words(dialog() as HTMLElement);
+    const actions = () => dialog()?.querySelectorAll("footer button").length;
+    const buttons = [actions()];
     fail({ ok: false, error: { code: "internal" } });
     await settle();
     const failed = words(dialog() as HTMLElement);
+    buttons.push(actions());
     const asked = api.detailAsked.length;
     api.detail = detailOf({});
     await press(inDialog("Try again"));
 
     expect(loading).toContain("Loading details…");
-    expect(failed).toContain("Details couldn't load");
-    for (const part of ["Accepted", "Dec 15, 10:00 AM", "Dani"]) {
+    expect(failed).toContain("The details didn't load");
+    expect(buttons).toEqual([0, 0]);
+    for (const part of ["Accepted", "Today, 10:00 AM", "Dani"]) {
       expect(loading).toContain(part);
       expect(failed).toContain(part);
     }
     expect(api.detailAsked.length).toBe(asked + 1);
-    expect(words(dialog() as HTMLElement)).toContain("John Reed · (347) 555-0190");
+    expect(words(dialog() as HTMLElement)).toContain("John Reed");
+    expect(words(dialog() as HTMLElement)).toContain("(347) 555-0190");
   });
 
-  // Spec: agent-os/specs/2026-12-22-2003-job-drawer-custom-fields (B370). Assumed markup: a card
-  // is a <section> with an <h3> title.
+  // Spec: agent-os/specs/2026-12-22-2003-job-drawer-custom-fields (B370). B374: the fields are in
+  // Details, not in a Job card. Assumed markup: a part is a <section> with a heading.
   describe("custom fields and call link (B370)", () => {
     const REED = {
       id: CUSTOMER,
@@ -823,12 +881,16 @@ describe("jobs page job detail (B157)", () => {
       { key: "year", label: "Car year", value: 2008 },
       { key: "all_lost", label: "All keys lost", value: true },
     ];
-    const titles = () =>
-      [...(dialog() as HTMLElement).querySelectorAll("section h3")].map((one) => words(one));
-    const cardOf = (title: string) =>
+    const details = () =>
       [...(dialog() as HTMLElement).querySelectorAll("section")].find(
-        (one) => words(one.querySelector("h3") ?? one) === title,
+        (one) => words(one.querySelector("h2, h3") ?? one) === "Details",
       );
+    const detailWords = () => words(details() ?? document.createElement("p"));
+    const showsFields = () => carFields.some((field) => detailWords().includes(field.label));
+    const panelLabels = () =>
+      carFields
+        .filter((field) => words(dialog() as HTMLElement).includes(field.label))
+        .map(({ label }) => label);
     const callLinks = () => [
       ...(dialog() as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[href^="tel:"]'),
     ];
@@ -843,55 +905,68 @@ describe("jobs page job detail (B157)", () => {
       await press(rowOf("Water heater repair"));
     }
 
-    it("Given a job with custom fields, when the drawer shows, then a Job card between Customer and Timeline shows each label and value, in the API's order", async () => {
+    it("Given a job with custom fields, when the panel shows, then Details shows each label and value, in the API's order", async () => {
       await openDrawer({ customer: REED, customFieldList: carFields });
 
-      const order = titles();
-      const from = order.indexOf("Customer");
-      expect(order.slice(from, from + 3)).toEqual(["Customer", "Job", "Timeline"]);
-      expect(cardOf("Job")?.textContent?.replace(/\s+/g, "")).toBe(
-        "JobCarmakeToyotaCaryear2008AllkeyslostYes",
-      );
+      const text = detailWords().replace(/ /g, "");
+
+      expect(text).toMatch(/CarmakeToyota.*Caryear2008.*AllkeyslostYes/);
     });
 
-    it("Given a job with no custom fields, when the drawer shows, then there is no Job card", async () => {
+    it("Given a job with no custom fields, when the panel shows, then neither Details nor the rest of the panel has their labels", async () => {
       await openDrawer({ customer: REED, customFieldList: carFields });
-      const withFields = titles();
+      const withFields = showsFields();
       await openDrawer({ customer: REED, customFieldList: [] });
-      const withNone = titles();
+      const withNone = showsFields();
 
-      expect(withFields).toContain("Job");
-      expect(withNone).toContain("Timeline");
-      expect(withNone).not.toContain("Job");
+      expect(withFields).toBe(true);
+      expect(detailWords()).toContain("7101 Shore Rd");
+      expect(withNone).toBe(false);
+      expect(panelLabels()).toEqual([]);
     });
 
-    it("Given a customer phone, when the Customer card shows, then the number is a `tel:` link with the E.164 number, and the name is outside the link", async () => {
+    it("Given a customer phone, when the panel shows, then Call and the number are `tel:` links with the E.164 number, and the name is outside the link", async () => {
       await openDrawer({ customer: REED });
 
       const links = callLinks().map((one) => [one.getAttribute("href"), words(one)]);
-      expect(links).toEqual([["tel:+13475550190", "(347) 555-0190"]]);
-      expect(words(cardOf("Customer") as HTMLElement)).toContain("John Reed · (347) 555-0190");
+
+      expect(links).toEqual([
+        ["tel:+13475550190", "Call"],
+        ["tel:+13475550190", "(347) 555-0190"],
+      ]);
+      expect(words(dialog()?.querySelector("h2") as Element)).toBe("John Reed");
     });
 
-    // Moved from detail.test.ts (B157): `contactLine` goes, the card builds the line.
-    it("Given a customer with name and phone, when the Customer card shows, then it reads name · phone; with no name, the phone only", async () => {
-      await openDrawer({ customer: REED });
-      const lineWithName = callLinks()[0]?.parentElement?.textContent;
-      await openDrawer({ customer: { ...REED, name: null } });
-      const lineWithNoName = callLinks()[0]?.parentElement?.textContent;
+    // Moved from detail.test.ts (B157). B374: the name is the title, the phone is in Details.
+    it("Given a customer with name and phone, when the panel shows, then the title is the name and Details has the phone; with no name, the title is the job type and the phone still shows", async () => {
+      const seen = [];
+      for (const name of ["John Reed", null]) {
+        act(() => root.unmount());
+        root = createRoot(host);
+        api.search = () => pageOf([{ ...heater(), customerName: name }]);
+        api.detail = detailOf({ customer: { ...REED, name } });
+        await open();
+        await press(rowOf("Water heater repair"));
+        seen.push([
+          words(dialog()?.querySelector("h2") as Element),
+          detailWords().includes("(347) 555-0190"),
+        ]);
+      }
 
-      expect(lineWithName).toBe("John Reed · (347) 555-0190");
-      expect(lineWithNoName).toBe("(347) 555-0190");
+      expect(seen).toEqual([
+        ["John Reed", true],
+        ["Water heater repair", true],
+      ]);
     });
 
-    it("Given no customer.view (customer null, empty list), when the drawer shows, then there is no Job card and no `tel:` link", async () => {
+    it("Given no customer.view (customer null, empty list), when the panel shows, then there is no custom field and no `tel:` link", async () => {
       await openDrawer({ customer: REED, customFieldList: carFields });
-      const allowed = { job: titles().includes("Job"), links: callLinks().length };
+      const allowed = { fields: showsFields(), links: callLinks().length > 0 };
       await openDrawer({ customer: null, customFieldList: [] });
-      const refused = { job: titles().includes("Job"), links: callLinks().length };
+      const refused = { fields: showsFields(), links: callLinks().length > 0 };
 
-      expect(allowed).toEqual({ job: true, links: 1 });
-      expect(refused).toEqual({ job: false, links: 0 });
+      expect(allowed).toEqual({ fields: true, links: true });
+      expect(refused).toEqual({ fields: false, links: false });
       expect(words(dialog() as HTMLElement)).toContain("No access to customer details");
     });
   });
@@ -900,11 +975,9 @@ describe("jobs page job detail (B157)", () => {
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255: banner and Resend, timeline
 // offer words, customer Open, Choose a tech). Design: jobs-and-customers-jobs-table-details-open
 // (71:1934) and calendar-week-and-assign (Assign tech drawer, Tech busy, Assign error).
-// Assumed markup: the banner sits in the drawer body with a "Resend" button; the Customer card
-// has an <a> "Open"; the footer has "Choose a tech"; the tech list replaces the drawer body, with
-// a "Back" button (or aria-label "Back to the job"), one button per tech (`aria-pressed`, text
-// starting with the name) and the main button "Pick a tech" / "Assign to Dani"; the Tech busy
-// check is the shared Dialog (role="alertdialog") with "Pick another tech" and "Assign anyway".
+// Assumed markup (B374): the banner sits in the panel's body and Resend in its footer; Details has an
+// <a> "Open John Reed"; "Who can take it" is a <section> with one "Assign" button per tech, in the
+// smallest element that holds the tech's name and no other Assign; the Tech busy check is the shared Dialog (role="alertdialog") with "Pick another tech" and "Assign anyway".
 describe("jobs page job drawer extras (B255)", () => {
   const MIKE = "0193b6a0-7c00-7000-8000-0000000000a3";
   const OUTLET = "0193b6a0-7c00-7000-8000-0000000000e2";
@@ -987,11 +1060,28 @@ describe("jobs page job drawer extras (B255)", () => {
   const failed = (code: string) => ({ ok: false, error: { code } });
   const sentTo = (id: string) => api.sent.filter((one) => one.id === id);
   const drawerText = () => words(dialog() as HTMLElement);
-  const techButton = (name: string) =>
-    buttonsIn(dialog() as HTMLElement).find(
-      (one) => one.hasAttribute("aria-pressed") && words(one).startsWith(name),
+  const whoCanTakeIt = () =>
+    [...(dialog() as HTMLElement).querySelectorAll("section")].find(
+      (one) => words(one.querySelector("h2, h3") ?? one) === "Who can take it",
     );
-  const backButton = () => inDialog("Back") ?? inDialog("Back to the job");
+  const assignIn = (scope: ParentNode) =>
+    buttonsIn(scope).filter((one) => /^Assign( |$)/.test(words(one)));
+  /** Each tech's words with their own Assign button, from the top. */
+  const techs = () => {
+    const part = whoCanTakeIt();
+    return (part ? assignIn(part) : []).map((assign) => {
+      let row: HTMLElement = assign;
+      while (
+        row.parentElement &&
+        row.parentElement !== part &&
+        assignIn(row.parentElement).length === 1
+      ) {
+        row = row.parentElement;
+      }
+      return { assign, text: words(row) };
+    });
+  };
+  const assignTo = (name: string) => techs().find((one) => one.text.includes(name))?.assign;
   const busyCheck = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 
   async function openHeater(row = heater(), detail = detailOf()) {
@@ -1076,7 +1166,7 @@ describe("jobs page job drawer extras (B255)", () => {
       await resendToDani();
 
       expect(drawerText()).toContain("No one else can take it right now");
-      expect(drawerText()).toContain("Timeline");
+      expect(drawerText()).toContain("History");
     });
 
     it('Given Dani is picked from Resend, when the API answers 409 job_not_open, then the banner says "This job was already taken" and the detail reads again', async () => {
@@ -1114,29 +1204,35 @@ describe("jobs page job drawer extras (B255)", () => {
   });
 
   describe("timeline offer words", () => {
-    it('Given an offered job with open offers to Dani, Mike and Carlos, when the timeline shows, then the newest offered line reads "Offered to Dani, Mike, Carlos" and a last grey line reads "Waiting for accept" with "—"', async () => {
+    it('Given an offered job with open offers to Dani, Mike and Carlos, when History shows, then a first grey line reads "Waiting for accept" with "—" and the newest offered line under it "Offered to Dani, Mike, Carlos"', async () => {
       await openHeater();
 
-      const lines = [...(dialog() as HTMLElement).querySelectorAll("ol li")].map(words);
+      const history = [...(dialog() as HTMLElement).querySelectorAll("section")].find(
+        (one) => words(one.querySelector("h2, h3") ?? one) === "History",
+      );
+      const lines = [...(history?.querySelectorAll("li") ?? [])].map(words);
 
-      expect(lines.at(-2)).toContain("Offered to Dani, Mike, Carlos");
-      expect(lines.at(-1)).toBe("Waiting for accept —");
+      expect(lines[0]).toBe("Waiting for accept —");
+      expect(lines[1]).toContain("Offered to Dani, Mike, Carlos");
     });
   });
 
   describe("customer Open", () => {
     const openLink = () =>
-      [...(dialog() as HTMLElement).querySelectorAll("a")].find((one) => words(one) === "Open");
+      [...(dialog() as HTMLElement).querySelectorAll("a")].find((one) =>
+        words(one).startsWith("Open"),
+      );
 
-    it("Given the detail has a customer, when the Customer card shows, then an Open link goes to /customers?customer=<id>", async () => {
+    it("Given the detail has a customer, when Details shows, then an Open John Reed link goes to /customers?customer=<id>", async () => {
       await openHeater();
 
       const link = openLink();
 
       expect(link?.getAttribute("href")).toBe(`/customers?customer=${CUSTOMER}`);
+      expect(words(link as Element)).toBe("Open John Reed");
     });
 
-    it("Given no customer.view (customer null), when the Customer card shows, then no Open link shows", async () => {
+    it("Given no customer.view (customer null), when the panel shows, then no Open link shows", async () => {
       await openHeater(heater(), detailOf({ customer: null }));
 
       const link = openLink();
@@ -1146,21 +1242,22 @@ describe("jobs page job drawer extras (B255)", () => {
     });
   });
 
-  describe("Choose a tech", () => {
+  // B374: Choose a tech (pick, assign, Back) became Who can take it, with Assign on each tech.
+  describe("Who can take it", () => {
     beforeEach(() => {
       auth.businesses = { [A]: OWNER };
       api.answers.getFreeTechs = freeTechs;
       api.answers.assignJob = () => ({ ok: true, value: { job: {}, techNotified: true } });
     });
 
-    it("Given a new or offered job and job.assign, when the drawer shows, then the footer has Choose a tech; an accepted, done or canceled job, or no job.assign, has none", async () => {
+    it("Given a new or offered job and job.assign, when the panel shows, then it has Who can take it; an accepted, done or canceled job, or no job.assign, has none", async () => {
       const shownFor = async (status: JobListItem["status"], permissions = OWNER) => {
         auth.businesses = { [A]: permissions };
         api.search = () => pageOf([heater({ status })]);
         api.detail = detailOf({ status, openOffers: [] });
         await open();
         await press(rowOf("Water heater repair"));
-        const there = inDialog("Choose a tech") !== undefined;
+        const there = whoCanTakeIt() !== undefined;
         act(() => root.unmount());
         root = createRoot(host);
         return there;
@@ -1176,39 +1273,26 @@ describe("jobs page job drawer extras (B255)", () => {
       expect(withoutAssign).toBe(false);
     });
 
-    it('Given Choose a tech is pressed, when the techs load, then each tech shows name, detail and a "Free" or "Overlaps 30 min" pill, free first, and the main button reads "Pick a tech" and is off', async () => {
+    it("Given the panel opens, when the techs load, then each tech shows name, free or until when they are busy, and Assign, free first", async () => {
       const row = await openHeater();
 
-      await press(inDialog("Choose a tech"));
-      const dani = techButton("Dani");
-      const mike = techButton("Mike");
-      const order = buttonsIn(dialog() as HTMLElement).filter((one) =>
-        one.hasAttribute("aria-pressed"),
-      );
+      const [first, second] = techs();
 
       expect(sentTo("getFreeTechs")[0]).toMatchObject({
         params: { jobId: row.id },
         query: { businessId: A },
       });
-      expect(words(dani as HTMLElement)).toContain("Free all day");
-      expect(words(dani as HTMLElement)).toContain("Free");
-      expect(words(mike as HTMLElement)).toContain("4:30–5:30 PM");
-      expect(words(mike as HTMLElement)).toContain("Overlaps 30 min");
-      expect(order.indexOf(dani as HTMLButtonElement)).toBeLessThan(
-        order.indexOf(mike as HTMLButtonElement),
-      );
-      expect(inDialog("Pick a tech")?.disabled).toBe(true);
+      expect(techs()).toHaveLength(2);
+      expect(first?.text).toMatch(/Dani.*Free/);
+      expect(second?.text).toMatch(/Mike.*Busy until 5:30 PM/);
+      expect([first?.assign.disabled, second?.assign.disabled]).toEqual([false, false]);
     });
 
-    it('Given Dani is picked, when the button shows, then it reads "Assign to Dani", and pressing it sends assignJob with Dani\'s id and no allowOverlap', async () => {
+    it("Given Assign on Dani is pressed, then assignJob is sent with Dani's id and no allowOverlap", async () => {
       const row = await openHeater();
-      await press(inDialog("Choose a tech"));
 
-      await press(techButton("Dani"));
-      const main = inDialog("Assign to Dani");
-      await press(main);
+      await press(assignTo("Dani"));
 
-      expect(main?.disabled).toBe(false);
       expect(sentTo("assignJob")).toEqual([
         {
           id: "assignJob",
@@ -1219,17 +1303,14 @@ describe("jobs page job drawer extras (B255)", () => {
       ]);
     });
 
-    it("Given the assign answers 200, when it is done, then the drawer shows the job again and the jobs list and detail read again", async () => {
+    it("Given the assign answers 200, when it is done, then the panel still shows the job, and the jobs list and detail read again", async () => {
       await openHeater();
-      await press(inDialog("Choose a tech"));
-      await press(techButton("Dani"));
       const details = api.detailAsked.length;
       const searches = api.searched.length;
 
-      await press(inDialog("Assign to Dani"));
+      await press(assignTo("Dani"));
 
-      expect(drawerText()).toContain("Timeline");
-      expect(techButton("Dani")).toBeUndefined();
+      expect(drawerText()).toContain("History");
       expect(api.detailAsked.length).toBeGreaterThan(details);
       expect(api.searched.length).toBeGreaterThan(searches);
     });
@@ -1240,10 +1321,8 @@ describe("jobs page job drawer extras (B255)", () => {
           ? { ok: true, value: { job: {}, techNotified: true } }
           : failed("tech_busy");
       await openHeater();
-      await press(inDialog("Choose a tech"));
-      await press(techButton("Mike"));
 
-      await press(inDialog("Assign to Mike"));
+      await press(assignTo("Mike"));
       const check = busyCheck();
       const labels = check ? buttonsIn(check).map(words) : [];
       await press(check ? named(check, "Assign anyway") : undefined);
@@ -1256,14 +1335,12 @@ describe("jobs page job drawer extras (B255)", () => {
       ]);
     });
 
-    it("Given the assign answers 409 job_not_open, when the list shows, then the Assign error banner gives the calendar's reason and the tech list reads again", async () => {
+    it("Given the assign answers 409 job_not_open, when the panel shows, then the Assign error banner gives the calendar's reason and the tech list reads again", async () => {
       api.answers.assignJob = () => failed("job_not_open");
       await openHeater();
-      await press(inDialog("Choose a tech"));
-      await press(techButton("Dani"));
       const lists = sentTo("getFreeTechs").length;
 
-      await press(inDialog("Assign to Dani"));
+      await press(assignTo("Dani"));
 
       expect(drawerText()).toContain("Couldn't assign the job");
       expect(drawerText()).toContain(
@@ -1272,15 +1349,14 @@ describe("jobs page job drawer extras (B255)", () => {
       expect(sentTo("getFreeTechs").length).toBeGreaterThan(lists);
     });
 
-    it("Given Back is pressed, when the drawer shows, then it is the job again and nothing was sent", async () => {
+    it("Given the techs show, when the panel is closed, then nothing was sent", async () => {
       await openHeater();
-      await press(inDialog("Choose a tech"));
-      await press(techButton("Dani"));
+      const listed = techs().length;
 
-      await press(backButton());
+      await press(inDialog("Close"));
 
-      expect(drawerText()).toContain("Timeline");
-      expect(techButton("Dani")).toBeUndefined();
+      expect(listed).toBe(2);
+      expect(dialog()).toBeNull();
       expect(sentTo("assignJob")).toEqual([]);
       expect(sentTo("sendOffers")).toEqual([]);
     });
@@ -1441,17 +1517,28 @@ describe("jobs page cancel reason (B227)", () => {
       expect(there).toBe(false);
     });
 
-    it("Given a new or offered job with job.assign and job.cancel, when the drawer shows, then the footer has Cancel job then Choose a tech", async () => {
+    it("Given a new or offered job with job.assign and job.cancel, when the drawer shows, then the footer has Cancel job then the send button (B374, before: Choose a tech)", async () => {
       auth.businesses = { [A]: [...OWNER, "job.assign"] };
+      const dani = { id: DANI, name: "Dani", current: false, overlapMinutes: 0, jobsThatDay: 0 };
+      api.answers.getFreeTechs = () => ({
+        ok: true,
+        value: {
+          jobId: CUSTOMER,
+          timeZone: "America/Chicago",
+          start: "2026-12-15T16:00:00.000Z",
+          minutes: 60,
+          techs: [{ ...dani, freeFrom: null, freeUntil: null, clashes: [] }],
+        },
+      });
       await openRekey(rekey({ status: "new", techId: null, techName: null }));
 
       const cancel = named(drawer() as HTMLElement, "Cancel job");
-      const choose = named(drawer() as HTMLElement, "Choose a tech");
+      const send = named(drawer() as HTMLElement, "Send to 1 free tech");
 
       expect(cancel).toBeDefined();
-      expect(choose).toBeDefined();
+      expect(send).toBeDefined();
       expect(
-        (cancel as HTMLElement).compareDocumentPosition(choose as HTMLElement) &
+        (cancel as HTMLElement).compareDocumentPosition(send as HTMLElement) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     });
@@ -1816,7 +1903,7 @@ describe("jobs page drill (B266)", () => {
 
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297, acceptance "Web Resend to" and
 // "Permissions"). Design jobs-resend-pick-techs (223:12143). Noon Tuesday in America/Chicago.
-// Assumed markup: the banner's Resend opens the list inside the job drawer (role="dialog"); each
+// Assumed markup: Resend (in the panel's footer, B374) opens the list inside the job drawer (role="dialog"); each
 // row is a <label> holding an <input type="checkbox">, then the tech's name, then the detail;
 // a row that cannot be picked has its checkbox `disabled`; the footer has buttons "Cancel" and
 // the main button whose words are the resend count; failures show in the drawer with a
@@ -1923,7 +2010,7 @@ describe("jobs page Resend to (B297)", () => {
     api.answers.sendOffers = () => ({ ok: true, value: { job: {}, offers: [] } });
   });
 
-  it('Given an offered job and `job.assign`, when Resend in the banner is pressed, then no call is sent and the drawer shows "Resend to" with "Picked techs get the offer push again"', async () => {
+  it('Given an offered job and `job.assign`, when Resend is pressed, then no call is sent and the drawer shows "Resend to" with "Picked techs get the offer push again"', async () => {
     api.search = () => pageOf([heater()]);
     api.detail = detail;
     await open();
@@ -2022,7 +2109,7 @@ describe("jobs page Resend to (B297)", () => {
 
     await press(mainButton());
 
-    expect(drawerText()).toContain("Timeline");
+    expect(drawerText()).toContain("History");
     expect(drawerText()).not.toContain("Picked techs get the offer push again");
     expect(api.detailAsked.length).toBeGreaterThan(details);
     expect(api.searched.length).toBeGreaterThan(searches);
@@ -2037,7 +2124,7 @@ describe("jobs page Resend to (B297)", () => {
 
     await press(mainButton());
 
-    expect(drawerText()).toContain("Timeline");
+    expect(drawerText()).toContain("History");
     expect(drawerText()).toContain("This job was already taken");
     expect(drawerText()).not.toContain("Picked techs get the offer push again");
     expect(api.detailAsked.length).toBeGreaterThan(details);
@@ -2108,7 +2195,7 @@ describe("jobs page Resend to (B297)", () => {
 
     await press(inDialog("Cancel"));
 
-    expect(drawerText()).toContain("Timeline");
+    expect(drawerText()).toContain("History");
     expect(drawerText()).not.toContain("Picked techs get the offer push again");
     expect(sentTo("sendOffers")).toEqual([]);
   });

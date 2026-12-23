@@ -53,8 +53,8 @@ describe("@jovi/ui/web PageHeader", () => {
     const host = mount(<PageHeader title="Team" actions={<button type="button">Invite</button>} />);
 
     // A full-width title in a row that wraps pushes the actions to the next line.
-    expect(host.querySelector("header")?.className).toContain("max-[600px]:flex-wrap");
-    expect(host.querySelector("h1")?.parentElement?.className).toContain("max-[600px]:w-full");
+    expect(host.querySelector("header")?.className).toContain("flex-wrap");
+    expect(host.querySelector("h1")?.parentElement?.className).toContain("max-[600px]:basis-full");
   });
 
   it("Given only `title`, then no subtitle and no actions box show", () => {
@@ -65,5 +65,24 @@ describe("@jovi/ui/web PageHeader", () => {
     expect(host.querySelector("p")).toBeNull();
     expect(host.textContent).toBe("Jobs");
     expect(host.querySelectorAll("*").length).toBeLessThanOrEqual(3);
+  });
+
+  it("Given `eyebrow` and `badge`, then the eyebrow is above the title and the badge beside it, outside the `<h1>`", () => {
+    const host = mount(
+      <PageHeader
+        title="Estimate E-1007"
+        eyebrow={<a href="/jobs">Jobs</a>}
+        badge={<b>Draft</b>}
+      />,
+    );
+
+    const h1 = host.querySelector("h1");
+    const back = host.querySelector("a");
+    const badge = host.querySelector("b");
+    expect(h1?.textContent).toBe("Estimate E-1007");
+    expect(h1?.nextElementSibling).toBe(badge);
+    expect(back && h1 ? back.compareDocumentPosition(h1) : 0).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 });

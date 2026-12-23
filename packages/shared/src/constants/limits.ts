@@ -9,6 +9,9 @@ export const INVITE_DAYS = 7;
 /** Upper limit for one amount or part line: $100,000. A typo, not a real job, above it. */
 export const MAX_CLOSE_CENTS = 10_000_000;
 
+/** Characters in the name of a part on a job. */
+export const MAX_PART_NAME = 100;
+
 /** Digits in a sign-in SMS code (login spec). */
 export const SMS_CODE_LENGTH = 6;
 
@@ -34,11 +37,17 @@ export const MAX_CALENDAR_DAYS = 7;
 /** Digits of a phone a job search needs before it matches phones (v0-acceptance F10: 4 digits). */
 export const PHONE_SEARCH_MIN_DIGITS = 4;
 
-/** Hours after close a tech still sees their job's customer name, phone and address (8.6). */
-export const TECH_CONTACT_HOURS = 24;
-
 /**
  * How long the apps hold a rarely changing read (job types) before asking again (B179). Not for
  * team, permission or money reads (scale-1000.md): those are read again each time.
  */
 export const HELD_READ_MS = 5 * 60_000;
+
+/** Seconds the app offers Undo after a tech adds a job (spec 2026-12-23-0032-tech-adds-job). */
+export const UNDO_ADD_SECONDS = 10;
+
+/**
+ * Seconds after the save that the API still takes that undo (a slow network), and when the owner's
+ * notice goes out: never both. jobs.undo_own_job and jobs.add_own_job hold the same number (B435).
+ */
+export const UNDO_ADD_TAKEN_SECONDS = 20;

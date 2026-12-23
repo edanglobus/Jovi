@@ -152,6 +152,8 @@ export function openBrowser(
             () => "failed" as const,
           ),
         ),
+      /** The small card in place of the app, if it shows. */
+      card: () => run(({ logOutCard }) => logOutCard.state()),
       refresh: () => run(({ refresher }) => refresher.refreshSession()),
       callApi: () => run(() => loaded.api.getApi().call(getHealth, {})),
       accessToken: () => run(({ sessionStore }) => sessionStore.accessToken()),

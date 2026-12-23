@@ -1,10 +1,10 @@
-// The page's banners for assigns that failed after their Choose a tech list closed (B443).
+// The page's banners for assigns (B443), sends (B374) and closes (B321) that failed after their panel closed.
 import { t } from "../../../i18n";
 import { Banner } from "../../ui";
-import type { ChooseTechView } from "../hooks/use-choose-tech";
+import type { LateFailure } from "../hooks/use-choose-tech";
 
 /** Sticky, so they show on a scrolled page too, above the table's own sticky labels. */
-export function LateAssigns({ late }: { late: ChooseTechView["late"] }) {
+export function LateAssigns({ late }: { late: LateFailure[] }) {
   if (late.length === 0) return null;
   return (
     <div

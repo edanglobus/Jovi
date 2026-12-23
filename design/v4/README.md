@@ -23,7 +23,15 @@ screens in `screens-ledger.png`.
 `side-panel/` has the approved web side panel: job, close the job, New job, customer and tech. It wins over the
 small job panel in `jobs-table-job-open.png`.
 
+`onboarding/` has the approved setup steps and business settings, web and phone.
+
+`invite-tech/` has the approved invite form (text, WhatsApp, email), the phone Team screen, the join page and the
+invite email.
+
 `tech-accounts/` has the approved screens for techs: adding a job for an owner, and techs on the web.
+
+`calendar-customers/` has the approved web calendar, the phone Jobs, calendar and customer screens, and the one word
+for each job status.
 
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move
 runs, older folders here still show the v3 look; B355 re-exports everything with `design-sync`.

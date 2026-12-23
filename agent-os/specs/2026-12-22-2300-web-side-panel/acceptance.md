@@ -26,8 +26,9 @@
 
 ## Close the job (B321)
 
-- [ ] Given an accepted job, when Close the job is pressed, then the form opens in the same panel with
+- [ ] Given an arrived job, when Close the job is pressed, then the form opens in the same panel with
       a Back link, and Back returns to the job
+- [ ] Accepted and on the way have no Close the job yet: B508 adds it (Edan said yes, issue 770)
 - [ ] Given amount, method, who has the money and parts, then the split shown comes from the API
 - [ ] Given cash, check, Zelle or Venmo, then the money starts on the tech; card starts on the business
 - [ ] Given a failed close, then everything typed is still there and Try again never closes twice
@@ -44,6 +45,6 @@
 
 ## Every other panel (B470)
 
-- [ ] Given filters, edit job, resend, assign, settle-up, questions and business details, then they use
+- [ ] Given filters, edit job, resend, assign, settle-up and questions, then they use
       the shared panel and keep all they do today
 - [ ] Given the move is done, then the old Drawer file is gone

@@ -1,5 +1,6 @@
-// Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000 and
-// 20261223070000), with the Idempotency-Key claimed in the write's own transaction.
+// Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
+// 20261223070000, 20261223201000, 20261223212000 and 20261223221000), with the Idempotency-Key claimed
+// in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -24,6 +25,7 @@ import {
   type InvoiceToEmailAnswer,
   invoiceRefusals,
   type OnceRequest,
+  type SettledEmail,
 } from "../../application/ports";
 
 const invoiceRow = z
@@ -69,6 +71,7 @@ const invoiceRow = z
     created_at: utcTime,
     updated_at: utcTime,
     sent_at: utcTime.nullable(),
+    email_failed_at: utcTime.nullable(),
     paid_at: utcTime.nullable(),
     payment_method: z.enum(paymentMethods).nullable(),
   })
@@ -99,6 +102,7 @@ const invoiceRow = z
       createdAt: i.created_at,
       updatedAt: i.updated_at,
       sentAt: i.sent_at,
+      emailFailedAt: i.email_failed_at,
       paidAt: i.paid_at,
       paymentMethod: i.payment_method,
     }),
@@ -106,7 +110,7 @@ const invoiceRow = z
 
 const dbAnswer = z.union([
   z.object({
-    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid", "resent"]),
+    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid", "undone", "resent"]),
     invoice: invoiceRow,
   }),
   z.object({ outcome: z.enum(invoiceRefusals) }),
@@ -184,6 +188,11 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("skipped"), reason: z.enum(["not_found", "erased"]) }),
 ]);
 
+const settledEmail: z.ZodType<SettledEmail> = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("failed"), notifications: z.int() }),
+  z.object({ outcome: z.enum(["cleared", "unchanged"]) }),
+]);
+
 /** What a repeat needs of the first answer. */
 const storedAnswer = z.object({ invoice: invoiceSchema.pick({ id: true }) });
 
@@ -214,31 +223,42 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
   };
 
   /** Counts one email to the customer. Throws 429 when full, so the send or resend is undone. */
-  const countEmail = async (query: Query, userId: string, jobId: string) => {
-    const full = await rateLimits.take(invoiceEmailLimits(userId, jobId), query);
+  const countEmail = async (query: Query, userId: string, { id, businessId, jobId }: Invoice) => {
+    const [row] = await query<{ inbox: string | null }>(
+      "select documents.invoice_inbox($1, $2) as inbox",
+      [businessId, id],
+    );
+    // An email is never sent uncounted.
+    if (!row?.inbox) throw new Error("A sent invoice has no inbox to count");
+    const { inbox } = row;
+    const full = await rateLimits.take(
+      invoiceEmailLimits({ userId, businessId, jobId, inbox }),
+      query,
+    );
     if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
   };
 
   /**
    * Like `call`, once per Idempotency-Key. A repeat reads the invoice again as the caller.
    * `emails`: the call emails the customer. Only the first run counts, never a repeat or a refusal.
+   * `readAgainWith`: the read of a repeat, when the write needs more rights than reading.
    */
   const callOnce = async (
     userId: string,
     scope: { businessId: string } & OnceRequest,
     sql: string,
     params: unknown[],
-    { emails = false } = {},
+    { emails = false, readAgainWith = "documents.invoice($1, $2)" } = {},
   ): InvoiceResult => {
     const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
       work: async (query) => {
         const invoice = await run(query, sql, params);
-        if (emails) await countEmail(query, userId, invoice.jobId);
+        if (emails) await countEmail(query, userId, invoice);
         return { invoice };
       },
       readAgain: async (query, stored) => {
         const { id } = storedAnswer.parse(stored).invoice;
-        return { invoice: await run(query, "documents.invoice($1, $2)", [scope.businessId, id]) };
+        return { invoice: await run(query, readAgainWith, [scope.businessId, id]) };
       },
     });
     return done.ok ? ok(done.value.value.invoice) : done;
@@ -282,6 +302,14 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
         invoiceId,
         paymentMethod,
       ]),
+    undoPaid: (userId, { businessId, invoiceId }, once) =>
+      callOnce(
+        userId,
+        { businessId, ...once },
+        "documents.undo_invoice_paid($1, $2)",
+        [businessId, invoiceId],
+        { readAgainWith: "documents.undone_invoice($1, $2)" },
+      ),
     resend: (userId, { businessId, invoiceId }, once) =>
       callOnce(
         userId,
@@ -308,6 +336,14 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
           [businessId, invoiceId],
         );
         return toEmailAnswer.parse(row?.answer);
+      }),
+    settleEmail: ({ businessId, invoiceId, emailId, failed }) =>
+      db.asSystem(async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select documents.settle_invoice_email($1, $2, $3, $4) as answer",
+          [businessId, invoiceId, emailId, failed],
+        );
+        return settledEmail.parse(row?.answer);
       }),
   };
 }

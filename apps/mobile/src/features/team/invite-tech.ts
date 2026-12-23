@@ -7,7 +7,6 @@ import {
   DEFAULT_TECH_PERCENT,
   getBusinessSplit,
   INVITE_NAME_MAX,
-  inviteLink,
   toE164,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -156,7 +155,7 @@ export async function shareInvite(
   try {
     await deps.share({
       title: t("team.invite.shareTitle", { business }),
-      message: t("team.invite.shareMessage", { business, link: inviteLink(answer.value.token) }),
+      message: t("team.invite.shareMessage", { business, link: answer.value.link }),
     });
   } catch {
     // The invite stays: the web team page can send it again (B114).

@@ -46,6 +46,7 @@ const PASSWORD_LINES: Record<SignUpFieldProblem, TextKey> = {
   invalid: "logIn.newPassword.tooShort",
   too_short: "logIn.newPassword.tooShort",
   too_long: "logIn.newPassword.tooLong",
+  leaked: "logIn.newPassword.leaked",
 };
 
 /** The shared checks' problems as lines to show under each field. */
@@ -88,12 +89,6 @@ export async function askCode(
   }
 }
 
-const REJECTED_LINES = {
-  too_short: "logIn.newPassword.tooShort",
-  too_long: "logIn.newPassword.tooLong",
-  leaked: "logIn.newPassword.leaked",
-} as const satisfies Record<string, TextKey>;
-
 /**
  * "Create account": signed in (tab only, the design has no "Stay logged in"), the code step with
  * its line, or the form with the password line when the API turned the password down.
@@ -114,7 +109,7 @@ export async function createAccount(
     case "wrong_code":
       return { ...current, digits: "", codeError: true, error: "logIn.reset.wrongCode" };
     case "password":
-      return { step: "form", lines: { password: REJECTED_LINES[result.problem] }, error: null };
+      return { step: "form", lines: { password: PASSWORD_LINES[result.problem] }, error: null };
     case "limited":
       return { ...cleared, error: "logIn.limited" };
     default:

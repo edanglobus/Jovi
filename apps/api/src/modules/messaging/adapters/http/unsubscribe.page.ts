@@ -10,8 +10,8 @@ import {
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { escapeHtml } from "../../../../platform/html";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
-import { escapeHtml } from "../../application/html";
 import type { UnsubscribeOutcome } from "../../application/ports";
 
 export interface UnsubscribePageDeps {

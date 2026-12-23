@@ -1,14 +1,16 @@
 // Close week for one tech (B102): opens the confirm step, sends closeSettlement with one key per
 // step, then reads the business's money again. The words and rules live in ../settle.ts.
+import type { Balance } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getApi } from "../../../api";
 import { moneyKey } from "../api";
-import { type SettleOutcome, settleFlow } from "../settle";
+import { type SettleDialog, type SettleOutcome, settleFlow } from "../settle";
 
 type Step = {
   businessId: string;
   techId: string;
+  /** Holds the words, the amount and the key together, so a step put back is never mixed. */
   flow: ReturnType<typeof settleFlow>;
   /** The failure words; the step and its key stay for Try again. */
   failed: string | null;
@@ -25,13 +27,13 @@ type State = {
 
 /** What the tech drawer shows of Close week. */
 export type SettleView = {
-  /** The tech whose confirm step is open, else null. */
-  confirming: string | null;
+  /** The open confirm step: its tech and the words it opened with, else null. */
+  confirming: { techId: string; words: SettleDialog } | null;
   failed: string | null;
   sending: boolean;
-  /** "Already settled" after a 409, for that tech. */
+  /** "Already settled" or "The balance changed" after a 409, for that tech. */
   note: { techId: string; text: string } | null;
-  open: (techId: string) => void;
+  open: (tech: Balance) => void;
   cancel: () => void;
   confirm: () => void;
   reset: () => void;
@@ -42,14 +44,16 @@ function afterAnswer(now: State, sent: Step, outcome: SettleOutcome): State {
   if (now.businessId !== sent.businessId) return now;
   const isOpen = now.step?.techId === sent.techId;
   if (outcome.kind === "failed") {
-    // `sent`, not a step opened again since: Try again must send the same key.
+    // `sent`, not a step opened again since: Try again must send the same key and amount.
     return isOpen
       ? { ...now, step: { ...sent, failed: outcome.text } }
       : { ...now, missed: sent.techId };
   }
-  if (!isOpen) return now;
-  const note =
-    outcome.kind === "already_settled" ? { techId: sent.techId, text: outcome.text } : null;
+  if (!isOpen) {
+    // The owner left thinking it was settled, so a refusal is told like a failure.
+    return outcome.kind === "balance_changed" ? { ...now, missed: sent.techId } : now;
+  }
+  const note = outcome.kind === "settled" ? null : { techId: sent.techId, text: outcome.text };
   return { ...now, step: null, note };
 }
 
@@ -71,7 +75,7 @@ export function useSettle(businessId: string | null): SettleView & {
       missed: now.businessId === businessId ? now.missed : null,
     }));
 
-  const open = (techId: string) => {
+  const open = ({ techId, techName, balanceCents }: Balance) => {
     if (businessId === null) return;
     const opened: Step = {
       businessId,
@@ -80,6 +84,8 @@ export function useSettle(businessId: string | null): SettleView & {
       flow: settleFlow({
         businessId,
         techId,
+        techName,
+        balanceCents,
         call: (route, input) => getApi().call(route, input),
         newKey: () => crypto.randomUUID(),
         // Balances, that tech's lines and the history all sit under the business's money key.
@@ -107,7 +113,7 @@ export function useSettle(businessId: string | null): SettleView & {
   };
 
   return {
-    confirming: step?.techId ?? null,
+    confirming: step ? { techId: step.techId, words: step.flow.words } : null,
     failed: step?.failed ?? null,
     sending,
     note,

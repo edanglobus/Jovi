@@ -383,10 +383,14 @@ describe("cheap reads in the app (B179)", () => {
 // B201 acceptance "Wiring": the worker createApp builds runs both messaging kinds.
 // Spec: agent-os/specs/2026-12-19-0430-scheduled-sends-queue
 describe("queue worker handlers", () => {
-  it("Given the app is built, when the queue worker's handlers are listed, then 'messaging.review_request' and 'messaging.stuck_job_alert' each have one handler", async () => {
+  it("Given the app is built, when the queue worker's handlers are listed, then 'messaging.review_request', 'messaging.stuck_job_alert' and 'messaging.job_added' (B435) each have one handler", async () => {
     const business = "0193b6a0-7c00-7000-8000-00000000000a";
     const job = "0193b6a0-7c00-7000-8000-0000000000c1";
-    const due = ["messaging.review_request", "messaging.stuck_job_alert"].map((kind, n) => ({
+    const due = [
+      "messaging.review_request",
+      "messaging.stuck_job_alert",
+      "messaging.job_added",
+    ].map((kind, n) => ({
       id: `0193b6a0-7c00-7000-8000-0000000000f${n + 1}`,
       business_id: business,
       kind,
@@ -403,6 +407,8 @@ describe("queue worker handlers", () => {
         return [{ answer: { outcome: "skipped", reason: "not_found" } }];
       if (text.includes("alert_stuck_job"))
         return [{ answer: { outcome: "skipped", reason: "not_stuck" } }];
+      if (text.includes("tell_job_added"))
+        return [{ answer: { outcome: "skipped", reason: "gone" } }];
       return [];
     });
     const built = createApp({
@@ -418,6 +424,46 @@ describe("queue worker handlers", () => {
     expect(marks.map((call) => [call.text.includes("queue_done"), call.params])).toEqual([
       [true, ["0193b6a0-7c00-7000-8000-0000000000f1"]],
       [true, ["0193b6a0-7c00-7000-8000-0000000000f2"]],
+      [true, ["0193b6a0-7c00-7000-8000-0000000000f3"]],
+    ]);
+  });
+
+  // B451 acceptance "The handler". Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
+  it("Given the app is built, when the queue worker's handlers are listed, then `documents.invoice_email_failed` has one handler", async () => {
+    const id = "0193b6a0-7c00-7000-8000-0000000000f4";
+    const due = [
+      {
+        id,
+        business_id: "0193b6a0-7c00-7000-8000-00000000000a",
+        kind: "documents.invoice_email_failed",
+        payload: {
+          invoiceId: "0193b6a0-7c00-7000-8000-0000000000e1",
+          emailId: "0193b6a0-7c00-7000-8000-0000000000e2",
+        },
+        tries: 1,
+        state: "waiting",
+        requested_by: null,
+        run_at: "2026-12-23T06:00:00.000Z",
+      },
+    ];
+    const db = createFakeDb((text) => {
+      if (text.includes("claim_queue")) return due.splice(0, 1);
+      if (text.includes("queue_failed")) return [{ state: "waiting" }];
+      if (text.includes("settle_invoice_email")) return [{ answer: { outcome: "unchanged" } }];
+      return [];
+    });
+    const built = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: rejectAllTokens,
+      db,
+    });
+
+    await built.queue.runDue();
+
+    const marks = db.calls.filter((call) => /queue_done|queue_failed/.test(call.text));
+    expect(marks.map((call) => [call.text.includes("queue_done"), call.params])).toEqual([
+      [true, [id]],
     ]);
   });
 

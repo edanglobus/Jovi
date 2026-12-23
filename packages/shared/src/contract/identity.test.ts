@@ -83,9 +83,16 @@ describe("invite contracts", () => {
 
 describe("createInvite answer (B45)", () => {
   it("given the invite answer, when its fields are listed, then it has only the invite's own fields and nothing about an account", () => {
-    expect(Object.keys(createInvite.response.schema.shape).sort()).toEqual(["invite", "token"]);
+    expect(Object.keys(createInvite.response.schema.shape).sort()).toEqual([
+      "emailSent",
+      "invite",
+      "link",
+      "token",
+    ]);
     expect(Object.keys(inviteSchema.shape).sort()).toEqual([
       "businessId",
+      "channel",
+      "email",
       "expiresAt",
       "id",
       "name",

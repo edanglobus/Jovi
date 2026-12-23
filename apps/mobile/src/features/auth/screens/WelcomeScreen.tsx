@@ -1,9 +1,10 @@
-import { Button, Logo, WelcomePage } from "@jovi/ui";
+import { Button, WelcomePage } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { config } from "../../../config";
 import { t } from "../../../i18n";
-import { appMark, appToday } from "../components/pictures";
+import { AppLogo } from "../../brand";
+import { appToday } from "../components/pictures";
 import { welcomeButtons } from "../welcome";
 
 /** Design: design/v4/login/phone-welcome.png (B450, B132, B44) */
@@ -11,7 +12,7 @@ export function WelcomeScreen() {
   const router = useRouter();
   return (
     <WelcomePage
-      logo={<Logo label={t("app.name")} mark={appMark} />}
+      logo={<AppLogo />}
       picture={appToday}
       title={t("auth.welcome.title")}
       subtitle={t("auth.welcome.body")}

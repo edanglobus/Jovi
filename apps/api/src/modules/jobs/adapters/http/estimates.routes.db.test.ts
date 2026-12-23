@@ -1,6 +1,8 @@
 // Spec: agent-os/specs/2026-12-22-1400-estimates. Route tests on a real database: the money,
 // numbers and frozen copy live in SQL, so a fake repo would only test itself.
 // Decided by hand (B385): agent-os/specs/2026-12-22-2100-estimate-by-hand
+// What the person saw (B417): agent-os/specs/2026-12-23-0003-estimate-seen-version
+// An edit and a send check it too (B486): agent-os/specs/2026-12-23-0320-estimate-changed-check
 import { randomUUID } from "node:crypto";
 import {
   type ApiError,
@@ -8,7 +10,6 @@ import {
   estimateSchema,
   MAX_CLOSE_CENTS,
   MAX_QUOTED_PRICE_CENTS,
-  TECH_CONTACT_HOURS,
 } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
@@ -768,29 +769,18 @@ describe("estimates: permissions", () => {
     expect(next.version).toBe(2);
   });
 
-  it("Given a tech's job closed more than TECH_CONTACT_HOURS ago, when the tech reads its estimate, then the note is null; inside the window and for the owner it shows", async () => {
+  it("Given a tech's job just closed, when the tech reads its estimate, then the note is null and the lines and totals are there; for the owner the note is there", async () => {
     const s = await shop();
     const { jobId, estimate } = await sent(s, { note: "Gate code 1234" });
     await endJob(s, jobId, "done");
 
-    const inside = await answer(await read(s, s.ann, estimate.id));
-    await db.admin.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`
-        update jobs.jobs set closed_at = now() - make_interval(hours => ${TECH_CONTACT_HOURS} + 1)
-         where id = ${jobId}`;
-    });
-    const late = await answer(await read(s, s.ann, estimate.id));
-    const lateByJob = await answer(await readForJob(s, s.ann, jobId));
+    const byId = await answer(await read(s, s.ann, estimate.id));
+    const byJob = await answer(await readForJob(s, s.ann, jobId));
     const owner = await answer(await read(s, s.owner, estimate.id));
 
-    expect([inside.note, late.note, lateByJob.note, owner.note]).toEqual([
-      "Gate code 1234",
-      null,
-      null,
-      "Gate code 1234",
-    ]);
-    expect(late.lines).toEqual(owner.lines);
+    expect([byId.note, byJob.note, owner.note]).toEqual([null, null, "Gate code 1234"]);
+    expect(byId.lines).toEqual(owner.lines);
+    expect(byId.totalCents).toBe(owner.totalCents);
   });
 
   it("Given a tech not assigned to the job, when they create or read its estimate or any version of it, then they get 404", async () => {
@@ -1385,5 +1375,560 @@ describe("estimates by hand: permissions", () => {
     expect(await stateOf(b, jobId)).toEqual(before);
     // Its own owner can: the 404s are about the business, not a missing route or estimate.
     expect((await answer(await byHand(b, b.owner, estimate.id))).status).toBe("approved");
+  });
+});
+
+/** The example lines with one text changed: the total stays. */
+const rewordedLines = exampleLines.map((line, index) =>
+  index === 0 ? { ...line, text: "Rekey cylinder, back door" } : line,
+);
+/** Other lines with the example lines' subtotal. */
+const swappedLines = [
+  { text: "Keypad lock", quantity: 1, unitCents: 33_400 },
+  { text: "Install labor", quantity: 2, unitCents: 5000 },
+];
+
+/** What no answer ever holds as an `updatedAt`. */
+const badTimes = [
+  "2026-12-22T10:00:00Z",
+  "2026-12-22T10:00:00.123456Z",
+  "2026-12-22T10:00:00.123+02:00",
+  "yesterday",
+  null,
+  "0000-01-01T00:00:00.000Z",
+];
+
+/** A draft the owner opened (`seen`), then edited (`now`). */
+async function changedDraft(s: Shop, changes: object) {
+  const { jobId, estimate } = await phoneDraft(s);
+  const seen = await answer(await read(s, s.owner, estimate.id));
+  const now = await answer(await edit(s, s.owner, estimate.id, changes));
+  return { jobId, seen, now };
+}
+
+describe("estimates by hand: what the person saw", () => {
+  it("Given a draft whose line text changed and whose total stayed the same after the owner opened it, when the owner approves or declines it with the old updatedAt, then it answers 409 estimate_changed and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, seen, now } = await changedDraft(s, { lines: rewordedLines });
+    const before = await stateOf(s, jobId);
+
+    const answers = [
+      await byHand(s, s.owner, seen.id, { decision: "approved", updatedAt: seen.updatedAt }),
+      await byHand(s, s.owner, seen.id, { decision: "declined", updatedAt: seen.updatedAt }),
+    ];
+
+    expect(now.totalCents).toBe(seen.totalCents);
+    for (const response of answers) await refused(response, 409, "estimate_changed");
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given a draft whose lines were replaced by others with the same total after the owner opened it, when the owner approves it with the old updatedAt, then it answers 409 estimate_changed and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, seen, now } = await changedDraft(s, { lines: swappedLines });
+    const before = await stateOf(s, jobId);
+
+    const response = await byHand(s, s.owner, seen.id, { updatedAt: seen.updatedAt });
+
+    expect(now.totalCents).toBe(seen.totalCents);
+    await refused(response, 409, "estimate_changed");
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given a draft whose note or valid days changed after the owner opened it, when the owner approves it with the old updatedAt, then it answers 409 estimate_changed and nothing changes", async () => {
+    const s = await shop();
+
+    for (const changes of [{ note: "Parts next week" }, { validDays: 7 }]) {
+      const { jobId, seen } = await changedDraft(s, changes);
+      const before = await stateOf(s, jobId);
+
+      const response = await byHand(s, s.owner, seen.id, { updatedAt: seen.updatedAt });
+
+      await refused(response, 409, "estimate_changed");
+      expect(await stateOf(s, jobId)).toEqual(before);
+    }
+  });
+
+  it("Given a decision refused with estimate_changed, when the owner reads the estimate again and approves it with the new updatedAt and the same Idempotency-Key, then it answers 200 approved", async () => {
+    const s = await shop();
+    const { seen } = await changedDraft(s, { lines: rewordedLines });
+    const key = randomUUID();
+    const first = await byHand(s, s.owner, seen.id, { updatedAt: seen.updatedAt }, key);
+    const fresh = await answer(await read(s, s.owner, seen.id));
+
+    const response = await byHand(s, s.owner, seen.id, { updatedAt: fresh.updatedAt }, key);
+
+    await refused(first, 409, "estimate_changed");
+    expect(await answer(response)).toMatchObject({ status: "approved", lines: fresh.lines });
+  });
+
+  it("Given a draft, sent or expired estimate nobody changed, when the owner approves it with the updatedAt any estimate route answered last, then it answers 200 approved", async () => {
+    const s = await shop();
+    const edited = async () =>
+      (await changedDraft(s, { lines: rewordedLines, note: "Side door" })).now;
+    const expired = async () => {
+      const { estimate } = await quotedSent(s);
+      await expire(estimate.id);
+      return answer(await read(s, s.owner, estimate.id));
+    };
+    const readByJob = async () => {
+      const { jobId } = await phoneDraft(s);
+      return answer(await readForJob(s, s.owner, jobId));
+    };
+    const cases = [
+      { status: "draft", last: (await phoneDraft(s)).estimate },
+      { status: "draft", last: await edited() },
+      { status: "draft", last: await readByJob() },
+      { status: "draft", last: (await twoVersions(s)).second },
+      { status: "sent", last: (await quotedSent(s)).estimate },
+      { status: "expired", last: await expired() },
+    ];
+
+    for (const { status, last } of cases) {
+      const response = await byHand(s, s.owner, last.id, { updatedAt: last.updatedAt });
+
+      expect(last.status).toBe(status);
+      expect((await answer(response)).status).toBe("approved");
+    }
+  });
+
+  it("Given a draft whose total also changed, when the owner approves it with the old totalCents and the old updatedAt, then it answers 409 total_changed", async () => {
+    const s = await shop();
+    const { seen } = await changedDraft(s, { lines: rewordedLines, taxBasisPoints: 0 });
+
+    const response = await byHand(s, s.owner, seen.id, {
+      totalCents: seen.totalCents,
+      updatedAt: seen.updatedAt,
+    });
+
+    await refused(response, 409, "total_changed");
+  });
+
+  it("Given a draft with no lines, a replaced estimate or a closed job, when the owner approves it with an old updatedAt, then it answers no_lines, estimate_replaced or job_closed as before", async () => {
+    const s = await shop();
+    const empty = await changedDraft(s, { lines: [] });
+    const { first, second } = await twoVersions(s);
+    await answer(await send(s, s.owner, second.id));
+    const closed = await changedDraft(s, { lines: rewordedLines });
+    await endJob(s, closed.jobId, "canceled");
+
+    const noLines = await byHand(s, s.owner, empty.seen.id, {
+      totalCents: 0,
+      updatedAt: empty.seen.updatedAt,
+    });
+    const replaced = await byHand(s, s.owner, first.id, { updatedAt: first.updatedAt });
+    const jobClosed = await byHand(s, s.owner, closed.seen.id, {
+      updatedAt: closed.seen.updatedAt,
+    });
+
+    await refused(noLines, 422, "no_lines");
+    await refused(replaced, 409, "estimate_replaced");
+    await refused(jobClosed, 409, "job_closed");
+  });
+
+  it("Given a draft whose line text changed, when the owner approves it with no updatedAt and the right totalCents, then it answers 200 approved", async () => {
+    const s = await shop();
+    const { now } = await changedDraft(s, { lines: rewordedLines });
+
+    const response = await byHand(s, s.owner, now.id, { totalCents: now.totalCents });
+
+    expect(await answer(response)).toMatchObject({ status: "approved", lines: now.lines });
+  });
+
+  it("Given an updatedAt that is not a UTC time with 3 decimals (no decimals, microseconds, an offset, a word, null or year 0000), when it is sent, then it answers 400 validation_failed and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await phoneDraft(s);
+    const before = await stateOf(s, jobId);
+
+    for (const updatedAt of badTimes) {
+      const response = await byHand(s, s.owner, estimate.id, { updatedAt });
+
+      await refused(response, 400, "validation_failed");
+    }
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+});
+
+describe("estimates by hand: an edit at the same moment", () => {
+  it("Given an edit that keeps the total and an approve with the updatedAt from before it, when both wait on the job's lock and the edit is first, then the edit is saved, the approve answers 409 estimate_changed and no event is written", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await phoneDraft(s);
+
+    const [edited, approved] = await inOrderAtJobRow(db.admin, jobId, [
+      () => edit(s, s.owner, estimate.id, { lines: rewordedLines }),
+      () => byHand(s, s.owner, estimate.id, { updatedAt: estimate.updatedAt }),
+    ]);
+
+    const saved = await answer(edited as Response);
+    expect(saved.lines).toMatchObject(rewordedLines);
+    await refused(approved as Response, 409, "estimate_changed");
+    expect(await answer(await read(s, s.owner, estimate.id))).toEqual(saved);
+    expect(await estimateEvents(s)).toEqual([]);
+  });
+
+  it("Given the same two, when the approve is first, then it is approved with the lines the owner saw and the edit answers 409 estimate_frozen", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await phoneDraft(s);
+
+    const [approved, edited] = await inOrderAtJobRow(db.admin, jobId, [
+      () => byHand(s, s.owner, estimate.id, { updatedAt: estimate.updatedAt }),
+      () => edit(s, s.owner, estimate.id, { lines: rewordedLines }),
+    ]);
+
+    const saved = await answer(approved as Response);
+    expect(saved).toMatchObject({ status: "approved", lines: estimate.lines });
+    await refused(edited as Response, 409, "estimate_frozen");
+    expect(await answer(await read(s, s.owner, estimate.id))).toEqual(saved);
+  });
+});
+
+describe("estimates by hand: repeats with updatedAt", () => {
+  it("Given a decide by hand with updatedAt, when it comes again with the same Idempotency-Key and body, then it answers the first answer and one event is written", async () => {
+    const s = await shop();
+    const { estimate } = await phoneDraft(s);
+    const key = randomUUID();
+    const body = { updatedAt: estimate.updatedAt };
+    const first = await answer(await byHand(s, s.owner, estimate.id, body, key));
+
+    const again = await byHand(s, s.owner, estimate.id, body, key);
+
+    expect(await answer(again)).toEqual(first);
+    expect(await estimateEvents(s)).toHaveLength(1);
+  });
+
+  it("Given an estimate approved by hand, when the owner approves it again with a new key and the updatedAt from before the decision, then it answers 200 with the first decidedAt, decidedHow and decidedBy; a decline answers 409 already_decided", async () => {
+    const s = await shop();
+    const { estimate } = await phoneDraft(s);
+    const { updatedAt } = estimate;
+    const first = await answer(await byHand(s, s.owner, estimate.id, { how: "phone", updatedAt }));
+
+    const again = await byHand(s, s.owner, estimate.id, { how: "message", updatedAt });
+    const declined = await byHand(s, s.owner, estimate.id, { decision: "declined", updatedAt });
+
+    expect(await answer(again)).toEqual(first);
+    expect(first).toMatchObject({ decidedHow: "phone", decidedBy: s.owner.userId });
+    await refused(declined, 409, "already_decided");
+  });
+
+  it("Given a decide by hand, when the same Idempotency-Key comes with another updatedAt, then it answers 409 idempotency_key_reused", async () => {
+    const s = await shop();
+    const { estimate } = await phoneDraft(s);
+    const key = randomUUID();
+    const first = await answer(
+      await byHand(s, s.owner, estimate.id, { updatedAt: estimate.updatedAt }, key),
+    );
+
+    const response = await byHand(s, s.owner, estimate.id, { updatedAt: first.updatedAt }, key);
+
+    expect(first.updatedAt).not.toBe(estimate.updatedAt);
+    await refused(response, 409, "idempotency_key_reused");
+  });
+});
+
+describe("estimates by hand: permissions with updatedAt", () => {
+  it("Given a tech assigned to the job, when they decide its estimate with a right or an old updatedAt, then they get 403 permission_denied and nothing changes", async () => {
+    const s = await shop();
+    const { jobId, seen, now } = await changedDraft(s, { lines: rewordedLines });
+    await assign(s, jobId);
+    const before = await stateOf(s, jobId);
+
+    for (const { updatedAt } of [now, seen]) {
+      const response = await byHand(s, s.ann, seen.id, { updatedAt });
+
+      await refused(response, 403, "permission_denied");
+    }
+    expect(await stateOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given an owner of business A, when they decide business B's estimate with a right or an old updatedAt, then they get 404 both times", async () => {
+    const a = await shop();
+    const b = await shop();
+    const { jobId, seen, now } = await changedDraft(b, { lines: rewordedLines });
+    const before = await stateOf(b, jobId);
+
+    for (const { updatedAt } of [now, seen]) {
+      const response = await byHand(b, a.owner, seen.id, { updatedAt });
+
+      await refused(response, 404, "not_found");
+    }
+    expect(await stateOf(b, jobId)).toEqual(before);
+  });
+});
+
+/** A send that says which `updatedAt` the person saw. */
+const sendSeen = (
+  s: Shop,
+  who: Person,
+  id: string,
+  updatedAt: string | null,
+  key: string = randomUUID(),
+) => call(who, "POST", `/v1/estimates/${id}/send`, { businessId: s.businessId, updatedAt }, key);
+
+const theirChanges = {
+  lines: [{ text: "Ann's line", quantity: 1, unitCents: 1100 }],
+  note: "Ann's note",
+};
+
+/** A draft the owner opened (`seen`), then the job's tech saved (`now`). */
+async function savedByTech(
+  s: Shop,
+  changes: object = theirChanges,
+  make: (s: Shop) => Promise<{ jobId: string; estimate: Estimate }> = draft,
+) {
+  const { jobId, estimate } = await make(s);
+  await assign(s, jobId);
+  const seen = await answer(await read(s, s.owner, estimate.id));
+  const now = await answer(await edit(s, s.ann, estimate.id, changes));
+  return { jobId, seen, now };
+}
+
+describe("estimates: edit and send what the person saw", () => {
+  it("Given a draft another person saved after the owner opened it, when the owner edits it with the old updatedAt, then it answers 409 estimate_changed and the other person's lines, note and totals stay", async () => {
+    const s = await shop();
+    const { seen, now } = await savedByTech(s);
+
+    const response = await edit(s, s.owner, seen.id, {
+      lines: rewordedLines,
+      note: "Mine",
+      updatedAt: seen.updatedAt,
+    });
+
+    await refused(response, 409, "estimate_changed");
+    expect(now).toMatchObject({ ...theirChanges, subtotalCents: 1100 });
+    expect(await answer(await read(s, s.owner, seen.id))).toEqual(now);
+  });
+
+  it("Given a draft another person saved after the owner opened it, when the owner sends it with the old updatedAt, then it answers 409 estimate_changed, it stays a draft and no EstimateSent is written", async () => {
+    const s = await shop();
+    const { seen, now } = await savedByTech(s);
+
+    const response = await sendSeen(s, s.owner, seen.id, seen.updatedAt);
+
+    await refused(response, 409, "estimate_changed");
+    expect(now.status).toBe("draft");
+    expect(await answer(await read(s, s.owner, seen.id))).toEqual(now);
+    expect(await estimateEvents(s, "EstimateSent")).toEqual([]);
+  });
+
+  it("Given a draft nobody else changed, when it is edited, edited again and sent, each with the updatedAt of the answer before, then each answers 200", async () => {
+    const s = await shop();
+    const { estimate } = await draft(s);
+
+    const first = await answer(
+      await edit(s, s.owner, estimate.id, { note: "One", updatedAt: estimate.updatedAt }),
+    );
+    const second = await answer(
+      await edit(s, s.owner, estimate.id, { lines: rewordedLines, updatedAt: first.updatedAt }),
+    );
+    const last = await answer(await sendSeen(s, s.owner, estimate.id, second.updatedAt));
+
+    expect(last).toMatchObject({ status: "sent", note: "One", lines: rewordedLines });
+  });
+
+  it("Given a draft another person saved, when the owner edits or sends it with no updatedAt, then it answers 200 as before", async () => {
+    const s = await shop();
+    const { seen } = await savedByTech(s);
+
+    const edited = await answer(await edit(s, s.owner, seen.id, { note: "Mine" }));
+    const mailed = await answer(await send(s, s.owner, seen.id));
+
+    expect(edited).toMatchObject({ ...theirChanges, note: "Mine" });
+    expect(mailed.status).toBe("sent");
+  });
+
+  it("Given an old updatedAt, when a closed job's, a sent or an approved estimate is edited or sent, then it answers job_closed, estimate_frozen or estimate_approved as before; a send of a draft with no lines answers no_lines", async () => {
+    const s = await shop();
+    const closed = await savedByTech(s);
+    await endJob(s, closed.jobId, "canceled");
+    const mailed = await savedByTech(s);
+    await answer(await send(s, s.owner, mailed.seen.id));
+    const { first, second } = await twoVersions(s);
+    await answer(await edit(s, s.owner, second.id, theirChanges));
+    await decide(s, first.id, "approved");
+    const empty = await savedByTech(s, { lines: [] });
+    const cases = [
+      { seen: closed.seen, code: "job_closed" },
+      { seen: mailed.seen, code: "estimate_frozen" },
+      { seen: second, code: "estimate_approved" },
+    ];
+
+    for (const { seen, code } of cases) {
+      const { updatedAt } = seen;
+      await refused(await edit(s, s.owner, seen.id, { note: "Mine", updatedAt }), 409, code);
+      await refused(await sendSeen(s, s.owner, seen.id, updatedAt), 409, code);
+    }
+    const noLines = await sendSeen(s, s.owner, empty.seen.id, empty.seen.updatedAt);
+    await refused(noLines, 422, "no_lines");
+  });
+
+  it("Given an old updatedAt, when an edit is also over the highest total, or a send has no customer email, then it answers 409 estimate_changed", async () => {
+    const s = await shop();
+    const { seen, now } = await savedByTech(s, theirChanges, phoneDraft);
+    const { updatedAt } = seen;
+    const lines = [{ text: "Safe", quantity: 1, unitCents: MAX_QUOTED_PRICE_CENTS }];
+
+    const tooLarge = await edit(s, s.owner, seen.id, { lines, updatedAt });
+    const noEmail = await sendSeen(s, s.owner, seen.id, updatedAt);
+
+    await refused(tooLarge, 409, "estimate_changed");
+    await refused(noEmail, 409, "estimate_changed");
+    // With the right time each gives its own refusal, so both had the second problem too.
+    const right = { lines, updatedAt: now.updatedAt };
+    await refused(await edit(s, s.owner, seen.id, right), 422, "total_too_large");
+    await refused(await sendSeen(s, s.owner, seen.id, now.updatedAt), 422, "no_customer_email");
+  });
+
+  it("Given an updatedAt that is not a UTC time with 3 decimals, when an edit or a send holds it, then it answers 400 validation_failed and nothing changes", async () => {
+    const s = await shop();
+    const { estimate } = await draft(s);
+
+    for (const updatedAt of badTimes) {
+      const edited = await edit(s, s.owner, estimate.id, { note: "Mine", updatedAt });
+      const mailed = await sendSeen(s, s.owner, estimate.id, updatedAt);
+
+      await refused(edited, 400, "validation_failed");
+      await refused(mailed, 400, "validation_failed");
+    }
+    expect(await answer(await read(s, s.owner, estimate.id))).toEqual(estimate);
+  });
+});
+
+describe("estimates: an edit and another write at the same moment", () => {
+  it("Given two edits with the same updatedAt, when both wait on the job's lock, then the first is saved and the second answers 409 estimate_changed", async () => {
+    const s = await shop();
+    const { jobId, estimate } = await draft(s);
+    const { updatedAt } = estimate;
+
+    const [first, second] = await inOrderAtJobRow(db.admin, jobId, [
+      () => edit(s, s.owner, estimate.id, { lines: rewordedLines, updatedAt }),
+      () => edit(s, s.owner, estimate.id, { lines: swappedLines, updatedAt }),
+    ]);
+
+    const saved = await answer(first as Response);
+    expect(saved.lines).toMatchObject(rewordedLines);
+    await refused(second as Response, 409, "estimate_changed");
+    expect(await answer(await read(s, s.owner, estimate.id))).toEqual(saved);
+  });
+
+  it("Given an edit and a send with the same updatedAt, when both wait on the job's lock and the edit is first, then the send answers 409 estimate_changed; when the send is first, the edit answers 409 estimate_frozen", async () => {
+    const s = await shop();
+    const one = await draft(s);
+    const other = await draft(s);
+    const editOf = ({ id, updatedAt }: Estimate) =>
+      edit(s, s.owner, id, { lines: rewordedLines, updatedAt });
+    const sendOf = ({ id, updatedAt }: Estimate) => sendSeen(s, s.owner, id, updatedAt);
+
+    const [edited, sendAfter] = await inOrderAtJobRow(db.admin, one.jobId, [
+      () => editOf(one.estimate),
+      () => sendOf(one.estimate),
+    ]);
+    const [mailed, editAfter] = await inOrderAtJobRow(db.admin, other.jobId, [
+      () => sendOf(other.estimate),
+      () => editOf(other.estimate),
+    ]);
+
+    const saved = await answer(edited as Response);
+    await refused(sendAfter as Response, 409, "estimate_changed");
+    expect(await answer(await read(s, s.owner, one.estimate.id))).toEqual(saved);
+    const frozen = await answer(mailed as Response);
+    expect(frozen).toMatchObject({ status: "sent", lines: other.estimate.lines });
+    await refused(editAfter as Response, 409, "estimate_frozen");
+    expect(await answer(await read(s, s.owner, other.estimate.id))).toEqual(frozen);
+  });
+});
+
+describe("estimates: edit and send repeats with updatedAt", () => {
+  it("Given a send with updatedAt, when it comes again with the same Idempotency-Key and body, then it answers 200 with the sent estimate and one EstimateSent is written", async () => {
+    const s = await shop();
+    const { estimate } = await draft(s);
+    const key = randomUUID();
+    const first = await answer(await sendSeen(s, s.owner, estimate.id, estimate.updatedAt, key));
+
+    const again = await sendSeen(s, s.owner, estimate.id, estimate.updatedAt, key);
+
+    expect(first.status).toBe("sent");
+    expect(await answer(again)).toEqual(first);
+    expect(await estimateEvents(s, "EstimateSent")).toHaveLength(1);
+  });
+
+  it("Given a send with updatedAt that landed, when the same Idempotency-Key comes with another updatedAt, then it answers 409 idempotency_key_reused", async () => {
+    const s = await shop();
+    const { estimate } = await draft(s);
+    const key = randomUUID();
+    const first = await answer(await sendSeen(s, s.owner, estimate.id, estimate.updatedAt, key));
+
+    const response = await sendSeen(s, s.owner, estimate.id, first.updatedAt, key);
+
+    expect(first.updatedAt).not.toBe(estimate.updatedAt);
+    await refused(response, 409, "idempotency_key_reused");
+  });
+
+  it("Given a send refused with estimate_changed, when it comes with the new updatedAt and the same Idempotency-Key, then it answers 200 sent", async () => {
+    const s = await shop();
+    const { seen, now } = await savedByTech(s);
+    const key = randomUUID();
+    const first = await sendSeen(s, s.owner, seen.id, seen.updatedAt, key);
+
+    const response = await sendSeen(s, s.owner, seen.id, now.updatedAt, key);
+
+    await refused(first, 409, "estimate_changed");
+    expect(await answer(response)).toMatchObject({ status: "sent", lines: now.lines });
+  });
+
+  it("Given an edit that landed, when the same edit comes again with the updatedAt from before it, then it answers 409 estimate_changed and the saved estimate stays as it was", async () => {
+    const s = await shop();
+    const { estimate } = await draft(s);
+    const body = { lines: rewordedLines, updatedAt: estimate.updatedAt };
+    const saved = await answer(await edit(s, s.owner, estimate.id, body));
+
+    const again = await edit(s, s.owner, estimate.id, body);
+
+    await refused(again, 409, "estimate_changed");
+    expect(await answer(await read(s, s.owner, estimate.id))).toEqual(saved);
+  });
+});
+
+describe("estimates: edit and send permissions with updatedAt", () => {
+  it("Given a tech assigned to the job, when they edit or send its estimate with the right updatedAt, then it works; with an old one they get 409 estimate_changed", async () => {
+    const s = await shop();
+    const { jobId, seen, now } = await changedDraft(s, { note: "The owner's note" });
+    await assign(s, jobId);
+    await db.admin`
+      update customers.customers set email = 'carla@example.com'
+       where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+    const old = { note: "Ann's note", updatedAt: seen.updatedAt };
+
+    const oldEdit = await edit(s, s.ann, seen.id, old);
+    const oldSend = await sendSeen(s, s.ann, seen.id, seen.updatedAt);
+    const edited = await edit(s, s.ann, seen.id, { ...old, updatedAt: now.updatedAt });
+
+    await refused(oldEdit, 409, "estimate_changed");
+    await refused(oldSend, 409, "estimate_changed");
+    const saved = await answer(edited);
+    expect(saved.note).toBe("Ann's note");
+    const mailed = await sendSeen(s, s.ann, seen.id, saved.updatedAt);
+    expect((await answer(mailed)).status).toBe("sent");
+  });
+
+  it("Given a tech not assigned to the job, or an owner of another business, when they edit or send the estimate with a right or an old updatedAt, then they get 404 both times", async () => {
+    const s = await shop();
+    const other = await shop();
+    const { seen, now } = await changedDraft(s, { note: "The owner's note" });
+    // The other owner names either business.
+    const callers = [
+      { names: s, who: s.ann },
+      { names: s, who: other.owner },
+      { names: other, who: other.owner },
+    ];
+
+    for (const { names, who } of callers) {
+      for (const { updatedAt } of [now, seen]) {
+        const edited = await edit(names, who, seen.id, { note: "Mine", updatedAt });
+        const mailed = await sendSeen(names, who, seen.id, updatedAt);
+
+        await refused(edited, 404, "not_found");
+        await refused(mailed, 404, "not_found");
+      }
+    }
+    expect(await answer(await read(s, s.owner, seen.id))).toEqual(now);
   });
 });

@@ -19,6 +19,7 @@ import {
   type RequestEmailCodeError,
   type requestPasswordReset,
   type requestSignUpCode,
+  type SignUpCodeError,
   type signUp,
 } from "../../application/email-codes";
 import { LoginUnavailable } from "../../application/sms-codes";
@@ -73,12 +74,23 @@ export function verifyError(error: EmailCodeVerifyError): AppError {
       message: "The code is wrong or expired. Ask for a new code",
     });
   }
-  return new AppError({
+  return passwordRejected(error);
+}
+
+const passwordRejected = (error: PasswordRejection) =>
+  new AppError({
     kind: "unprocessable",
     code: "password_rejected",
     message: passwordReasons[error],
     details: [{ path: "password", message: error.replace("password_", "") }],
   });
+
+const isRejection = (error: string): error is PasswordRejection => error in passwordReasons;
+
+/** The sign up code errors: the password's, then the ones of every code request. */
+function signUpCodeError(error: SignUpCodeError): AppError {
+  if (error === "password_check_per_ip") return rateLimited(error);
+  return isRejection(error) ? passwordRejected(error) : sendError(error);
 }
 
 /** Supabase Auth or the leaked-password check failed: the code is not spent, try again. */
@@ -108,8 +120,10 @@ export function mountEmailCodeRoutes(app: Hono<AppEnv>, deps: EmailCodeRouteDeps
   });
 
   mountRoute(app, sendSignUpCodeRoute, async ({ body, c }) => {
-    const result = await deps.requestSignUpCode(body.email, limitAddress(c), scopeOf(c));
-    if (!result.ok) throw sendError(result.error);
+    const result = await orUnavailable(() =>
+      deps.requestSignUpCode(body.email, limitAddress(c), scopeOf(c), body.password),
+    );
+    if (!result.ok) throw signUpCodeError(result.error);
     return codeSent;
   });
 

@@ -1,9 +1,9 @@
 -- B410 acceptance in the database: the frozen PDF facts, the queued email item and Storage.
--- Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
+-- Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0033-invoice-email-address-cap
 -- The route, queue and cleanup lines are in apps/api/src/modules/documents/adapters/storage/invoice-files.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(13);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000410' || tag)::uuid
@@ -46,12 +46,13 @@ begin
 end
 $$;
 select pg_temp.seed(n) from generate_series(1, 6) n;
--- 1 went out at 02:00 UTC before this shipped (no issued_on, not asked to be emailed).
+-- 1 went out at 02:00 UTC before this shipped (no issued_on, not asked to be emailed). Its address
+-- has capitals: only a direct write can, customers.email is lower case.
 update documents.invoices
    set status = 'sent', sent_at = '2026-12-22 02:00:00+00', business_name = 'Key Pro',
        business_phone = '+15550041099',
        business_address = '{"street": "9 Oak St", "unit": null, "city": "Austin", "region": "TX", "postal_code": "78701", "country": "US"}',
-       customer_name = 'Carla', job_address = '1 Main St', sent_to = 'carla@example.com'
+       customer_name = 'Carla', job_address = '1 Main St', sent_to = 'Carla@Example.com'
  where id = pg_temp.inv(1);
 
 -- One value as text, or the SQLSTATE when the statement fails, so each line fails on its own.
@@ -84,19 +85,22 @@ end
 $$;
 grant usage on schema extensions to jovi_api, authenticated, anon;
 
--- As the API for Ann.
-create function pg_temp.ann(stmt text) returns text language plpgsql as $$
+-- As the API for this person.
+create function pg_temp.api(person uuid, stmt text) returns text language plpgsql as $$
 declare
   result text;
 begin
   perform set_config('request.jwt.claims',
-    json_build_object('sub', pg_temp.id('a00'), 'role', 'authenticated')::text, true);
+    json_build_object('sub', person, 'role', 'authenticated')::text, true);
   set local role jovi_api;
   result := pg_temp.q(stmt);
   reset role;
   perform set_config('request.jwt.claims', '', true);
   return result;
 end
+$$;
+create function pg_temp.ann(stmt text) returns text language sql as $$
+  select pg_temp.api(pg_temp.id('a00'), stmt)
 $$;
 create function pg_temp.send(n int) returns text language sql as $$
   select pg_temp.ann(format('select documents.send_invoice(%L, %L, null::text) ->> ''outcome''',
@@ -264,6 +268,78 @@ select is(
         pg_temp.may('../' || pg_temp.inv(2) || '.pdf'), pg_temp.may(repeat('-', 36) || '/' || repeat('-', 36) || '.pdf')],
   array['true'] || array_fill('false'::text, array[7]),
   'Given a name that is not `<uuid>/<uuid>.pdf`, when the Storage policy checks it, then it answers false without an error'
+);
+
+-- The inbox a sent invoice went to, as a hash (B455)
+
+-- In A, Tom works job 2, Tim another job, and Hal may not close jobs. Bob owns business B.
+insert into auth.users (id, phone, phone_confirmed_at)
+  select pg_temp.id('a0' || n), '+1555004100' || n, now() from generate_series(1, 4) n;
+insert into identity.users (id, phone, name)
+  select pg_temp.id('a0' || n), '+1555004100' || n, (array['Tom', 'Tim', 'Hal', 'Bob'])[n]
+    from generate_series(1, 4) n;
+insert into identity.businesses (id, name, time_zone) values (pg_temp.id('00b'), 'Lock Co', 'America/Chicago');
+insert into identity.roles (id, business_id, key, name) values
+  (pg_temp.id('ad1'), pg_temp.a(), 'tech', 'Tech'),
+  (pg_temp.id('ad2'), pg_temp.a(), 'helper', 'Helper'),
+  (pg_temp.id('bd0'), pg_temp.id('00b'), 'owner', 'Owner');
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  select pg_temp.id('00b'), pg_temp.id('bd0'), key from identity.permissions
+  union all values (pg_temp.a(), pg_temp.id('ad1'), 'job.close'), (pg_temp.a(), pg_temp.id('ad2'), 'job.view_all');
+insert into identity.memberships (business_id, user_id, role_id) values
+  (pg_temp.a(), pg_temp.id('a01'), pg_temp.id('ad1')), (pg_temp.a(), pg_temp.id('a02'), pg_temp.id('ad1')),
+  (pg_temp.a(), pg_temp.id('a03'), pg_temp.id('ad2')), (pg_temp.id('00b'), pg_temp.id('a04'), pg_temp.id('bd0'));
+update jobs.jobs set tech_id = pg_temp.id('a01') where id = pg_temp.job(2);
+update jobs.jobs set tech_id = pg_temp.id('a02') where id = pg_temp.job(4);
+
+create function pg_temp.inbox(person text, n int, business text default '00a') returns text
+language sql as $$
+  select pg_temp.api(pg_temp.id(person), format('select documents.invoice_inbox(%L, %L)',
+                                                pg_temp.id(business), pg_temp.inv(n)))
+$$;
+create function pg_temp.hash_of(email text) returns text language sql as $$
+  select encode(sha256(convert_to(email, 'UTF8')), 'hex')
+$$;
+-- The customer's email changed after the send (above), so this is the frozen address. Invoice 1 has
+-- it with capitals and must hash the same.
+select is(
+  array[pg_temp.inbox('a00', 2), pg_temp.inbox('a01', 2), pg_temp.inbox('a00', 1)],
+  array_fill(pg_temp.hash_of('carla@example.com'), array[3]),
+  'Given a sent invoice, when the owner or the job''s own tech asks for `documents.invoice_inbox`, then both get the same hash and never the address'
+);
+
+select is(
+  array[pg_temp.inbox('a02', 2), pg_temp.inbox('a04', 2), pg_temp.inbox('a04', 2, '00b'), pg_temp.inbox('a03', 2)],
+  array[null, null, null, '42501'],
+  'Given a tech of another job or an owner of another business, when they ask for it, then they get null; a member without job.close is refused with 42501'
+);
+
+-- Invoice 5 is a draft. Erin's 7 is sent, then she is erased (canceled: an erase needs no open job).
+insert into customers.customers (id, business_id, phone, name, email, last_address, job_count) values
+  (pg_temp.id('d03'), pg_temp.a(), '+15551410003', 'Erin', 'erin@example.com', '4 Main St', 1);
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by) values
+  (pg_temp.job(7), pg_temp.a(), pg_temp.id('d03'), pg_temp.id('e00'), '4 Main St', pg_temp.id('a00'));
+select pg_temp.seed(7);
+create temp table erin on commit drop as select pg_temp.send(7) as sent;
+alter table erin add column before text, add column erased text;
+update erin set before = pg_temp.inbox('a00', 7);
+update jobs.jobs set status = 'canceled' where id = pg_temp.job(7);
+update erin set erased = pg_temp.ann(format('select customers.erase(%L, %L) ->> ''outcome''',
+                                            pg_temp.a(), pg_temp.id('d03')));
+select is(
+  (select array[sent, before, erased, pg_temp.inbox('a00', 7), pg_temp.inbox('a00', 5)] from erin),
+  array['sent', pg_temp.hash_of('erin@example.com'), 'erased', null, null],
+  'Given a draft or an erased customer''s invoice, when it is asked for, then it answers null'
+);
+
+create function pg_temp.may_ask(r text, person uuid) returns text language sql as $$
+  select pg_temp.try_as(r, person, format('select documents.invoice_inbox(%L, %L)', pg_temp.a(), pg_temp.inv(2)))
+$$;
+select is(
+  array[pg_temp.may_ask('jovi_api', pg_temp.id('a00')), pg_temp.may_ask('authenticated', pg_temp.id('a00')),
+        pg_temp.may_ask('anon', null), pg_temp.may_ask('service_role', null)],
+  array['ok', '42501', '42501', '42501'],
+  'Given authenticated, anon or service_role, when they run it, then it is refused with 42501'
 );
 
 -- A closed business

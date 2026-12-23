@@ -51,7 +51,8 @@ export function Dialog({
     >
       {trigger ? <Parts.Trigger render={trigger} /> : null}
       <Parts.Portal>
-        <Parts.Backdrop className={SCRIM} />
+        {/* Asked from a drawer: Base UI draws no scrim of its own there, and the drawer is as white. */}
+        <Parts.Backdrop forceRender className={cn(SCRIM, "z-50")} />
         <Parts.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-6">
           <Parts.Popup
             aria-modal="true"
@@ -84,7 +85,7 @@ export function Dialog({
               ) : null}
             </div>
             {children}
-            {footer ? <div className="flex justify-end gap-2">{footer}</div> : null}
+            {footer ? <div className="flex flex-wrap justify-end gap-2">{footer}</div> : null}
           </Parts.Popup>
         </Parts.Viewport>
       </Parts.Portal>

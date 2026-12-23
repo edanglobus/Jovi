@@ -1,6 +1,7 @@
 // The saved reads (../saved-reads.ts) on the device: one per person in secure storage. Those of
 // anyone not signed in go at start once the session loads, at every session change, and on sign
-// out, which waits for it. Spec: agent-os/specs/2026-12-15-0715-offline-moves
+// out, which waits for it.
+// Specs: agent-os/specs/2026-12-15-0715-offline-moves, 2026-12-23-0008-contact-ends-at-close
 import { getJobWork, getMySchedule, type JobWork, type MySchedule } from "@jovi/shared";
 import { ApiFailure, api, deviceStorage, onSignOut, sessionStore } from "../../auth";
 import {
@@ -17,16 +18,17 @@ import {
 // One per signed-in person; the one before goes from memory once someone else signs in.
 const reads = new Map<string, SavedReads>();
 
+const isSignedIn = (userId: string) => {
+  const state = sessionStore.state();
+  return state.status === "signed_in" && state.session.userId === userId;
+};
+
 function readsFor(userId: string): SavedReads {
   let saved = reads.get(userId);
   if (!saved) {
     reads.clear();
     // A read still in flight at sign out (or a switch to someone else) saves nothing.
-    const stillSignedIn = () => {
-      const state = sessionStore.state();
-      return state.status === "signed_in" && state.session.userId === userId;
-    };
-    saved = createSavedReads(deviceStorage, userId, Date.now, stillSignedIn);
+    saved = createSavedReads(deviceStorage, userId, Date.now, () => isSignedIn(userId));
     reads.set(userId, saved);
   }
   return saved;
@@ -62,3 +64,15 @@ export const readSavedJobWork = (
       jobId,
     ),
   );
+
+/**
+ * The API took this person's close or hand back: the job leaves their saved copy (8.6). Signed out
+ * meanwhile, the whole copy is gone already.
+ */
+export const leaveSavedReads = async (
+  userId: string,
+  businessId: string,
+  jobId: string,
+): Promise<void> => {
+  if (isSignedIn(userId)) await readsFor(userId).leave(businessId, jobId);
+};

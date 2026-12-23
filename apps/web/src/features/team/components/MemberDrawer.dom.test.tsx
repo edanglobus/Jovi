@@ -273,6 +273,8 @@ describe("member drawer", () => {
         id: "0193b6a0-7c00-7000-8000-0000000000b1",
         name: "Rosa Lima",
         phone: "+19295550144",
+        email: null,
+        channel: null,
         techPercent: 35,
         sentAt: "2026-12-15T18:00:00.000Z",
         expiresAt: "2026-12-22T18:00:00.000Z",

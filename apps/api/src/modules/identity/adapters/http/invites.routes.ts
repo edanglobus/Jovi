@@ -52,12 +52,14 @@ const usedMessage = "This invite was already used. The tech is on your team";
 const noInviteMessage = "This invite is not pending any more";
 const deadLinkMessage = "This invite link no longer works. Ask the owner for a new one";
 
+const alreadyMember = () => conflict("already_member", "This person is already in your team");
+
 export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
   mountRoute(app, createInviteRoute, async ({ caller, body }) => {
     assertCan(caller, body.businessId, "team.manage");
     const result = await deps.createInvite(caller.userId, body);
     if (result.ok) return result.value;
-    throw conflict("already_member", "This phone is already in your team");
+    throw alreadyMember();
   });
 
   mountRoute(app, listInvitesRoute, async ({ caller, query }) => {
@@ -66,13 +68,12 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
   });
 
   mountRoute(app, resendInviteRoute, async ({ caller, params, body }) => {
-    assertCan(caller, body.businessId, "team.manage");
-    const result = await deps.resendInvite(caller.userId, body.businessId, params.inviteId);
+    const { businessId, ...contact } = body;
+    assertCan(caller, businessId, "team.manage");
+    const result = await deps.resendInvite(caller.userId, businessId, params.inviteId, contact);
     if (result.ok) return result.value;
     if (result.error === "invite_used") throw conflict("invite_used", usedMessage);
-    if (result.error === "already_member") {
-      throw conflict("already_member", "This phone is already in your team");
-    }
+    if (result.error === "already_member") throw alreadyMember();
     throw notFound("not_found", noInviteMessage);
   });
 

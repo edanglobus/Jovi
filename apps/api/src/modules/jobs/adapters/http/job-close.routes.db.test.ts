@@ -384,3 +384,70 @@ describe("customer email through POST /v1/jobs/{jobId}/close on a real database"
     expect(await emailOfJob(other)).toBe("dana@example.com");
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-0008-contact-ends-at-close (B433), "Close answer".
+describe("what a close answers", () => {
+  interface Answer {
+    job: { address: string; notes: string | null; customFields: Record<string, unknown> };
+    close: { money: { amountCents: number } | null };
+  }
+  const answerOf = async (response: Response) => {
+    expect(response.status, await response.clone().text()).toBe(200);
+    return (await response.json()) as Answer;
+  };
+  /** An arrived job with every detail a hidden answer drops. */
+  const detailedJob = async (s: Shop) => {
+    const jobId = await arrivedJob(s);
+    await db.admin`
+      update jobs.jobs set notes = 'Gate code 1234', custom_fields = '{"car_make": "Honda"}'
+       where id = ${jobId}`;
+    return jobId;
+  };
+  const hidden = { address: "", notes: null, customFields: {} };
+  const shown = {
+    address: "1 Main St, Austin",
+    notes: "Gate code 1234",
+    customFields: { car_make: "Honda" },
+  };
+
+  it('Given a tech, when they close a job (done, and customer canceled), then the answer has the job with address "", notes null and custom fields empty, and the money as before', async () => {
+    const s = await shop();
+    const jobs = [await detailedJob(s), await detailedJob(s)] as const;
+    const canceled = {
+      businessId: s.businessId,
+      result: "customer_canceled",
+      cancelReason: "No one home",
+    };
+
+    const done = await answerOf(await close(s, s.ann, jobs[0], randomUUID(), 20_000));
+    const called = await answerOf(
+      await post(s.ann.app, s.ann.bearer, `/v1/jobs/${jobs[1]}/close`, canceled, randomUUID()),
+    );
+
+    expect(done.job).toMatchObject(hidden);
+    expect(called.job).toMatchObject(hidden);
+    expect([done.close.money?.amountCents, called.close.money]).toEqual([20_000, null]);
+  });
+
+  it("Given the same close sent again with the same key, then the answer hides the same", async () => {
+    const s = await shop();
+    const jobId = await detailedJob(s);
+    const key = randomUUID();
+    await answerOf(await close(s, s.ann, jobId, key, 20_000));
+
+    const again = await answerOf(await close(s, s.annAgain, jobId, key, 20_000));
+
+    expect(again.job).toMatchObject(hidden);
+  });
+
+  it("Given the owner closes or corrects a job, then the answer has address, notes and custom fields", async () => {
+    const s = await shop();
+    const jobId = await detailedJob(s);
+
+    const closed = await answerOf(await close(s, s.owner, jobId, randomUUID(), 20_000));
+    const corrected = await answerOf(await correct(s, jobId, randomUUID(), 25_000));
+
+    expect(closed.job).toMatchObject(shown);
+    expect(corrected.job).toMatchObject(shown);
+  });
+});

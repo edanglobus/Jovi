@@ -91,7 +91,8 @@ describe("web Jobs v4 Show older jobs", () => {
   it('Given Last 7 days with no `nextCursor`, when Show older jobs is pressed, then the date chip reads "Up to today", the other filters stay, and it asks page one from no start to the same end, with a `limit` of the rows held plus 25, 100 at most', async () => {
     const pressWith = async (held: number) => {
       const jobs = manyJobs(held);
-      api.table = () => page(jobs);
+      // Rows only in the answer Show older jobs counts: 80 rows drawn on every press are slow (B446).
+      api.table = (body) => page(body.from && body.techIds ? jobs : []);
       await openFresh(<JobsPage />);
       await filterBy("Last 7 days", "Dani");
       await press(older());
@@ -257,8 +258,12 @@ describe("web Jobs v4 Show older jobs", () => {
       [() => press(view("In progress")), { statuses: ["accepted", "on_the_way", "arrived"] }],
       [() => search("Belmont"), { q: "Belmont" }],
     ];
-    for (const [change, parts] of changes) {
-      api.table = fortyJobs();
+    // Two pages of one row each: the rows are drawn again on every press (B446).
+    const parts = { totals: { jobs: 2 } };
+    const first = page(manyJobs(1), { ...parts, nextCursor: "c2" });
+    const second = page(manyJobs(1, 30), parts);
+    api.table = (body) => (body.cursor === "c2" ? second : first);
+    for (const [change, asked] of changes) {
       await openFresh(<JobsPage />);
       await press(older());
       await press(rowOf("Customer 30"));
@@ -268,7 +273,7 @@ describe("web Jobs v4 Show older jobs", () => {
       await change();
 
       expect(opened).toBe(true);
-      expect(api.asked).toEqual([{ ...PLAIN, ...parts }]);
+      expect(api.asked).toEqual([{ ...PLAIN, ...asked }]);
       expect(dialog()).toBeNull();
     }
   });

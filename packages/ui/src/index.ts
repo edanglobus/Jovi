@@ -8,6 +8,7 @@ export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
 export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
+export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
 export { GroupCard, type GroupCardProps } from "./components/GroupCard";
@@ -39,6 +40,8 @@ export {
 } from "./components/ShareChoices";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { StepRow, type StepRowProps } from "./components/StepRow";
+export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./components/TabBar";
+export { TabPage, type TabPageProps } from "./components/TabPage";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";

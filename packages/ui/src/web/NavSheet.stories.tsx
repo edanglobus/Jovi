@@ -1,6 +1,7 @@
 // Web NavSheet: the sidebar over the page on a phone, open, and closed behind its button
 // (keys.spec.ts).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { mark } from "../../testing/story-pictures";
 import { Button } from "./Button";
 import { Logo } from "./Logo";
 import { NavItem } from "./NavItem";
@@ -20,7 +21,7 @@ function Example({ defaultOpen = false }: { defaultOpen?: boolean }) {
       >
         <Sidebar
           label="Main"
-          top={<Logo label="Servlex" />}
+          top={<Logo label="Servlex" mark={mark.uri} />}
           bottom={<NavItem label="Settings" icon="settings" href="#settings" />}
         >
           <NavItem label="Today" icon="home" href="#today" />

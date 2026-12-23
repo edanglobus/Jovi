@@ -1,6 +1,7 @@
 // Queue handler of 'documents.email_invoice' (B410): builds the PDF of a sent invoice, saves it,
-// then emails it. The save comes first, so what the customer has is always on file.
-// Spec: agent-os/specs/2026-12-22-2107-invoice-pdf-email
+// then emails it. The save comes first, so what the customer has is always on file. How the email
+// ended is settled on the invoice (B451).
+// Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0321-invoice-email-failed
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -10,9 +11,10 @@ import { invoiceDocument } from "./invoice-document";
 import { invoiceFile } from "./invoice-file";
 import type { InvoiceFileWriter, InvoicesRepo, InvoiceToEmail, PdfPort } from "./ports";
 import type { EmailInvoicePayload } from "./queue-kinds";
+import { settleFailedEmail } from "./settle-failed-email";
 
 export interface EmailInvoiceDeps {
-  invoices: Pick<InvoicesRepo, "toEmail">;
+  invoices: Pick<InvoicesRepo, "toEmail" | "settleEmail">;
   pdf: PdfPort;
   files: InvoiceFileWriter;
   sendInvoiceEmail: (email: InvoiceEmail) => Promise<void>;
@@ -33,7 +35,8 @@ function paidStatus(paid: boolean, paidWith: InvoiceToEmail["paidWith"]): Invoic
  */
 export const emailInvoice =
   (deps: EmailInvoiceDeps): QueueRun<EmailInvoicePayload> =>
-  async ({ id: queueItemId, businessId, payload }, { signal }) => {
+  async (item, { signal }) => {
+    const { id: queueItemId, businessId, payload } = item;
     const { invoiceId, emailId, paid, logoId } = payload;
     const ids = { queueItemId, businessId, invoiceId, emailId };
     const log = deps.logger.child(ids);
@@ -70,7 +73,10 @@ export const emailInvoice =
       if (reason === undefined) throw error;
       log.error("invoice email failed", { error, reason });
       deps.errorReporter.capture(error, { ...ids, reason });
+      await settleFailedEmail(deps)(item);
       return;
     }
     log.info("invoice email sent", { reason: "sent" });
+    // Clears the mark of an earlier try. An error here sends again with the same key: one email.
+    await deps.invoices.settleEmail({ businessId, invoiceId, emailId, failed: false });
   };

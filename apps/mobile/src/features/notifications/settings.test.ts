@@ -16,7 +16,15 @@ const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
 
 const TECH = ["job_offer", "job_reminder", "job_changed", "week_closed"] as const;
-const OWNER = ["job_taken", "job_not_taken", "job_closed", "job_stuck", "evening_summary"] as const;
+const OWNER = [
+  "job_taken",
+  "job_not_taken",
+  "job_closed",
+  "job_stuck",
+  "job_added",
+  "invoice_email_failed",
+  "evening_summary",
+] as const;
 
 function all(): NotificationSetting[] {
   return [

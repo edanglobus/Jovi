@@ -12,6 +12,12 @@
   --color-brand-600: #155EEF;
   --color-brand-700: #004EEB;
   --color-brand-800: #0040C1;
+  --color-chart-blue-50: #E4EDFF;
+  --color-chart-blue-100: #CADCFF;
+  --color-chart-blue-200: #BBD2FC;
+  --color-chart-blue-300: #A3C2FB;
+  --color-chart-blue-400: #7AA6F5;
+  --color-chart-blue-500: #5086EE;
   --color-gray-25: #FBFAF8;
   --color-gray-50: #F7F6F3;
   --color-gray-100: #F1EFEA;
@@ -47,6 +53,7 @@
   --color-bg-hover: #F7F6F3;
   --color-bg-selected: #F1EFEA;
   --color-bg-brand-subtle: #F5F8FF;
+  --color-bg-brand-selected: #EFF4FF;
   --color-border-default: #E6E3DC;
   --color-border-strong: #D6D2C9;
   --color-border-brand: #84ADFF;
@@ -67,6 +74,16 @@
   --color-status-info-bg: #EFF4FF;
   --color-fg-brand: #155EEF;
   --color-fg-icon: #6F7682;
+  --color-chart-card-tint: #E4EDFF;
+  --color-chart-kept: #5086EE;
+  --color-chart-light: #BBD2FC;
+  --color-chart-stripe: #A3C2FB;
+  --color-chart-parts: #D6D2C9;
+  --color-chart-none: #F1EFEA;
+  --color-chart-busy-2: #CADCFF;
+  --color-chart-busy-3: #A3C2FB;
+  --color-chart-busy-4: #7AA6F5;
+  --color-chart-best: #0040C1;
   --radius-badge: 6px;
   --radius-control: 8px;
   --radius-card: 12px;

@@ -3,7 +3,7 @@
 // with its hooks in happy-dom; getApi is a fake that answers by route id.
 // Dates: Nov 30 2026 in America/Chicago (CST, UTC-6); the photo was taken at 3:18 PM.
 // Assumed markup: the card is `<section data-card="close-photo">` in the drawer, after the
-// Payment part; its photo is an `<img>` inside a `<button>`; a failed image or call shows
+// Money part (B374, before: Payment); its photo is an `<img>` inside a `<button>`; a failed image or call shows
 // "Photo didn't load" and a "Try again" `<button>` in the card. The full size overlay is a
 // second role="dialog" (not inside the drawer's panel) with a "Close" `<button>` and an `<img>`.
 import type { ClosePhoto, JobDetail, JobListItem } from "@jovi/shared";
@@ -158,7 +158,7 @@ let root: Root;
 let client: QueryClient;
 
 const settle = async () => {
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 9; i += 1) {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5);
     });
@@ -236,19 +236,21 @@ afterEach(() => {
 });
 
 describe("Web: Job drawer close photo (B314)", () => {
-  it('Given a done job with a close photo, when the drawer opens, then a Close photo card shows under Money with "Taken by Dani at close · 3:18 PM", the photo and "Click to open full size"', async () => {
+  it('Given a done job with a close photo, when the drawer opens, then a Photo of the finished work card (B374, before: Close photo) shows under Money with "Taken by Dani at close · 3:18 PM", the photo and "Click to open full size"', async () => {
     await openJob();
 
     const shown = words(card());
 
-    expect(shown).toContain("Close photo");
+    expect(shown).toContain("Photo of the finished work");
     expect(shown).toContain("Taken by Dani at close · 3:18 PM");
     expect(shown).toContain("Click to open full size");
     expect(cardImage()?.getAttribute("src")).toBe(
       "https://storage.example.invalid/sign/job-media/a.jpg?token=link-1",
     );
-    expect(drawerText().indexOf("Payment")).toBeGreaterThanOrEqual(0);
-    expect(drawerText().indexOf("Close photo")).toBeGreaterThan(drawerText().indexOf("Payment"));
+    expect(drawerText().indexOf("Money")).toBeGreaterThanOrEqual(0);
+    expect(drawerText().indexOf("Photo of the finished work")).toBeGreaterThan(
+      drawerText().indexOf("Money"),
+    );
     expect(photoAsks()).toEqual([
       { id: "getJobClosePhoto", params: { jobId: JOB }, query: { businessId: A }, body: undefined },
     ]);
@@ -262,6 +264,7 @@ describe("Web: Job drawer close photo (B314)", () => {
     expect(photoAsks()).toHaveLength(1);
     expect(card()).toBeNull();
     expect(shown).not.toContain("Close photo");
+    expect(shown).not.toContain("Photo of the finished work");
   });
 
   it("Given an open or canceled job, when the drawer opens, then the close photo is not asked for and no card shows", async () => {
@@ -352,7 +355,7 @@ describe("Web: Job drawer close photo (B314)", () => {
     await settle();
     const afterEsc = {
       overlay: overlay() !== undefined,
-      drawer: drawerText().includes("Close photo"),
+      drawer: drawerText().includes("Photo of the finished work"),
       focus: document.activeElement === cardImage()?.closest("button"),
     };
     await press(cardImage()?.closest("button"));
@@ -360,7 +363,7 @@ describe("Web: Job drawer close photo (B314)", () => {
     await press(again ? named(again, "Close") : null);
     const afterClose = {
       overlay: overlay() !== undefined,
-      drawer: drawerText().includes("Close photo"),
+      drawer: drawerText().includes("Photo of the finished work"),
       focus: document.activeElement === cardImage()?.closest("button"),
     };
 

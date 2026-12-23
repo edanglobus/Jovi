@@ -1,0 +1,23 @@
+// Calls that failed after their job's panel closed or moved to another job (B443, B374): one per job,
+// newest first, for the page's banner. Opening that job, or another business, drops its line.
+import { useState } from "react";
+
+type Send = { businessId: string; jobId: string };
+type Late<S> = { code: string | null; send: S };
+
+export function useLateFailures<S extends Send>(
+  businessId: string | null,
+  openJobId: string | null,
+) {
+  const [late, setLate] = useState<Late<S>[]>([]);
+  // Set during render, so B never shows A's. An open job says its failures in its own panel.
+  const stays = ({ send }: Late<S>) => send.businessId === businessId && send.jobId !== openJobId;
+  if (!late.every(stays)) setLate(late.filter(stays));
+  const drop = (jobId: string) => setLate((all) => all.filter(({ send }) => send.jobId !== jobId));
+  return {
+    late,
+    drop,
+    add: (one: Late<S>) =>
+      setLate((all) => [one, ...all.filter(({ send }) => send.jobId !== one.send.jobId)]),
+  };
+}

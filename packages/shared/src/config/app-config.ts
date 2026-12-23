@@ -15,6 +15,9 @@ export const appEnvSchema = optionalEnv(z.enum(appEnvs)).transform((env): AppEnv
 /** A url without its trailing slash, so paths join the same way everywhere. */
 export const baseUrlSchema = z.url().transform((url) => url.replace(/\/+$/, ""));
 
+/** The app's page in a store. */
+export const storeUrlSchema = z.url({ protocol: /^https$/ });
+
 /** Parses env with a schema; on failure throws one message with each bad name, never a value. */
 export function parseEnv<T extends z.ZodType>(
   schema: T,
@@ -57,6 +60,11 @@ const appConfigSchema = z
     EXPO_PUBLIC_EMAIL_LOGIN: optionalEnv(z.enum(["on", "off"])),
     // `webStayLoggedIn`: "on" means this web origin forwards /auth/web-session to the API (B118).
     EXPO_PUBLIC_WEB_STAY_LOGGED_IN: optionalEnv(z.enum(["on", "off"])),
+    // Help shows it with "Email us" (B328). Not set: neither shows.
+    EXPO_PUBLIC_SUPPORT_EMAIL: optionalEnv(z.email()),
+    // The join page's store buttons (B478). Not set: no button.
+    EXPO_PUBLIC_APP_STORE_URL: optionalEnv(storeUrlSchema),
+    EXPO_PUBLIC_PLAY_STORE_URL: optionalEnv(storeUrlSchema),
   })
   // Sign-in codes and tokens go to these urls: only a local build may use plain http.
   .superRefine((config, ctx) => {

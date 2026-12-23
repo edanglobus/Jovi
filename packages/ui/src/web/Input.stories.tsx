@@ -11,8 +11,15 @@ export default meta;
 export const States: StoryObj = {
   render: () => (
     <div className="flex max-w-[360px] flex-col gap-5 bg-bg-page p-6 font-sans">
-      <Input label="Search" hideLabel icon="search" placeholder="Search jobs, customers, phone" />
       <Input
+        type="search"
+        label="Search"
+        hideLabel
+        icon="search"
+        placeholder="Search jobs, customers, phone"
+      />
+      <Input
+        type="search"
         label="Search (focus)"
         hideLabel
         icon="search"

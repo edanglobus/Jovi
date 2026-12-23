@@ -2,7 +2,8 @@
 // sent copy is frozen; a fix is a new version with the same number. Paid is marked by hand: no
 // card is charged and the ledger never changes here. A sent invoice is
 // emailed to the customer as a PDF.
-// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email
+// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
+// 2026-12-23-0002-undo-invoice-paid, 2026-12-23-0321-invoice-email-failed
 import { z } from "zod";
 import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
 import { businessAddressSchema } from "./identity";
@@ -36,7 +37,7 @@ export const invoiceSchema = z.object({
     .object({ name: z.string().nullable(), address: z.string().nullable() })
     .nullable()
     .describe(
-      "The customer: live on a draft, as it was at the send after. Null for a tech whose job closed more than TECH_CONTACT_HOURS ago, and after an erase",
+      "The customer: live on a draft, as it was at the send after. Null for a tech once their job is closed, and after an erase",
     ),
   sentTo: z
     .string()
@@ -51,7 +52,16 @@ export const invoiceSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
-  paidAt: z.iso.datetime().nullable().describe("When a person marked it paid"),
+  emailFailedAt: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "When its last email failed for good: the provider refused it, or every try failed. Null while it is being tried, once it goes out, after a resend (until that fails too), once replaced and after an erase. Always null to a technician who added the job: the owner sees it (B451)",
+    ),
+  paidAt: z.iso
+    .datetime()
+    .nullable()
+    .describe("When a person marked it paid; null again after undoInvoicePaid"),
   paymentMethod: z.enum(paymentMethods).nullable(),
 });
 export type Invoice = z.infer<typeof invoiceSchema>;
@@ -96,7 +106,7 @@ const totalTooLarge = {
 const tooManyEmails = {
   status: 429,
   code: "rate_limited",
-  when: "Too many invoice emails in an hour, sends and resends together: for this job (all versions) or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
+  when: "Too many invoice emails in an hour, sends and resends together: for this job (all versions), to this address or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
 } as const;
 
 // Spec: agent-os/specs/2026-12-22-1802-invoice-api
@@ -258,6 +268,30 @@ export const payInvoice = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-23-0002-undo-invoice-paid
+export const undoInvoicePaid = defineRoute({
+  id: "undoInvoicePaid",
+  method: "post",
+  path: "/v1/invoices/{invoiceId}/undo-paid",
+  tag: "documents",
+  summary:
+    "Undo a paid mark made by mistake: the invoice is sent (unpaid) again and can be revised or marked paid again. Saves who and when; the paid mark stays in the audit log. Emails nobody, and changes no split, balance or job amount",
+  // The owner's right to fix money after the fact; a tech may mark paid but not undo it.
+  access: "job.change_amount_after_close",
+  idempotent: true,
+  params: invoiceParams,
+  body: inBusiness,
+  response: { status: 200, schema: invoiceAnswer },
+  errors: [
+    notFound,
+    {
+      status: 409,
+      code: "invoice_not_paid",
+      when: "This version is not paid: a draft, unpaid, replaced, or undone already",
+    },
+  ],
+});
+
 /** How long a link to an invoice's PDF works. Short: the file holds the customer's address. */
 export const INVOICE_PDF_LINK_SECONDS = 60;
 
@@ -278,6 +312,11 @@ export const resendInvoice = defineRoute({
     notFoundOrErased,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
     { status: 409, code: "invoice_replaced", when: "A newer version was sent: resend that one" },
+    {
+      status: 409,
+      code: "sent_as_paid",
+      when: "It went out marked paid and that was undone (undoInvoicePaid): its PDF still says paid. Make a new version",
+    },
     tooManyEmails,
   ],
 });
@@ -303,7 +342,7 @@ export const getInvoicePdf = defineRoute({
   errors: [
     {
       ...notFound,
-      when: `${notFound.when}; the job's customer was erased; a tech's job closed more than TECH_CONTACT_HOURS ago; or Storage refused the link`,
+      when: `${notFound.when}; the job's customer was erased; the caller is a tech and their job is closed; or Storage refused the link`,
     },
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: it has no PDF" },
     {
@@ -327,6 +366,7 @@ export const invoiceRoutes = [
   sendInvoice,
   reviseInvoice,
   payInvoice,
+  undoInvoicePaid,
   resendInvoice,
   getInvoicePdf,
 ] as const;

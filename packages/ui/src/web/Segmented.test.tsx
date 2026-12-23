@@ -63,7 +63,18 @@ describe("@jovi/ui/web Segmented", () => {
     expect(week?.className).toContain("data-checked:border-border-default");
     expect(day?.className).toContain("text-text-secondary");
     expect(day?.className).toContain("focus-visible:ring-focus-ring");
-    expect(view.host.querySelector('[role="radiogroup"]')?.className).toContain("bg-bg-selected");
+    expect(view.host.querySelector('[role="radiogroup"]')?.className).toContain("bg-bg-surface");
+    view.done();
+  });
+
+  it("Given a form field (B321), then its label shows once for the eye, the group keeps the name, and the options share the full width", () => {
+    const view = mount(<Segmented field label="How" options={options} value={null} />);
+    const group = view.host.querySelector('[role="radiogroup"]');
+    const label = [...view.host.querySelectorAll("span")].find((one) => one.textContent === "How");
+    expect(group?.getAttribute("aria-label")).toBe("How");
+    expect(label?.getAttribute("aria-hidden")).toBe("true");
+    expect(group?.className).toContain("w-full");
+    for (const radio of view.radios()) expect(radio.className).toContain("flex-[1_0_0]");
     view.done();
   });
 

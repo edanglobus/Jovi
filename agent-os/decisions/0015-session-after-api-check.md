@@ -1,6 +1,6 @@
 # 0015 How the API makes a Supabase session, and who owns the SMS code
 
-Status: accepted (third secret key use, B173 Storage writer, approved by Edan on #515, 2026-12-20; fourth use, B318 `LogoReader`, approved by Edan on #574, 2026-12-21; fifth use, B182 job `backup-files`, reads every bucket but `exports` and `imports` for the nightly copy, outside the API and in its own identity, approved by Edan on 2026-12-22; bucket `invoices` added to the Storage writer and remover, B410, approved by Edan on 2026-12-22, recorded on #667); point 4 (SMS code) superseded in part by 0020 for V0, the session path stands
+Status: accepted (third secret key use, B173 Storage writer, approved by Edan on #515, 2026-12-20; fourth use, B318 `LogoReader`, approved by Edan on #574, 2026-12-21; fifth use, B182 job `backup-files`, reads every bucket but `exports` and `imports` for the nightly copy, outside the API and in its own identity, approved by Edan on 2026-12-22; bucket `invoices` added to the Storage writer and remover, B410, approved by Edan on 2026-12-22, recorded on #667; the logo reader also for the invoice PDF, B454, approved by Edan on 2026-12-22, recorded on #714); point 4 (SMS code) superseded in part by 0020 for V0, the session path stands
 Date: 2026-12-14
 
 ## Context
@@ -100,6 +100,11 @@ These are hard requirements, each becomes an acceptance line:
   code, and saves to `<business_id>/<invoice_id>.pdf` of a row the handler read with no caller. The
   remover deletes there only the PDF of an invoice whose customer was erased, at exactly that path.
   People read a PDF with a link signed with their own token, checked by Storage RLS
+- **Invoice PDF for the fourth use (B454, approved by Edan on 2026-12-22, recorded on #714):** the
+  logo reader may also be used while the documents module's `documents.email_invoice` queue handler
+  makes the invoice PDF. This is the only addition to the "only to the `/logo/{token}` route" rule
+  above; no other queue or request-path code gets it. No new key and no wider access: read-only, `logos` only, the business's own current logo.
+  With no logo, or when it can't be read, the PDF shows the business name
 - Same answer and same work for known and unknown phone, email or username (B37, B42)
 - Hosted project: Auth signup off, anonymous off, phone and email providers off; a smoke test
   that `/signup` and `/otp` with the publishable key answer provider-disabled. The dev project

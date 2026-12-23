@@ -15,8 +15,9 @@ import {
 } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubWindowWidth } from "../../../test/match-media.fake";
+import { loadNewJob } from "../new-job";
 import { ShellLayout } from ".";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -181,6 +182,9 @@ async function pickLogOut() {
     "Log out",
   );
 }
+
+// The New job form is a file of its own; the shell has it by the time a person presses.
+beforeAll(loadNewJob);
 
 beforeEach(() => {
   auth.actions = OWNER_ALL;

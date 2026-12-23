@@ -4,6 +4,7 @@ import {
   type BusinessActions,
   type DateFormat,
   formatDate,
+  isGoneCode,
   type Job,
   type JobContact,
   type JobWork,
@@ -11,7 +12,6 @@ import {
   type OfferView,
   phonePointSchema,
 } from "@jovi/shared";
-import { isGoneCode } from "./screen-state";
 import { type PhoneLocation, READING_TIMEOUT_MS, readWithin } from "./status-point";
 
 export type OfferCard =

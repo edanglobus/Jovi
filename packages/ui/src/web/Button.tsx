@@ -1,5 +1,5 @@
 // Web Button (Figma 287:448): white pill, four variants, three sizes. Same props as the phone (B350).
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
@@ -15,12 +15,13 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: ButtonSize;
   /** Icon before the label. */
   icon?: IconName;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 // Press sets its fill too (`active:`): a touch screen has no hover.
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: `border-text-primary bg-bg-surface font-[600] text-text-primary hover:bg-bg-selected active:bg-bg-selected ${RAISED_SHADOW}`,
-  secondary: `border-border-strong bg-bg-surface font-[500] text-text-secondary hover:bg-bg-selected active:bg-bg-selected ${LINE_SHADOW}`,
+  secondary: `border-border-strong bg-bg-surface font-[500] text-text-secondary hover:bg-bg-selected active:bg-bg-selected aria-pressed:bg-bg-selected aria-pressed:text-text-primary ${LINE_SHADOW}`,
   tertiary:
     "bg-transparent font-[600] text-text-link hover:bg-bg-brand-subtle active:bg-bg-brand-subtle",
   destructive:

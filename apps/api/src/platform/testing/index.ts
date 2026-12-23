@@ -10,4 +10,5 @@ export {
   untilWaiting,
   waitingBehind,
 } from "./gate";
+export { letItRun, noWait } from "./no-wait";
 export { startTestDb, type TestDb, type TestDbOptions } from "./test-db";
