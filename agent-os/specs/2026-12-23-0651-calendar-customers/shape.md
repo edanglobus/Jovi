@@ -51,6 +51,22 @@ Figma page 08, section 404:6589.
   action in the permission matrix, owner only at the start. The audit log says which fields changed,
   never the values. A phone another customer of the business has is refused, never merged
 
+### `editCustomer` contract (B503)
+
+- `PATCH /v1/customers/{customerId}`, tag customers, access `customer.edit` (new key, owner only). The
+  route and the database also ask `customer.view`: the answer is the whole customer, and the 409 tells
+  that a phone is known. The existing owner roles get the key in the migration
+- Body: `businessId`, and at least one of `name` (up to 80), `phone` (typed any way, saved as E.164),
+  `email` (`customerEmailSchema`), `lastAddress` (up to 300, the card's word). Only sent fields change
+- `null` clears name, email and address; a blank name or address clears too, as a job's notes. The
+  phone is never empty: `null` or blank is 400, because it is the customer's key
+- Answer: 200 `{ customer }`, the same `customerCardSchema` as `getCustomer`
+- Errors: 400 `validation_failed`; 404 `not_found` (not in the business, no such customer, erased or
+  deleted); 409 `customer_phone_taken`. The 409 never says who has the phone
+- Database door: `customers.edit(business uuid, customer uuid, changes jsonb)`, for `jovi_api` only.
+  `changes` has only the sent keys `name`, `phone`, `email`, `last_address`. Answers `{outcome: edited}`
+  plus the fields of `customers.by_id`, or `{outcome: phone_taken}` or `{outcome: not_found}`
+
 ## Small choices (Claude's, easy to change)
 
 - Edit on the customer page shows only to those who may edit
@@ -59,6 +75,21 @@ Figma page 08, section 404:6589.
 - B502: the name follows the board: without `customer.view` it is null on the caller's own jobs too
 - B502: `includeCanceled` is the text `true` or `false`; `jobs.calendar` takes it as a last argument
   with a default, so the API version still running keeps working
+- B503: no `updatedAt` check. Only estimates have one (B417, B486); jobs, invoices and business details
+  have none and no standard asks for it. Two edits of different fields both stay
+- B503: an edit that changes nothing writes nothing, so no audit row. Own phone typed again is fine
+- B503: only the business's live customers hold a phone. One of an erased or deleted customer, or of
+  another business, is free
+- B503: `lastAddress` is the address the next job starts with. Saved jobs keep their own address, and a
+  new job for the customer still sets the name and last address, as today
+- B503: a tech on an open job sees the new phone, as they must call it. On a job they added they still
+  see the name and email they typed (B435)
+- B503: what the owner saved stays when a tech undoes the add that made the customer or filled the
+  field, also when the value is the same (as an email saved again, `jobs.keep_saved_email`)
+- B503: a sent invoice keeps its name, address and email, so a resend goes to the email it was sent to.
+  Revising the invoice is enough to send it to the new one (decided)
+- B503: a receipt link keeps reading the customer's name live, so a spelling fix shows. Its address and
+  money stay (decided)
 
 ## Out of scope
 

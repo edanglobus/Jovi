@@ -212,9 +212,55 @@ export const getCustomer = defineRoute({
   ],
 });
 
+/** What an edit may change. A field left out stays as it is. */
+const customerEditFields = z.object({
+  name: z.string().trim().max(80).nullable().optional().describe("null or blank clears it"),
+  phone: phoneSchema.optional().describe("Typed any way; saved as E.164. It can't be cleared"),
+  email: customerEmailSchema.nullable().optional().describe("Saved lower case; null clears it"),
+  lastAddress: z
+    .string()
+    .trim()
+    .max(300)
+    .nullable()
+    .optional()
+    .describe("null or blank clears it. Saved jobs keep their own address"),
+});
+
+export const editCustomer = defineRoute({
+  id: "editCustomer",
+  method: "patch",
+  path: "/v1/customers/{customerId}",
+  tag: "customers",
+  summary:
+    "Change a customer's name, phone, email or address; only the fields sent change. Saved jobs and sent invoices keep what they have. Needs customer.view too (the answer is the whole customer)",
+  access: "customer.edit",
+  params: z.object({ customerId: z.uuid() }),
+  body: z
+    .object({ businessId: z.uuid(), ...customerEditFields.shape })
+    .refine((body) => Object.keys(customerEditFields.shape).some((key) => key in body), {
+      message: "Send at least one field to change",
+    }),
+  response: { status: 200, schema: z.object({ customer: customerCardSchema }) },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such customer (or it was erased)",
+    },
+    {
+      status: 409,
+      code: "customer_phone_taken",
+      when: "Another customer of the business has this phone. Nothing is saved, and it does not say who",
+    },
+  ],
+});
+
+export type EditCustomer = z.infer<typeof editCustomer.body>;
+
 export const customerRoutes = [
   lookupCustomer,
   eraseCustomer,
   searchCustomers,
   getCustomer,
+  editCustomer,
 ] as const;

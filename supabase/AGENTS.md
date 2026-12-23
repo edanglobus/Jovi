@@ -167,6 +167,9 @@
   value on an added job joins `jobs.remove_added_job`. Lock order: job, customer
   (`customers.lock_customer`), then `jobs.tech_adds`. `customers.erase` goes the other way (customer,
   then jobs): safe only because it refuses open jobs, and an undo takes only an open one
+- Edit a customer (B503): `customers.edit` (`jovi_api`, `customer.edit` and `customer.view` live). A new
+  way to save a customer's fields for the owner calls the door `jobs.keep_saved_customer` (granted to no
+  one) after the write, or a tech's undo of an add takes the saved value back
 - Jobs table (B371): `jobs.jobs_table` (`jovi_api`, job.view_all live). It and `jobs.search_jobs`
   read one filter, `jobs.matching_jobs`, and one row, `jobs.list_row`: a new filter or a "who sees
   what" change goes there. When a job is late or needs the owner is only in `jobs.late_since` and

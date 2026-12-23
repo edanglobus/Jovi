@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   apiRoutes,
+  customerCardSchema,
   customerListItemSchema,
   customerLookupSchema,
   customerSchema,
+  editCustomer,
   getJobWork,
   lookupCustomer,
   searchCustomers,
@@ -163,5 +165,75 @@ describe("getJobWork customer email contract", () => {
     const parsed = getJobWork.response.schema.shape.customer.safeParse(customer);
 
     expect(parsed.success).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0651-calendar-customers (B503)
+describe("editCustomer contract (B503)", () => {
+  const edit = (fields: Record<string, unknown>) =>
+    editCustomer.body.safeParse({ businessId: BUSINESS, ...fields });
+
+  it("Given the API routes, when they are listed, then editCustomer is a PATCH with its own action and answers the customer card", () => {
+    expect(apiRoutes.map((route) => route.id)).toContain("editCustomer");
+    expect([editCustomer.method, editCustomer.path, editCustomer.access]).toEqual([
+      "patch",
+      "/v1/customers/{customerId}",
+      "customer.edit",
+    ]);
+    expect(editCustomer.response.status).toBe(200);
+    expect(editCustomer.response.schema.shape.customer).toBe(customerCardSchema);
+    expect(editCustomer.errors.map((e) => `${e.status} ${e.code}`)).toEqual(
+      expect.arrayContaining(["404 not_found", "409 customer_phone_taken"]),
+    );
+  });
+
+  it("Given a name, phone, email and address, when the body is parsed, then the phone is E.164, the email lower case and the rest trimmed", () => {
+    const parsed = edit({
+      name: "  Carla Ruiz ",
+      phone: "(555) 123-4567",
+      email: " Carla@Example.com ",
+      lastAddress: " 9 Oak Ave ",
+    });
+
+    expect(parsed.data).toEqual({
+      businessId: BUSINESS,
+      name: "Carla Ruiz",
+      phone: "+15551234567",
+      email: "carla@example.com",
+      lastAddress: "9 Oak Ave",
+    });
+  });
+
+  it("Given only one field, when the body is parsed, then no other field is added", () => {
+    const parsed = edit({ name: "Carla" });
+
+    expect(parsed.data).toEqual({ businessId: BUSINESS, name: "Carla" });
+  });
+
+  it("Given a name, email or address that is null, when the body is parsed, then it is taken (null clears it)", () => {
+    const parsed = edit({ name: null, email: null, lastAddress: null });
+
+    expect(parsed.data).toEqual({
+      businessId: BUSINESS,
+      name: null,
+      email: null,
+      lastAddress: null,
+    });
+  });
+
+  it.each([
+    ["no field to change", {}],
+    ["a phone that is null", { phone: null }],
+    ["a blank phone", { phone: " " }],
+    ["a phone that is not a phone", { phone: "12" }],
+    ["an email that is not an email", { email: "carla" }],
+    ["a name over 80 characters", { name: "a".repeat(81) }],
+    ["an address over 300 characters", { lastAddress: "a".repeat(301) }],
+  ])("Given %s, when the body is parsed, then it is refused", (_, fields) => {
+    const good = edit({ name: "a".repeat(80), lastAddress: "a".repeat(300) });
+    const bad = edit(fields);
+
+    expect(good.success).toBe(true);
+    expect(bad.success).toBe(false);
   });
 });
