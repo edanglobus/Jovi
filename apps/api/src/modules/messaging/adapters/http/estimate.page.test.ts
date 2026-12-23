@@ -2,7 +2,8 @@
 // database that answers messaging.estimate_page and jobs.decide_estimate like the real ones
 // (supabase/tests/estimate_approve_page.sql). The real send, page and decision together are in
 // estimate.page.db.test.ts.
-// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+// Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page, and for the address in the link (B533)
+// agent-os/specs/2026-12-23-2046-estimate-link-email
 
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
@@ -126,6 +127,8 @@ const connectionLost = () =>
   Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
 
 const goodToken = () => makeEstimateToken(SECRET, BUSINESS, ESTIMATE);
+/** The hash of an address, as the link of B533 carries it. */
+const INBOX = "5e".repeat(32);
 
 /** The page's words, tags stripped, so a test reads what a person sees. */
 const shownText = (html: string) =>
@@ -160,7 +163,8 @@ describe("estimate page: open", () => {
     const { status, html, shown } = await open(app);
 
     expect(status).toBe(200);
-    expect(reads()).toEqual([["system", BUSINESS, ESTIMATE]]);
+    // null: a link with no address in it.
+    expect(reads()).toEqual([["system", BUSINESS, ESTIMATE, null]]);
     for (const words of [
       "BH",
       "Bright Home Services",
@@ -441,7 +445,7 @@ describe("estimate page: the answer", () => {
       const { status, html, shown } = await press(app, decision);
 
       expect(status).toBe(200);
-      expect(decisions()).toEqual([["system", BUSINESS, ESTIMATE, decision]]);
+      expect(decisions()).toEqual([["system", BUSINESS, ESTIMATE, decision, null]]);
       expect(shown).toContain(words);
       expect(hasButtons(html)).toBe(false);
     },
@@ -468,6 +472,7 @@ describe("estimate page: the answer", () => {
     ["replaced", closed, 410, "Bright Home Services"],
     ["expired", closed, 410, "Bright Home Services"],
     ["job_closed", closed, 410, "Bright Home Services"],
+    ["email_changed", closed, 410, "Bright Home Services"],
     ["already_decided", decided("declined"), 409, "Estimate declined"],
     ["already_decided", decided("approved"), 200, "Estimate approved"],
     ["not_found", notFound, 404, LINK_BAD],
@@ -500,5 +505,21 @@ describe("estimate page: the answer", () => {
     expect(bad.map((page) => page.status)).toEqual([400, 400, 400, 400, 400, 400]);
     expect(big.status).toBe(413);
     expect(decisions()).toEqual([]);
+  });
+
+  it("Given a link with an address in it, when it is opened and answered, then the database is asked with that address's hash each time, and no log line holds it", async () => {
+    const { app, reads, decisions, lines } = setup();
+    const token = makeEstimateToken(SECRET, BUSINESS, ESTIMATE, INBOX);
+
+    await open(app, token);
+    const page = await post(app, "decision=approved", { token });
+
+    expect(page.status).toBe(200);
+    expect(reads()).toEqual([
+      ["system", BUSINESS, ESTIMATE, INBOX],
+      ["system", BUSINESS, ESTIMATE, INBOX],
+    ]);
+    expect(decisions()).toEqual([["system", BUSINESS, ESTIMATE, "approved", INBOX]]);
+    expect(lines.join("\n")).not.toContain(INBOX);
   });
 });

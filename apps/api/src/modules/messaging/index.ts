@@ -176,8 +176,8 @@ export function createMessagingModule(deps: {
       ...estimates,
       unsubscribeUrl: stableUnsubscribeUrl,
       webAddress,
-      estimateUrl: (businessId, estimateId) =>
-        `${publicApiUrl}/e/${makeEstimateToken(secret, businessId, estimateId)}`,
+      estimateUrl: (businessId, estimateId, inbox) =>
+        `${publicApiUrl}/e/${makeEstimateToken(secret, businessId, estimateId, inbox)}`,
       ...deps,
     }),
     estimatePage: estimatePage(estimates),

@@ -1,5 +1,5 @@
 // Postgres side of EstimateRepo: messaging.estimate_email and estimate_page (migration
-// 20261224000000, B333). Both run with no caller: the outbox listener, and the page after the link
+// 20261224020000, B333, B533). Both run with no caller: the outbox listener, and the page after the link
 // token checked out.
 import { centsSchema, estimateDecisions } from "@jovi/shared";
 import { z } from "zod";
@@ -11,6 +11,7 @@ const emailAnswer: z.ZodType<EstimateEmailFacts> = z.discriminatedUnion("outcome
   z.object({
     outcome: z.literal("send"),
     to: z.string(),
+    inbox: z.string(),
     name: z.string(),
     phone: z.string().nullable(),
     address: postalAddress,
@@ -68,7 +69,7 @@ const pageAnswer: z.ZodType<EstimatePageFacts> = z.discriminatedUnion("outcome",
 ]);
 
 export function createEstimateRepo(db: Db): EstimateRepo {
-  const ask = (sql: string, params: string[]) =>
+  const ask = (sql: string, params: (string | null)[]) =>
     db.asSystem(async (query) => {
       const [row] = await query<{ answer: unknown }>(sql, params);
       return row?.answer;
@@ -78,9 +79,13 @@ export function createEstimateRepo(db: Db): EstimateRepo {
       emailAnswer.parse(
         await ask("select messaging.estimate_email($1, $2) as answer", [businessId, estimateId]),
       ),
-    page: async (businessId, estimateId) =>
+    page: async (businessId, estimateId, inbox) =>
       pageAnswer.parse(
-        await ask("select messaging.estimate_page($1, $2) as answer", [businessId, estimateId]),
+        await ask("select messaging.estimate_page($1, $2, $3) as answer", [
+          businessId,
+          estimateId,
+          inbox,
+        ]),
       ),
   };
 }
