@@ -10,6 +10,7 @@ export { CodeBoxes, type CodeBoxesProps } from "./components/CodeBoxes";
 export { DetailPage, type DetailPageProps } from "./components/DetailPage";
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog";
 export { DisclosureRow, type DisclosureRowProps } from "./components/DisclosureRow";
+export { EmptyState, type EmptyStateProps } from "./components/EmptyState";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";

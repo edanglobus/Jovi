@@ -3,3 +3,4 @@
 export { AppLogo } from "./AppLogo";
 export { Mascot } from "./Mascot";
 export { MascotPeek } from "./MascotPeek";
+export { MascotWithApp } from "./MascotWithApp";

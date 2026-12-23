@@ -94,7 +94,6 @@ export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChi
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
-export { HeadlinePanel, type HeadlinePanelProps } from "./HeadlinePanel";
 export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { Icon, type IconName, type IconProps } from "./Icon";
 export { Input, type InputProps } from "./Input";
@@ -116,7 +115,6 @@ export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PeekOver, type PeekOverProps } from "./PeekOver";
 export { PeriodPicker, type PeriodPickerProps } from "./PeriodPicker";
 export { PhoneFrame, type PhoneFrameProps } from "./PhoneFrame";
-export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";
 export { PreviewPanel, type PreviewPanelProps } from "./PreviewPanel";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
 export {
@@ -126,6 +124,7 @@ export {
   type RankTableRow,
 } from "./RankTable";
 export { RunningChart, type RunningChartLine, type RunningChartProps } from "./RunningChart";
+export { ScenePanel, type ScenePanelProps } from "./ScenePanel";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Sidebar, type SidebarProps } from "./Sidebar";

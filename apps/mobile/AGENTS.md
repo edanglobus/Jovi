@@ -134,7 +134,7 @@ npx expo-doctor              # diagnose dependency and config issues
   401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
-- `features/brand`: `AppLogo`, `Mascot` (`pose`, `size`) and `MascotPeek` (wraps the one card that needs a look). Only
+- `features/brand`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (Welcome) and `MascotPeek` (wraps the one card that needs a look). Only
   this folder names his pictures; one per screen, never beside amounts, errors or a delete. The phone's start screen
   (`app.json`, `mascot-start.ts`) shows him in the size of the loading page after it. New pose: `scripts/brand-mascot.mjs`
 - Help (B328, `features/help`): logic in `help.ts`, shared rules and steps in `@jovi/shared` (`help.ts`,

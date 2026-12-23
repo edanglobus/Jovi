@@ -46,7 +46,7 @@ His name and look may still change after the trademark check. Then only the bran
 - **B543** Phone: closing a job. `idle` while the tech checks the amounts, then `cheer` once, then `laugh`. The split shows
   at once and never waits for him. Next job works during the movement
 - **B544** Phone My month: "Your best month yet" when this month's pay passes `bestMonth`, which the API already sends
-- **B545** Web: log in (Bax on yellow replaces the phone picture), first day, no jobs
+- **B545** Web: log in (Bax beside the phone), first day, no jobs
 - **B546** The invite email to a tech gets the `wave` picture, hosted by us, with text that works when pictures are off
 - **B547** Notices on the phone show his face: new job, job split, settle-up day
 - **B548** Phone: setup finished, waits for the phone setup (B473)
@@ -59,7 +59,15 @@ His name and look may still change after the trademark check. Then only the bran
   business day, but Edan has made no such promise (spec 2026-12-22-2308-help-screens)
 - Invite email: the words of #539 stay (who invited is never named); the picture goes over the business's name
 - Notices with his face: `job_offer`, `job_closed` and `week_closed` (there is no settle-up day notice)
-- Web log in and forgot password show him; create account keeps the phone picture, as someone new wants to see the product
+- Log in on web and phone: Edan saw him alone on yellow ("I liked more the login with the app and bax with it"), then in
+  front of the picture of the app ("make them more synchronized together, and also the title above the phone"). So both
+  are one 3D picture, "with-app": same floor and light, he stands beside it, no word covered (first with a hand on
+  it; Edan: "just do him near the phone", the other arm down). The title is one line,
+  centered over the two. Every page of log in, reset and create account has the same panel (2026-12-23).
+  The phone holds 174 KB of him now (limit 180 KB, was 120): the picture of the app alone was 266 KB and is gone
+- Phone Jobs with no job at all, or no internet and nothing to show, hides the search and chips, as drawn. The offline bar
+  of every tab stays (it counts what waits to send), so his page doesn't say that again: "Connect, then try again to see
+  your jobs." Six pictures on the phone are 234 KB (limit 240)
 - Web Jobs with no job at all hides the search and filters, as drawn. "Bring in old jobs" is left out until the
   web can import (no row yet), and the text does not mention Excel. This replaces the B101 rule that the page said
   "No jobs match these filters" there; a test of `jobs-page.dom.test.tsx` changed with it
