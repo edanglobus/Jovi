@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-22-0500-feedback
 import { PRODUCT_NAME } from "@jovi/shared";
 import { z } from "zod";
+import type { EmailCap } from "../../../platform/email-cap";
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -38,18 +39,20 @@ export const feedbackEmailText = (facts: FeedbackFacts) =>
 
 /**
  * Throws on a database error or an unavailable provider, so the outbox retries with the same
- * idempotency key. Logs ids and reasons only: never the text, names or the support address.
+ * idempotency key. Over the daily cap (B467) it waits for the next day. Logs ids and reasons only: never the text, names or the support address.
  */
 export const emailFeedback =
   ({
     feedback,
     email,
+    emailCap,
     supportEmail,
     logger,
     errorReporter,
   }: {
     feedback: FeedbackRepo;
     email: EmailPort;
+    emailCap: EmailCap;
     /** SUPPORT_EMAIL. Not set (only with the fake provider): the email is skipped. */
     supportEmail: string | undefined;
     logger: Logger;
@@ -67,12 +70,14 @@ export const emailFeedback =
       log.info("feedback email skipped", { reason: "not_found" });
       return;
     }
+    const key = `feedback-${feedbackId}`;
+    await emailCap.takeOrWait({ kind: "feedback", businessId: event.businessId, key });
     try {
       await email.send({
         to: supportEmail,
         subject: `${PRODUCT_NAME} feedback: ${oneLine(facts.businessName)}`,
         text: feedbackEmailText(facts),
-        idempotencyKey: `feedback-${feedbackId}`,
+        idempotencyKey: key,
       });
     } catch (error) {
       const reason = notRetriedReason(error);

@@ -3,6 +3,7 @@
 // writes JobMovedOnTheWay to the outbox and this listener sends after the commit.
 // Spec: agent-os/specs/2026-12-19-0026-on-the-way-email
 import { z } from "zod";
+import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -27,6 +28,7 @@ const payloadSchema = z.object({ jobId: z.uuid(), eventId: z.uuid() });
 interface Deps {
   emails: EmailRepo;
   email: EmailPort;
+  emailCap: EmailCap;
   unsubscribeUrl: (businessId: string, email: string) => string;
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
@@ -45,7 +47,7 @@ export const onTheWayLine = (techName: string | null, businessName: string) =>
  * twice carries one idempotency key. Logs ids and reasons only, never the address or the text.
  */
 export const sendOnTheWay =
-  ({ emails, email, unsubscribeUrl, logoUrl, webAddress, logger, errorReporter }: Deps) =>
+  ({ emails, email, emailCap, unsubscribeUrl, logoUrl, webAddress, logger, errorReporter }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
     const { jobId, eventId } = payloadSchema.parse(event.payload);
     const log = logger.child({
@@ -60,6 +62,7 @@ export const sendOnTheWay =
       return;
     }
     const line = onTheWayLine(facts.techName, facts.name);
+    const key = `on-the-way-${eventId}`;
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -69,12 +72,17 @@ export const sendOnTheWay =
         subject: line,
         text: `${line}.`,
         html: `<p>${escapeHtml(line)}.</p>`,
-        idempotencyKey: `on-the-way-${eventId}`,
+        idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },
     );
     if (prepared.outcome === "skipped") {
       log.info("on the way email skipped", { reason: prepared.reason });
+      return;
+    }
+    // Skipped, not kept for later: tomorrow it is useless (B467).
+    if (await emailCap.take({ kind: "on_the_way", businessId: event.businessId, key })) {
+      log.info("on the way email skipped", { reason: "daily_cap" });
       return;
     }
     try {

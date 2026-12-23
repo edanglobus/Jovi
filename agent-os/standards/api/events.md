@@ -5,4 +5,7 @@
 - Every event has `businessId` and `occurredAt`
 - Write the event to the outbox in the same transaction as the change. Never publish before commit
 - Listeners must be idempotent: the same event may arrive twice
+- A listener or queue handler that can't work before a later time throws `TryLater(at)`
+  (`platform/try-later.ts`, at most 25 hours ahead): the row waits, its try is given back and
+  nothing is reported. Any other throw is a failure with retries
 - New behavior = new listener. Don't add calls inside the module that publishes

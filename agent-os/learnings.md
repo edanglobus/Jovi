@@ -1129,3 +1129,20 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-23 [db] (#776) A new `documents` function for `jovi_api` is pinned in two pgTAP lists, `business_isolation.sql` and `invoices.sql` -> add it to both in the red step
 - 2026-12-23 [security] (#776) A hidden field still told the secret twice: the rule that hid it compared with the saved email, and its write moved `updated_at` in the same answer -> for a "never tells" rule (B435), test that the whole answer is equal for the two cases, with `updated_at` backdated (now() stands still in pgTAP)
 - 2026-12-23 [autopilot] (#762) with one subagent call per phase, the slowest item holds back all the others in the same message -> put short work (specs, reviews) in its own message and long builds together
+- 2026-12-23 [web] (#785) a test named after a topic (`legal-footer.test.ts`) fails `pnpm structure` in a folder with no `index.ts` -> name a new test after the code file it tests, or put it in the feature's root
+- 2026-12-23 [web] (#785) the auth page tests refuse any visible word not in `en.ts`, also "·" and "." -> give separators in JSX a key too
+- 2026-12-23 [legal] (#785) a policy written from the specs had three untrue lines (kept usernames, History, the address on every email) -> have a reviewer check every claim against migrations and code before a legal text merges
+- 2026-12-23 [db] (#787) a row in `analytics.get_started` used to mean "hidden", so `on conflict do nothing` was right until a second fact joined the row -> when a table gains a second reason to have a row, recheck every `on conflict do nothing` on it
+- 2026-12-23 [web] (#787) one icon map behind `Icon` puts every new icon in the first load (23 icons: 3 kB) -> icons only some pages draw get their own component and name map, like `JobTypeIcon`
+- 2026-12-23 [api] (#786) a spec said "read `identity.users` as the caller, no migration", but `jovi_api` has no table grants (ADR 0014), the same miss as #498; only the db test showed it (403) -> a spec with a new API read names its definer function, migration and `business_isolation.sql` line from the start
+- 2026-12-23 [web] (#784) TanStack's `useMutation` callbacks follow the latest render, so an answer for business A can land in B's callbacks -> put the business id in the mutation's variables and compare it
+- 2026-12-23 [web] (#784) a form that reads its business from props kept A's typed values when the business became B -> key the form by its business id
+- 2026-12-23 [web] (#784) reading again on Back misses an answer that lands after the panel closed -> invalidate in the mutation's own success, for every list the answer changes
+- 2026-12-23 [web] (#784) an infinite query's `dataUpdatedAt` also moves when only a next page is read -> date a row by when its object changed, not by the list
+- 2026-12-23 [web] (#784) a test that opens whole pages in a loop over statuses passes alone and times out under load -> use `it.each`, one page flow per test
+- 2026-12-23 [web] (#798) `@jovi/tokens` had no `sideEffects` in `package.json`, so its contrast pairs were in the first load -> list it in every workspace package the web uses
+- 2026-12-23 [web] (#798) a query with `gcTime: 0` can still show its old answer when its page opens again at once -> start typed rows only from data with `isFetchedAfterMount`
+- 2026-12-23 [web] (#803) `useNow` moves once a minute, so something made since then can look one day longer ("8 days left") -> take that minute off before rounding days up
+- 2026-12-23 [web] (#803) a test fake that calls `preventDefault` on every click un-picks native radios in happy-dom -> cancel only clicks on links
+- 2026-12-23 [autopilot] (#786, #793, #801) two PRs green on their own merged minutes apart with one migration version, and pre-develop broke for every push -> list the migrations on `pre-develop` right before each merge that adds one
+- 2026-12-23 [web] (#803) a call that replaces a record (a new id and link) is not safe to retry with the old id after a lost answer: it says 404 -> drop the old id and read the list again

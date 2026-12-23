@@ -5,6 +5,7 @@ import { PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
+import { createTestEmailCap } from "../../../platform/testing";
 import { emailFeedback } from "./email-feedback";
 import type { FeedbackFacts, SupportEmailMessage } from "./ports";
 
@@ -27,6 +28,7 @@ const facts = (businessName: string): FeedbackFacts => ({
 async function subjectFor(businessName: string) {
   const sent: SupportEmailMessage[] = [];
   const listener = emailFeedback({
+    emailCap: createTestEmailCap(),
     feedback: {
       check: async () => ({ outcome: "not_found" }),
       send: async () => ({ outcome: "not_found" }),

@@ -16,6 +16,8 @@ export const permissionKeys = [
   "job.change_amount_after_close",
   "job.cancel",
   "customer.view",
+  // B503: change a saved customer. Needs customer.view too.
+  "customer.edit",
   "customer.erase",
   "balance.view_all",
   "balance.view_own",

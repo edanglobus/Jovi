@@ -10,6 +10,7 @@ import {
   type Result,
   usernameSchema,
 } from "@jovi/shared";
+import { EMAIL_CODES_PER_DAY } from "../../../platform/email-cap";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import { VendorCallInTransaction } from "../../../platform/outside-transaction";
@@ -39,8 +40,6 @@ export const EMAIL_CODE_RESEND_SECONDS = 30;
 export const EMAIL_CODE_MAX_WRONG_TRIES = 5;
 export const EMAIL_CODES_PER_ADDRESS_PER_HOUR = 5;
 export const EMAIL_CODES_PER_IP_PER_HOUR = 20;
-/** Per UTC day for all addresses: the Resend free plan sends 100 a day, shared (choice 2). */
-export const EMAIL_CODES_PER_DAY = 50;
 export const EMAIL_VERIFY_CALLS_PER_IP = 20;
 export const EMAIL_VERIFY_WINDOW_MS = 15 * 60 * 1000;
 /** Leaked checks before a code, per IP. Apart from the verify calls, so they never use those up. */

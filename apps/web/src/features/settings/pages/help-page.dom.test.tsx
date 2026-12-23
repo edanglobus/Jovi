@@ -282,7 +282,7 @@ describe("Common questions (B328)", () => {
     await press(question("How do I invite a tech?"));
 
     expect(shown()).toContain("Go to Team and press Invite a tech.");
-    expect(shown()).toContain(`works for ${INVITE_DAYS} days`);
+    expect(shown()).toContain(`works once, for ${INVITE_DAYS} days`);
   });
 
   it(`Given every question and answer, then none names a trade or an estimate, and none says "${PRODUCT_NAME}"`, async () => {

@@ -2,14 +2,14 @@
 import { TextLink } from "@jovi/ui/web";
 import { type ReactNode, useId, useRef } from "react";
 import { t } from "../../../i18n";
-import { type BusinessLogoState, fileSize } from "../hooks/use-business-logo";
-import { LogoTile } from "./LogoTile";
+import { fileSize, LogoTile } from "../../ui";
+import type { BusinessLogoState } from "../hooks/use-business-logo";
 import { RowLoading, RowValue, SettingRow } from "./SettingRow";
 
 function About({ logo, name }: { logo: BusinessLogoState; name: string }): ReactNode {
   if (logo.state === "loading") return <RowLoading />;
   if (logo.state === "failed") {
-    return <span className="settings-value-none">{t("settings.logo.loadFailed")}</span>;
+    return <span className="settings-value-none">{t("logo.loadFailed")}</span>;
   }
   const shown = logo.logo;
   return (
@@ -20,8 +20,8 @@ function About({ logo, name }: { logo: BusinessLogoState; name: string }): React
           <RowValue value={shown.fileName} note={fileSize(shown.sizeBytes)} />
         ) : (
           <>
-            <span className="settings-value-none">{t("settings.logo.initials")}</span>
-            <span className="settings-note">{t("settings.logo.rule")}</span>
+            <span className="settings-value-none">{t("logo.initials")}</span>
+            <span className="settings-note">{t("logo.rule")}</span>
           </>
         )}
       </span>
@@ -39,7 +39,7 @@ export function LogoRow({ logo, name }: { logo: BusinessLogoState; name: string 
   };
   return (
     <SettingRow
-      title={t("settings.logo.title")}
+      title={t("logo.title")}
       titleId={titleId}
       onDrop={(event) => {
         // Else the browser leaves the page to open the file.
@@ -61,7 +61,7 @@ export function LogoRow({ logo, name }: { logo: BusinessLogoState; name: string 
           />
           {logo.state === "ready" ? (
             <TextLink disabled={logo.busy} onClick={() => input.current?.click()}>
-              {t(hasLogo ? "settings.logo.replace" : "settings.logo.upload")}
+              {t(hasLogo ? "logo.replace" : "logo.upload")}
             </TextLink>
           ) : null}
           {logo.state === "failed" ? (
@@ -69,7 +69,7 @@ export function LogoRow({ logo, name }: { logo: BusinessLogoState; name: string 
           ) : null}
           {hasLogo ? (
             <TextLink disabled={logo.busy} onClick={logo.remove}>
-              {t("settings.logo.remove")}
+              {t("logo.remove")}
             </TextLink>
           ) : null}
         </>
@@ -78,7 +78,7 @@ export function LogoRow({ logo, name }: { logo: BusinessLogoState; name: string 
       <About logo={logo} name={name} />
       {logo.busy ? (
         <span role="status" className="settings-note">
-          {t("settings.logo.uploading")}
+          {t("logo.uploading")}
         </span>
       ) : null}
       {logo.problem ? (

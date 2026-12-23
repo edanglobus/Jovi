@@ -8,6 +8,7 @@ import type { LogFields, Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { outsideTransaction } from "../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../platform/queue";
+import { createTestEmailCap } from "../../../platform/testing";
 import { createMessagingModule, messagingQueueHandlers } from "../index";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -77,6 +78,7 @@ function setup({
   const lines: LogLine[] = [];
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
+    emailCap: createTestEmailCap(),
     db,
     push: { send: async () => undefined },
     logger: recordingLogger(lines),

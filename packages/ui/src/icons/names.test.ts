@@ -72,6 +72,9 @@ const NAMES = [
   "map",
   "arrow-up-right",
   "camera",
+  "chat",
+  "mail",
+  "link",
 ];
 
 /** Folder of a package's ESM icon files, as installed for packages/ui. */
@@ -121,6 +124,15 @@ describe("icon name map", () => {
     expect(ICON_SIZE).toBe(20);
     const mirrored = (Object.keys(ICONS) as IconName[]).filter(mirrors);
     expect(mirrored.sort()).toEqual(["chevron-back", "chevron-forward", "undo"]);
+  });
+
+  // Spec: agent-os/specs/2026-12-23-0045-web-invite-form-panel (packages/ui).
+  it("Given the ways to send an invite, then `chat`, `mail` and `link` are a round message, an envelope and a chain", () => {
+    const icons: Record<string, { lucide: string } | undefined> = ICONS;
+
+    const files = ["chat", "mail", "link"].map((name) => icons[name]?.lucide);
+
+    expect(files).toEqual(["message-circle", "mail", "link"]);
   });
 
   it("Given @jovi/ui/web, then it exports JobTypeIcon from its own file", () => {

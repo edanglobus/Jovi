@@ -1,9 +1,9 @@
 // The Team page's API calls through the web's typed client. A failure throws its error code.
 import {
+  cancelInvite,
   disableMember,
   enableMember,
   eraseMember,
-  getBusinessSplit,
   listBalances,
   listInvites,
   listMembers,
@@ -49,9 +49,9 @@ export const pastMembersQuery = (businessId: string) => ({
 export const readInvites = async (businessId: string) =>
   valueOrThrow(await getApi().call(listInvites, { query: { businessId } }));
 
-/** The business default tech percent (B254). */
-export const readSplit = async (businessId: string) =>
-  valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } }));
+/** Its link stops working (B479). Making and sending again are features/ui's (`useInvite`). */
+export const stopInvite = async (businessId: string, inviteId: string) =>
+  valueOrThrow(await getApi().call(cancelInvite, { params: { inviteId }, body: { businessId } }));
 
 /** Every tech with entries, with `balance.view_all` (B469). */
 export const readBalances = async (businessId: string) =>

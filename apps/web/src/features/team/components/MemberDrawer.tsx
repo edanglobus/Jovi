@@ -1,30 +1,13 @@
 // A tech beside the team in the shared side panel (B245, B469, design/v4/side-panel/web-team-member.png):
 // balance, today's jobs, tech share, access and erase. A job opens in the same place (`JobPanel`).
 import { Badge, Button, Drawer, DrawerNote, DrawerRow, DrawerSection } from "@jovi/ui/web";
-import type { CSSProperties, ReactNode } from "react";
 import { t } from "../../../i18n";
-import { ContactLinks, muted, OverPanel, PercentStepper, phoneText, text } from "../../ui";
+import { ContactLinks, OverPanel, phoneText, ShareChoices, text } from "../../ui";
 import type { MemberView } from "../hooks/use-member";
 import { firstName } from "../member";
 import { EraseDialog } from "./EraseDialog";
 import { BalanceSection, TodaySection } from "./TechFacts";
 import { TurnOffDialog } from "./TurnOffDialog";
-
-const choiceStyle = (picked: boolean): CSSProperties => ({
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: "var(--space-md)",
-  marginBlockStart: "var(--space-md)",
-  padding: "var(--space-md) var(--space-lg)",
-  borderRadius: "var(--radius-md)",
-  border: `1px solid ${picked ? "var(--color-accent)" : "var(--color-separator)"}`,
-});
-const stepperStyle: CSSProperties = {
-  padding: "var(--space-xs) var(--space-sm)",
-  border: "1px solid var(--color-separator)",
-  borderRadius: "var(--radius-full)",
-};
 
 function Failed({ children }: { children: string | null }) {
   if (children === null) return null;
@@ -35,69 +18,26 @@ function Failed({ children }: { children: string | null }) {
   );
 }
 
-function Choice({
-  picked,
-  disabled,
-  onPick,
-  title,
-  line,
-  children,
-}: {
-  picked: boolean;
-  disabled: boolean;
-  onPick: () => void;
-  title: string;
-  line: string | null;
-  children?: ReactNode;
-}) {
-  return (
-    <div style={{ ...choiceStyle(picked), opacity: disabled ? 0.6 : 1 }}>
-      <label style={{ display: "flex", gap: "var(--space-md)", alignItems: "center", flex: 1 }}>
-        <input
-          type="radio"
-          name="share"
-          checked={picked}
-          disabled={disabled}
-          onChange={onPick}
-          style={{ accentColor: "var(--color-accent)" }}
-        />
-        <span style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ fontWeight: 500 }}>{title}</span>{" "}
-          {line === null ? null : <span style={muted}>{line}</span>}
-        </span>
-      </label>
-      {children}
-    </div>
-  );
-}
-
 /** Business default or a whole percent only for this tech, with − and +. */
 function ShareSection({ view, name }: { view: MemberView; name: string }) {
   const { choice, member, defaultPercent } = view;
-  const off = member?.active !== true;
-  const custom = choice?.kind === "custom" ? choice.percent : null;
   return (
     <DrawerSection title={t("team.member.share")} aside={t("team.member.shareOf")}>
-      <Choice
-        picked={choice?.kind === "default"}
-        disabled={off}
-        onPick={view.onPickDefault}
-        title={t("team.member.default")}
-        line={defaultPercent === null ? null : t("team.share", { percent: defaultPercent })}
-      />
-      <Choice
-        picked={custom !== null}
-        disabled={off}
-        onPick={view.onPickCustom}
-        title={t("team.member.custom", { name })}
-        line={t("team.member.customNote")}
-      >
-        {custom === null ? null : (
-          <span style={stepperStyle}>
-            <PercentStepper percent={custom} onStep={view.onStep} disabled={off} />
-          </span>
-        )}
-      </Choice>
+      {/* The room a section title leaves is small for a bordered box. */}
+      <div style={{ marginBlockStart: "var(--space-md)" }}>
+        <ShareChoices
+          name={name}
+          choice={choice}
+          defaultLine={
+            defaultPercent === null ? null : t("team.share", { percent: defaultPercent })
+          }
+          customLine={t("team.member.customNote")}
+          disabled={member?.active !== true}
+          onPickDefault={view.onPickDefault}
+          onPickCustom={view.onPickCustom}
+          onStep={view.onStep}
+        />
+      </div>
       {/* Drawn empty too: a screen reader reads out only what changes in a line it knows. */}
       <div style={view.shareSaved ? { marginBlockStart: "var(--space-md)" } : undefined}>
         <DrawerNote role="status">{view.shareSaved ? t("team.member.saved") : null}</DrawerNote>

@@ -172,6 +172,10 @@
   value on an added job joins `jobs.remove_added_job`. Lock order: job, customer
   (`customers.lock_customer`), then `jobs.tech_adds`. `customers.erase` goes the other way (customer,
   then jobs): safe only because it refuses open jobs, and an undo takes only an open one
+- Edit a customer (B503): `customers.edit` (`jovi_api`, `customer.edit` and `customer.view` live). A new
+  way to save a customer's fields for the owner calls the door `jobs.keep_saved_customer` (granted to no
+  one) after the write, or a tech's undo of an add takes the saved value back or refills an old typed one
+  (`jobs.tech_adds.owner_saved`: the fields the owner saved after that add)
 - Jobs table (B371): `jobs.jobs_table` (`jovi_api`, job.view_all live). It and `jobs.search_jobs`
   read one filter, `jobs.matching_jobs`, and one row, `jobs.list_row`: a new filter or a "who sees
   what" change goes there. When a job is late or needs the owner is only in `jobs.late_since` and
@@ -274,6 +278,8 @@
   checks, all or nothing, the database clock decides windows; answers the full check and the ms
   left, B223) and the old `platform.take_rate_limits`, now a security invoker wrapper for rolling deploys. pg_cron `delete-old-rate-limits`
   (`*/10 * * * *`) runs `platform.delete_old_rate_limits()` as the owner, granted to no one
+- Waiting is not failing (B467): `platform.event_later` and `platform.queue_later` (`jovi_api`) move
+  a waiting row to a time at most 25 hours ahead and give its try back (an email over the daily cap)
 - Files (B170): `files.attachments` (RLS on, no policy, no grant; `jovi_api` uses
   `files.start_upload`, `finish_upload`, `read_target`, `job_attachments`). Who sees a job's files
   is the door `jobs.file_access` (`all` with `job.view_all`, `own` on the tech's active job).

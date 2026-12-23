@@ -28,10 +28,13 @@ import Info from "lucide-react-native/icons/info";
 import KeyRound from "lucide-react-native/icons/key-round";
 import KeySquare from "lucide-react-native/icons/key-square";
 import Lightbulb from "lucide-react-native/icons/lightbulb";
+import Link from "lucide-react-native/icons/link";
 import List from "lucide-react-native/icons/list";
 import Lock from "lucide-react-native/icons/lock";
+import Mail from "lucide-react-native/icons/mail";
 import MapPin from "lucide-react-native/icons/map-pin";
 import Menu from "lucide-react-native/icons/menu";
+import MessageCircle from "lucide-react-native/icons/message-circle";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import Microwave from "lucide-react-native/icons/microwave";
 import Minus from "lucide-react-native/icons/minus";
@@ -100,6 +103,9 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   map: MapPin,
   "arrow-up-right": ArrowUpRight,
   camera: Camera,
+  chat: MessageCircle,
+  mail: Mail,
+  link: Link,
   droplets: Droplets,
   faucet: Faucet,
   toilet: Toilet,

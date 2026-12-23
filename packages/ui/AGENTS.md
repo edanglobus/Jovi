@@ -126,14 +126,18 @@ Same names on the phone (B350, above). Each takes its native element's props too
 
 ## Web form page (B449, `design/v4/login`)
 
-| Name            | Props                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px), `foot?`. Lays out any `<form>` inside |
-| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                                 |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                                      |
-| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                           |
-| `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                           |
-| `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                                       |
+| Name            | Props                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `children`, `aside?` (seen from 900 px), `foot?`. Lays out any `<form>` inside                                                                                     |
+| `PhonePreview`  | `title`, `src`, `width`, `height`: the panel; its picture is silent and lazy                                                                                                                     |
+| `PreviewPanel`  | `title`, `children`: the warm panel with a headline over a picture (`PhonePreview` is one with an image)                                                                                         |
+| `PhoneFrame`    | `children`: a phone drawn on it, for a screen made of parts (B322)                                                                                                                               |
+| `StepPage`      | One step of a setup (B322): `logo`, `step`, `stepCount`, `stepLabel`, `title`, `subtitle?`, `actions`, `corner?`, `aside?` (a picture: hidden from screen readers, not in the page under 900 px) |
+| `ChoiceTiles`   | Radio tiles: `label`, `choices` (`value`, `label`, `icon`), `picked`, `onPick`, `error?`. A press on the picked one keeps it                                                                     |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`                                                                                                                                                          |
+| `CodeInput`     | `label`, `length`, `value`, `onChange(typed)`, `error?`, `disabled?`, `autoFocus?`                                                                                                               |
+| `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                                                                                                               |
+| `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                                                                                                                           |
 
 - `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
   `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
@@ -190,7 +194,7 @@ string, `packages/ui` never calls `t()`.
   to what replaced it
 - A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
   `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto`,
-  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) (all in `DrawerParts.tsx`): the app can't
+  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`): the app can't
   style with classes, so a new look goes there
 - A typing Drawer's body is `DrawerFields` with `DrawerPair` (two fields in a line), `DrawerField` (a label
   over a line, while its field can't show), `DrawerMore` (a part under a link, moves the focus) and `DrawerPicks`

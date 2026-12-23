@@ -1,14 +1,22 @@
-import { createRootRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { createRootRoute, Outlet } from "@tanstack/react-router";
+import { type ComponentType, Suspense } from "react";
 import { AuthGate } from "../features/auth";
-import { SETUP_JOB_TYPES_PATH, SetUpBusinessPage } from "../features/setup";
+import { LoadingState } from "../features/ui";
+import { lazyPage } from "../lazy-page";
+
+// Setup is a file of its own (B322): most visits never need it. A file that is gone shows the
+// router's error view.
+const SetUpPage = lazyPage(() => import("./pages/setup"), "SetUpPage") as ComponentType;
 
 function Root() {
-  const navigate = useNavigate();
-  // Setup step 1, once done, goes to step 2 (B285) with the business it made (B291).
-  const toStep2 = (businessId: string) =>
-    navigate({ to: SETUP_JOB_TYPES_PATH, search: { businessId } });
   return (
-    <AuthGate setUp={<SetUpBusinessPage onDone={toStep2} />}>
+    <AuthGate
+      setUp={
+        <Suspense fallback={<LoadingState />}>
+          <SetUpPage />
+        </Suspense>
+      }
+    >
       <Outlet />
     </AuthGate>
   );
