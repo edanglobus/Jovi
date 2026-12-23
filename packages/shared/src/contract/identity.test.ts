@@ -5,10 +5,12 @@ import {
   createBusiness,
   createInvite,
   endWebSession,
+  getMyLogin,
   inviteSchema,
   isTimeZone,
   joinInvite,
   logInWithPassword,
+  myLoginSchema,
   refreshWebSession,
   sendSmsCode,
   startWebSession,
@@ -258,5 +260,18 @@ describe("web session contracts (B118)", () => {
     expect(errorsOf(endWebSession).sort()).toEqual(
       ["403 web_header_missing", "429 rate_limited", "503 auth_unavailable"].sort(),
     );
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0042-login-person-name (API)
+describe("login name contract (B483)", () => {
+  const answer = { email: "avi@example.com", username: "avi" };
+
+  it("Given an answer without `name` (an older API), when the new contract reads it, then it is still a good answer", () => {
+    expect(getMyLogin.response.schema.parse(answer)).toEqual(answer);
+  });
+
+  it("Given an answer with `name`, when `myLoginSchema` (an installed phone app) reads it, then it gets the email and username", () => {
+    expect(myLoginSchema.parse({ ...answer, name: "Avi Cohen" })).toEqual(answer);
   });
 });

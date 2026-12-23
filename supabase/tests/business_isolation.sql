@@ -745,7 +745,7 @@ select is(
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
         'identity.login_attempts_clear(text[])', 'identity.login_email_of(uuid)',
         'identity.member_time_zone(uuid)', 'identity.my_account_deletion()',
-        'identity.my_businesses()',
+        'identity.my_businesses()', 'identity.my_name()',
         'identity.password_reset_save(uuid,text)',
         'identity.password_reset_save(uuid,text,text[])',
         'identity.password_reset_save(uuid,text,text[],text)',
