@@ -12,11 +12,11 @@ when several people send.
 
 One more check in the same `rateLimits.take`, so nothing new is built:
 
-| Limit                       | Key                                   | An hour |
-| --------------------------- | ------------------------------------- | ------- |
-| `invoice_email_per_job`     | job id                                | 5       |
-| `invoice_email_per_address` | business id + hash of the address     | **10**  |
-| `invoice_email_per_user`    | user id                               | 30      |
+| Limit                       | Key                               | An hour |
+| --------------------------- | --------------------------------- | ------- |
+| `invoice_email_per_job`     | job id                            | 5       |
+| `invoice_email_per_address` | business id + hash of the address | **10**  |
+| `invoice_email_per_user`    | user id                           | 30      |
 
 - **10**: twice the job cap, so two jobs can be fixed and resent in one hour, and a third of what one
   inbox can get today. `EMAILS_PER_ADDRESS`, a constant next to the other two, not an env variable:
