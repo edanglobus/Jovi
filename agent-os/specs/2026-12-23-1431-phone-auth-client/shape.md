@@ -27,15 +27,15 @@ supabase-js itself uses for `auth`. Nobody is logged out and nothing looks diffe
 
 ## What supabase-js adds around auth, and what we keep
 
-| Part           | supabase-js today                                                | We do                                 |
-| -------------- | ---------------------------------------------------------------- | ------------------------------------- |
-| Saved name     | `sb-<first part of the host>-auth-token`                         | the same, or everyone is logged out   |
-| Address        | trimmed, ends with `/`, then `auth/v1`                           | the same                              |
-| Headers        | `Authorization: Bearer <key>`, `apikey`                          | the same                              |
-| Client header  | `X-Client-Info: supabase-js/<version>; framework=react-native`   | the same text                         |
+| Part           | supabase-js today                                                 | We do                                          |
+| -------------- | ----------------------------------------------------------------- | ---------------------------------------------- |
+| Saved name     | `sb-<first part of the host>-auth-token`                          | the same, or everyone is logged out            |
+| Address        | trimmed, ends with `/`, then `auth/v1`                            | the same                                       |
+| Headers        | `Authorization: Bearer <key>`, `apikey`                           | the same                                       |
+| Client header  | `X-Client-Info: supabase-js/<version>; framework=react-native`    | the same text                                  |
 | Options        | implicit flow; storage, refresh, persist and URL options are ours | passed as today; auth-js has the same defaults |
-| Extra listener | tells Realtime the new token                                     | dropped: the phone has no Realtime    |
-| Key check      | a console warning for an unknown `sb_` key                       | dropped: it never blocked anything    |
+| Extra listener | tells Realtime the new token                                      | dropped: the phone has no Realtime             |
+| Key check      | a console warning for an unknown `sb_` key                        | dropped: it never blocked anything             |
 
 auth-js alone would save under `supabase.auth.token`: that is the trap, so `storageKey` is always given.
 
@@ -71,6 +71,7 @@ import from zod's own files (3 today: `v4/classic/external.js`, `v4/mini/externa
 
 ## Going back
 
-A session saved by either client opens in the other, so an update or its undo logs nobody out.
+Both clients save the same keys and values, so undoing the update logs nobody out either. The third
+acceptance line proves it.
 
 No route, table, screen or word changes.
