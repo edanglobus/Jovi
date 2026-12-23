@@ -8,6 +8,8 @@ import {
   exportJobs,
   getMonthByArea,
   getOwnerInsights,
+  getOwnMonth,
+  getOwnWeek,
   getReturningCustomers,
   listCallAgain,
   monthSchema,
@@ -249,5 +251,36 @@ describe("analytics contract: customers who come back", () => {
     const passed = ["0000-11", "0001-03", "0002-01"].map((m) => monthSchema.safeParse(m).success);
 
     expect(passed).toEqual([false, false, true]);
+  });
+});
+
+// B459 acceptance, contract side.
+// Spec: agent-os/specs/2026-12-23-0031-tech-pay-days
+describe("analytics contract: a tech's own pay", () => {
+  it("given the route list, when it is read, then getOwnMonth and getOwnWeek are served to `balance.view_own`", () => {
+    const routes = [getOwnMonth, getOwnWeek];
+
+    const served = routes.map((route) => apiRoutes.includes(route));
+
+    expect(served).toEqual([true, true]);
+    expect(routes.map((route) => [route.method, route.path, route.access])).toEqual([
+      ["get", "/v1/insights/own-month", "balance.view_own"],
+      ["get", "/v1/insights/own-week", "balance.view_own"],
+    ]);
+  });
+
+  it("given a wrong businessId, techId, month or day (February 30, year 0001), when the query is parsed, then it fails", () => {
+    const wrong = [
+      getOwnMonth.query.safeParse({ businessId: "nope" }),
+      getOwnMonth.query.safeParse({ businessId: BUSINESS, techId: "nope" }),
+      getOwnMonth.query.safeParse({ businessId: BUSINESS, month: "2026-13" }),
+      getOwnMonth.query.safeParse({ businessId: BUSINESS, month: "0001-03" }),
+      getOwnWeek.query.safeParse({ businessId: BUSINESS, day: "2026-02-30" }),
+      getOwnWeek.query.safeParse({ businessId: BUSINESS, day: "0001-06-01" }),
+    ];
+
+    const passed = wrong.map((query) => query.success);
+
+    expect(passed).toEqual(Array(wrong.length).fill(false));
   });
 });

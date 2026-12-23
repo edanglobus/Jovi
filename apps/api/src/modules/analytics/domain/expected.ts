@@ -1,41 +1,40 @@
-// What booked jobs should add to the money kept this month (B458).
+// What booked jobs should add this month to the money kept (B458) or earned (B459).
 // Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
 import type { OwnerInsights } from "@jovi/shared";
 
-/** keptCents: the quoted price less the usual pay; null with no quoted price. */
+/** cents: what the job should add; null with no quoted price. */
 export interface BookedJob {
   day: number;
-  keptCents: number | null;
+  cents: number | null;
 }
+export type MoneyDay = { day: number; cents: number };
 
-/** Kept so far plus the priced booked jobs, as one number and as a line from today on. */
+/** The money so far plus the priced booked jobs, as one number and as a line from today on. */
 export function addBooked(input: {
-  keptCents: number;
+  cents: number;
   throughDay: number;
   lastDay: number;
   booked: readonly BookedJob[];
 }): {
-  expected: NonNullable<OwnerInsights["expected"]>;
-  bookedLine: OwnerInsights["keptByDay"]["booked"];
+  expected: Omit<NonNullable<OwnerInsights["expected"]>, "keptCents"> & { cents: number };
+  bookedLine: MoneyDay[];
 } {
   const { throughDay, lastDay } = input;
-  const priced = input.booked.flatMap(({ day, keptCents }) =>
+  const priced = input.booked.flatMap(({ day, cents }) =>
     // A job that should have started before today counts today.
-    keptCents === null ? [] : [{ day: Math.max(day, throughDay), keptCents }],
+    cents === null ? [] : [{ day: Math.max(day, throughDay), cents }],
   );
-  const keptUpTo = (day: number) =>
-    priced
-      .filter((job) => job.day <= day)
-      .reduce((sum, job) => sum + job.keptCents, input.keptCents);
+  const upTo = (day: number) =>
+    priced.filter((job) => job.day <= day).reduce((sum, job) => sum + job.cents, input.cents);
   return {
     expected: {
-      keptCents: keptUpTo(lastDay),
+      cents: upTo(lastDay),
       jobsAdded: priced.length,
       jobsWithoutPrice: input.booked.length - priced.length,
     },
     bookedLine: Array.from({ length: lastDay - throughDay + 1 }, (_, index) => ({
       day: throughDay + index,
-      keptCents: keptUpTo(throughDay + index),
+      cents: upTo(throughDay + index),
     })),
   };
 }
