@@ -9,9 +9,10 @@ import { getStartedStepKeys, PRODUCT_NAME } from "@jovi/shared";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, boardJob } from "../../../test/board.fake";
 import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
+import { loadNewJob } from "../new-job";
 import { AppShell } from "../shell";
 import { DashboardPage } from ".";
 
@@ -217,7 +218,7 @@ const control = (scope: Element | null | undefined, name: string) =>
   controls(scope).find((one) => nameOf(one) === name || words(one) === name);
 /** Where the step's one link goes. */
 const hrefOf = (title: string) => controls(step(title)).map((one) => one.getAttribute("href"));
-const drawer = () => host.querySelector<HTMLElement>('[role="dialog"]');
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const hide = () => control(card(), "Hide");
 
 const callsOf = (route: string) =>
@@ -252,6 +253,9 @@ async function setVisible(next: boolean) {
   });
   await settle();
 }
+
+// The New job form is a file of its own; the shell has it by the time a person presses.
+beforeAll(loadNewJob);
 
 beforeEach(() => {
   vi.useFakeTimers();

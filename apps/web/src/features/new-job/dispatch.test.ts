@@ -8,6 +8,7 @@ import { emptyDraft, type NewJobDraft } from "./form";
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000f1";
 const AC = "0193b6a0-7c00-7000-8000-0000000000e1";
+const FREE = ["0193b6a0-7c00-7000-8000-0000000000a2", "0193b6a0-7c00-7000-8000-0000000000a3"];
 
 const acType: JobType = {
   id: AC,
@@ -48,20 +49,23 @@ function fakeCall(answers: Record<string, ApiResult<unknown>[]>) {
 const flow = (call: DispatchCall) => createDispatch({ call, businessId: A });
 
 describe("Create job (B79)", () => {
-  it("Given Send to free techs, when Create job is pressed, then the job is created and then offered with no techIds", async () => {
+  it("Given Send to free techs, when Create job is pressed, then the job is created and then offered to the free techs", async () => {
     const api = fakeCall({ sendOffers: [ok({ offers: [{}, {}] })] });
 
-    const outcome = await flow(api.call).send(draft(), { jobType: acType });
+    const outcome = await flow(api.call).send(draft(), { jobType: acType, freeTechIds: FREE });
 
     expect(outcome).toEqual({ kind: "sent" });
     expect(api.routes()).toEqual(["createJob", "sendOffers"]);
-    expect(api.calls[1]?.input).toEqual({ params: { jobId: JOB }, body: { businessId: A } });
+    expect(api.calls[1]?.input).toEqual({
+      params: { jobId: JOB },
+      body: { businessId: A, techIds: FREE },
+    });
   });
 
   it("Given no tech can take it (409 no_techs), when the offer answer comes back, then the job is kept and no second job is made", async () => {
     const api = fakeCall({ sendOffers: [failed("no_techs")] });
 
-    const outcome = await flow(api.call).send(draft(), { jobType: acType });
+    const outcome = await flow(api.call).send(draft(), { jobType: acType, freeTechIds: FREE });
 
     expect(outcome).toEqual({ kind: "no_techs" });
     expect(api.routes()).toEqual(["createJob", "sendOffers"]);
@@ -71,7 +75,7 @@ describe("Create job (B79)", () => {
     const api = fakeCall({ sendOffers: [failed("service_unavailable"), ok({ offers: [{}] })] });
     const send = flow(api.call);
 
-    const first = await send.send(draft(), { jobType: acType });
+    const first = await send.send(draft(), { jobType: acType, freeTechIds: FREE });
     const again = await send.tryAgain();
 
     expect(first).toEqual({ kind: "dispatch_offline" });
@@ -82,7 +86,7 @@ describe("Create job (B79)", () => {
   it("Given another dispatch error, when it comes back, then its words show and the job is kept", async () => {
     const api = fakeCall({ sendOffers: [failed("job_not_open")] });
 
-    const outcome = await flow(api.call).send(draft(), { jobType: acType });
+    const outcome = await flow(api.call).send(draft(), { jobType: acType, freeTechIds: FREE });
 
     expect(outcome).toEqual({ kind: "dispatch_failed", message: "job_not_open words" });
   });
@@ -105,7 +109,11 @@ describe("Create job answers (F1)", () => {
     const send = flow(api.call);
 
     const first = await send.send(draft(), { jobType: acType });
-    const anyway = await send.send(draft(), { jobType: acType, allowOpenJob: true });
+    const anyway = await send.send(draft(), {
+      jobType: acType,
+      allowOpenJob: true,
+      freeTechIds: FREE,
+    });
 
     expect(first).toEqual({ kind: "open_job" });
     expect(anyway).toEqual({ kind: "sent" });

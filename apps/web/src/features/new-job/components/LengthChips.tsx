@@ -8,7 +8,8 @@ import { ChipGroup, TextInput } from "./Fields";
 const OTHER = "other";
 
 /** Whole minutes as typed; anything else is 0, so the form shows the problem on Create job. */
-const minutesOf = (typed: string) => (/^\d+$/.test(typed.trim()) ? Number(typed.trim()) : 0);
+export const minutesOf = (typed: string): number =>
+  /^\d+$/.test(typed.trim()) ? Number(typed.trim()) : 0;
 
 export function LengthChips({
   minutes,

@@ -1,0 +1,81 @@
+// New job (design/v4/side-panel/web-new-job.png, web-new-job-more.png): the short form in the shared
+// side panel. Phone, name, address, job type, when and who first; the rest is under one link.
+// Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
+import type { BusinessActions } from "@jovi/shared";
+import { Drawer, DrawerForm } from "@jovi/ui/web";
+import { useEffect, useRef, useState } from "react";
+import { t } from "../../../i18n";
+import { Banner, type NewJobCustomer } from "../../ui";
+import { type NewJobForm as Form, useNewJob } from "../hooks/use-new-job";
+import { Address, PhoneAndName } from "./CustomerRows";
+import { JobTypeField } from "./JobTypeField";
+import { MorePart } from "./MorePart";
+import { footerLine, NewJobFooter } from "./NewJobFooter";
+import { WhenField } from "./WhenField";
+import { WhoGetsIt } from "./WhoGetsIt";
+
+/** After a refused send the focus is in the first field with a problem: it may be out of view. */
+function useFirstProblem({ refusals }: Form) {
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (refusals === 0) return;
+    body.current
+      ?.querySelector("[data-error]")
+      ?.parentElement?.querySelector<HTMLElement>(
+        'input:not([aria-hidden]), select, textarea, [role="radio"]',
+      )
+      ?.focus();
+  }, [refusals]);
+  return body;
+}
+
+export function NewJobForm({
+  businesses,
+  customer,
+  onClose,
+}: {
+  businesses: BusinessActions;
+  /** Opened for them: their phone, name and address are filled in. */
+  customer?: NewJobCustomer | undefined;
+  onClose: () => void;
+}) {
+  // Closed first, then taken away: the panel gives the focus back only when it closes.
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (!open) onClose();
+  }, [open, onClose]);
+  const form = useNewJob({ businesses, customer, onClose: () => setOpen(false) });
+  const body = useFirstProblem(form);
+  return (
+    <Drawer
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) form.close();
+      }}
+      title={t("newJob.title")}
+      closeLabel={t("newJob.close")}
+      footerNote={footerLine(form)}
+      footer={<NewJobFooter form={form} />}
+    >
+      <div ref={body}>
+        {form.outcome?.kind === "open_job" ? (
+          <Banner
+            type="warning"
+            title={t("newJob.openJob.title", {
+              name: form.customer?.name ?? t("newJob.openJob.someone"),
+            })}
+            body={t("newJob.openJob.body")}
+          />
+        ) : null}
+        <DrawerForm>
+          <PhoneAndName form={form} />
+          <Address form={form} />
+          <JobTypeField form={form} />
+          <WhenField form={form} />
+          <WhoGetsIt form={form} />
+          <MorePart form={form} />
+        </DrawerForm>
+      </div>
+    </Drawer>
+  );
+}

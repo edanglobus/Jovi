@@ -73,7 +73,7 @@ export { AppLink, type LinkComponent, type LinkProps, LinkProvider } from "./lin
 // Range words (B310).
 export { priceRangeText } from "./money-text";
 // New owner home (B286): a page opens the shell's New job drawer.
-export { NewJobOpener, useOpenNewJob } from "./new-job-opener";
+export { type NewJobCustomer, NewJobOpener, useOpenNewJob } from "./new-job-opener";
 // The job panel (B374): what still opens over it.
 export { OverPanel } from "./OverPanel";
 export { listenOnline, useOnline } from "./online";

@@ -51,7 +51,8 @@ export function Dialog({
     >
       {trigger ? <Parts.Trigger render={trigger} /> : null}
       <Parts.Portal>
-        <Parts.Backdrop className={SCRIM} />
+        {/* Over a Drawer too: it dims the panel it was opened from. */}
+        <Parts.Backdrop forceRender className={cn(SCRIM, "z-50")} />
         <Parts.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-6">
           <Parts.Popup
             aria-modal="true"

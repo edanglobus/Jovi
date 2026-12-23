@@ -9,9 +9,10 @@ import type { Board } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, boardJob } from "../../../../test/board.fake";
 import { createFakeLiveJobs } from "../../../../test/live-jobs.fake";
+import { loadNewJob } from "../../new-job";
 import { AppShell } from "../../shell";
 import { DashboardPage } from "..";
 
@@ -116,7 +117,7 @@ function expectCalmToday(text = pageText(), why?: string) {
   expect(text, why).not.toContain("No jobs yet");
 }
 const createFirstJob = () => buttonIn(host.querySelector("main"), "Create your first job");
-const drawer = () => host.querySelector<HTMLElement>('[role="dialog"]');
+const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const asked = (route: string) => api.calls.filter((one) => one.route === route);
 
 async function press(target: HTMLElement | undefined | null) {
@@ -128,6 +129,9 @@ async function press(target: HTMLElement | undefined | null) {
 /** The card's `<section>`: the one holding "No jobs yet". */
 const card = () =>
   [...host.querySelectorAll("main section")].find((one) => clean(one).includes("No jobs yet"));
+
+// The New job form is a file of its own; the shell has it by the time a person presses.
+beforeAll(loadNewJob);
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: false });
@@ -169,15 +173,19 @@ describe("New owner home", () => {
     await show();
     await press(createFirstJob());
     const fromCard = clean(drawer()?.querySelector("h2"));
-    const cardsFromCard = [...(drawer()?.querySelectorAll("section h3") ?? [])].map(clean);
+    const rows = () =>
+      [...(drawer()?.querySelectorAll("[data-field]") ?? [])].map((one) =>
+        one.getAttribute("data-field"),
+      );
+    const rowsFromCard = rows();
     await press(buttonIn(drawer(), "Cancel"));
 
     await press(buttonIn(host, "New job"));
 
     expect(fromCard).toBe("New job");
-    expect(cardsFromCard).toEqual(["Customer", "Job", "Who gets it"]);
+    expect(rowsFromCard).toEqual(["phone", "customerName", "address", "jobTypeId", "when", "who"]);
     expect(clean(drawer()?.querySelector("h2"))).toBe(fromCard);
-    expect([...(drawer()?.querySelectorAll("section h3") ?? [])].map(clean)).toEqual(cardsFromCard);
+    expect(rows()).toEqual(rowsFromCard);
   });
 
   it("Given the board has a job today, when `/` shows, then the jobs search is not asked and the board shows as today", async () => {

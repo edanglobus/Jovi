@@ -59,3 +59,26 @@ export const Scrolls: StoryObj = {
     </div>
   ),
 };
+
+/** `fill`: a form's row, in equal parts; a long word takes the room it needs on a phone. */
+export const Fill: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-4 bg-bg-surface p-6 font-sans">
+      {["w-[512px]", "w-[358px]"].map((width) => (
+        <div key={width} className={width}>
+          <Segmented
+            fill
+            label="Who gets it"
+            options={[
+              { value: "free", label: "All free techs" },
+              { value: "one", label: "One tech" },
+              { value: "me", label: "Me" },
+              { value: "none", label: "Decide later" },
+            ]}
+            defaultValue="free"
+          />
+        </div>
+      ))}
+    </div>
+  ),
+};
