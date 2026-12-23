@@ -399,12 +399,10 @@ export const en = {
   "calendar.timePm": "{hour}:{minute} PM",
   "calendar.error": "Couldn't load the calendar",
   "calendar.errorBody": "Check your connection and try again. Your jobs are safe.",
-  "calendar.empty.today": "No jobs today",
-  "calendar.empty.day": "No jobs that day",
-  "calendar.empty.thisWeek": "No jobs this week",
-  "calendar.empty.week": "No jobs that week",
-  "calendar.emptyBody": "New jobs show up here with their time and tech.",
-  "calendar.newJob": "New job",
+  // Over a grid with no jobs (B558).
+  "calendar.free": "Nothing booked yet",
+  "calendar.freeDay": "Press a free time under a tech to add a job there.",
+  "calendar.freeWeek": "Press a day to open it, then a free time to add a job.",
   // The line under the title: "5 jobs today. 1 needs a tech, 1 is late."
   "calendar.count.none": "No jobs",
   "calendar.count.jobs": { one: "{count} job", other: "{count} jobs" },

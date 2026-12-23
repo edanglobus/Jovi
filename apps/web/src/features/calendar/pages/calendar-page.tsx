@@ -1,5 +1,5 @@
 import type { Calendar, CalendarJob } from "@jovi/shared";
-import { DRAWER_ROOM } from "@jovi/ui/web";
+import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { LateAssigns } from "../../jobs";
@@ -15,7 +15,6 @@ import {
   weekStart,
 } from "../calendar";
 import { AssignDrawer } from "../components/AssignDrawer";
-import { CalendarEmpty } from "../components/CalendarEmpty";
 import { CalendarGrid } from "../components/CalendarGrid";
 import { JobSide } from "../components/JobSide";
 import { StateBanner } from "../components/StateBanner";
@@ -26,6 +25,7 @@ import { useCalendar } from "../hooks/use-calendar";
 import { useCalendarJob } from "../hooks/use-calendar-job";
 import { useSlots } from "../hooks/use-slots";
 import { useTechsNow } from "../hooks/use-techs-now";
+import { hasTimeAhead } from "../slot";
 
 /** Keeps the line's height while there is nothing to count, so the page does not jump. */
 const NO_LINE = "\u00a0";
@@ -37,7 +37,7 @@ export function CalendarPage() {
   const [view, setView] = useState<CalendarView>("day");
   const now = useNow();
   const { businessId, calendar: read, state, retry } = useCalendar(view, day);
-  const { canCreate, slots } = useSlots(businessId);
+  const slots = useSlots(businessId);
   // After a 403 or 404 nothing held may show, the open job's panel either.
   const calendar: Calendar | undefined = state === "error" ? undefined : read;
   const shown = shownDay(view, calendar, day);
@@ -90,17 +90,8 @@ export function CalendarPage() {
       );
     }
     if (!calendar) return null;
-    if (calendar.jobs.length === 0) {
-      return (
-        <CalendarEmpty
-          view={view}
-          isNow={isNow}
-          canCreate={canCreate}
-          onToday={() => setDay(today)}
-        />
-      );
-    }
-    return (
+    const canAdd = slots !== null && calendar.jobs.length === 0 && hasTimeAhead(calendar, now);
+    const grid = (
       <CalendarGrid
         {...{ view, calendar, now, today, techsNow, slots }}
         preview={assign.preview}
@@ -110,6 +101,17 @@ export function CalendarPage() {
           setView("day");
         }}
       />
+    );
+    if (!canAdd) return grid;
+    return (
+      <div style={{ display: "grid", gap: "var(--space-lg)" }}>
+        <EmptyNote
+          icon="calendar"
+          title={t("calendar.free")}
+          body={t(view === "week" ? "calendar.freeWeek" : "calendar.freeDay")}
+        />
+        {grid}
+      </div>
     );
   };
 

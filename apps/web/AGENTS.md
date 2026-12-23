@@ -148,6 +148,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - An empty half hour is a slot (B536, `slot.ts`): a press opens New job with its time and tech
     (`openNewJob(undefined, slot)`). Not one that started or that a job touches. Mouse and touch only, no tab stop;
     closing goes back into that column. In Week a press beside the cards opens the day
+  - No jobs (B558): the grid stays, with an `EmptyNote` over it while a time is left to book. An empty page keeps
+    its frame (spec 2026-12-23-2100-empty-states)
   - A press on a job opens the jobs panel. Assign tech and Move (only with `job.assign`) open `AssignDrawer`
     (B147) in its place, one panel at a time: techs from `/v1/jobs/{id}/free-techs` (an erased one is named in
     `readFreeTechs`, B466), a dashed preview in the Day grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens

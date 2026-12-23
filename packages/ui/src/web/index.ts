@@ -94,6 +94,7 @@ export type {
   DataTableSelection,
   DataTableTotals,
 } from "./data-table-types";
+export { EmptyNote, type EmptyNoteProps } from "./EmptyNote";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
 export { FormNote, type FormNoteProps } from "./FormNote";

@@ -563,6 +563,7 @@ conflict). New rows go at the bottom of this table.
 | B555 | Email alert: log the safe reason on login code, invite and change notice lines, leave one bad address out, keep a signal for a bad `EMAIL_FROM` (#828)                                                          | Infra        | B509               | ready   |                                                                                    |
 | B556 | Phone tech job page: read the phone's time zone at each render, not once at start; drop the unused `_now` (review of #826)                                                                                      | Mobile       | B378               | ready   |                                                                                    |
 | B557 | Phone Jobs: a chip press keeps the old rows on screen until the next answer comes, instead of a loading card, and still drops them after a refusal (review of #827)                                             | UI, Mobile   | B505               | ready   |                                                                                    |
+| B558 | Web Calendar keeps its days, hours and techs with no jobs, with a slim note over the grid (spec 2026-12-23-2100-empty-states)                                                                                   | F11, Web     | B536               | ready   |                                                                                    |
 
 Rules for editing this file:
 
