@@ -2,7 +2,8 @@
 // Spec: agent-os/specs/2026-12-14-0020-offer-accept, availability: 2026-12-14-2350-quiet-hours,
 // who is unavailable: 2026-12-15-0800-unavailable-mark, hand back: 2026-12-15-1025-hand-back,
 // take back: 2026-12-15-1947-take-back-job, pull back: 2026-12-18-1600-undo-job-sent,
-// resend to picked techs: 2026-12-20-2033-resend-pick-techs
+// resend to picked techs: 2026-12-20-2033-resend-pick-techs,
+// only free techs: 2026-12-23-1120-offers-free-techs-only
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
@@ -50,6 +51,24 @@ export const offerViewSchema = z.object({
 
 export type OfferView = z.infer<typeof offerViewSchema>;
 
+/** Who a send leaves out by itself (B501). free: busy techs too, by the getFreeTechs overlap rule. */
+export const offerFilters = ["free", "taking_offers"] as const;
+export type OfferFilter = (typeof offerFilters)[number];
+
+/** Why a tech got no offer in a send with `only`. The first that fits, in this order. */
+export const offerSkipReasons = ["not_a_tech", "answered", "busy", "unavailable"] as const;
+export type OfferSkipReason = (typeof offerSkipReasons)[number];
+
+export const skippedTechSchema = z.object({
+  techId: z.uuid(),
+  reason: z
+    .enum(offerSkipReasons)
+    .describe(
+      "not_a_tech: not an active member who can accept. answered: declined this job or gave it back. busy: has a job at that time (only free). unavailable: takes no offers now",
+    ),
+});
+export type SkippedTech = z.infer<typeof skippedTechSchema>;
+
 export const sendOffers = defineRoute({
   id: "sendOffers",
   method: "post",
@@ -68,16 +87,33 @@ export const sendOffers = defineRoute({
       .describe(
         "Leave out to send to everyone in the business who can accept, except you. Listed: only these techs; one who already holds an open offer gets it again (new sentAt and a new push), unless it was sent less than 1 minute ago",
       ),
+    only: z
+      .enum(offerFilters)
+      .optional()
+      .describe(
+        "Skip techs instead of refusing the list. free: only techs with no other job at this job's time who take offers. taking_offers: busy techs too. Leave out: one listed tech who can't get an offer refuses the whole send",
+      ),
   }),
   response: {
     status: 201,
-    schema: z.object({ job: jobSchema, offers: z.array(offerSchema) }),
+    schema: z.object({
+      job: jobSchema,
+      offers: z.array(offerSchema).describe("Every offer of the job, from earlier sends too"),
+      askedTechIds: z
+        .array(z.uuid())
+        .describe("Techs of this send who hold an open offer now; sorted"),
+      skipped: z
+        .array(skippedTechSchema)
+        .describe(
+          "Techs this send left out and why; sorted by techId. Always empty without only. A tech you didn't list who takes no offers is named only to a caller with job.view_all",
+        ),
+    }),
   },
   errors: [
     {
       status: 400,
       code: "validation_failed",
-      when: "A field is wrong, or a tech is not an active member who can accept, or is unavailable (path techIds.<n>)",
+      when: "A field is wrong, or a tech is not an active member who can accept, or is unavailable (path techIds.<n>). With only, such a tech is skipped instead",
     },
     { status: 404, code: "not_found", when: "The caller is not in the business, or no such job" },
     {
@@ -88,7 +124,7 @@ export const sendOffers = defineRoute({
     {
       status: 409,
       code: "no_techs",
-      when: "Sent to everyone, but no one else in the business who can accept is available",
+      when: "No one is left to ask: sent to everyone but no one else who can accept is available, or only skipped every tech. Nothing is saved",
     },
   ],
 });

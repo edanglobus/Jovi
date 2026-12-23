@@ -15453,6 +15453,15 @@ paths:
                     type: string
                     format: uuid
                     pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                only:
+                  description:
+                    "Skip techs instead of refusing the list. free: only techs with no other job at this
+                    job's time who take offers. taking_offers: busy techs too. Leave out: one listed
+                    tech who can't get an offer refuses the whole send"
+                  type: string
+                  enum:
+                    - free
+                    - taking_offers
               required:
                 - businessId
       responses:
@@ -15606,9 +15615,47 @@ paths:
                         - sentAt
                         - state
                       additionalProperties: false
+                    description: Every offer of the job, from earlier sends too
+                  askedTechIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                    description: Techs of this send who hold an open offer now; sorted
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        techId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        reason:
+                          type: string
+                          enum:
+                            - not_a_tech
+                            - answered
+                            - busy
+                            - unavailable
+                          description:
+                            "not_a_tech: not an active member who can accept. answered: declined this job or gave
+                            it back. busy: has a job at that time (only free). unavailable: takes no
+                            offers now"
+                      required:
+                        - techId
+                        - reason
+                      additionalProperties: false
+                    description:
+                      Techs this send left out and why; sorted by techId. Always empty without only. A tech
+                      you didn't list who takes no offers is named only to a caller with
+                      job.view_all
                 required:
                   - job
                   - offers
+                  - askedTechIds
+                  - skipped
                 additionalProperties: false
         "400":
           description: >-
@@ -15616,7 +15663,7 @@ paths:
 
 
             validation_failed: A field is wrong, or a tech is not an active member who can accept,
-            or is unavailable (path techIds.<n>)
+            or is unavailable (path techIds.<n>). With only, such a tech is skipped instead
           content:
             application/json:
               schema:
@@ -15646,10 +15693,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: |-
+          description: >-
             job_not_open: The job is already accepted, done or canceled
 
-            no_techs: Sent to everyone, but no one else in the business who can accept is available
+
+            no_techs: No one is left to ask: sent to everyone but no one else who can accept is
+            available, or only skipped every tech. Nothing is saved
           content:
             application/json:
               schema:

@@ -1,7 +1,7 @@
 // Postgres side of OffersRepo and AvailabilityRepo: the dispatch functions (migrations
 // 20261214002000, 20261214203000, 20261215010000, 20261215114000,
-// 20261222210000) and the event outbox (20261215065000).
-import { offerStates } from "@jovi/shared";
+// 20261222210000, 20261223231000) and the event outbox (20261215065000).
+import { offerSkipReasons, offerStates } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import { writeEvent } from "../../../../platform/outbox";
@@ -13,8 +13,20 @@ const offerRow = z
   .object({ tech_id: z.uuid(), sent_at: utc, state: z.enum(offerStates) })
   .transform((o) => ({ techId: o.tech_id, sentAt: o.sent_at, state: o.state }));
 
+const skippedRow = z
+  .object({ tech_id: z.uuid(), reason: z.enum(offerSkipReasons) })
+  .transform((s) => ({ techId: s.tech_id, reason: s.reason }));
+
 const sendAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("sent"), job: jobRow, offers: z.array(offerRow) }),
+  z
+    .object({
+      outcome: z.literal("sent"),
+      job: jobRow,
+      offers: z.array(offerRow),
+      asked_tech_ids: z.array(z.uuid()),
+      skipped: z.array(skippedRow),
+    })
+    .transform(({ asked_tech_ids, ...a }) => ({ ...a, askedTechIds: asked_tech_ids })),
   z
     .object({ outcome: z.literal("bad_techs"), tech_ids: z.array(z.uuid()) })
     .transform((a) => ({ outcome: a.outcome, techIds: a.tech_ids })),
@@ -89,11 +101,11 @@ export function createOffersRepo(db: Db): OffersRepo {
     });
   return {
     // OffersSent goes to the outbox in the send's own transaction (B76): both commit or neither.
-    send: (userId, businessId, jobId, techIds) =>
+    send: (userId, businessId, jobId, techIds, only) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select dispatch.send_offers($1, $2, $3::uuid[]) as answer",
-          [businessId, jobId, techIds],
+          "select dispatch.send_offers($1, $2, $3::uuid[], $4) as answer",
+          [businessId, jobId, techIds, only],
         );
         const saved = sendAnswer.parse(row?.answer);
         if (saved.outcome === "sent") {

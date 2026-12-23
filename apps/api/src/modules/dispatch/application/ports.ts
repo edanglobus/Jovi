@@ -1,5 +1,12 @@
 // What the dispatch use cases need from the outside. Adapters implement these.
-import type { Job, JobContact, OfferState, OfferView } from "@jovi/shared";
+import type {
+  Job,
+  JobContact,
+  OfferFilter,
+  OfferState,
+  OfferView,
+  SkippedTech,
+} from "@jovi/shared";
 
 export interface Offer {
   techId: string;
@@ -8,7 +15,15 @@ export interface Offer {
 }
 
 export type SendOutcome =
-  | { outcome: "sent"; job: Job; offers: Offer[] }
+  | {
+      outcome: "sent";
+      job: Job;
+      /** Every offer of the job, from earlier sends too. */
+      offers: Offer[];
+      /** Techs of this send who hold an open offer now. */
+      askedTechIds: string[];
+      skipped: SkippedTech[];
+    }
   | { outcome: "bad_techs" | "unavailable"; techIds: string[] }
   | { outcome: "not_found" | "not_open" | "no_techs" };
 
@@ -34,12 +49,16 @@ export type DeclineOutcome = { outcome: "declined" | "answered" | "not_found" };
 
 /** Every call runs as the caller; the database checks their action in the job's business. */
 export interface OffersRepo {
-  /** techIds null = everyone in the business who can accept, except the caller. */
+  /**
+   * techIds null = everyone in the business who can accept, except the caller. only null = one
+   * listed tech who can't get an offer refuses the send; else they are skipped (B501).
+   */
   send(
     userId: string,
     businessId: string,
     jobId: string,
     techIds: string[] | null,
+    only: OfferFilter | null,
   ): Promise<SendOutcome>;
   /** allowOverlap false = refuse when the tech holds another job at that time. */
   assign(
