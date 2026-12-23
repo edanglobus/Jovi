@@ -6,7 +6,7 @@ Spec approved by: Edan on 2026-12-22 ("Money starts with who owes you (B381, B34
 
 - [x] 1. Spec, and `listedBalanceSchema` in the contract
 - [ ] 2. Failing tests for every line (red): SQL, contract, API route, phone logic, wiring. `listBalances` answers
-     `listedBalanceSchema`, `pnpm contract`. Change only the old lines named there
+      `listedBalanceSchema`, `pnpm contract`. Change only the old lines named there
 - [ ] 3. Migration and `ledger.repo.ts` (green)
 - [ ] 4. Row, total, day and look-back words; the settle rule for a late answer
 - [ ] 5. `MoneyScreen`, `OwnerBalances`, `LookBack`, `SettleConfirm`, icon `clock`; old links and unused words go
