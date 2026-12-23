@@ -1,10 +1,11 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { devConfigFromRootEnv } from "./scripts/dev-config";
 import { wordsWhereUsed } from "./scripts/words-where-used";
 
-const webDir = new URL(".", import.meta.url).pathname;
+const webDir = fileURLToPath(new URL(".", import.meta.url));
 const BUILD_ONLY = "JOVI_BUILD_ONLY_";
 const commit = loadEnv("production", webDir, BUILD_ONLY).JOVI_BUILD_ONLY_COMMIT ?? "";
 
@@ -17,7 +18,7 @@ export default defineConfig({
     wordsWhereUsed(webDir),
     tailwindcss(),
     react(),
-    devConfigFromRootEnv(new URL("../..", import.meta.url).pathname),
+    devConfigFromRootEnv(fileURLToPath(new URL("../..", import.meta.url))),
   ],
   envPrefix: BUILD_ONLY,
   // The commit this was built from (B328, src/build-info.ts): a fact of the build, never a setting.

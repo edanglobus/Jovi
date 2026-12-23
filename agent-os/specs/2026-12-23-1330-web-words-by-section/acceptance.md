@@ -8,11 +8,13 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a file with a key built from a start (`` `jobs.status.${status}` ``), then it gets every word with that start
 - [x] Given a file with a text that only looks like a key (`"team.manage"`, `"jobs"`), then it gets no word for it
 - [x] Given a word with plural forms and a word that is `PRODUCT_NAME`, when the build places them, then they read the same as in `en.ts`
+- [x] Given words `en.ts` takes from another list (`...statusTexts`), when the build places them, then they load with the file that names them too
 
 ## The build fails, not the screen (same file, small made-up apps)
 
 - [x] Given a word in `en.ts` that no file names, when the web is built, then the build fails and names the key
 - [x] Given a `t()` whose key starts with `${`, when the web is built, then the build fails and names the file
+- [x] Given a template outside `t()` that starts with `${` and fits a key of `en.ts`, when the web is built, then the build fails and names the file; one that fits no key passes
 - [x] Given a first load with as many words as the limit, when the web is built, then it passes; one more fails with the count, the limit and the count per section
 
 ## The real build (`apps/web/src/i18n/words-build.test.ts`)

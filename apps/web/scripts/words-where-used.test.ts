@@ -176,6 +176,22 @@ export const word = t("team.title");`,
       `Use the ${PRODUCT_NAME} phone app`,
     ]);
   });
+
+  it("Given words en.ts takes from another list (`...statusTexts`), when the build places them, then they load with the file that names them too", async () => {
+    const all = ["Brand new", "All done", "Open job"];
+
+    const app = await buildApp({
+      words: `...{ "status.new": "Brand new", "status.done": "All done" }, "jobs.open": "Open job",`,
+      pages: {
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: code of the made-up app.
+        calendar: "export const word = (status: string) => t(`status.${status}`);",
+        jobs: `export const word = t("jobs.open");`,
+      },
+    });
+
+    expect(found(app.page("calendar"), all)).toEqual(["Brand new", "All done"]);
+    expect(found(app.firstLoad, all)).toEqual([]);
+  });
 });
 
 describe("the build fails, not the screen", () => {
@@ -200,6 +216,26 @@ describe("the build fails, not the screen", () => {
     });
 
     expect(message).toContain("pages/guess.ts");
+  });
+
+  it("Given a template outside t() that starts with ${ and fits a key of en.ts, when the web is built, then the build fails and names the file; one that fits no key passes", async () => {
+    const appWith = (code: string): App => ({
+      words: `"jobs.open": "Open job",`,
+      pages: { jobs: `export const word = t("jobs.open");`, guess: code },
+    });
+
+    const fits = await failure(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: code of the made-up app.
+      appWith("export const key = (section: string) => `${section}.open` as const;"),
+    );
+    const fitsNone = await failure(
+      appWith(`export const at = (day: string) => \`\${day}T12:00:00.000Z\`;
+export const file = (name: string) => \`\${name}.xlsx\`;
+export const place = (user: string, business: string) => \`\${user}.\${business}\`;`),
+    );
+
+    expect(fits).toContain("pages/guess.ts");
+    expect(fitsNone).toBe("the build passed");
   });
 
   it("Given a first load with as many words as the limit, when the web is built, then it passes; one more fails with the count, the limit and the count per section", async () => {

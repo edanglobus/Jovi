@@ -2,13 +2,14 @@
 // words at once, so only a real build shows a word that is missing. One build, kept in memory.
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, type Rollup } from "vite";
+import { build, normalizePath, type Rollup } from "vite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { NAV_SECTIONS } from "../features/shell";
 import { en } from "./en";
 
 const web = fileURLToPath(new URL("../../", import.meta.url));
-const src = join(web, "src/");
+// As the build writes file names, on Windows too.
+const src = normalizePath(join(web, "src/"));
 const KEYS = Object.keys(en);
 type Chunk = Rollup.OutputChunk;
 
@@ -57,7 +58,7 @@ const wordsIn = (chunk: Chunk): string[] =>
 /** The keys our code in the file names: whole in quotes, or by the start before a `${`. */
 const namedIn = (chunk: Chunk): string[] =>
   partsOf(chunk).flatMap(([id, part]) => {
-    if (!id.startsWith(src) || id.startsWith(join(src, "i18n/en.ts"))) return [];
+    if (!id.startsWith(src) || id.startsWith(`${src}i18n/en.ts`)) return [];
     const code = part.code ?? "";
     const whole = [...code.matchAll(/(["'`])([\w.]+)\1/g)].map((match) => match[2] ?? "");
     const starts = [...code.matchAll(/`([\w.]*\.[\w.]*)\$\{/g)].map((match) => match[1] ?? "");
@@ -76,7 +77,7 @@ const theFile = (what: string, is: (chunk: Chunk) => boolean): Chunk => {
   return chunk;
 };
 const pageFile = (page: string) =>
-  theFile(page, (chunk) => chunk.facadeModuleId === join(src, `routes/pages/${page}.ts`));
+  theFile(page, (chunk) => chunk.facadeModuleId === `${src}routes/pages/${page}.ts`);
 
 describe("the web's words in the real build", () => {
   it("Given the web build, then every word of en.ts is in it exactly once", () => {

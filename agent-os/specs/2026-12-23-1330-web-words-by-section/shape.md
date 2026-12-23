@@ -11,7 +11,7 @@ would be 325,651.
 `en.ts`, `i18n/index.ts` and every `t("jobs.x")` stay as they are. A small Vite plugin,
 `apps/web/scripts/words-where-used.ts`, runs in `vite build` only:
 
-1. It reads the words of `en.ts` (`parseSync` from `vite`) and leaves `en` an empty object in the build
+1. It reads the words of `en.ts` (runs the file, so lists it takes from `@jovi/shared` count too) and leaves `en` an empty object in the build
 2. Each word becomes a tiny module that puts itself into `en`
 3. Each source file in `apps/web/src` (no package names a key) gets, as its first lines, an import of every word it names: a
    whole key in quotes (`"jobs.open"`), or every key that starts with the text before a `${`
@@ -47,7 +47,7 @@ One file in `src/features/` changes: `app.name` was named only by tests, so the 
 - A wrong key still fails typecheck: `TextKey` is `keyof typeof en`, as today
 - The build fails, naming the key, when no file names a word of `en.ts`: it is unused, or built in a way the
   build can't see
-- The build fails, naming the file, on ``t(`${...}`)`` with no start of a key before the `${`
+- The build fails, naming the file, on ``t(`${...}`)`` with no start of a key before the `${`, and on such a template outside `t()` when it fits a key
 
 ## Guard
 

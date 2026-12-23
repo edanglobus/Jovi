@@ -1,42 +1,42 @@
 // Build only: puts each word of src/i18n/en.ts in the file that names it, so the first load doesn't
 // carry every section's words (B518). The dev server and the tests don't use it: they have all words.
-import { readFileSync } from "node:fs";
 import { join, sep } from "node:path";
-import { type ESTree, normalizePath, type Plugin, parseSync, type Rollup, Visitor } from "vite";
+import {
+  type ESTree,
+  normalizePath,
+  type Plugin,
+  parseSync,
+  type ResolvedConfig,
+  type Rollup,
+  runnerImport,
+  Visitor,
+} from "vite";
 
 /** Most words the first load may hold. 260 when it was made: over it, a section slipped in. */
 export const MAX_FIRST_LOAD_WORDS = 300;
 
 const WORD = "?word=";
 
-/** The words of `en.ts` as code, and where the object that holds them stands. */
-type Words = { byKey: Map<string, string>; imports: string; start: number; end: number };
+/** Run, not only read: `en.ts` also takes words from lists in `@jovi/shared`. */
+async function readWords(file: string, { root, resolve }: ResolvedConfig) {
+  const { module } = await runnerImport<{ en: Record<string, unknown> }>(file, {
+    root,
+    configFile: false,
+    logLevel: "silent",
+    resolve: { alias: resolve.alias },
+  });
+  return new Map(Object.entries(module.en));
+}
 
-function readWords(file: string, code: string): Words {
-  const { program } = parseSync(file, code);
-  let words: ESTree.ObjectExpression | undefined;
-  new Visitor({
-    VariableDeclarator({ id, init }) {
-      if (id.type !== "Identifier" || id.name !== "en") return;
-      const value = init?.type === "TSSatisfiesExpression" ? init.expression : init;
-      if (value?.type === "ObjectExpression") words = value;
-    },
-  }).visit(program);
-  if (!words) throw new Error("en.ts must have `const en = { ... } satisfies ...`");
-
-  const byKey = new Map<string, string>();
-  for (const entry of words.properties) {
-    if (entry.type !== "Property" || entry.key.type !== "Literal") {
-      throw new Error(
-        `en.ts can hold only "key": word lines, not: ${code.slice(entry.start, entry.end)}`,
-      );
-    }
-    byKey.set(String(entry.key.value), code.slice(entry.value.start, entry.value.end));
-  }
-  const imports = program.body
-    .filter((line) => line.type === "ImportDeclaration" && line.importKind !== "type")
-    .map((line) => code.slice(line.start, line.end));
-  return { byKey, imports: imports.join("\n"), start: words.start, end: words.end };
+/** True when the text around the `${}`s of a template fits a key: `${section}.title`. */
+function fitsAKey(text: ESTree.TemplateLiteral, keys: string[]): boolean {
+  const parts = text.quasis.map((part) => part.value.cooked ?? "");
+  // `${user}.${business}` has only a dot, so it would fit every key.
+  if (!parts.some((part) => /\.\w|\w\./.test(part))) return false;
+  const shape = new RegExp(
+    `^${parts.map((part) => part.replace(/[^\w]/g, "\\$&")).join("[\\w.]+")}$`,
+  );
+  return keys.some((key) => shape.test(key));
 }
 
 /** The keys a file names: whole in quotes, or by the start before a `${`. */
@@ -47,6 +47,11 @@ function keysNamedIn(file: string, code: string, keys: string[]): Set<string> {
   };
   // "jobs.status." is the start of a key, "jobs" is any text.
   const startOf = (text: ESTree.TemplateLiteral) => text.quasis[0]?.value.cooked ?? "";
+  const refuse = ({ start, end }: ESTree.Span) => {
+    throw new Error(
+      `The build can't tell which words ${code.slice(start, end)} needs. Start the key with its section, like \`jobs.status.\${status}\`, or write the whole keys in a list.`,
+    );
+  };
   new Visitor({
     Literal: ({ value }) => nameWhole(value),
     TemplateLiteral(text) {
@@ -54,15 +59,12 @@ function keysNamedIn(file: string, code: string, keys: string[]): Set<string> {
       if (text.expressions.length === 0) nameWhole(start);
       else if (start.includes(".")) {
         for (const key of keys) if (key.startsWith(start)) named.add(key);
-      }
+      } else if (fitsAKey(text, keys)) refuse(text);
     },
-    CallExpression({ callee, arguments: [key], start, end }) {
+    CallExpression({ callee, arguments: [key] }) {
       if (callee.type !== "Identifier" || callee.name !== "t") return;
       if (key?.type !== "TemplateLiteral" || key.expressions.length === 0) return;
-      if (startOf(key).includes(".")) return;
-      throw new Error(
-        `The build can't tell which words ${code.slice(start, end)} needs. Start the key with its section, like t(\`jobs.status.\${status}\`), or write the whole keys in a list.`,
-      );
+      if (!startOf(key).includes(".")) refuse(key);
     },
   }).visit(parseSync(file, code).program);
   return named;
@@ -92,7 +94,8 @@ export function wordsWhereUsed(webDir: string): Plugin {
   const src = normalizePath(join(webDir, `src${sep}`));
   const enFile = `${src}i18n/en.ts`;
   const wordStart = `${enFile}${WORD}`;
-  let words: Words;
+  let config: ResolvedConfig;
+  let words = new Map<string, unknown>();
   let keys: string[] = [];
 
   const wordsIn = (chunk: Rollup.OutputChunk) =>
@@ -103,11 +106,14 @@ export function wordsWhereUsed(webDir: string): Plugin {
   return {
     name: "jovi-words-where-used",
     apply: "build",
-    // Before TypeScript is taken out, so en.ts is read as it is written.
+    // Before the build changes the code, so keys are read as they are written.
     enforce: "pre",
-    buildStart() {
-      words = readWords(enFile, readFileSync(enFile, "utf8"));
-      keys = [...words.byKey.keys()];
+    configResolved(resolved) {
+      config = resolved;
+    },
+    async buildStart() {
+      words = await readWords(enFile, config);
+      keys = [...words.keys()];
     },
     // The build may drop a file that only does work on import, unless told not to.
     resolveId: (id) => (id.startsWith(wordStart) ? { id, moduleSideEffects: true } : null),
@@ -115,15 +121,12 @@ export function wordsWhereUsed(webDir: string): Plugin {
       if (!id.startsWith(wordStart)) return null;
       // Ends in .js: `jobs.close.less` alone reads as a stylesheet.
       const key = id.slice(wordStart.length, -".js".length);
-      const code = `${words.imports}
-import { en } from ${JSON.stringify(enFile)};
-en[${JSON.stringify(key)}] = ${words.byKey.get(key)};`;
+      const code = `import { en } from ${JSON.stringify(enFile)};
+en[${JSON.stringify(key)}] = ${JSON.stringify(words.get(key))};`;
       return { code, moduleType: "js", moduleSideEffects: true };
     },
     transform(code, id) {
-      if (id === enFile) {
-        return { code: `${code.slice(0, words.start)}{}${code.slice(words.end)}`, map: null };
-      }
+      if (id === enFile) return { code: "export const en = {};", map: null };
       if (!id.startsWith(src) || !/\.tsx?$/.test(id)) return null;
       const named = keysNamedIn(id, code, keys);
       if (named.size === 0) return null;
