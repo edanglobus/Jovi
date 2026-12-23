@@ -2,6 +2,7 @@
 // two columns, and rows of people. The app can't style with classes, so the looks live here.
 import type { HTMLAttributes, ReactNode } from "react";
 import { Avatar } from "./Avatar";
+import { Badge, type BadgeTone } from "./Badge";
 import { cn } from "./cn";
 import { Icon, type IconName } from "./Icon";
 
@@ -154,6 +155,69 @@ export function DrawerLines({
         </li>
       ))}
     </ul>
+  );
+}
+
+export type DrawerStat = {
+  label: string;
+  value: string;
+  /** Green: money that came in. */
+  positive?: boolean;
+};
+
+/** A few numbers side by side, each under its label. */
+export function DrawerStats({ items }: { items: DrawerStat[] }) {
+  return (
+    <dl className="m-0 flex flex-wrap gap-x-10 gap-y-3">
+      {items.map(({ label, value, positive }) => (
+        <div key={label} className="min-w-0 wrap-anywhere">
+          <dt className="text-body-small text-text-tertiary">{label}</dt>{" "}
+          <dd
+            className={cn(
+              "m-0 text-body font-[600] tabular-nums",
+              positive ? "text-money-positive" : "text-text-primary",
+            )}
+          >
+            {value}
+          </dd>{" "}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export type DrawerOpenRowProps = {
+  title: string;
+  line: string;
+  amount?: string | undefined;
+  badge: { words: string; tone: BadgeTone };
+  onOpen: () => void;
+};
+
+/** A row that opens what it names (a job), all of it one button; in a list (`DrawerPeople`). */
+export function DrawerOpenRow({ title, line, amount, badge, onOpen }: DrawerOpenRowProps) {
+  return (
+    <li className="m-0 border-0 border-solid border-border-default not-last:border-b">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="m-0 box-border flex w-full cursor-pointer items-center gap-3 rounded-badge border-0 bg-transparent px-0 py-2.5 text-start font-sans text-body-small outline-none hover:bg-bg-hover focus-visible:ring-4 focus-visible:ring-focus-ring"
+      >
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <span className="block font-[500] text-text-primary">{title}</span>{" "}
+          <span className="block text-text-tertiary">{line}</span>
+        </span>{" "}
+        <span className="flex shrink-0 flex-col items-end">
+          {amount ? (
+            <span className="font-[500] text-text-primary tabular-nums">{amount}</span>
+          ) : null}{" "}
+          <Badge tone={badge.tone}>{badge.words}</Badge>
+        </span>
+        <span aria-hidden="true" className="flex shrink-0 text-fg-icon">
+          <Icon name="chevron-forward" size={16} />
+        </span>
+      </button>
+    </li>
   );
 }
 

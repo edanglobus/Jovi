@@ -81,8 +81,25 @@ variable "supabase_url" {
 }
 
 variable "supabase_secret_key_secret" {
-  description = "Secret id of the sb_secret_ key. Only the files job reads it: Storage has no read-only key."
+  description = "Secret id of the sb_secret_ key. Only the files job reads it, and only while read_only_storage is off."
   type        = string
+}
+
+variable "supabase_publishable_key" {
+  description = "Supabase publishable key (public). The jobs send it next to the storage key."
+  type        = string
+}
+
+variable "read_only_storage" {
+  description = "The files job reads Storage with its own read-only key, not the Supabase secret key. Only after backup-login passed here: before that every file backup would fail."
+  type        = bool
+  default     = false
+}
+
+variable "storage_key_version" {
+  description = "Raise to make a new storage key. Then run backup-login at once: file backups fail in between."
+  type        = number
+  default     = 1
 }
 
 variable "code_repository" {

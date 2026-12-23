@@ -2,7 +2,16 @@
 // share choice, the save body, the confirm's open job lines and action errors. The API decides
 // who may change whom; this only asks and shows.
 // Spec: agent-os/specs/2026-12-18-1645-web-member-actions
-import { DEFAULT_LOCALE, type JobListItem, type JobStatus, type TeamMember } from "@jovi/shared";
+import {
+  type Cents,
+  DEFAULT_LOCALE,
+  formatMoney,
+  formatTime,
+  type JobListItem,
+  type JobStatus,
+  type JobsTableRow,
+  type TeamMember,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import { percentBody, phoneText, type ShareChoice } from "../ui";
 
@@ -30,6 +39,37 @@ export const pickCustom = (member: TeamMember): ShareChoice => ({
 
 export const shareChanged = (member: TeamMember, choice: ShareChoice): boolean =>
   percentBody(choice) !== member.techPercent;
+
+/** The list with one tech's saved share. */
+export const withShare = (
+  members: TeamMember[],
+  userId: string,
+  saved: Pick<TeamMember, "techPercent" | "percentInUse">,
+): TeamMember[] => members.map((one) => (one.userId === userId ? { ...one, ...saved } : one));
+
+/** The amount with no minus, and who owes whom: below 0 the tech owes the business (B469). */
+export function balanceText(cents: number, name: string): { amount: string; who: string } {
+  const amount = formatMoney(Math.abs(cents) as Cents);
+  if (cents === 0) return { amount, who: t("team.member.settled") };
+  return { amount, who: t(cents < 0 ? "team.member.owesYou" : "team.member.youOwe", { name }) };
+}
+
+/** The customer, or the job type when there is no name (or no `customer.view`). */
+export const todayTitle = (job: JobsTableRow): string => job.customerName ?? job.jobType.name;
+
+/** "1042 · Lockout · 10:30 AM" with its number sign, in the business time zone. */
+export const todayLine = (job: JobsTableRow, timeZone: string): string =>
+  t("team.member.jobLine", {
+    number: job.number,
+    type: job.jobType.name,
+    when: formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone }),
+  });
+
+/** What a done job was paid, else the quote, else nothing. */
+export function todayAmount(job: JobsTableRow): string | undefined {
+  const cents = job.status === "done" ? job.amountCents : job.quotedPriceCents;
+  return cents === null ? undefined : formatMoney(cents as Cents);
+}
 
 /** "#10047 · AC service call · Dec 18, 4:30 PM" in the business time zone. */
 export function openJobLine(job: JobListItem, timeZone: string): string {

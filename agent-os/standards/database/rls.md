@@ -37,7 +37,8 @@
   shows it as `( SELECT fn() AS x)`); arguments with nested parentheses count as unwrapped
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
 - The API uses a limited DB role, not the service role key. The Supabase secret key is used only
-  in four adapters and the nightly file backup (`backup-files`, reads files), never for tables: Auth admin calls by the session minter; the Storage
+  in four adapters and, until `backup.read_only_storage` is on, the nightly file backup
+  (`backup-files`, reads files), never for tables: Auth admin calls by the session minter; the Storage
   remover (`integrations/storage`, `remove` only) given only to the nightly
   `files.clean_storage` job; the Storage writer (`integrations/storage`, `StorageWriter.put`
   only) given only to the queue handlers `analytics.export_jobs` (B173, approved by Edan on #515,
@@ -48,6 +49,11 @@
   LogoReader makes read links only in the `logos` bucket, at most 300 s long. Each adapter
   refuses any other bucket (and the LogoReader a bad path or time) before calling Storage,
   tested ([ADR 0015](../../decisions/0015-session-after-api-check.md))
+- `anon` gets one thing only: the Storage policy `backup_read` (B419, approved by Edan on 2026-12-23,
+  #743; ADR 0015). It opens reads of `job-media`, `receipts`, `logos` and `invoices` to the file
+  backup's own key, checked once per query by `(select files.backup_may_read())` for the one operation that reads a file. The key's
+  hash is in `platform.backup_storage_key` (no `business_id`; RLS on, no policy, no grant). A new bucket: add it
+  to the policy or to the ones not backed up, `backup_reads_files.sql` fails until then
 - Service role only in named background jobs. Never in the app
 - No-caller definer functions (no person, empty claims): `jovi_api` runs them from `db.asSystem`
   only, never `asCaller` (B22 `messaging.alert_unanswered_offers`; B201

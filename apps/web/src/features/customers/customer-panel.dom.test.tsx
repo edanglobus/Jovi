@@ -1,0 +1,358 @@
+// Spec: agent-os/specs/2026-12-23-0040-web-customer-tech-panel (B469): Customer, New job for this
+// customer, Permissions. The whole page in the shell; the API is a fake (test/people-api.fake.ts).
+// Now is 2:10 PM, Tuesday Dec 22 2026, Chicago. Design: design/v4/side-panel/web-customer.png.
+import { DRAWER_ROOM } from "@jovi/ui/web";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  A,
+  api,
+  B,
+  dialog,
+  footerButtons,
+  host,
+  inDialog,
+  MIKE,
+  ok,
+  readAgain,
+  section,
+  sentTo,
+  shown,
+  words,
+} from "../../../test/jobs-page.fake";
+import { input, panel as newJob, pick, pressMain } from "../../../test/new-job.fake";
+import {
+  calm,
+  customer,
+  designJobs,
+  dimmed,
+  EVERY,
+  jobRows,
+  link,
+  manySarahJobs,
+  numbered,
+  openPage,
+  openSarahJob,
+  panels,
+  panelText,
+  paulaOfB,
+  press,
+  pressEscape,
+  pressJob,
+  pressRow,
+  SARAH,
+  SARAH_ADDRESS,
+  SARAH_PHONE,
+  sarahJob,
+  setBusinesses,
+  setUp,
+  tearDown,
+  title,
+  url,
+  without,
+  world,
+} from "../../../test/people-panel.fake";
+import { loadNewJob } from "../new-job";
+
+vi.mock("../../api", async () => (await import("../../../test/people-api.fake")).fakeApi);
+vi.mock("../auth", async () => (await import("../../../test/people-api.fake")).fakeAuth);
+
+beforeAll(loadNewJob);
+beforeEach(setUp);
+afterEach(tearDown);
+
+async function openSarah() {
+  await openPage("/customers");
+  await pressRow("Sarah Miller");
+}
+
+describe("the customer panel", () => {
+  it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, the phone, and Call, Text and Map with the right links', async () => {
+    await openSarah();
+
+    const href = (name: string) => link(name)?.getAttribute("href") ?? "";
+
+    expect(dialog()?.getAttribute("role")).toBe("region");
+    expect(title()).toBe("Sarah Miller");
+    expect(panelText()).toMatch(/^Customer ?Sarah Miller ?\(512\) 201-4410/);
+    expect([href("Call"), href("Text")]).toEqual([`tel:${SARAH_PHONE}`, `sms:${SARAH_PHONE}`]);
+    expect(href("Map")).toMatch(/^https:.*maps/);
+    expect(decodeURIComponent(href("Map"))).toContain(SARAH_ADDRESS);
+    expect(words(section("Details"))).toContain(`Address ${SARAH_ADDRESS}`);
+    expect(link("(512) 201-4410")?.getAttribute("href")).toBe(`tel:${SARAH_PHONE}`);
+  });
+
+  it("Given a customer with no address, then there is no Map and no Address", async () => {
+    world.customers = [customer({ lastAddress: null })];
+
+    await openSarah();
+
+    expect(link("Call")).toBeDefined();
+    expect(link("Map")).toBeUndefined();
+    expect(words(section("Details"))).toContain("Phone");
+    expect(words(section("Details"))).not.toContain("Address");
+  });
+
+  it("Given `searchJobs` totals of 4 jobs and 68000 cents, then it reads Spent with you $680.00 and Jobs 4, from the page business's totals", async () => {
+    api.answers.searchJobs = () =>
+      ok({
+        items: designJobs(),
+        nextCursor: null,
+        totals: [
+          { businessId: B, jobs: 9, amountCents: 99_900 },
+          { businessId: A, jobs: 4, amountCents: 68_000 },
+        ],
+      });
+
+    await openSarah();
+
+    expect(panelText()).toMatch(/Spent with you ?\$680\.00/);
+    expect(panelText()).toMatch(/Jobs ?4(?!\d)/);
+    expect(panelText()).not.toContain("$999.00");
+  });
+
+  it('Given their newest job starts today in the business time zone, then Last job reads "Today"; another day reads "Dec 19"; no job, then Last job is not shown', async () => {
+    // 9:00 PM on Dec 22 in Chicago is already Dec 23 in UTC and in the browser.
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const seen = [];
+    for (const start of ["2026-12-23T03:00:00.000Z", "2026-12-20T03:00:00.000Z"]) {
+      world.jobs = [sarahJob({ start }), sarahJob({ start: "2026-11-03T16:00:00.000Z" })];
+      await openSarah();
+      seen.push(/Last job ?(Today|\w{3} \d+)/.exec(panelText())?.[1]);
+    }
+    world.jobs = [];
+    await openSarah();
+
+    expect(seen).toEqual(["Today", "Dec 19"]);
+    expect(panelText()).toMatch(/Spent with you ?\$0\.00/);
+    expect(panelText()).not.toContain("Last job");
+  });
+
+  it("Given a done job and an open one, then each row has type, number, date, tech and status, and only the done one has an amount", async () => {
+    world.jobs = [
+      openSarahJob({ status: "accepted", start: "2026-12-24T16:00:00.000Z" }),
+      sarahJob({ start: "2026-12-17T16:00:00.000Z", techId: MIKE, techName: "Mike Tan" }),
+    ];
+
+    await openSarah();
+    const [open = "", done = "", ...rest] = jobRows("Jobs");
+
+    expect(words(section("Jobs"))).toContain("Newest first");
+    for (const part of ["Rekey", numbered(1044), "Dec 24", "Dani Reyes", "Accepted"]) {
+      expect(open).toContain(part);
+    }
+    expect(open).not.toContain("$");
+    expect(open).toContain(`${numbered(1044)} · Dec 24 · Dani Reyes`);
+    expect(done).toContain("Lockout");
+    expect(done).toContain(`${numbered(1042)} · Dec 17 · Mike Tan`);
+    expect(done).toContain("$185.00");
+    expect(done).toContain("Done");
+    expect(rest).toEqual([]);
+  });
+
+  it("Given more jobs than one page, when Show more jobs is pressed, then the next page is added; if it fails, the rows stay with Try again", async () => {
+    world.jobs = manySarahJobs(30);
+    await openSarah();
+    const first = jobRows("Jobs");
+    world.fails.searchJobs = "internal";
+
+    await press(inDialog("Show more jobs"));
+    const failedRows = jobRows("Jobs");
+    const tryAgain = inDialog("Try again");
+    world.fails = {};
+    await press(tryAgain);
+
+    expect(first).toHaveLength(25);
+    expect(first[0]).toContain(numbered(1100));
+    expect(failedRows).toEqual(first);
+    expect(jobRows("Jobs")).toHaveLength(30);
+    expect(jobRows("Jobs").slice(0, 25)).toEqual(first);
+    expect(inDialog("Show more jobs")).toBeUndefined();
+  });
+
+  it("Given the jobs fail to load, then the head, Details and New job stay, and Try again loads them", async () => {
+    world.fails.searchJobs = "internal";
+    await openSarah();
+    const broken = {
+      title: title(),
+      call: link("Call") !== undefined,
+      details: words(section("Details")).includes(SARAH_ADDRESS),
+      footer: footerButtons(),
+      money: panelText().includes("$"),
+    };
+    world.fails = {};
+
+    await press(inDialog("Try again"));
+
+    expect(broken).toEqual({
+      title: "Sarah Miller",
+      call: true,
+      details: true,
+      footer: ["New job for Sarah"],
+      money: false,
+    });
+    expect(jobRows("Jobs")).toHaveLength(4);
+  });
+
+  it("Given a page 1200 px or wider, when another row is pressed, then the panel shows that customer and the list was never dimmed", async () => {
+    await openSarah();
+    const seen = [dimmed()];
+    const room = [...host.querySelectorAll("*")].some((one) =>
+      DRAWER_ROOM.split(" ").every((name) => one.classList.contains(name)),
+    );
+
+    await pressRow("James Carter");
+    seen.push(dimmed());
+
+    expect(title()).toBe("James Carter");
+    expect(panelText()).not.toContain("Sarah Miller");
+    expect(panels()).toHaveLength(1);
+    expect(dialog()?.hasAttribute("aria-modal")).toBe(false);
+    expect(seen).toEqual([null, null]);
+    expect(room).toBe(true);
+  });
+});
+
+describe("the customer's jobs read again", () => {
+  it("Given the jobs were read and a new read fails, then the rows stay with Couldn't refresh and Try again", async () => {
+    await openSarah();
+    world.fails.searchJobs = "internal";
+    await readAgain();
+    const kept = { rows: jobRows("Jobs").length, text: words(section("Jobs")) };
+    delete world.fails.searchJobs;
+    await press(inDialog("Try again"));
+
+    expect(kept.rows).toBe(4);
+    expect(kept.text).toContain("Couldn't refresh");
+    expect(jobRows("Jobs")).toHaveLength(4);
+    expect(words(section("Jobs"))).not.toContain("Couldn't refresh");
+  });
+
+  it.each(["not_found", "permission_denied"])(
+    "Given the jobs were read and a new read answers %s, then no job and no amount stays",
+    async (code) => {
+      await openSarah();
+      world.fails.searchJobs = code;
+      await readAgain();
+
+      expect(jobRows("Jobs")).toEqual([]);
+      expect(panelText()).toContain("Jobs couldn't load");
+      expect(panelText()).not.toContain("$680.00");
+    },
+  );
+});
+
+describe("New job for this customer", () => {
+  it('Given "New job for Sarah" is pressed, then New job opens with her phone, name and address, and nothing of hers is in the URL', async () => {
+    await openSarah();
+
+    await press(inDialog("New job for Sarah"));
+
+    expect(input("phone")?.value).toBe("(512) 201-4410");
+    expect(input("customerName")?.value).toBe("Sarah Miller");
+    expect(input("address")?.value).toBe(SARAH_ADDRESS);
+    for (const at of [url(), window.location.href]) {
+      expect(decodeURIComponent(at)).not.toMatch(/sarah|miller|2014410|201-4410|oak/i);
+    }
+  });
+
+  it('Given a customer with no name, then the button reads "New job for this customer"', async () => {
+    world.customers = [customer({ name: null })];
+    await openPage("/customers");
+
+    await pressRow("(512) 201-4410");
+
+    expect(title()).toBe("No name");
+    expect(footerButtons()).toEqual(["New job for this customer"]);
+  });
+
+  it("Given no `job.create` in this business, then there is no such button", async () => {
+    await openSarah();
+    const withIt = footerButtons();
+
+    // Held in another business only.
+    await setBusinesses({ [A]: without("job.create"), [B]: ["job.create"] });
+
+    expect(withIt).toEqual(["New job for Sarah"]);
+    expect(title()).toBe("Sarah Miller");
+    expect(footerButtons()).toEqual([]);
+  });
+
+  it("Given New job is closed with Escape, then the customer's panel is still open", async () => {
+    await openSarah();
+    await press(inDialog("New job for Sarah"));
+    const wasOpen = newJob() !== null;
+
+    await pressEscape(newJob());
+
+    expect(wasOpen).toBe(true);
+    expect(newJob()).toBeNull();
+    expect(title()).toBe("Sarah Miller");
+  });
+
+  it("Given a job was made there, then the customer's jobs and the customers list are read again", async () => {
+    await openSarah();
+    await press(inDialog("New job for Sarah"));
+    await pick("jobTypeId", "Drain cleaning");
+    api.sent.length = 0;
+    world.jobs = [...world.jobs, openSarahJob({ number: 1050, status: "offered" })];
+
+    await pressMain();
+    await calm();
+
+    expect(sentTo("createJob")).toHaveLength(1);
+    expect(newJob()).toBeNull();
+    expect(sentTo("searchCustomers").length).toBeGreaterThan(0);
+    expect(sentTo("searchJobs").at(-1)?.input.body).toMatchObject({
+      businessId: A,
+      customerId: SARAH,
+    });
+    expect(jobRows("Jobs")[0]).toContain(numbered(1050));
+  });
+
+  it("Given New job is open when the business changes from A to B, then nothing typed for A is in the form or in B's draft", async () => {
+    world.customers = [customer(), paulaOfB()];
+    await openSarah();
+    await press(inDialog("New job for Sarah"));
+    await pick("jobTypeId", "Drain cleaning");
+    const before = input("phone")?.value;
+
+    await setBusinesses({ [A]: without("job.create"), [B]: EVERY });
+    // Any change saves the draft of the shown business.
+    if (newJob()) await pick("jobTypeId", "Drain cleaning");
+
+    const draftOfB = Object.keys(sessionStorage)
+      .filter((key) => key.includes(B))
+      .map((key) => sessionStorage.getItem(key))
+      .join();
+    expect(before).toContain("201-4410");
+    expect(input("phone")?.value ?? "").toBe("");
+    expect(input("address")?.value ?? "").toBe("");
+    expect(draftOfB).not.toContain("201");
+    expect(draftOfB).not.toContain("Oak St");
+  });
+});
+
+describe("the customer panel: permissions", () => {
+  it("Given the page changes from business A to B with a person or a job open, then the panel closes and nothing of A is on screen", async () => {
+    const seen = [];
+    for (const openMore of [async () => undefined, () => pressJob("Jobs", numbered(1042))]) {
+      await setBusinesses({ [A]: EVERY });
+      world.customers = [customer(), paulaOfB()];
+      await openSarah();
+      await openMore();
+      const before = panelText().includes("Sarah Miller");
+
+      await setBusinesses({ [B]: EVERY });
+
+      seen.push({
+        before,
+        panels: panels().length,
+        ofA: ["Sarah", "Oak St", "201-4410", numbered(1042)].filter((one) => shown().includes(one)),
+        ofB: shown().includes("Paula Stone"),
+      });
+    }
+
+    const clean = { before: true, panels: 0, ofA: [], ofB: true };
+    expect(seen).toEqual([clean, clean]);
+  });
+});

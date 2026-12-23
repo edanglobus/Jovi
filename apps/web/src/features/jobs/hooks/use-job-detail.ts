@@ -8,7 +8,8 @@ export type JobDetailView =
   | { state: "loading" }
   /** `refused`: gone, or no longer theirs to read. */
   | { state: "error"; refused: boolean; onRetry: () => void }
-  | { state: "ready"; job: JobDetail };
+  /** `readAt`: when it was read, to tell it from a newer row. */
+  | { state: "ready"; job: JobDetail; readAt: number };
 
 const REFUSED = ["not_found", "forbidden", "permission_denied"];
 
@@ -27,7 +28,9 @@ export function useJobDetail(businessId: string | null, jobId: string | null): J
   });
   // Refused: gone, or no longer theirs. What was read before must not stay on screen.
   const refused = query.isError && REFUSED.includes(codeOf(query.error) ?? "");
-  if (query.data && !refused) return { state: "ready", job: query.data };
+  if (query.data && !refused) {
+    return { state: "ready", job: query.data, readAt: query.dataUpdatedAt };
+  }
   if (query.isError) return { state: "error", refused, onRetry: () => void query.refetch() };
   return { state: "loading" };
 }
