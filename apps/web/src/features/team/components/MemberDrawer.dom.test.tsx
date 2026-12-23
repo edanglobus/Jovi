@@ -276,7 +276,7 @@ describe("member drawer", () => {
     expect(words(panel)).toContain("(214) 555-0142");
   });
 
-  it("Given an owner row or an invite row, when it shows, then it opens nothing", async () => {
+  it("Given an owner row or an invite row, when it shows, then no tech opens: the owner's opens nothing, the invite's its own panel (B479)", async () => {
     invites = [
       {
         id: "0193b6a0-7c00-7000-8000-0000000000b1",
@@ -293,9 +293,12 @@ describe("member drawer", () => {
     await open();
 
     await press(rowOf("Avi Cohen"));
+    const byOwner = drawer();
     await press(rowOf("Rosa Lima"));
 
-    expect(drawer()).toBeNull();
+    expect(byOwner).toBeNull();
+    expect(words(drawer()?.querySelector("h2"))).toBe("Rosa Lima");
+    expect(words(drawer())).not.toContain("Tech share");
     expect(rowOf("Avi Cohen")?.getAttribute("tabindex")).toBeNull();
     expect(rowOf("Rosa Lima")?.getAttribute("tabindex")).toBeNull();
     expect(rowOf("Dani Levi")?.getAttribute("tabindex")).toBe("0");

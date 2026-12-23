@@ -794,7 +794,15 @@ export {
   permissionKeys,
   readBusinessesClaim,
 } from "./permissions";
-export { callUrl, type PhoneE164, type PhoneError, phoneSchema, toE164 } from "./phone";
+export {
+  callUrl,
+  type PhoneE164,
+  type PhoneError,
+  phoneSchema,
+  smsUrl,
+  toE164,
+  whatsAppUrl,
+} from "./phone";
 // How big a photo is sent (B171, for the web too since B321).
 export {
   fitLongEdge,

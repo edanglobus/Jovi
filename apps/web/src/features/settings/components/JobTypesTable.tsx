@@ -3,8 +3,9 @@ import type { JobType } from "@jovi/shared";
 import { Button, DataTable, type DataTableColumn, EmptyState, Icon, TextLink } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
+import { usualPrice } from "../../ui";
 import type { JobTypesReads } from "../hooks/use-job-types";
-import { cardShareText, shareText, usualPrice } from "../job-types";
+import { cardShareText, shareText } from "../job-types";
 
 type Open = (jobType: JobType, startsAtPrice?: boolean) => void;
 

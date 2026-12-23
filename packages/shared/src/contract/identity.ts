@@ -323,7 +323,7 @@ const alreadyMember = {
 const inviteEmailsLimited = {
   status: 429,
   code: "rate_limited",
-  when: "Channel email: 20 invite emails a day for the business, or 3 to this address. Nothing is saved or sent",
+  when: "Channel email: 20 invite emails a day for the business, 3 to this address, or no email left today for the business or for all businesses (UTC day). Retry-After gives the seconds to wait. Nothing is saved or sent; text and WhatsApp still work",
 } as const;
 
 export const createInvite = defineRoute({

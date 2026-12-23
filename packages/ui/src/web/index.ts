@@ -16,6 +16,7 @@ export { ChartLegend, type ChartLegendProps } from "./ChartLegend";
 export type { ChartTone } from "./ChartLink";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { type Choice, ChoiceChips, type ChoiceChipsProps } from "./ChoiceChips";
+export { type ChoiceTile, ChoiceTiles, type ChoiceTilesProps } from "./ChoiceTiles";
 export { CodeInput, type CodeInputProps } from "./CodeInput";
 export { ColumnChart, type ColumnChartColumn, type ColumnChartProps } from "./ColumnChart";
 export { cn } from "./cn";
@@ -34,6 +35,9 @@ export {
   DrawerPicks,
 } from "./DrawerForm";
 export {
+  type DrawerActionRow,
+  DrawerActions,
+  type DrawerActionsProps,
   DrawerAmount,
   type DrawerFact,
   DrawerFacts,
@@ -91,7 +95,9 @@ export {
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
 export { PasswordInput, type PasswordInputProps } from "./PasswordInput";
 export { PeriodPicker, type PeriodPickerProps, type PeriodStep } from "./PeriodPicker";
+export { PhoneFrame, type PhoneFrameProps } from "./PhoneFrame";
 export { PhonePreview, type PhonePreviewProps } from "./PhonePreview";
+export { PreviewPanel, type PreviewPanelProps } from "./PreviewPanel";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
 export {
   RankTable,
@@ -106,6 +112,7 @@ export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { SplitBar, type SplitBarProps } from "./SplitBar";
 export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
+export { StepPage, type StepPageProps } from "./StepPage";
 export { StepTile, type StepTileProps } from "./StepTile";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { TextLink, type TextLinkProps } from "./TextLink";

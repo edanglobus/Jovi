@@ -16,9 +16,12 @@ import Download from "lucide-react/icons/download";
 import Ellipsis from "lucide-react/icons/ellipsis";
 import House from "lucide-react/icons/house";
 import Info from "lucide-react/icons/info";
+import Link from "lucide-react/icons/link";
 import List from "lucide-react/icons/list";
+import Mail from "lucide-react/icons/mail";
 import MapPin from "lucide-react/icons/map-pin";
 import Menu from "lucide-react/icons/menu";
+import MessageCircle from "lucide-react/icons/message-circle";
 import MessageSquare from "lucide-react/icons/message-square";
 import Minus from "lucide-react/icons/minus";
 import Phone from "lucide-react/icons/phone";
@@ -72,6 +75,9 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   map: MapPin,
   "arrow-up-right": ArrowUpRight,
   camera: Camera,
+  chat: MessageCircle,
+  mail: Mail,
+  link: Link,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

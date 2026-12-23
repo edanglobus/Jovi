@@ -3,8 +3,13 @@
 import { INVITE_CHANNELS, type Invite, type InvitePreview, type PendingInvite } from "@jovi/shared";
 import { z } from "zod";
 import type { Db, Query } from "../../../../platform/db";
+import type { EmailCap } from "../../../../platform/email-cap";
 import { rateLimited } from "../../../../platform/errors";
-import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
+import {
+  type RateLimitFull,
+  type RateLimits,
+  retryAfterSeconds,
+} from "../../../../platform/rate-limit";
 import type {
   CancelInviteOutcome,
   CreateInviteOutcome,
@@ -115,18 +120,30 @@ const contactParams = (to: InviteContact) => [
 ];
 
 // Invite emails go out in our name to an address the owner types, so a business can't use us to
-// spam (B477). Per address over all businesses. The cap over all businesses together is B467.
+// spam (B477). Per address over all businesses. The day's cap on all our emails is platform/email-cap.
 const EMAIL_WINDOW_MS = 24 * 60 * 60 * 1000;
 const EMAILS_PER_BUSINESS = 20;
 const EMAILS_PER_ADDRESS = 3;
 
-export function createInvitesRepo(db: Db, rateLimits: RateLimits): InvitesRepo {
+/** Undoes the invite's transaction; turned into the 429 outside it. */
+class EmailRefused extends Error {
+  constructor(readonly full: RateLimitFull) {
+    super(`invite email refused by ${full.name}`);
+  }
+}
+
+export function createInvitesRepo(db: Db, rateLimits: RateLimits, emailCap: EmailCap): InvitesRepo {
   /**
    * Counts the email of an invite just saved. In its transaction and last, so a refused call
-   * counts nothing, and a 429 undoes the invite and leaves the old one.
+   * counts nothing, and a 429 undoes the invite and leaves the old one. An invite over the day's
+   * cap is refused, not kept for later: its token is never stored (B467).
    */
-  const countEmail = async (query: Query, businessId: string, to: InviteContact) => {
-    if (to.channel !== "email" || to.email === undefined) return;
+  const countEmail = async (
+    query: Query,
+    today: ReturnType<EmailCap["open"]>,
+    businessId: string,
+    email: string,
+  ) => {
     const windowMs = EMAIL_WINDOW_MS;
     const full = await rateLimits.take(
       [
@@ -136,16 +153,48 @@ export function createInvitesRepo(db: Db, rateLimits: RateLimits): InvitesRepo {
           limit: EMAILS_PER_BUSINESS,
           windowMs,
         },
-        { name: "invite_email_per_address", key: to.email, limit: EMAILS_PER_ADDRESS, windowMs },
+        { name: "invite_email_per_address", key: email, limit: EMAILS_PER_ADDRESS, windowMs },
+        ...today.checks,
       ],
       query,
     );
-    if (full) throw rateLimited(full.name, retryAfterSeconds(full.waitMs));
+    if (full) throw new EmailRefused(full);
+  };
+
+  /** Runs `save` as the caller. When it saved an invite with an email, that email is counted. */
+  const saveInvite = async <Saved extends { outcome: string }>(
+    userId: string,
+    businessId: string,
+    to: InviteContact,
+    save: (query: Query) => Promise<Saved>,
+  ): Promise<Saved> => {
+    const today = emailCap.open({ kind: "invite", businessId });
+    let counted = false;
+    try {
+      const answer = await db.asCaller(userId, async (query) => {
+        const saved = await save(query);
+        const isSaved = saved.outcome === "created" || saved.outcome === "resent";
+        if (isSaved && to.channel === "email" && to.email !== undefined) {
+          await countEmail(query, today, businessId, to.email);
+          counted = true;
+        }
+        return saved;
+      });
+      // The alerts take counters of their own, so only after the transaction.
+      if (counted) await today.tell(null);
+      return answer;
+    } catch (error) {
+      if (!(error instanceof EmailRefused)) throw error;
+      const { full } = error;
+      const held = today.heldBack(full);
+      if (held) await today.tell(held);
+      throw rateLimited(full.name, retryAfterSeconds(held ? today.msToMidnight : full.waitMs));
+    }
   };
 
   return {
     create: (userId, invite, tokenHash) =>
-      db.asCaller(userId, async (query) => {
+      saveInvite(userId, invite.businessId, invite, async (query) => {
         const [row] = await query<{ answer: unknown }>(
           "select identity.create_invite($1, $2, $3, $4, $5, $6::smallint, decode($7, 'hex')) as answer",
           [
@@ -156,9 +205,7 @@ export function createInvitesRepo(db: Db, rateLimits: RateLimits): InvitesRepo {
             tokenHash,
           ],
         );
-        const saved = createAnswer.parse(row?.answer);
-        if (saved.outcome === "created") await countEmail(query, invite.businessId, invite);
-        return saved;
+        return createAnswer.parse(row?.answer);
       }),
     join: (userId, tokenHash) =>
       db.asCaller(userId, async (query) => {
@@ -186,14 +233,12 @@ export function createInvitesRepo(db: Db, rateLimits: RateLimits): InvitesRepo {
         return pendingAnswer.parse(row?.answer);
       }),
     resend: (userId, businessId, inviteId, contact, tokenHash) =>
-      db.asCaller(userId, async (query) => {
+      saveInvite(userId, businessId, contact, async (query) => {
         const [row] = await query<{ answer: unknown }>(
           "select identity.resend_invite($1, $2, $3, $4, $5, decode($6, 'hex')) as answer",
           [businessId, inviteId, ...contactParams(contact), tokenHash],
         );
-        const saved = resendAnswer.parse(row?.answer);
-        if (saved.outcome === "resent") await countEmail(query, businessId, contact);
-        return saved;
+        return resendAnswer.parse(row?.answer);
       }),
     cancel: (userId, businessId, inviteId) =>
       db.asCaller(userId, async (query) => {

@@ -3,11 +3,13 @@
 // (no network).
 // Spec: agent-os/specs/2026-12-19-1215-web-setup-invite
 // Design: design/web/new-business-setup-team-and-roles/setup-invite-first-technician-step-3.png
+// B479 (agent-os/specs/2026-12-23-0045-web-invite-form-panel, Setup): the form inside is the shared
+// one of Team (features/ui InviteBody), with its three ways and its ready step.
 // Assumed markup: a bare page (AuthCard: the title is the <h1> inside <main>, no <nav>); each
 // field is a `<label>` starting with the field's name holding its `<input>` (or `htmlFor` it), its
-// line or hint in the note the input's aria-describedby points to (as TextField and AuthField do);
-// "Send invite", "Skip, I work alone", "Copy link" (then "Copied") and "Done" are buttons; the join
-// link shows as text or as a read-only input's value; page lines are role="alert".
+// line in the note the input's aria-describedby points to; "Send it by" is radios (`role="radio"`), the
+// share is native radios in labels with the shared − and + stepper; "Open Messages" (or the picked way's
+// button), "Skip, I work alone", "Copy the link" (then "Copied") and "Done" are buttons.
 import { readdirSync, readFileSync } from "node:fs";
 import type { PhoneE164 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -25,6 +27,13 @@ import {
   OWNER_ACTIONS,
   stubBrowser,
 } from "../../../test/auth.fake";
+import {
+  clearWays,
+  readText,
+  readWhatsApp,
+  stubWays,
+  browser as ways,
+} from "../../../test/browser-ways.fake";
 import { en } from "../../i18n/en";
 // The first load of the whole router builds every page. Load it here, before a test's 5 s starts
 // (B362, B409); each test still gets its own fresh copy from loadPage.
@@ -39,7 +48,12 @@ const TOKEN = "k7Qx9-setup-invite-token";
 const LINK = `https://app.example.com/join#t=${TOKEN}`;
 const INVITE_ID = "0193b6a0-7c00-7000-8000-0000000002e5";
 const FAILED = "The invite didn't go out. Try again.";
-const ALREADY = "This phone is already on your team";
+const ALREADY = "This person is already on your team.";
+const SEND = "Open Messages";
+const NAMES: Record<string, string> = {
+  "0193b6a0-7c00-7000-8000-00000000000a": "Bright Home Services",
+  "0193b6a0-7c00-7000-8000-00000000000b": "Lakeside Repairs",
+};
 
 /** "hold": the call never answers (until `release`). */
 type InviteAnswer = ApiAnswer | "hold";
@@ -47,11 +61,12 @@ type InviteAnswer = ApiAnswer | "hold";
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-/** POST /v1/invites on top of the auth fake's fetch. Every other call goes to the auth fake. */
+/** POST /v1/invites, and the reads the form makes (split, business names), on top of the auth fake's fetch. Every other call goes to the auth fake. */
 function stubInvites(
   fetch: ReturnType<typeof stubBrowser>["fetch"],
   answer: InviteAnswer | undefined,
   held: Promise<void>,
+  again: ApiAnswer | undefined,
 ) {
   const other = fetch.getMockImplementation();
   const invite = async (body: Record<string, unknown>) => {
@@ -64,23 +79,42 @@ function stubInvites(
       invite: {
         id: INVITE_ID,
         businessId: body.businessId,
-        phone: "+13475550112",
-        email: null,
-        channel: null,
+        phone: body.phone ?? null,
+        email: body.email ?? null,
+        channel: body.channel ?? null,
         name: body.name,
-        techPercent: body.techPercent ?? 40,
+        techPercent: body.techPercent ?? 35,
         expiresAt: "2026-12-26T18:00:00.000Z",
       },
       token: TOKEN,
       link: LINK,
+      ...(body.channel === "email" && { emailSent: true }),
     });
+  };
+  const resend = () => {
+    if (!again || again === "network") throw new TypeError("fetch failed");
+    return json(again.status, { error: { code: again.code ?? "failed", message: "No" } });
+  };
+  const read = (path: string) => {
+    if (path === "/v1/me/businesses") {
+      const businesses = Object.entries(NAMES).map(([id, name]) => ({ id, name, owner: true }));
+      return json(200, { businesses });
+    }
+    const businessId = /^\/v1\/businesses\/([^/]+)\/split$/.exec(path)?.[1];
+    return businessId ? json(200, { split: { businessId, defaultTechPercent: 35 } }) : null;
+  };
+  const answerOf = (method: string, path: string, init?: RequestInit) => {
+    if (path === `/v1/invites/${INVITE_ID}/resend`) return resend();
+    if (method === "POST" && path === "/v1/invites") {
+      return invite(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+    }
+    return method === "GET" ? read(path) : null;
   };
   fetch.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input), "http://x");
     const method = (init?.method ?? "GET").toUpperCase();
-    if (String(url).startsWith(API_URL) && method === "POST" && url.pathname === "/v1/invites") {
-      return invite(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-    }
+    const known = String(url).startsWith(API_URL) ? answerOf(method, url.pathname, init) : null;
+    if (known) return known;
     if (!other) throw new Error("No fetch to fall back to");
     return other(input, init);
   });
@@ -88,11 +122,9 @@ function stubInvites(
 
 let host: HTMLElement;
 let root: Root;
-const clipboard = { writeText: vi.fn(async (_text: string) => undefined) };
 
 beforeEach(() => {
-  clipboard.writeText.mockClear();
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
+  stubWays();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -101,6 +133,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  clearWays();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -114,9 +147,6 @@ function type(input: HTMLInputElement, value: string) {
 const words = (one: Element | null | undefined) =>
   one?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const text = () => words(host);
-/** Text and every field's value: a link in a read-only input counts as shown. */
-const everything = () =>
-  [text(), ...[...host.querySelectorAll("input")].map((one) => one.value)].join(" ");
 const buttons = () => [...host.querySelectorAll<HTMLButtonElement>("button")];
 const button = (label: string) => buttons().find((each) => words(each) === label);
 
@@ -139,13 +169,32 @@ function field(label: string): HTMLInputElement {
 const note = (label: string) =>
   words(document.getElementById(field(label).getAttribute("aria-describedby") ?? ""));
 
-async function fill(parts: { phone?: string; name?: string; share?: string } = {}) {
-  await act(async () => type(field("Phone number"), parts.phone ?? "(347) 555-0112"));
+async function fill(parts: { phone?: string; name?: string } = {}) {
+  await act(async () => type(field("Mobile phone"), parts.phone ?? "(347) 555-0112"));
   await act(async () => type(field("Name"), parts.name ?? "Dani Levi"));
-  await act(async () => type(field("Tech share"), parts.share ?? "35"));
+}
+const wayRadios = () => [...host.querySelectorAll<HTMLElement>('[role="radio"]')];
+async function pickWay(name: string) {
+  const way = wayRadios().find((one) => words(one) === name);
+  if (!way) throw new Error(`No way "${name}" on the page`);
+  await act(async () => way.click());
+}
+/** A share choice by the start of its words. */
+const share = (name: string) =>
+  [...host.querySelectorAll<HTMLInputElement>("input[type=radio]")].find((one) =>
+    words(one.closest("label")).startsWith(name),
+  );
+/** "Only for Dani", one step over the 35% default. */
+async function pickOwnShare() {
+  const own = share("Only for Dani");
+  if (!own) throw new Error("No share of their own on the page");
+  await act(async () => own.click());
+  const raise = host.querySelector<HTMLElement>('button[aria-label="Raise share"]');
+  if (!raise) throw new Error("No share stepper on the page");
+  await act(async () => raise.click());
 }
 
-const typed = () => ["Phone number", "Name", "Tech share"].map((label) => field(label).value);
+const typed = () => ["Mobile phone", "Name"].map((label) => field(label).value);
 
 async function press(label: string) {
   const target = button(label);
@@ -160,6 +209,8 @@ interface OpenOptions {
   /** The token's businesses. Default: business A with the owner's actions. */
   businesses?: Record<string, readonly string[]>;
   invite?: InviteAnswer;
+  /** What a resend answers. Default: no answer. */
+  again?: ApiAnswer;
   /** Where the router starts. Default the step 3 path. */
   at?: string;
 }
@@ -173,7 +224,7 @@ async function open(options: OpenOptions = {}) {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  stubInvites(browser.fetch, options.invite, held);
+  stubInvites(browser.fetch, options.invite, held, options.again);
   const { auth } = await loadPage(CONFIGURED);
   const { authClient, sessionStore } = auth.getWebAuth();
   await act(async () => {
@@ -197,13 +248,13 @@ async function open(options: OpenOptions = {}) {
   );
   const invites = () => browser.apiCallsTo("POST", "/v1/invites");
   const pathname = () => router.state.location.pathname;
-  return { ...browser, router, pathname, invites, release };
+  return { ...browser, auth, router, pathname, invites, release };
 }
 
 /** Open the step 3 page and wait for its form. */
 async function openLoaded(options: OpenOptions = {}) {
   const page = await open(options);
-  await vi.waitFor(() => expect(button("Send invite")).toBeDefined());
+  await vi.waitFor(() => expect(button(SEND)).toBeDefined());
   return page;
 }
 
@@ -211,7 +262,7 @@ const atHome = (page: { pathname: () => string }) =>
   vi.waitFor(() => expect(page.pathname()).toBe("/"));
 
 describe("page (B290)", () => {
-  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first technician", "Step 3 of 3 · You get a link to send them by text or chat.", the fields "Phone number", "Name" and "Tech share" (placeholder "Business default", hint "You can change it per job"), "Send invite" and "Skip, I work alone", with no workspace sidebar', async () => {
+  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first technician", "Step 4 of 4 · You get a link to send them by text or chat.", the fields "Mobile phone" and "Name", the tech share with "Business default" picked, "Open Messages" and "Skip, I work alone", with no workspace sidebar', async () => {
     const page = await open();
 
     await vi.waitFor(() =>
@@ -219,12 +270,38 @@ describe("page (B290)", () => {
     );
 
     expect(page.pathname()).toBe(PATH);
-    expect(text()).toContain("Step 3 of 3 · You get a link to send them by text or chat.");
-    expect(maybeField("Phone number")).toBeDefined();
+    expect(text()).toContain("Step 4 of 4 · You get a link to send them by text or chat.");
+    expect(maybeField("Mobile phone")).toBeDefined();
     expect(maybeField("Name")).toBeDefined();
-    expect(field("Tech share").placeholder).toBe("Business default");
-    expect(note("Tech share")).toBe("You can change it per job");
-    expect(button("Send invite")).toBeDefined();
+    expect(share("Business default")?.checked).toBe(true);
+    expect(button(SEND)).toBeDefined();
+    expect(button("Skip, I work alone")).toBeDefined();
+    expect(host.querySelector("nav")).toBeNull();
+  });
+
+  it("Given `/setup/invite`, then it is the same form with the same three ways, with Skip and no sidebar (B479)", async () => {
+    await openLoaded();
+    const ui = (await import("../ui")) as Record<string, unknown>;
+    const seen = [];
+
+    for (const way of ["Email", "WhatsApp", "Text"]) {
+      await pickWay(way);
+      seen.push([
+        maybeField("Email") ? "Email" : "Mobile phone",
+        ["Open Messages", "Open WhatsApp", "Send email invite"].filter((name) => button(name)),
+      ]);
+    }
+
+    expect(ui.InviteBody).toBeTypeOf("function");
+    expect(wayRadios().map(words)).toEqual(["Text", "WhatsApp", "Email"]);
+    expect(seen).toEqual([
+      ["Email", ["Send email invite"]],
+      ["Mobile phone", ["Open WhatsApp"]],
+      ["Mobile phone", ["Open Messages"]],
+    ]);
+    await vi.waitFor(() =>
+      expect(text()).toContain("Bright Home Services invited you to join the team on Servlex:"),
+    );
     expect(button("Skip, I work alone")).toBeDefined();
     expect(host.querySelector("nav")).toBeNull();
   });
@@ -251,48 +328,48 @@ describe("skip (B290)", () => {
 });
 
 describe("send (B290)", () => {
-  it('Given phone "(347) 555-0112", name " Dani Levi " and share "35%", when "Send invite" is pressed, then `POST /v1/invites` gets the business id, phone "+13475550112", name "Dani Levi" and techPercent 35', async () => {
+  it('Given phone "(347) 555-0112", name " Dani Levi " and a share of 36% only for Dani, when "Open Messages" is pressed, then `POST /v1/invites` gets the business id, channel `text`, phone "+13475550112", name "Dani Levi" and techPercent 36', async () => {
     const page = await openLoaded();
-    await fill({ phone: "(347) 555-0112", name: " Dani Levi ", share: "35%" });
+    await fill({ phone: "(347) 555-0112", name: " Dani Levi " });
+    await pickOwnShare();
 
-    await press("Send invite");
+    await press(SEND);
 
     await vi.waitFor(() => expect(page.invites()).toHaveLength(1));
     expect(page.invites()[0]?.body).toEqual({
       businessId: A,
+      channel: "text",
       phone: "+13475550112",
       name: "Dani Levi",
-      techPercent: 35,
+      techPercent: 36,
     });
   });
 
-  it('Given an empty share, when "Send invite" is pressed, then the body has no techPercent (business default)', async () => {
+  it('Given Business default, when "Open Messages" is pressed, then the body has no techPercent (business default)', async () => {
     const page = await openLoaded();
-    await fill({ share: "" });
+    await fill();
 
-    await press("Send invite");
+    await press(SEND);
 
     await vi.waitFor(() => expect(page.invites()).toHaveLength(1));
     expect(page.invites()[0]?.body).toEqual({
       businessId: A,
+      channel: "text",
       phone: "+13475550112",
       name: "Dani Levi",
     });
   });
 
   it.each([
-    ["a bad phone", { phone: "12" }, "Phone number", "Check the phone number"],
+    ["a bad phone", { phone: "12" }, "Mobile phone", "Check the phone number"],
     ["an empty name", { name: "  " }, "Name", "Add their name"],
-    ["a share of 101", { share: "101" }, "Tech share", "Use a whole number from 0 to 100"],
-    ["a share of 12.5", { share: "12.5" }, "Tech share", "Use a whole number from 0 to 100"],
-    ["a share of -3", { share: "-3" }, "Tech share", "Use a whole number from 0 to 100"],
   ] as [string, Record<string, string>, string, string][])(
-    'Given a bad phone, an empty name, or a share that is not a whole number from 0 to 100 (%s), when "Send invite" is pressed, then each field shows its line ("Check the phone number", "Add their name", "Use a whole number from 0 to 100") and no call is made',
+    'Given a bad phone or an empty name (%s), when "Open Messages" is pressed, then the field shows its line and no call is made',
     async (_case, parts, label, line) => {
       const page = await openLoaded();
       await fill(parts);
 
-      await press("Send invite");
+      await press(SEND);
 
       await vi.waitFor(() => expect(note(label)).toBe(line));
       expect(page.invites()).toEqual([]);
@@ -300,78 +377,74 @@ describe("send (B290)", () => {
     },
   );
 
-  it('Given a bad phone, an empty name and a bad share together, when "Send invite" is pressed, then every field shows its line at once and no call is made', async () => {
+  it('Given a bad phone and an empty name together, when "Open Messages" is pressed, then both fields show their line at once and no call is made', async () => {
     const page = await openLoaded();
-    await fill({ phone: "12", name: "", share: "abc" });
+    await fill({ phone: "12", name: "" });
 
-    await press("Send invite");
+    await press(SEND);
 
-    await vi.waitFor(() => expect(note("Phone number")).toBe("Check the phone number"));
+    await vi.waitFor(() => expect(note("Mobile phone")).toBe("Check the phone number"));
     expect(note("Name")).toBe("Add their name");
-    expect(note("Tech share")).toBe("Use a whole number from 0 to 100");
     expect(page.invites()).toEqual([]);
   });
 
-  it('Given a send is running, when "Send invite" is pressed again, then no second call is made', async () => {
+  it('Given a send is running, when "Open Messages" is pressed again, then no second call is made', async () => {
     const page = await openLoaded({ invite: "hold" });
     await fill();
 
-    await press("Send invite");
-    await act(async () => button("Send invite")?.click());
-    await act(async () => button("Send invite")?.form?.requestSubmit());
+    await press(SEND);
+    await act(async () => button(SEND)?.click());
+    await act(async () => button(SEND)?.form?.requestSubmit());
     page.release();
 
-    await vi.waitFor(() => expect(everything()).toContain(LINK));
+    await vi.waitFor(() => expect(button("Copy the link")).toBeDefined());
     expect(page.invites()).toHaveLength(1);
   });
 });
 
 describe("after the invite (B290)", () => {
-  it('Given `POST /v1/invites` answers 201 with a token, when it shows, then the card shows the join link made from that token, "Copy link" and "Done", and the form is gone', async () => {
-    await openLoaded();
-    await fill();
-
-    await press("Send invite");
-
-    await vi.waitFor(() => expect(everything()).toContain(LINK));
-    expect(button("Copy link")).toBeDefined();
-    expect(button("Done")).toBeDefined();
-    expect(button("Send invite")).toBeUndefined();
-    expect(maybeField("Phone number")).toBeUndefined();
-    expect(maybeField("Tech share")).toBeUndefined();
-  });
-
-  it('Given the join link, when "Copy link" is pressed, then the link is copied and the button reads "Copied"', async () => {
-    await openLoaded();
-    await fill();
-    await press("Send invite");
-    await vi.waitFor(() => expect(button("Copy link")).toBeDefined());
-
-    await press("Copy link");
-
-    await vi.waitFor(() => expect(button("Copied")).toBeDefined());
-    expect(clipboard.writeText).toHaveBeenCalledWith(LINK);
-  });
-
-  it('Given the join link, when "Done" is pressed, then the web home shows', async () => {
+  it("Given an invite was made there, then the ready state shows with Done, and Done opens Today (B479)", async () => {
     const page = await openLoaded();
     await fill();
-    await press("Send invite");
+
+    await press(SEND);
+
     await vi.waitFor(() => expect(button("Done")).toBeDefined());
-
+    expect(text()).toContain("Did the message to Dani go out?");
+    expect(text()).toContain("Dani Levi");
+    expect(text()).toMatch(/Waiting to join · works until Dec 2\d/);
+    expect(button(SEND)).toBeUndefined();
+    expect(maybeField("Mobile phone")).toBeUndefined();
+    expect(ways.texts.map(readText)).toEqual([
+      {
+        to: "+13475550112",
+        body: `Bright Home Services invited you to join the team on Servlex: ${LINK}`,
+      },
+    ]);
     await press("Done");
-
     await atHome(page);
+  });
+
+  it('Given the ready state, when "Copy the link" is pressed, then the link is copied and it reads "Copied"', async () => {
+    await openLoaded();
+    await fill();
+    await press(SEND);
+    await vi.waitFor(() => expect(button("Copy the link")).toBeDefined());
+
+    await press("Copy the link");
+
+    await vi.waitFor(() => expect(button("Copied")).toBeDefined());
+    expect(ways.copied).toEqual([LINK]);
   });
 });
 
 describe("errors (B290)", () => {
-  it('Given the API answers 409 `already_member`, when it shows, then "This phone is already on your team" shows and every typed value is kept', async () => {
+  it('Given the API answers 409 `already_member`, when it shows, then "This person is already on your team." shows and every typed value is kept', async () => {
     const page = await openLoaded({ invite: { status: 409, code: "already_member" } });
-    await fill({ name: " Dani Levi ", share: "35%" });
+    await fill({ name: " Dani Levi " });
     const before = typed();
 
-    await press("Send invite");
+    await press(SEND);
 
     await vi.waitFor(() => expect(text()).toContain(ALREADY));
     expect(typed()).toEqual(before);
@@ -389,14 +462,87 @@ describe("errors (B290)", () => {
       await fill();
       const before = typed();
 
-      await press("Send invite");
+      await press(SEND);
 
       await vi.waitFor(() => expect(text()).toContain(FAILED));
       expect(page.pathname()).toBe(PATH);
       expect(typed()).toEqual(before);
-      expect(button("Send invite")).toBeDefined();
+      expect(button(SEND)).toBeDefined();
     },
   );
+});
+
+describe("a resend and the end of the session (B479)", () => {
+  /** The link in words, attributes and typed values. */
+  const holdsToken = () =>
+    document.body.outerHTML.includes(TOKEN) ||
+    [...document.querySelectorAll("input")].some((one) => one.value.includes(TOKEN));
+  async function sendByEmail(name: string) {
+    await fill();
+    await pickWay("Email");
+    await act(async () => type(field("Email"), "dani@example.com"));
+    await press("Send email invite");
+    await vi.waitFor(() => expect(button(name)).toBeDefined());
+  }
+
+  it.each([
+    ["403", { status: 403, code: "permission_denied" }, "The owner manages the team"],
+    ["no answer", "network", "Check the waiting list in Team"],
+  ] as [string, ApiAnswer, string][])(
+    "Given a resend in setup answers 403 or nothing, then the old link is gone, a line says why and Done opens Today (%s)",
+    async (_case, again, line) => {
+      const page = await openLoaded({ again });
+      await sendByEmail("Send the email again");
+      ways.refusesCopy = true;
+      await press("Copy the link");
+      await vi.waitFor(() => expect(holdsToken()).toBe(true));
+
+      await press("Send the email again");
+
+      await vi.waitFor(() => expect(text()).toContain(line));
+      expect(holdsToken()).toBe(false);
+      expect(button("Copy the link")).toBeUndefined();
+      expect(button("Send the email again")).toBeUndefined();
+      await press("Done");
+      await atHome(page);
+    },
+  );
+
+  it("Given the ready step, when the session ends, then no link stays on screen", async () => {
+    const page = await openLoaded();
+    await fill();
+    await press(SEND);
+    await vi.waitFor(() => expect(button("Copy the link")).toBeDefined());
+    ways.refusesCopy = true;
+    await press("Copy the link");
+    await vi.waitFor(() => expect(holdsToken()).toBe(true));
+
+    await act(async () => page.auth.logOut());
+
+    await vi.waitFor(() => expect(button("Done")).toBeUndefined());
+    expect(holdsToken()).toBe(false);
+  });
+
+  it("Given a WhatsApp send on its way, when the session ends, then its tab closes and the late answer shows no link", async () => {
+    const page = await openLoaded({ invite: "hold" });
+    await fill();
+    await pickWay("WhatsApp");
+    await press("Open WhatsApp");
+    const opened = ways.tabs.map((tab) => tab.closed);
+
+    await act(async () => page.auth.logOut());
+    await vi.waitFor(() => expect(button("Open WhatsApp")).toBeUndefined());
+    const closed = ways.tabs.map((tab) => tab.closed);
+    await act(async () => {
+      page.release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(opened).toEqual([false]);
+    expect(closed).toEqual([true]);
+    expect(ways.tabs.map((tab) => tab.url)).toEqual([""]);
+    expect(holdsToken()).toBe(false);
+  });
 });
 
 describe("team keeps working (B290)", () => {
@@ -415,10 +561,12 @@ describe("team keeps working (B290)", () => {
     const moved = [
       "EMPTY_INVITE",
       "checkInvite",
-      "canSendInvite",
       "inviteErrorText",
-      "sendInvite",
-      "InviteLink",
+      "inviteMessage",
+      "readSplit",
+      "useInvite",
+      "InviteBody",
+      "ShareChoices",
     ];
     const setupFiles = sources(".");
     const teamFiles = sources("../team");
@@ -428,9 +576,9 @@ describe("team keeps working (B290)", () => {
     expect(missing).toEqual([]);
     expect(setupFiles.filter((source) => /from\s+["'][^"']*\/team["'/]/.test(source))).toEqual([]);
     expect(setupFiles.some((source) => /setup-invite|SETUP_INVITE_PATH/.test(source))).toBe(true);
-    expect(read("../team/api.ts")).not.toMatch(/export const sendInvite\b/);
+    expect(read("../team/api.ts")).not.toMatch(/export const (sendInvite|readSplit)\b/);
     expect(read("../team/team.ts")).not.toMatch(/export function checkInvite\b/);
-    expect(teamFiles.some((source) => /checkInvite|sendInvite|InviteLink/.test(source))).toBe(true);
+    expect(teamFiles.some((source) => /useInvite|InviteBody/.test(source))).toBe(true);
   });
 });
 
@@ -440,14 +588,33 @@ describe("own business (B291)", () => {
   const C = "0193b6a0-7c00-7000-8000-00000000000c";
   const BOTH = { [A]: OWNER_ACTIONS, [B]: OWNER_ACTIONS };
 
-  it('Given a token with `team.manage` in A and B (A\'s id lower), when "Send invite" is pressed on `/setup/invite?businessId=B`, then `POST /v1/invites` gets business B', async () => {
+  it('Given a token with `team.manage` in A and B (A\'s id lower), when "Open Messages" is pressed on `/setup/invite?businessId=B`, then `POST /v1/invites` gets business B', async () => {
     const page = await openLoaded({ businesses: BOTH, at: `${PATH}?businessId=${B}` });
     await fill();
 
-    await press("Send invite");
+    await press(SEND);
 
     await vi.waitFor(() => expect(page.invites()).toHaveLength(1));
     expect(page.invites()[0]?.body.businessId).toBe(B);
+  });
+
+  it("Given two businesses, then the invite and its message are for the one in the address (B479)", async () => {
+    const page = await openLoaded({ businesses: BOTH, at: `${PATH}?businessId=${B}` });
+    await fill();
+    await pickWay("WhatsApp");
+    await vi.waitFor(() => expect(text()).toContain("Lakeside Repairs invited you"));
+
+    await press("Open WhatsApp");
+
+    await vi.waitFor(() => expect(ways.tabs[0]?.url).toMatch(/^https:/));
+    expect(page.invites().map(({ body }) => body)).toEqual([
+      { businessId: B, channel: "whatsapp", phone: "+13475550112", name: "Dani Levi" },
+    ]);
+    expect(readWhatsApp(ways.tabs[0]?.url)).toMatchObject({
+      to: "13475550112",
+      body: `Lakeside Repairs invited you to join the team on Servlex: ${LINK}`,
+    });
+    expect(text()).not.toContain("Bright Home Services");
   });
 
   it.each([
@@ -464,11 +631,11 @@ describe("own business (B291)", () => {
     },
   );
 
-  it('Given no `businessId` and exactly one business with `team.manage`, when "Send invite" is pressed, then the invite goes to that business', async () => {
+  it('Given no `businessId` and exactly one business with `team.manage`, when "Open Messages" is pressed, then the invite goes to that business', async () => {
     const page = await openLoaded({ businesses: { [A]: ["job.create"], [B]: OWNER_ACTIONS } });
     await fill();
 
-    await press("Send invite");
+    await press(SEND);
 
     await vi.waitFor(() => expect(page.invites()).toHaveLength(1));
     expect(page.invites()[0]?.body.businessId).toBe(B);
@@ -490,7 +657,7 @@ describe("own business (B291)", () => {
     const reloaded = await openLoaded({ businesses: BOTH, at });
     await fill();
 
-    await press("Send invite");
+    await press(SEND);
 
     await vi.waitFor(() => expect(reloaded.invites()).toHaveLength(1));
     expect(reloaded.invites()[0]?.body.businessId).toBe(B);
@@ -550,15 +717,15 @@ describe("text and styles (B290)", () => {
     await openLoaded();
     const shownWords = wordsOnPage();
     const colors = rawColorsOnPage();
-    await fill({ phone: "12", name: "", share: "abc" });
-    await press("Send invite");
+    await fill({ phone: "12", name: "" });
+    await press(SEND);
     const lineWords = wordsOnPage();
     colors.push(...rawColorsOnPage());
     await fill();
-    await press("Send invite");
-    await vi.waitFor(() => expect(button("Copy link")).toBeDefined());
-    // The link is data, not words: it is the field's value.
-    const linkWords = wordsOnPage().filter((word) => word !== LINK);
+    await press(SEND);
+    await vi.waitFor(() => expect(button("Copy the link")).toBeDefined());
+    // The name is data, not words.
+    const linkWords = wordsOnPage().filter((word) => word !== "Dani Levi" && word !== "DL");
     colors.push(...rawColorsOnPage());
 
     const leftovers = [...shownWords, ...lineWords, ...linkWords].filter(

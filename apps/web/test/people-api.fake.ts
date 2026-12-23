@@ -11,6 +11,7 @@ import {
 } from "@jovi/shared";
 import { useSyncExternalStore } from "react";
 import { CLOSER, closeAnswers, closed, ME } from "./close-job.fake";
+import { fillInvites, inviteAnswers, inviteWorld } from "./invites.fake";
 import {
   A,
   api,
@@ -372,6 +373,7 @@ export function fillWorld() {
   world.balances = { [A]: [{ techId: DANI, techName: "Dani Reyes", balanceCents: -41_245 }] };
   auth.businesses = { [A]: EVERY };
   auth.userId = ME;
+  fillInvites();
 
   const newJob = defaults();
   closeAnswers();
@@ -424,10 +426,18 @@ export function fillWorld() {
     },
     listMembers: ({ query }: Input) =>
       ok({ members: world.members[String(query?.businessId)] ?? [] }),
-    listInvites: () => ok({ invites: [] }),
+    ...inviteAnswers((businessId) => world.members[businessId] ?? []),
+    listMyBusinesses: () =>
+      ok({
+        businesses: Object.keys(auth.businesses).map((id) => ({
+          id,
+          name: inviteWorld.names[id] ?? "Another business",
+          owner: auth.businesses[id]?.includes("team.manage") === true,
+        })),
+      }),
     listPastMembers: () => ok({ pastMembers: [] }),
     getBusinessSplit: ({ params }: Input) =>
-      ok({ split: { businessId: params?.businessId, defaultTechPercent: 35 } }),
+      ok({ split: { businessId: params?.businessId, defaultTechPercent: inviteWorld.split } }),
     listBalances: ({ query }: Input) =>
       ok({ balances: world.balances[String(query?.businessId)] ?? [] }),
     listSettlements: () => ok({ items: [], nextCursor: null }),

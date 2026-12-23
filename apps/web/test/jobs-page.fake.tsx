@@ -236,8 +236,10 @@ export function setWindowWidth(width: number) {
   });
 }
 
-// A `tel:` link must not take the test window away.
-const stayHere = (event: Event) => event.preventDefault();
+// A `tel:` link must not take the test window away. Only links: a canceled click un-picks a radio.
+const stayHere = (event: Event) => {
+  if ((event.target as Element | null)?.closest?.("a")) event.preventDefault();
+};
 
 /** Call in `beforeEach`: a clean API, the owner of business A, a wide window, 2:10 PM. */
 export function setUp() {
@@ -290,6 +292,19 @@ export async function openFresh(node: ReactElement) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await open(node);
 }
+
+/** Everything the page's cache holds now, as text: a secret must leave it. */
+export const cached = () =>
+  JSON.stringify([
+    client
+      .getQueryCache()
+      .getAll()
+      .map((one) => one.state.data),
+    client
+      .getMutationCache()
+      .getAll()
+      .map((one) => [one.state.data, one.state.variables]),
+  ]);
 
 /** Every jobs query reads again, as after any change on the page. */
 export async function readAgain() {
