@@ -1190,3 +1190,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-23 [ui] (#824) Blocks placed by time covered each other when their words were taller than their minutes -> work out lanes from the drawn height, not the job's length
 - 2026-12-23 [web] (#824) A side panel drawn only while the page's data is there closed when an arrow asked for another day -> hold what the panel needs with the open item, and test it with a read that never answers
 - 2026-12-23 [web] (#825) a job number written as "#" and 3 or 4 digits in a file under `apps/web/src` fails the raw hex color test -> build it from the number, as `numbered` in `test/people-panel.fake.tsx`
+- 2026-12-23 [api] (#839) a picture in an Expo push (`richContent.image`) shows on Android only; iPhone needs a notification service extension in the app -> plan an app build for it
+- 2026-12-23 [testing] (#839) a deleted app picture broke a file test in `scripts/` that no app test run shows -> search `scripts/` too before you delete an asset
