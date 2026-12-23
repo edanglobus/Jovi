@@ -45,7 +45,7 @@ function reasonFor(status: number): PushFailReason {
 function messagesFor(message: PushMessage, tokens: string[], webAddress: string | null) {
   const offer = message.category === offerPushCategory;
   const face = faceOf[message.category];
-  // Android shows it; an iPhone needs an extension in the app first (B549).
+  // Android shows it; an iPhone needs an extension in the app first (B551).
   const image = face ? mascotUrl(webAddress, face) : null;
   return tokens.map((to) => ({
     to,

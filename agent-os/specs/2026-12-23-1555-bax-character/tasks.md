@@ -11,4 +11,4 @@ Status: approved. Spec approved by: Edan on 2026-12-23 (the 15 pictures, "make t
 7. **B546** Invite email (done)
 8. **B548** Phone: setup finished (after 1, B473)
 9. **B547** Face in phone notices (done for Android). Expo push shows a picture on Android by itself; on iOS only with a
-   notification service extension in the app: B549
+   notification service extension in the app: B551

@@ -37,5 +37,5 @@
 - [x] Given no jobs at all, when web Jobs opens, then he sleeps above New job (Bring in old jobs waits for an import on the web)
 - [x] Given web Get started shows, when Today opens, then he peeks over that card, and is gone once it is hidden
 - [x] Given pictures are off, when the invite email opens, then its text and Join the team still say everything
-- [x] Given a new job, closed job or closed week notice, when it shows on Android, then his face is beside it (iPhone: B549); other notices have no face
+- [x] Given a new job, closed job or closed week notice, when it shows on Android, then his face is beside it (iPhone: B551); other notices have no face
 - [x] Given a receipt, estimate or message to a customer, when it is made, then Bax is not in it
