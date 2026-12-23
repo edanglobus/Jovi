@@ -83,6 +83,10 @@ move is the tech's. Without it, 404. The web shows the button with `job.close` (
   (`hooks/use-open-job.ts`): its detail and `getJobMoney` keep it current. This holds for every form of
   the panel, so an assign that fails after its row left says so in the panel. A list that can no longer be
   read still hides it
+- Its detail answers 403 or 404: the customer's name leaves the title and the Back label, as the phone
+  and address do
+- Try again repeats "Close anyway" only for the same amount and parts; when the quote changed the
+  amount meanwhile, it asks again
 - A try with no answer or a 5xx is kept by business and job until a close is sure (`use-lost-closes.ts`)
 - The job's detail says it is no longer `arrived` while the form is open: same "changed" words
 - Typed values, the photo and the last key stay per job through Back and a failure. They go on a

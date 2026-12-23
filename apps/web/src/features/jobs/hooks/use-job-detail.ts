@@ -6,7 +6,8 @@ import { readJobDetail } from "../api";
 /** What the drawer shows below the row's part. */
 export type JobDetailView =
   | { state: "loading" }
-  | { state: "error"; onRetry: () => void }
+  /** `refused`: gone, or no longer theirs to read. */
+  | { state: "error"; refused: boolean; onRetry: () => void }
   | { state: "ready"; job: JobDetail };
 
 const REFUSED = ["not_found", "forbidden", "permission_denied"];
@@ -27,6 +28,6 @@ export function useJobDetail(businessId: string | null, jobId: string | null): J
   // Refused: gone, or no longer theirs. What was read before must not stay on screen.
   const refused = query.isError && REFUSED.includes(codeOf(query.error) ?? "");
   if (query.data && !refused) return { state: "ready", job: query.data };
-  if (query.isError) return { state: "error", onRetry: () => void query.refetch() };
+  if (query.isError) return { state: "error", refused, onRetry: () => void query.refetch() };
   return { state: "loading" };
 }

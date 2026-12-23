@@ -197,6 +197,24 @@ describe("a view that drops done jobs", () => {
     expect(said.amount).toBe("130.00");
     expect(panel()).not.toContain("5 Hill Dr");
   });
+
+  it("Given the open job, when its details answer 403 or 404, then the customer's name leaves the title and the Back label too; given a 5xx, then the name stays", async () => {
+    for (const code of ["permission_denied", "not_found", "internal_error"]) {
+      const row = await openJob(<JobsPage />, omar());
+      await startClose();
+      api.table = () => page([]);
+      api.answers.getJobDetail = () => failed(code);
+
+      await readAgain();
+      const form = panel();
+      await press(backLink());
+
+      const stays = code === "internal_error";
+      expect(form.includes("Omar Haddad"), code).toBe(stays);
+      expect(panel().includes("Omar Haddad"), code).toBe(stays);
+      expect(panel(), code).toContain(row.jobType.name);
+    }
+  });
 });
 
 describe("a last try that may have closed it", () => {
@@ -387,6 +405,30 @@ describe("the parts question", () => {
     expect(before).toBe(false);
     expect(isOff(named(question(), "Close anyway"))).toBe(true);
     expect(words(question())).toContain(CHANGED);
+  });
+
+  it("Given Close anyway is on its way, when it fails, then Try again sends the same yes; given the quote changed the amount meanwhile, then it asks again and sends nothing", async () => {
+    const sent = () => sentTo("closeJob").map(({ input }) => input.body);
+    const sendAnyway = async (quotedPriceCents: number) => {
+      const row = await filled();
+      await addPart("Safe", "200.00", 1, "tech");
+      await press(closeButton());
+      const answer = holdClose();
+      api.sent.length = 0;
+      await press(named(document.body, "Close anyway"));
+      api.answers.getJobDetail = detailsOf([row], { quotedPriceCents });
+      await readAgain();
+      await answer(failed("rate_limited"));
+      await press(inPanel("Try again"));
+    };
+    await sendAnyway(13_000);
+    const same = sent();
+    await sendAnyway(15_000);
+
+    const yes = { amountCents: 13_000, confirmPartsAboveAmount: true };
+    expect(same).toMatchObject([yes, yes]);
+    expect(sent()).toMatchObject([yes]);
+    expect(words(document.body)).toContain("Are you sure?");
   });
 });
 

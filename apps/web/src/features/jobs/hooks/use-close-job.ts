@@ -1,7 +1,7 @@
 // Close the job in the side panel (B321): what is typed for the open job, its split, and what an
 // answer does to the panel. Then every ["jobs"] query reads again. The send is in use-close-send.ts,
 // words and rules in ../close.ts and @jovi/shared `close-job`.
-import type { JobDetail, JobListItem, JobStatus } from "@jovi/shared";
+import type { DoneClose, JobDetail, JobListItem, JobStatus } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
@@ -35,7 +35,14 @@ import { placeOf, useLostCloses } from "./use-lost-closes";
 /** On top of the job, once its form is gone: it closed, or an older try failed. */
 export type CloseNotice = { done: boolean; title: string; body: string };
 
-type Failed = CloseFailure & { confirmed: boolean };
+/** `confirmed`: the close they said yes to, when they did. */
+type Failed = CloseFailure & { confirmed: DoneClose | null };
+
+/** The yes was to these parts above this amount: the quote may have changed it meanwhile. */
+const saidYesTo = (confirmed: DoneClose | null, close: DoneClose | null) =>
+  confirmed !== null &&
+  confirmed.amountCents === close?.amountCents &&
+  confirmed.parts === close.parts;
 
 /** What came of a send, on this job: its words follow what is known by then. */
 type Landed = { done: true } | { done: false; jobTitle: string; failed: FailedStep };
@@ -169,7 +176,7 @@ export function useCloseJob(
 
   function failedHere(send: CloseSend, failure: FailedStep) {
     const { step, code } = failure;
-    const { confirmed } = send;
+    const confirmed = send.confirmed ? send.close : null;
     if (code === "illegal_status_change" || code === "not_found") {
       setGone(true);
       readAgain();
@@ -204,7 +211,7 @@ export function useCloseJob(
     if (!canSend || close === null || job === null || draft === null) return;
     const step = nextStep(draft, close, confirmed);
     setAsking(step === "confirm");
-    setFailed(step === "part_waits" ? { ...partWaitsFailure(), confirmed } : null);
+    setFailed(step === "part_waits" ? { ...partWaitsFailure(), confirmed: null } : null);
     if (step === "part_waits") setTyped({ ...draft, partsOpen: true });
     if (step !== "send") return;
     sender.fire({
@@ -270,8 +277,8 @@ export function useCloseJob(
       photo.clear();
     },
     onSend: () => send(false),
-    /** The same body and key again. */
-    onRetry: () => send(failed?.confirmed ?? false),
+    /** The same body and key again, unless the amount changed meanwhile. */
+    onRetry: () => send(saidYesTo(failed?.confirmed ?? null, close)),
     onCloseAnyway: () => send(true),
     onKeepForm: () => setAsking(false),
   };

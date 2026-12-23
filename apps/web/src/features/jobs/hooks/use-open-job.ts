@@ -37,6 +37,8 @@ export function useOpenJob(
     staleTime: 0,
     gcTime: 0,
   });
+  // Refused: the customer's name leaves the panel, as their phone and address do.
+  if (row && detail.state === "error" && detail.refused) return { ...row, customerName: null };
   if (row === undefined || job === null) return row;
   const { amountCents, paymentMethod } = money.data ?? row;
   return { ...current(row, job), amountCents, paymentMethod };

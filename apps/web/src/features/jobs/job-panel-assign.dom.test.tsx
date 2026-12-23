@@ -29,6 +29,7 @@ import {
   openFresh,
   page,
   press,
+  readAgain,
   renderAgain,
   rowOf,
   section,
@@ -183,6 +184,24 @@ describe("who can take it", () => {
     expect(again).toEqual([{ businessId: A, techId: DANI }]);
     expect(dialog()).toBeNull();
     expect(shown()).toContain(`Couldn't assign Car key · ${`#${row.number}`}`);
+  });
+
+  it("Given an assign on its way, when its row leaves the table and it fails, then the open panel says why and the page does not", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    api.answers.assignJob = () => new Promise((resolve) => (answer = resolve));
+    const row = await openKevin([dani()]);
+    await press(assignTo("Dani"));
+    api.table = () => page([]);
+    await readAgain();
+    const listed = words(host).includes("Kevin Brooks");
+
+    answer(failed("validation_failed"));
+    await settle();
+
+    expect(listed).toBe(false);
+    expect(panelText()).toContain("Couldn't assign the job");
+    expect(panelText()).toContain("That tech can't take jobs now.");
+    expect(words(host)).not.toContain(`Couldn't assign Car key · #${row.number}`);
   });
 
   it('Given 2 free techs, then the main button reads "Send to 2 free techs" and sends `sendOffers` once with their ids', async () => {
