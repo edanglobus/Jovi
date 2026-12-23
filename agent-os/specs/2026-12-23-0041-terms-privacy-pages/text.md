@@ -220,7 +220,7 @@ says. An owner can export jobs to Excel at any time on the web.
 
 ## When things stop
 
-The app may be down at times, and we may change it. You can stop using it and delete your account at any time. We
+The app may be down at times, and we may change it. You can stop using it at any time, and delete your account once nothing in it is open. We
 may close an account that breaks these rules or puts others at risk.
 
 ## No promises, and limits

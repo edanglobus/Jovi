@@ -66,7 +66,7 @@ export const termsText: LegalText = (facts) => ({
     {
       title: "When things stop",
       blocks: [
-        "The app may be down at times, and we may change it. You can stop using it and delete your account at any time. We may close an account that breaks these rules or puts others at risk.",
+        "The app may be down at times, and we may change it. You can stop using it at any time, and delete your account once nothing in it is open. We may close an account that breaks these rules or puts others at risk.",
       ],
     },
     {
