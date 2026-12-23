@@ -44,7 +44,7 @@ import { getOwnWeek } from "./application/get-own-week";
 import { getOwnerInsights } from "./application/get-owner-insights";
 import { getReturningCustomers } from "./application/get-returning-customers";
 import { getSettleUp } from "./application/get-settle-up";
-import { getGetStarted, hideGetStarted } from "./application/get-started";
+import { confirmGetStartedSetup, getGetStarted, hideGetStarted } from "./application/get-started";
 import { getTechPay } from "./application/get-tech-pay";
 import { listCallAgain } from "./application/list-call-again";
 import { listHistoryMonths } from "./application/list-history-months";
@@ -121,6 +121,7 @@ export function createAnalyticsModule(deps: {
     }),
     getGetStarted: getGetStarted({ getStarted }),
     hideGetStarted: hideGetStarted({ getStarted }),
+    confirmGetStartedSetup: confirmGetStartedSetup({ getStarted }),
   };
 }
 

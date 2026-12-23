@@ -1797,4 +1797,5 @@ export const analyticsRoutes = [
   getSettleUp,
   getGetStarted,
   hideGetStarted,
+  confirmGetStartedSetup,
 ] as const;

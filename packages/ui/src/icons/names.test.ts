@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { jobTypeIcons, tradePacks } from "@jovi/shared";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
 import { ICON_SIZE, ICONS, type IconName, mirrors } from "./names";
@@ -9,7 +10,35 @@ import { ICON_SIZE, ICONS, type IconName, mirrors } from "./names";
 const src = new URL("..", import.meta.url).pathname;
 const read = (path: string) => readFileSync(join(src, path), "utf8");
 
+/** Trade and job type icons (B471, spec 2026-12-23-0043-trade-packs): name -> Lucide file. */
+const TRADE_ICONS = {
+  droplets: "droplets",
+  faucet: "faucet",
+  toilet: "toilet",
+  flame: "flame",
+  zap: "zap",
+  plug: "plug",
+  lightbulb: "lightbulb",
+  fan: "fan",
+  "air-vent": "air-vent",
+  snowflake: "snowflake",
+  thermometer: "thermometer",
+  garage: "warehouse",
+  washer: "washing-machine",
+  fridge: "refrigerator",
+  stove: "cooking-pot",
+  microwave: "microwave",
+  car: "car",
+  building: "building",
+  key: "key-round",
+  lock: "lock",
+  "car-key": "key-square",
+  safe: "vault",
+  wrench: "wrench",
+};
+
 const NAMES = [
+  ...Object.keys(TRADE_ICONS),
   "home",
   "calendar",
   "list",
@@ -64,7 +93,7 @@ const DOORS = [
 ];
 
 describe("icon name map", () => {
-  it("Given the name map, then it has exactly the 28 names, each with a Lucide file in both lucide-react and lucide-react-native", () => {
+  it("Given the name map, then it has exactly these names, each with a Lucide file in both lucide-react and lucide-react-native", () => {
     expect(Object.keys(ICONS).sort()).toEqual([...NAMES].sort());
     for (const name of Object.keys(ICONS) as IconName[]) {
       for (const { pkg } of DOORS) {
@@ -92,6 +121,32 @@ describe("icon name map", () => {
   });
 });
 
+describe("trade and job type icons (B471)", () => {
+  it("Given every pack icon and every job type icon, then each is a name in ICONS, so the phone and the web can draw it", () => {
+    const packs = Object.values(tradePacks) as { icon?: string; jobTypes: { icon: string }[] }[];
+    const used = packs.flatMap((pack) => [pack.icon, ...pack.jobTypes.map((type) => type.icon)]);
+
+    const unknown = [...used, ...jobTypeIcons].filter((icon) => !Object.hasOwn(ICONS, icon ?? ""));
+
+    expect([...new Set(unknown)]).toEqual([]);
+  });
+
+  it("Given the name map, then each new name has a Lucide file in both packages and an import in both Icon.tsx files", () => {
+    const icons: Record<string, { lucide: string } | undefined> = ICONS;
+
+    const files = Object.keys(TRADE_ICONS).map((name) => [name, icons[name]?.lucide]);
+
+    expect(Object.fromEntries(files)).toEqual(TRADE_ICONS);
+    for (const { file, pkg } of DOORS) {
+      const imports = iconImports(read(file), pkg);
+      for (const lucide of Object.values(TRADE_ICONS)) {
+        expect(existsSync(join(iconDir(pkg), `${lucide}.mjs`)), `${pkg} ${lucide}`).toBe(true);
+        expect(imports.has(lucide), `${file} ${lucide}`).toBe(true);
+      }
+    }
+  });
+});
+
 describe("icons are tree-shaken", () => {
   it("Given the web and phone Icon files, then each imports every mapped icon from its own file, one import per name, never the package root or import *", () => {
     for (const { file, pkg } of DOORS) {
@@ -112,7 +167,7 @@ describe("icons are tree-shaken", () => {
     }
   });
 
-  it("Given the web door's Icon built by Vite, then the output holds exactly the 28 mapped Lucide icons and no other", async () => {
+  it("Given the web door's Icon built by Vite, then the output holds exactly the mapped Lucide icons and no other", async () => {
     const out = await build({
       configFile: false,
       logLevel: "silent",

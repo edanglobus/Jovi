@@ -8,7 +8,7 @@
 // A row's line is a role="alert" inside the row or the note an input's aria-describedby points
 // to (as TextField does); page lines are role="alert" outside the table.
 import { readFileSync } from "node:fs";
-import { MAX_QUOTED_PRICE_CENTS, type PhoneE164 } from "@jovi/shared";
+import { getStartedStepKeys, MAX_QUOTED_PRICE_CENTS, type PhoneE164 } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
@@ -34,6 +34,7 @@ import "../../router";
 const LOGIN_PHONE = "+15552140198" as PhoneE164;
 const API_URL = "https://api.example.com";
 const PATH = "/setup/job-types";
+const CONFIRM_PATH = "/v1/get-started/confirm-setup";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RETRY = /try again/i;
 const TAKEN = "Another job type has this name.";
@@ -88,6 +89,8 @@ interface JobTypeAnswers {
   edit?: EditAnswer | EditAnswer[];
   /** POST /v1/job-types, one per call (the last repeats). Default 201. */
   add?: ApiAnswer | ApiAnswer[];
+  /** POST /v1/get-started/confirm-setup (B488). Default 200, the first step done. */
+  confirm?: ApiAnswer;
   /** Writes wait for this before they answer. */
   holdWrites?: () => Promise<void>;
 }
@@ -169,6 +172,16 @@ function stubJobTypes(fetch: ReturnType<typeof stubBrowser>["fetch"], answers: J
     return json(201, { jobType: { ...jobType(crypto.randomUUID(), "Job"), ...fields } });
   };
 
+  const confirm = () =>
+    failure(answers.confirm) ??
+    json(200, {
+      steps: getStartedStepKeys.map((key) => ({ key, done: key === "job_types_and_split" })),
+      doneCount: 1,
+      allDone: false,
+      hidden: false,
+      show: true,
+    });
+
   const percents = () =>
     json(200, {
       percents: [...stored.values()].map((each) => ({
@@ -189,6 +202,7 @@ function stubJobTypes(fetch: ReturnType<typeof stubBrowser>["fetch"], answers: J
     if (method === "GET" && path === "/v1/job-types") return list();
     if (method === "GET") return reads(path);
     if (method === "POST" && path === "/v1/job-types") return add(body);
+    if (method === "POST" && path === CONFIRM_PATH) return confirm();
     const editMatch = /^\/v1\/job-types\/([^/]+)$/.exec(path);
     if (method === "PATCH" && editMatch) return edit(editMatch[1] ?? "", body);
     return null;
@@ -338,8 +352,9 @@ async function open(options: OpenOptions = {}) {
   const edits = () => callsTo("PATCH", /^\/v1\/job-types\/[^/]+$/);
   const adds = () => callsTo("POST", "/v1/job-types");
   const writes = () => [...edits(), ...adds()];
+  const confirms = () => callsTo("POST", CONFIRM_PATH);
   const pathname = () => router.state.location.pathname;
-  return { ...browser, router, pathname, lists, edits, adds, writes };
+  return { ...browser, router, pathname, lists, edits, adds, writes, confirms };
 }
 
 /** Open the step 2 page and wait for the job type rows. */
@@ -861,6 +876,74 @@ describe("own business (B291)", () => {
     expect(page.lists()).toEqual([]);
     expect(page.writes()).toEqual([]);
   });
+});
+
+// Spec: agent-os/specs/2026-12-23-0043-trade-packs (B488)
+describe("continue confirms setup (B488)", () => {
+  const B = "0193b6a0-7c00-7000-8000-00000000000b";
+
+  it("Given nothing changed, when Continue is pressed, then setup is confirmed for that business and the invite step opens", async () => {
+    const page = await openLoaded({
+      businesses: { [A]: OWNER_ACTIONS, [B]: OWNER_ACTIONS },
+      at: `${PATH}?businessId=${B}`,
+    });
+
+    await pressContinue();
+
+    await atStep3(page);
+    expect(page.confirms().map((call) => call.body)).toEqual([{ businessId: B }]);
+    expect(page.writes()).toEqual([]);
+  });
+
+  it("Given a changed job type, when Continue is pressed, then it is saved first and setup is confirmed after", async () => {
+    const page = await openLoaded();
+    await fillRow(0, 0, "Home lockout");
+    await pressAdd();
+    await fillRow(3, 0, "Rekey");
+
+    await pressContinue();
+
+    await atStep3(page);
+    const sent = page.callOrder().filter((call) => /^(PATCH|POST) \/v1\//.test(call));
+    expect(sent).toEqual([
+      `PATCH /v1/job-types/${LOCKOUT}`,
+      "POST /v1/job-types",
+      `POST ${CONFIRM_PATH}`,
+    ]);
+  });
+
+  it("Given a job type that fails to save, when Continue is pressed, then setup is not confirmed and the page stays", async () => {
+    const page = await openLoaded({
+      jobTypes: { edit: [{ status: 503, code: "database_busy" }, { status: 200 }] },
+    });
+    await fillRow(0, 0, "Home lockout");
+
+    await pressContinue();
+
+    await vi.waitFor(() => expect(pageLines()).toMatch(RETRY));
+    expect(page.pathname()).toBe(PATH);
+    expect(page.confirms()).toEqual([]);
+    // The same page does confirm once the save works.
+    await pressContinue();
+    await atStep3(page);
+    expect(page.confirms()).toHaveLength(1);
+  });
+
+  it.each([
+    ["answers 403", { status: 403, code: "permission_denied" }],
+    ["answers 503", { status: 503, code: "database_busy" }],
+    ["fails on the network", "network"],
+  ] as [string, ApiAnswer][])(
+    "Given the confirm %s, when Continue is pressed, then the invite step still opens",
+    async (_case, confirm) => {
+      const page = await openLoaded({ jobTypes: { confirm } });
+
+      await pressContinue();
+
+      await atStep3(page);
+      expect(page.confirms()).toHaveLength(1);
+    },
+  );
 });
 
 describe("text and styles (B285)", () => {

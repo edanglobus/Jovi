@@ -2,7 +2,13 @@
 // The business is the search's `businessId` (or the only one) with `business.manage` (B291):
 // display only, the API checks. B300: with `team.manage` (display only) the owner's percent column, read
 // with the job types (one retry asks both) and the business default for the info line.
-import { getBusinessSplit, listJobTypePercents, listJobTypes, valueOrThrow } from "@jovi/shared";
+import {
+  confirmGetStartedSetup,
+  getBusinessSplit,
+  listJobTypePercents,
+  listJobTypes,
+  valueOrThrow,
+} from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
@@ -89,8 +95,11 @@ export function useSetupJobTypes() {
       const { outcome } = result;
       setLines(outcome.kind === "lines" ? outcome.lines : {});
       setError(outcome.kind === "error" ? outcome.error : null);
-      if (outcome.kind === "done")
-        await navigate({ to: SETUP_INVITE_PATH, search: { businessId } });
+      if (outcome.kind !== "done") return;
+      // B488: Continue counts as checked even with nothing changed. A failure is ignored on
+      // purpose: it only leaves the step open in Get started.
+      await getApi().call(confirmGetStartedSetup, { body: { businessId } });
+      await navigate({ to: SETUP_INVITE_PATH, search: { businessId } });
     });
 
   return {
