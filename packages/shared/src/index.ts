@@ -183,6 +183,7 @@ export {
   getSettleUp,
   getStartedSchema,
   getStartedStepKeys,
+  getStartedTechStepKeys,
   getTechPay,
   HISTORY_MAX_MONTHS,
   type Highlight,
