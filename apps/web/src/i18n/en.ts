@@ -92,6 +92,14 @@ export const en = {
   "setUpInvite.shareHint": "You can change it per job",
   "setUpInvite.skip": "Skip, I work alone",
 
+  // Checks of a job type, in setup and in Settings (B475)
+  "jobType.nameMissing": "Enter the job type name.",
+  "jobType.nameTooLong": "Use at most 60 characters.",
+  "jobType.priceInvalid": "Enter prices in dollars, like 95 or 95.50.",
+  "jobType.priceTooHigh": "Use a price up to {max}.",
+  "jobType.minAboveMax": "The lowest price must not be above the highest.",
+  "jobType.nameTaken": "Another job type has this name.",
+  "jobType.full": "This business already has the most job types it can have.",
   // Business setup step 2 (B285, design 154:9180): job types and typical prices. No trade name.
   "setUpJobTypes.title": "Job types & prices",
   "setUpJobTypes.subtitle": "Step 2 of 3 · Ready from your trade pack. Edit any line.",
@@ -104,13 +112,6 @@ export const en = {
   "setUpJobTypes.to": "to",
   "setUpJobTypes.add": "+ Add a job type",
   "setUpJobTypes.continue": "Continue",
-  "setUpJobTypes.nameMissing": "Enter the job type name.",
-  "setUpJobTypes.nameTooLong": "Use at most 60 characters.",
-  "setUpJobTypes.nameTaken": "Another job type has this name.",
-  "setUpJobTypes.priceInvalid": "Enter prices in dollars, like 95 or 95.50.",
-  "setUpJobTypes.priceTooHigh": "Use a price up to {max}.",
-  "setUpJobTypes.minAboveMax": "The lowest price must not be above the highest.",
-  "setUpJobTypes.full": "This business already has the most job types it can have.",
   "setUpJobTypes.failed": "We couldn't save your job types. Try again.",
   // B300: the owner's Tech share column.
   "setUpJobTypes.share": "Tech share (optional)",
@@ -1548,6 +1549,7 @@ export const en = {
   "settings.title": "Settings",
   "settings.subtitle": "Your business, your team and your own account.",
   "settings.tab.business": "Business",
+  "settings.tab.jobTypes": "Job types",
   "settings.tab.account": "My account",
   "settings.tab.help": "Help",
   // Help (B328, design v0-release/web-help). Never a promise of how soon we answer
@@ -1769,6 +1771,71 @@ export const en = {
   "settings.preview.tech": "Tech",
   "settings.preview.techExample": "Dani",
   "settings.preview.total": "Total",
+  // Job types (B475, design v4/onboarding/web-settings-job-types)
+  "settings.jobTypes.title": "Job types and prices",
+  "settings.jobTypes.note": "What you pick from on New job. Old jobs keep their name and price.",
+  "settings.jobTypes.add": "Add job type",
+  "settings.jobTypes.loading": "Loading job types…",
+  "settings.jobTypes.loadFailed": "Your job types couldn't load.",
+  "settings.jobTypes.none": "No job types yet",
+  "settings.jobTypes.noneBody": "Add the kinds of work you do, so you can pick them on New job.",
+  "settings.jobTypes.name": "Job type",
+  "settings.jobTypes.price": "Usual price",
+  "settings.jobTypes.share": "Tech share",
+  "settings.jobTypes.open": "Open {name}",
+  "settings.jobTypes.priceFrom": "From {price}",
+  "settings.jobTypes.priceUpTo": "Up to {price}",
+  "settings.jobTypes.addPrice": "Add price",
+  "settings.jobTypes.addPriceTo": "Add price to {name}",
+  "settings.jobTypes.percent": "{percent}%",
+  "settings.jobTypes.own": "Own share",
+  "settings.jobTypes.default": "Business default",
+  "settings.jobTypes.shareLoading": "Loading…",
+  "settings.jobTypes.shareFailed": "Couldn't load",
+  "settings.jobTypes.cardShare": "Tech share {share} · {kind}",
+  "settings.jobTypes.cardShareOnly": "Tech share: {kind}",
+  "settings.jobTypes.setSharesKeep":
+    "Techs with a set share keep it where a row says Business default.",
+  "settings.jobTypes.close": "Close",
+  "settings.jobTypes.nameLabel": "Name",
+  "settings.jobTypes.min": "Lowest usual price",
+  "settings.jobTypes.max": "Highest usual price",
+  "settings.jobTypes.to": "to",
+  "settings.jobTypes.priceHint": "A guide on New job. You still set each job's price.",
+  "settings.jobTypes.defaultNow": "{percent}% now",
+  "settings.jobTypes.defaultUnknown": "As set on Business",
+  "settings.jobTypes.ownOnly": "Only for this job type",
+  "settings.jobTypes.ownPercent": "Own share in percent",
+  "settings.jobTypes.percentWrong": "Type a whole percent from 0 to 100.",
+  "settings.jobTypes.defaultCounts":
+    "Counts for jobs closed from now on. Techs with a set share keep theirs. A job with its own share keeps it.",
+  "settings.jobTypes.ownCounts":
+    "Counts for jobs closed from now on. It also counts for techs with a set share. A job with its own share keeps it.",
+  "settings.jobTypes.shareReadFailed": "The tech share couldn't load.",
+  "settings.jobTypes.editSavedShareNot":
+    "The name and price are saved, but the tech share didn't save. Press Save to send it again.",
+  "settings.jobTypes.addSavedShareNot":
+    "The job type is saved, but its tech share didn't save. Press Save to send it again.",
+  "settings.jobTypes.shareUnsure":
+    "We got no answer, so the tech share may have been saved. Press Save to send it again.",
+  "settings.jobTypes.editSavedShareUnsure":
+    "The name and price are saved. We got no answer for the rest, so the tech share may have been saved. Press Save to send it again.",
+  "settings.jobTypes.addSavedShareUnsure":
+    "The job type is saved. We got no answer for the rest, so the tech share may have been saved. Press Save to send it again.",
+  "settings.jobTypes.firstTrySaved":
+    "Your first try was saved. Close this and open it in the list to change it.",
+  "settings.jobTypes.changed":
+    "This job type was changed somewhere else. Close this and open it again.",
+  "settings.jobTypes.gone": "This job type is no longer offered. Close this to see the list.",
+  "settings.jobTypes.stop": "Stop offering this job type",
+  "settings.jobTypes.stopNote": "Past jobs keep it.",
+  "settings.jobTypes.stopTitle": "Stop offering {name}?",
+  "settings.jobTypes.stopBody":
+    "New jobs can't use it. Open jobs and past jobs keep it, and open ones can still be edited and closed.",
+  "settings.jobTypes.stopAgain": "You can't turn it back on. To offer it again, add it again.",
+  "settings.jobTypes.stopFields": "Its custom fields won't come back.",
+  "settings.jobTypes.stopConfirm": "Stop offering",
+  "settings.jobTypes.keep": "Keep it",
   "settings.saveFailed": "That didn't save. Try again.",
   "settings.network": "Check your connection and try again.",
 

@@ -16,7 +16,7 @@ import {
   WEEKDAYS,
 } from "@jovi/shared";
 import { bestMarks } from "../domain/best-marks";
-import { byText, inOrder, listed, mostFirst, nullLast } from "../domain/in-order";
+import { byText, inOrder, lastClosedFirst, listed, mostFirst, nullLast } from "../domain/in-order";
 import { numbersOf, share, total } from "../domain/numbers";
 import { monthsBack } from "../domain/same-day";
 import {
@@ -218,11 +218,7 @@ function firstJobsCard({ tech, jobsEver, firstJobs }: OwnerSums): OwnerInsights[
     keptCents: total(firstJobs, (job) => job.keptCents),
     mostKeptJobId:
       most && second && most.keptCents > 0 && most.keptCents > second.keptCents ? most.jobId : null,
-    jobs: inOrder(
-      firstJobs,
-      mostFirst((job) => Date.parse(job.closedAt)),
-      byText((job) => job.jobId),
-    ).map(({ chargedCents: _, ...job }) => job),
+    jobs: lastClosedFirst(firstJobs).map(({ chargedCents: _, ...job }) => job),
   };
 }
 

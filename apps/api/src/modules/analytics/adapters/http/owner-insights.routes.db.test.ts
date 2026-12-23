@@ -1,4 +1,4 @@
-// B458 (and B464) on a real Postgres: what analytics.owner_insights answers is what the API reads. The numbers
+// B458 (and B464, B459) on a real Postgres: what analytics.owner_insights answers is what the API reads. The numbers
 // are in supabase/tests/owner_insights.sql, the titles in owner-insights.routes.test.ts.
 // Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
 import { randomUUID } from "node:crypto";
@@ -7,6 +7,8 @@ import type {
   CallAgain,
   MonthInsights,
   OwnerInsights,
+  OwnMonth,
+  OwnWeek,
   ReturningCustomers,
 } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -179,5 +181,42 @@ describe("customers who come back on a real database", () => {
     expect([total, customers[0]?.name, customers[0]?.phone]).toEqual([1, "Carla", "+15125580199"]);
     const { callAgain, bestCustomers } = (await page.json()) as ReturningCustomers;
     expect([callAgain, bestCustomers?.rows[0]?.jobsDone]).toEqual([1, 2]);
+  });
+});
+
+// B459 on the same real shop, Olive as the tech of her own job: the numbers are in
+// supabase/tests/tech_pay_days.sql. Spec: agent-os/specs/2026-12-23-0031-tech-pay-days
+describe("a tech's own pay on a real database", () => {
+  it("given a job closed just now, then the month and the week of today both have it, with the same pay", async () => {
+    const olive = await shop("+15125580106");
+    const jobId = await doneJob(olive);
+
+    const month = await olive.get("/v1/insights/own-month");
+    const week = await olive.get("/v1/insights/own-week");
+
+    expect(month.status, await month.clone().text()).toBe(200);
+    expect(week.status, await week.clone().text()).toBe(200);
+    const { numbers, days, throughDay, firstJobs } = (await month.json()) as OwnMonth;
+    const { earningsCents, jobsDone, through, days: weekDays } = (await week.json()) as OwnWeek;
+    expect(numbers).toMatchObject({ earningsCents: 8000, jobsDone: 1, daysWorked: 1 });
+    expect(days.rows.at(-1)).toEqual({ day: throughDay, earningsCents: 8000, jobsDone: 1 });
+    expect([earningsCents, jobsDone]).toEqual([8000, 1]);
+    const today = weekDays.find((one) => one.day === through);
+    expect(today?.jobs.map((job) => job.jobId)).toEqual([jobId]);
+    expect(firstJobs?.jobs).toEqual(today?.jobs);
+  });
+
+  it("given a person who lost `balance.view_own` after the token was issued, then the answer is 403 `permission_denied`", async () => {
+    const olive = await shop("+15125580107");
+    await db.admin`
+      delete from identity.role_permissions
+       where business_id = ${olive.businessId} and permission_key = 'balance.view_own'`;
+
+    const answers = [
+      await olive.get("/v1/insights/own-month"),
+      await olive.get("/v1/insights/own-week"),
+    ];
+
+    expect(answers.map((response) => response.status)).toEqual([403, 403]);
   });
 });

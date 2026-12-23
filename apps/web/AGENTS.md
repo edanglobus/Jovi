@@ -64,7 +64,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   dollars), "+ Add a job type" (icon `wrench`, 60 minutes), Continue checks all rows, then sends
   changed rows one at a time (`editJobType`, then `addJobType` with one key per row); saved rows
   keep their answer so a retry sends the rest, then step 3. Logic in `job-types-steps.ts`, state in
-  `hooks/use-setup-job-types.ts`. Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
+  `hooks/use-setup-job-types.ts`, the checks in `features/ui/job-type.ts` (Settings uses them too). Step 3 (B290, design 154:9513): `SETUP_INVITE_PATH`
   (`/setup/invite`), a bare card under the root: phone, name, share, then the join link once
   (`InviteLink`); Skip and Done go to `/`. State in `hooks/use-setup-invite.ts`; the checks and
   send are `features/ui`'s (`invite.ts`). Setup never imports team
@@ -92,7 +92,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Business tab, `/settings` shows My account. The receipt preview is not drawn under 900 px. Looks in
   `business-settings.css`, by the lists' own width; use only a color variable `@jovi/ui/web` already uses
   (Tailwind leaves the others out of the build). The tabs are one list,
-  `settings-tabs.ts` (a new tab is one line there and a route). `/settings/account` (B324): login
+  `settings-tabs.ts` (a new tab is one line there and a route). `/settings/job-types` (B475): `DataTable`
+  and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
+  edit can answer a new id, the `key` stays. `saveJobType` (`job-types.ts`) sends name and prices, then the
+  share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
+  never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
   and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
   `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send
@@ -113,7 +117,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`).
   Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
   (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
-  shows. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
+  shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
   card a new owner sees "Nothing scheduled today" instead of "No jobs yet"
 - `src/features/calendar/`: `/calendar`, one business day by technician (B104): Unassigned plus a
   column per tech from `/v1/calendar` (`days` 1), or the week Monday to Sunday (B146, `days` 7,

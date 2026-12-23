@@ -394,12 +394,12 @@ describe("get started card", () => {
 });
 
 describe("get started: each step opens its screen", () => {
-  it("Given the web, when job types or invite is pressed, then `/setup/job-types` or `/setup/invite` opens with this business's id", async () => {
+  it("Given Get started's first step, then it opens `/settings/job-types`, not setup; invite opens `/setup/invite` with this business's id", async () => {
     world.started = () => ok(checklist([]));
 
     await open();
 
-    expect(hrefOf("Job types and split")).toEqual([`/setup/job-types?businessId=${A}`]);
+    expect(hrefOf("Job types and split")).toEqual(["/settings/job-types"]);
     expect(hrefOf("Invite a tech")).toEqual([`/setup/invite?businessId=${A}`]);
   });
 
@@ -419,6 +419,16 @@ describe("get started: each step opens its screen", () => {
       expect(words(drawer()?.querySelector("h2"))).toBe("New job");
     },
   );
+
+  it("Given Settings would show another business than the card's, then the step has no button", async () => {
+    world.started = () => ok(checklist([]));
+
+    await open({ [EARLIER]: ["business.manage"], [A]: OWNER });
+
+    expect(callsOf("getGetStarted")[0]?.query?.businessId).toBe(A);
+    expect(step("Job types and split")).toBeDefined();
+    expect(controls(step("Job types and split"))).toEqual([]);
+  });
 
   it("Given the web, when close a job or settle up is pressed, then `/jobs` or `/money` opens", async () => {
     await open();
