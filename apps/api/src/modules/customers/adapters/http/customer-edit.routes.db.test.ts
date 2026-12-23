@@ -2,7 +2,13 @@
 import { randomUUID } from "node:crypto";
 import type { ApiError, CustomerCard } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startTestDb, type TestDb, untilWaiting } from "../../../../platform/testing";
+import {
+  expectNoCrash,
+  inOrderAtRow,
+  startTestDb,
+  type TestDb,
+  untilWaiting,
+} from "../../../../platform/testing";
 
 let db: TestDb;
 
@@ -238,4 +244,91 @@ describe("PATCH /v1/customers/{customerId} against the real database", () => {
     expect(late.status).toBe(404);
     expect(await rowOf(carla)).toMatchObject({ phone: null, name: null, email: null });
   });
+
+  it("Given a name or address with a NUL, when it is saved, then the answer is 400, not 500, and nothing changes", async () => {
+    const a = await ownerWithBusiness("+15125556010");
+    const carla = await customerOf(a.businessId, "+15125556791", "Carla");
+    const before = await rowOf(carla);
+
+    for (const fields of [{ name: "Car\u0000la" }, { lastAddress: "9\u0000 Oak" }]) {
+      const answer = await edit(a.userId, carla, { businessId: a.businessId, ...fields });
+      expect(answer.status).toBe(400);
+      expect(await codeOf(answer)).toBe("validation_failed");
+    }
+
+    expect(await rowOf(carla)).toEqual(before);
+  });
+
+  /** A tech adds a job for `phone`, typing every field. */
+  async function addJob(tech: string, businessId: string, phone: string, customerName: string) {
+    const [type] = await db.admin<{ id: string }[]>`
+      select id from jobs.job_types
+       where business_id = ${businessId} and fields = '[]'::jsonb order by sort limit 1`;
+    const id = randomUUID();
+    const answer = await send(tech, "POST", "/v1/own-jobs", {
+      id,
+      businessId,
+      phone,
+      customerName,
+      customerEmail: "typed@example.com",
+      address: "1 Typed St, Austin",
+      jobTypeId: type?.id,
+      customFields: {},
+      allowOpenJob: true,
+    });
+    return { id, answer };
+  }
+
+  // Both wait at the customer's row, so they run at once, in the order given.
+  it.each([
+    { tech: "undoes their add", first: "edit" },
+    { tech: "undoes their add", first: "tech" },
+    { tech: "adds a job", first: "edit" },
+    { tech: "adds a job", first: "tech" },
+  ])(
+    "Given an owner's edit while a tech $tech for that customer, when the $first is first, then both work and the owner's values stay",
+    async ({ tech: does, first }) => {
+      const run = `${does === "adds a job" ? 1 : 0}${first === "edit" ? 1 : 0}`;
+      const a = await ownerWithBusiness(`+151255570${run}`);
+      const tech = await techOf(a.businessId, `+151255571${run}`);
+      const phone = `+151255572${run}`;
+      // An older add of a second tech holds typed values that an undo could bring back.
+      const other = await techOf(a.businessId, `+151255573${run}`);
+      const made = await addJob(tech, a.businessId, phone, "Tom");
+      expect(made.answer.status, await made.answer.clone().text()).toBe(201);
+      const older = await addJob(other, a.businessId, phone, "Tim");
+      expect(older.answer.status).toBe(201);
+      const [customer] = await db.admin<{ id: string }[]>`
+        select id from customers.customers where business_id = ${a.businessId}`;
+      const customerId = customer?.id as string;
+
+      const byOwner = () =>
+        edit(a.userId, customerId, { businessId: a.businessId, name: "Real", email: null });
+      const byTech = async () =>
+        does === "adds a job"
+          ? (await addJob(tech, a.businessId, phone, "Tia")).answer
+          : send(tech, "POST", `/v1/own-jobs/${made.id}/undo`, { businessId: a.businessId });
+      const answers = await inOrderAtRow(
+        db.admin,
+        (tx) => tx`select 1 from customers.customers where id = ${customerId} for update`,
+        first === "edit" ? [byOwner, byTech] : [byTech, byOwner],
+      );
+
+      await expectNoCrash(answers);
+      const techStatus = does === "adds a job" ? 201 : 200;
+      expect(answers.map((answer) => answer.status)).toEqual(
+        first === "edit" ? [200, techStatus] : [techStatus, 200],
+      );
+      // An add after the edit may fill the email the owner emptied, as any add does.
+      const filled = does === "adds a job" && first === "edit";
+      expect(await rowOf(customerId)).toMatchObject({
+        name: "Real",
+        email: filled ? "typed@example.com" : null,
+        last_address: "1 Typed St, Austin",
+        phone,
+        deleted_at: null,
+        job_count: does === "adds a job" ? 3 : 1,
+      });
+    },
+  );
 });

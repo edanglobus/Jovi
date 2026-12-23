@@ -229,6 +229,10 @@ describe("editCustomer contract (B503)", () => {
     ["an email that is not an email", { email: "carla" }],
     ["a name over 80 characters", { name: "a".repeat(81) }],
     ["an address over 300 characters", { lastAddress: "a".repeat(301) }],
+    ["a name with a NUL", { name: "Car\u0000la" }],
+    ["a name with a new line", { name: "Carla\nRuiz" }],
+    ["an address with a NUL", { lastAddress: "9 Oak\u0000 Ave" }],
+    ["an address with a control character", { lastAddress: "9 Oak\u009f Ave" }],
   ])("Given %s, when the body is parsed, then it is refused", (_, fields) => {
     const good = edit({ name: "a".repeat(80), lastAddress: "a".repeat(300) });
     const bad = edit(fields);

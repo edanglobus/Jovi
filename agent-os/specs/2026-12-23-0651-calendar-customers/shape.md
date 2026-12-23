@@ -86,6 +86,9 @@ Figma page 08, section 404:6589.
   see the name and email they typed (B435)
 - B503: what the owner saved stays when a tech undoes the add that made the customer or filled the
   field, also when the value is the same (as an email saved again, `jobs.keep_saved_email`)
+- B503: a value the owner changed or cleared never comes back from an older add when another add is undone.
+  An add made after the owner's save, or an email a tech types at the close after it, may fill an empty field
+- B503: name and address refuse control characters (400), as an estimate line does
 - B503: a sent invoice keeps its name, address and email, so a resend goes to the email it was sent to.
   Revising the invoice is enough to send it to the new one (decided)
 - B503: a receipt link keeps reading the customer's name live, so a spelling fix shows. Its address and

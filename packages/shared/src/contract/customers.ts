@@ -1,5 +1,6 @@
 // Customers routes. Spec: agent-os/specs/2026-12-13-2115-customers-lookup
 import { z } from "zod";
+import { anyControl } from "../control-characters";
 import { phoneSchema } from "../phone";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
@@ -214,13 +215,21 @@ export const getCustomer = defineRoute({
 
 /** What an edit may change. A field left out stays as it is. */
 const customerEditFields = z.object({
-  name: z.string().trim().max(80).nullable().optional().describe("null or blank clears it"),
+  name: z
+    .string()
+    .trim()
+    .max(80)
+    .refine((value) => !anyControl.test(value), "No control characters")
+    .nullable()
+    .optional()
+    .describe("null or blank clears it"),
   phone: phoneSchema.optional().describe("Typed any way; saved as E.164. It can't be cleared"),
   email: customerEmailSchema.nullable().optional().describe("Saved lower case; null clears it"),
   lastAddress: z
     .string()
     .trim()
     .max(300)
+    .refine((value) => !anyControl.test(value), "No control characters")
     .nullable()
     .optional()
     .describe("null or blank clears it. Saved jobs keep their own address"),

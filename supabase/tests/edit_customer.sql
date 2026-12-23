@@ -4,7 +4,7 @@
 -- phone_taken or not_found. Two edits at the same moment are in customer-edit.routes.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(25);
 
 -- Short ids: u('a', '1') a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role, 'g' invoice.
 create function pg_temp.u(kind text, n text) returns uuid language sql immutable as $$
@@ -341,6 +341,88 @@ select results_eq(
       from undo_edits e, undone u, undo_ids i join customers.customers c on c.id = i.other$$,
   $$values ('edited', 'undone', 'Thomas|+15555031034|-|-', true)$$,
   'Given an owner who changed the name a tech typed, when the tech undoes the add, then the owner''s name stays and what only the tech typed goes'
+);
+
+-- Two adds hold typed values: the undo of one refills an empty field from the other. Not with what the
+-- owner changed or cleared. Per field: 'cleared' has it emptied, 'changed' has the owner's value.
+create temp table refills as
+  select f.*, pg_temp.add(f.n || '0', f.phone || '0', 'Tom', 'tom@example.com') as cleared_first,
+         pg_temp.add(f.n || '1', f.phone || '1', 'Tom', 'tom@example.com') as changed_first
+    from (values ('name', '40', '+1555503204', 'Real'), ('last_address', '41', '+1555503205', '5 Real St'),
+                 ('email', '42', '+1555503206', 'real@example.com')) f(field, n, phone, value);
+create temp table refill_edits as
+  select r.field, pg_temp.outcome(pg_temp.edit('1', pg_temp.customer_of(r.n || '0'), jsonb_build_object(r.field, null))) as cleared,
+         pg_temp.outcome(pg_temp.edit('1', pg_temp.customer_of(r.n || '1'), jsonb_build_object(r.field, r.value))) as changed
+    from refills r;
+-- The later add fills only what is empty; its undo empties that again.
+create temp table refill_adds as
+  select r.field, pg_temp.add(r.n || '5', r.phone || '0', 'Tim', 'tim@example.com') as cleared,
+         pg_temp.add(r.n || '6', r.phone || '1', 'Tim', 'tim@example.com') as changed
+    from refills r;
+create temp table refill_filled as
+  select r.field, pg_temp.saved(pg_temp.customer_of(r.n || '0')) as cleared from refills r;
+create temp table refill_undone as
+  select r.field, pg_temp.undo(r.n || '5') as cleared, pg_temp.undo(r.n || '6') as changed from refills r;
+create function pg_temp.refilled(field text) returns text[] language sql as $$
+  select array[e.cleared, e.changed, f.cleared, u.cleared, u.changed,
+               pg_temp.saved(pg_temp.customer_of(r.n || '0')), pg_temp.saved(pg_temp.customer_of(r.n || '1'))]
+    from refills r join refill_edits e using (field) join refill_filled f using (field)
+    join refill_undone u using (field)
+   where r.field = refilled.field
+$$;
+select is(
+  pg_temp.refilled('name'),
+  array['edited', 'edited', 'Tim|+15555032040|tom@example.com|1 Typed St', 'undone', 'undone',
+        '-|+15555032040|tom@example.com|1 Typed St', 'Real|+15555032041|tom@example.com|1 Typed St'],
+  'Given a name the owner cleared or changed, when a later add is undone, then the name an older add typed does not come back'
+);
+select is(
+  pg_temp.refilled('last_address'),
+  array['edited', 'edited', 'Tom|+15555032050|tom@example.com|1 Typed St', 'undone', 'undone',
+        'Tom|+15555032050|tom@example.com|-', 'Tom|+15555032051|tom@example.com|5 Real St'],
+  'Given an address the owner cleared or changed, when a later add is undone, then the address an older add typed does not come back'
+);
+select is(
+  pg_temp.refilled('email'),
+  array['edited', 'edited', 'Tom|+15555032060|tim@example.com|1 Typed St', 'undone', 'undone',
+        'Tom|+15555032060|-|1 Typed St', 'Tom|+15555032061|real@example.com|1 Typed St'],
+  'Given an email the owner cleared or changed, when a later add is undone, then the email an older add typed does not come back'
+);
+
+-- 50 is from before the owner's save; 51 and 52 came after it.
+create temp table late_first as select pg_temp.add('50', '+15555032070', 'Tom', 'tom@example.com') as a;
+create temp table late_edit as
+  select pg_temp.outcome(pg_temp.edit('1', pg_temp.customer_of('50'), '{"name": null, "email": null, "last_address": null}')) as outcome;
+create temp table late_adds as
+  select pg_temp.add('51', '+15555032070', 'Tim', 'tim@example.com') as a,
+         pg_temp.add('52', '+15555032070', 'Tia', 'tia@example.com') as b;
+create temp table late_undone as select pg_temp.undo('51') as outcome;
+select results_eq(
+  $$select e.outcome, u.outcome, pg_temp.saved(pg_temp.customer_of('50')) from late_edit e, late_undone u$$,
+  $$values ('edited', 'undone', 'Tia|+15555032070|tia@example.com|1 Typed St')$$,
+  'Given two adds made after the owner cleared the fields, when the first is undone, then the second one''s values fill them'
+);
+
+-- 55 is from before the owner's save, but its tech typed a new email at the close, after it.
+create temp table close_first as select pg_temp.add('55', '+15555032080', 'Tom', 'tom@example.com') as a;
+create temp table close_edit as
+  select pg_temp.outcome(pg_temp.edit('1', pg_temp.customer_of('55'), '{"name": null, "email": null}')) as outcome;
+create temp table close_add as select pg_temp.add('56', '+15555032080', 'Tim', 'tim@example.com') as a;
+update jobs.jobs set status = 'on_the_way' where id = pg_temp.u('e', '55');
+update jobs.jobs set status = 'arrived' where id = pg_temp.u('e', '55');
+update jobs.jobs
+   set status = 'done', amount_cents = 10000, payment_method = 'cash', paid_to = 'tech', tech_percent = 40,
+       tech_share_cents = 4000, business_share_cents = 6000, closed_at = now(), closed_by = tech_id
+ where id = pg_temp.u('e', '55');
+create temp table close_email as
+  select pg_temp.outcome(pg_temp.api('2', format('select jobs.save_customer_email(%L, %L, %L)',
+           pg_temp.u('b', '1'), pg_temp.u('e', '55'), 'late@example.com'))) as outcome;
+create temp table close_undone as select pg_temp.undo('56') as outcome;
+select results_eq(
+  $$select e.outcome, m.outcome, u.outcome, pg_temp.saved(pg_temp.customer_of('55'))
+      from close_edit e, close_email m, close_undone u$$,
+  $$values ('edited', 'saved', 'undone', '-|+15555032080|late@example.com|1 Typed St')$$,
+  'Given a tech typed a new email at the close, after the owner cleared it, when another add is undone, then the new email fills it and the old name stays away'
 );
 
 select * from finish();

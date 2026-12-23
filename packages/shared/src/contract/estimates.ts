@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-22-1400-estimates
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
+import { anyControl, controlExceptLines } from "../control-characters";
 import { defineRoute } from "./route";
 
 /** Limits the estimate screens check too, so the person sees the rule before saving. */
@@ -38,13 +39,8 @@ export const estimateStatuses = [
 ] as const;
 export type EstimateStatus = (typeof estimateStatuses)[number];
 
-// Control characters (C0, DEL and C1) would break the email and page lines. The note may hold
-// new lines and tabs; a line's text holds none.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
-const controlExceptLines = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the rule is about control characters
-const anyControl = /[\u0000-\u001F\u007F-\u009F]/;
-
+// Control characters would break the email and page lines. The note may hold new lines and tabs;
+// a line's text holds none.
 export const estimateLineInputSchema = z.object({
   text: z
     .string()
