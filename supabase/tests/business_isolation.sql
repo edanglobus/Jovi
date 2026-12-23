@@ -548,6 +548,7 @@ select is(
         'identity.reserved_usernames', -- HMACs of used usernames, global (B37)
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
+        'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
         'audit.columns',         -- global list of audited columns, no one reads it
         'audit.login_events',    -- login log, a login has no business (B229): login_events.sql
         'messaging.push_tokens',  -- a phone is the person's (B73): push_tokens.sql
@@ -644,7 +645,10 @@ select is(
       and not (r = 'authenticated' and p.oid::regprocedure::text in ('files.may_read(text,text)',
                                                                      'files.may_upload(text,text)',
                                                                      'analytics.may_read_export(text,text)',
-                                                                     'documents.may_read_invoice(text,text)'))),
+                                                                     'documents.may_read_invoice(text,text)'))
+      -- B419: Storage RLS asks it about the file backup's own key; it answers only a boolean
+      -- (backup_reads_files.sql tests it).
+      and not (r = 'anon' and p.oid::regprocedure::text = 'files.backup_may_read()')),
   '{}'::text[],
   'Given every security definer function in the app schemas, when its grants are checked, then signed-in users and anon can run none'
 );
