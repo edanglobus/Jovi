@@ -1,7 +1,8 @@
 // Invoice PDF, email, resend and download on a real database: the send queues the work, the queue
 // item builds, saves and emails, and the routes answer. The vendors are fakes.
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0002-undo-invoice-paid,
-// 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed
+// 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed,
+// 2026-12-23-0850-invoice-pdf-paid-logo
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -327,7 +328,13 @@ async function sentFor(s: Shop, jobId: string) {
 
 interface Item {
   id: string;
-  payload: { invoiceId: string; emailId: string; paid: boolean; logoId: string | null };
+  payload: {
+    invoiceId: string;
+    emailId: string;
+    paid: boolean;
+    logoId: string | null;
+    paidMark?: { on: string; with: string };
+  };
   requested_by: string | null;
   state: string;
   tries: number;
@@ -364,6 +371,12 @@ function words(value: unknown): string[] {
   return [];
 }
 const textOf = (document: unknown) => words(document).join("\n");
+
+/** The document a file of the fake writer was built from. */
+const documentIn = (bytes: Uint8Array | undefined): unknown =>
+  JSON.parse(new TextDecoder().decode(bytes).replace("%PDF-fake ", ""));
+const emailedDocument = (email: EmailMessage | undefined) =>
+  documentIn(email?.attachments?.[0]?.bytes);
 
 const today = () =>
   new Intl.DateTimeFormat("en-US", {
@@ -1002,25 +1015,6 @@ describe("invoice resend", () => {
     expect((await answer(repeat)).status).toBe("paid");
     await refused(reused, 409, "idempotency_key_reused");
     expect(await items(s)).toHaveLength(queued);
-  });
-
-  it("Given an invoice marked paid after the send, when it is resent, then the email says it is marked paid and that the PDF is as it was sent", async () => {
-    const world = makeWorld();
-    const s = await shop(world);
-    const { invoice } = await mailed(s);
-    await markPaid(s, invoice.id);
-
-    await answer(await resend(s, s.owner, invoice.id));
-    await runQueue(world);
-
-    expect(world.invoiceMails()).toHaveLength(2);
-    const [first, again] = world.invoiceMails();
-    for (const body of [again?.text, again?.html]) {
-      expect(body).toContain("The invoice as sent is attached. It is marked paid. Thank you.");
-      expect(body).not.toContain("due on receipt");
-      expect(body).not.toContain("$97.43 paid");
-    }
-    expect(again?.attachments).toEqual(first?.attachments);
   });
 
   it("Given an invoice that went out paid, when it is emailed or resent, then the email says it is paid, as its PDF does", async () => {
@@ -1833,6 +1827,264 @@ describe("invoice PDF: erase and cleanup", () => {
     await db.admin`select platform.re_erase()`;
 
     expect(await cleanup(s)).toEqual(filesOf(s, invoice.id));
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-0850-invoice-pdf-paid-logo
+describe("the paid copy of an invoice", () => {
+  /** As if it was sent, and maybe marked paid, at these times. A frozen row, so without its trigger. */
+  async function happened(invoiceId: string, times: { sent: string; day: string; paid: string }) {
+    await db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        update documents.invoices
+           set sent_at = ${times.sent}, issued_on = ${times.day}, paid_at = ${times.paid}
+         where id = ${invoiceId}`;
+    });
+  }
+  const savedDocuments = (world: World) => world.puts().map((put) => documentIn(put.bytes));
+
+  it('Given that resend, when the queue has run, then the saved PDF is still the one that says "Total due", with the same document as at the send', async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    await markPaid(s, invoice.id);
+
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    const saved = savedDocuments(world);
+    expect(saved).toHaveLength(2);
+    expect(textOf(saved[0])).toContain("Total due");
+    expect(saved[1]).toEqual(saved[0]);
+    expect(world.puts()[1]?.path).toBe(pathOf(s, invoice.id));
+    const copy = textOf(emailedDocument(world.invoiceMails()[1]));
+    expect(copy).toContain(`Paid ${today()} · Cash`);
+    expect(copy).not.toContain("Total due");
+  });
+
+  it("Given an invoice sent before PDFs were made, when it is marked paid and resent, then the PDF as it was sent is saved and the paid copy is emailed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    await beforeShipped(s, invoice.id);
+    await markPaid(s, invoice.id);
+
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    const saved = savedDocuments(world);
+    expect(saved).toHaveLength(1);
+    expect(textOf(saved[0])).toContain("Total due");
+    expect(world.invoiceMails()).toHaveLength(1);
+    expect(textOf(emailedDocument(world.invoiceMails()[0]))).toContain(`Paid ${today()} · Cash`);
+  });
+
+  it("Given an invoice marked paid at 02:00 UTC by a business in Chicago, when it is resent, then the paid copy has the Chicago day", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    await markPaid(s, invoice.id);
+    await happened(invoice.id, {
+      sent: "2026-12-22T18:00:00Z",
+      day: "2026-12-22",
+      paid: "2026-12-25T02:00:00Z",
+    });
+
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(emailedDocument(world.invoiceMails()[1])).toMatchObject({
+      date: "Dec 22, 2026",
+      status: "Paid Dec 24, 2026 · Cash",
+    });
+  });
+
+  it("Given an invoice that went out paid with cash, when it is resent, then the emailed file is the saved one, built once, also after the business changed its time zone", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+    await runQueue(world);
+    // 20:00 on Dec 22 in Chicago is Dec 23 in Warsaw.
+    const sentAt = "2026-12-23T02:00:00Z";
+    await happened(invoice.id, { sent: sentAt, day: "2026-12-22", paid: sentAt });
+
+    for (const zone of ["America/Chicago", "Europe/Warsaw"]) {
+      await db.admin`update identity.businesses set time_zone = ${zone} where id = ${s.businessId}`;
+      const built = world.documents.length;
+      await answer(await resend(s, s.owner, invoice.id));
+      await runQueue(world);
+
+      expect((await items(s)).at(-1)?.payload.paidMark).toEqual({ on: "2026-12-22", with: "cash" });
+      expect(world.documents).toHaveLength(built + 1);
+      const file = world.puts().at(-1)?.bytes;
+      expect(world.invoiceMails().at(-1)?.attachments?.[0]?.bytes).toEqual(file);
+      expect(documentIn(file)).toMatchObject({ status: "Paid Dec 22, 2026 · Cash" });
+    }
+  });
+
+  it('Given an invoice that went out paid with cash, was undone and marked paid again with check, when it is resent, then the emailed PDF says the new day and "Check", and the saved one still says "Cash"', async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+    await runQueue(world);
+    await undoPaid(s, invoice.id);
+    await markPaid(s, invoice.id, "check");
+    await happened(invoice.id, {
+      sent: "2026-12-22T18:00:00Z",
+      day: "2026-12-22",
+      paid: "2026-12-24T18:00:00Z",
+    });
+
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(emailedDocument(world.invoiceMails()[1])).toMatchObject({
+      status: "Paid Dec 24, 2026 · Check",
+    });
+    expect(savedDocuments(world)[1]).toMatchObject({ status: "Paid Dec 22, 2026 · Cash" });
+  });
+
+  it("Given a paid invoice that was replaced before its item ran, when it runs, then only the PDF as it was sent is saved and nothing is emailed", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    await markPaid(s, invoice.id);
+    await answer(await resend(s, s.owner, invoice.id));
+    // Only an unpaid invoice can be replaced, so the paid mark is undone first.
+    await undoPaid(s, invoice.id);
+    const second = await revise(s, invoice.id);
+    await answer(await send(s, s.owner, second.id));
+    const waiting = (await items(s))[1];
+
+    await runQueue(world);
+
+    expect(waiting?.payload).toMatchObject({ invoiceId: invoice.id, paidMark: { with: "cash" } });
+    expect((await items(s)).map((item) => item.state)).toEqual(["done", "done", "done"]);
+    const saved = world.puts().filter((put) => put.path === pathOf(s, invoice.id));
+    expect(saved).toHaveLength(2);
+    expect(textOf(documentIn(saved[1]?.bytes))).toContain("Total due");
+    const keys = world.invoiceMails().map((mail) => mail.idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys).not.toContain(`invoice-${waiting?.payload.emailId}`);
+  });
+
+  it('Given an invoice marked paid, resent and then undone, when its PDF is downloaded, then it says "Total due"; when it is resent, then the emailed PDF and the email say it is due', async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    await markPaid(s, invoice.id);
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+    await undoPaid(s, invoice.id);
+
+    await expectStatus(await link(s, s.owner, invoice.id), 200);
+    const downloaded = savedDocuments(world).at(-1);
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(textOf(downloaded)).toContain("Total due");
+    const mails = world.invoiceMails();
+    expect(mails).toHaveLength(3);
+    expect(textOf(emailedDocument(mails[1]))).toContain("Paid");
+    expect(emailedDocument(mails[2])).toEqual(downloaded);
+    expect(mails[2]?.text).toContain("Total $97.43, due on receipt.");
+  });
+
+  it.each([
+    ["undone", async (s: Shop, id: string) => void (await undoPaid(s, id))],
+    [
+      "undone and marked paid again with another method",
+      async (s: Shop, id: string) => {
+        await undoPaid(s, id);
+        await markPaid(s, id, "check");
+      },
+    ],
+  ])(
+    "Given a resend of a paid invoice, when the paid mark is %s between two tries, then both tries have the same key, body and file",
+    async (_, change) => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await mailed(s);
+      await markPaid(s, invoice.id);
+      await answer(await resend(s, s.owner, invoice.id));
+      const tries: EmailMessage[] = [];
+      world.email.send = async (message) => {
+        tries.push(structuredClone(message));
+        throw new EmailSendFailed("unavailable", 503);
+      };
+
+      await runQueue(world);
+      await change(s, invoice.id);
+      await runQueue(world);
+
+      expect(tries).toHaveLength(2);
+      expect(textOf(emailedDocument(tries[0]))).toContain(`Paid ${today()} · Cash`);
+      expect(tries[1]).toEqual(tries[0]);
+    },
+  );
+
+  it('Given an item queued before this shipped with paid true and no paidMark, when it runs, then the PDF is as it was sent and the email says "The invoice as sent is attached. It is marked paid. Thank you."', async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    await markPaid(s, invoice.id);
+    await answer(await resend(s, s.owner, invoice.id));
+    await db.admin`
+      update platform.queue set payload = payload - 'paidMark'
+       where business_id = ${s.businessId} and state = 'waiting'`;
+
+    await runQueue(world);
+
+    expect(world.invoiceMails()).toHaveLength(2);
+    const [first, again] = world.invoiceMails();
+    for (const body of [again?.text, again?.html]) {
+      expect(body).toContain("The invoice as sent is attached. It is marked paid. Thank you.");
+      expect(body).not.toContain("due on receipt");
+      expect(body).not.toContain("$97.43 paid");
+    }
+    expect(again?.attachments).toEqual(first?.attachments);
+  });
+
+  it("Given a tech who may resend their job's paid invoice, when they do, then the paid copy goes only to the address it was sent to, sentTo in the answer is null, and the PDF they can open is the one as it was sent", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await newJob(s);
+    await assign(s, jobId);
+    const invoice = await sentFor(s, jobId);
+    await runQueue(world);
+    await markPaid(s, invoice.id);
+    await db.admin`
+      update customers.customers set email = 'new@example.com'
+       where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+
+    const resent = await answer(await resend(s, s.ann, invoice.id));
+    await runQueue(world);
+    const opened = await expectStatus(await link(s, s.ann, invoice.id), 200);
+
+    expect(resent.sentTo).toBeNull();
+    expect(world.invoiceMails().map((mail) => mail.to)).toEqual(Array(2).fill("carla@example.com"));
+    expect(textOf(emailedDocument(world.invoiceMails()[1]))).toContain(`Paid ${today()} · Cash`);
+    expect(((await opened.json()) as { url: string }).url).toContain(pathOf(s, invoice.id));
+    const saved = world.puts().at(-1);
+    expect(saved?.path).toBe(pathOf(s, invoice.id));
+    expect(textOf(documentIn(saved?.bytes))).toContain("Total due");
+  });
+
+  it("Given an owner of business A, when they resend business B's paid invoice, then they get 404 and nothing is queued", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const other = await shop(world);
+    const { invoice } = await mailed(s);
+    await markPaid(s, invoice.id);
+
+    for (const businessId of [other.businessId, s.businessId]) {
+      const as = { ...s, businessId };
+      await refused(await resend(as, other.owner, invoice.id), 404, "not_found");
+    }
+
+    expect(await items(s)).toHaveLength(1);
+    expect(await items(other)).toEqual([]);
   });
 });
 
