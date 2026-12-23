@@ -204,8 +204,8 @@ beforeEach(() => {
     listBalances: () =>
       ok({
         balances: [
-          { techId: DANI, techName: "Dani", balanceCents: -41650 },
-          { techId: NAOMI, techName: "Naomi", balanceCents: -12000 },
+          { techId: DANI, techName: "Dani", balanceCents: -41650, jobs: 1, settledAt: null },
+          { techId: NAOMI, techName: "Naomi", balanceCents: -12000, jobs: 1, settledAt: null },
         ],
       }),
     listSettlements: () => page([]),

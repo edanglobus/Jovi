@@ -644,10 +644,12 @@ export {
   type JobLine,
   jobLineSchema,
   type LedgerEntry,
+  type ListedBalance,
   type ListedLedgerEntry,
   ledgerEntryKinds,
   ledgerEntrySchema,
   listBalances,
+  listedBalanceSchema,
   listedLedgerEntrySchema,
   listFixRequests,
   listLedgerEntries,
@@ -731,6 +733,8 @@ export {
   sentFeedbackSchema,
   supportRoutes,
 } from "./contract/support";
+// A pasted text, made clean before it is sent (B524).
+export { cleanLines, oneLine } from "./control-characters";
 export {
   type ApiError,
   apiErrorSchema,

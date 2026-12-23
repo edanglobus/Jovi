@@ -29,6 +29,10 @@
 - `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
   grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner
   touch it
+- The `jobs` schema is not in the Data API (`db_schema` in
+  `infra/terraform/modules/supabase-project/main.tf`), so its row policies are a second wall and the
+  functions hide columns. `jobs_read` gives `job.view_all` the whole row, address and customer id too:
+  change it before you put `jobs` in the Data API (B514)
 - Hide soft-deleted rows in policies (`deleted_at is null`)
 - Wrap `auth.uid()`, `auth.jwt()`, `platform.current_user_id()`, `my_business_ids()` and
   `my_business_ids_with()` in `(select ...)` so they run once per query, not per row. CI checks

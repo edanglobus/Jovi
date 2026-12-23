@@ -1,12 +1,23 @@
 // Spec: agent-os/specs/2026-12-15-0630-owner-balances (B89: total, rows, states, tech screen, who sees it)
+// and 2026-12-23-1433-phone-money-v4 (B381: who owes you first, Settle up rows, order of the page).
+// Assumed door of owner-balances.ts for B381:
+//   balanceRows(balances, look?), balancesView({ ...query, look? }) with
+//     look = { actions, timeZone: string | undefined } (none: no Settle up, no days)
+//   a row adds title ("Dani owes $310.00"), line ("6 jobs since Fri, Dec 18") and
+//     settle: { label: "Settle up", spoken: "Settle up with Dani" } | null; "Owes you" goes
+//   moneyParts(businesses): the page in order, each { kind: "owner" | "own", businessId, number },
+//     { kind: "look_back" } or { kind: "none" } ("No balance of your own to show here yet.")
+//   settleDayBusiness(businesses): whose settle-up day to read, or null
+//   settleDayLine(businesses, weekday | undefined): the line under the title, or null
 import {
-  type Balance,
   compareBalances,
+  type ListedBalance,
   listBalances,
   listLedgerEntries,
   type PermissionKey,
 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
 import { balanceBusinesses } from "./balance";
 import { askLinesPage } from "./ledger-lines";
 import {
@@ -15,7 +26,10 @@ import {
   balancesTotal,
   balancesView,
   canCloseWeek,
+  moneyParts,
   ownerBalanceBusinesses,
+  settleDayBusiness,
+  settleDayLine,
   techScreenAsk,
 } from "./owner-balances";
 
@@ -24,17 +38,24 @@ const mike = "0193b6a0-7c00-7000-8000-0000000000a2";
 const carlos = "0193b6a0-7c00-7000-8000-0000000000a3";
 const ann = "0193b6a0-7c00-7000-8000-0000000000a4";
 const zed = "0193b6a0-7c00-7000-8000-0000000000a5";
+const sara = "0193b6a0-7c00-7000-8000-0000000000a6";
 const shopA = "0193b6a0-7c00-7000-8000-0000000000b1";
 const shopB = "0193b6a0-7c00-7000-8000-0000000000b2";
 
 const owner: PermissionKey[] = ["balance.view_own", "balance.view_all", "settlement.manage"];
 const tech: PermissionKey[] = ["job.accept", "job.close", "balance.view_own"];
 
-const row = (techId: string, techName: string | null, balanceCents: number): Balance => ({
-  techId,
-  techName,
-  balanceCents,
-});
+const NEW_YORK = "America/New_York";
+/** Friday, Dec 18 at 22:00 in New York. */
+const FRIDAY_NIGHT = "2026-12-19T03:00:00.000Z";
+const look = { actions: owner, timeZone: NEW_YORK };
+
+const row = (
+  techId: string,
+  techName: string | null,
+  balanceCents: number,
+  more: Partial<ListedBalance> = {},
+): ListedBalance => ({ techId, techName, balanceCents, jobs: 1, settledAt: null, ...more });
 
 const week = [row(dani, "Dani", -41650), row(mike, "Mike", -18000), row(carlos, "Carlos", 6300)];
 
@@ -49,12 +70,17 @@ function fakeCall() {
 }
 
 describe("balancesTotal", () => {
-  it('Given Dani -41650 and Mike -18000 and Carlos 6300, when the total is made, then "Owed to you" is $596.50 and the line reads "You owe Carlos $63.00"', () => {
-    const balances = week;
+  it('Given Dani -31000, Mike -10650 and Carlos 6300, then the card reads "Techs owe you", "$416.50" and "You owe Carlos $63.00"', () => {
+    const balances = [
+      row(dani, "Dani", -31000),
+      row(mike, "Mike", -10650),
+      row(carlos, "Carlos", 6300),
+    ];
 
     const total = balancesTotal(balances);
 
-    expect(total).toEqual({ owedToYou: "$596.50", youOwe: "You owe Carlos $63.00" });
+    expect(t("money.owner.owedToYou")).toBe("Techs owe you");
+    expect(total).toEqual({ owedToYou: "$416.50", youOwe: "You owe Carlos $63.00" });
   });
 
   it('Given two techs the business owes, when the total is made, then the line reads "You owe 2 techs" with their sum', () => {
@@ -74,8 +100,24 @@ describe("balancesTotal", () => {
   });
 });
 
+describe("the total card (B381)", () => {
+  it('Given two techs the business owes, then the line reads "You owe 2 techs $120.00"; given none, then no line', () => {
+    const two = balancesTotal([row(carlos, "Carlos", 6300), row(ann, "Ann", 5700)]);
+    const none = balancesTotal([row(dani, "Dani", -31000)]);
+
+    expect(two.youOwe).toBe("You owe 2 techs $120.00");
+    expect(none.youOwe).toBeNull();
+  });
+
+  it('Given no tech owes, then the card reads "$0.00"', () => {
+    const total = balancesTotal([row(carlos, "Carlos", 6300), row(zed, "Zed", 0)]);
+
+    expect(total.owedToYou).toBe("$0.00");
+  });
+});
+
 describe("balanceRows", () => {
-  it("Given balances, when the rows are made, then techs at 0 are left out, the largest amount comes first and ties go by name", () => {
+  it("Given balances, then the largest amount comes first, ties go by name, and $0 techs come last", () => {
     const balances = [
       row(mike, "Mike", -18000),
       row(zed, "Zed", 0),
@@ -86,18 +128,94 @@ describe("balanceRows", () => {
 
     const rows = balanceRows(balances);
 
-    expect(rows.map((one) => one.name)).toEqual(["Dani", "Mike", "Ann", "Carlos"]);
+    expect(rows.map((one) => one.name)).toEqual(["Dani", "Mike", "Ann", "Carlos", "Zed"]);
   });
 
-  it('Given a row below 0, then it reads "Owes you" with the amount shown positive; above 0, "You owe them"', () => {
-    const balances = [row(dani, "Dani", -41650), row(carlos, "Carlos", 6300)];
+  it('Given Dani, Carlos and Sara, then their rows read "Dani owes $310.00", "You owe Carlos $63.00" and "All settled with Sara"', () => {
+    const balances = [
+      row(sara, "Sara", 0, { jobs: 0, settledAt: FRIDAY_NIGHT }),
+      row(carlos, "Carlos", 6300),
+      row(dani, "Dani", -31000),
+    ];
 
-    const rows = balanceRows(balances);
+    const rows = balanceRows(balances, look);
 
-    expect(rows.map(({ techId, amount, label }) => ({ techId, amount, label }))).toEqual([
-      { techId: dani, amount: "$416.50", label: "Owes you" },
-      { techId: carlos, amount: "$63.00", label: "You owe them" },
+    expect(rows.map((one) => one.title)).toEqual([
+      "Dani owes $310.00",
+      "You owe Carlos $63.00",
+      "All settled with Sara",
     ]);
+  });
+
+  it('Given 6 jobs and a last settle-up at 2026-12-19T03:00Z in New York, then the line reads "6 jobs since Fri, Dec 18"; given 1 job, "1 job since Fri, Dec 18"', () => {
+    const balances = [
+      row(dani, "Dani", -31000, { jobs: 6, settledAt: FRIDAY_NIGHT }),
+      row(mike, "Mike", -10650, { jobs: 1, settledAt: FRIDAY_NIGHT }),
+    ];
+
+    const rows = balanceRows(balances, look);
+
+    expect(rows.map((one) => one.line)).toEqual([
+      "6 jobs since Fri, Dec 18",
+      "1 job since Fri, Dec 18",
+    ]);
+  });
+
+  it('Given 6 jobs and no settle-up, then the line reads "6 jobs"', () => {
+    const rows = balanceRows([row(dani, "Dani", -31000, { jobs: 6 })], look);
+
+    expect(rows.map((one) => one.line)).toEqual(["6 jobs"]);
+  });
+
+  it('Given no open job, then the line reads "Last settled Fri, Dec 18"', () => {
+    const rows = balanceRows([row(sara, "Sara", 0, { jobs: 0, settledAt: FRIDAY_NIGHT })], look);
+
+    expect(rows.map((one) => one.line)).toEqual(["Last settled Fri, Dec 18"]);
+  });
+
+  it('Given the business time zone is not read, then no day shows: 6 jobs and a last settle-up read "6 jobs", and no open job has no line', () => {
+    const balances = [
+      row(dani, "Dani", -31000, { jobs: 6, settledAt: FRIDAY_NIGHT }),
+      row(sara, "Sara", 0, { jobs: 0, settledAt: FRIDAY_NIGHT }),
+    ];
+
+    const rows = balanceRows(balances, { ...look, timeZone: undefined });
+
+    expect(rows.map((one) => one.line)).toEqual(["6 jobs", null]);
+  });
+
+  it("Given a zero balance, then it has no Settle up button", () => {
+    const balances = [row(dani, "Dani", -31000), row(sara, "Sara", 0, { jobs: 2 })];
+
+    const rows = balanceRows(balances, look);
+
+    expect(rows.map((one) => [one.name, one.settle !== null])).toEqual([
+      ["Dani", true],
+      ["Sara", false],
+    ]);
+  });
+
+  it('Given a balance not 0 and `settlement.manage`, then the row\'s button is read aloud as "Settle up with Dani"', () => {
+    const rows = balanceRows([row(dani, "Dani", -31000)], look);
+
+    expect(rows.map((one) => one.settle)).toEqual([
+      { label: "Settle up", spoken: "Settle up with Dani" },
+    ]);
+  });
+
+  it("Given no `settlement.manage`, then no row has Settle up", () => {
+    const viewer: PermissionKey[] = ["balance.view_own", "balance.view_all"];
+
+    const rows = balanceRows(week, { ...look, actions: viewer });
+
+    expect(rows.map((one) => one.settle)).toEqual([null, null, null]);
+  });
+
+  it('Given a row with no name, then it reads "Removed person owes $5.00" and still has Settle up', () => {
+    const rows = balanceRows([row(zed, null, -500)], look);
+
+    expect(rows.map((one) => one.title)).toEqual(["Removed person owes $5.00"]);
+    expect(rows.map((one) => one.settle?.label)).toEqual(["Settle up"]);
   });
 
   it('Given a row with no name, then it reads "Removed person"', () => {
@@ -110,13 +228,25 @@ describe("balanceRows", () => {
 });
 
 describe("balancesView", () => {
-  it('Given no row with a balance, when the screen shows, then it reads "No balances to settle"', () => {
-    const query = { balances: [row(zed, "Zed", 0)], isPending: false, errorCode: null };
+  it('Given no tech with entries, then "No balances to settle" shows; given only $0 techs, then their rows show', () => {
+    const query = { isPending: false, errorCode: null, look };
 
-    const view = balancesView(query);
+    const none = balancesView({ ...query, balances: [] });
+    const even = balancesView({ ...query, balances: [row(zed, "Zed", 0)] });
 
-    expect(view.state).toBe("empty");
-    expect(view.message).toBe("No balances to settle");
+    expect([none.state, none.message]).toEqual(["empty", "No balances to settle"]);
+    expect([even.state, even.message]).toEqual(["ready", null]);
+    expect(even.rows.map((one) => one.name)).toEqual(["Zed"]);
+  });
+
+  it("Given a loaded list, then the view's rows have the same words and Settle up as `balanceRows`", () => {
+    const balances = [row(dani, "Dani", -31000, { jobs: 6, settledAt: FRIDAY_NIGHT })];
+
+    const view = balancesView({ balances, isPending: false, errorCode: null, look });
+
+    expect(view.rows.map((one) => [one.title, one.line, one.settle?.spoken])).toEqual([
+      ["Dani owes $310.00", "6 jobs since Fri, Dec 18", "Settle up with Dani"],
+    ]);
   });
 
   it("Given loading, offline or a failed read with no list yet, then the screen shows that state; a failed reload keeps the last list", () => {
@@ -208,11 +338,92 @@ describe("owner balances use the shared logic (B102)", () => {
 
     const rows = balanceRows(balances);
 
-    const shared = balances
-      .filter((one) => one.balanceCents !== 0)
-      .sort(compareBalances)
-      .map((one) => one.techId);
+    const shared = balances.sort(compareBalances).map((one) => one.techId);
     expect(rows.map((one) => one.techId)).toEqual(shared);
     expect(typeof compareBalances).toBe("function");
+  });
+});
+
+describe("the Money page's order (B381)", () => {
+  it("Given balances, then the total and one row per tech with Settle up come before This month and History", () => {
+    const parts = moneyParts({ [shopA]: owner });
+
+    expect(parts).toEqual([
+      { kind: "owner", businessId: shopA, number: null },
+      { kind: "look_back" },
+    ]);
+  });
+
+  it("Given a tech, then Look back comes first with This month, History and My settle-ups, then their own balance card", () => {
+    const parts = moneyParts({ [shopA]: tech });
+
+    expect(parts).toEqual([
+      { kind: "look_back" },
+      { kind: "own", businessId: shopA, number: null },
+    ]);
+  });
+
+  it("Given a tech, then Money shows no total card, no Settle up card, no other tech and no settle-up day", () => {
+    const businesses = { [shopA]: tech };
+
+    const parts = moneyParts(businesses);
+
+    // The total card and the Settle up card are the "owner" part.
+    expect(parts.filter((part) => part.kind === "owner")).toEqual([]);
+    expect(settleDayBusiness(businesses)).toBeNull();
+    expect(settleDayLine(businesses, 5)).toBeNull();
+  });
+
+  it("Given a person who owns one business and works in another, then the owner parts, Look back once, then the balance card of the other business", () => {
+    // The own business sorts last, so sorting alone would be wrong.
+    const parts = moneyParts({ [shopA]: tech, [shopB]: owner });
+
+    expect(parts).toEqual([
+      { kind: "owner", businessId: shopB, number: null },
+      { kind: "look_back" },
+      { kind: "own", businessId: shopA, number: null },
+    ]);
+  });
+
+  it("Given two owner businesses, then each has its own numbered block and Look back comes once", () => {
+    const parts = moneyParts({ [shopB]: owner, [shopA]: owner });
+
+    expect(parts).toEqual([
+      { kind: "owner", businessId: shopA, number: 1 },
+      { kind: "owner", businessId: shopB, number: 2 },
+      { kind: "look_back" },
+    ]);
+  });
+
+  it('Given a person with no balance in any business, then "No balance of your own to show here yet." shows as before', () => {
+    const parts = moneyParts({ [shopA]: ["job.accept"] });
+
+    expect(parts).toEqual([{ kind: "look_back" }, { kind: "none" }]);
+    expect(t("money.none")).toBe("No balance of your own to show here yet.");
+  });
+});
+
+describe("the settle-up day under the title (B381)", () => {
+  const manager: PermissionKey[] = [...owner, "business.manage"];
+
+  it('Given one owner business and settle-up weekday 5, then the line under the title reads "Settle-up day is Friday"', () => {
+    const businesses = { [shopA]: tech, [shopB]: manager };
+
+    expect(settleDayBusiness(businesses)).toBe(shopB);
+    expect(settleDayLine(businesses, 5)).toBe("Settle-up day is Friday");
+  });
+
+  it("Given two owner businesses, no `business.manage`, or the day not read, then there is no line under the title", () => {
+    const two = { [shopA]: manager, [shopB]: manager };
+    // Two owner businesses, only one of them managed: still two.
+    const mixed = { [shopA]: owner, [shopB]: manager };
+    const unmanaged = { [shopA]: owner };
+
+    const lines = [two, mixed, unmanaged].map((businesses) => settleDayLine(businesses, 5));
+    const notRead = settleDayLine({ [shopA]: manager }, undefined);
+
+    expect(lines).toEqual([null, null, null]);
+    expect([two, mixed, unmanaged].map(settleDayBusiness)).toEqual([null, null, null]);
+    expect(notRead).toBeNull();
   });
 });
