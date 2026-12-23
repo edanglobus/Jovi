@@ -1,0 +1,242 @@
+// Spec: agent-os/specs/2026-12-23-0040-web-customer-tech-panel (B469): A job in the same panel, from a
+// customer. The page in the shell; the API is a fake (test/people-api.fake.ts). Now is 2:10 PM,
+// Tuesday Dec 22 2026, Chicago.
+import { type JobStatus, jobStatuses } from "@jovi/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { closeButton, field, pick, startClose } from "../../../test/close-job.fake";
+import {
+  assignTo,
+  failed,
+  footerButtons,
+  inDialog,
+  openButton,
+  rowOf,
+  section,
+  sections,
+  sentTo,
+  shown,
+  wait,
+} from "../../../test/jobs-page.fake";
+import {
+  back,
+  hold,
+  jobRows,
+  link,
+  manySarahJobs,
+  numbered,
+  openPage,
+  openSarahJob,
+  pageRow,
+  panels,
+  panelText,
+  press,
+  pressEscape,
+  pressJob,
+  pressRow,
+  SARAH,
+  sarahJob,
+  setUp,
+  tearDown,
+  title,
+  url,
+  world,
+} from "../../../test/people-panel.fake";
+
+vi.mock("../../api", async () => (await import("../../../test/people-api.fake")).fakeApi);
+vi.mock("../auth", async () => (await import("../../../test/people-api.fake")).fakeAuth);
+
+beforeEach(setUp);
+afterEach(tearDown);
+
+async function openSarahsJob(number = 1042) {
+  await openPage("/customers");
+  await pressRow("Sarah Miller");
+  await pressJob("Jobs", numbered(number));
+}
+const inStatus = (status: JobStatus) =>
+  status === "done"
+    ? sarahJob()
+    : openSarahJob({
+        number: 1042,
+        status,
+        ...(status === "new" || status === "offered" ? { techId: null, techName: null } : {}),
+        ...(status === "canceled" ? { quotedPriceCents: null } : {}),
+      });
+
+describe("a customer's job in the same panel", () => {
+  it('Given a job in Sarah\'s list, when it is pressed, then it opens in the same panel with Back "Sarah Miller", and only one panel is on screen', async () => {
+    await openSarahsJob();
+
+    expect(panels()).toHaveLength(1);
+    expect(back("Sarah Miller")).toBeDefined();
+    expect(panelText()).toContain(`Done · ${numbered(1042)}`);
+    expect(sections()).toContain("Money");
+    expect(panelText()).not.toContain("Spent with you");
+  });
+
+  // One test per status: all seven in one took over the 5 s limit on a busy machine.
+  it.each(jobStatuses)(
+    "Given that job, then it has the same parts and buttons as on Jobs, for each status: %s",
+    async (status) => {
+      const look = () => ({ title: title(), parts: sections(), buttons: footerButtons() });
+      world.jobs = [inStatus(status)];
+      await openPage("/jobs");
+      await press(openButton(rowOf("Sarah Miller")));
+      const onJobs = look();
+
+      await openSarahsJob();
+
+      expect(onJobs.parts).toContain("Details");
+      expect(look()).toEqual(onJobs);
+    },
+  );
+
+  it("Given that job, when Back is pressed, then the customer is there with every page of jobs already shown", async () => {
+    world.jobs = manySarahJobs(30);
+    await openPage("/customers");
+    await pressRow("Sarah Miller");
+    await press(inDialog("Show more jobs"));
+    await pressJob("Jobs", numbered(1075));
+
+    await press(back("Sarah Miller"));
+
+    expect(panels()).toHaveLength(1);
+    expect(panelText()).toContain("Spent with you");
+    expect(jobRows("Jobs")).toHaveLength(30);
+  });
+
+  it("Given Close the job or Correct the amount is open, when Back is pressed, then the job shows, and Back again shows the person", async () => {
+    world.jobs = [sarahJob(), openSarahJob()];
+    const seen = [];
+    for (const [number, form] of [
+      [1044, "Close the job"],
+      [1042, "Correct the amount"],
+    ] as const) {
+      await openSarahsJob(number);
+      await press(inDialog(form));
+      const opened = title();
+      await press(back(`Sarah Miller · ${numbered(number)}`));
+      const job = footerButtons().includes(form) && back("Sarah Miller") !== undefined;
+      await press(back("Sarah Miller"));
+      seen.push({ opened, job, person: panelText().includes("Spent with you") });
+    }
+
+    expect(seen).toEqual([
+      { opened: "Close the job", job: true, person: true },
+      { opened: "Correct the amount", job: true, person: true },
+    ]);
+  });
+
+  it("Given an arrived job is closed there, then the panel shows Done with its saved money, not the old row", async () => {
+    world.jobs = [openSarahJob()];
+    await openSarahsJob(1044);
+
+    await closeIt();
+
+    expect(sentTo("closeJob")).toHaveLength(1);
+    expect(panelText()).toContain(`Done · ${numbered(1044)}`);
+    expect(panelText()).not.toContain("Arrived");
+    expect(section("Money")?.textContent).toContain("$130.00");
+    expect(footerButtons()).toEqual(["Correct the amount"]);
+    expect(back("Sarah Miller")).toBeDefined();
+  });
+
+  it("Given a job was changed there, when Back is pressed, then the jobs and spent are read again", async () => {
+    world.jobs = [sarahJob(), openSarahJob()];
+    await openSarahsJob(1044);
+    await closeIt();
+    const before = sentTo("searchCustomers").length;
+
+    await press(back("Sarah Miller"));
+
+    expect(panelText()).toMatch(/Spent with you ?\$315\.00/);
+    expect(jobRows("Jobs")[0]).toContain("$130.00");
+    expect(jobRows("Jobs")[0]).toContain("Done");
+    expect(sentTo("searchCustomers").length).toBeGreaterThan(before);
+    expect(pageRow("Sarah Miller").textContent).toContain("$315.00");
+  });
+
+  it('Given a job from a customer, then its Details have no "Open Sarah Miller"', async () => {
+    await openSarahsJob();
+
+    expect(section("Details")?.textContent).toContain("(512) 201-4410");
+    expect(link("Open Sarah Miller")).toBeUndefined();
+    expect(back("Sarah Miller")).toBeDefined();
+  });
+
+  it("Given that job, when X or Escape is pressed, then the whole panel closes, `customer` leaves the URL, and the focus goes back to the row", async () => {
+    const seen = [];
+    for (const leave of [() => press(inDialog("Close")), () => pressEscape()]) {
+      await openSarahsJob();
+      await leave();
+      const focused = document.activeElement === pageRow("Sarah Miller");
+      const closed = panels().length;
+
+      await openPage(`/customers?customer=${SARAH}`);
+      const before = url();
+      await pressJob("Jobs", numbered(1042));
+      await leave();
+      seen.push({ focused, closed, before, panels: panels().length, after: url() });
+    }
+
+    const gone = {
+      focused: true,
+      closed: 0,
+      before: `/customers?customer=${SARAH}`,
+      panels: 0,
+      after: "/customers",
+    };
+    expect(seen).toEqual([gone, gone]);
+  });
+
+  it("Given that job, when another row is pressed, then that customer shows, not the job", async () => {
+    await openSarahsJob();
+
+    await pressRow("James Carter");
+
+    expect(panels()).toHaveLength(1);
+    expect(title()).toBe("James Carter");
+    expect(panelText()).toContain("Spent with you");
+    expect(back("Sarah Miller")).toBeUndefined();
+  });
+
+  it("Given an assign that fails after the panel was closed, then the page names the job and why", async () => {
+    world.jobs = [openSarahJob({ status: "new", techId: null, techName: null })];
+    await openSarahsJob(1044);
+    const answer = hold("assignJob");
+    await press(assignTo("Dani"));
+    await press(inDialog("Close"));
+
+    answer(failed("tech_busy") as never);
+    await wait(60);
+
+    expect(panels()).toHaveLength(0);
+    expect(shown()).toContain(`Couldn't assign Rekey · ${numbered(1044)}`);
+    expect(shown()).toContain("The tech has another job then.");
+  });
+
+  it("Given the open job answers 404, then the customer's name, phone and address leave its title and Details; Back still works", async () => {
+    world.fails.getJobDetail = "not_found";
+    await openSarahsJob();
+    const refused = { title: title(), text: panelText(), details: section("Details") };
+
+    await press(back("Sarah Miller"));
+
+    expect(refused.title).toBe("Lockout");
+    expect(refused.text).toContain("The details didn't load");
+    expect(refused.text).not.toContain("201-4410");
+    expect(refused.text).not.toContain("Oak St");
+    expect(refused.details).toBeUndefined();
+    expect(title()).toBe("Sarah Miller");
+    expect(panelText()).toContain("Spent with you");
+  });
+});
+
+/** Closes the open job for its quote, in cash. */
+async function closeIt() {
+  await startClose();
+  await pick("Cash");
+  await wait(400);
+  if (field("Customer paid")?.value !== "130.00") throw new Error("The quote is not filled in");
+  await press(closeButton());
+}

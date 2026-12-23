@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-15-0555-web-customers
 import {
   type BusinessActions,
+  businessClock,
   type Cents,
   type CustomerListItem,
   type CustomerSearch,
@@ -15,12 +16,12 @@ import {
   type JobSearch,
   type JobSearchPage,
 } from "@jovi/shared";
+import type { DrawerStat } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import {
   firstBusinessWith,
   type PageState,
   pageState,
-  phoneText,
   type QueryView,
   type ZoneState,
 } from "../ui";
@@ -91,15 +92,6 @@ export function showingText(page: CustomerSearchPage, pageNumber: number): strin
   return t("customers.showing", { from, to: from + page.items.length - 1, count: page.total });
 }
 
-/** The drawer's line: "(718) 555-0199 · 88 Bay Ridge Pkwy", or the phone alone. */
-export const drawerLine = (customer: Pick<CustomerListItem, "phone" | "lastAddress">): string =>
-  customer.lastAddress
-    ? t("customers.drawer.line", {
-        phone: phoneText(customer.phone),
-        address: customer.lastAddress,
-      })
-    : phoneText(customer.phone);
-
 /** The customer's job count and done total in their business (totals are per business). */
 export function jobTotals(
   page: JobSearchPage | undefined,
@@ -109,18 +101,54 @@ export function jobTotals(
   return { jobs: totals?.jobs ?? 0, amountCents: totals?.amountCents ?? 0 };
 }
 
-/** A drawer job row's title: its number, then its type (design order, issue 150). */
-export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =>
-  t("customers.jobTitle", { number: job.number, type: job.jobType.name });
+/** "New job for Sarah" */
+export const newJobText = ({ name }: Pick<CustomerListItem, "name">): string => {
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? t("customers.drawer.newJob", { name: first }) : t("customers.drawer.newJobNoName");
+};
 
-/** "Dec 17 · Dani · $971.50"; open jobs have no amount, a job with no tech says so. */
-export function jobLine(job: JobListItem, timeZone: string): string {
-  const date = shortDate(job.start, timeZone);
-  const tech = job.techId ? personName(job.techName) : t("customers.drawer.noTech");
-  return job.status === "done" && job.amountCents !== null
-    ? t("customers.drawer.jobLineDone", { date, tech, amount: moneyText(job.amountCents) })
-    : t("customers.drawer.jobLine", { date, tech });
+const dayOf = (at: Date, timeZone: string) => businessClock(at, timeZone).day;
+
+/** The panel's numbers. The newest job is the answer's first row; none: no Last job. */
+export function statsOf(
+  first: JobSearchPage,
+  businessId: string,
+  timeZone: string,
+  now: Date,
+): DrawerStat[] {
+  const { jobs, amountCents } = jobTotals(first, businessId);
+  const last = first.items[0];
+  const isToday =
+    last !== undefined && dayOf(new Date(last.start), timeZone) === dayOf(now, timeZone);
+  return [
+    {
+      label: t("customers.drawer.spent"),
+      value: moneyText(amountCents),
+      positive: amountCents > 0,
+    },
+    { label: t("customers.drawer.jobs"), value: String(jobs) },
+    ...(last
+      ? [
+          {
+            label: t("customers.column.lastJob"),
+            value: isToday ? t("customers.drawer.today") : shortDate(last.start, timeZone),
+          },
+        ]
+      : []),
+  ];
 }
+
+/** "1042 · Dec 17 · Dani" with its number sign; a job with no tech says so. */
+export const jobLine = (job: JobListItem, timeZone: string): string =>
+  t("customers.drawer.jobLine", {
+    number: job.number,
+    date: shortDate(job.start, timeZone),
+    tech: job.techId ? personName(job.techName) : t("customers.drawer.noTech"),
+  });
+
+/** What a done job was paid; an open one has no amount. */
+export const doneAmount = (job: JobListItem): string | undefined =>
+  job.status === "done" && job.amountCents !== null ? moneyText(job.amountCents) : undefined;
 
 /** The page's states: the shared ones, a held list after a failed reload, and no business. */
 export type CustomersPageState = PageState | "stale" | "no_access";

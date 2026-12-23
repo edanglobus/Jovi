@@ -35,7 +35,7 @@ import { useWho } from "./use-who";
 /** Suggestions are asked from this many typed characters (contract `min(3)`). */
 const SUGGEST_MIN_LENGTH = 3;
 /** Lists the drawer changes: asked again after a job is created. */
-const CHANGED_LISTS = [["dashboard"], ["calendar"], ["jobs"]] as const;
+const CHANGED_LISTS = [["dashboard"], ["calendar"], ["jobs"], ["customers"]] as const;
 
 /** Outcomes after Create job succeeded. */
 const JOB_EXISTS: ReadonlySet<SendOutcome["kind"]> = new Set([

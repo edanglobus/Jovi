@@ -168,6 +168,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Edit job, Resend, Filters and the small dialogs are still `features/ui` ones, inside
   `OverPanel`, which puts them over the panel and keeps their Escape (until B470).
   `JobsPanel` is the page without hooks (not in the door)
+  Another page opens a job in its own panel through the door (B469): `useJobPanel` (call it always, nulls
+  when none is open; `listed` is the row found in the page's list at each render, never a copy), `JobPanel`
+  (`back`, `returnTo`, `isFromCustomer`) and `LateAssigns` at the top of the page. A list that shows jobs
+  sits under `["jobs", ...]`, so every job action reads it again
   A This month drill (B266) comes in the URL search (`/jobs?month=2026-11&payment=cash`, route
   `validateSearch` `jobsSearch`; outside a router there is none): `drill.ts` adds its value and
   the month's `doneFrom`/`doneTo` (business zone) to the body, the drill's value winning over a
@@ -183,10 +187,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   text is left, except for a REPLACE (the gate at the end of a session). "Mark as sent" emails no one until B333
 - `src/features/customers/`: `/customers`, the business's customers (B105): search (same rules
   as jobs), 25 a page by cursor from `POST /v1/customers/search` (`lastAddress`, `lastJob`), and
-  a customer drawer with Total spent and every job from `POST /v1/jobs/search` (`customerId`,
-  "Show more jobs"). Needs `customer.view` and `job.view_all`. `?customer=<id>` (route
-  `validateSearch`, B255) opens that customer's drawer, from the page or `getCustomer` (404: "This
-  customer is no longer available"); closing drops it. Logic in `customers.ts`;
+  the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
+  from `POST /v1/jobs/search` (`customerId`, newest first, "Show more jobs"), Details, and "New job for
+  Sarah" (`useOpenNewJob`). Needs `customer.view` and `job.view_all`. `?customer=<id>` (route
+  `validateSearch`, B255) opens that customer, from the page or `getCustomer` (404: "This
+  customer is no longer available"); closing drops it. A job opens in the same place (`openJobId`, never in
+  the URL); leaving it reads `["customers"]` again. Two panels take each other's place, so focus on closing
+  goes back through `useReturnFocus` (`features/ui`). Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
@@ -258,13 +265,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     `LengthChips.tsx` and `looks.ts` are for Edit job until B470
 - `src/features/team/`: `/team`, members then pending invites (B103) from `/v1/members` and
   `/v1/invites` (first business with `team.manage`), both under `teamKey(businessId)`. A tech's
-  row opens the member drawer (B245, `hooks/use-member.ts`, logic in `member.ts`): tech share
+  row opens the tech in the shared side panel (B245, B469, `hooks/use-member.ts`, logic in `member.ts`):
+  Balance (`balance.view_all`; Settle up is `moneySettleHref`, only when Money shows this business) and
+  Today (`job.view_all`, the business's day) from `hooks/use-tech-facts.ts`, each failing on its own; a job
+  of Today opens in the same place (`hooks/use-tech-job.ts`); tech share
   (business default from `GET /v1/businesses/{id}/split` (B254; no number until it answers),
   or a custom whole percent with − and +;
-  Save sends `setMemberPercent`), turn off with a confirm listing the tech's open jobs
+  Save share sends `setMemberPercent`, shows only after a change and keeps the panel open), turn off with a confirm listing the tech's open jobs
   (`searchJobs` + `useBusinessDay` for the zone; accepted jobs go back to Unassigned, started
   ones stay, B256), turn back on, and for a turned off tech when the shown business's actions
-  hold `team.erase` an Erase card with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
+  hold `team.erase` an Erase part with a confirm (B282, `eraseData`, `EraseDialog`; 200 closes
   the drawer as the person leaves the list). Rows of
   those who manage and invite rows stay read only (`Table` `canSelect`). Invite a tech (`Dialog`
   `role="dialog"`, `TextField`s) sends `POST /v1/invites`, then shows the join link once
@@ -280,7 +290,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `Table` (optional `canSelect`), `Drawer` (optional `eyebrow`), `OverPanel` (puts these two over the `@jovi/ui/web` side panel, B374), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `StatusPill`, `Pill`, states, banners,
   `SearchBox`, `PagingFooter`, `InviteLink`), the invite form (`invite.ts`: `checkInvite`,
   `canSendInvite`, `inviteErrorText`, `sendInvite`, B290), `pageState`, `phoneText`, `useOnline`, `useVisible`, `useNow`,
-  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
+  `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus`, `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
   `firstBusinessWith` / `viewAllBusiness` (the business an owner page shows; an optional action,
   default `job.view_all`), and the assign helpers the calendar and job drawer share (`assign.ts`:
   `rangeText`, `techRow(s)`, `mainButton`, `busyText`, `failureView`, B263), and the correction

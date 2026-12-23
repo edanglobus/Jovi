@@ -128,4 +128,7 @@ Only looks and the lines below; no rule is weakened. The panel is a `role="regio
 - "3 jobs since Dec 18" under the balance: no route sends it. Left out
 - "Rekey, 2 locks": the list has only the type's name, so "Rekey"
 - "Dani can log in and take jobs" shows only when `takesJobs`; else "Dani can log in"
+- "Turning off logs Dani out everywhere": not so with another active business (`disableMember`), so
+  "Once turned off, Dani can't log in here. Past jobs stay."
+- A customer's job reads "Dec 22", also today, as the acceptance line says (the picture: "Today, 10:30 AM")
 - The tables behind the panels (their columns, "Owes you") are B348

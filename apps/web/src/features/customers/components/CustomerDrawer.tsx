@@ -1,40 +1,45 @@
-import type { JobListItem } from "@jovi/shared";
+// The customer beside the table in the shared side panel (B469, design/v4/side-panel/web-customer.png):
+// what they spent, how to reach them and every job. A job opens in the same place (`JobPanel`).
+import { callUrl } from "@jovi/shared";
+import {
+  Button,
+  Drawer,
+  type DrawerFact,
+  DrawerFacts,
+  DrawerNote,
+  DrawerOpenRow,
+  DrawerPeople,
+  DrawerSection,
+  DrawerStats,
+  TextLink,
+} from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Button, Drawer, ErrorState, LoadingState, muted, StatusPill, text } from "../../ui";
+import { headStatus } from "../../jobs";
+import { ContactLinks, phoneText, useNow, useOpenNewJob } from "../../ui";
 import {
   type DrawerCustomer,
-  drawerLine,
+  doneAmount,
   jobLine,
-  jobTitle,
-  jobTotals,
-  moneyText,
   nameText,
+  newJobText,
+  statsOf,
 } from "../customers";
 import type { CustomerJobsView } from "../hooks/use-customers";
 
-function JobRow({ job, timeZone }: { job: JobListItem; timeZone: string }) {
-  return (
-    <li
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "var(--space-md)",
-        paddingBlock: "var(--space-md)",
-        borderBlockEnd: "1px solid var(--color-separator)",
-      }}
-    >
-      <div style={{ display: "flex", flexDirection: "column", minInlineSize: 0 }}>
-        <span style={{ ...text("body"), color: "var(--color-ink)" }}>{jobTitle(job)}</span>
-        <span style={muted}>{jobLine(job, timeZone)}</span>
-      </div>
-      <StatusPill status={job.status} />
-    </li>
-  );
-}
+type Props = {
+  customer: DrawerCustomer | undefined;
+  jobs: CustomerJobsView | undefined;
+  timeZone: string | null;
+  /** `job.create` in this business (display only, the API decides). */
+  canAddJob?: boolean;
+  onOpenJob?: (jobId: string) => void;
+  returnTo?: () => HTMLElement | null;
+  onClose: () => void;
+};
 
-/** Total spent card and the jobs list, or loading or error inside the drawer. */
-function History({
+const retry = (onRetry: () => void) => <TextLink onClick={onRetry}>{t("ui.error.retry")}</TextLink>;
+
+function Numbers({
   jobs,
   businessId,
   timeZone,
@@ -43,80 +48,124 @@ function History({
   businessId: string;
   timeZone: string;
 }) {
-  if (jobs.state === "loading") return <LoadingState label={t("customers.drawer.loading")} />;
+  const now = useNow();
+  const first = jobs.pages[0];
+  if (!first) return null;
+  return (
+    <DrawerSection>
+      <DrawerStats items={statsOf(first, businessId, timeZone, now)} />
+    </DrawerSection>
+  );
+}
+
+function Details({ customer }: { customer: DrawerCustomer }) {
+  const { phone, lastAddress } = customer;
+  const facts: DrawerFact[] = [
+    ...(lastAddress ? [{ label: t("jobs.panel.address"), value: lastAddress }] : []),
+    {
+      label: t("jobs.panel.phone"),
+      value: <TextLink href={callUrl(phone)}>{phoneText(phone)}</TextLink>,
+    },
+  ];
+  return (
+    <DrawerSection title={t("jobs.panel.details")}>
+      <DrawerFacts items={facts} />
+    </DrawerSection>
+  );
+}
+
+function Jobs({
+  jobs,
+  timeZone,
+  onOpenJob,
+}: {
+  jobs: CustomerJobsView;
+  timeZone: string;
+  onOpenJob: (jobId: string) => void;
+}) {
+  if (jobs.state === "loading") {
+    return <DrawerNote role="status">{t("customers.drawer.loading")}</DrawerNote>;
+  }
   if (jobs.state === "error") {
     return (
-      <ErrorState
-        title={t("customers.drawer.error")}
-        body={t("customers.drawer.errorBody")}
-        onRetry={jobs.onRetry}
-      />
+      <DrawerNote role="alert" action={retry(jobs.onRetry)}>
+        {t("customers.drawer.error")}
+      </DrawerNote>
     );
   }
-  const totals = jobTotals(jobs.pages[0], businessId);
+  const rows = jobs.pages.flatMap((page) => page.items);
+  if (rows.length === 0) return <DrawerNote>{t("customers.drawer.noJobs")}</DrawerNote>;
   return (
     <>
-      <section
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-xs)",
-          padding: "var(--space-lg)",
-          borderRadius: "var(--radius-lg)",
-          background: "var(--color-soft)",
-        }}
-      >
-        <span style={{ ...muted, ...text("caption") }}>{t("customers.drawer.spent")}</span>
-        <span style={{ ...text("title2"), color: "var(--color-ink)" }}>
-          {moneyText(totals.amountCents)}
-        </span>
-        <span style={muted}>{t("customers.drawer.jobCount", { count: totals.jobs })}</span>
-      </section>
-      <section>
-        <h3 style={{ ...muted, ...text("caption") }}>{t("customers.drawer.jobs")}</h3>
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {jobs.pages.flatMap((page) =>
-            page.items.map((job) => <JobRow key={job.id} job={job} timeZone={timeZone} />),
-          )}
-        </ul>
-      </section>
+      <DrawerPeople>
+        {rows.map((job) => (
+          <DrawerOpenRow
+            key={job.id}
+            title={job.jobType.name}
+            line={jobLine(job, timeZone)}
+            amount={doneAmount(job)}
+            badge={headStatus(job)}
+            onOpen={() => onOpenJob(job.id)}
+          />
+        ))}
+      </DrawerPeople>
       {jobs.state === "more_failed" ? (
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
-          <span role="alert" style={muted}>
-            {t("customers.drawer.moreError")}
-          </span>
-          <Button variant="ghost" onPress={jobs.onMore}>
-            {t("ui.error.retry")}
-          </Button>
-        </div>
+        <DrawerNote role="alert" action={retry(jobs.onMore)}>
+          {t("customers.drawer.moreError")}
+        </DrawerNote>
       ) : jobs.hasMore ? (
-        <Button variant="ghost" onPress={jobs.onMore}>
-          {t("customers.drawer.more")}
-        </Button>
+        <TextLink onClick={jobs.onMore}>{t("customers.drawer.more")}</TextLink>
       ) : null}
     </>
   );
 }
 
-/** The customer beside the table (design Customer detail): money and every job, read only. */
 export function CustomerDrawer({
   customer,
   jobs,
   timeZone,
+  canAddJob = false,
+  onOpenJob = () => undefined,
+  returnTo,
   onClose,
-}: {
-  customer: DrawerCustomer | undefined;
-  jobs: CustomerJobsView | undefined;
-  timeZone: string | null;
-  onClose: () => void;
-}) {
+}: Props) {
+  const openNewJob = useOpenNewJob();
   if (!customer || !jobs || timeZone === null) return null;
+  const { businessId, phone, name, lastAddress: address } = customer;
   return (
-    <Drawer open title={nameText(customer)} onClose={onClose}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-        <p style={{ ...muted, ...text("subhead") }}>{drawerLine(customer)}</p>
-        <History jobs={jobs} businessId={customer.businessId} timeZone={timeZone} />
-      </div>
+    <Drawer
+      open
+      modal={false}
+      subject={customer.id}
+      eyebrow={t("customers.drawer.eyebrow")}
+      title={nameText(customer)}
+      facts={phoneText(phone)}
+      links={<ContactLinks phone={phone} address={address} />}
+      closeLabel={t("ui.close")}
+      returnTo={returnTo}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      footer={
+        canAddJob && openNewJob ? (
+          <Button
+            size="sm"
+            icon="plus"
+            onClick={() => openNewJob({ businessId, phone, name, address })}
+          >
+            {newJobText(customer)}
+          </Button>
+        ) : undefined
+      }
+    >
+      <Numbers jobs={jobs} businessId={businessId} timeZone={timeZone} />
+      <Details customer={customer} />
+      <DrawerSection
+        title={t("customers.drawer.jobs")}
+        aside={jobs.pages.length > 0 ? t("customers.drawer.newest") : undefined}
+      >
+        <Jobs jobs={jobs} timeZone={timeZone} onOpenJob={onOpenJob} />
+      </DrawerSection>
     </Drawer>
   );
 }
