@@ -8,10 +8,10 @@ Part 5 of `../2026-12-23-0651-calendar-customers/` (approved by Edan 2026-12-23)
 
 ## Who sees what
 
-| Person                                    | Reads                                | Shows                                      |
-| ----------------------------------------- | ------------------------------------ | ------------------------------------------ |
-| Has `job.view_all` in the business        | `searchJobsTable` (needs that right) | groups with Needs you on top, every chip   |
-| Everyone else in the business (a tech)    | `searchJobs`, as today: own jobs     | one list, newest first; no Needs you chip  |
+| Person                                 | Reads                                | Shows                                     |
+| -------------------------------------- | ------------------------------------ | ----------------------------------------- |
+| Has `job.view_all` in the business     | `searchJobsTable` (needs that right) | groups with Needs you on top, every chip  |
+| Everyone else in the business (a tech) | `searchJobs`, as today: own jobs     | one list, newest first; no Needs you chip |
 
 The business shown is today's (`jobsBusiness`). A tech never calls `searchJobsTable`.
 
@@ -27,13 +27,13 @@ The business shown is today's (`jobsBusiness`). A tech never calls `searchJobsTa
    Needs you, Rest of today ("Today" when nothing needs you), Tomorrow, "Sat, Dec 26", Yesterday, earlier days.
    The next page loads at the end of the list; its rows join the group they belong to
 
-| Row               | Title                                                   | Line                                                                        | End                                             |
-| ----------------- | ------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------- |
-| Needs: no tech    | "Kevin Brooks, Car key"; no name: "Car key · #1042"     | "3:00 PM, no tech yet"; other day "Dec 26, 3:00 PM, no tech yet" (warning)  | Assign, opens "Who should take it?"             |
-| Needs: late       | the same                                                | "Carlos is 40 min late" (error); before the start "Carlos, on the way for 1 h 5 min" (warning), by `lateNote` | Call, the phone's own app |
-| Needs: not closed | the same                                                | "Dec 21, Mike didn't close it" (warning)                                    | Call                                            |
-| Any other         | the same                                                | "5:15 PM, Dani, Accepted"; no tech: without the name                        | open: "Quote $130"; done: "$185"; else nothing  |
-| A tech's own      | the same                                                | "Dec 10, 3:00 PM, Accepted"                                                 | done: "$185"                                    |
+| Row               | Title                                               | Line                                                                                                          | End                                            |
+| ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Needs: no tech    | "Kevin Brooks, Car key"; no name: "Car key · #1042" | "3:00 PM, no tech yet"; other day "Dec 26, 3:00 PM, no tech yet" (warning)                                    | Assign, opens "Who should take it?"            |
+| Needs: late       | the same                                            | "Carlos is 40 min late" (error); before the start "Carlos, on the way for 1 h 5 min" (warning), by `lateNote` | Call, the phone's own app                      |
+| Needs: not closed | the same                                            | "Dec 21, Mike didn't close it" (warning)                                                                      | Call                                           |
+| Any other         | the same                                            | "5:15 PM, Dani, Accepted"; no tech: without the name                                                          | open: "Quote $130"; done: "$185"; else nothing |
+| A tech's own      | the same                                            | "Dec 10, 3:00 PM, Accepted"                                                                                   | done: "$185"                                   |
 
 A tap on the words opens what it opens today (`jobRowRoute`).
 
