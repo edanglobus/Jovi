@@ -103,7 +103,7 @@ export function JobsPanel(props: PanelProps) {
         <LateAssigns late={props.late} />
         {header}
         <StateBanner state={props.state} onRetry={props.onRetry} />
-        <NoJobsYet canCreate={props.canCreate} />
+        <NoJobsYet canCreate={props.canCreate} timeZone={props.timeZone} />
       </>
     );
   }

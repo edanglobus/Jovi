@@ -129,13 +129,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`/jobs`, `moneyQuestionsHref`, `moneySettleHref`), Money ones only when Money shows the
   same business. A failed schedule is said in its card only; a held one that can't reload shows
   the page's "Couldn't refresh" banner.
-  New owner home (B286): an empty board in the drawer's business (first with `job.create`) asks
-  `searchJobs` (`businessId`, `limit` 1) on the same poll; no job shows "No jobs yet" and one
-  "Create your first job" button that opens the shell's New job drawer (`useOpenNewJob`).
+  A day with no jobs keeps the whole page (B559): `EmptyRow`s, and `HourLines` in the schedule. An empty board in the
+  drawer's business (first with `job.create`) asks `searchJobs` (`businessId`, `limit` 1) on the same poll (B286): with
+  no job at all the schedule's row is "Your first job goes here" with New job (`useOpenNewJob`).
   Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
   (`["dashboard", "get-started", id]`, every 60 s), above the day; while it loads or fails nothing
-  shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again. With the
-  card a new owner sees "Nothing scheduled today" instead of "No jobs yet"
+  shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again
 - `src/features/calendar/`: `/calendar` (B104, B146, v4 B504, `design/v4/calendar-customers`): Day, Needs a tech
   and a column per tech, or Week, a row per tech, Monday first. View and day are page state, not the URL.
   - Reads, each under `["jobs", "calendar", …]`, so every job action reads them again: `/v1/calendar` with

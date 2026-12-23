@@ -11,14 +11,14 @@
 
 ## Web Today, Jobs, Money (B559)
 
-- [ ] Given no jobs today, when Today shows, then the four numbers, Needs you, Your techs and the schedule are all there, with the numbers at zero
-- [ ] Given no jobs today, when the schedule shows, then it says "Nothing booked today" and shows the hours of the day
-- [ ] Given a business with no jobs, when Jobs shows, then the table's heads are there, the first row says "Your first job goes here" with New job, and the mascot is there once
-- [ ] Given no `job.create`, when Jobs is empty, then the first row has no button
-- [ ] Given a search or filter with no match, when Jobs shows, then search, filters and heads stay, it says no jobs match, and "Show all jobs" clears both
-- [ ] Given nothing owed, when Money shows, then both sides say $0 and the table's first row says where balances will show
-- [ ] Given no settle-ups, when Money shows, then the history says where the first one is saved
-- [ ] Given outline rows, when a screen reader reads the page, then it hears nothing of them, and they do not move
+- [x] Given no jobs today, when Today shows, then the four numbers, Needs you, Your techs and the schedule are all there, with the numbers at zero
+- [x] Given no jobs today, when the schedule shows, then it says "No jobs today" and shows the hours of the day; for a business with no job at all it says "Your first job goes here" with New job
+- [x] Given a business with no jobs, when Jobs shows, then the table's heads are there, the first row says "Your first job goes here" with New job, and the mascot is there once
+- [x] Given no `job.create`, when Jobs is empty, then the first row has no button
+- [x] Given a search or filter with no match, when Jobs shows, then search, filters and heads stay, it says "No jobs match these filters", and Clear filters clears both
+- [x] Given nothing owed, when Money shows, then both sides say $0.00 and the table's first row says where balances will show
+- [x] Given no settle-ups, when Money shows, then the history says where the first one is saved
+- [x] Given outline rows, when a screen reader reads the page, then it hears nothing of them, and they do not move
 
 ## Web Customers, Insights, Team (B560)
 

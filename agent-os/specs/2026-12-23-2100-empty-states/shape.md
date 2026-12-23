@@ -32,12 +32,14 @@ What changes is what sits inside, and that depends on why it is empty:
 
 ## Part 2: web screens (B559, B560)
 
-Design: `design/v4/empty-states`. Two shared parts in `@jovi/ui/web`: `FirstRow` (dashed circle, title, one line, one
-button) and `GhostRows` (outline rows). `DataTable` draws both under its own heads, so no page builds its own.
+Design: `design/v4/empty-states`. Two shared parts in `@jovi/ui/web`: `EmptyRow` (dashed circle, title, one line, one
+button) and `OutlineRows`. `DataTable` draws both under its own heads, so no page builds its own.
 
-- Today always draws its body. The four numbers are zero, Needs you is caught up, Your techs says who is free, and the
-  schedule shows the hours. The "no jobs today" page is gone; Get started for a new owner stays (B545)
-- Jobs, Customers, Money, Team: the table's heads, `FirstRow`, `GhostRows`. The mascot sleeps on Jobs only
+- Today always draws its body, also for a new owner. The four numbers are zero, Needs you is caught up, Your techs says
+  who is free, and the schedule shows the hours. The two new owner pages that replaced it ("No jobs yet", "Nothing
+  scheduled today") are gone, and with them the rule of B286 and B330 that Today hides: the way to the first job is the
+  schedule's first row. Get started stays on top (B545)
+- Jobs, Customers, Money, Team: the table's heads, `EmptyRow`, outline rows. The mascot sleeps on Jobs only
 - No match: the heads and filters stay, "No jobs match", and one button that clears search and filters
 - Insights: $0 kept so far, ten steps until the page can compare, an outline of each card to come. Below ten closed jobs only
 

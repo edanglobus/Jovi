@@ -186,7 +186,7 @@ string, `packages/ui` never calls `t()`.
 
 | Name            | Props                                                                                                                                                                                                                                                                                                                                         |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`                                                                      |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`, `outline?`, `emptyPicture?`                                         |
 | `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                  |
 | `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footer?`                                                                                                                                                                   |
 | `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?}`, `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |
@@ -195,7 +195,11 @@ string, `packages/ui` never calls `t()`.
 | `EmptyState`    | `title`, `body?`, `icon?`, `picture?` (a big image in the icon's place, with bigger words: B545), `children` (the action buttons)                                                                                                                                                                                                             |
 
 - `EmptyNote` (B558): `icon`, `title`, `body`: a slim line over a page that keeps its frame with nothing in it yet.
-  `EmptyState` is for a page with no frame to keep
+  `EmptyState` is for a page with no frame to keep, and for "no match" inside a `DataTable`
+- A list that never had any (B559) shows an `EmptyRow` (`title`, `body?`, `icon?` plus, `tone?` next or done, one button as
+  `children`) where its first row will be, then `OutlineRows` (`rows?` 3) or a day's `HourLines` (`hours`). In a `DataTable`:
+  `empty={<EmptyRow/>}` and `outline` (a column's `outline` is its shape: lines, line, person), `emptyPicture` `{picture, words}`
+  over the faded rows. In a `GroupCard`: `empty`. Outlines are still and hidden from screen readers: loading is `Skeleton`
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`

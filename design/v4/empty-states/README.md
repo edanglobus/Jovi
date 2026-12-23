@@ -6,10 +6,10 @@ v4", section 423:6589, file https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk 
 
 | Picture               | Figma    | Row  | Shows                                                               |
 | --------------------- | -------- | ---- | ------------------------------------------------------------------- |
-| `web-today`           | 424:8650 | B559 | Four numbers at zero, all caught up, who is free, the day's hours   |
+| `web-today`           | 427:6899 | B559 | Four numbers at zero, all caught up, who is free, the day's hours   |
 | `web-jobs`            | 424:8011 | B559 | Heads, the first row with New job, outline rows, Bax asleep         |
-| `web-jobs-no-match`   | 424:7859 | B559 | Search, filters and heads stay, one line, Show all jobs             |
-| `web-money`           | 424:8251 | B559 | $0 on both sides, where balances and settle-ups will show           |
+| `web-jobs-no-match`   | 427:6555 | B559 | Search, filters and heads stay, one line, Clear filters             |
+| `web-money`           | 427:6707 | B559 | $0.00 on both sides, where balances and settle-ups will show        |
 | `web-customers`       | 424:7388 | B560 | Heads, the first row, outline rows                                  |
 | `web-insights`        | 424:7587 | B560 | $0 kept so far, ten steps to compare, outlines of the cards to come |
 | `web-team`            | 424:8454 | B560 | The owner's row, then Invite a tech where the first tech will be    |
