@@ -30,12 +30,14 @@ A username is never used in the greeting. Before the board is read the title sta
 
 ## Decisions
 
-- **No migration**: a store method `nameOf(userId)` reads the caller's own `identity.users` row with
-  `db.asCaller` (RLS `users_read`, `name` already granted). `user_login_of` also serves log in, and
-  changing its columns needs a `DROP`. A name read that fails is a failed request, never a null
-- **Part of the day is the person's local time** (the browser's clock): before 12:00 morning, before
-  17:00 afternoon, then evening. This replaces the business clock of B346. The day line under it
-  stays the board's own business day
+- **One small migration** (corrected in the build): the API's role `jovi_api` has no table grants (ADR
+  0014), so a direct read of `identity.users` is refused. The store method `nameOf(userId)` calls a new
+  definer function `identity.my_name()` with `db.asCaller`: the caller's own live row (`auth.uid()`), no
+  id taken, granted to `jovi_api` only. No table, column or policy changes. `user_login_of` also serves
+  log in, and changing its columns needs a `DROP`. A name read that fails is a failed request, never a null
+- **Part of the day keeps the rule of B346**: the business clock (`board.timeZone`), never the
+  browser's: before 12:00 morning, before 17:00 afternoon, then evening. Only the name is new. The
+  day line under it stays the board's own business day
 - **One read**: the query (key `["shell", "login"]`, 5 minutes) moves down to `features/ui` as
   `myLoginQuery`, like `myBusinessesQuery`; the shell and Today share it. Today never waits for it
 - **First name**: `firstNameOf` in `features/ui`, moved down from the join page. Jobs and team keep
@@ -47,6 +49,8 @@ A username is never used in the greeting. Before the board is read the title sta
 - `packages/shared/src/contract/identity.ts`, `src/index.ts`, `apps/api/openapi.yaml`: done with this spec
 - `apps/api/src/modules/identity`: `application/ports.ts`, `application/password-logins.ts`,
   `adapters/db/user-logins.repo.ts`, `adapters/db/user-logins.memory.ts`
+- `supabase/migrations/20261223223000_my_name.sql`, `supabase/tests/my_name.sql`, one line in
+  `supabase/tests/business_isolation.sql` (the functions `jovi_api` may call)
 - `apps/web/src/features/ui`: new `my-login.ts`, `first-name.ts`, and `index.ts`
 - `apps/web/src/features/shell`: `hooks/use-sidebar-people.ts`; `api.ts` goes (its one read moved)
 - `apps/web/src/features/dashboard`: `today.ts` (`greeting`), `pages/dashboard-page.tsx`
@@ -58,9 +62,8 @@ A username is never used in the greeting. Before the board is read the title sta
 
 - `apps/api/.../http/password-logins.routes.test.ts`: every exact `myLogin` body gains `name: "Sam"`
   (`person()` signs up as Sam). Answers of set username and confirm email don't
-- `apps/web/.../dashboard/today-page.dom.test.tsx`: the greeting `it.each` (business time zone, no
-  name) is replaced by the new lines. `NOW` is 16:00 UTC, so stub `TZ` to America/Chicago for the file
-- `apps/web/.../dashboard/get-started.dom.test.tsx`: the same `TZ` stub, for "Good morning"
 - `shell-v4.dom.test.tsx`: its username line stays as the no name case; the name line is new
-- Must pass unchanged: `log-out-small-window.dom.test.tsx`, `session-end.dom.test.tsx`, settings and
+- Must pass unchanged: the B346 greeting tests in `today-page.dom.test.tsx` (their login read has no
+  name; the name lines are new tests), `get-started.dom.test.tsx`,
+  `log-out-small-window.dom.test.tsx`, the existing tests of `session-end.dom.test.tsx`, settings and
   phone login tests. Not touched: `notifications-panel.dom.test.tsx` (PR 776)

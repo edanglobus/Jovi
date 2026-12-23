@@ -76,6 +76,8 @@ export function createMemoryUserLoginStore(
         ? { email: row.email, username: row.username ?? null, passwordHash: row.passwordHash }
         : null;
     },
+    nameOf: async (userId) =>
+      accounts.find((account) => account.userId === userId)?.name.trim() || null,
     saveUsername: async (userId, username, reservedHmac) => {
       const row = live(userId);
       if (!row) return "gone";
