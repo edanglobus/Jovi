@@ -1,5 +1,6 @@
 // The end of New job: what the draft or the last send said, and the buttons for it.
 import { Button, Dialog } from "@jovi/ui/web";
+import { useEffect, useRef } from "react";
 import { personName, t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
 
@@ -25,8 +26,10 @@ function outcomeLine({ outcome, errors, who }: NewJobForm): string | null {
 }
 
 export function footerLine(form: NewJobForm): string | null {
-  // Said first: "Your draft is saved" must not cover that it is not. A made job has no draft.
-  if (form.saved === "refused" && !form.jobExists) return t("newJob.draftNotSaved");
+  // A made job has no draft any more.
+  if (form.jobExists) return outcomeLine(form);
+  // Said first: "Your draft is saved" must not cover that it is not.
+  if (form.saved === "refused") return t("newJob.draftNotSaved");
   return outcomeLine(form) ?? (form.saved === "saved" ? t("newJob.draftSaved") : null);
 }
 
@@ -60,24 +63,29 @@ function BusyCheck({ form }: { form: NewJobForm }) {
   );
 }
 
-export function NewJobFooter({ form }: { form: NewJobForm }) {
+/** The job exists: only its next step is left, so the form's buttons are gone. */
+function MadeJobButtons({ form }: { form: NewJobForm }) {
   const kind = form.outcome?.kind;
-  // The job exists: only its next step is left, so the form's buttons are gone.
-  if (form.jobExists) {
-    return (
-      <>
-        {kind === "tech_busy" ? <BusyCheck form={form} /> : null}
-        {kind === "dispatch_offline" ? (
-          <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.tryAgain}>
-            {t("newJob.retry")}
-          </Button>
-        ) : null}
-        <Button size="sm" onClick={form.done}>
-          {t("newJob.done")}
+  const done = useRef<HTMLButtonElement>(null);
+  // The pressed button went away with its focus.
+  useEffect(() => done.current?.focus(), []);
+  return (
+    <>
+      {kind === "tech_busy" ? <BusyCheck form={form} /> : null}
+      {kind === "dispatch_offline" ? (
+        <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.tryAgain}>
+          {t("newJob.retry")}
         </Button>
-      </>
-    );
-  }
+      ) : null}
+      <Button ref={done} size="sm" onClick={form.done}>
+        {t("newJob.done")}
+      </Button>
+    </>
+  );
+}
+
+export function NewJobFooter({ form }: { form: NewJobForm }) {
+  if (form.jobExists) return <MadeJobButtons form={form} />;
   return (
     <>
       <Button size="sm" variant="secondary" onClick={form.close}>
@@ -88,7 +96,7 @@ export function NewJobFooter({ form }: { form: NewJobForm }) {
         disabled={form.sending || !form.jobTypes.isSuccess || form.who.isMissing}
         onClick={form.submit}
       >
-        {kind === "open_job" ? t("newJob.createAnyway") : form.who.label}
+        {form.outcome?.kind === "open_job" ? t("newJob.createAnyway") : form.who.label}
       </Button>
     </>
   );

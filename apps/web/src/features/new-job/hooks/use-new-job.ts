@@ -1,7 +1,7 @@
 // The New job drawer's state: the draft (kept in the tab), job types, the customer lookup, address
 // suggestions, who is free, the business time zone and Create job. Logic lives in the plain .ts files.
 // Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
-import { type BusinessActions, type JobType, uuidv7 } from "@jovi/shared";
+import { type BusinessActions, type CustomerLookup, type JobType, uuidv7 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUserId } from "../../auth";
@@ -22,6 +22,7 @@ import {
   formProblems,
   hasMoreProblem,
   hasMoreValue,
+  isLastAddress,
   lookupPhone,
   type NewJobDraft,
   problemText,
@@ -48,12 +49,12 @@ const tab = (): Storage => sessionStorage;
 // Job ids are UUIDv7 (time-ordered rows); the place lookup token is not a record id, so random.
 const newSessionToken = () => crypto.randomUUID();
 
-/** The address as asked for suggestions, 250 ms after the last key; none for a picked one. */
-function useSuggestText(draft: NewJobDraft): string | null {
+/** The address as asked for suggestions, 250 ms after the last key; none for a known one. */
+function useSuggestText(draft: NewJobDraft, customer: CustomerLookup | null): string | null {
+  // Picked from the list, or the customer's last one: nothing to suggest for it.
+  const isKnown = draft.picked !== null || isLastAddress(draft, customer);
   const wanted =
-    draft.picked === null && draft.address.trim().length >= SUGGEST_MIN_LENGTH
-      ? draft.address.trim()
-      : null;
+    !isKnown && draft.address.trim().length >= SUGGEST_MIN_LENGTH ? draft.address.trim() : null;
   const [asked, setAsked] = useState<string | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => setAsked(wanted), SEARCH_DEBOUNCE_MS);
@@ -70,6 +71,12 @@ function openingFor(businesses: BusinessActions, asked: NewJobCustomer | undefin
 }
 
 type Saved = "none" | "saved" | "refused";
+
+function openDraft(kept: NewJobDraft | null, startWith: NewJobCustomer | null) {
+  const draft = kept ?? emptyDraft(uuidv7());
+  const saved: Saved = kept && !startWith ? "saved" : "none";
+  return { draft: startWith ? withCustomer(draft, startWith) : draft, saved };
+}
 
 export function useNewJob({
   businesses,
@@ -88,13 +95,9 @@ export function useNewJob({
   const canSeeSplit = held.includes("team.manage");
   const client = useQueryClient();
 
-  const [opened] = useState(() => {
-    const kept = readDraft(tab(), userId, businessId);
-    const draft = kept ?? emptyDraft(uuidv7());
-    return { draft: startWith ? withCustomer(draft, startWith) : draft, isKept: kept !== null };
-  });
+  const [opened] = useState(() => openDraft(readDraft(tab(), userId, businessId), startWith));
   const [draft, setDraft] = useState<NewJobDraft>(opened.draft);
-  const [saved, setSaved] = useState<Saved>(opened.isKept ? "saved" : "none");
+  const [saved, setSaved] = useState<Saved>(opened.saved);
   const [errors, setErrors] = useState<FieldErrors>({});
   /** Counts the refused sends, so the form can go to the first problem each time. */
   const [refusals, setRefusals] = useState(0);
@@ -146,7 +149,7 @@ export function useNewJob({
     });
   }, [customer, userId, businessId]);
 
-  const suggestText = useSuggestText(draft);
+  const suggestText = useSuggestText(draft, customer);
   const suggestions = useQuery({
     queryKey: ["newJob", "suggest", businessId, suggestText],
     queryFn: () => readSuggestions(businessId, suggestText ?? "", sessionToken),

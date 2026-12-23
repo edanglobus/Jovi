@@ -253,8 +253,64 @@ export const WithBack: StoryObj = {
 const optionsOf = (...labels: string[]) => labels.map((label) => ({ value: label, label }));
 
 /** The New job form (design/v4/side-panel/web-new-job, web-new-job-more). */
-function NewJobPanel({ isOpen = false }: { isOpen?: boolean }) {
+function NewJobForm({ isOpen = false }: { isOpen?: boolean }) {
   const [open, setOpen] = useState(isOpen);
+  return (
+    <DrawerForm>
+      <DrawerPair>
+        <Input label="Phone" defaultValue="(512) 201-4410" hint="4 past jobs, last $185.00" />
+        <Input label="Name" defaultValue="Sarah Miller" />
+      </DrawerPair>
+      <Input label="Address" defaultValue="12 Oak St, Austin, TX 78701" hint="Same as last time" />
+      <ChoiceChips
+        label="Job type"
+        choices={optionsOf("Lockout", "Rekey", "Car key", "Lock change")}
+        picked="Lockout"
+        onPick={nothing}
+        more={{ label: "More", onMore: nothing }}
+      />
+      <DrawerField label="When">
+        <Segmented
+          fill
+          label="When"
+          options={optionsOf("Now", "Later today", "Pick a day")}
+          defaultValue="Now"
+        />
+      </DrawerField>
+      <DrawerField label="Who gets it">
+        <Segmented
+          fill
+          label="Who gets it"
+          options={optionsOf("All free techs", "One tech", "Me", "Decide later")}
+          defaultValue="All free techs"
+        />
+        <DrawerPicks
+          label="Free techs"
+          items={[
+            { id: "1", name: "Mike Tan", line: "Free" },
+            { id: "2", name: "Dani Reyes", line: "Free until 5:15 PM" },
+          ]}
+        />
+      </DrawerField>
+      <DrawerMore
+        open={open}
+        onOpenChange={setOpen}
+        label="Add price, notes or source"
+        title="Price, notes and source"
+        hideLabel="Hide"
+      >
+        <DrawerPair>
+          <Input label="Price" defaultValue="$180.00" hint="Usually $120 to $220" />
+          <Select label="Length" options={optionsOf("1 h", "1 h 30 min", "2 h", "Other")} />
+        </DrawerPair>
+        <Textarea label="Notes for the tech" placeholder="What should they know before they go?" />
+        <Checkbox label="Urgent" hint="Techs see a red Urgent tag" />
+      </DrawerMore>
+    </DrawerForm>
+  );
+}
+
+function NewJobPanel() {
   return (
     <div className="h-[600px] bg-bg-page font-sans">
       <Drawer
@@ -271,71 +327,21 @@ function NewJobPanel({ isOpen = false }: { isOpen?: boolean }) {
           </>
         }
       >
-        <DrawerForm>
-          <DrawerPair>
-            <Input label="Phone" defaultValue="(512) 201-4410" hint="4 past jobs, last $185.00" />
-            <Input label="Name" defaultValue="Sarah Miller" />
-          </DrawerPair>
-          <Input
-            label="Address"
-            defaultValue="12 Oak St, Austin, TX 78701"
-            hint="Same as last time"
-          />
-          <ChoiceChips
-            label="Job type"
-            choices={optionsOf("Lockout", "Rekey", "Car key", "Lock change")}
-            picked="Lockout"
-            onPick={nothing}
-            more={{ label: "More", onMore: nothing }}
-          />
-          <DrawerField label="When">
-            <Segmented
-              fill
-              label="When"
-              options={optionsOf("Now", "Later today", "Pick a day")}
-              defaultValue="Now"
-            />
-          </DrawerField>
-          <DrawerField label="Who gets it">
-            <Segmented
-              fill
-              label="Who gets it"
-              options={optionsOf("All free techs", "One tech", "Me", "Decide later")}
-              defaultValue="All free techs"
-            />
-            <DrawerPicks
-              label="Free techs"
-              items={[
-                { id: "1", name: "Mike Tan", line: "Free" },
-                { id: "2", name: "Dani Reyes", line: "Free until 5:15 PM" },
-              ]}
-            />
-          </DrawerField>
-          <DrawerMore
-            open={open}
-            onOpenChange={setOpen}
-            label="Add price, notes or source"
-            title="Price, notes and source"
-            hideLabel="Hide"
-          >
-            <DrawerPair>
-              <Input label="Price" defaultValue="$180.00" hint="Usually $120 to $220" />
-              <Select label="Length" options={optionsOf("1 h", "1 h 30 min", "2 h", "Other")} />
-            </DrawerPair>
-            <Textarea
-              label="Notes for the tech"
-              placeholder="What should they know before they go?"
-            />
-            <Checkbox label="Urgent" hint="Techs see a red Urgent tag" />
-          </DrawerMore>
-        </DrawerForm>
+        <NewJobForm />
       </Drawer>
     </div>
   );
 }
 
 export const NewJob: StoryObj = { render: () => <NewJobPanel /> };
-export const NewJobMore: StoryObj = { render: () => <NewJobPanel isOpen /> };
+/** Out of its panel, so that all of the open part is seen. */
+export const NewJobMore: StoryObj = {
+  render: () => (
+    <div className="w-[512px] bg-bg-surface p-6 font-sans">
+      <NewJobForm isOpen />
+    </div>
+  ),
+};
 export const NewJobSmallScreen: StoryObj = { ...NewJob, tags: ["small-screen"] };
 
 /** People to pick one from. */

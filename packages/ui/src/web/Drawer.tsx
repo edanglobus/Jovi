@@ -179,8 +179,7 @@ export function Drawer({
           </div>
           {buttons ? (
             <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
-              <FooterNote line={footerNote} />
-              {buttons}
+              <NoteAndButtons note={footerNote}>{buttons}</NoteAndButtons>
             </footer>
           ) : null}
         </Base.Popup>
@@ -189,13 +188,22 @@ export function Drawer({
   );
 }
 
-/** Drawn empty too: a screen reader reads out only what changes in a line it knows. */
-function FooterNote({ line }: { line: string | null | undefined }) {
-  if (line === undefined) return null;
+/** The note is drawn empty too: a screen reader reads out only what changes in a line it knows. */
+function NoteAndButtons({
+  note,
+  children,
+}: {
+  note: string | null | undefined;
+  children: ReactNode;
+}) {
+  if (note === undefined) return children;
   return (
-    <p role="status" className="m-0 min-w-0 flex-auto text-body-small text-text-tertiary">
-      {line}
-    </p>
+    <>
+      <p role="status" className="m-0 min-w-0 flex-auto text-body-small text-text-tertiary">
+        {note}
+      </p>
+      <div className="ms-auto flex flex-wrap justify-end gap-2">{children}</div>
+    </>
   );
 }
 

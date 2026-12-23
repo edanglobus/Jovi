@@ -258,6 +258,8 @@ describe("Customer and address", () => {
     expect(shownIn("address")).toBe(maria.lastAddress);
     expect(text()).toContain("4 past jobs, last $185.00");
     expect(text()).toContain("Same as last time");
+    await pause();
+    expect(asked("suggestAddresses")).toHaveLength(0);
   });
 
   it('Given a known customer with no done job, then the line has only the count; with no job, it reads "New customer"', async () => {

@@ -31,7 +31,7 @@ export function DrawerField({ label, children, error, errorPath }: DrawerFieldPr
   return (
     <div className="flex flex-col gap-1.5 font-sans">
       <span className="text-label text-text-primary">{label}</span>
-      {children}
+      <div className="flex flex-col gap-4">{children}</div>
       <FieldLine id={undefined} hint={undefined} error={error} errorPath={errorPath} />
     </div>
   );
@@ -101,7 +101,7 @@ export function DrawerMore({
 export type DrawerPick = { id: string; name: string; line?: string | undefined };
 
 const ROW =
-  "flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 text-body-small not-last:border-b border-0 border-solid border-border-default";
+  "flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 text-body-small border-0 border-solid border-border-default";
 const LIST = "m-0 list-none rounded-control border border-solid border-border-default px-3.5 py-1";
 
 function PickWords({ name, line }: { name: string; line: string | undefined }) {
@@ -129,7 +129,7 @@ export function DrawerPicks({
     return (
       <ul aria-label={label} className={LIST}>
         {items.map(({ id, name, line }) => (
-          <li key={id} className={cn(ROW, "m-0 px-0")}>
+          <li key={id} className={cn(ROW, "m-0 not-last:border-b")}>
             <PickWords name={name} line={line} />
           </li>
         ))}
@@ -143,13 +143,15 @@ export function DrawerPicks({
       onValueChange={(value) => onPick(value as string)}
       className={LIST}
     >
-      {items.map(({ id, name, line }) => (
+      {items.map(({ id, name, line }, index) => (
         <Radio.Root
           key={id}
           value={id}
           className={cn(
             ROW,
-            "group cursor-pointer items-center rounded-badge outline-none focus-visible:ring-4 focus-visible:ring-focus-ring",
+            // By index: Base UI puts an input after each, so none is the last child.
+            index < items.length - 1 && "border-b",
+            "group cursor-pointer items-center outline-none focus-visible:rounded-badge focus-visible:ring-4 focus-visible:ring-focus-ring",
           )}
         >
           <span

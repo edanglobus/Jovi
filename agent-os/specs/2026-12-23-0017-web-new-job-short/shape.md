@@ -94,8 +94,12 @@ keeps it while the drawer is open and passes `customer` to `NewJobDrawer`. As on
 - Later today and Pick a day have no list and no count, for the same reason. Closing this gap needs a
   route "who is free at this time"; the parent leaves new API fields out, so it is a follow-up
 
+- No suggestions for the customer's last address: they would push the rows down with nothing to pick
+- The picture has no line for Urgent, today's drawer does: "Techs see a red Urgent tag" stays
+
 ## Files
 
+- `NewJobForm.tsx` loads as its own file (first load budget, B484); the shell asks for it when the page is quiet
 - `apps/web/src/features/new-job`: `NewJobDrawer.tsx` split by row, `MorePart`, `WhoGetsIt`, `form.ts`,
   a new `who.ts`, `when.ts`, `dispatch.ts`, `api.ts`, `draft-store.ts` unchanged, `hooks/`
 - The door keeps `Card`, `Problem`, `LengthChips`, `inputStyle`, `labelText`, `note`, `chipText` and

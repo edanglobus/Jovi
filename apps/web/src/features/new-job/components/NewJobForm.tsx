@@ -14,8 +14,8 @@ import { footerLine, NewJobFooter } from "./NewJobFooter";
 import { WhenField } from "./WhenField";
 import { WhoGetsIt } from "./WhoGetsIt";
 
-/** After a refused send the focus is in the first field with a problem: it may be out of view. */
-function useFirstProblem({ refusals }: Form) {
+/** Brings what stopped a send into view. After a refused one the focus is in the first field with a problem: it may be out of view. */
+function useFirstProblem({ refusals, outcome }: Form) {
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (refusals === 0) return;
@@ -26,6 +26,11 @@ function useFirstProblem({ refusals }: Form) {
       )
       ?.focus();
   }, [refusals]);
+  const isWarned = outcome?.kind === "open_job";
+  useEffect(() => {
+    // The warning is above the first row, and the press was under the last one.
+    if (isWarned) body.current?.scrollIntoView?.({ block: "start" });
+  }, [isWarned]);
   return body;
 }
 

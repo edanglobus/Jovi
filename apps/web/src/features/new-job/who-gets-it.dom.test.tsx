@@ -370,7 +370,7 @@ describe("Who gets it", () => {
 
     expect(text()).toContain("The job was created, but it wasn't sent.");
     expect(text()).toContain("Mike is unavailable");
-    expect(button("Done")).toBeDefined();
+    expect(document.activeElement).toBe(button("Done"));
   });
 });
 

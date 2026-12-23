@@ -6,11 +6,11 @@ pictures; autopilot derived these lines from it. "Differences", the open part's 
 fields under Job type and the draft rules in `shape.md` are autopilot's, not Edan's words
 
 - [x] 1. Save spec documentation (no contract change, no table)
-- [ ] 2. Write failing tests for every acceptance line (red)
-- [ ] 3. `packages/ui`: `Segmented` `fill`, `Select`, `ChoiceChips`, with stories (green)
-- [ ] 4. Plain logic: draft, who, when, open part, dispatch (green)
-- [ ] 5. The form in the shared `Drawer`, the free techs, the opener with a customer (green)
-- [ ] 6. Both `AGENTS.md` files, pictures against `design/v4/side-panel/`
+- [x] 2. Write failing tests for every acceptance line (red)
+- [x] 3. `packages/ui`: `Segmented` `fill`, `Select`, `ChoiceChips`, with stories (green)
+- [x] 4. Plain logic: draft, who, when, open part, dispatch (green)
+- [x] 5. The form in the shared `Drawer`, the free techs, the opener with a customer (green)
+- [x] 6. Both `AGENTS.md` files, pictures against `design/v4/side-panel/`
 - [ ] 7. `pnpm verify` green, reviews, retro
 
 ## Old test lines that change
@@ -22,4 +22,4 @@ Only these, to the new words and places; every other rule they check stays.
   address get the new words, the B187 line moves, Send to free techs sends ids, Length is a list
 - `form.test.ts`, `dispatch.test.ts`, `draft-store.test.ts`: the new `who` and `when` values and `techId`
 - `shell-v4`, `session-end`, `lazy-page`, `log-out-small-window`, `get-started` and `dashboard-page`
-  DOM tests: only how they find or fill the New job panel. No test in `features/jobs` changes
+  DOM tests: only how they load, find or fill the New job panel. No test in `features/jobs` changes
