@@ -24,7 +24,13 @@ import {
   whenChoices,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { centsOfText, type NewJobCustomer, phoneText, priceRangeText } from "../ui";
+import {
+  centsOfText,
+  type NewJobCustomer,
+  type NewJobSlot,
+  phoneText,
+  priceRangeText,
+} from "../ui";
 import { type Who, whoChoices } from "./who";
 
 /** What the owner typed, as typed. Kept in the tab until the job is created. */
@@ -295,6 +301,23 @@ export const withCustomer = (draft: NewJobDraft, customer: NewJobCustomer): NewJ
   customFields: {},
   price: "",
 });
+
+/**
+ * New job from a calendar slot (B536): its time and tech replace the draft's, all else stays. The
+ * caller's own column is Me, since One tech never lists them.
+ */
+export function withSlot(
+  draft: NewJobDraft,
+  slot: NewJobSlot,
+  caller: { userId: string; canAccept: boolean },
+): NewJobDraft {
+  const next = { ...draft, when: "scheduled", scheduledAt: slot.scheduledAt } as const;
+  const isOwn = slot.techId === caller.userId;
+  if (slot.techId !== null && !isOwn) return { ...next, who: "one", techId: slot.techId };
+  if (isOwn && caller.canAccept) return { ...next, who: "me", techId: null };
+  // No tech: a kept one goes, a kept Decide later stays.
+  return { ...next, who: draft.who === "none" ? "none" : "free", techId: null };
+}
 
 /** True while the address is the customer's last one (the "Same as last time" line). */
 export const isLastAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>

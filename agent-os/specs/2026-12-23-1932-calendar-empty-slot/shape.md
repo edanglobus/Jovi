@@ -9,7 +9,8 @@ No API, contract, table or permission change. No new screen: the grid of B504 an
 
 - Each half hour with room in a column is a slot. A press opens New job at its start, in the business's
   time zone (`businessTimeToUtc` from the calendar's day), with the column's tech
-- **Not a slot**: one that has started (its start is now or earlier), and one that a job in that column touches
+- **Not a slot**: one that has started (its start is now or earlier), and one that a job in that column touches.
+  Any job that is drawn counts, a canceled one too: its block covers the slot
 - **Needs a tech** column, or no `job.assign`: the time and no tech
 - No `job.create` in the calendar's business: no slots
 
@@ -26,7 +27,8 @@ The shell passes the slot on as it does the customer. Nothing goes in the URL. `
 
 - The form works in the slot's business. Without `job.create` there it is a plain opening, as for a customer
 - A saved draft keeps its id and all else typed (phone, address, job type, notes). The slot is put in once
-  per opening. As with a customer, it is saved with the first change, so closing at once leaves the old draft
+  per opening. It is saved with the first change, so closing at once leaves the old draft.
+  The customer lookup's fill is no change: until the person changes something nothing is saved
 - New job dims the page, so no slot can be pressed while it is open
 - A tech who is busy (a long job, or one made since) answers `tech_busy`: today's dialog. A tech who takes no
   offers can still be given a job, as today. A tech the board no longer has: nobody is picked. The API decides
@@ -41,7 +43,7 @@ part of a cell opens that day in Day, as on the phone and as the day's head does
 A slot is a shortcut for the mouse and touch: not a tab stop and not read out (up to 24 per column would stand
 before the jobs). New job in the toolbar opens the same form, where When and Who gets it fill in the same. In
 Week the day's head is the button. The column can hold the focus (`tabIndex` -1, no stop), so closing New job
-goes back there and not to the top of the page.
+goes back there and not to the top of the page: to its first job's button, or the column itself with no jobs.
 
 ## Decided by autopilot (small, Edan can change)
 
