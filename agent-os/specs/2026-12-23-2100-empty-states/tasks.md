@@ -4,4 +4,4 @@
 - [x] Design of the other screens in Figma and `design/v4/empty-states`
 - [x] B559 Web shared parts, Today, Jobs, Money
 - [ ] B560 Web Customers, Insights, Team
-- [ ] B561 Phone Jobs, Money
+- [x] B561 Phone Jobs, Money

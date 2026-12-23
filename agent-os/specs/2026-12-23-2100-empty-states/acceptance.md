@@ -30,6 +30,6 @@
 
 ## Phone Jobs, Money (B561)
 
-- [ ] Given no jobs, when Jobs shows, then the first row says "Your first job goes here" with New job, outline rows follow, and the mascot is there once
-- [ ] Given a search or chip with no match, when Jobs shows, then search and chips stay, with one button that clears them
-- [ ] Given nothing owed, when Money shows, then it says $0 and where each tech's balance will show
+- [x] Given no jobs, when Jobs shows, then the first row says "Your first job goes here" with New job, outline rows follow, and the mascot is there once
+- [x] Given a search or chip with no match, when Jobs shows, then search and chips stay, with one button that clears them
+- [x] Given nothing owed, when Money shows, then it says $0 and where each tech's balance will show
