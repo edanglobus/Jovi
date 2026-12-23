@@ -23,7 +23,7 @@ Answer 200 `{ techs: [{ techId, isFree, freeUntil, takesOffers }] }`, sorted by 
 - A past `start` is not refused: nothing is saved, and `createJob` refuses it. New job never asks for one
 - **It decides nothing.** `sendOffers` and `assignJob` check again on the saved job
 
-## Database: `20261224040000_techs_free_at.sql`
+## Database: `20261224050000_techs_free_at.sql`
 
 - `dispatch.techs_free_at(business uuid, starts timestamptz, minutes integer) returns jsonb`: stable, definer,
   `search_path = ''`, 42501 without a live `job.assign`, execute for `jovi_api` only

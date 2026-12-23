@@ -1,4 +1,4 @@
-// Postgres side of FreeAtRepo: dispatch.techs_free_at (migration 20261224040000).
+// Postgres side of FreeAtRepo: dispatch.techs_free_at (migration 20261224050000).
 import type { TechFreeAt } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
