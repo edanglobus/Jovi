@@ -141,12 +141,13 @@ send the estimate". `no_business_address` and `rate_limited` get their own line 
 ## Known risk
 
 - The link is the only proof of who answers. When the first address was mistyped, whoever got that email can still open the
-  link and answer until a new version is sent (or it expires or its job closes). Correcting the email does not close it
+  link and answer until a new version is sent (or it expires or its job closes). Fixed by B533: correcting the email closes it, see
+  `2026-12-23-2046-estimate-link-email`
 
 ## Out of scope: next rows
 
 - **Estimate email failed**: mark it, tell the owner, Resend, as B451 did for invoices. Until then a new version sends again
-- **Mistyped address**: a way to close a sent link when the customer's email is corrected (Known risk)
+- **Mistyped address**: a way to close a sent link when the customer's email is corrected (Known risk). Done in B533
 - **Request log**: Cloud Run's own request log keeps full paths, so also `/e/`, `/r/` and unsubscribe tokens; leave them out
 - **Clean up**: drop `jobs.emails_estimates` when no older API version runs (with B529)
 - The phone estimate screens (B485), with their help question; a reply address; reminders before it expires; a signature (V1)

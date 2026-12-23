@@ -70,3 +70,12 @@ export const Narrow: StoryObj = {
     </div>
   ),
 };
+
+/** On a card of the page's own, as on an invoice (Figma 309:3183). */
+export const Plain: StoryObj = {
+  render: () => (
+    <div className="w-[760px] bg-bg-surface p-10 font-sans">
+      <LineItems plain label="Items" labels={LABELS} rows={LINES} totals={TOTALS} />
+    </div>
+  ),
+};

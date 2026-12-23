@@ -113,7 +113,8 @@ The receipt (B126) works the same: trigger `jobs.queue_receipt` writes `JobDone`
 event; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
 token, `messaging.receipt_page`, asSystem, 7 days from the close).
 The estimate email (B333): `jobs.send_estimate` writes `EstimateSent`; the listener reads
-`messaging.estimate_email` and links `/e/{token}` (one version). GET shows `messaging.estimate_page`; only
+`messaging.estimate_email` and links `/e/{token}` (one version, and the hash of the address it was mailed to: once the
+customer's saved email is another one the link is closed, B533). GET shows `messaging.estimate_page`; only
 the POST decides, through `jobs.decideEstimate` (app.ts). `jobs.save_estimate_decision` tells the `job.view_all`
 holders and the tech in its own transaction, through the door `messaging.notify_estimate_decided`.
 The review request (B127, B201): trigger `jobs.plan_review_request` plans a

@@ -274,12 +274,13 @@ describe("router web shell v4 (B344)", () => {
     return false;
   };
 
-  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/jobs/$jobId/estimate`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/settings/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and the setup steps (B322) are not", async () => {
+  it("Given each route under the shell (`/`, `/calendar`, `/jobs`, `/jobs/$jobId/estimate`, `/jobs/$jobId/invoice`, `/customers`, `/money`, `/insights`, `/insights/compare`, `/insights/history`, `/team`, `/settings`, `/settings/job-types`, an unknown path), when it renders, then it is inside the sidebar shell; `/log-in`, `/create-account` and the setup steps (B322) are not", async () => {
     const shellPaths = [
       "/",
       "/calendar",
       "/jobs",
       "/jobs/$jobId/estimate",
+      "/jobs/$jobId/invoice",
       "/customers",
       "/money",
       "/insights",
@@ -371,6 +372,7 @@ describe("router split by section (B484)", () => {
     ["/calendar", "CalendarPage", () => import("./features/calendar")],
     ["/jobs", "JobsPage", () => import("./features/jobs")],
     ["/jobs/$jobId/estimate", "EstimatePage", () => import("./features/estimates")],
+    ["/jobs/$jobId/invoice", "InvoicePage", () => import("./features/invoices")],
     ["/customers", "CustomersPage", () => import("./features/customers")],
     ["/money", "MoneyPage", () => import("./features/money")],
     ["/insights", "InsightsPage", () => import("./features/insights")],

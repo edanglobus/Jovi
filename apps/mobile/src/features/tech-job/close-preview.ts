@@ -6,12 +6,14 @@ import {
   type Cents,
   type ClosePreview,
   donePreviewBody,
+  formatMoney,
   type PreviewBody,
   type PreviewView,
 } from "@jovi/shared";
-import type { TextKey } from "../../i18n";
+import type { MoneyLine } from "@jovi/ui";
+import { type TextKey, t } from "../../i18n";
 import { amountCents, type CloseForm } from "./close-form";
-import { balanceMove } from "./close-send";
+import { balanceMove, splitLines } from "./close-send";
 
 export {
   askPreview,
@@ -36,28 +38,16 @@ export function previewBody(businessId: string, form: CloseForm): PreviewBody | 
   });
 }
 
-export type PreviewCard =
-  | {
-      kind: "split";
-      collectedCents: Cents;
-      partsBackCents: Cents;
-      cutCents: Cents;
-      percent: number;
-    }
+export type SplitCard =
+  | { kind: "split"; lines: MoneyLine[]; note: string }
   | { kind: "loading" }
   | { kind: "message"; textKey: TextKey; retry: boolean };
 
-/** What the Parts used card shows. It never blocks Continue. */
-export function previewCard(view: PreviewView): PreviewCard {
+/** What the split card shows. It never blocks Close job. */
+export function splitCard(view: PreviewView): SplitCard {
   switch (view.kind) {
     case "ready":
-      return {
-        kind: "split",
-        collectedCents: view.preview.amountCents as Cents,
-        partsBackCents: view.preview.techPartsCents as Cents,
-        cutCents: view.preview.techCutCents as Cents,
-        percent: view.preview.techPercent,
-      };
+      return { kind: "split", ...splitWords(view.preview) };
     case "loading":
       return { kind: "loading" };
     case "waiting":
@@ -71,21 +61,15 @@ export function previewCard(view: PreviewView): PreviewCard {
   }
 }
 
-const moveKeys = {
-  you_owe: "close.preview.move.you_owe",
-  owed_to_you: "close.preview.move.owed_to_you",
-  none: "close.preview.move.none",
-} as const satisfies Record<string, TextKey>;
+const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);
 
-/** Check and close: "You keep", the balance line and "How it's split", from the API's answer. */
-export function checkLines(preview: ClosePreview) {
-  const move = balanceMove(preview.balanceChangeCents);
+/** The split as the API sent it, no sums here. */
+export function splitWords(preview: ClosePreview): { lines: MoneyLine[]; note: string } {
+  const { techPartsCents, techCutCents, techPercent: percent } = preview;
+  const words = { parts: money(techPartsCents), percent, cut: money(techCutCents) };
+  const kind = techCutCents < 0 ? "loss" : "cut";
   return {
-    keepCents: preview.techShareCents as Cents,
-    move: { textKey: moveKeys[move.kind], cents: move.cents },
-    howSplit: {
-      textKey: "close.preview.howSplit" as const,
-      params: { tech: preview.techPercent, business: 100 - preview.techPercent },
-    },
+    lines: splitLines(preview.techShareCents, balanceMove(preview.balanceChangeCents)),
+    note: t(techPartsCents === 0 ? `close.note.${kind}` : `close.note.parts_${kind}`, words),
   };
 }

@@ -26,6 +26,7 @@ Log in and Welcome: he and the phone are one 3D picture (`poses/with-app.webp`):
 phone, no word covered (Edan, 2026-12-23, after the approval). A new Today screen in the app needs a new picture.
 
 `poses/` has the ready pictures (WebP, no background; also the Figma component set 414:60). `moving/` has the three
-clips for a closed job: `idle` (4 s, loops), `cheer` (1.4 s, once), `laugh` (0.8 s, loops). The names and amounts are made up.
+clips for a closed job: `idle` (4 s, loops), `cheer` (1.4 s, once), `laugh` (0.8 s, loops), and `closed`: 22 frames
+of cheer and 8 of laugh in one picture (6 by 5, 360 px each), which the phone plays. The names and amounts are made up.
 
 In code he is `Mascot`, behind `features/brand`: a new name or look must not touch a screen.

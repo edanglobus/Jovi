@@ -790,7 +790,7 @@ select is(
         'jobs.correction_peek(uuid,uuid)',
         'jobs.create_estimate(uuid,uuid,jsonb)',
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
-        'jobs.decide_estimate(uuid,uuid,text)',
+        'jobs.decide_estimate(uuid,uuid,text,text)', -- B533
         'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
@@ -825,7 +825,7 @@ select is(
         'messaging.alert_unanswered_offers(integer,integer)',
         'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)',
-        'messaging.estimate_email(uuid,uuid)', 'messaging.estimate_page(uuid,uuid)', -- B333
+        'messaging.estimate_email(uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B533
         'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
         'messaging.keep_push_tickets(uuid,jsonb)',

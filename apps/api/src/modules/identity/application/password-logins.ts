@@ -4,6 +4,7 @@
 // Wrong, unknown and locked names answer one `login_failed`, after the same hash compare.
 import { createHmac } from "node:crypto";
 import { err, ok, PASSWORD_MAX_LENGTH, PRODUCT_NAME, type Result } from "@jovi/shared";
+import { emailFailReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import { deviceHmacOf } from "./device-hmac";
 import {
@@ -295,9 +296,12 @@ export const confirmEmailChange =
         senderName: PRODUCT_NAME,
         ...emailChangedNotice,
       });
-    } catch {
-      // The vendor error may hold the address: log a constant only.
-      logger.warn("email_change_notice_failed", { code: "email_unavailable" });
+    } catch (error) {
+      // The vendor error may hold the address: log its safe reason only.
+      logger.warn("email_change_notice_failed", {
+        code: "email_unavailable",
+        reason: emailFailReason(error),
+      });
     }
     const login = await deps.logins.loginOf(caller.userId);
     return ok({ email, username: login?.username ?? null });

@@ -44,4 +44,17 @@ describe("@jovi/ui/web GroupCard", () => {
     expect(empty).toContain(">Nothing needs you right now</p>");
     expect(empty).not.toContain("<ul");
   });
+
+  it("Given empty (B559), then it shows in place of the rows, and not once there is a row", () => {
+    const none = html(<GroupCard title="Schedule" empty={<p>No jobs today</p>} />);
+    const some = html(
+      <GroupCard title="Schedule" empty={<p>No jobs today</p>}>
+        <ListRow title="Kevin Brooks" />
+      </GroupCard>,
+    );
+
+    expect(none).toContain("No jobs today");
+    expect(none).not.toContain("<ul");
+    expect(some).not.toContain("No jobs today");
+  });
 });

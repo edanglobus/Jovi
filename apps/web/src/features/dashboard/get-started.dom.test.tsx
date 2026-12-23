@@ -686,35 +686,35 @@ describe("get started: refresh", () => {
 });
 
 describe("get started: new owner home", () => {
-  it('Given no job at all and the card shows, then under it is "Nothing scheduled today" with New job, and the header line ends "Let\'s set up your business."', async () => {
+  // Changed by 2026-12-23-2100-empty-states (B559): Today keeps its frame, with or without the card.
+  it('Given no job at all and the card shows, then all of Today is under it, its schedule has "Your first job goes here" with New job, and the header line ends "Let\'s set up your business."', async () => {
     world.anyJob = false;
     await open();
-    const quiet = sectionWith("Nothing scheduled today");
+    const schedule = sectionWith("Today's schedule");
     const text = pageWords();
 
-    await press(control(quiet, "New job"));
+    await press(control(schedule, "New job"));
 
-    expect(quiet).toBeDefined();
-    expect(words(quiet)).toContain("New jobs show up here with the tech and time.");
+    expect(words(schedule)).toContain("Your first job goes here");
     expect(texts(page())).toContain("Tuesday, December 22. Let's set up your business.");
-    expect(text.indexOf("Get started")).toBeGreaterThan(-1);
-    expect(text.indexOf("Get started")).toBeLessThan(text.indexOf("Nothing scheduled today"));
-    expect(text).not.toMatch(/No jobs yet|Here is your day/);
+    const order = ["Get started", "Jobs today", "Needs you", "Your first job goes here"];
+    const at = order.map((part) => text.indexOf(part));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((one, two) => one - two));
+    expect(text).not.toContain("Here is your day");
     expect(words(drawer()?.querySelector("h2"))).toBe("New job");
   });
 
-  it('Given no job at all and no card, then "No jobs yet" and "Create your first job" show, as before', async () => {
+  it("Given no job at all and the card is hidden, then Today stays with the way to the first job", async () => {
     world.anyJob = false;
     await open();
-    const withCard = pageWords();
 
     await press(hide());
 
-    expect(withCard).not.toContain("No jobs yet");
-    expect(pageWords()).toContain("No jobs yet");
-    expect(control(page(), "Create your first job")).toBeDefined();
+    const schedule = sectionWith("Today's schedule");
+    expect(words(schedule)).toContain("Your first job goes here");
+    expect(control(schedule, "New job")).toBeDefined();
     expect(texts(page())).toContain("Tuesday, December 22. Here is your day.");
-    expect(pageWords()).not.toContain("Nothing scheduled today");
   });
 });
 

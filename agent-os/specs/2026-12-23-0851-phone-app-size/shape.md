@@ -67,7 +67,7 @@ Measured together: 385,695 on iOS and 385,307 on Android (Hermes shares some tex
 
 ## The fixed limit
 
-`apps/mobile/bundle-limit.json`: `{ "maxBytes": 5400000 }`. One number for both platforms.
+`apps/mobile/bundle-limit.json`: `{ "maxBytes": 5400000 }`. One number for both platforms. 5,600,000 since B543 (the moving mascot, 0.36 MB).
 
 - **Why 5.4 MB**: JS before v4 plus 10% (5,115,282) plus the assets after the cut (309,687) is
   5,424,969. So it is the limit we had, rounded down. About 192 KB (3.7%) is free for the next screens

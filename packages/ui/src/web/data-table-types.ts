@@ -1,5 +1,6 @@
 // The props of the web DataTable (B343, B372), shared by the table and the cards. Props: AGENTS.md.
 import type { ReactNode } from "react";
+import type { OutlineShape } from "./OutlineRows";
 
 export type DataTableColumn<Row extends object> = {
   id: string;
@@ -14,6 +15,8 @@ export type DataTableColumn<Row extends object> = {
   /** With a row open `beside` the table, the column shows only in a table this wide: `medium` 560 px,
    * `wide` 860 px. Left out: always. The row action needs `wide`. */
   besideNeeds?: "medium" | "wide";
+  /** The cell's shape in an outline row (`outline`): two lines when left out. */
+  outline?: OutlineShape;
 };
 
 export type DataTableSelection<Row extends object> = {
@@ -81,6 +84,8 @@ export type DataTableCard = {
   status?: ReactNode;
 };
 
+export type DataTablePicture = { picture: ReactNode; words: string };
+
 type CommonProps<Row extends object> = {
   /** Names the table for screen readers. */
   label: string;
@@ -96,8 +101,13 @@ type CommonProps<Row extends object> = {
   card?: (row: Row) => DataTableCard;
   /** Above the table, inside the card (title, count, menu). */
   header?: ReactNode;
-  /** Shown instead of the table when there are no rows; "load older" and the note stay under it. */
+  /** The one row when there are none, under the column heads; "load older" and the note stay under
+   * it. An `EmptyRow` when there never was any, an `EmptyState` when nothing matches. */
   empty?: ReactNode;
+  /** With `empty`: outline rows under it, for a list that never had any. Not for "no match". */
+  outline?: boolean;
+  /** With `empty`: a picture with its words, at the end of the card. */
+  emptyPicture?: DataTablePicture;
   className?: string;
 };
 

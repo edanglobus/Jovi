@@ -2,20 +2,16 @@ import { useBusinesses } from "../../auth";
 import { useOpenNewJob } from "../../ui";
 import type { SlotActions } from "../slot";
 
-/** Who may start a job in this business, and what a press on an empty slot does. Display only: the
- * API checks both again. */
-export function useSlots(businessId: string | null): { canCreate: boolean; slots: SlotActions } {
+/** What a press on an empty slot does; null for a person who can't start a job in this business.
+ * Display only: the API checks both again. */
+export function useSlots(businessId: string | null): SlotActions {
   const businesses = useBusinesses();
   const openNewJob = useOpenNewJob();
   const held = businessId === null ? [] : (businesses[businessId] ?? []);
-  const canCreate = held.includes("job.create");
-  if (businessId === null || !canCreate || !openNewJob) return { canCreate, slots: null };
+  if (businessId === null || !held.includes("job.create") || !openNewJob) return null;
   return {
-    canCreate,
-    slots: {
-      businessId,
-      canAssign: held.includes("job.assign"),
-      onPick: (slot) => openNewJob(undefined, slot),
-    },
+    businessId,
+    canAssign: held.includes("job.assign"),
+    onPick: (slot) => openNewJob(undefined, slot),
   };
 }

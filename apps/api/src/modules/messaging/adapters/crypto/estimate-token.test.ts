@@ -1,5 +1,9 @@
 // B333: the estimate link token, sealed like the receipt token: {k: "estimate", b, e}, its own key.
 // Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page (Link token)
+// B533: it also holds the hash of the address it was mailed to, {i}.
+// Spec: agent-os/specs/2026-12-23-2046-estimate-link-email
+import { createHash } from "node:crypto";
+import { pageTokenSchema } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   makeEstimateToken,
@@ -16,6 +20,10 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const ESTIMATE = "0193b6a0-7c00-7000-8000-0000000000e1";
 const NEXT_VERSION = "0193b6a0-7c00-7000-8000-0000000000e2";
+
+const SARAH = "sarah.miller@example.com";
+/** As messaging.estimate_email answers it: the hash of the address, in hex. */
+const inboxOf = (email: string) => createHash("sha256").update(email).digest("hex");
 
 /** The same token with one character swapped for another base64url character. */
 function changeOne(token: string, at: number) {
@@ -69,5 +77,40 @@ describe("estimate token", () => {
       expect(token).not.toContain(id);
       expect(token).not.toContain(id.replaceAll("-", ""));
     }
+  });
+
+  it("Given the same version and address, when two links are made, then they are the same; another address gives another link, and neither the address nor its hash shows in it", () => {
+    const inbox = inboxOf(SARAH);
+    const otherInbox = inboxOf("sara.miler@example.com");
+
+    const first = makeEstimateToken(SECRET, BUSINESS, ESTIMATE, inbox);
+    const again = makeEstimateToken(SECRET, BUSINESS, ESTIMATE, inbox);
+    const other = makeEstimateToken(SECRET, BUSINESS, ESTIMATE, otherInbox);
+
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
+    expect([first, other].map((token) => readEstimateToken(SECRET, token))).toEqual([
+      { businessId: BUSINESS, estimateId: ESTIMATE, inbox },
+      { businessId: BUSINESS, estimateId: ESTIMATE, inbox: otherInbox },
+    ]);
+    // The route refuses a longer token before it is opened.
+    expect(pageTokenSchema.safeParse(first).success).toBe(true);
+    const bytes = Buffer.from(first.slice("v1.".length), "base64url");
+    for (const secret of [SARAH, inbox]) {
+      expect(first).not.toContain(secret);
+      expect(bytes.includes(secret)).toBe(false);
+    }
+    expect(bytes.includes(Buffer.from(inbox, "hex"))).toBe(false);
+  });
+
+  it("Given a link with no address in it (mailed before this change), when it is read, then it still opens, with no address, and is another link than one with an address", () => {
+    const before = makeEstimateToken(SECRET, BUSINESS, ESTIMATE);
+    const now = makeEstimateToken(SECRET, BUSINESS, ESTIMATE, inboxOf(SARAH));
+
+    const read = readEstimateToken(SECRET, before);
+
+    expect(read).toMatchObject({ businessId: BUSINESS, estimateId: ESTIMATE });
+    expect(read?.inbox ?? null).toBeNull();
+    expect(now).not.toBe(before);
   });
 });

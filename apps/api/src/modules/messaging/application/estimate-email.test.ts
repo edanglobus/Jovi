@@ -4,6 +4,7 @@
 // integrations/email, wrapped like app.ts wraps it. The real send is in
 // adapters/http/estimate.page.db.test.ts.
 // Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
 import { createInMemoryEventBus } from "../../../platform/events";
@@ -11,7 +12,7 @@ import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { outsideTransaction } from "../../../platform/outside-transaction";
 import { createTestEmailCap } from "../../../platform/testing";
-import { createMessagingModule, subscribeMessaging } from "../index";
+import { createMessagingModule, readEstimateToken, subscribeMessaging } from "../index";
 
 type EmailFailReason = "rejected" | "not_allowed" | "unavailable";
 
@@ -35,6 +36,8 @@ const emailSendFailed = (reason: EmailFailReason) =>
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const ESTIMATE = "0193b6a0-7c00-7000-8000-0000000000e1";
 const SARAH = "sarah.miller@example.com";
+/** What the link carries since B533: the hash of the address it is mailed to. */
+const inboxOf = (email: string) => createHash("sha256").update(email).digest("hex");
 const LINK = /https:\/\/api\.example\.com\/e\/[A-Za-z0-9._-]+/;
 
 /**
@@ -44,6 +47,7 @@ const LINK = /https:\/\/api\.example\.com\/e\/[A-Za-z0-9._-]+/;
 const sendFacts = (change: Record<string, unknown> = {}) => ({
   outcome: "send",
   to: SARAH,
+  inbox: inboxOf(SARAH),
   name: "Bright Home Services",
   phone: "+15125550100",
   address: {
@@ -266,6 +270,37 @@ describe("estimate email", () => {
     expect(written).toContain(ESTIMATE);
     for (const secret of [link.split("/e/")[1] as string, SARAH, "Sarah", "Bright Home", "Oak"]) {
       expect(written, secret).not.toContain(secret);
+    }
+  });
+
+  // B533. Spec: agent-os/specs/2026-12-23-2046-estimate-link-email
+  it("Given the same version and address, when two links are made, then they are the same; another address gives another link, and neither the address nor its hash shows in a log line", async () => {
+    const corrected = "sarah.miler@example.com";
+    const worlds = [
+      setup(),
+      setup(),
+      setup({ facts: sendFacts({ to: corrected, inbox: inboxOf(corrected) }) }),
+    ];
+
+    for (const { run } of worlds) await run();
+
+    const tokens = worlds.map(
+      ({ sent }) => LINK.exec(theEmail(sent).text)?.[0].split("/e/")[1] as string,
+    );
+    expect(tokens[1]).toBe(tokens[0]);
+    expect(tokens[2]).not.toBe(tokens[0]);
+    expect(
+      tokens.map((token) => readEstimateToken("test-email-link-secret-0123456789abcdef", token)),
+    ).toMatchObject([
+      { estimateId: ESTIMATE, inbox: inboxOf(SARAH) },
+      { estimateId: ESTIMATE, inbox: inboxOf(SARAH) },
+      { estimateId: ESTIMATE, inbox: inboxOf(corrected) },
+    ]);
+    const written = worlds.flatMap(({ lines }) => lines).join("\n");
+    expect(written).toContain(ESTIMATE);
+    for (const email of [SARAH, corrected]) {
+      expect(written).not.toContain(email);
+      expect(written).not.toContain(inboxOf(email));
     }
   });
 });

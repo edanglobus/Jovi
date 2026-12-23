@@ -336,6 +336,8 @@ export const fakeApi = {
 };
 /** The real answer of a route, for a test that wraps it. */
 export const real = (id: string, input: Input) => routes[id]?.(input);
+/** More routes for a page of its own (the invoice page, B336). */
+export const addRoutes = (more: typeof routes) => Object.assign(routes, more);
 
 export let host: HTMLElement;
 let root: Root;
@@ -429,7 +431,7 @@ const RouterLink: LinkComponent = ({ href, ...rest }) => <Link to={href} {...res
 
 export const estimateUrl = (jobId = JOB) => `/jobs/${jobId}/estimate`;
 
-/** Opens `url` with nothing held; the estimate route shows `page`, /jobs shows `jobs`. */
+/** Opens `url` with nothing held; the estimate and invoice routes show `page`, /jobs shows `jobs`. */
 export async function open(page: PageComponent, url = estimateUrl(), jobs?: PageComponent) {
   act(() => root.unmount());
   root = createRoot(host);
@@ -451,6 +453,7 @@ export async function open(page: PageComponent, url = estimateUrl(), jobs?: Page
   const made = createRouter({
     routeTree: top.addChildren([
       at("/jobs/$jobId/estimate", page),
+      at("/jobs/$jobId/invoice", page),
       at("/jobs", jobs ?? (() => <p>The jobs list</p>)),
       at("/log-in", () => <p>Log in page</p>),
       at("/", () => <p>Home page</p>),
@@ -469,6 +472,8 @@ export async function open(page: PageComponent, url = estimateUrl(), jobs?: Page
 }
 
 export const path = () => (router.state as { location: { pathname: string } }).location.pathname;
+/** The whole address, with search and hash. */
+export const address = () => (router.state as { location: { href: string } }).location.href;
 export async function go(to: string) {
   await act(async () => router.history.push(to));
   await settle();
