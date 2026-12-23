@@ -2,7 +2,7 @@
 // the offer push again. The rows, their order and words, the main button and which picks a 400
 // refused. Plain so it is tested in node; the hook and view only keep state and show.
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
-import type { FieldProblem, FreeTech, JobOpenOffer } from "@jovi/shared";
+import type { FreeTech, JobOpenOffer } from "@jovi/shared";
 import { t } from "../../i18n";
 import { rangeText } from "../ui";
 import { ageText } from "./offers";
@@ -82,17 +82,4 @@ export const resendButton = (
 export const pickedInOrder = (rows: readonly ResendRow[], picked: readonly string[]): string[] =>
   rows.flatMap((row) => (picked.includes(row.id) ? [row.id] : []));
 
-const TECH_PATH = /^techIds\.(\d+)$/;
-
-/** The sent ids at the paths `techIds.<n>` of a 400 answer, each once. */
-export function refusedTechIds(
-  details: readonly FieldProblem[] | undefined,
-  sentIds: readonly string[],
-): string[] {
-  const ids = (details ?? []).flatMap((problem) => {
-    const at = TECH_PATH.exec(problem.path)?.[1];
-    const id = at === undefined ? undefined : sentIds[Number(at)];
-    return id === undefined ? [] : [id];
-  });
-  return [...new Set(ids)];
-}
+export { refusedTechIds } from "@jovi/shared";

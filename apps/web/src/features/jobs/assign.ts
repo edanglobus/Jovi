@@ -2,7 +2,16 @@
 // words, who gets the offer, and the Tech busy buttons. The busy words and error reasons are the
 // calendar's, shared from features/ui (B263). Plain, tested in node.
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
-import { businessClock, type FreeTech, type FreeTechs, type JobStatus } from "@jovi/shared";
+import {
+  businessClock,
+  type FreeTech,
+  type FreeTechs,
+  freeFirst,
+  freeToOffer,
+  isFreeTech,
+  type JobStatus,
+  waitsForTech,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import {
   assignErrorReason,
@@ -22,7 +31,7 @@ export {
 
 /** Only a job not taken yet (new, offered), and only with `job.assign` (display only). */
 export const chooseTechShown = (status: JobStatus, canAssign: boolean): boolean =>
-  canAssign && (status === "new" || status === "offered");
+  canAssign && waitsForTech(status);
 
 /** "Pick a tech" (off) until a tech is picked, then "Assign to Dani". */
 export const mainButton = (pickedName: string | null): { label: string; disabled: boolean } =>
@@ -77,13 +86,11 @@ type PanelInput = {
   refused: readonly string[];
 };
 
-const isFree = (tech: FreeTech): boolean => !tech.current && tech.overlapMinutes === 0;
-
 /** "Free until 5:15 PM", "Busy until 4:15 PM" (the end of their last clash), "Has this job now". */
 function timeWords(tech: FreeTech, timeZone: string): string {
   const time = (at: Date) => timeText(at, timeZone);
   if (tech.current) return t("calendar.assign.hasJob");
-  if (isFree(tech)) {
+  if (isFreeTech(tech)) {
     return tech.freeUntil
       ? t("calendar.assign.freeUntil", { time: time(new Date(tech.freeUntil)) })
       : t("calendar.assign.free");
@@ -104,7 +111,7 @@ export function panelTechs({ free, now, ...marks }: PanelInput): PanelTech[] {
   const { techs, timeZone, start } = free;
   const day = (at: Date) => businessClock(at, timeZone).day;
   const today = day(new Date(start)) === day(now);
-  return [...techs.filter(isFree), ...techs.filter((tech) => !isFree(tech))].map((tech) => ({
+  return freeFirst(techs).map((tech) => ({
     id: tech.id,
     name: tech.name,
     current: tech.current,
@@ -124,13 +131,4 @@ export function panelTechs({ free, now, ...marks }: PanelInput): PanelTech[] {
 export const freeToSend = (
   techs: readonly FreeTech[],
   not: { callerId: string | null; declined: readonly string[]; refused: readonly string[] },
-): string[] =>
-  techs
-    .filter(
-      (tech) =>
-        isFree(tech) &&
-        tech.id !== not.callerId &&
-        !not.declined.includes(tech.id) &&
-        !not.refused.includes(tech.id),
-    )
-    .map((tech) => tech.id);
+): string[] => freeToOffer(techs, not);
