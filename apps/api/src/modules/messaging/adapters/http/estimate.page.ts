@@ -16,9 +16,12 @@ import {
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { routePath } from "hono/route";
 import { isConnectionLost } from "../../../../platform/db";
+import type { AppError } from "../../../../platform/errors";
 import { escapeHtml } from "../../../../platform/html";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
+import type { ErrorReporter } from "../../../../platform/monitoring";
 import type { DecideEstimate, EstimatePage } from "../../application/estimate-page";
 import { phoneText } from "../../application/phone-text";
 import { answerPage, businessHeader, htmlPage, messageBody } from "./customer-page";
@@ -34,6 +37,7 @@ export interface EstimatePageDeps {
   decideEstimate: DecideEstimate;
   /** Origins logo images load from; empty when there is no logo. */
   logoImageSources: () => string[];
+  errorReporter: ErrorReporter;
 }
 
 type Found = Extract<EstimatePage, { outcome: "found" }>;
@@ -183,6 +187,19 @@ export function mountEstimatePage(app: Hono<AppEnv>, deps: EstimatePageDeps) {
     return answer(c, isOther ? 409 : 200, estimateHtml(facts), images);
   };
 
+  /** The error handler never sees a 503 page, so it is logged and reported here. Never the token. */
+  const report = (c: Context<AppEnv>, error: AppError) => {
+    const original = error.cause ?? error;
+    const context = { requestId: c.get("requestId"), route: routePath(c, -1) };
+    c.get("logger").error("estimate page without the database", {
+      code: error.code,
+      route: context.route,
+      error: original,
+    });
+    deps.errorReporter.capture(original, context);
+    c.set("errorReported", true);
+  };
+
   /** Checks the link token at the edge; a database that is down answers a page, not JSON. */
   const withToken = async (c: Context<AppEnv>, work: (token: string) => Promise<Response>) => {
     const parsed = pageTokenSchema.safeParse(c.req.param("token"));
@@ -190,10 +207,9 @@ export function mountEstimatePage(app: Hono<AppEnv>, deps: EstimatePageDeps) {
     try {
       return await work(parsed.data);
     } catch (error) {
-      const isLost = isConnectionLost(error);
-      if (!isLost && toAppError(error).kind !== "unavailable") throw error;
-      // Handled here, so the error handler does not write it. Never the token.
-      if (isLost) c.get("logger").error("estimate page lost the database", { error });
+      const appError = toAppError(error);
+      if (!isConnectionLost(error) && appError.kind !== "unavailable") throw error;
+      report(c, appError);
       const line = c.req.method === "POST" ? text.downOnAnswer : text.down;
       return answer(c, 503, messagePage(text.downTitle, line));
     }

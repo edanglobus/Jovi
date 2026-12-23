@@ -50,7 +50,8 @@ leave out its switch before looking at its audience. `test-writer` adds these, a
 The API version before this one can run on the new database: during a deploy, or after one that failed. Its reader refuses the
 two new kinds (500 on the whole list) and `no_business_address` (500 on a send). So the API sets `jobs.emails_estimates = on`
 in the transaction of a send and a decision, as `documents.paid_mark` (B452); without it `jobs.save_estimate_decision` writes no
-notices and `jobs.send_estimate` does not look at the address. For the next new kind the API's own reader is no longer strict:
+notices and `jobs.send_estimate` does not look at the address. This does not cover notices already written: once the new API
+wrote one, the version before still answers 500 on that person's list, at the switch and after a rollback by hand. For the next new kind the API's own reader is no longer strict:
 the list and the settings leave out a kind it does not know, reading one answers 404, and its push is dropped with a log line.
 
 ## Link token

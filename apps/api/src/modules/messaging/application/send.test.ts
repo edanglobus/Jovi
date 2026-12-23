@@ -324,7 +324,6 @@ describe("NotificationSaved", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-18-2232-offer-push-area, B208.
 // Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
 describe("A kind this API does not know (B527)", () => {
   it("Given a `NotificationSaved` of such a kind, when it runs, then nothing is pushed, a log line names the kind, and it is not tried again", async () => {
@@ -344,6 +343,7 @@ describe("A kind this API does not know (B527)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-18-2232-offer-push-area, B208.
 describe("NotificationSaved push text", () => {
   it("given a NotificationSaved event (other categories), when it is pushed, then `text` is null", async () => {
     const { bus, pushed } = savedSetup();

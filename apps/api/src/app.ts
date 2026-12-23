@@ -357,7 +357,11 @@ export function createApp(deps: AppDeps) {
   });
   mountMessagingRoutes(app, messaging);
   // HTML pages for people with no login (B125), outside /v1 and its auth.
-  mountMessagingPages(app, { ...messaging, decideEstimate: jobs.decideEstimate });
+  mountMessagingPages(app, {
+    ...messaging,
+    decideEstimate: jobs.decideEstimate,
+    errorReporter: deps.errorReporter,
+  });
   mountFileRoutes(app, files);
   // The logo link in customer emails and the receipt page (B148), no login.
   mountLogoPage(app, files);

@@ -3,6 +3,8 @@
 // (supabase/tests/estimate_approve_page.sql). The real send, page and decision together are in
 // estimate.page.db.test.ts.
 // Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page
+
+import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeLogoReader } from "../../../../integrations/storage";
@@ -71,14 +73,14 @@ function setup({
   after,
   decide = "decided",
   dbDown = false,
-  lostOnDecide = false,
+  failOnDecide,
 }: {
   page?: Answer;
   after?: Answer;
   decide?: string;
   dbDown?: boolean;
-  /** The connection closes at the decision's commit. */
-  lostOnDecide?: boolean;
+  /** What the database throws at the decision. */
+  failOnDecide?: Error;
 } = {}) {
   let now = page;
   const db = createFakeDb((text, params) => {
@@ -87,9 +89,7 @@ function setup({
       return [{ answer: own ? now : notFound }];
     }
     if (text.includes("decide_estimate")) {
-      if (lostOnDecide) {
-        throw Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
-      }
+      if (failOnDecide) throw failOnDecide;
       const decision = params[2] as "approved" | "declined";
       now = after ?? (decide === "decided" ? decided(decision) : now);
       return [{ answer: decideAnswer(decide, decision) }];
@@ -97,9 +97,10 @@ function setup({
     return [];
   });
   const lines: string[] = [];
+  const errorReporter = createFakeErrorReporter();
   const app = createApp({
     logger: createLogger("debug", {}, (line) => lines.push(line)),
-    errorReporter: createFakeErrorReporter(),
+    errorReporter,
     verifyToken: rejectAllTokens,
     ...(dbDown ? {} : { db }),
     emailLinks: { secret: SECRET, publicApiUrl: "https://api.example.com" },
@@ -113,11 +114,16 @@ function setup({
     app,
     db,
     lines,
+    captured: errorReporter.captured,
     decisions: () => callsOf("decide_estimate"),
     reads: () => callsOf("estimate_page"),
   };
 }
 type App = ReturnType<typeof setup>["app"];
+
+/** The connection closes at the decision's commit. */
+const connectionLost = () =>
+  Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
 
 const goodToken = () => makeEstimateToken(SECRET, BUSINESS, ESTIMATE);
 
@@ -352,7 +358,7 @@ describe("estimate page: decided, closed or not ours", () => {
   });
 
   it("Given the connection is lost while an answer is saved, when Approve is pressed, then it answers the same 503 page, and the log has the error and not the token", async () => {
-    const { app, lines } = setup({ lostOnDecide: true });
+    const { app, lines } = setup({ failOnDecide: connectionLost() });
 
     const page = await press(app, "approved");
 
@@ -361,6 +367,29 @@ describe("estimate page: decided, closed or not ours", () => {
     expect(lines.join()).toContain("CONNECTION_CLOSED");
     expect(lines.join()).not.toContain(goodToken());
   });
+
+  it.each([
+    ["the connection is lost", connectionLost()],
+    ["the database is too slow", new postgres.PostgresError({ code: "57014", message: "timeout" })],
+  ])(
+    "Given %s, when Approve is pressed, then the error is logged once and reported once with the request and the route pattern, never the token",
+    async (_why, failOnDecide) => {
+      const { app, lines, captured } = setup({ failOnDecide });
+
+      const page = await press(app, "approved");
+
+      expect(page.status).toBe(503);
+      const requestId = page.headers.get("x-request-id");
+      expect(requestId).toBeTruthy();
+      expect(captured).toEqual([
+        { error: failOnDecide, context: { requestId, route: "/e/:token" } },
+      ]);
+      const errors = lines.filter((line) => JSON.parse(line).severity === "ERROR");
+      expect(errors).toHaveLength(1);
+      expect(JSON.parse(errors[0] as string)).toMatchObject({ requestId, route: "/e/:token" });
+      expect(lines.join() + JSON.stringify(captured)).not.toContain(goodToken());
+    },
+  );
 
   it("Given any answer of the page, when its headers are read, then it has no-store, no-referrer, noindex, no script, no framing and `form-action 'self'`, and no log line holds the token, a name or an address", async () => {
     const token = goodToken();

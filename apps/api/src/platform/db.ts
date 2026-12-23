@@ -58,8 +58,10 @@ const lostCodes = new Set([
   "ECONNRESET",
   "ETIMEDOUT",
   "EPIPE",
-  // The server stopped or was restarted.
+  // The server stopped, crashed or is starting up.
   "57P01",
+  "57P02",
+  "57P03",
 ]);
 /** The connection failed. When it was lost at the commit, the write may have been saved. */
 export const isConnectionLost = (error: unknown) =>

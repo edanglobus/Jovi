@@ -42,6 +42,7 @@ B517, `reference/v0-acceptance.md` F17 and Security, ADR 0020, design `v4/v0-rel
 - [x] Given a token that is not well formed, when it is opened, then it answers 404 with no database call
 - [x] Given the database is down, when the page is opened or answered, then it answers a 503 page: opened, that nothing changed; answered, to open the link again to see if the answer was saved
 - [x] Given the connection is lost while an answer is saved, when Approve is pressed, then it answers the same 503 page, and the log has the error and not the token
+- [x] Given the connection is lost or the database is too slow, when Approve is pressed, then the error is logged once and reported once with the request and the route pattern, never the token
 - [x] Given any answer of the page, when its headers are read, then it has no-store, no-referrer, noindex, no script, no framing and `form-action 'self'`, and no log line holds the token, a name or an address
 - [x] Given the owner web is hosted, when `/e/` or an unknown path under it is asked for, then the API answers, never the web page
 - [x] Given one address over the public page cap, when it opens `/e/{token}`, then it answers 429
