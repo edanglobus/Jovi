@@ -8,4 +8,6 @@
 - A listener or queue handler that can't work before a later time throws `TryLater(at)`
   (`platform/try-later.ts`, at most 25 hours ahead): the row waits, its try is given back and
   nothing is reported. Any other throw is a failure with retries
+- Rows of one business moved to the same time go 20 seconds apart, so businesses take turns (B526).
+  A listener's `at` is the earliest time, not the exact one
 - New behavior = new listener. Don't add calls inside the module that publishes

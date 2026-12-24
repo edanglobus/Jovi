@@ -441,3 +441,35 @@ describe("a 400 or 422 from Resend", () => {
     },
   );
 });
+
+// B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+describe("a 429 from Resend", () => {
+  const TEXT = "You have reached your sending quota for ann@example.com.";
+  const tooMany = (name: string) =>
+    fakeFetch(() => Response.json({ statusCode: 429, name, message: TEXT }, { status: 429 })).fetch;
+
+  it.each(["daily_quota_exceeded", "monthly_quota_exceeded"])(
+    "Given Resend answers 429 `daily_quota_exceeded` or `monthly_quota_exceeded`, when a message is sent, then the reason is `quota` and the error does not hold the answer's text (%s)",
+    async (name) => {
+      const error = await failure(tooMany(name));
+
+      expect(error).toBeInstanceOf(EmailSendFailed);
+      expect(error).toMatchObject({ reason: "quota", status: 429 });
+      expect(error?.cause).toBeUndefined();
+      expect(`${error?.stack} ${JSON.stringify(error)}`).not.toContain(TEXT);
+    },
+  );
+
+  it("Given Resend answers 429 `rate_limit_exceeded`, another name, or an answer that is not JSON, when a message is sent, then the reason is `unavailable`", async () => {
+    const notJson = fakeFetch(() => new Response("<html>slow down</html>", { status: 429 })).fetch;
+    const others = [tooMany("rate_limit_exceeded"), tooMany("something_else"), notJson];
+
+    const reasons = [];
+    for (const fetch of others) reasons.push((await failure(fetch))?.reason);
+    // A quota name is told apart, so `unavailable` above is a choice and not the only answer.
+    const quota = (await failure(tooMany("daily_quota_exceeded")))?.reason;
+
+    expect(reasons).toEqual(["unavailable", "unavailable", "unavailable"]);
+    expect(quota).toBe("quota");
+  });
+});

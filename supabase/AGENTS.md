@@ -310,7 +310,10 @@
   left, B223) and the old `platform.take_rate_limits`, now a security invoker wrapper for rolling deploys. pg_cron `delete-old-rate-limits`
   (`*/10 * * * *`) runs `platform.delete_old_rate_limits()` as the owner, granted to no one
 - Waiting is not failing (B467): `platform.event_later` and `platform.queue_later` (`jovi_api`) move
-  a waiting row to a time at most 25 hours ahead and give its try back (an email over the daily cap)
+  a waiting row to a time at most 25 hours ahead and give its try back (an email over the daily cap).
+  Rows of one business for the same time go 20 seconds apart, at most 100 places (B526)
+- `platform.email_cap_owner` (B526, `jovi_api`): the owner longest in the business, else the business id.
+  Only for the key of the daily email count, never logged or answered
 - Files (B170): `files.attachments` (RLS on, no policy, no grant; `jovi_api` uses
   `files.start_upload`, `finish_upload`, `read_target`, `job_attachments`). Who sees a job's files
   is the door `jobs.file_access` (`all` with `job.view_all`, `own` on the tech's active job).

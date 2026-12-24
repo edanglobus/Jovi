@@ -38,9 +38,10 @@ export interface EmailSender {
  * - rejected: this one email can't go out: the provider refused its address, or `checkMessage` its
  *   content. Do not retry as is, no alert
  * - not_allowed: our key, sender or request is wrong. Do not retry, alert
+ * - quota: the provider's emails of the day or month are used up. Try the next UTC day, alert
  * - unavailable: try later
  */
-export type EmailFailReason = "rejected" | "not_allowed" | "unavailable";
+export type EmailFailReason = "rejected" | "not_allowed" | "quota" | "unavailable";
 
 /** The message never holds the key, an address, the subject or the answer body (personal data). */
 export class EmailSendFailed extends Error {
