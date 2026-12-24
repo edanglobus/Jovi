@@ -15,6 +15,7 @@ export type StartError =
   | "too_big"
   | "not_found"
   | "taken"
+  | "job_tech_changed"
   | "too_many_pending_job"
   | "too_many_pending_user";
 

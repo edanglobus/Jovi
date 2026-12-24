@@ -1,7 +1,8 @@
 // Status moves and closes kept on the phone while there is no network (F15), in one list, sent
 // later in order with the same body and key: a job's moves and photos go before its close.
 // Specs: agent-os/specs/2026-12-14-2020-tech-offline, agent-os/specs/2026-12-15-0715-offline-moves,
-// agent-os/specs/2026-12-15-1510-photo-shrink, agent-os/specs/2026-12-24-0040-phone-close-own-id
+// agent-os/specs/2026-12-15-1510-photo-shrink, agent-os/specs/2026-12-24-0040-phone-close-own-id,
+// agent-os/specs/2026-12-24-0640-saved-moves-own-id
 import {
   type ApiResult,
   cleanLines,
@@ -72,6 +73,7 @@ const photoBodySchema = z
     mimeType: z.literal("image/jpeg"),
     sizeBytes: z.int().min(1),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    techId: z.uuid().optional(),
   })
   .refine((body) => body.fileName === keptPhotoName(body.attachmentId));
 export type PhotoBody = z.infer<typeof photoBodySchema>;
@@ -175,22 +177,22 @@ function entriesOf(saved: string | null): unknown[] {
   return [saved];
 }
 
+/**
+ * The list is one person's, so what it holds was made for their own jobs: an entry with no `techId`
+ * (an older build) gets their id, and the API refuses it once the job is someone else's (B577).
+ */
+const ownedBy = (userId: string, saved: SavedAction) =>
+  ({ ...saved, body: { ...saved.body, techId: saved.body.techId ?? userId } }) as SavedAction;
+
 /** The good entries, and the ones this build can't read exactly as they were saved (B573). */
 function readEntries(entries: unknown[], userId: string) {
   const items: SavedAction[] = [];
   const broken: unknown[] = [];
   for (const raw of entries) {
     const parsed = entrySchema.safeParse(cleanClose(raw as RawEntry, entries as RawEntry[]));
-    if (!parsed.success) {
-      broken.push(raw);
-      continue;
-    }
-    const saved = parsed.data as SavedAction;
-    // An older build saved no `techId`: the list is this person's, so the close is too (B572). Only
-    // now, as the id is no cleaned text that sends a refused close again.
-    items.push(
-      saved.kind === "close" ? { ...saved, body: { techId: userId, ...saved.body } } : saved,
-    );
+    // The id only now: it is no cleaned text that sends a refused close again.
+    if (parsed.success) items.push(ownedBy(userId, parsed.data as SavedAction));
+    else broken.push(raw);
   }
   return { items, broken };
 }
@@ -205,7 +207,21 @@ async function removeLists(storage: CloseStorage, userId: string): Promise<void>
   await storage.removeItem(`${OUTBOX_KEY_PREFIX}.${keyPart(userId)}`);
 }
 
-const byAge = (a: SavedAction, b: SavedAction) => a.savedAt - b.savedAt;
+/**
+ * Oldest first, but the closes of one job newest first, at the newest one's place: an older one was
+ * broken until this build could read it, and its amount must not land first (B578).
+ */
+const inOrder = (list: readonly SavedAction[]): SavedAction[] => {
+  const placeOf = (saved: SavedAction) =>
+    saved.kind === "close"
+      ? Math.max(
+          ...list
+            .filter((s) => s.kind === "close" && s.jobId === saved.jobId)
+            .map((s) => s.savedAt),
+        )
+      : saved.savedAt;
+  return [...list].sort((a, b) => placeOf(a) - placeOf(b) || b.savedAt - a.savedAt);
+};
 
 /**
  * One list per person: someone else on the same phone never sees or sends it. Writes run one at
@@ -246,7 +262,7 @@ export function createActionQueue(
     const closes = old.items.filter((s) => !known.has(s.key));
     const aside = old.broken.filter((raw) => !knownBroken.has(JSON.stringify(raw)));
     const both = {
-      items: [...current.items, ...closes].sort(byAge),
+      items: inOrder([...current.items, ...closes]),
       // The oldest leave first.
       broken: [...aside, ...current.broken].slice(-MAX_BROKEN),
     };
@@ -279,7 +295,7 @@ export function createActionQueue(
   ): Promise<void> => {
     const run = chain.then(async () => {
       await load();
-      const after = [...next(items)].sort(byAge);
+      const after = inOrder(next(items));
       const aside = dropBroken ? [] : broken;
       // A failed write throws here, before `items` changes: the list stays as it was.
       await write(after, aside);
@@ -297,6 +313,12 @@ export function createActionQueue(
       await load();
       return items;
     },
+    /** All of it as text, also the entries that can't be read. Throws when the list can't be read. */
+    async savedText(): Promise<string> {
+      await chain;
+      await load();
+      return JSON.stringify([items, broken]);
+    },
     /** The list as last loaded or changed, for screens. */
     snapshot: (): SavedAction[] => items,
     /** False until the saved list was read once: screens wait before offering a close. */
@@ -310,7 +332,11 @@ export function createActionQueue(
     save: (entry: NewAction) =>
       change((list) => [
         ...list.filter((s) => s.key !== entry.key),
-        { ...entry, savedAt: entry.savedAt ?? now(), notSent: null } as SavedAction,
+        ownedBy(userId, {
+          ...entry,
+          savedAt: entry.savedAt ?? now(),
+          notSent: null,
+        } as SavedAction),
       ]),
     remove: (key: string) => change((list) => list.filter((s) => s.key !== key)),
     /** A photo answered "wait" once more; answers nothing, the list holds the count. */
@@ -442,20 +468,25 @@ export type PhotoRoundParts = PhotoSenders & { device: PhotoDevice };
 type FileRemover = Pick<PhotoDevice, "remove" | "keptUri">;
 
 // Only the person's own kept photo is deleted: the name was read back from storage.
-const removeFile = (device: FileRemover | null, saved: SavedAction) => {
-  const uri = saved.kind === "photo" ? device?.keptUri(saved.body.fileName) : null;
-  return device && uri
-    ? // A file left behind only takes space; reporting waits on Sentry (ADR 0005).
-      device.remove(uri).catch(() => undefined)
-    : Promise.resolve();
+const removeKept = async (device: FileRemover | null, name: string) => {
+  const uri = device?.keptUri(name);
+  // A file left behind only takes space; reporting waits on Sentry (ADR 0005).
+  if (uri) await device?.remove(uri).catch(() => undefined);
 };
+const removeFile = async (device: FileRemover | null, saved: SavedAction) => {
+  if (saved.kind === "photo") await removeKept(device, saved.body.fileName);
+};
+
+/** What an action still in the list holds back: a close only its job's older closes, else the whole job. */
+const holdOf = ({ kind, jobId }: SavedAction) => (kind === "close" ? `close:${jobId}` : jobId);
 
 /**
  * Sends the waiting actions, oldest first, one round at a time: a round asked for while one runs
  * gets that round's answer. A round stops with no network or session, and before any send once
  * `isOwner` is false (someone else signed in: the API would take their token). Behind a move
  * that still waits or was not sent, or a photo that still waits, nothing more of that job is
- * sent: the order is kept (B170 takes files only while the job is active).
+ * sent: the order is kept (B170 takes files only while the job is active). Behind a close still in
+ * the list only the job's older closes wait.
  */
 export function createActionRounds(
   queue: Pick<ActionQueue, "list" | "remove" | "markNotSent" | "countWait">,
@@ -549,9 +580,9 @@ export function createActionRounds(
     return refused(saved, result.error);
   };
 
-  /** Sends one unless its job is held. A move still in the list holds the rest of its job back. */
+  /** Sends one unless it is held (`holdOf`). */
   const next = async (saved: SavedAction, round: Round, held: Set<string>): Promise<boolean> => {
-    if (held.has(saved.jobId)) return true;
+    if (held.has(saved.jobId) || held.has(holdOf(saved))) return true;
     if (saved.kind === "photo") {
       if (saved.notSent) return true;
       const left = await sendOnePhoto(saved, round);
@@ -559,7 +590,7 @@ export function createActionRounds(
       return left !== "stop";
     }
     const left = saved.notSent ? "kept" : await sendOne(saved, round);
-    if (left === "kept" && saved.kind === "move") held.add(saved.jobId);
+    if (left === "kept") held.add(holdOf(saved));
     return left !== "stop";
   };
 
@@ -708,6 +739,22 @@ export async function dropUnsent(
 ): Promise<void> {
   const dropped = await queue.dropWaiting();
   await Promise.all(dropped.map((saved) => removeFile(device, saved)));
+}
+
+/**
+ * Deletes the kept photos no saved entry names (B578): the app was killed with the close form open, or
+ * a broken entry was dismissed. Files are listed before the entries are read, so a photo picked
+ * meanwhile stays. Throws, with nothing deleted, when the list can't be read.
+ */
+export async function tidyPhotos(
+  queue: Pick<ActionQueue, "savedText">,
+  device: Pick<PhotoDevice, "keptNames" | "keptUri" | "remove"> | null,
+): Promise<void> {
+  if (!device) return;
+  const names = await device.keptNames();
+  const saved = await queue.savedText();
+  const lost = names.filter((name) => !saved.includes(name));
+  await Promise.all(lost.map((name) => removeKept(device, name)));
 }
 
 /**

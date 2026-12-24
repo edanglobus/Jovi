@@ -32,11 +32,14 @@ const savedJob = {
 describe("job status repo", () => {
   it("given a point, when the job moves, then move_status runs as the caller with the point and the job is mapped", async () => {
     const db = createFakeDb(() => [{ answer: { outcome: "moved", job: savedJob } }]);
-    const answer = await createJobStatusRepo(db).move(ANN, BUSINESS, JOB, "on_the_way", {
-      lat: 30.27,
-      lng: -97.74,
-      accuracyMeters: 12,
-    });
+    const answer = await createJobStatusRepo(db).move(
+      ANN,
+      BUSINESS,
+      JOB,
+      "on_the_way",
+      { lat: 30.27, lng: -97.74, accuracyMeters: 12 },
+      undefined,
+    );
     expect(db.calls[0]).toMatchObject({
       userId: ANN,
       params: [BUSINESS, JOB, "on_the_way", 30.27, -97.74, 12],
@@ -50,7 +53,14 @@ describe("job status repo", () => {
 
   it("given no point, when the job moves, then the point params are null", async () => {
     const db = createFakeDb(() => [{ answer: { outcome: "illegal" } }]);
-    const answer = await createJobStatusRepo(db).move(ANN, BUSINESS, JOB, "arrived", null);
+    const answer = await createJobStatusRepo(db).move(
+      ANN,
+      BUSINESS,
+      JOB,
+      "arrived",
+      null,
+      undefined,
+    );
     expect(db.calls[0]?.params).toEqual([BUSINESS, JOB, "arrived", null, null, null]);
     expect(answer).toEqual({ outcome: "illegal" });
   });

@@ -27,6 +27,7 @@ import {
   readAllUnsent,
   readUnsent,
   type SavedAction,
+  tidyPhotos,
   wipeActions,
 } from "../close-outbox";
 import { dropHeldJob, workKey } from "../moved-job";
@@ -99,8 +100,9 @@ function queueFor(userId: string): Queue {
     );
     queue = { ...store, rounds, device, jobLeft };
     queues.set(userId, queue);
-    // Load the saved list, so screens show it at once.
+    // Load the saved list, so screens show it at once, and delete the photos it does not name.
     void store.list().catch(() => undefined);
+    void tidyPhotos(store, device).catch(() => undefined);
   }
   return queue;
 }
@@ -168,6 +170,7 @@ export function useOutboxRounds() {
     setUnsentSource({
       read: () => readUnsent(queue),
       drop: () => dropUnsent(queue, queue.device),
+      tidy: () => tidyPhotos(queue, queue.device),
       readAll: () => readAllUnsent(queue),
     });
     const run = () => sendRound(queue, queryClient);

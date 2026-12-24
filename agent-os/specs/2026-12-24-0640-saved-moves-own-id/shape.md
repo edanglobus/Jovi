@@ -73,6 +73,11 @@ No new route. Both take one more optional body field and have one more error, th
 
 - Dismissing a refused newest close lets the older one go: the person still sees it as waiting
 - Files of a broken entry the person dismissed on Today go at the next start or sign out, not at once
-- The phone bundle is near its cap: replace code, don't add beside it, and measure
+- Nine cases of `close-outbox.test.ts` ("closes saved offline by an older build") put all closes on one job and
+  expected oldest first, which is now wrong for one job. Each close there has its own job now; the case of a refused
+  close with a newer one keeps one job and finds its close by key. No check was dropped
+- `asCallerOrRefused` in `platform/idempotency.ts`: the part of `onceAsCaller` that turns a `Refused` into its code, for
+  the two routes that take no key
+- The phone bundle is near its cap: replace code, don't add beside it. Measured: 5,529,854 bytes of 5,600,000 (Android, the bigger one)
 - **Not here**: the web's photo at an owner close (`finished-photo.ts`) can send the `techId` of the form
   later. Left for a `Web` row
