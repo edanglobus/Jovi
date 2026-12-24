@@ -69,9 +69,16 @@ under that parent, (states) the parent's "go with the system standards": `design
 - [x] Given a read answers 403, 404 or no business after its names showed, then those names leave the screen (states)
 - [x] Given the refusal is followed by a 500, then the names and phones stay away, on every page of Insights (B566)
 - [x] Given one month is refused, then another month seen before does not show its held names (B566)
-- [x] Given the current month is refused and the shown month fails in the same reload, then the shown month's names and numbers leave, and each is asked once (B566)
+- [x] Given the current month is refused and the shown month fails in the same reload, then the shown month's names and numbers leave, and it is asked again once (B566)
 - [x] Given Insights is refused after this page was seen, then back here a 500 does not show its held names (B566)
-- [x] Given a tech who is not found, then the months of Insights and of another tech stay held (B566)
+- [x] Given a tech who is not found, or a member who was removed, then a later 500 shows no held month of Insights or of another tech (B566; was "stay held": stricter, see `shape.md`)
+- [x] Given a tech who is not found, then Insights is only read again and shows its numbers (B566)
+- [x] Given the call again list is refused, then the best customers' held names leave too, also when their read then fails (B566)
+- [x] Given a read that needs `analytics.view_all` is refused, then the call again list's held names and phones don't come back (B566)
+- [x] Given Insights is refused, then the tech's held phone and balance don't show while they are asked again (B566)
+- [x] Given one business is refused, then what is held of another business stays (B566)
+- [x] Given some cards stay refused, then Insights is asked again and shows, and nothing is asked in a loop (B566)
+- [x] Given the refused list may be seen again, then Try again and coming back to the page ask for it (B566)
 
 ## States
 

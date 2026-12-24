@@ -56,10 +56,17 @@ stays in the four numbers: it names no one (B464).
 | Loading                             | One gray box in its place                                       | Header, then Insights' loading look. While only the list loads: a gray box in its place                                     |
 | Failed                              | "Customers who come back couldn't load", Try again (both reads) | Insights' error with Try again. Only the list failed: its card says "Customers to call again couldn't load"; the rest stays |
 | Failed after it showed              | Keeps what it had                                               | Keeps the numbers under "Couldn't refresh", also when only the list failed; offline: the offline banner                     |
-| Access gone (403, 404, no business) | The failed look; held names go away, also after a later 500     | The same. A refused `analytics.view_all` read drops all of them; the list is its own                                        |
+| Access gone (403, 404, no business) | The failed look; held names go away, also after a later 500     | The same, by the one rule under this table                                                                                  |
 | No `analytics.view_all`             | Insights' own "No access to insights"                           | The same, with no month menu, and nothing is asked                                                                          |
 | Empty                               | No jobs done: "No jobs done to compare"                         | Every card says its own: $0, "No jobs done to compare", "Not enough jobs to compare yet", "No good customers went quiet"    |
 | Under 10 jobs ever                  | Not shown, not asked                                            | Goes to Insights, which shows the first jobs                                                                                |
+
+**One rule for a refusal** (B566): any 403, 404 or `no_business` on any Insights read drops every other answer
+held of that business. What is on screen is asked again; another business's data stays. An earlier version kept
+the other months when a tech was not found. That was too weak: a removed member gets the same `not_found`, so
+names came back after a 500. The new rule is stricter, not weaker: nothing outlives a refusal, and a tech who
+really doesn't exist costs only a fresh read. A refused read is asked again when a page opens, the tab or the
+connection comes back, or on Try again, never because another read came back (that would loop).
 
 ## Web
 

@@ -33,6 +33,7 @@ import {
   reload,
   says,
   sentTo,
+  settle,
   shown,
   shownMonth,
   signIn,
@@ -855,7 +856,7 @@ describe("customers who come back: permissions", () => {
     expect(shown()).toContain("Reports couldn't load");
   });
 
-  it("Given the current month is refused and the shown month fails in the same reload, then the shown month's names and numbers leave, and each is asked once", async () => {
+  it("Given the current month is refused and the shown month fails in the same reload, then the shown month's names and numbers leave, and it is asked again once", async () => {
     const pages = [
       { at: PAGE, id: "getReturningCustomers", held: "Hill Country Rentals" },
       { at: "/insights", id: "getOwnerInsights", held: "Where the money went" },
@@ -874,7 +875,8 @@ describe("customers who come back: permissions", () => {
         expect(before, `${code} ${at}`).toContain(held);
         expect(shown(), `${code} ${at}`).not.toContain(held);
         expect(shown(), `${code} ${at}`).toContain("Reports couldn't load");
-        expect(sentTo(id).length - asked, `${code} ${at}`).toBe(2);
+        // The current month once; the shown one in the reload, and once more for the refusal.
+        expect(sentTo(id).length - asked, `${code} ${at}`).toBe(3);
       }
     }
   });
@@ -891,6 +893,98 @@ describe("customers who come back: permissions", () => {
     expect(before).toContain("Hill Country Rentals");
     expect(shown()).not.toContain("Hill Country Rentals");
     expect(shown()).toContain("Reports couldn't load");
+  });
+});
+
+describe("customers who come back: one refusal drops the rest", () => {
+  it("Given the call again list is refused, then the best customers' held names leave too, also when their read then fails", async () => {
+    for (const code of ["permission_denied", "not_found", "no_business"]) {
+      freshPage();
+      answer({});
+      answerQuiet();
+      await open(PAGE);
+      const before = shown();
+      api.answers.listCallAgain = () => failed(code);
+      api.answers.getReturningCustomers = () => failed("internal");
+
+      await reload();
+
+      expect(before, code).toContain("Hill Country Rentals");
+      expect(shown(), code).not.toContain("Hill Country Rentals");
+      expect(shown(), code).toContain("Reports couldn't load");
+    }
+  });
+
+  it("Given a read that needs `analytics.view_all` is refused, then the call again list's held names and phones don't come back", async () => {
+    for (const code of ["permission_denied", "not_found", "no_business"]) {
+      freshPage();
+      answer({});
+      answerQuiet();
+      await open(PAGE);
+      const before = [shown().includes("Nina Alvarez"), calls().length > 0];
+      api.answers.getReturningCustomers = () => failed(code);
+      api.answers.listCallAgain = () => failed("internal");
+      await reload();
+      answer({});
+
+      await reload();
+
+      expect(before, code).toEqual([true, true]);
+      expect(says("Kept from past customers"), code).toBe("$2,393");
+      expect(shown(), code).not.toContain("Nina Alvarez");
+      expect(calls(), code).toEqual([]);
+    }
+  });
+
+  it("Given some cards stay refused, then Insights is asked again and shows, and nothing is asked in a loop", async () => {
+    const refused = ["listCallAgain", "getMoneyToActOn", "getTechPay"];
+    const asks = ["getOwnerInsights", ...refused];
+    // Slow, as a real one: the cards that wait for the month go away and come back.
+    api.answers.getOwnerInsights = () =>
+      new Promise((done) => {
+        setTimeout(() => done(ok(decemberValue())), 12);
+      });
+    const comeBackToTab = async () => {
+      window.dispatchEvent(new Event("visibilitychange"));
+      for (let i = 0; i < 4; i += 1) await settle();
+      return asks.map((id) => sentTo(id).length);
+    };
+    await open("/insights");
+    const names = shown().includes("Nina Alvarez");
+    for (const id of refused) api.answers[id] = () => failed("permission_denied");
+
+    const first = await comeBackToTab();
+    for (let i = 0; i < 4; i += 1) await settle();
+    const later = asks.map((id) => sentTo(id).length);
+    const second = await comeBackToTab();
+
+    expect(names).toBe(true);
+    expect(later).toEqual(first);
+    // Each refused card once. The month: with the tab, and again for the refusals that found it held.
+    expect(second.slice(1).map((count, index) => count - (first[index + 1] ?? 0))).toEqual([
+      1, 1, 1,
+    ]);
+    expect((second[0] ?? 0) - (first[0] ?? 0)).toBeLessThanOrEqual(3);
+    expect(topic("Where the money went")).toBeDefined();
+    expect(shown()).not.toContain("Nina Alvarez");
+  });
+
+  it("Given the refused list may be seen again, then Try again and coming back to the page ask for it", async () => {
+    api.answers.listCallAgain = () => failed("permission_denied");
+    await open(PAGE);
+    const refused = shown().includes("Nina Alvarez");
+    answerQuiet();
+    await press(button("Try again"));
+    const pressed = shown().includes("Nina Alvarez");
+    api.answers.listCallAgain = () => failed("permission_denied");
+    await reload();
+    await goTo("/insights/history");
+    answerQuiet();
+
+    await goTo(PAGE);
+
+    expect([refused, pressed]).toEqual([false, true]);
+    expect(shown()).toContain("Nina Alvarez");
   });
 });
 

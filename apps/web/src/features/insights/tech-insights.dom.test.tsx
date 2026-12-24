@@ -80,6 +80,7 @@ const isOn = (name: string) => {
 };
 
 const WHERE = "Where the money from Dani's jobs went";
+const MONEY = "Where the money went";
 const SAME = "The same job, next to your other techs";
 const TYPES = "What you kept, by job type";
 const AREAS = "What you kept, by area";
@@ -496,22 +497,87 @@ describe("one tech: permissions", () => {
     expect(document.body.innerHTML).not.toContain(PHONE);
   });
 
-  it("Given a tech who is not found, then the months of Insights and of another tech stay held", async () => {
+  // Was "stay held": a removed member gets the same `not_found` as a tech who is not there, and what
+  // stayed held came back after a 500. The refusal can't tell the two apart, so nothing stays.
+  it("Given a tech who is not found, or a member who was removed, then a later 500 shows no held month of Insights or of another tech", async () => {
     const pages = ["/insights", `/insights/techs/${DANI}?month=2026-11`];
     await open("/insights");
+    const before = [topic(MONEY) !== undefined];
     await goTo(pages[1] as string);
+    before.push(topic(WHERE) !== undefined);
     await goTo(`/insights/techs/${MIKE}`);
-    const missing = title();
     api.answers.getOwnerInsights = () => failed("internal");
-    const stale: boolean[] = [];
+    const after: unknown[] = [];
 
     for (const at of pages) {
       await goTo(at);
-      stale.push(banner("Couldn't refresh") !== undefined && keptCard() !== undefined);
+      after.push([
+        topic(MONEY) ?? topic(WHERE),
+        shown().includes("Reports couldn't load"),
+        title(),
+      ]);
     }
 
-    expect(missing).not.toBe("Dani");
-    expect(stale).toEqual([true, true]);
+    expect(before).toEqual([true, true]);
+    expect(after).toEqual([
+      [undefined, true, "Insights"],
+      [undefined, true, "Tech"],
+    ]);
+  });
+
+  it("Given a tech who is not found, then Insights is only read again and shows its numbers", async () => {
+    await open("/insights");
+    await goTo(`/insights/techs/${MIKE}`);
+    const askedForMike = sentTo("getOwnerInsights").filter((one) => one?.techId === MIKE);
+    const asked = sentTo("getOwnerInsights").length;
+
+    await goTo("/insights");
+
+    expect(askedForMike).toHaveLength(1);
+    expect(sentTo("getOwnerInsights").length - asked).toBe(1);
+    expect(topic(MONEY)).toBeDefined();
+    expect(shown()).not.toContain("Couldn't refresh");
+  });
+
+  it("Given Insights is refused, then the tech's held phone and balance don't show while they are asked again", async () => {
+    for (const code of ["no_business", "permission_denied", "not_found"]) {
+      freshPage();
+      api.answers = {};
+      api.answers.getOwnerInsights = () => ok(daniValue());
+      phoneIs(PHONE);
+      owes(-12345);
+      await open();
+      const held = document.body.innerHTML;
+      api.answers.getOwnerInsights = () => failed(code);
+      await goTo("/insights");
+      api.answers.getOwnerInsights = () => ok(daniValue());
+      api.answers.listMembers = never;
+      api.answers.listBalances = never;
+
+      await goTo(page(DANI, "2026-12"));
+
+      expect(held, code).toContain(PHONE);
+      expect(held, code).toContain("123.45");
+      expect(title(), code).toBe("Dani");
+      expect(document.body.innerHTML, code).not.toContain(PHONE);
+      expect(shown(), code).not.toContain("123.45");
+    }
+  });
+
+  it("Given one business is refused, then what is held of another business stays", async () => {
+    await open("/insights");
+    const before = topic(MONEY) !== undefined;
+    api.answers.getOwnerInsights = () => failed("no_business");
+    await changeBusinesses({ [B]: EVERYTHING });
+    const refused = topic(MONEY);
+    api.answers.getOwnerInsights = () => failed("internal");
+
+    await changeBusinesses({ [A]: EVERYTHING });
+
+    expect(before).toBe(true);
+    expect(refused).toBeUndefined();
+    expect(banner("Couldn't refresh")).toBeDefined();
+    expect(topic(MONEY)).toBeDefined();
   });
 
   it("Given no `export.run`, then no export button on both pages", async () => {
