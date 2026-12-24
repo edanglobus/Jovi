@@ -17,7 +17,6 @@ import {
   rowButton,
   startClose,
   uploadFinished,
-  uploadStarted,
 } from "../../../test/close-job.fake";
 import {
   A,
@@ -248,9 +247,12 @@ describe("photo", () => {
     expect(sentTo("closeJob")).toHaveLength(1);
   });
 
-  it("Given the finish gets no answer or a 5xx, then the form says the photo may already be saved and the job isn't closed, and Try again finishes the same photo", async () => {
-    for (const code of ["service_unavailable", "internal_error"]) {
-      api.sent.length = 0;
+  it.each([
+    ["no answer", "service_unavailable"],
+    ["a 5xx", "internal_error"],
+  ])(
+    "Given the finish gets %s, then the form says the photo may already be saved and the job isn't closed, and Try again finishes the same photo",
+    async (_answer, code) => {
       api.answers.finishAttachmentUpload = () => failed(code);
       await filled();
       await choose();
@@ -263,13 +265,12 @@ describe("photo", () => {
       await press(inPanel("Try again"));
       await settlePhoto();
 
-      expect(said, code).toContain("The photo may already be saved");
-      expect(said, code).toContain("the job isn't closed");
-      expect(closes, code).toBe(0);
-      expect(sentTo("closeJob"), code).toHaveLength(1);
-      api.answers.startAttachmentUpload = uploadStarted;
-    }
-  });
+      expect(said).toContain("The photo may already be saved");
+      expect(said).toContain("the job isn't closed");
+      expect(closes).toBe(0);
+      expect(sentTo("closeJob")).toHaveLength(1);
+    },
+  );
 
   it("Given the panel was closed and the finish gets no answer, then the page says the photo may already be saved", async () => {
     let answer: (value: unknown) => void = () => undefined;

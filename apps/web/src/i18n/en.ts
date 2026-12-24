@@ -643,6 +643,13 @@ export const en = {
   "jobs.resend.declined": "Declined",
   "jobs.resend.send": "Resend to {count}",
   "jobs.resend.cancel": "Cancel",
+  // A Resend that landed after its list went (B587).
+  "jobs.resend.lateSent": "Offer sent again",
+  "jobs.resend.lateFailed": "Couldn't resend {job}",
+  "jobs.resend.lateTech": "A tech you picked can't get offers now. Open the job to pick again.",
+  "jobs.resend.lateNoAnswer": "No answer came back. Open the job to see if it was sent.",
+  "jobs.resend.lateMaybe": "Something went wrong. Open the job to see if it was sent.",
+  "jobs.resend.lateOther": "Something went wrong. Open the job to resend it.",
   // The job panel (B374, design v4 side-panel).
   "jobs.panel.about": "about {length}",
   "jobs.panel.hours": "{hours} hr",
@@ -729,6 +736,11 @@ export const en = {
   "jobs.cancel.refused": "You can't cancel jobs in this business.",
   "jobs.cancel.failed": "Couldn't cancel the job",
   "jobs.cancel.tryAgain": "Try again",
+  // A cancel refused after its check went (B587).
+  "jobs.cancel.lateFailed": "Couldn't cancel {job}",
+  "jobs.cancel.lateNoAnswer": "No answer came back. Open the job to see if it was canceled.",
+  "jobs.cancel.lateMaybe": "Something went wrong. Open the job to see if it was canceled.",
+  "jobs.cancel.lateOther": "Something went wrong. Open the job to cancel it again.",
   "jobs.money.title": "Money",
   "jobs.money.closedBy": "Closed {time} by {name} · {method}",
   "jobs.money.closed": "Closed {time} · {method}",

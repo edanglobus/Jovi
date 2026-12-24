@@ -104,9 +104,10 @@ function rowsOf({ resend, openOffers, declinedTechIds, userId, now }: ResendProp
 /** The panel's body while picking: the tech list in place of the job. */
 export function ResendForm(props: ResendProps) {
   const { resend } = props;
-  const { failure } = resend;
+  const { failure, listNotice } = resend;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+      {listNotice ? <Banner type="error" {...listNotice} /> : null}
       {failure ? (
         <Banner
           type="error"
