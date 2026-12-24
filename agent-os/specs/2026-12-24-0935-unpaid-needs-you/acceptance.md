@@ -13,6 +13,7 @@ Sources: V0 F16, `design/v4/ux-review/web-today.png`. Each line becomes one test
 - [x] Given a waiting invoice is marked paid, then it leaves `unpaid`; after Undo paid it is back
 - [x] Given a version sent 10 days ago and a newer one sent today, then `unpaid` is null
 - [x] Given a version sent 10 days ago and a newer draft, then `unpaid` has the sent version's total
+- [x] Given an invoice sent 8 days ago, when its email is sent again (`documents.resend_invoice`), then the days do not start again and it still counts
 - [x] Given a waiting invoice whose job is open, canceled or deleted, then it does not count
 - [x] Given a waiting invoice of $0.00, then `unpaid` is 1 invoice and 0
 

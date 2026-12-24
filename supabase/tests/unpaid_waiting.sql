@@ -5,7 +5,7 @@
 --   apps/api/src/modules/jobs/adapters/http. Its plan: hot_query_plans.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as $$
   select md5('b590 ' || name)::uuid
@@ -14,7 +14,7 @@ $$;
 -- Olive owns every business, one per case, so no case counts another's invoices. Hal the helper only
 -- sees every job of `week`. Bob owns only `bobs`.
 create temp table shops as select unnest(array['week', 'fresh', 'edge', 'three', 'calm', 'resent',
-  'redraft', 'not_done', 'free', 'olives', 'bobs']) as b;
+  'redraft', 'emailed', 'not_done', 'free', 'olives', 'bobs']) as b;
 insert into auth.users (id, phone, phone_confirmed_at)
   select pg_temp.id(p), '+1555590' || n, now()
     from (values ('olive', '0001'), ('hal', '0002'), ('bob', '0003')) x(p, n);
@@ -90,6 +90,7 @@ select pg_temp.job('resent', 'a'), pg_temp.invoice('resent', 'a', pg_temp.ago(10
        pg_temp.invoice('resent', 'a', pg_temp.ago(0), 9900, 0, 'sent', 2);
 select pg_temp.job('redraft', 'a'), pg_temp.invoice('redraft', 'a', pg_temp.ago(10), 9500),
        pg_temp.invoice('redraft', 'a', null, 9900, 0, 'draft', 2);
+select pg_temp.job('emailed', 'a'), pg_temp.invoice('emailed', 'a', pg_temp.ago(8), 9500);
 select pg_temp.job('not_done', 'open', 'accepted'), pg_temp.invoice('not_done', 'open', pg_temp.ago(10), 100);
 select pg_temp.job('not_done', 'off', 'canceled'), pg_temp.invoice('not_done', 'off', pg_temp.ago(10), 200);
 select pg_temp.job('not_done', 'gone', 'done', true), pg_temp.invoice('not_done', 'gone', pg_temp.ago(10), 400);
@@ -129,6 +130,14 @@ select is(pg_temp.waiting('resent'), null::jsonb,
   'Given a version sent 10 days ago and a newer one sent today, then `unpaid` is null');
 select is(pg_temp.waiting('redraft'), '{"invoices": 1, "total_cents": 9500}'::jsonb,
   'Given a version sent 10 days ago and a newer draft, then `unpaid` has the sent version''s total');
+-- Resend for real, as Olive: the answer and what waits after it.
+select set_config('request.jwt.claims',
+  json_build_object('sub', pg_temp.id('olive'), 'role', 'authenticated')::text, true);
+create temp table resend as select documents.resend_invoice(business_id, id) ->> 'outcome' as outcome
+  from documents.invoices where business_id = pg_temp.id('emailed');
+select is(jsonb_build_array((select outcome from resend), pg_temp.waiting('emailed')),
+  '["resent", {"invoices": 1, "total_cents": 9500}]'::jsonb,
+  'Given an invoice sent 8 days ago, when its email is sent again, then the days do not start again and it still counts');
 select is(pg_temp.waiting('not_done'), null::jsonb,
   'Given a waiting invoice whose job is open, canceled or deleted, then it does not count');
 select is(pg_temp.waiting('free'), '{"invoices": 1, "total_cents": 0}'::jsonb,
