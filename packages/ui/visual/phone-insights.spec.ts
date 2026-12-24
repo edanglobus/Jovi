@@ -6,6 +6,9 @@
 // phone-comparetable--three-employers    the same with Keyway: a type lists its employers under it
 // phone-columnchart--two-employers       six months, two bars each, with a legend
 // phone-runningchart--december           the blue card with three lines
+//
+// Spec: agent-os/specs/2026-12-24-0143-phone-insights (B461), as in design/v4/insights/phone-insights*.png:
+// phone-barlist--best-per-job, --next-to-the-team, phone-columnchart--stacked, phone-heatgrid--*, phone-outlinechart--*, phone-tabpage--person
 import { expect, test } from "@playwright/test";
 import { box, open } from "./phone-page";
 
@@ -15,6 +18,14 @@ const STORIES = [
   "phone-comparetable--three-employers",
   "phone-columnchart--two-employers",
   "phone-runningchart--december",
+  "phone-barlist--best-per-job",
+  "phone-barlist--next-to-the-team",
+  "phone-columnchart--stacked",
+  "phone-heatgrid--busy",
+  "phone-heatgrid--empty",
+  "phone-outlinechart--line",
+  "phone-outlinechart--bars",
+  "phone-tabpage--person",
 ];
 
 for (const width of [320, 393]) {
