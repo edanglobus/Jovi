@@ -89,7 +89,8 @@ in `tech-job/moved-job.ts`.
   contact field. Someone can type a name there; we don't scan text
 - **The settlement Excel** keeps its customer column, empty for a tech
 - **Known, not closed here**: a tech can save their own email on the customer within 24 h and send the
-  invoice to themselves. They had the same details while the job was open, and the owner sees `sentTo`
+  invoice to themselves. They had the same details while the job was open, and the owner sees `sentTo`.
+  Since B496 they only fill an empty one: `2026-12-24-0620-customer-email-after-close`
 
 No question for Edan: #206 decides the rule and nothing here touches money or access.
 

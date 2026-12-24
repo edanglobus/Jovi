@@ -12,7 +12,7 @@ permissions. No React, no Node-only APIs, no I/O.
   the same steps on web and phone; a message is a key, the words are each app's
 - `src/priced-form.ts` (B562): the typed items, tax and note an estimate and an invoice share, with their check
 - `src/estimate-form.ts` (B334): an estimate as typed text, its check into the request body or problem codes by
-  field, and `estimateActions`. For web and phone; it never adds up money
+  field, and `estimateActions`. A new one starts with a rate (B487). For web and phone; it never adds up money
 - `src/split.ts` (B474): `splitJob`, the one split rule, and `exampleSplit` for the share screens. Which
   percent counts stays in the API's ledger
 - `src/calendar/`: calendar time both apps use (F11): `businessClock`, `placeBlock`, `lanes`,

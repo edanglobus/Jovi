@@ -14,8 +14,8 @@ import {
 } from "../../auth";
 import { workKeyFor } from "../moved-job";
 import { type OfferAnswer, offerFlow, offerReadOptions, pressDecides } from "../offer-press";
+import { offersKey } from "../offers-read";
 import { screenState } from "../screen-state";
-import { offersKey } from "./use-offer-list";
 import { pressHold } from "./use-open-offer";
 
 export const offerKey = (businessId: string, jobId: string) => ["offer", businessId, jobId];

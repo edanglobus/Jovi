@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(37);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -679,6 +679,7 @@ select is(
         'analytics.get_started(uuid)', 'analytics.get_started_needed(uuid)', -- B537
         'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
+        'analytics.money_to_act_on(uuid,integer)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.own_month(uuid,text)',
         'analytics.own_week(uuid,date)', 'analytics.owner_insights(uuid,text,uuid)',
@@ -770,7 +771,7 @@ select is(
         'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.team_members(uuid)',
-        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean)',
+        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean)',
         'identity.user_id_by_phone(text)', 'identity.user_login_by_email(text)',
         'identity.user_login_by_username(text)', 'identity.user_login_email_taken(text)',
         'identity.user_login_of(uuid)',
@@ -849,6 +850,7 @@ select is(
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
+        'platform.email_cap_owner(uuid)', -- B526: whose day count an email of a business is on
         'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         -- B467: an event or queue item that waits for a later day, without spending a try.
@@ -1091,6 +1093,22 @@ create temp table returning_of_b as select isolation_test.returning_of_b() as an
 reset role;
 select is((select answer from returning_of_b), 'not_found not_found',
   'Given an owner of business A, when they ask for customers who come back to business B, then both answer not_found');
+
+-- B463: money to act on in another business is no business at all.
+create function isolation_test.money_of_b() returns text language plpgsql as $$
+begin
+  return analytics.money_to_act_on('00000000-0000-0000-0000-00000000000b', 10) ->> 'outcome';
+exception when undefined_function then return 'missing';
+end
+$$;
+grant execute on function isolation_test.money_of_b() to jovi_api;
+select set_config('request.jwt.claims', json_build_object(
+  'sub', '00000000-0000-0000-0000-0000000000a0', 'role', 'authenticated')::text, true);
+set local role jovi_api;
+create temp table money_of_b as select isolation_test.money_of_b() as answer;
+reset role;
+select is((select answer from money_of_b), 'not_found',
+  'Given an owner of business A, when they ask for money to act on in business B, then the answer is not_found');
 
 -- B459: a person's own pay in another business is no business at all.
 create function isolation_test.own_pay_of_b() returns text language plpgsql as $$

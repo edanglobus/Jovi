@@ -2,7 +2,7 @@
 
 import type { Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { afterAccept, offerRows } from "./offer";
+import { afterAccept } from "./offer";
 import { closeRoute, handBackRoute, jobRoute, offerRoute } from "./routes";
 import {
   afterMove,
@@ -80,18 +80,8 @@ describe("nextStep", () => {
 
 describe("3 taps max (product spec F2/F3)", () => {
   it("Given an offer on Today, when the tech taps the row, Accept job and the next step, then the job is on the way after 3 taps", () => {
-    const [row] = offerRows([
-      {
-        id: "0193b6a0-7c00-7000-8000-0000000000d1",
-        businessId: BUSINESS,
-        category: "job_offer",
-        jobId: JOB,
-        createdAt: "2026-12-14T15:00:00.000Z",
-        readAt: null,
-      },
-    ]);
-    // Tap 1: the row opens the offer.
-    expect(offerRoute(row?.businessId ?? "", row?.jobId ?? "")).toEqual({
+    // Tap 1: the card's words open the offer (tech-today.test.ts); its own Accept saves this tap (B352).
+    expect(offerRoute(BUSINESS, JOB)).toEqual({
       pathname: "/offer/[jobId]",
       params: { jobId: JOB, businessId: BUSINESS },
     });

@@ -119,6 +119,7 @@ export const tokens = {
         "busy2": "#CADCFF",
         "busy3": "#A3C2FB",
         "busy4": "#7AA6F5",
+        "late": "#D9822B",
         "best": "#0040C1"
       }
     }

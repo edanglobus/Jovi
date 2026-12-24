@@ -89,8 +89,3 @@ export const refreshEvery = (view: {
   errorCode: string | null;
 }): number | false =>
   view.appActive && view.focused && !isGoneCode(view.errorCode) ? CALENDAR_REFRESH_MS : false;
-
-// Today's old List / Calendar switch: none left. `app/(tabs)/today.tsx` still asks for it until PR 876 is
-// merged; then these two go, with their stand-ins in index.ts.
-export type TodayView = "list" | "calendar";
-export const todayViews = (_actions: readonly string[]): TodayView[] => [];

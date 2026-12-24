@@ -648,7 +648,9 @@ describe("POST /v1/invites/{inviteId}/resend by another way", () => {
       invite: { phone: null, email: "tia@example.com", channel: "email" },
       emailSent: true,
     });
-    expect(db.calls[0]?.params.slice(0, 5)).toEqual([
+    // The owner for the day's email count (B526) is read before it.
+    const resend = db.calls.find((call) => call.text.includes("resend_invite"));
+    expect(resend?.params.slice(0, 5)).toEqual([
       BUSINESS,
       INVITE,
       "email",

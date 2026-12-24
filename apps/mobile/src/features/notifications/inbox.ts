@@ -244,35 +244,41 @@ const techScreens: Partial<
   offer_canceled: "/offer/[jobId]",
 };
 
-const isFailedEmail = ({ category }: ClientNotification) =>
+type OpenedNotice = Pick<ClientNotification, "category" | "jobId" | "businessId">;
+
+const isFailedEmail = ({ category }: OpenedNotice) =>
   category === "invoice_email_failed" || category === "estimate_email_failed";
 
-const isEstimateAnswer = ({ category }: ClientNotification) =>
+const isEstimateAnswer = ({ category }: OpenedNotice) =>
   category === "estimate_approved" || category === "estimate_declined";
 
 /**
- * A tap marks an unread row read, then opens: an offer (or a canceled one) its offer screen, an answered fix the
+ * What a notice opens, from its row or its push (B389): an offer (or a canceled one) its offer screen, an answered fix the
  * job's money line (the job is done), other tech categories the job screen, a failed invoice or
  * estimate email the owner's job screen (B451, B532), an answered estimate that one for who sees every job there (B333),
- * other owner categories and unknown kinds the Today tab. No job: nothing.
+ * other owner categories and unknown kinds the Today tab. No job: null.
  */
+export function openTarget(n: OpenedNotice, actions: BusinessActions): TapTarget {
+  if (n.jobId === null) return null;
+  const seesEveryJob = actions[n.businessId]?.includes("job.view_all") ?? false;
+  if (isFailedEmail(n) || (isEstimateAnswer(n) && seesEveryJob)) {
+    return ownerJobRoute(n.jobId, n.businessId);
+  }
+  // An unknown kind may be a tech's or an owner's; Today works for both (B511).
+  if (n.category === "unknown" || notificationAudience[n.category] === "owner") {
+    return "/today";
+  }
+  const params = { jobId: n.jobId, businessId: n.businessId };
+  const pathname = techScreens[n.category] ?? "/job/[jobId]";
+  return { pathname, params };
+}
+
+/** A tap on a row marks it read when it is unread, then opens its target. */
 export function tapAction(
   n: ClientNotification,
   actions: BusinessActions = {},
 ): { markRead: boolean; open: TapTarget } {
-  const markRead = n.readAt === null;
-  if (n.jobId === null) return { markRead, open: null };
-  const seesEveryJob = actions[n.businessId]?.includes("job.view_all") ?? false;
-  if (isFailedEmail(n) || (isEstimateAnswer(n) && seesEveryJob)) {
-    return { markRead, open: ownerJobRoute(n.jobId, n.businessId) };
-  }
-  // An unknown kind may be a tech's or an owner's; Today works for both (B511).
-  if (n.category === "unknown" || notificationAudience[n.category] === "owner") {
-    return { markRead, open: "/today" };
-  }
-  const params = { jobId: n.jobId, businessId: n.businessId };
-  const pathname = techScreens[n.category] ?? "/job/[jobId]";
-  return { markRead, open: { pathname, params } };
+  return { markRead: n.readAt === null, open: openTarget(n, actions) };
 }
 
 export type ListState = "loading" | "failed" | "offline" | "empty" | "ready";

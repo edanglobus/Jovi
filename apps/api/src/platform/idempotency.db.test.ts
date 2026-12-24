@@ -476,7 +476,8 @@ describe("a repeated close", () => {
     const s = await shop();
     const jobId = await arrivedJob(s);
     const key = randomUUID();
-    const withEmail = () => close(s, s.ann, jobId, key, { customerEmail: "dana@example.com" });
+    // The owner: a tech never replaces the saved email (B496).
+    const withEmail = () => close(s, s.owner, jobId, key, { customerEmail: "dana@example.com" });
     const emailWrites = async () => {
       const [row] = await db.admin<{ n: number }[]>`
         select count(*)::int as n from audit.log l join jobs.jobs j on j.customer_id = l.row_id

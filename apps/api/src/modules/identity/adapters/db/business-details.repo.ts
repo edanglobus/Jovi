@@ -1,5 +1,5 @@
 // Postgres side of BusinessDetailsRepo: identity.business_details and identity.update_business
-// (migrations 20261215003000, B295 google place, B195 settle-up day, B537 setup answers), of BusinessTimeZoneRepo: identity.member_time_zone (B164),
+// (migrations 20261215003000, B295 google place, B195 settle-up day, B537 setup answers, B487 tax rate), of BusinessTimeZoneRepo: identity.member_time_zone (B164),
 // and of BusinessManageCheck: identity.check_business_manage (B295).
 import { type BusinessAddress, type BusinessDetails, nextSettleUpOn } from "@jovi/shared";
 import { z } from "zod";
@@ -41,6 +41,7 @@ const detailsRow = z
     settle_up_weekday: z.int(),
     trade: savedTrade,
     works_alone: z.boolean().nullable(),
+    tax_basis_points: z.int().nullish(),
   })
   .transform(
     (b): BusinessDetails => ({
@@ -58,6 +59,8 @@ const detailsRow = z
       // B537: left out while not known.
       ...(b.trade !== null && { trade: b.trade }),
       ...(b.works_alone !== null && { worksAlone: b.works_alone }),
+      // B487: left out while none is saved.
+      ...(typeof b.tax_basis_points === "number" && { taxBasisPoints: b.tax_basis_points }),
     }),
   );
 
@@ -75,6 +78,7 @@ const updateAnswer: z.ZodType<UpdateBusinessOutcome> = z.discriminatedUnion("out
       "invalid_name",
       "invalid_address",
       "invalid_google_place",
+      "invalid_tax_rate",
     ]),
   }),
 ]);
@@ -113,10 +117,10 @@ export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & Busines
       }),
     update: (userId, businessId, change) =>
       db.asCaller(userId, async (query) => {
-        // null keeps a field; the flags tell "clear the phone or address" from "keep it". The
+        // null keeps a field; the flags tell "clear it" from "keep it". The
         // address goes as text: a string bound to a jsonb param is read as one JSON string.
         const [row] = await query<{ answer: unknown }>(
-          "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11) as answer",
+          "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11, $12, $13) as answer",
           [
             businessId,
             change.name ?? null,
@@ -135,6 +139,8 @@ export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & Busines
             change.googlePlace === null,
             change.settleUpWeekday ?? null,
             change.worksAlone ?? null,
+            change.taxBasisPoints ?? null,
+            change.taxBasisPoints === null,
           ],
         );
         return updateAnswer.parse(row?.answer);

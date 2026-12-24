@@ -17,6 +17,9 @@ const addressOf = (from: string) => from.match(/<([^>]+)>\s*$/)?.[1] ?? from.tri
 /** Drops control characters, line and paragraph separators, quotes, <> and backslash (header safety). */
 const cleanName = (name: string) => name.replace(/[\p{Cc}\p{Zl}\p{Zp}"<>\\]/gu, "");
 
+/** The 429s that last until a new day or month. `rate_limit_exceeded` is only a busy second. */
+const quotaNames: unknown[] = ["daily_quota_exceeded", "monthly_quota_exceeded"];
+
 /**
  * A 400 or 422 is about one bad address only when it names the `to` field, or is JSON without a
  * message. Anything else (a bad `from`, an answer we can't read) may be our side, so it must alert.
@@ -34,6 +37,13 @@ async function reasonFor(answer: Response): Promise<EmailFailReason> {
     return typeof message !== "string" || message === "" || message.includes("`to`")
       ? "rejected"
       : "not_allowed";
+  }
+  if (status === 429) {
+    const json = (await answer.json().catch(() => undefined)) as
+      | { name?: unknown }
+      | null
+      | undefined;
+    return quotaNames.includes(json?.name) ? "quota" : "unavailable";
   }
   if (status === 401 || status === 403) return "not_allowed";
   return "unavailable";

@@ -19,7 +19,7 @@ import { act, type ReactNode, useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
 import type { LinkComponent, LinkProvider } from "../src/features/ui";
-import { finishedValue, novemberOf142 } from "./owner-insights.fake";
+import { finishedValue, moneyValue, novemberOf142 } from "./owner-insights.fake";
 
 export const A = "0193b6a0-7c00-7000-8000-00000000000a";
 export const B = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -156,6 +156,7 @@ export const buildingExport = (id: unknown, businessId: unknown) => ({
 const usual: Answers = {
   getMonthInsights: (input) => ok(monthValue(monthOf(input))),
   getOwnerInsights: (input) => ok(finishedValue(monthOf(input), novemberOf142)),
+  getMoneyToActOn: () => ok(moneyValue()),
   listBalances: () => ok({ balances: [] }),
   listMembers: () => ok({ members: [] }),
   listMyBusinesses: () =>

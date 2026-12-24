@@ -1,7 +1,8 @@
 // The phone side of push behind one port: permission, Android channels and the Expo push token
-// (B359), and the buttons on a push and what the person pressed (B361). The expo adapter is
-// expo-push-device.ts; tests use fake-push-device.ts.
-// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-22-1130-offer-push-buttons
+// (B359), and the buttons on a push what the person pressed
+// (B361) or tapped, and which pushes show in front (B389). The expo adapter is expo-push-device.ts; tests use fake-push-device.ts.
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-22-1130-offer-push-buttons,
+// 2026-12-24-0430-push-opens-job
 import type { PushChannel } from "@jovi/shared";
 import type { PhonePermission } from "./permission";
 
@@ -15,11 +16,14 @@ export interface PushButton {
   needsUnlock: boolean;
 }
 
+/** The action of a normal tap, on the push itself. No button has this id. */
+export const PUSH_TAP = "tap";
+
 /** A person tapped a push or pressed one of its buttons. */
 export interface PushResponse {
   /** The push's id on this phone, for dismiss(). */
   id: string;
-  /** The button's id; a normal tap has the phone's own. */
+  /** The button's id, or PUSH_TAP. */
   action: string;
   /** As it came with the push: check it before use. */
   data: unknown;
@@ -51,6 +55,11 @@ export interface PushDevice extends PhonePermission {
   clearResponse(): Promise<void>;
   /** Takes one push away from the phone's list. */
   dismiss(id: string): Promise<void>;
+  /**
+   * Asked with the data of each push that arrives while the app is in front. true: banner, list
+   * and sound; false: nothing. A new rule replaces the last one.
+   */
+  showInFront(decide: (data: unknown) => boolean): void;
 }
 
 /** An app built before expo-notifications: can't tell, never asks, never has a token. */
@@ -67,4 +76,5 @@ export const unavailablePushDevice: PushDevice = {
   onResponse: () => () => undefined,
   clearResponse: async () => undefined,
   dismiss: async () => undefined,
+  showInFront: () => undefined,
 };

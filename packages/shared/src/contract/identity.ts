@@ -7,8 +7,10 @@ import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
 import { customerEmailSchema } from "./customers";
+import { taxBasisPoints } from "./estimates";
 import { jobTypeSchema, WEEKDAYS } from "./jobs";
 import { defineRoute } from "./route";
+import { cleanLine } from "./text-inputs";
 
 /** True for an IANA time zone name the runtime knows ("America/New_York"). */
 export function isTimeZone(name: string): boolean {
@@ -41,7 +43,7 @@ export const createBusiness = defineRoute({
   noBusinessCheck: "The caller has no business yet: this call makes one and its owner",
   body: z.object({
     id: z.uuid().describe("Made on the device (UUIDv7)"),
-    name: z.string().trim().min(1).max(80),
+    name: cleanLine(z.string().trim().min(1).max(80)),
     timeZone: z.string().refine(isTimeZone, "Unknown time zone").describe("IANA name"),
     tradePack: z.enum(tradePackKeys).describe("The first one stays (B537), unless it was other"),
     defaultTechPercent: z.int().min(0).max(100).default(DEFAULT_TECH_PERCENT),
@@ -147,6 +149,9 @@ export const businessDetailsSchema = z.object({
     .boolean()
     .optional()
     .describe("The owner's answer in setup: alone, or with techs (B537); left out: not answered"),
+  taxBasisPoints: taxBasisPoints
+    .optional()
+    .describe("The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"),
 });
 
 export type BusinessDetails = z.infer<typeof businessDetailsSchema>;
@@ -213,12 +218,12 @@ export const updateBusinessDetails = defineRoute({
   path: "/v1/businesses/{businessId}",
   tag: "identity",
   summary:
-    "Change the business's name, phone, address, time zone, Google place, settle-up day or whether the owner works alone. Only the fields sent change; phone or address null clears it, an address is sent whole. Answers the whole business",
+    "Change the business's name, phone, address, time zone, Google place, settle-up day, tax rate or whether the owner works alone. Only the fields sent change; phone, address or tax rate null clears it, an address is sent whole. Answers the whole business",
   access: "business.manage",
   params: businessParams,
   body: z
     .object({
-      name: z.string().trim().min(1).max(80).optional(),
+      name: cleanLine(z.string().trim().min(1).max(80)).optional(),
       phone: phoneSchema.nullable().optional().describe("Typed any way; saved as E.164"),
       address: businessAddressInput.nullable().optional(),
       timeZone: z.string().refine(isTimeZone, "Unknown time zone").optional().describe("IANA name"),
@@ -234,6 +239,12 @@ export const updateBusinessDetails = defineRoute({
         .optional()
         .describe(
           "B537; what the owner says in setup. The tech share and invites stay as they are",
+        ),
+      taxBasisPoints: taxBasisPoints
+        .nullable()
+        .optional()
+        .describe(
+          "B487; the tax rate a new estimate starts with, 825 is 8.25%. null clears it. Saved estimates and invoices never change",
         ),
     })
     .refine((body) => Object.values(body).some((value) => value !== undefined), {
@@ -367,7 +378,7 @@ export const createInvite = defineRoute({
     .object({
       businessId: z.uuid(),
       ...inviteContactFields,
-      name: z.string().trim().min(1).max(INVITE_NAME_MAX),
+      name: cleanLine(z.string().trim().min(1).max(INVITE_NAME_MAX)),
       techPercent: z.int().min(0).max(100).optional().describe("Default: the business's percent"),
     })
     .refine(contactFits, contactProblem),
@@ -1032,7 +1043,7 @@ export const signUp = defineRoute({
     email: loginEmailSchema,
     code: emailCodeSchema,
     password: newPasswordSchema,
-    name: z.string().trim().min(1).max(80),
+    name: cleanLine(z.string().trim().min(1).max(80)),
     phone: phoneSchema
       .optional()
       .describe("Contact only, never a login. Typed any way; saved as E.164"),

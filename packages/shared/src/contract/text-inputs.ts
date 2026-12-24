@@ -1,7 +1,8 @@
 // The text rules of the routes' inputs, in one place so two routes with the same field can't differ.
 // Answers keep their own schemas: a text saved with a tab before these rules must still be read.
 // Specs: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B524),
-// agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+// agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552),
+// agent-os/specs/2026-12-24-0430-clean-text-left (B571)
 import { z } from "zod";
 import { anyControl, controlExceptLines, halfCharacter } from "../control-characters";
 

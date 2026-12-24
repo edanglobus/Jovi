@@ -40,6 +40,18 @@ export function drillChip(drill: JobsDrill, names: DrillNames): string {
   return name === null ? t("ui.drill.doneIn", { month }) : t("ui.drill.chip", { name, month });
 }
 
-/** The /jobs route's search: a good drill as it is, anything else dropped whole (plain list). */
-export const jobsSearch = (search: Record<string, unknown>): Partial<JobsDrill> =>
-  jobsDrillSearch(search) ?? {};
+/** The one view a link opens (`UNPAID_JOBS_HREF`, B463); a month drill wins over it. */
+type LinkedView = "unpaid";
+export const linkedView = (search: Record<string, unknown>): LinkedView | null =>
+  search.view === "unpaid" && search.month === undefined ? "unpaid" : null;
+
+/**
+ * The /jobs route's search: a good drill as it is, or the view of a link; anything else is dropped
+ * whole (plain list).
+ */
+export const jobsSearch = (
+  search: Record<string, unknown>,
+): Partial<JobsDrill> & { view?: LinkedView } => {
+  const view = linkedView(search);
+  return view ? { view } : (jobsDrillSearch(search) ?? {});
+};
