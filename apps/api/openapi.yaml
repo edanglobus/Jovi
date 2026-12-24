@@ -5005,9 +5005,8 @@ paths:
   /v1/customers/search:
     post:
       operationId: searchCustomers
-      summary:
-        The customers list, newest first, across your businesses where you see customers, or one.
-        Search by part of the name, the last address, or 4 or more phone digits
+      summary: The customers list, newest first or by last job, across your businesses where you see
+        customers, or one. Search by part of the name, the last address, or 4 or more phone digits
       tags:
         - customers
       security:
@@ -5038,6 +5037,13 @@ paths:
                   type: string
                   minLength: 2
                   maxLength: 100
+                order:
+                  description:
+                    "By the start of lastJob, latest first; a customer without one stands at when they were
+                    saved. Left out: the last saved first. Keep it the same for every page of a
+                    list"
+                  type: string
+                  const: last_job
       responses:
         "200":
           description: Done

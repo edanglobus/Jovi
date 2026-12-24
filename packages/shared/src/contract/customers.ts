@@ -146,13 +146,20 @@ export const searchCustomers = defineRoute({
   path: "/v1/customers/search",
   tag: "customers",
   summary:
-    "The customers list, newest first, across your businesses where you see customers, or one. Search by part of the name, the last address, or 4 or more phone digits",
+    "The customers list, newest first or by last job, across your businesses where you see customers, or one. Search by part of the name, the last address, or 4 or more phone digits",
   access: "signed_in",
   noBusinessCheck:
     "Reads across the caller's businesses; a businessId filter is checked, and the database keeps only businesses where the caller has customer.view, live",
   body: pageQuerySchema.extend({
     businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
     q: searchInput.optional().describe("Part of the name, the last address, or phone digits"),
+    // Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580)
+    order: z
+      .literal("last_job")
+      .optional()
+      .describe(
+        "By the start of lastJob, latest first; a customer without one stands at when they were saved. Left out: the last saved first. Keep it the same for every page of a list",
+      ),
   }),
   response: {
     status: 200,
