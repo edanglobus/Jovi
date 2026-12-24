@@ -313,6 +313,23 @@ export const statusPointSchema = z.object({
 
 export type StatusPoint = z.infer<typeof statusPointSchema>;
 
+// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535),
+// agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577)
+/** The tech a move, a file, a close or its preview was made for. Lower case, as the database answers ids. */
+export const seenTechId = z
+  .uuid()
+  .toLowerCase()
+  .optional()
+  .describe(
+    "The job's tech the person saw. Always send it; without it (older apps) it counts for the job's tech of now, unchecked",
+  );
+/** 409 of the routes that take `seenTechId`, when the sent `techId` is not the job's tech now. */
+export const jobTechChanged = {
+  status: 409,
+  code: "job_tech_changed",
+  when: "techId is not the job's tech now. Nothing was saved: read the job again",
+} as const;
+
 // Spec: agent-os/specs/2026-12-14-0300-job-status
 export const moveJobStatus = defineRoute({
   id: "moveJobStatus",
@@ -327,6 +344,7 @@ export const moveJobStatus = defineRoute({
     businessId: z.uuid(),
     status: z.enum(movableStatuses),
     location: statusPointSchema.optional().describe("The phone's GPS point, if allowed"),
+    techId: seenTechId,
   }),
   response: { status: 200, schema: z.object({ job: jobSchema }) },
   errors: [
@@ -340,6 +358,7 @@ export const moveJobStatus = defineRoute({
       code: "illegal_status_change",
       when: "The job can't move to this status from its current one",
     },
+    jobTechChanged,
   ],
 });
 
@@ -395,22 +414,6 @@ export const closeSchema = z.object({
     .describe("null when the customer canceled"),
 });
 export type JobClose = z.infer<typeof closeSchema>;
-
-// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535)
-/** The tech a close or its preview was made for. Lower case, as the database answers ids. */
-export const seenTechId = z
-  .uuid()
-  .toLowerCase()
-  .optional()
-  .describe(
-    "The job's tech the person saw. Always send it; without it (older apps) the close is for the job's tech of now, unchecked",
-  );
-/** 409 of `closeJob` and `previewJobClose` when the sent `techId` is not the job's tech now. */
-export const jobTechChanged = {
-  status: 409,
-  code: "job_tech_changed",
-  when: "techId is not the job's tech now. Nothing was saved: read the job again",
-} as const;
 
 // Spec: agent-os/specs/2026-12-14-0400-close-job, before arrived: 2026-12-23-0951-owner-close-early
 export const closeJob = defineRoute({
