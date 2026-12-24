@@ -119,6 +119,8 @@ the words stay in each app's `en.ts`, the same sentences as the web's.
 
 The cap is 5,600,000 bytes. Open PRs 873 and 876 leave no room together, so **this merges after 882 (B575)**. Own growth: at most
 25,000 bytes, with the three old Me rows and their rules deleted. Never raise the cap here.
+Measured after the build: 43,740 bytes, over this line. It is all this feature's own code (no library, nothing pulled in), and the
+cap still has room. Whether that is fine is open: see the PR.
 
 ## Small choices (Autopilot default, easy to change)
 

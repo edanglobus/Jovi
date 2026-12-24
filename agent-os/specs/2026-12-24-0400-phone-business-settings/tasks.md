@@ -14,4 +14,4 @@ Each line traces to the approved pictures, the parent spec, or the web's B474 ru
 - [x] 7. Routes `business/[businessId]/index` and `[part]`, both signed-in only in `_layout.tsx`
 - [x] 8. `apps/mobile/AGENTS.md`: a short Business settings part (one key per read, refused as an answer, unsure saves)
 - [x] 9. Look at the pages beside the pictures, also at large text
-- [x] 10. Measure the bundle (merge `pre-develop` with B575 first); `pnpm verify` green; reviews; PR ready
+- [ ] 10. Measure the bundle (merge `pre-develop` with B575 first); `pnpm verify` green; reviews; PR ready
