@@ -34,6 +34,8 @@ import {
   searchJobs,
   searchJobsTable,
   suggestAddresses,
+  tableReasons,
+  todayReasons,
   undoOwnJob,
 } from "../index";
 import { buildOpenApi } from "./openapi";
@@ -1174,6 +1176,28 @@ describe("Cancel reason filters: input", () => {
 
     expect(equal).toEqual(bodies.map(() => ["canceledTo"]));
     expect(after).toEqual(bodies.map(() => ["canceledTo"]));
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0141-unpaid-in-job-lists (B564)
+describe("unpaid in the job lists: input", () => {
+  const input = {
+    id: "0193b6a0-7c00-7000-8000-0000000000e1",
+    businessId: "0193b6a0-7c00-7000-8000-00000000000a",
+  };
+  const bodies = [searchJobs.body, searchJobsTable.body, exportJobs.body, queueJobsExport.body];
+
+  it("Given `unpaid`, when the body is parsed, then true passes for both job lists and both exports, and anything else fails", () => {
+    const taken = bodies.map((body) => body.safeParse({ ...input, unpaid: true }));
+    const refused = bodies.map((body) => body.safeParse({ ...input, unpaid: false }));
+
+    for (const result of taken) expect(result.data).toMatchObject({ unpaid: true });
+    expect(refused.map((result) => result.success)).toEqual(bodies.map(() => false));
+  });
+
+  it("Given the reasons, then the table adds unpaid last and Today's reasons do not have it", () => {
+    expect(tableReasons).toEqual(["late", "no_tech", "not_closed", "unpaid"]);
+    expect(todayReasons).not.toContain("unpaid");
   });
 });
 

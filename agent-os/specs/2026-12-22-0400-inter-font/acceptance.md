@@ -4,6 +4,9 @@ Each line becomes one test with the same words. Tests: `apps/web/src/styles/font
 `apps/web/src/styles/css-variables.test.ts`, `apps/mobile/src/features/shell/fonts.test.ts`,
 `packages/shared/src/tokens.test.ts`, `apps/web/src/features/ui/components.test.tsx`.
 
+> Changed by B365 (`../2026-12-24-0142-system-font`): no preload, San Francisco on Apple devices, no iOS font files, a new
+> `--font-family` and `phoneFont` per platform. The lines on those below tell how it was.
+
 ## Web
 
 - [x] Given `apps/web/public/fonts/inter-latin-wght-normal.woff2`, then it equals the file of

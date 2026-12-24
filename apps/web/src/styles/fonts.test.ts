@@ -1,13 +1,15 @@
 /// <reference types="node" />
-// Spec: agent-os/specs/2026-12-22-0400-inter-font (B339). Inter is self-hosted: one variable
-// Latin file in public/fonts, preloaded by index.html, declared in fonts.css with swap.
+// Specs: agent-os/specs/2026-12-22-0400-inter-font (B339) and 2026-12-24-0142-system-font (B365).
+// Inter is self-hosted: one variable Latin file in public/fonts, declared in fonts.css with swap.
+// Apple devices show their own font and never download it.
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tokens } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { FONT_FALLBACK, fontStack, INTER_FILE, INTER_URL } from "./fonts";
+import { INTER_FILE, INTER_URL } from "./fonts";
 
 const webRoot = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path: string) => readFileSync(join(webRoot, path), "utf8");
@@ -34,19 +36,32 @@ describe("Inter on the web", () => {
     expect(read("public/fonts/OFL.txt")).toContain("SIL OPEN FONT LICENSE Version 1.1");
   });
 
-  it('Given apps/web/index.html, then its head preloads /fonts/inter-latin-wght-normal.woff2 with as="font", type="font/woff2" and crossorigin', () => {
-    const head = read("index.html").match(/<head>([\s\S]*)<\/head>/)?.[1] ?? "";
+  it("Given apps/web/index.html, then it has no font preload, so an Apple device never downloads Inter", () => {
+    const html = read("index.html");
 
-    const preload = head.match(/<link\b[^>]*rel="preload"[^>]*>/g) ?? [];
+    const links = html.match(/<link\b[^>]*>/g) ?? [];
 
-    expect(preload).toHaveLength(1);
-    expect(preload[0]).toContain(`href="${INTER_URL}"`);
-    expect(preload[0]).toContain('as="font"');
-    expect(preload[0]).toContain('type="font/woff2"');
-    expect(preload[0]).toMatch(/\scrossorigin(?:\s|=|\/|>)/);
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((link) => /preload|prefetch|as="font"/.test(link))).toEqual([]);
+    expect(html).not.toContain(INTER_FILE);
   });
 
-  it('Given src/styles/fonts.css, then it has one @font-face for family "Inter" whose src is the preloaded URL, with font-display: swap, a weight range that holds every weight of the v4 type scale (tokens.text), and the package\'s Latin unicode-range', () => {
+  it("Given apps/web/index.html, then #root holds one word that is hidden (visibility: hidden, aria-hidden) and set in var(--font-family), so other devices ask for Inter before the script runs", () => {
+    // The deploy checks look for this exact opening tag.
+    const inside = read("index.html").match(/<div id="root">([\s\S]*?)<\/div>/)?.[1] ?? "";
+
+    const [, attributes = "", word = ""] =
+      inside.trim().match(/^<(?:span|p)\b([^>]*)>([^<]*)<\/(?:span|p)>$/) ?? [];
+
+    expect(word.trim()).toMatch(/^[A-Za-z]+$/);
+    expect(attributes).toContain('aria-hidden="true"');
+    expect(attributes).toMatch(/style="[^"]*visibility:\s*hidden/);
+    expect(attributes).toMatch(/style="[^"]*font-family:\s*var\(--font-family\)/);
+    // The browser downloads no font for text it does not lay out.
+    expect(attributes).not.toMatch(/display:\s*none|\shidden(?:\s|=|$)/);
+  });
+
+  it('Given src/styles/fonts.css, then it has one @font-face for family "Inter" whose src is the self-hosted file, with font-display: swap, a weight range that holds every weight of the v4 type scale (tokens.text), and the package\'s Latin unicode-range', () => {
     const faces = fontFaces();
     const face = faces[0] ?? "";
     const range = face.match(/font-weight:\s*(\d+)\s+(\d+)\s*;/);
@@ -72,15 +87,22 @@ describe("Inter on the web", () => {
     expect(read("src/main.tsx")).toMatch(/^import "\.\/styles\/fonts\.css";$/m);
   });
 
-  it("Given a family, when fontStack runs, then it is the quoted family and then the system fallback, so text never shows a serif while Inter loads", () => {
-    expect(fontStack("Inter")).toBe('"Inter", ui-sans-serif, system-ui, sans-serif');
-    expect(FONT_FALLBACK).toBe("ui-sans-serif, system-ui, sans-serif");
-  });
-
   it("Given fonts.css, then table cells and [data-money] use font-variant-numeric: tabular-nums", () => {
     const rule = fontsCss().match(/([^{}]+)\{\s*font-variant-numeric:\s*tabular-nums;\s*\}/);
     const selectors = (rule?.[1] ?? "").split(",").map((selector) => selector.trim());
 
     expect(selectors).toEqual(expect.arrayContaining(["td", "[data-money]"]));
+  });
+});
+
+describe("Apple's font license", () => {
+  it("Given the files git tracks, then no font file is named San Francisco or SF Pro", () => {
+    const run = spawnSync("git", ["ls-files", ":/"], { cwd: webRoot, encoding: "utf8" });
+
+    const fonts = run.stdout.split("\n").filter((path) => /\.(ttf|otf|ttc|woff2?)$/i.test(path));
+
+    expect(run.status, run.stderr).toBe(0);
+    expect(fonts.some((path) => path.endsWith(INTER_FILE))).toBe(true);
+    expect(fonts.filter((path) => /san[\s_-]?francisco|sf[\s_-]?pro/i.test(path))).toEqual([]);
   });
 });

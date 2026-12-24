@@ -7,6 +7,7 @@ import {
   type Cents,
   DEFAULT_LOCALE,
   formatMoney,
+  insightHead,
   type OwnJobPay,
   valueOrThrow,
 } from "@jovi/shared";
@@ -131,13 +132,16 @@ export const letterWeekday = (day: string) => longWeekday(day).slice(0, 1);
 export const dayOfMonth = (month: string, day: number) =>
   `${month}-${String(day).padStart(2, "0")}`;
 
+/** "December 5: $1,204": a point of a chart, read aloud. */
+export const dayAmount = (day: string, amount: string) =>
+  t("myMonth.point", { day: longDay(day), amount });
+
 /** A bar's length against the biggest, 0 to 1. A loss has no bar. */
 export const sizeOf = (cents: number, biggest: number): number =>
   biggest > 0 ? Math.max(0, cents) / biggest : 0;
 
 /** The title names something, or the topic is the title. */
-export const headOf = (topic: string, title: string | null) =>
-  title === null ? { title: topic } : { topic, title };
+export const headOf = insightHead;
 
 /** "$260.00 less $55.00 parts, your 35%". */
 export function payLine({ amountCents, partsCents, techPercent }: OwnJobPay): string {

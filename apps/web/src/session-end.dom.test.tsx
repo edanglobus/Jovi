@@ -141,6 +141,7 @@ const jobRow = (owner: Owner): JobListItem => ({
   closedAt: "2026-12-18T17:00:00.000Z",
   amountCents: owner.amountCents,
   paymentMethod: "cash",
+  unpaidInvoice: null,
 });
 
 /** The names the login read answers (B483), by person; none: the answer has no `name`. */
@@ -161,7 +162,9 @@ function answerTo(owner: Owner, method: string, path: string, body: { name?: str
     "POST /v1/jobs/search": {
       items: [jobRow(owner)],
       nextCursor: null,
-      totals: [{ businessId: owner.businessId, jobs: 1, amountCents: owner.amountCents }],
+      totals: [
+        { businessId: owner.businessId, jobs: 1, amountCents: owner.amountCents, unpaidCents: 0 },
+      ],
     },
     "POST /v1/jobs-table/search": tablePage([jobRow(owner)]),
     "GET /v1/calendar": {

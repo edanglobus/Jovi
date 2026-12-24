@@ -73,6 +73,7 @@ const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
   closedAt: "2026-12-10T19:00:00.000Z",
   amountCents: 18000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
   ...parts,
 });
 
@@ -80,8 +81,8 @@ const page = (parts: Partial<JobSearchPage> = {}): JobSearchPage => ({
   items: [item()],
   nextCursor: null,
   totals: [
-    { businessId: SECOND_BUSINESS, jobs: 5, amountCents: 50000 },
-    { businessId: BUSINESS, jobs: 23, amountCents: 298000 },
+    { businessId: SECOND_BUSINESS, jobs: 5, amountCents: 50000, unpaidCents: 0 },
+    { businessId: BUSINESS, jobs: 23, amountCents: 298000, unpaidCents: 0 },
   ],
   ...parts,
 });

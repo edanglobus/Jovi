@@ -642,11 +642,14 @@ export {
   type TodayItem,
   type TodayReason,
   type TodayTech,
+  tableReasons,
   techClashSchema,
   todayItemSchema,
   todayReasons,
   todayTechSchema,
+  type UnpaidInvoice,
   undoOwnJob,
+  unpaidInvoiceSchema,
 } from "./contract/jobs";
 export {
   type Balance,
@@ -812,6 +815,18 @@ export {
 } from "./i18n/translator";
 // New record ids (B184).
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
+// What Insights says and draws, the same in both apps (B461, moved down from the web).
+export {
+  hasNoJobs,
+  type InsightTextKey,
+  insightHead,
+  insightSizes,
+  insightTexts,
+  lastDayOf,
+  type OwnerInsightTools,
+  ownerInsightWords,
+  runningChart,
+} from "./insights";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
 // What an invite form and its waiting list decide (B480, moved down from the web).

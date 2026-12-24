@@ -2,6 +2,8 @@
 // give the Figma name), "Jovi / Space & Radius" and text styles "Jovi/…". Screens still use them
 // through @jovi/shared until the screens move to `tokens`; B355 deletes this file.
 // Moved here from @jovi/shared unchanged (B338): no new value goes here, but one Edan asks for.
+import { phoneFont } from "./phone-font";
+import { tokens } from "./tokens";
 
 export const colors = {
   background: "#F2F2F4", // bg
@@ -40,38 +42,36 @@ export type TextStyle = {
   fontVariant?: readonly "tabular-nums"[];
 };
 
-// B339: Inter, embedded in the phone build and self-hosted on the web.
-const font = "Inter";
 const tabular = ["tabular-nums"] as const;
 
 // Line heights and spacing are from Figma where the style exposes them.
 export const textStyles = {
   largeTitle: {
-    fontFamily: font,
+    fontFamily: phoneFont,
     fontSize: 34,
     lineHeight: 40,
     fontWeight: "600",
     letterSpacing: -0.8,
   },
-  title1: { fontFamily: font, fontSize: 28, fontWeight: "600" },
-  title2: { fontFamily: font, fontSize: 22, fontWeight: "600" },
-  headline: { fontFamily: font, fontSize: 17, fontWeight: "600" },
-  body: { fontFamily: font, fontSize: 17, fontWeight: "400" },
+  title1: { fontFamily: phoneFont, fontSize: 28, fontWeight: "600" },
+  title2: { fontFamily: phoneFont, fontSize: 22, fontWeight: "600" },
+  headline: { fontFamily: phoneFont, fontSize: 17, fontWeight: "600" },
+  body: { fontFamily: phoneFont, fontSize: 17, fontWeight: "400" },
   callout: {
-    fontFamily: font,
+    fontFamily: phoneFont,
     fontSize: 15,
     lineHeight: 20,
     fontWeight: "400",
     letterSpacing: -0.1,
   },
-  subhead: { fontFamily: font, fontSize: 14, lineHeight: 18, fontWeight: "500" },
-  footnote: { fontFamily: font, fontSize: 13, fontWeight: "400" },
-  caption: { fontFamily: font, fontSize: 12, lineHeight: 16, fontWeight: "500" },
-  numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600", fontVariant: tabular },
-  numberL: { fontFamily: font, fontSize: 24, fontWeight: "600", fontVariant: tabular },
+  subhead: { fontFamily: phoneFont, fontSize: 14, lineHeight: 18, fontWeight: "500" },
+  footnote: { fontFamily: phoneFont, fontSize: 13, fontWeight: "400" },
+  caption: { fontFamily: phoneFont, fontSize: 12, lineHeight: 16, fontWeight: "500" },
+  numberXl: { fontFamily: phoneFont, fontSize: 40, fontWeight: "600", fontVariant: tabular },
+  numberL: { fontFamily: phoneFont, fontSize: 24, fontWeight: "600", fontVariant: tabular },
 } as const satisfies Record<string, TextStyle>;
 
 export const typography = {
-  fontFamily: font,
+  fontFamily: tokens.font.sans, // the web's list, as --font-sans
   minSize: 12,
 } as const;

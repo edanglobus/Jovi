@@ -114,11 +114,14 @@ export const showCountQuery = (ctx: SearchContext, picks: SearchPicks, q: string
 export const nextJobsCursor = (page: JobSearchPage): string | undefined =>
   page.nextCursor ?? undefined;
 
-const totalsOf = (totals: JobSearchPage["totals"], businessId: string) =>
+/** What a business's jobs come to: how many, and the done ones' money. */
+type JobsTotal = Pick<JobSearchPage["totals"][number], "businessId" | "jobs" | "amountCents">;
+
+const totalsOf = (totals: JobsTotal[], businessId: string) =>
   totals.find((line) => line.businessId === businessId) ?? { jobs: 0, amountCents: 0 };
 
 /** "23 jobs" and "$2,980 total" of the shown business. */
-export function jobsLine(totals: JobSearchPage["totals"], businessId: string) {
+export function jobsLine(totals: JobsTotal[], businessId: string) {
   const line = totalsOf(totals, businessId);
   return {
     jobs: t("search.jobs", { count: line.jobs }),
@@ -126,7 +129,7 @@ export function jobsLine(totals: JobSearchPage["totals"], businessId: string) {
   };
 }
 
-export const showButtonLabel = (totals: JobSearchPage["totals"], businessId: string): string =>
+export const showButtonLabel = (totals: JobsTotal[], businessId: string): string =>
   t("search.showJobs", { count: totalsOf(totals, businessId).jobs });
 
 /** The owner's Technician group reads today's calendar; a tech sees only own jobs, so none. */

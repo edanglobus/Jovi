@@ -25,9 +25,12 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   live in `@jovi/tokens` (`theme.css`, Tailwind v4), loaded through `@jovi/ui/web/styles.css`
   (B341, no preflight); the unlayered `tokens.css` wins the one shared name (`--radius-full`), a
   test pins that list. Screens move to classes from B343
-- **Font**: Inter, self-hosted (B339): `public/fonts/` (a byte copy of `@fontsource-variable/inter`),
-  preloaded in `index.html`, `@font-face` with `font-display: swap` in `src/styles/fonts.css`.
-  Never a font CDN. Money digits are tabular (`td`, `data-money`)
+- **Font**: the system font on Apple devices, Inter on all others (B365). The list is `font.sans` in
+  `@jovi/tokens`: Apple names, then Inter, then `system-ui` (before Inter it would hide Inter on
+  Windows and Android). Inter is self-hosted (B339): `public/fonts/` (a byte copy of
+  `@fontsource-variable/inter`), `@font-face` with `font-display: swap` in `src/styles/fonts.css`.
+  Never preload it, Apple devices would download it too: the hidden word in `index.html` asks for it
+  early. Never a font CDN, never an SF Pro file (Apple's license). Money digits are tabular (`td`, `data-money`)
 - **Lint fence** (B341, ADR 0022, `biome.json`): no vendor UI import in `apps/` (shadcn, Base UI,
   Radix, RNR, Uniwind, Lucide, TanStack Table, Tailwind helpers: use `@jovi/ui/web`), no raw hex
   string in `src/` (`scripts/lint/no-raw-hex.grit`, tests left out), and `style={{...}}` warns

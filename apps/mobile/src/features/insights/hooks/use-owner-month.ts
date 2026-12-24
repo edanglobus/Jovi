@@ -1,0 +1,85 @@
+// The reads of the owner's Insights, one tech and the four parts (B461). Rules in ../insights.ts.
+import type { OwnerInsights } from "@jovi/shared";
+import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { api } from "../../auth";
+import { useAppActive } from "../../shell";
+import {
+  type InsightsAccess,
+  insightsPage,
+  ownerMonthOptions,
+  readOf,
+  techPhoneOptions,
+} from "../insights";
+import { isRefused, type Refused } from "../own-pay";
+import { useReadAgain } from "./use-read-again";
+
+interface Who {
+  userId: string;
+  /** Null: the person may not see it, so nothing is asked. */
+  access: InsightsAccess | null;
+}
+
+const NOWHERE: InsightsAccess = { businessId: "", canAddJob: false, canCall: false };
+
+/** Insights asked the running month without its name: the same month opens at once, and is read again. */
+function sameMonth(client: QueryClient, key: QueryKey, month: string | null) {
+  const held = client.getQueryData<OwnerInsights | Refused>(key);
+  return held && !isRefused(held) && held.month === month ? held : undefined;
+}
+
+/** One month of the business, or of one tech in it; `month` null: the running one. */
+export function useOwnerMonth(options: Who & { month: string | null; techId?: string }) {
+  const { userId, access, month, techId = null } = options;
+  const { businessId } = access ?? NOWHERE;
+  const client = useQueryClient();
+  const isFront = useAppActive();
+  const ask = {
+    call: api.call,
+    userId,
+    businessId,
+    canOpen: access !== null,
+    isFront,
+    techId,
+  };
+  const query = useQuery({
+    ...ownerMonthOptions({ ...ask, month }),
+    initialData: () =>
+      sameMonth(client, ownerMonthOptions({ ...ask, month: null }).queryKey, month),
+  });
+  const readAgain = useReadAgain(userId);
+  return { read: readOf(query), isReading: query.isFetching, readAgain };
+}
+
+/** Insights and its months: the arrows ask another one. */
+export function useInsights({ userId, access }: Who) {
+  const [asked, setAsked] = useState<{ month: string | null; current: string | null }>({
+    month: null,
+    current: null,
+  });
+  const { read, ...rest } = useOwnerMonth({ userId, access, month: asked.month });
+  const page = insightsPage({
+    read,
+    ...asked,
+    canOpen: access !== null,
+    canAddJob: access?.canAddJob ?? false,
+    now: new Date(),
+  });
+  return {
+    page,
+    /** The running month is asked without its name, so its answer is still there. */
+    step: (month: string) =>
+      setAsked({ month: month === page.running ? null : month, current: page.running }),
+    ...rest,
+  };
+}
+
+/** The tech's phone, or null while it is not known. */
+export function useTechPhone({ userId, access, techId }: Who & { techId: string }) {
+  const { businessId, canCall } = access ?? NOWHERE;
+  const isFront = useAppActive();
+  const { data } = useQuery(
+    techPhoneOptions({ call: api.call, userId, businessId, techId, canOpen: canCall, isFront }),
+  );
+  return data ?? null;
+}

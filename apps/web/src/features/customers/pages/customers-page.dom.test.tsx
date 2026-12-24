@@ -128,6 +128,7 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => {
     closedAt: null,
     amountCents: null,
     paymentMethod: null,
+    unpaidInvoice: null,
     ...parts,
   };
 };
@@ -140,7 +141,7 @@ const listOf = (
 
 const jobsOf = (
   items: JobListItem[],
-  totals = { jobs: items.length, amountCents: 0 },
+  totals: { jobs: number; amountCents: number } = { jobs: items.length, amountCents: 0 },
   nextCursor: string | null = null,
 ) =>
   ({
@@ -148,7 +149,7 @@ const jobsOf = (
     value: {
       items,
       nextCursor,
-      totals: totals.jobs > 0 ? [{ businessId: A, ...totals }] : [],
+      totals: totals.jobs > 0 ? [{ businessId: A, unpaidCents: 0, ...totals }] : [],
     },
   }) as Answer;
 
@@ -454,8 +455,8 @@ describe("customers page customer drawer", () => {
         items: [job()],
         nextCursor: null,
         totals: [
-          { businessId: B, jobs: 9, amountCents: 999_00 },
-          { businessId: A, jobs: 1, amountCents: 5_000 },
+          { businessId: B, jobs: 9, amountCents: 999_00, unpaidCents: 0 },
+          { businessId: A, jobs: 1, amountCents: 5_000, unpaidCents: 0 },
         ],
       },
     });
