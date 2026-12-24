@@ -27,6 +27,9 @@ Each line becomes one test with the same words. "Counted" and "papers" (receipt,
 - [ ] Given rows of a business that are delivered, or due before that time, when another is moved, then they take no place
 - [ ] Given over 100 rows of a business that wait for the same time, when one more is moved, then it waits 100 places (33 minutes 20 seconds) and not longer
 - [ ] Given 30 held receipts of A, written before 2 of B, when the next day starts, then B's 2 go out before A's fourth (`email-cap.db.test.ts`)
+- [ ] Given those held receipts and an API that wakes up hours late, when it delivers once, then A and B still take turns (`email-cap.db.test.ts`)
+- [ ] Given held events that are all overdue, when `platform.claim_events` runs, then it takes and answers them by the time they waited for, so B has its turn before A's second
+- [ ] Given events that were never moved, when `platform.claim_events` runs, then they come in the order they were written
 
 ## The change notice (`email-cap.test.ts`, `password-logins.routes.test.ts`)
 

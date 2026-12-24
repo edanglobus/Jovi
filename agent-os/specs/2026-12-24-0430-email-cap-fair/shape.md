@@ -30,6 +30,11 @@ uses most of the new day before another gets a turn.
   business's first held email goes at 00:01, every second one 20 seconds later (the timers look every 10)
 - "Already wait for that time": state `waiting` and due from `at` to under `at` + 34 minutes, the row itself not
   counted. At most 100 places, so the last goes 33 minutes and 20 seconds after `at`
+- **Due rows are claimed by `next_try_at`, then `created_at`, then `id`** (`platform.claim_events`; it was
+  `created_at`; `claim_queue` goes by `run_at` already). Prod scales to zero: after a late wake all places
+  are overdue at once, and the turns must still hold. New index `outbox_due_order`; `outbox_due` is dropped
+- An event that never waited has `next_try_at` = `created_at`, so normal events keep the order they were
+  written in. A retried one now goes at the place of its retry time, no longer before all newer ones
 - Within one business the order stays oldest first, as held rows are claimed in that order. The outbox
   and the queue each count their own rows
 - Same signature, limits (25 hours on `at`) and grants. The running API version works with it
@@ -43,6 +48,7 @@ Today it is not counted, so many of them on a full day could use up the codes' s
 - **It is always sent**: it warns a person whose account may be stolen. Past 50, or when the count fails, it goes
   out too. Past 50 the alert `email_daily_cap_reached` fires (once a day, as today)
 - No owner count and no retry: `emailCap.countNotice()` in `confirmEmailChange`, just before the send
+- Follow-up, backlog row B585: limit email changes per person a day, as notices past 50 still go out
 
 ## 4. Resend's own quota means "try later"
 
@@ -85,9 +91,9 @@ No new route, field or code. An owner of several businesses can get the invite 4
 
 `apps/api/src/platform`, `apps/api/src/integrations/email`, `apps/api/src/app.ts`,
 `apps/api/src/modules/messaging` (`on-the-way.ts` only), `apps/api/src/modules/identity` (invites, email change),
-`supabase/migrations` (from `20261224110000`), `supabase/tests`, `infra/terraform/bootstrap/alerts.tf`,
+`supabase/migrations` (from `20261224140000`), `supabase/tests`, `infra/terraform/bootstrap/alerts.tf`,
 `infra/README.md`, `agent-os/standards/api/events.md`, `agent-os/product/reference/infrastructure.md`,
-`supabase/AGENTS.md`. Tables: none changed; reads `identity.memberships`, moves rows of `platform.outbox` and
+`supabase/AGENTS.md`. Tables: no column changed; `platform.outbox` gets another index; reads `identity.memberships`, moves rows of `platform.outbox` and
 `platform.queue`. Not `invoice-email.ts` or `email-footer` (PR 877), not the contract or `openapi.yaml` (PR 879).
 
 ## Autopilot defaults (small, easy to change)

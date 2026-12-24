@@ -63,3 +63,31 @@ begin
    where q.id = queue_later.id and q.state = 'waiting';
 end
 $$;
+
+-- Due rows go by the time they waited for, not by when they were written. Else, after a sleep (prod
+-- scales to zero) everything is due at once and one business's old rows go before anyone's turn.
+-- An event that never waited is due the moment it is written, so those keep their order.
+-- As in 20261215065000 but for the order. Same signature and grants.
+create or replace function platform.claim_events(max integer)
+returns setof platform.outbox
+language plpgsql security definer set search_path = '' as $$
+begin
+  return query
+  with picked as (
+    select o.id, o.next_try_at from platform.outbox o
+     where o.state = 'waiting' and o.next_try_at <= now()
+     order by o.next_try_at, o.created_at, o.id
+     limit claim_events.max
+       for update skip locked
+  ), claimed as (
+    update platform.outbox o
+       set attempts = o.attempts + 1, next_try_at = now() + interval '60 seconds'
+      from picked
+     where o.id = picked.id
+    returning o.*
+  )
+  -- picked keeps the time from before the lease.
+  select c.* from claimed c join picked p on p.id = c.id
+   order by p.next_try_at, c.created_at, c.id;
+end
+$$;

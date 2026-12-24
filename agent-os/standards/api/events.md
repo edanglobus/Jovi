@@ -9,5 +9,6 @@
   (`platform/try-later.ts`, at most 25 hours ahead): the row waits, its try is given back and
   nothing is reported. Any other throw is a failure with retries
 - Rows of one business moved to the same time go 20 seconds apart, so businesses take turns (B526).
-  A listener's `at` is the earliest time, not the exact one
+  A listener's `at` is the earliest time, not the exact one. Due rows are claimed by `next_try_at`,
+  not by when they were written, so turns also hold after the API slept
 - New behavior = new listener. Don't add calls inside the module that publishes

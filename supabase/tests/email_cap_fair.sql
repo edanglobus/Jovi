@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(13);
 
 -- Fixtures, written as the database owner. A and B move rows; C to F answer who the owner is.
 create function pg_temp.u(kind text, n text) returns uuid language sql immutable as $$
@@ -214,6 +214,50 @@ select is(
   (select array[pg_temp.event(event), pg_temp.item(item)] from late),
   array['00:33:20', '00:33:20'],
   'Given over 100 rows of a business that wait for the same time, when one more is moved, then it waits 100 places (33 minutes 20 seconds) and not longer'
+);
+
+-- Late wake: the API slept past every time, so all rows are due at once ----------------------------
+
+-- Writes one waiting event, `written` and `due` minutes ago.
+create function pg_temp.old_event(b text, n int, written int, due int) returns void
+language sql as $$
+  insert into platform.outbox (business_id, name, payload, occurred_at, created_at, next_try_at)
+  values (pg_temp.u('b', b), 'JobDone', jsonb_build_object('n', n), now(),
+          now() - make_interval(mins => written), now() - make_interval(mins => due))
+$$;
+
+-- Claims as the API. Answers 'business n' in the order answered.
+create function pg_temp.claimed(max int) returns text[] language plpgsql as $$
+declare
+  found text[];
+begin
+  set local role jovi_api;
+  select array_agg(right(c.business_id::text, 1) || ' ' || (c.payload ->> 'n') order by c.place)
+    into found
+    from platform.claim_events(claimed.max) with ordinality
+           as c (id, business_id, name, payload, occurred_at, created_at, state, attempts,
+                 next_try_at, delivered_at, last_error, place);
+  reset role;
+  return found;
+end
+$$;
+
+delete from platform.outbox;
+select pg_temp.old_event('a', 1, 600, 60), pg_temp.old_event('a', 2, 599, 59),
+       pg_temp.old_event('a', 3, 598, 58), pg_temp.old_event('b', 1, 500, 60);
+select is(
+  array[pg_temp.claimed(2)::text, pg_temp.claimed(10)::text],
+  array['{"a 1","b 1"}', '{"a 2","a 3"}'],
+  'Given held events that are all overdue, when `platform.claim_events` runs, then it takes and answers them by the time they waited for, so B has its turn before A''s second'
+);
+
+delete from platform.outbox;
+select pg_temp.old_event('a', 3, 1, 1), pg_temp.old_event('b', 2, 2, 2),
+       pg_temp.old_event('a', 1, 3, 3);
+select is(
+  pg_temp.claimed(10),
+  array['a 1', 'b 2', 'a 3'],
+  'Given events that were never moved, when `platform.claim_events` runs, then they come in the order they were written'
 );
 
 -- Permissions --------------------------------------------------------------------------------------

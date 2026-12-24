@@ -437,7 +437,8 @@ describe("fair order for held receipts", () => {
     });
   }
 
-  it("Given 30 held receipts of A, written before 2 of B, when the next day starts, then B's 2 go out before A's fourth", async () => {
+  /** 30 held receipts of A, then 2 of B, all waiting for midnight(2). */
+  async function heldReceipts() {
     // Today's noon, so tomorrow's 00:01 is still ahead of the database's clock.
     vi.setSystemTime(new Date(NOON.getTime() + 24 * 60 * 60_000));
     const world = makeWorld();
@@ -450,6 +451,14 @@ describe("fair order for held receipts", () => {
        where business_id = ${b.businessId}`;
     for (let n = 0; n < 3; n++) await world.app.outbox.deliverDue();
     expect(world.mails("Your receipt")).toHaveLength(0);
+    /** Whose receipts went out, in order. */
+    const sentTo = () =>
+      world.mails("Your receipt").map((m) => (m.to === "bob@example.com" ? "B" : "A"));
+    return { world, sentTo };
+  }
+
+  it("Given 30 held receipts of A, written before 2 of B, when the next day starts, then B's 2 go out before A's fourth", async () => {
+    const { world, sentTo } = await heldReceipts();
 
     // The next day starts: 00:01 is now, and each tick of the timer is 20 seconds later.
     vi.setSystemTime(midnight(2));
@@ -463,12 +472,26 @@ describe("fair order for held receipts", () => {
          where state = 'waiting'`;
     }
 
-    const sentTo = world.mails("Your receipt").map((m) => (m.to === "bob@example.com" ? "B" : "A"));
-    expect(sentTo).toHaveLength(32);
-    const fourthOfA = sentTo
+    const order = sentTo();
+    expect(order).toHaveLength(32);
+    const fourthOfA = order
       .map((shopName, at) => (shopName === "A" ? at : -1))
       .filter((at) => at >= 0)[3];
-    expect(sentTo.slice(0, fourthOfA).filter((shopName) => shopName === "B")).toHaveLength(2);
+    expect(order.slice(0, fourthOfA).filter((shopName) => shopName === "B")).toHaveLength(2);
+  }, 120_000);
+
+  it("Given those held receipts and an API that wakes up hours late, when it delivers once, then A and B still take turns", async () => {
+    const { world, sentTo } = await heldReceipts();
+
+    // Every row is overdue, each still in its own place.
+    vi.setSystemTime(midnight(2));
+    await db.admin`
+      update platform.outbox set next_try_at = next_try_at - interval '2 days'
+       where state = 'waiting'`;
+    await world.app.outbox.deliverDue();
+
+    expect(sentTo()).toHaveLength(32);
+    expect(sentTo().slice(0, 4)).toEqual(["A", "B", "A", "B"]);
   }, 120_000);
 });
 

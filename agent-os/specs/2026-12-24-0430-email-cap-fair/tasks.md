@@ -6,13 +6,13 @@ Every part is named in backlog row B526. The picks in `shape.md` under "Autopilo
 
 - [x] 1. Spec
 - [x] 2. Red, SQL: `supabase/tests/email_cap_fair.sql`; `email_cap_owner` in the `jovi_api` list of
-      `business_isolation.sql`. `try_later.sql` moves several rows of one business to one time: give them
-      times or businesses of their own, and keep what each test checks
+      `business_isolation.sql`
 - [x] 3. Red, API: `email-cap`, `email.test.ts`, on the way, email change, invites, the quota through a real worker.
       Tests of B467 that name `email_per_business` say `email_per_owner`. Two that list every alert get
       `email_receipts_cap_reached` too, and one invite test finds its call by name (the owner is read first)
-- [x] 4. Migration `20261224110000_email_cap_fair.sql`: `platform.email_cap_owner`; `event_later` and
-      `queue_later` with places
+- [x] 4. Migration `20261224140100_email_cap_fair.sql`: `platform.email_cap_owner`; `event_later` and
+      `queue_later` with places; `claim_events` by due time, its index in `20261224140000`, the old one
+      dropped in `20261224140200`
 - [x] 5. `email-cap.ts`: `ownerOf`, `countNotice`, `waitOnQuota`, the two alerts; `app.ts` wires them.
       `open` needs the owner, so invites read it before the transaction
 - [x] 6. `quota` in the email port, the Resend adapter and `platform/email-failure.ts` (not in `notRetriedReason`)
