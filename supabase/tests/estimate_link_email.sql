@@ -5,7 +5,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
-set local jobs.emails_estimates = 'on';
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Bob owns Bob Locks.
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
