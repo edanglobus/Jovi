@@ -6,6 +6,7 @@ import {
   DEFAULT_LOCALE,
   getBusinessSplit,
   type InviteChannel,
+  oneLine,
   type PendingInvite,
   PRODUCT_NAME,
   resendInvite,
@@ -59,7 +60,7 @@ export function checkContact({ channel, phone, email }: InviteForm): ContactChec
 /** The invite's body, or every wrong field's line. Business default sends no percent. */
 export function checkInvite(form: InviteForm): InviteCheck {
   const checked = checkContact(form);
-  const name = form.name.trim();
+  const name = oneLine(form.name);
   if (!checked.ok || name === "") {
     return {
       ok: false,

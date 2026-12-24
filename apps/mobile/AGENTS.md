@@ -36,10 +36,22 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   keeps old data under an error, so names would come back when the next read gets no answer
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
-  can't import `features/search` (circular through New job), so `app/calendar.tsx` gives it `jobRowRoute`
+  can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
+
+## Today (B352, `features/today`)
+
+- `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
+- `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
+- A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`
+- Today reads My schedule from memory. A job that closed, moved or left goes through `dropEarlierRow` or `showMovedRow`
+  (`features/my-schedule`), or its card stays until the next read
+- Reading every query again must not measure an offer again: its distance has `staleTime: "static"`, as the
+  API allows 10 an hour. Invalidate only the keys a change touches
+- A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
+- An offer answered on Today is never kept to send later
 
 ## Insights (B461, `features/insights`)
 
@@ -155,6 +167,9 @@ npx expo-doctor              # diagnose dependency and config issues
   person the push was for (`notifications/offer-press.ts`, B361). A 403 to an answer, also from the
   screen's buttons, or to the offer's own read, refreshes the session and sends it once more, by
   the same rules (B395). So does a 404 when the token lists other businesses but not the offer's (B513)
+- A tapped push opens what its inbox row opens (`openTarget` in `notifications/inbox.ts`: add a new
+  category there once). It waits until its person is signed in, the app is in front and `index` has
+  sent them to Today. `showInFront` hides another person's push while the app is open (B389)
 - Files leave the phone through `shareDeviceNow()` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).

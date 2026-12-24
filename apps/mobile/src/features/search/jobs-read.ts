@@ -14,6 +14,9 @@ import {
 import { type InfiniteData, replaceEqualDeep } from "@tanstack/react-query";
 import type { jobsAsk } from "./jobs-tab";
 
+/** Every Jobs list read starts with it: another feature that changes a job reads the list again. */
+export const jobsSearchKey = ["jobsSearch"];
+
 export type JobsAnswer =
   | { kind: "table"; page: JobsTablePage }
   | { kind: "own"; page: JobSearchPage }

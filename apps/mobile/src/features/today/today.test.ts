@@ -1,0 +1,159 @@
+// Spec: agent-os/specs/2026-12-24-0040-phone-today-v4 (B352, "The page"): which parts Today has, in order,
+// and the line under its title.
+//
+// Assumed door (`./today`):
+//   todayParts(businesses, { hasNextJob })   { kind, businessId? }[], top to bottom; kinds: offers, getStarted,
+//     nextJob, board, laterOwn, waiting, schedule
+//   todayLine({ now, timeZone, boards, schedule })   `timeZone`: the phone's; `boards`: one per board business,
+//     undefined until read; `schedule`: undefined until read. Techs only: no board at all
+import type { Board, BusinessActions, MySchedule, ScheduleJob } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { t } from "../../i18n";
+
+const load = () => import("./today");
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
+const OWNER = ["job.view_all", "job.create", "business.manage"];
+const TECH = ["job.accept", "job.update_status", "job.close"];
+const roles = (parts: Record<string, string[]>) => parts as BusinessActions;
+const kindsOf = async (businesses: BusinessActions, hasNextJob = false) =>
+  (await load()).todayParts(businesses, { hasNextJob }).map((part) => part.kind);
+
+const NOW = new Date("2026-12-22T15:41:00.000Z");
+const board = (jobs: number, bookedCents: number, day = "2026-12-22"): Board => ({
+  timeZone: "America/Chicago",
+  day,
+  openNow: [],
+  today: [],
+  closed: [],
+  revenueCents: 0,
+  needsYou: [],
+  needsYouCount: 0,
+  techs: [],
+  totals: { jobs, done: 0, inProgress: 0, bookedCents, techsOweCents: null },
+  settleUpOn: "2026-12-25",
+});
+const schedule = (days: string[]): MySchedule => ({
+  businesses: [{ id: A, name: "Key Pro", timeZone: "America/Chicago", today: "2026-12-22" }],
+  jobs: days.map(
+    (day, index): ScheduleJob => ({
+      id: `job-${index}`,
+      businessId: A,
+      status: "accepted",
+      urgent: false,
+      jobType: { name: "Lockout", icon: "key" },
+      address: "12 Oak St",
+      start: `${day}T18:00:00.000Z`,
+      scheduledAt: `${day}T18:00:00.000Z`,
+      minutes: 60,
+      day,
+    }),
+  ),
+});
+type Line = Parameters<Awaited<ReturnType<typeof load>>["todayLine"]>[0];
+const lineOf = async (parts: Partial<Line>) =>
+  (await load()).todayLine({
+    now: NOW,
+    timeZone: "America/Chicago",
+    boards: [],
+    schedule: undefined,
+    ...parts,
+  });
+
+describe("the parts of Today", () => {
+  it("Given an owner, a tech, and an owner who also works jobs, then each sees the parts of shape.md in that order, and no other", async () => {
+    const both = roles({ [A]: [...OWNER, ...TECH] });
+
+    const owner = await kindsOf(roles({ [A]: OWNER }));
+    const tech = await kindsOf(roles({ [A]: TECH }));
+    const ownerWorks = await kindsOf(both, true);
+    const ownerWithNoNextJob = await kindsOf(both);
+
+    expect(owner).toEqual(["getStarted", "board"]);
+    // A tech's next job card stays with no job: it says where the next one will show.
+    expect(tech).toEqual(["offers", "nextJob", "laterOwn", "waiting", "schedule"]);
+    expect(ownerWorks).toEqual(["offers", "getStarted", "nextJob", "board", "waiting", "schedule"]);
+    // Given no job, an owner with a board sees no "Your next job shows here" card.
+    expect(ownerWithNoNextJob).not.toContain("nextJob");
+  });
+
+  it("Given an owner who also works for another employer, then Later today has a part for those jobs", async () => {
+    const kinds = await kindsOf(roles({ [A]: [...OWNER, ...TECH], [B]: TECH }), true);
+
+    expect(kinds).toContain("laterOwn");
+    expect(kinds.indexOf("laterOwn")).toBeGreaterThan(kinds.indexOf("board"));
+  });
+
+  it("Given `job.view_all` in business A only, then only A has a board", async () => {
+    const { todayParts } = await load();
+
+    const parts = todayParts(roles({ [A]: OWNER, [B]: TECH }), { hasNextJob: false });
+
+    expect(parts.filter((part) => part.kind === "board")).toEqual([
+      { kind: "board", businessId: A },
+    ]);
+  });
+
+  // Moved from board/get-started.test.ts (B330): the person's next job now sits between cards and boards.
+  it("Given the phone with two businesses, then each has its own get started card, over the boards", async () => {
+    const { todayParts } = await load();
+
+    const parts = todayParts(roles({ [A]: OWNER, [B]: OWNER }), { hasNextJob: false });
+
+    expect(parts).toEqual([
+      { kind: "getStarted", businessId: A },
+      { kind: "getStarted", businessId: B },
+      { kind: "board", businessId: A },
+      { kind: "board", businessId: B },
+    ]);
+  });
+
+  it('Given a person with none of the parts, then "Coming soon" shows as before', async () => {
+    const kinds = await kindsOf(roles({ [A]: ["customer.view"] }));
+
+    expect(kinds).toEqual([]);
+    expect(t("tabs.soon")).toBe("Coming soon");
+  });
+});
+
+describe("the line under the title", () => {
+  it('Given one board, then the line reads "4 jobs, $895 booked"; with no jobs "Tue, Dec 22, an open day", by the business\'s own day', async () => {
+    const busy = await lineOf({ boards: [board(4, 89500)] });
+    // Dec 23 already where the phone is.
+    const open = await lineOf({
+      boards: [board(0, 0)],
+      now: new Date("2026-12-23T03:00:00.000Z"),
+      timeZone: "Europe/London",
+    });
+
+    expect(busy).toBe("4 jobs, $895 booked");
+    expect(open).toBe("Tue, Dec 22, an open day");
+  });
+
+  it('Given a tech, then the line reads "Tue, Dec 22, 3 jobs", "1 job", or "no open jobs", also after the last one closed', async () => {
+    const today = "2026-12-22";
+
+    const lines = await Promise.all(
+      [[today, today, today, "2026-12-23"], [today], []].map((days) =>
+        lineOf({ schedule: schedule(days) }),
+      ),
+    );
+
+    expect(lines).toEqual([
+      "Tue, Dec 22, 3 jobs",
+      "Tue, Dec 22, 1 job",
+      "Tue, Dec 22, no open jobs",
+    ]);
+  });
+
+  it("Given two boards, or a read that has not answered, then the line is only the date", async () => {
+    const lines = [
+      await lineOf({ boards: [board(4, 89500), board(2, 10000)] }),
+      await lineOf({ boards: [undefined] }),
+      await lineOf({}),
+    ];
+
+    expect(lines).toEqual(["Tue, Dec 22", "Tue, Dec 22", "Tue, Dec 22"]);
+  });
+});

@@ -19,6 +19,7 @@ import {
 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/en";
+import { jobRowRoute, type Me } from "../job-words";
 import {
   allowedFilters,
   applyPicks,
@@ -33,7 +34,7 @@ import {
   type TabFilters,
   tableTotals,
 } from "./jobs-tab";
-import { jobRowRoute, type Me, noPicks, picksOf, type SearchContext } from "./search";
+import { noPicks, picksOf, type SearchContext } from "./search";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";

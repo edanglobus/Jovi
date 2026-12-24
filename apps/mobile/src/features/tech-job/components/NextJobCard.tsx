@@ -1,0 +1,108 @@
+// The next job on a tech's Today (B352, design/v4/ux-review/phone-tech-today.png) with its one main
+// button and Call, or the place where it will show (design/v4/empty-states/phone-tech-today.png). A
+// move goes as on the job page (use-job-work.ts); after On my way, directions open.
+import { Button, EmptyRow, FormNote, GroupCard, OutlineRows, StateCard } from "@jovi/ui";
+import { router } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Linking, Modal, Platform } from "react-native";
+import { t } from "../../../i18n";
+import { useJobWork } from "../hooks/use-job-work";
+import type { useTechDay } from "../hooks/use-tech-day";
+import { closeRoute } from "../routes";
+import { directionsAfter, type NextJob as Job } from "../tech-today";
+import type { NextStep } from "../work";
+import { jobNotes } from "./JobActions";
+import { LocationDenied, LocationExplainer } from "./LocationViews";
+import { CardButtons, TodayCard } from "./TodayCard";
+
+export function NextJob({ day, problem, refetch }: ReturnType<typeof useTechDay>) {
+  if (problem) {
+    const action = { label: problem.action, onPress: refetch };
+    return <StateCard inline tone="neutral" title={problem.title} action={action} />;
+  }
+  if (!day) return <StateCard inline tone="neutral" title={t("techToday.loading")} />;
+  if (day.next) return <NextJobCard key={day.next.jobId} job={day.next} />;
+  return (
+    <GroupCard title={t("techToday.nextJob")}>
+      <EmptyRow icon="briefcase" title={day.empty ?? ""} body={t("techToday.emptyBody")} />
+      <OutlineRows rows={2} />
+    </GroupCard>
+  );
+}
+
+function NextJobCard({ job }: { job: Job }) {
+  const { jobId, businessId, address, label, when, title, line, step, call, href } = job;
+  const { moveTo, moving, moved, location } = useJobWork(businessId, jobId, false);
+  const [linkFailed, setLinkFailed] = useState(false);
+  // No app for the link (no maps or dialer): say so instead of failing quietly (errors.md).
+  const open = (url: string) => {
+    setLinkFailed(false);
+    Linking.openURL(url).catch(() => setLinkFailed(true));
+  };
+
+  const pressed = useRef<NextStep["to"] | null>(null);
+  useEffect(() => {
+    const to = pressed.current;
+    if (!moved || !to) return;
+    pressed.current = null;
+    const url = directionsAfter(to, moved, address, Platform.OS === "ios" ? "ios" : "android");
+    if (url) Linking.openURL(url).catch(() => setLinkFailed(true));
+  }, [moved, address]);
+
+  const onStep = (to: NextStep["to"]) => {
+    if (to === "close") return router.push(closeRoute(businessId, jobId, "done"));
+    pressed.current = to;
+    moveTo(to);
+  };
+  const notes = jobNotes(moved, false, linkFailed);
+  const nameFor = (button: string) => t("today.buttonFor", { button, title });
+  return (
+    <>
+      <TodayCard label={label} tone="job" end={when} title={title} line={line} href={href}>
+        {notes.map(({ text, isError }) => (
+          <FormNote key={text} {...(isError ? { tone: "error" } : { announce: true })}>
+            {text}
+          </FormNote>
+        ))}
+        {step || call ? (
+          <CardButtons
+            main={
+              step ? (
+                <Button
+                  icon={step.to === "on_the_way" ? "directions" : "check"}
+                  aria-label={nameFor(step.label)}
+                  loading={moving}
+                  onPress={() => onStep(step.to)}
+                >
+                  {step.label}
+                </Button>
+              ) : null
+            }
+            side={
+              call ? (
+                <Button
+                  variant="secondary"
+                  icon="phone"
+                  aria-label={nameFor(t("techJob.call"))}
+                  onPress={() => open(call)}
+                >
+                  {t("techJob.call")}
+                </Button>
+              ) : null
+            }
+          />
+        ) : null}
+      </TodayCard>
+      <Modal
+        visible={location.view !== null}
+        animationType="slide"
+        onRequestClose={location.cancel}
+      >
+        {location.view?.kind === "explainer" ? (
+          <LocationExplainer busy={moving} onAnswer={location.explainer} />
+        ) : null}
+        {location.view?.kind === "denied" ? <LocationDenied onAnswer={location.denied} /> : null}
+      </Modal>
+    </>
+  );
+}

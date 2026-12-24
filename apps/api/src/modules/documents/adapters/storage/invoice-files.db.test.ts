@@ -45,7 +45,7 @@ beforeEach(async () => {
   // The day's email count is one for all businesses (B467), so this file would fill it.
   await db.admin`
     delete from platform.rate_limit_counters
-     where name in ('email_once', 'email_per_business', 'email_total')`;
+     where name in ('email_once', 'email_per_owner', 'email_total')`;
 });
 
 /** One app with its own fakes: every person of a test calls through it, and its queue runs. */
@@ -1744,6 +1744,30 @@ describe("an invoice email over the daily cap", () => {
     const path = `/v1/invoices/${invoice.id}?businessId=${s.businessId}`;
     const now = await answer(await call(s.owner, "GET", path));
     expect(now.emailFailedAt).toBeNull();
+  });
+});
+
+// B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+describe("an invoice email when Resend's quota is used up", () => {
+  it("Given Resend's quota is used up, when a receipt, invoice, estimate, review request or feedback email is sent, then it waits until one minute past UTC midnight, no try is spent and nothing is marked failed (invoice)", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    world.email.send = async () => {
+      throw new EmailSendFailed("quota", 429);
+    };
+
+    const { invoice } = await sent(s);
+    const now = new Date();
+    await runQueue(world);
+
+    const [row] = await db.admin<{ state: string; tries: number; run_at: Date }[]>`
+      select state, tries, run_at from platform.queue
+       where business_id = ${s.businessId} and kind = 'documents.email_invoice'`;
+    const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 1);
+    expect(row).toEqual({ state: "waiting", tries: 0, run_at: new Date(midnight) });
+    const path = `/v1/invoices/${invoice.id}?businessId=${s.businessId}`;
+    const read = await answer(await call(s.owner, "GET", path));
+    expect(read.emailFailedAt).toBeNull();
   });
 });
 

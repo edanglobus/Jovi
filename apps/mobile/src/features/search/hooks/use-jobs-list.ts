@@ -5,10 +5,11 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { useEffect, useMemo, useRef } from "react";
 import { api, isOffline, valueOrThrow } from "../../auth";
+import { seesAll } from "../../job-words";
 import { useAppActive } from "../../shell";
-import { jobsPaging, jobsRead, readJobsPage } from "../jobs-read";
+import { jobsPaging, jobsRead, jobsSearchKey, readJobsPage } from "../jobs-read";
 import { jobsAsk, type TabFilters } from "../jobs-tab";
-import { businessToday, jobsListState, type SearchContext, seesAll } from "../search";
+import { businessToday, jobsListState, type SearchContext } from "../search";
 
 export function useJobsList(businessId: string, businesses: BusinessActions, filters: TabFilters) {
   // Same key as history's Month detail: one read of the business's numbers serves both.
@@ -22,7 +23,7 @@ export function useJobsList(businessId: string, businesses: BusinessActions, fil
     : null;
 
   const list = useInfiniteQuery({
-    queryKey: ["jobsSearch", seesAll(businesses[businessId] ?? []), ctx, filters],
+    queryKey: [...jobsSearchKey, seesAll(businesses[businessId] ?? []), ctx, filters],
     enabled: ctx !== null,
     queryFn: ({ pageParam }) =>
       readJobsPage(api, jobsAsk(ctx as SearchContext, businesses, filters, pageParam)),

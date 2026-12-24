@@ -1,0 +1,68 @@
+// The words of a job, the same on Jobs and Today (B505, B352).
+import {
+  type BoardJob,
+  type Cents,
+  DEFAULT_LOCALE,
+  formatDate,
+  formatMoney,
+  formatTime,
+  lateNote,
+  minutesSince,
+  spanOf,
+} from "@jovi/shared";
+import { t } from "../../i18n";
+
+export const commas = (parts: readonly (string | null)[]): string =>
+  parts.filter((part) => part !== null).join(", ");
+
+/** "Dec 21" in the business's zone. */
+export const dayText = (at: string, timeZone: string): string =>
+  formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" });
+
+/** "3:00 PM" in the business's zone. */
+export const timeText = (at: string, timeZone: string): string =>
+  formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
+
+/** "$185", with the cents when there are any: money is never rounded away. */
+export const moneyText = (cents: number): string =>
+  formatMoney(cents as Cents, DEFAULT_LOCALE, "USD", { trimZeroCents: true });
+
+/** "Kevin Brooks, Car key"; with no name, the job type and number. */
+export const jobTitle = ({
+  customerName,
+  jobType,
+  number,
+}: Pick<BoardJob, "customerName" | "number"> & { jobType: { name: string } }): string =>
+  customerName
+    ? t("search.rowTitleNamed", { customer: customerName, type: jobType.name })
+    : t("search.rowTitle", { type: jobType.name, number });
+
+/** "41 min", "2 h", "1 h 5 min", "2 days". */
+export function spanWords(minutes: number): string {
+  const { unit, values } = spanOf(minutes);
+  return t(`search.span.${unit}`, values);
+}
+
+/** How long ago, in the same words. */
+export const spanText = (since: string, now: Date): string => spanWords(minutesSince(since, now));
+
+export const noTechLine = (when: string): string => t("search.line.noTech", { when });
+
+interface LateWords {
+  line: string;
+  tone: "warning" | "error";
+}
+
+type LateJob = Parameters<typeof lateNote>[0] & { tech: string };
+
+/** "Mike is 41 min late"; on the way before the start he is not late yet. Null when nothing is late. */
+export function lateLine(job: LateJob & { lateSince: string }, now: Date): LateWords;
+export function lateLine(job: LateJob, now: Date): LateWords | null;
+export function lateLine({ tech, ...job }: LateJob, now: Date): LateWords | null {
+  const note = lateNote(job, now);
+  if (!note) return null;
+  const time = spanText(note.since, now);
+  return note.kind === "late"
+    ? { line: t("search.line.late", { tech, time }), tone: "error" }
+    : { line: t("search.line.onTheWay", { tech, time }), tone: "warning" };
+}

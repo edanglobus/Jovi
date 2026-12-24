@@ -4,6 +4,7 @@
 import type { JobSearchPage } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/en";
+import { jobsSearchKey } from "./jobs-read";
 import { jobsListState } from "./search";
 
 // The app has no @types/node, so type just the fs calls we use.
@@ -114,7 +115,9 @@ describe("states", () => {
 
     expect(hook).toMatch(/useFocusEffect\(|useIsFocused\(/);
     expect(hook).toMatch(/useAppActive\(/);
-    expect(hook).toMatch(/queryKey: \["jobsSearch"/);
+    expect(hook).toMatch(/queryKey: \[\.\.\.jobsSearchKey, /);
+    // Owner job's share sheet and Undo of a sent job read this key again.
+    expect(jobsSearchKey).toEqual(["jobsSearch"]);
   });
 
   it("Given a reload that failed, then the list stays", () => {

@@ -10,7 +10,6 @@
 //   shownDay(picks, now, timeZone)           the picked day, or the business's today
 import type { Calendar, CalendarJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import * as door from "./calendar";
 import {
   businessChips,
   CALENDAR_REFRESH_MS,
@@ -55,15 +54,6 @@ describe("way in", () => {
 
     expect(shownDay(startPicks(), late, NY)).toBe(TODAY);
     expect(shownDay(startPicks(), late, "Asia/Jerusalem")).toBe("2026-12-23");
-  });
-
-  it("Given Today, then it has no List / Calendar switch", () => {
-    // PR 876 takes the switch out of today.tsx. Until then `todayViews` is kept and gives none.
-    const { todayViews = () => [] } = door as {
-      todayViews?: (actions: readonly string[]) => string[];
-    };
-
-    expect(todayViews(OWNER)).toEqual([]);
   });
 });
 

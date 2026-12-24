@@ -209,10 +209,10 @@ Google calls these mappings preview and not ready for production, so choose prod
 ## Alert: emails stopped (B509)
 
 Google emails `alert_email` when the API can't send login codes, invites or customer emails, or reached a
-daily email limit; at most once an hour per environment. Login codes, invites and limits: within minutes.
-Customer emails when Resend is down: within about 15 minutes, at the last retry. One bad or mistyped address
-that Resend refuses does not count (`reason` `rejected`). Code: `bootstrap/alerts.tf`. **Nobody hears anything
-until a person applies it**: CI may not manage alerts.
+daily email limit (ours or Resend's); at most once an hour per environment. Login codes, invites and limits:
+within minutes. Customer emails when Resend is down: within about 15 minutes, at the last retry. One bad or
+mistyped address that Resend refuses does not count (`reason` `rejected`). Code: `bootstrap/alerts.tf`.
+**Nobody hears anything until a person applies it**: CI may not manage alerts.
 
 Turn it on, once, from `infra/terraform/bootstrap` with your own login (new computer: first the two "On
 another computer" commands above):

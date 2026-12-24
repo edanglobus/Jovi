@@ -83,7 +83,7 @@ import {
 import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
 import { emailLinks, realAddress } from "./platform/config";
 import { type Db, unavailableDb } from "./platform/db";
-import { createEmailCap } from "./platform/email-cap";
+import { createEmailCap, emailCapOwner } from "./platform/email-cap";
 import { createInMemoryEventBus } from "./platform/events";
 import {
   type AppEnv,
@@ -279,7 +279,10 @@ export function createApp(deps: AppDeps) {
     rateLimits,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
+    ownerOf: deps.db && emailCapOwner(deps.db),
   });
+  // For listeners and queue handlers: they can wait when the provider's quota is used up (B526).
+  const patientEmail = emailCap.waitOnQuota(email);
   const jobs = createJobsModule({
     db,
     maps,
@@ -348,7 +351,7 @@ export function createApp(deps: AppDeps) {
     db,
     push,
     pushReceipts: outsideTransaction("pushReceipts", deps.pushReceipts ?? createFakePushReceipts()),
-    email,
+    email: patientEmail,
     emailCap,
     logger: deps.logger,
     errorReporter: deps.errorReporter,
@@ -372,7 +375,7 @@ export function createApp(deps: AppDeps) {
   const support = createSupportModule({
     db,
     rateLimits,
-    email,
+    email: patientEmail,
     emailCap,
     supportEmail: deps.supportEmail,
     logger: deps.logger,

@@ -1,0 +1,14 @@
+// Door of the job-words feature (B352): what Jobs and Today both say about a job, and where a tap on
+// it goes. Plain TS only, so the door loads in vitest.
+export {
+  commas,
+  dayText,
+  jobTitle,
+  lateLine,
+  moneyText,
+  noTechLine,
+  spanText,
+  spanWords,
+  timeText,
+} from "./job-words";
+export { jobRowRoute, jobsBusiness, type Me, seesAll } from "./row-route";

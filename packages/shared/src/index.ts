@@ -280,6 +280,7 @@ export {
   codeOf,
   isGoneCode,
   isRefused,
+  orRefused,
   type Refused,
   refusedOf,
   valueOrThrow,

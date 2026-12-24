@@ -2,6 +2,7 @@
 // shared database are in email-cap.db.test.ts.
 // Spec: agent-os/specs/2026-12-23-1045-daily-email-cap
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EmailSendFailed } from "../integrations/email";
 import {
   COUNTED_EMAILS_PER_DAY,
   type CountedEmail,
@@ -12,6 +13,7 @@ import {
 import { createLogger } from "./logger";
 import { createFakeErrorReporter } from "./monitoring";
 import { createMemoryRateLimits, type RateLimits } from "./rate-limit";
+import { TryLater } from "./try-later";
 
 const NOON = new Date("2026-12-23T12:00:00.000Z");
 /** One minute past the next UTC midnight: when a held back email tries again. */
@@ -19,7 +21,7 @@ const LATER = new Date("2026-12-24T00:01:00.000Z");
 const RESEND_FREE_PER_DAY = 100;
 
 const TOTAL_FULL = { name: "email_total", at: LATER };
-const BUSINESS_FULL = { name: "email_per_business", at: LATER };
+const BUSINESS_FULL = { name: "email_per_owner", at: LATER };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -30,12 +32,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setup(wrap: (store: RateLimits) => RateLimits = (store) => store) {
+function setup(
+  wrap: (store: RateLimits) => RateLimits = (store) => store,
+  ownerOf?: (businessId: string) => Promise<string>,
+) {
   const rateLimits = wrap(createMemoryRateLimits({ now: () => Date.now() }));
   const errorReporter = createFakeErrorReporter();
   const lines: string[] = [];
   const logger = createLogger("debug", {}, (line) => lines.push(line));
-  const cap = createEmailCap({ rateLimits, logger, errorReporter });
+  const cap = createEmailCap({ rateLimits, logger, errorReporter, ...(ownerOf && { ownerOf }) });
   let emails = 0;
   /** A new email each time: null when it may go out, else what held it back. */
   const take = (kind: CountedEmail["kind"], businessId = "shop-a", key = `email-${emails++}`) =>
@@ -211,7 +216,8 @@ describe("alerts", () => {
 
     await fullDay();
 
-    const day = ["email_daily_cap_near", "email_daily_cap_reached"];
+    // B526 adds the last one: here it is a receipt that waits.
+    const day = ["email_daily_cap_near", "email_daily_cap_reached", "email_receipts_cap_reached"];
     expect(alerts().map((alert) => alert.message)).toEqual([...day, ...day]);
   });
 
@@ -228,6 +234,7 @@ describe("alerts", () => {
       "email_business_cap_reached",
       "email_daily_cap_near",
       "email_daily_cap_reached",
+      "email_receipts_cap_reached",
     ]);
     // Each alert is in the log too, so it is found without Sentry.
     for (const name of names) expect(lines.join("\n")).toContain(name);
@@ -236,7 +243,7 @@ describe("alerts", () => {
 
   it("Given the alert's own count fails, when an email was counted, then the email still goes out", async () => {
     // Only the count itself works: every counter of the alerts is down.
-    const counts = new Set(["email_once", "email_per_business", "email_total"]);
+    const counts = new Set(["email_once", "email_per_owner", "email_total"]);
     let failed = 0;
     const { take } = setup((store) => ({
       take: async (checks, query) => {
@@ -251,5 +258,244 @@ describe("alerts", () => {
 
     expect(answers).toEqual([...Array(40).fill(null), TOTAL_FULL]);
     expect(failed).toBeGreaterThan(0);
+  });
+});
+
+// B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+const OWNER_FULL = { name: "email_per_owner", at: LATER };
+/** shop-a and shop-b are one person's, every other business is its own. */
+const OLIVE = "owner-olive";
+const ownerOf = async (businessId: string) =>
+  businessId === "shop-a" || businessId === "shop-b" ? OLIVE : businessId;
+const ownedByOlive = () => setup(undefined, ownerOf);
+
+/** A memory store that keeps the checks of every take that counted. */
+function spied() {
+  const counted: { name: string; limit: number }[] = [];
+  const wrap = (store: RateLimits): RateLimits => ({
+    take: async (checks, query) => {
+      const full = await store.take(checks, query);
+      if (!full) counted.push(...checks.map(({ name, limit }) => ({ name, limit })));
+      return full;
+    },
+  });
+  const totals = () => counted.filter((check) => check.name === "email_total");
+  return { wrap, totals };
+}
+
+/** An email port that always fails this way. */
+const failing = (error: unknown) => ({
+  send: async (_message: { to: string; subject: string; text: string }) => {
+    throw error;
+  },
+});
+const mail = { to: "maria@example.com", subject: "Your receipt", text: "Thanks Maria" };
+const quotaUsedUp = () => new EmailSendFailed("quota", 429);
+const named = (alerts: { message: string }[], name: string) =>
+  alerts.filter((alert) => alert.message === name);
+
+describe("a cap per owner", () => {
+  it("Given an owner of two businesses with 30 counted emails today over both, when either sends a receipt, then it is held back", async () => {
+    const { take } = ownedByOlive();
+    for (let n = 0; n < 15; n++) {
+      expect(await take("receipt", "shop-a")).toBeNull();
+      expect(await take("receipt", "shop-b")).toBeNull();
+    }
+
+    const held = [await take("receipt", "shop-a"), await take("receipt", "shop-b")];
+
+    expect(held).toEqual([OWNER_FULL, OWNER_FULL]);
+  });
+
+  it("Given an owner of two businesses with 20 counted emails today over both, when either sends a review request, then it is held back, and a receipt still goes out", async () => {
+    const { take } = ownedByOlive();
+    for (let n = 0; n < 10; n++) {
+      expect(await take("on_the_way", "shop-a")).toBeNull();
+      expect(await take("on_the_way", "shop-b")).toBeNull();
+    }
+
+    const reviews = [
+      await take("review_request", "shop-a"),
+      await take("review_request", "shop-b"),
+    ];
+    const receipt = await take("receipt", "shop-b");
+
+    expect(reviews).toEqual([OWNER_FULL, OWNER_FULL]);
+    expect(receipt).toBeNull();
+  });
+
+  it("Given an owner at their cap, when another owner's business sends a receipt, then it goes out", async () => {
+    const { take } = ownedByOlive();
+    for (let n = 0; n < 30; n++) await take("receipt", "shop-a");
+    expect(await take("receipt", "shop-b")).toEqual(OWNER_FULL);
+
+    const other = await take("receipt", "shop-c");
+
+    expect(other).toBeNull();
+  });
+
+  it("Given an owner at their cap, when emails of both businesses are held back, then `email_business_cap_reached` is reported once that day, with the business that met it first and no owner id", async () => {
+    const { take, alerts, errorReporter, lines } = ownedByOlive();
+    for (let n = 0; n < 20; n++) await take("on_the_way", "shop-a");
+
+    for (const shop of ["shop-b", "shop-a", "shop-b"]) await take("on_the_way", shop);
+
+    expect(alerts()).toEqual([{ message: "email_business_cap_reached", businessId: "shop-b" }]);
+    const reported = errorReporter.captured.map(({ context }) => context);
+    expect(JSON.stringify([reported, lines])).not.toContain(OLIVE);
+  });
+
+  it("Given no database, when a business sends, then it is its own owner and has a count of its own", async () => {
+    const { take } = setup();
+    for (let n = 0; n < 30; n++) expect(await take("receipt", "shop-a")).toBeNull();
+
+    const own = await take("receipt", "shop-a");
+    const other = await take("receipt", "shop-b");
+
+    expect(own).toEqual(OWNER_FULL);
+    expect(other).toBeNull();
+  });
+});
+
+describe("the change notice", () => {
+  it("Given the numbers, when the code cap and the most that the total can count are added, then they are at most Resend's 100 a day", async () => {
+    const store = spied();
+    const { cap } = setup(store.wrap);
+
+    await cap.countNotice();
+
+    const most = store.totals().map((check) => check.limit);
+    expect(most).toEqual([COUNTED_EMAILS_PER_DAY + EMAIL_SPARE_PER_DAY]);
+    expect(EMAIL_CODES_PER_DAY + (most[0] ?? 0)).toBeLessThanOrEqual(RESEND_FREE_PER_DAY);
+  });
+
+  it("Given 40 counted emails today, when a notice is sent, then it goes out and counts, and a receipt is still held back", async () => {
+    const store = spied();
+    const { cap, take, fill } = setup(store.wrap);
+    await fill(40);
+
+    await expect(cap.countNotice()).resolves.toBeUndefined();
+
+    expect(store.totals()).toHaveLength(41);
+    expect(await take("receipt")).toEqual(TOTAL_FULL);
+  });
+
+  it("Given 50 counted today, when a notice is sent, then it goes out too, and `email_daily_cap_reached` is reported once", async () => {
+    const { cap, fill, alerts } = setup();
+    await fill(40);
+    for (let n = 0; n < 10; n++) await cap.countNotice();
+    const atFifty = named(alerts(), "email_daily_cap_reached");
+
+    await expect(cap.countNotice()).resolves.toBeUndefined();
+    await expect(cap.countNotice()).resolves.toBeUndefined();
+
+    expect(atFifty).toEqual([]);
+    expect(named(alerts(), "email_daily_cap_reached")).toHaveLength(1);
+  });
+});
+
+describe("Resend's quota through the wrapped port", () => {
+  it("Given any other failure of the provider, when a wrapped email is sent, then the same error comes out", async () => {
+    const { cap } = setup();
+    const errors = [
+      new EmailSendFailed("rejected", 422),
+      new EmailSendFailed("not_allowed", 403),
+      new EmailSendFailed("unavailable", 503),
+      new Error("socket hang up"),
+    ];
+
+    const out = [];
+    for (const error of errors)
+      out.push(
+        await cap
+          .waitOnQuota(failing(error))
+          .send(mail)
+          .catch((thrown: unknown) => thrown),
+      );
+
+    out.forEach((thrown, n) => {
+      expect(thrown).toBe(errors[n]);
+    });
+  });
+});
+
+describe("the new alerts", () => {
+  it("Given only an on the way, review request, invite or feedback email held back, when the alerts are read, then `email_receipts_cap_reached` is not there", async () => {
+    const { take, fill, alerts } = setup();
+    await fill(30);
+    for (const kind of LOW_KINDS) expect(await take(kind)).toEqual(TOTAL_FULL);
+    const low = named(alerts(), "email_receipts_cap_reached");
+
+    // The alert is there for a paper, so the empty list above means something.
+    await fill(10);
+    await take("receipt");
+
+    expect(low).toEqual([]);
+    expect(named(alerts(), "email_receipts_cap_reached")).toHaveLength(1);
+  });
+
+  it("Given Resend's quota answers for several emails, when the alerts are read, then `email_provider_quota_reached` is reported once that day", async () => {
+    const { cap, alerts } = setup();
+    const port = cap.waitOnQuota(failing(quotaUsedUp()));
+
+    const answers = [];
+    for (let n = 0; n < 3; n++) answers.push(await port.send(mail).catch((e: unknown) => e));
+
+    for (const answer of answers) expect(answer).toBeInstanceOf(TryLater);
+    expect(answers.map((answer) => (answer as TryLater).at)).toEqual([LATER, LATER, LATER]);
+    expect(alerts().map((alert) => alert.message)).toEqual(["email_provider_quota_reached"]);
+  });
+
+  it("Given an alert that fails, when an email is held back, then it waits as usual", async () => {
+    // Only the count itself works: every counter of the alerts is down.
+    const counts = new Set(["email_once", "email_per_owner", "email_total"]);
+    let failed = 0;
+    const { cap, take, fill } = setup((store) => ({
+      take: async (checks, query) => {
+        if (checks.every((check) => counts.has(check.name))) return store.take(checks, query);
+        failed += 1;
+        throw new Error("db down");
+      },
+    }));
+    await fill(40);
+    const before = failed;
+
+    const receipt = await take("receipt");
+    const quota = await cap
+      .waitOnQuota(failing(quotaUsedUp()))
+      .send(mail)
+      .catch((e: unknown) => e);
+
+    expect(receipt).toEqual(TOTAL_FULL);
+    expect(quota).toBeInstanceOf(TryLater);
+    expect(failed).toBeGreaterThanOrEqual(before + 2);
+  });
+
+  it("Given the new alerts, when they are read, then they have no address, name, owner id or text", async () => {
+    const { cap, take, fill, errorReporter, lines } = ownedByOlive();
+    for (let n = 0; n < 30; n++) await take("receipt", "shop-a");
+    await take("receipt", "shop-b", "receipt-for-maria@example.com");
+    await cap
+      .waitOnQuota(failing(quotaUsedUp()))
+      .send(mail)
+      .catch(() => undefined);
+    await fill(10);
+
+    const facts = (name: string) =>
+      errorReporter.captured
+        .filter(({ error }) => (error as Error).message === name)
+        .map(({ context }) => context);
+
+    expect(facts("email_receipts_cap_reached")).toEqual([
+      { alert: "email_receipts_cap_reached", kind: "receipt", heldBy: "owner", cap: 30 },
+    ]);
+    expect(facts("email_provider_quota_reached")).toEqual([
+      { alert: "email_provider_quota_reached" },
+    ]);
+    const newLines = lines.filter((line) =>
+      /email_(receipts_cap|provider_quota)_reached/.test(line),
+    );
+    expect(newLines).toHaveLength(2);
+    expect(newLines.join("\n")).not.toMatch(/maria|@|example\.com|Thanks|owner-olive|shop-/i);
   });
 });

@@ -3,6 +3,7 @@
 import { type ApiResult, type BoardJob, type CallInput, cancelJob } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { ownerJobRoute } from "../owner-job";
 import {
   CANCEL_NOTE_MAX,
   CANCEL_REASONS,
@@ -11,7 +12,6 @@ import {
   cancelReason,
   cancelSheetStart,
   jobActions,
-  opensJobActions,
   toCancelInput,
 } from "./cancel";
 
@@ -69,42 +69,40 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const JOB = annsJob.id;
+const MANAGER = ["job.view_all", "job.cancel", "team.manage"];
+const me = {
+  userId: OWNER,
+  jobRoute: (businessId: string, jobId: string) =>
+    ({ pathname: "/job/[jobId]", params: { jobId, businessId } }) as const,
+};
+
+// Spec: agent-os/specs/2026-12-24-0040-phone-today-v4 (B352): the sheet got Open the job, and is null when
+// the person may do neither. Which rows open it: needs-you.test.ts and techs.test.ts.
+// Assumed door: jobActions(job, businessId, businesses, me) gives { title, status, open, cancel } or null.
 describe("Job actions (Today)", () => {
-  it('Given an In progress or a Later today job, when the owner taps it, then Job actions opens with "{job type} · {tech}" and its status', () => {
+  it('Given a tech\'s job, when the owner taps it, then Job actions opens with "{job type} · {tech}" and its status', () => {
     const later = job("accepted", { id: ANN, name: "Ann" });
 
-    const opens = [opensJobActions("inProgress"), opensJobActions("later")];
-    const inProgressSheet = jobActions(annsJob, A, { [A]: ["job.view_all", "job.cancel"] });
-    const laterSheet = jobActions(later, A, { [A]: ["job.view_all", "job.cancel"] });
+    const sheets = [annsJob, later].map((one) => jobActions(one, A, { [A]: MANAGER }, me));
 
-    expect(opens).toEqual([true, true]);
-    expect(inProgressSheet).toMatchObject({ title: "Car lockout · Ann", status: "On the way" });
-    expect(laterSheet).toMatchObject({ title: "Car lockout · Ann", status: "Accepted" });
+    expect(sheets[0]).toMatchObject({ title: "Car lockout · Ann", status: "On the way" });
+    expect(sheets[1]).toMatchObject({ title: "Car lockout · Ann", status: "Accepted" });
   });
 
-  it("Given a Needs you card or a Closed today row, when the owner taps it, then no Job actions opens", () => {
-    const opens = [opensJobActions("needsYou"), opensJobActions("closed")];
+  it("Given a late, on a job or later job, when it is tapped, then Job actions opens with Open the job and Cancel job; each only when the person may", () => {
+    const both = jobActions(annsJob, A, { [A]: MANAGER, [B]: [] }, me);
+    const openOnly = jobActions(annsJob, A, { [A]: ["job.view_all", "team.manage"] }, me);
+    const cancelOnly = jobActions(annsJob, A, { [A]: ["job.view_all", "job.cancel"] }, me);
+    const neither = jobActions(annsJob, A, { [A]: ["job.view_all"], [B]: MANAGER }, me);
 
-    expect(opens).toEqual([false, false]);
-  });
-
-  it('Given `job.cancel` in that business, when Job actions opens, then it shows Cancel job with "Closes the job. No money moves."', () => {
-    const businesses = { [A]: ["job.view_all", "job.cancel"], [B]: ["job.view_all"] };
-
-    const sheet = jobActions(annsJob, A, businesses);
-
-    expect(sheet.cancel).toEqual({
-      title: "Cancel job",
-      subtitle: "Closes the job. No money moves.",
+    expect(both).toMatchObject({
+      open: { title: "Open the job", href: ownerJobRoute(JOB, A) },
+      cancel: { title: "Cancel job", subtitle: "Closes the job. No money moves." },
     });
-  });
-
-  it("Given no `job.cancel` in that business, when Job actions opens, then it has no Cancel job", () => {
-    const businesses = { [A]: ["job.view_all"], [B]: ["job.view_all", "job.cancel"] };
-
-    const sheet = jobActions(annsJob, A, businesses);
-
-    expect(sheet.cancel).toBeNull();
+    expect(openOnly).toMatchObject({ open: { title: "Open the job" }, cancel: null });
+    expect(cancelOnly).toMatchObject({ open: null, cancel: { title: "Cancel job" } });
+    expect(neither).toBeNull();
   });
 });
 

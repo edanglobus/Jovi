@@ -1,5 +1,5 @@
 import { CalendarScreen } from "../features/calendar";
-import { jobRowRoute } from "../features/search";
+import { jobRowRoute } from "../features/job-words";
 import { jobRoute } from "../features/tech-job";
 
 export default function CalendarRoute() {

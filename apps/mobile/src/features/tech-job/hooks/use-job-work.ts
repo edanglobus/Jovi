@@ -6,7 +6,7 @@ import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { Linking } from "react-native";
 import { ApiFailure, api, useSignedIn } from "../../auth";
-import { readSavedJobWork } from "../../my-schedule";
+import { readSavedJobWork, scheduleKey, showMovedRow } from "../../my-schedule";
 import { type MoveOrSave, moveOrSave, pendingMove, trySave } from "../close-outbox";
 import { jobWorkReadOptions } from "../job-details";
 import { keepHeld, showMovedJob, workKey, workKeyFor } from "../moved-job";
@@ -18,7 +18,8 @@ import { sendRound, useCloseOutbox } from "./use-close-outbox";
 /** A location view shown in place of the job, and the move it waits for. */
 export type LocationView = { kind: "explainer" | "denied"; to: MovableStatus } | null;
 
-export function useJobWork(businessId: string, jobId: string) {
+/** `reads` false: only moves the job. Today has its own read of it (use-tech-day.ts). */
+export function useJobWork(businessId: string, jobId: string, reads = true) {
   const queryClient = useQueryClient();
   const userId = useSignedIn()?.userId;
   const queue = useCloseOutbox();
@@ -36,6 +37,7 @@ export function useJobWork(businessId: string, jobId: string) {
       : skipToken,
     // While the page is open, a 404 shows "gone" before any held data (../screen-state.ts).
     ...jobWorkReadOptions,
+    enabled: reads,
   });
 
   const move = useMutation({
@@ -61,9 +63,12 @@ export function useJobWork(businessId: string, jobId: string) {
       const { job } = step;
       if (job) {
         await showMovedJob(queryClient, queryKey, job);
+        await showMovedRow(queryClient, job);
       }
-      if (step.reread)
+      if (step.reread) {
+        void queryClient.invalidateQueries({ queryKey: scheduleKey });
         await queryClient.invalidateQueries({ queryKey: workKey(businessId, jobId) });
+      }
     },
   });
 
@@ -84,6 +89,8 @@ export function useJobWork(businessId: string, jobId: string) {
   };
   const location = {
     view: locationView,
+    /** The phone's back button: nothing is asked and nothing moves. */
+    cancel: () => setLocationView(null),
     explainer: (answer: "continue" | "not_now") => {
       if (locationView)
         void withReading(locationView.to, () => answerExplainer(answer, phoneLocation));
