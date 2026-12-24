@@ -17,10 +17,22 @@ type Shown = { key: string; type: BannerType; title: string; body: string; actio
 const tryAgain = (onRetry: (() => void) | undefined): Pick<Shown, "action"> =>
   onRetry ? { action: { label: t("calendar.assign.tryAgain"), onPress: onRetry } } : {};
 
-/** A failed assign or send, with Try again only when no answer came. */
+/** What a cancel did, and an older one refused after its check went (B587). */
+function cancels(cancel: CancelView | undefined): (Shown | null)[] {
+  const done = cancel?.banner;
+  return [
+    done
+      ? { key: "cancel", type: done.done ? "success" : "warning", title: done.text, body: "" }
+      : null,
+    cancel?.notice ? { key: "late cancel", type: "error", ...cancel.notice } : null,
+  ];
+}
+
+/** A failed assign or send, with Try again only when no answer came, and an older Resend refused late. */
 function failures(
   choose: ChooseTechView | undefined,
   sendFree: SendFreeView | undefined,
+  resend: ResendView | undefined,
 ): (Shown | null)[] {
   const assign = choose?.failure;
   const send = sendFree?.failure;
@@ -37,6 +49,7 @@ function failures(
     send
       ? { key: "send", type: "error", title: send.message, body: "", ...tryAgain(send.onRetry) }
       : null,
+    resend?.notice ? { key: "late resend", type: "error", ...resend.notice } : null,
   ];
 }
 
@@ -68,19 +81,11 @@ export function PanelBanners({
   timeZone: string;
   now: Date;
 }) {
-  const canceled = cancel?.banner;
   const given = givenBackText(job.givenBack, timeZone, now);
   const offer = offerBanner(job, now, false);
   const failed = resend?.outcome?.message;
   const all: (Shown | null)[] = [
-    canceled
-      ? {
-          key: "cancel",
-          type: canceled.done ? "success" : "warning",
-          title: canceled.text,
-          body: "",
-        }
-      : null,
+    ...cancels(cancel),
     closeNotice
       ? {
           key: "close",
@@ -92,7 +97,7 @@ export function PanelBanners({
     correctionNotice ? { key: "correct", type: "error", ...correctionNotice } : null,
     editNotice ? { key: "edit", type: "error", ...editNotice } : null,
     share?.outcome ? { key: "share", type: "warning", title: share.outcome, body: "" } : null,
-    ...failures(choose, sendFree),
+    ...failures(choose, sendFree, resend),
     given ? { key: "given", type: "info", ...given } : null,
     offer
       ? {

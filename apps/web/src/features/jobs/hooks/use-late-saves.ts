@@ -1,5 +1,5 @@
-// A form's save whose answer comes after the form went (B469 corrections, B550 edits): its panel closed,
-// moved to another job, or the same job was opened again. A failure is said on the page, or in the
+// A form's save whose answer comes after the form went (B469 corrections, B550 edits, B587 cancels and
+// Resends): its panel closed, moved to another job, or the same job was opened again. A failure is said on the page, or in the
 // panel when its job is open.
 import { useEffect, useRef, useState } from "react";
 import { type LateFailure, useLateFailures } from "./use-late-failures";

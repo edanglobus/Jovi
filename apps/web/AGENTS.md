@@ -188,8 +188,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   send the tech the form opened for as `techId`: a 409 `job_tech_changed` closes nothing and the form names the new tech (B535). `finished-photo.ts`
   draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
-  An assign, a send, a close, a correction or an edit that fails after the panel closed shows a banner on the page that names the job
-  (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). With its job open, the panel says it (`useLateSaves`: corrections and edits, B550). An offered job has Resend, the Resend to list (B297, `resend.ts`,
+  An assign, a send, a Resend, a cancel, a close, a correction or an edit that fails after the panel closed shows a banner on the page that names the job
+  (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). With its job open, the panel says it (`useLateSaves`: corrections, edits, cancels and Resends, B550, B587).
+  An answer acts only on the opening of the form it was sent from (`useVisit`): the job's id is not enough. An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
   opens the form in the same panel, dimmed (B240, `hooks/use-correction.ts`): the split for the typed

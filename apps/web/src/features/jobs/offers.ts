@@ -113,3 +113,23 @@ export function lateSendFailure(
         : t("jobs.send.lateOther");
   return { title: t("jobs.send.lateFailed", { job }), reason };
 }
+
+/** A Resend refused after its list went (B587): names the job and why, never a tech. One that may have
+ * been sent says to look: a second one is a second push. */
+export function lateResend(
+  job: string,
+  code: string | null,
+  namesTech: boolean,
+): { title: string; reason: string } {
+  return { title: t("jobs.resend.lateFailed", { job }), reason: lateResendReason(code, namesTech) };
+}
+
+function lateResendReason(code: string | null, namesTech: boolean): string {
+  if (code === "no_techs" || code === "job_not_open") return resendOutcome(code).message;
+  if (namesTech) return t("jobs.resend.lateTech");
+  if (code === "not_found" || code === "permission_denied" || code === "no_business") {
+    return t("calendar.assign.failedGone");
+  }
+  if (isNetworkFailure(code)) return t("jobs.resend.lateNoAnswer");
+  return t(code === "internal_error" ? "jobs.resend.lateMaybe" : "jobs.resend.lateOther");
+}

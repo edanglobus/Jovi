@@ -66,7 +66,20 @@ The first three open the page again for each case. Each case becomes a test of i
 now. No timeout is raised, no check goes. The 4 s of the backlog row was not seen again here.
 
 "None over half of what its loop took" (#870) can't hold for two cases, so this spec doesn't ask it. The build notes
-the times after, measured the same way. With this B516 is done.
+the times after, measured the same way.
+
+After (the old and the new files run one after the other). Other work ran on the same 4 cores, so both are slower
+than the table above: compare the two columns, not the tables.
+
+| Test                      | Old, alone | New, each alone | Old, busy         | New, each busy |
+| ------------------------- | ---------- | --------------- | ----------------- | -------------- |
+| Any failed close          | 1.4 s      | 0.5 to 0.6 s    | 5.5 s (timed out) | 3.1 to 4.4 s   |
+| Close anyway on its way   | 0.6 s      | 0.4 s           | 5.1 s (timed out) | 3.0 to 3.3 s   |
+| The finish gets no answer | 1.7 s      | 0.7 s           | 5.2 s (timed out) | 2.2 to 2.6 s   |
+
+The three are split and none of their cases failed. In that load other `close-job*` tests still failed: 13 in that
+run (reasons not kept) and 2 in a second, lighter one, both at the 5 s limit. Those 2 also hold more than one case ("403 or 404" of the open
+job's details, "the new tech has no name"). They are not in this spec.
 
 ## Decisions (Autopilot default, Edan can change)
 
