@@ -48,6 +48,7 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
   closedAt: null,
   amountCents: 18000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
   ...parts,
 });
 
@@ -83,8 +84,8 @@ describe("cardTotals", () => {
       items: [],
       nextCursor: null,
       totals: [
-        { businessId: BOB_LOCKS, jobs: 9, amountCents: 99900 },
-        { businessId: KEY_PRO, jobs: 4, amountCents: 22550 },
+        { businessId: BOB_LOCKS, jobs: 9, amountCents: 99900, unpaidCents: 0 },
+        { businessId: KEY_PRO, jobs: 4, amountCents: 22550, unpaidCents: 0 },
       ],
     } as JobSearchPage;
 

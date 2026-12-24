@@ -81,6 +81,7 @@ const row = (n: number, more: Partial<Row> = {}): Row => ({
   closed_at: "2026-11-20T19:00:00.000Z",
   amount_cents: 5000,
   payment_method: "cash",
+  unpaid_invoice: null,
   ...more,
 });
 
@@ -117,6 +118,7 @@ function searchAnswer(rows: Row[], params: readonly unknown[], claimed?: number)
             business_id: params[0],
             jobs: claimed ?? matching.length,
             amount_cents: done.reduce((sum, one) => sum + Number(one.amount_cents ?? 0), 0),
+            unpaid_cents: 0,
           },
         ];
   return [{ answer: { items, totals } }];

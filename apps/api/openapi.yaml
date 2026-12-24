@@ -12121,6 +12121,10 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                unpaid:
+                  description: Only jobs with a sent invoice not marked paid
+                  type: boolean
+                  const: true
       responses:
         "200":
           description: Done
@@ -12221,6 +12225,31 @@ paths:
                                 - venmo
                             - type: "null"
                           description: Done jobs only
+                        unpaidInvoice:
+                          anyOf:
+                            - type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  description: "The sent version: payInvoice takes it"
+                                number:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                totalCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                  description: What the customer owes, tax too
+                              required:
+                                - id
+                                - number
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
+                          description: Null when nothing is owed, and without job.close in the business
                       required:
                         - id
                         - businessId
@@ -12237,6 +12266,7 @@ paths:
                         - closedAt
                         - amountCents
                         - paymentMethod
+                        - unpaidInvoice
                       additionalProperties: false
                   nextCursor:
                     type:
@@ -12261,10 +12291,16 @@ paths:
                           minimum: -9007199254740991
                           maximum: 9007199254740991
                           description: Sum of amounts of the matching done jobs
+                        unpaidCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description: Sum of the unpaid invoices of the matching jobs
                       required:
                         - businessId
                         - jobs
                         - amountCents
+                        - unpaidCents
                       additionalProperties: false
                     description: One per business with a match; money is never added across businesses
                 required:
@@ -12500,8 +12536,19 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                unpaid:
+                  description: Only jobs with a sent invoice not marked paid
+                  type: boolean
+                  const: true
                 needsYou:
                   description: Only jobs that need you
+                  type: boolean
+                  const: true
+                withUnpaid:
+                  description:
+                    "This app knows unpaid: unpaid done jobs come under Needs you with the reason unpaid,
+                    and their money is in unpaidCents. Left out, the reasons, groups and money are
+                    as before"
                   type: boolean
                   const: true
               required:
@@ -12606,6 +12653,31 @@ paths:
                                 - venmo
                             - type: "null"
                           description: Done jobs only
+                        unpaidInvoice:
+                          anyOf:
+                            - type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  description: "The sent version: payInvoice takes it"
+                                number:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                totalCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                  description: What the customer owes, tax too
+                              required:
+                                - id
+                                - number
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
+                          description: Null when nothing is owed, and without job.close in the business
                         day:
                           type: string
                           format: date
@@ -12625,6 +12697,7 @@ paths:
                                 - late
                                 - no_tech
                                 - not_closed
+                                - unpaid
                             - type: "null"
                           description: Null when it can wait
                         lateSince:
@@ -12655,6 +12728,7 @@ paths:
                         - closedAt
                         - amountCents
                         - paymentMethod
+                        - unpaidInvoice
                         - day
                         - quotedPriceCents
                         - needsYou
@@ -12714,12 +12788,17 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: paidCents plus stillToDoCents
+                        description: paidCents plus unpaidCents plus stillToDoCents
                       paidCents:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Amounts of done jobs; a done job counts as paid for now
+                        description: Amounts of done jobs, but with withUnpaid the unpaid ones
+                      unpaidCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Unpaid invoices; 0 without withUnpaid
                       stillToDoCents:
                         type: integer
                         minimum: -9007199254740991
@@ -12729,6 +12808,7 @@ paths:
                       - jobs
                       - totalCents
                       - paidCents
+                      - unpaidCents
                       - stillToDoCents
                     additionalProperties: false
                   needsYouJobs:
@@ -24587,6 +24667,10 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                unpaid:
+                  description: Only jobs with a sent invoice not marked paid
+                  type: boolean
+                  const: true
       responses:
         "200":
           description: Done
@@ -24864,6 +24948,10 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                unpaid:
+                  description: Only jobs with a sent invoice not marked paid
+                  type: boolean
+                  const: true
                 id:
                   type: string
                   format: uuid

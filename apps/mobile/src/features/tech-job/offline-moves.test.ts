@@ -401,6 +401,20 @@ describe("queued moves", () => {
     },
   );
 
+  // Spec: agent-os/specs/2026-12-24-0040-phone-close-own-id (B572)
+  it("Given a saved move, when the API answers `idempotency_key_reused`, then it is not counted as sent", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN);
+    await queue.save(move("move-1"));
+    const { senders } = recorder({ move: () => fail("idempotency_key_reused") });
+
+    const round = await createActionRounds(queue, senders).run();
+
+    expect(round).toEqual({ moved: [], closed: [] });
+    expect((await queue.list()).map((s) => [s.key, s.notSent?.code])).toEqual([
+      ["move-1", "idempotency_key_reused"],
+    ]);
+  });
+
   it.each([
     ["401", fail("unauthorized", 401)],
     ["429", fail("rate_limited", 429)],
@@ -434,7 +448,9 @@ describe("queued moves", () => {
     const { senders, order } = recorder({});
     const round = await createActionRounds(queue, senders).run();
 
-    expect(listed).toEqual([{ ...closeEntry("close-1"), notSent: null }]);
+    // The list is Ann's, so the read adds her id (B572).
+    const withId = { ...closeBody, techId: ANN };
+    expect(listed).toEqual([{ ...closeEntry("close-1"), body: withId, notSent: null }]);
     expect(order()).toEqual(["close:close-1"]);
     expect(round.closed.map((s) => s.key)).toEqual(["close-1"]);
     expect(await createActionQueue(storage, ANN).list()).toEqual([]);

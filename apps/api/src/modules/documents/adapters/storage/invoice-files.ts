@@ -5,8 +5,8 @@ import type { InvoiceFileWriter, InvoiceLinkSigner } from "../../application/por
 
 export function createInvoiceLinkSigner(storage: FileStorage): InvoiceLinkSigner {
   return {
-    read: ({ bucket, path }, accessToken, seconds) =>
-      signedRead(() => storage.signRead({ bucket, path, accessToken, seconds })),
+    read: ({ bucket, path, downloadName }, accessToken, seconds) =>
+      signedRead(() => storage.signRead({ bucket, path, accessToken, seconds, downloadName })),
   };
 }
 
