@@ -331,6 +331,11 @@ export const en = {
     other: "{count} jobs since {day}",
   },
   "dashboard.needsYou.settleUp": "Settle up",
+  "dashboard.needsYou.unpaid": {
+    one: "{count} unpaid invoice",
+    other: "{count} unpaid invoices",
+  },
+  "dashboard.needsYou.unpaidLine": "sent over a week ago",
   "dashboard.techs": "Your techs",
   "dashboard.techs.none": "No techs yet",
   "dashboard.techs.openTeam": "Open Team",
