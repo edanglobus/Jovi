@@ -27,6 +27,8 @@ export interface UnsentSource {
   read(): Promise<UnsentChanges>;
   /** Removes the waiting changes, and the ones that can't be read, of the person signed in. */
   drop(): Promise<void>;
+  /** Deletes the kept photo files no saved change names. Throws when the list can't be read. */
+  tidy(): Promise<void>;
   /** Throws when the list can't be read: "nothing waits" must be true before a delete (B324). */
   readAll(): Promise<AllUnsent>;
 }
@@ -59,11 +61,19 @@ export function createSignOutFlow({
   signOut: () => Promise<void>;
   source: () => UnsentSource | null;
 }) {
+  const tidyAndSignOut = async () => {
+    try {
+      await source()?.tidy();
+    } catch {
+      // A file left behind only takes space, and the next start tidies too.
+    }
+    await signOut();
+  };
   return {
     /** Signs out at once when nothing waits; else answers the warning and does nothing yet. */
     async start(): Promise<SignOutWarning | null> {
       const warning = signOutWarning((await source()?.read()) ?? nothing);
-      if (!warning) await signOut();
+      if (!warning) await tidyAndSignOut();
       return warning;
     },
     /** A drop that fails still signs out: the person asked to leave (spec shape.md). */
@@ -73,7 +83,7 @@ export function createSignOutFlow({
       } catch {
         // The list stays for this person only and sends at their next sign in.
       }
-      await signOut();
+      await tidyAndSignOut();
     },
   };
 }

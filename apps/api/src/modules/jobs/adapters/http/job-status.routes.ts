@@ -20,6 +20,8 @@ export function mountJobStatusRoutes(app: Hono<AppEnv>, deps: JobStatusRouteDeps
           "illegal_status_change",
           "This job can't move to that status from where it is now",
         );
+      case "job_tech_changed":
+        throw conflict("job_tech_changed", "This job has another tech now. Read the job again");
       case "not_found":
         throw notFound("not_found", "Not found");
     }

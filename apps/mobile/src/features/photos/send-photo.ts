@@ -14,6 +14,8 @@ export interface PhotoToSend {
   mimeType: string;
   sizeBytes: number;
   sha256: string;
+  /** Whose job the photo was made for: the person signed in (B577). */
+  techId?: string | undefined;
 }
 
 export interface StartPhotoBody {
@@ -24,6 +26,7 @@ export interface StartPhotoBody {
   mimeType: string;
   sizeBytes: number;
   sha256: string;
+  techId?: string | undefined;
 }
 
 /** The two routes, as the app calls them; tests pass fakes. */
@@ -84,6 +87,7 @@ export async function sendPhoto(
     mimeType: photo.mimeType,
     sizeBytes: photo.sizeBytes,
     sha256: photo.sha256,
+    techId: photo.techId,
   });
   if (!started.ok) {
     // An earlier PUT or finish landed but its answer was lost: finish goes on.

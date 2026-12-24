@@ -102,7 +102,9 @@ export interface OwnJobsRepo {
   undo(userId: string, businessId: string, jobId: string): Promise<UndoOwnJobOutcome>;
 }
 
-export type MoveOutcome = { outcome: "moved"; job: Job } | { outcome: "illegal" | "not_found" };
+export type MoveOutcome =
+  | { outcome: "moved"; job: Job }
+  | { outcome: "illegal" | "not_found" | "job_tech_changed" };
 
 export type CancelOutcome =
   /** offersNotified: techs with an open offer told the job is gone (B219). */
@@ -233,6 +235,8 @@ export interface JobStatusRepo {
     jobId: string,
     status: MovableStatus,
     point: StatusPoint | null,
+    /** The tech the caller saw: another one now moves nothing (B577). Undefined: not checked. */
+    seenTechId: string | undefined,
   ): Promise<MoveOutcome>;
 }
 

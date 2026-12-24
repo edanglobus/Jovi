@@ -151,10 +151,13 @@ npx expo-doctor              # diagnose dependency and config issues
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
   The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A
   close photo is kept at pick and listed only at close (`close-order.ts`), so its close goes after it.
-  A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
+  A file uri read back from storage is PUT or deleted only when it comes from `device.keptUri(name)`
 - Work saved on the phone (`tech-job/close-outbox.ts`) is read entry by entry: one this build can't read is kept aside as it
   was, never sent and never logged, and Today says so (B573). Every change of the list or of that count gives a new
-  `snapshot()`, or screens don't draw again. A close has the signed-in person's id as `techId` (B572)
+  `snapshot()`, or screens don't draw again. Every saved move,
+  photo and close has the list owner's id as `techId`, put in by the list itself, so one of a job that went to someone else is
+  refused (B572, B577). Closes of one job go newest first. `tidyPhotos` deletes kept photos no entry names, at start and
+  sign out (B578)
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
   `require` inside a function, as `photos/expo-photo-device.ts` and
   `tech-job/hooks/phone-location.ts`): an older build has none, and a feature door must stay

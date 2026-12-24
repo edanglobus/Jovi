@@ -273,7 +273,7 @@ export const en = {
   "errors.forbidden": "You don't have access to this.",
   "errors.not_found": "We couldn't find that. It may have been removed.",
   "errors.conflict": "This changed in the meantime. Refresh and try again.",
-  "errors.job_tech_changed": "This job is with another tech now.",
+  "errors.job_tech_changed": "This job is no longer yours.",
   "errors.rate_limited": "Too many tries. Wait a moment and try again.",
   "errors.service_unavailable": `We can't reach ${PRODUCT_NAME} right now. Try again soon.`,
   "errors.internal_error": "Something went wrong on our side. Try again.",

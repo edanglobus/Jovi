@@ -1,29 +1,40 @@
 // Spec: agent-os/specs/2026-12-18-2000-sign-out-warning (Edan #247: warn with the count, "Stay
-// signed in" and "Sign out and drop them"; design me-sign-out-unsent-changes.png)
+// signed in" and "Sign out and drop them"; design me-sign-out-unsent-changes.png) and
+// agent-os/specs/2026-12-24-0640-saved-moves-own-id (B578: the phone tidies first)
 import { describe, expect, it } from "vitest";
 import { createSignOutFlow, type UnsentChanges, type UnsentSource } from "./sign-out-warning";
 
 const none: UnsentChanges = { moves: 0, closes: 0, photos: 0 };
 
-/** A fake phone: what waits, and every sign out and drop in the order they ran. */
-function fakePhone(unsent: UnsentChanges, { dropFails = false } = {}) {
+/**
+ * A fake phone: what waits, and every sign out and drop in the order they ran. `steps` also has the
+ * tidies of the picture files.
+ */
+function fakePhone(unsent: UnsentChanges, { dropFails = false, tidyFails = false } = {}) {
+  const steps: string[] = [];
   const seen: string[] = [];
+  const did = (step: string) => {
+    steps.push(step);
+    seen.push(step);
+  };
   const source: UnsentSource = {
     read: async () => unsent,
     drop: async () => {
-      seen.push("dropped");
+      did("dropped");
       if (dropFails) throw new Error("keychain locked");
+    },
+    tidy: async () => {
+      steps.push("tidied");
+      if (tidyFails) throw new Error("keychain locked");
     },
     // Read by the delete screen only (B324).
     readAll: async () => ({ waiting: unsent, refused: none, broken: false }),
   };
   const flow = createSignOutFlow({
-    signOut: async () => {
-      seen.push("signed out");
-    },
+    signOut: async () => did("signed out"),
     source: () => source,
   });
-  return { flow, seen };
+  return { flow, seen, steps };
 }
 
 describe("sign-out warning", () => {
@@ -147,5 +158,38 @@ describe("sign-out warning", () => {
     await flow.dropAndSignOut();
 
     expect(seen).toEqual(["dropped", "signed out"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B578)
+describe("the picture files at sign out", () => {
+  it("Given nothing waiting, when the person taps Sign out, then the phone tidies and then signs out", async () => {
+    const { flow, steps } = fakePhone(none);
+
+    await flow.start();
+
+    expect(steps).toEqual(["tidied", "signed out"]);
+  });
+
+  it('Given the warning, when the person taps "Sign out and drop them", then the changes are dropped, the phone tidies and then signs out', async () => {
+    const { flow, steps } = fakePhone({ ...none, photos: 1 });
+
+    await flow.start();
+    const whileWarned = [...steps];
+    await flow.dropAndSignOut();
+
+    expect(whileWarned).toEqual([]);
+    expect(steps).toEqual(["dropped", "tidied", "signed out"]);
+  });
+
+  it("Given a tidy that fails, when the person signs out, then they are still signed out", async () => {
+    const atOnce = fakePhone(none, { tidyFails: true });
+    const dropping = fakePhone({ ...none, closes: 1 }, { tidyFails: true });
+
+    await atOnce.flow.start();
+    await dropping.flow.dropAndSignOut();
+
+    expect(atOnce.steps).toEqual(["tidied", "signed out"]);
+    expect(dropping.steps).toEqual(["dropped", "tidied", "signed out"]);
   });
 });
