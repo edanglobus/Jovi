@@ -9,7 +9,7 @@ backlog. Edan has not seen the number 5, it is ours ("Autopilot defaults" in `sh
 - [x] 2. Red, API: the email change lines
 - [x] 3. Red, pgTAP: `drop_old_overloads.sql`
 - [x] 4. Green: the check in `requestEmailChange`, its 429 with `retryAfterSeconds` in the route
-- [x] 5. Migration `20261224171000_drop_old_overloads.sql`
+- [x] 5. Migration `20261224190000_drop_old_overloads.sql`
 - [x] 6. Move the callers to the newer functions: `seed-local.ts`, and every pgTAP file that
       `grep -lE "send_offers|create_invite|resend_invite" supabase/tests/*.sql` lists. Fixtures and calls only, no
       expected answer changes, except:

@@ -49,7 +49,7 @@ Who calls them, read with `git grep` on 2026-12-24:
 - `main` (2026-12-14) calls the 5-argument `create_invite`. As in `../2026-12-24-0040-clean-after-deploy/`:
   its database gets it made and dropped in one release, with the new API right after
 
-One migration, `20261224171000_drop_old_overloads.sql`: three plain `drop function` with argument types,
+One migration, `20261224190000_drop_old_overloads.sql`: three plain `drop function` with argument types,
 no `cascade`. No table or row changes. Undo is a new migration that makes them again.
 
 ## Autopilot defaults (small, easy to change)
