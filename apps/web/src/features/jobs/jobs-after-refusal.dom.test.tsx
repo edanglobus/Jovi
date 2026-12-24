@@ -35,6 +35,7 @@ import {
   detailsOf,
   dialog,
   doneJob,
+  failed,
   filterBy,
   inDialog,
   job,
@@ -52,6 +53,7 @@ import {
   rowOf,
   rows,
   sentTo,
+  settle,
   setUp,
   shown,
   tearDown,
@@ -59,7 +61,7 @@ import {
   wait,
   words,
 } from "../../../test/jobs-page.fake";
-import { check, pressMarkPaid, setOnline } from "../../../test/mark-paid.fake";
+import { check, markPaidBy, news, pressMarkPaid, setOnline } from "../../../test/mark-paid.fake";
 import { JobsPage } from ".";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
@@ -224,6 +226,10 @@ describe("Jobs: a refusal, then a 500", () => {
   );
 });
 
+/** A 500 and no answer: the payment may have been saved. */
+const UNSURE = ["internal_error", "service_unavailable"];
+const UNSURE_LINE = "Couldn't tell if it was marked paid. Check the invoice.";
+
 describe("Jobs: a form or a check open when it is refused", () => {
   it.each(REFUSALS)(
     "Given Jobs is refused with the Mark paid check open (%s), then the check closes, and its number and total don't show after a 500, offline or once the list is back",
@@ -251,6 +257,32 @@ describe("Jobs: a form or a check open when it is refused", () => {
       expect(seen).toEqual([]);
       expect(rows()).toHaveLength(1);
       expect(check()).toBeNull();
+    },
+  );
+
+  it.each(REFUSALS.flatMap((code) => UNSURE.map((answer) => [code, answer] as const)))(
+    "Given Jobs is refused while Mark paid is being sent (%s), when it gets a 500 or no answer (%s), then a line says to check the invoice, with no number or total",
+    async (code, late) => {
+      auth.businesses = { [A]: [...OWNER, "job.close"] };
+      const grace = unpaidGrace();
+      const answer = later();
+      api.answers.payInvoice = () => answer.promise;
+      listOf(grace);
+      await open(<Page />);
+      await markPaidBy("Grace Kim");
+
+      await refuse(setTable, code);
+      const closed = check();
+      const before = news();
+      answer.answer(failed(late));
+      await settle();
+
+      expect(sentTo("payInvoice")).toHaveLength(1);
+      expect(closed).toBeNull();
+      expect(before).not.toContain(UNSURE_LINE);
+      expect(news()).toContain(UNSURE_LINE);
+      expect(check()).toBeNull();
+      expect(seenSince([String(grace.unpaidInvoice?.number), "$95.00"])).toEqual([]);
     },
   );
 

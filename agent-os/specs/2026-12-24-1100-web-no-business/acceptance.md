@@ -28,6 +28,7 @@ a test of a refusal runs all three unless the line names one. Lines marked (guar
 - [x] Given the next page of questions is refused, then no question shows
 - [x] Given the balances and the business day are refused, when Try again is pressed once, then Money shows
 - [x] Given Jobs is refused with the Mark paid check open, then the check closes, and its number and total don't show after a 500, offline or once the list is back
+- [x] Given Jobs is refused while Mark paid is being sent, when it gets a 500 or no answer, then a line says to check the invoice, with no number or total
 - [x] Given the open job's detail is refused with Close the job open, then the tech's name, the job's amount and the split don't show, also after a 500, and nothing can be sent
 - [x] Given the open job's detail is refused with a typed amount in Close the job, then the typed amount stays and the button is off, also while the job is asked again
 - [x] Given the split for a typed amount is refused, when it is asked again, then no older split shows, in the job panel and in Money

@@ -4,7 +4,7 @@ A person removed from their only business gets 403 `no_business`. Many web lists
 `permission_denied`. And a refusal hides rows only until the next error: TanStack Query keeps the last data under an
 error, so after a 403 a 500 shows the names again. Approved sources: `2026-12-23-1930-web-invoice-screens` (#842: a
 refusal drops what was held) and `2026-12-23-0015-web-held-refused-token`. No API, contract, table, permission, look
-or new word.
+or new word, but one line (Mark paid, below).
 
 ## The rule, in one place
 
@@ -51,6 +51,9 @@ there the day's refusal counts as the list's (`withDay`).
 | Close the job (`use-close-job.ts`)                 | Keeps the tech's name, the quote and the split      | Hidden while refused; what the person typed stays        |
 | Queued export (`use-export.ts`)                    | "Building", asked every 10 s for good               | "Export didn't finish", not asked again                  |
 | `use-team.ts` `onLost`                             | Hides; Try again while offline shows the held team  | Also `resetQueries` of the team's key                    |
+
+A payment on its way as Mark paid's check closes: a 500 or no answer says "Couldn't tell if it was marked paid. Check the
+invoice." on the page, as it may have landed.
 
 ## Reads: every place that checks codes by hand
 
@@ -114,6 +117,8 @@ the page's client.
 - `features/settings`: the job type panel (`use-job-type-panel.ts`) keeps a name, price and share in state after a refusal
 - `features/new-job`: the phone lookup's name and address are copied into the draft and `sessionStorage`. Clearing only what
   the API filled needs the draft to remember it, also after a reload: a change of the saved draft's shape
+- `features/jobs`: a close that went through while the job was refused doesn't say so (`JobDrawer.tsx`, `use-close-job.ts` `landed`)
+- `features/team`: an erase that fails after Team is refused says nothing (`use-past-members.ts`)
 
 ## Touches
 

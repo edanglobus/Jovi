@@ -16,7 +16,7 @@ import {
 } from "@jovi/shared";
 import type { BadgeTone } from "@jovi/ui/web";
 import { type TextKey, t } from "../../i18n";
-import { centsText } from "../ui";
+import { centsText, isNetworkFailure } from "../ui";
 
 /** The job's invoice as read. `current`: the paid version, else the newest; null: none yet. */
 export type HeldInvoice = { current: Invoice | null; others: Invoice[] };
@@ -275,3 +275,9 @@ const CHECK_PROBLEMS: Record<string, TextKey> = {
 };
 export const checkProblem = (code: string | null): string =>
   t(CHECK_PROBLEMS[code ?? ""] ?? "invoices.problem.failed");
+
+/** The same for Mark paid once its check is gone: after a 500 or no answer it may be paid (B566). */
+export const closedPayProblem = (code: string | null): string =>
+  isNetworkFailure(code) || code === "internal_error"
+    ? t("invoices.problem.maybePaid")
+    : checkProblem(code);
