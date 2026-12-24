@@ -282,6 +282,8 @@ export {
   createApiClient,
 } from "./contract/client";
 export {
+  CUSTOMER_ADDRESS_MAX,
+  CUSTOMER_NAME_MAX,
   type Customer,
   type CustomerCard,
   type CustomerListItem,
@@ -861,6 +863,7 @@ export {
 } from "./jobs-table";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
+export { directionsUrl } from "./maps";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 // New job's rules, the same on the phone and the web (B379).
 export {

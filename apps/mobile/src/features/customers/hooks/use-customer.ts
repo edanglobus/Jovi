@@ -1,42 +1,44 @@
-// One customer's card (B25): the customer, their jobs and totals from the job search, and the
-// business time zone for the job dates (the business's, never the phone's).
-import { getCustomer, searchJobs } from "@jovi/shared";
-import { useQuery } from "@tanstack/react-query";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+// One customer (B25, B507): who they are, and their jobs a page at a time. The two reads fail apart,
+// but a refusal of either takes both off the screen. Rules in ../customers-read.ts.
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { api } from "../../auth";
 import { useBusinessTimeZone } from "../../shell";
 import { cardTimeZone, customersScreenState } from "../customers";
-
-/** Most jobs the card reads: one search page (paging the history is out of scope). */
-const CARD_JOBS = 100;
+import { customerCardOptions, customerJobsOptions, heldAnswer, heldRows } from "../customers-read";
+import { useFrontRead } from "./use-front-read";
 
 export function useCustomer(businessId: string, customerId: string) {
-  const customer = useQuery({
-    queryKey: ["customers", "card", businessId, customerId],
-    queryFn: async () =>
-      valueOrThrow(await api.call(getCustomer, { params: { customerId }, query: { businessId } }))
-        .customer,
-    gcTime: 0,
-  });
-  const jobs = useQuery({
-    queryKey: ["customers", "jobs", businessId, customerId],
-    queryFn: async () =>
-      valueOrThrow(
-        await api.call(searchJobs, { body: { businessId, customerId, limit: CARD_JOBS } }),
-      ),
-    gcTime: 0,
-  });
+  const card = useQuery(customerCardOptions(api.call, businessId, customerId));
+  const jobs = useInfiniteQuery(customerJobsOptions(api.call, businessId, customerId));
   // Every member reads the business zone (B164), fresh on open and back in front (B222).
   const businessZone = useBusinessTimeZone(businessId);
-  const failed = customer.error ?? jobs.error;
-  const state = customersScreenState({
-    isPending: customer.isPending || jobs.isPending,
-    hasData: customer.data !== undefined && jobs.data !== undefined,
-    errorCode: failed instanceof ApiFailure ? failed.code : null,
-  });
-  const timeZone = cardTimeZone(businessZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const retry = () => {
-    void customer.refetch();
+  const customer = heldAnswer(card);
+  const rows = heldRows(jobs);
+  const readAgain = () => {
+    void card.refetch();
     void jobs.refetch();
   };
-  return { customer: customer.data, jobs: jobs.data, state, timeZone, retry };
+  useFrontRead(readAgain);
+  const stateOf = (
+    { isPending }: { isPending: boolean },
+    held: { data?: object | undefined; errorCode: string | null },
+  ) =>
+    customersScreenState({
+      isPending,
+      hasData: held.data !== undefined,
+      errorCode: held.errorCode,
+    });
+  return {
+    refused: customer.refused || rows.refused,
+    state: stateOf(card, customer),
+    customer: customer.data,
+    isStale:
+      (customer.data !== undefined && customer.errorCode !== null) ||
+      (rows.data !== undefined && jobs.isRefetchError),
+    jobs: { query: jobs, state: stateOf(jobs, rows), items: rows.data?.items ?? [] },
+    timeZone: cardTimeZone(businessZone, Intl.DateTimeFormat().resolvedOptions().timeZone),
+    readAgain,
+  };
 }
+
+export type CustomerJobs = ReturnType<typeof useCustomer>["jobs"];
