@@ -86,7 +86,7 @@ export const drillMonthName = (month: string) =>
     new Date(`${month}-01T00:00:00Z`),
   );
 
-/** The Jobs table on its Unpaid view (B463); `unpaidSearch` in the jobs feature reads it. */
+/** The Jobs table on its Unpaid view (B463); `linkedView` in the jobs feature reads it. */
 export const UNPAID_JOBS_HREF = "/jobs?view=unpaid";
 
 const NOON = 12;

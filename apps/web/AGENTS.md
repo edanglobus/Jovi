@@ -214,7 +214,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   change go to `/jobs`. `gotAway=true` (B523, from What got away) sends `cancelKinds` without
   `made_by_mistake` and `canceledFrom`/`canceledTo` in place of the done range
   `/jobs?view=unpaid` (B463, `UNPAID_JOBS_HREF` in `ui/`, read by `linkedView`) opens the Unpaid view; any move
-  to another view goes back to `/jobs` (`useLinkedView`)
+  to another view goes back to `/jobs` (`useLinkedView`).
 - `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
   card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from

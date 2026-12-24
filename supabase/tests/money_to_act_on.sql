@@ -7,13 +7,14 @@
 -- Ages, sums and titles: apps/api/src/modules/analytics/domain/money-to-act-on.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(19);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as $$
   select md5('b463 ' || name)::uuid
 $$;
 
--- Olive owns a (unpaid and results), b (three versions, 11 sent) and c (nothing). Mia sees no analytics.
+-- Olive owns a (unpaid and results), b (three versions, 11 sent) and c (nothing).
+-- Mia is a plain member of a and an owner of c: her rights in c open nothing in a.
 insert into auth.users (id, phone, phone_confirmed_at)
   select pg_temp.id(p), '+1555463' || n, now()
     from (values ('olive', '0001'), ('mia', '0002')) x(p, n);
@@ -30,7 +31,8 @@ insert into identity.role_permissions (business_id, role_id, permission_key)
     from identity.permissions, unnest(array['a', 'b', 'c']) b;
 insert into identity.memberships (business_id, user_id, role_id)
   select pg_temp.id(b), pg_temp.id('olive'), pg_temp.id(b || 'owner') from unnest(array['a', 'b', 'c']) b
-  union all select pg_temp.id('a'), pg_temp.id('mia'), pg_temp.id('none');
+  union all select pg_temp.id('a'), pg_temp.id('mia'), pg_temp.id('none')
+  union all select pg_temp.id('c'), pg_temp.id('mia'), pg_temp.id('cowner');
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes)
   select pg_temp.id(b || 'type'), pg_temp.id(b), 'rekey', 'Rekey', 'key', 30 from unnest(array['a', 'b', 'c']) b;
 insert into customers.customers (id, business_id, phone, name, last_address, job_count)
@@ -79,18 +81,21 @@ create function pg_temp.invoice(b text, tag text, cents bigint, sent timestamptz
           case when status = 'paid' then 'cash' end)
 $$;
 
+-- With no send date, an approved or declined one was decided by hand.
 create function pg_temp.estimate(b text, tag text, cents bigint, sent timestamptz, status text default 'sent',
                                  version integer default 1) returns void language sql as $$
   insert into jobs.estimates (id, business_id, job_id, number, version, previous_version_id, status,
                               tax_basis_points, valid_days, subtotal_cents, tax_cents, total_cents,
-                              created_by, sent_at, valid_until, decided_at, decided_how)
+                              created_by, sent_at, valid_until, decided_at, decided_how, decided_by)
   values (gen_random_uuid(), pg_temp.id(b), pg_temp.id(b || tag),
           1000 + abs(hashtext(b || tag)) % 1000000, version,
           case when version > 1 then gen_random_uuid() end, status, 0, 14, cents, 0, cents, pg_temp.id('olive'),
           case when status <> 'draft' then sent end,
           case when status <> 'draft' then sent + interval '14 days' end,
           case when status in ('approved', 'declined') then now() end,
-          case when status in ('approved', 'declined') then 'email_link' end)
+          case when status in ('approved', 'declined')
+               then case when sent is null then 'phone' else 'email_link' end end,
+          case when status in ('approved', 'declined') and sent is null then pg_temp.id('olive') end)
 $$;
 
 -- Unpaid in a. The cents tell the invoices apart.
@@ -112,7 +117,9 @@ select pg_temp.job('a', 'e-' || w, s, r)
   from (values ('noanswer-done', 'done', null), ('noanswer-canceled', 'canceled', 'Customer canceled'),
                ('mistake', 'canceled', 'Made by mistake'), ('approved-canceled', 'canceled', 'Price too high'),
                ('expired-open', 'accepted', null), ('newer-draft', 'accepted', null),
-               ('draft', 'accepted', null)) x(w, s, r);
+               ('draft', 'accepted', null), ('declined-open', 'accepted', null),
+               ('declined-done', 'done', null), ('hand-approved', 'accepted', null),
+               ('hand-declined', 'accepted', null), ('sent-then-hand', 'accepted', null)) x(w, s, r);
 select pg_temp.estimate('a', 'e-noanswer-done', 101, pg_temp.ago(1));
 select pg_temp.estimate('a', 'e-noanswer-canceled', 102, pg_temp.ago(2));
 select pg_temp.estimate('a', 'e-mistake', 103, pg_temp.ago(3));
@@ -121,6 +128,12 @@ select pg_temp.estimate('a', 'e-expired-open', 105, pg_temp.ago(60));
 select pg_temp.estimate('a', 'e-newer-draft', 106, pg_temp.ago(70));
 select pg_temp.estimate('a', 'e-newer-draft', 107, null, 'draft', 2);
 select pg_temp.estimate('a', 'e-draft', 108, null, 'draft');
+select pg_temp.estimate('a', 'e-declined-open', 109, pg_temp.ago(71), 'declined');
+select pg_temp.estimate('a', 'e-declined-done', 110, pg_temp.ago(72), 'declined');
+select pg_temp.estimate('a', 'e-hand-approved', 111, null, 'approved');
+select pg_temp.estimate('a', 'e-hand-declined', 112, null, 'declined');
+select pg_temp.estimate('a', 'e-sent-then-hand', 113, pg_temp.ago(65), 'replaced');
+select pg_temp.estimate('a', 'e-sent-then-hand', 114, null, 'approved', 2);
 
 -- b: one job with 3 sent versions, then 10 more jobs; the oldest of the 11 is 999.
 select pg_temp.job('b', 'v', 'accepted');
@@ -158,6 +171,8 @@ create temp table read (b text, answer jsonb);
 grant all on read to jovi_api;
 select pg_temp.as_caller('olive');
 insert into read select b, pg_temp.asked(b) from unnest(array['a', 'b', 'c']) b;
+select pg_temp.as_caller('mia');
+insert into read select 'mia ' || b, pg_temp.asked(b) from unnest(array['a', 'c']) b;
 reset role;
 
 -- The unpaid items of a business as [days, invoices, cents], youngest first.
@@ -208,8 +223,23 @@ select is(pg_temp.result(105), 'waiting',
 select is(jsonb_build_array(pg_temp.result(101), pg_temp.result(102)), '["became_job", "declined"]'::jsonb,
   'given an estimate with no answer, then it became a job when the job is done and is declined when the job was canceled');
 select is(pg_temp.results('a'),
-  '[[101, "became_job"], [102, "declined"], [104, "became_job"], [105, "waiting"], [106, "waiting"]]'::jsonb,
+  '[[101, "became_job"], [102, "declined"], [104, "became_job"], [105, "waiting"],
+    [114, "became_job"], [106, "waiting"], [109, "declined"], [110, "declined"]]'::jsonb,
   'given an estimate with no answer on a job canceled as "Made by mistake", then it is not counted; given an approved estimate on a canceled job, then it is still approved');
+
+select is(pg_temp.result(109), 'declined', 'given a declined estimate on an open job, then it is declined');
+select is(pg_temp.result(110), 'declined', 'given a declined estimate on a done job, then it is still declined');
+select ok((select answer -> 'estimates' is not null and pg_temp.result(111) is null and pg_temp.result(112) is null
+             from read where b = 'a'),
+  'given an estimate approved or declined by hand that was never sent, then it is not counted');
+-- 105 was sent 60 days ago, 114's job 65 and 106 70.
+select is((select jsonb_path_query_array(answer -> 'estimates', '$[*] ? (@.total_cents >= 105 && @.total_cents <= 107 || @.total_cents >= 113).total_cents')
+             from read where b = 'a'),
+  '[105, 114, 106]'::jsonb,
+  'given a sent estimate whose new version was approved by hand without a send, then it counts once, approved, by the day of the last send');
+select is((select jsonb_object_agg(b, coalesce(answer -> 'error', answer -> 'outcome')) from read where b like 'mia %'),
+  '{"mia a": "42501", "mia c": "ok"}'::jsonb,
+  'given a plain member of one business who owns another, then only the one they own answers');
 
 create function pg_temp.runs(role text, fn text) returns boolean language sql as $$
   select has_function_privilege(role, to_regprocedure(fn), 'execute')

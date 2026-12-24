@@ -256,6 +256,11 @@ describe("insights: both cards", () => {
 
     expect(shown()).toContain("No collected revenue in this period");
     expect(says("Unpaid")).toBe("$1,240 is waiting, $420 for over a month");
+    // The empty words and the cards stand in one spaced column, as the cards of any month do.
+    const row = unpaidCard()?.parentElement?.parentElement;
+    const column = row?.parentElement;
+    expect(heard(column)).toContain("No collected revenue in this period");
+    expect(column?.style.gap).toBe("var(--space-xl)");
   });
 
   it("Given fewer than 10 jobs ever, or one tech's page, then the cards don't show and are not asked for", async () => {

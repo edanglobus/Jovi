@@ -17,11 +17,14 @@ $$;
 -- The last `how_many` sent estimates of a business, one per job (its newest version that is not a
 -- draft), newest first. The customer's answer wins over the job. With no answer the job says it, and
 -- a job made by mistake is not counted. Results are the contract's estimateResults.
+-- sent_at is the job's last send: a version decided by hand may have none of its own (B385). A job
+-- whose estimate was never sent is not counted.
 create function jobs.last_estimates(business uuid, how_many integer)
 returns table (result text, total_cents bigint, sent_at timestamptz)
 language sql stable rows 10 set search_path = '' as $$
   with newest as (
-    select distinct on (e.job_id) e.id, e.job_id, e.status, e.total_cents, e.sent_at
+    select distinct on (e.job_id) e.id, e.job_id, e.status, e.total_cents,
+           max(e.sent_at) over (partition by e.job_id) as sent_at
       from jobs.estimates e
      where e.business_id = last_estimates.business and e.status <> 'draft' and e.deleted_at is null
      order by e.job_id, e.version desc
@@ -35,7 +38,7 @@ language sql stable rows 10 set search_path = '' as $$
          end, n.total_cents, n.sent_at
     from newest n
     join jobs.jobs j on j.business_id = last_estimates.business and j.id = n.job_id
-   where j.deleted_at is null
+   where n.sent_at is not null and j.deleted_at is null
      and (n.status in ('approved', 'declined') or j.status <> 'canceled'
           or jobs.cancel_kind(j.cancel_reason) <> 'made_by_mistake')
    order by n.sent_at desc, n.id desc

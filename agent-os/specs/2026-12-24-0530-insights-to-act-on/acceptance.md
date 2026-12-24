@@ -1,6 +1,6 @@
 # Acceptance: unpaid money by age, and estimates that became jobs (B463)
 
-Each line becomes one test with the same words. "(parent)" is a line of `2026-12-22-2030-insights-v4`.
+Each line becomes one test with the same words, but the "Real browser" line, checked by hand. "(parent)" is a line of `2026-12-22-2030-insights-v4`.
 
 ## Unpaid
 
@@ -26,6 +26,9 @@ Each line becomes one test with the same words. "(parent)" is a line of `2026-12
 - [x] Given an estimate with no answer, then it became a job when the job is done and is declined when the job was canceled
 - [x] Given an estimate with no answer on a job canceled as "Made by mistake", then it is not counted
 - [x] Given an approved estimate on a canceled job, then it is still approved
+- [x] Given a declined estimate on an open job, then it is declined; on a done job, then it is still declined
+- [x] Given an estimate approved or declined by hand that was never sent, then it is not counted
+- [x] Given a sent estimate whose new version was approved by hand without a send, then it counts once, approved, by the day of the last send
 - [x] Given no sent estimate, then every result has 0 and the title is `no_estimates`
 
 ## Permissions and privacy
@@ -34,6 +37,7 @@ Each line becomes one test with the same words. "(parent)" is a line of `2026-12
 - [x] Given a person who is not in the business, or was removed after the token, then the answer is 404 `not_found`
 - [x] Given an owner of two businesses, when they ask for one, then no money or estimate of the other is in it
 - [x] Given any answer, then it has no id, name, phone, email or address
+- [x] Given a plain member of one business who owns another, then only the one they own answers
 - [x] Given a wrong businessId, then the answer is 400 `validation_failed`
 - [x] Given the database, then only `jovi_api` can run `analytics.money_to_act_on`, and no role can run the two doors
 
@@ -58,7 +62,7 @@ Each line becomes one test with the same words. "(parent)" is a line of `2026-12
 - [x] Given fewer than 10 jobs ever, or one tech's page, then the cards don't show and are not asked for
 - [x] Given the read fails, then a card says it couldn't load with Try again, and the rest of Insights stays
 - [x] Given another business is picked, then the first one's money never shows under it
-- [x] Given a 393 px window, then nothing scrolls sideways (parent)
+- [x] Real browser at 393 px: nothing scrolls sideways (parent)
 
 ## Jobs from a link
 

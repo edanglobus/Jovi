@@ -48,6 +48,8 @@ Business dates and months play no part. Each has one result:
 | `waiting`    | Waiting  | sent with no answer and the job is open, also past its valid until date |
 
 - The customer's own answer wins over the job: an approved estimate on a canceled job stays approved
+- An estimate approved or declined by hand (B385) and never sent is not counted: the card is about sent ones. When
+  an earlier version was sent, it counts with its answer, by the day of that last send
 - With no answer, a job canceled as "Made by mistake" is not counted, as in What got away
 - A draft newer than a sent version changes nothing until it is sent
 
