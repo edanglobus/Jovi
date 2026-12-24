@@ -49,6 +49,8 @@ Errors as today: 400 `validation_failed` (path `taxBasisPoints`), 403 `permissio
 
 ## Decided by autopilot (small, easy to change)
 
+- While nothing is typed the Tax field follows a newer rate; the first typed text keeps the rate the form started with
+- In Settings only "%" left in the field is blank, so it clears the rate
 - Its own card: the rate is not something customers see on a receipt, and not about techs' pay
 - The API's default doesn't change: `createEstimate` without a rate is still 0. The rate is filled in where the
   person sees it, never added behind them

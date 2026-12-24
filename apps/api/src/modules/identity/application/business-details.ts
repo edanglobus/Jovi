@@ -8,7 +8,8 @@ export type UpdateBusinessDetailsError =
   | "unknown_time_zone"
   | "invalid_name"
   | "invalid_address"
-  | "invalid_google_place";
+  | "invalid_google_place"
+  | "invalid_tax_rate";
 
 export const getBusinessDetails =
   ({ businesses }: { businesses: BusinessDetailsRepo }) =>

@@ -1903,6 +1903,7 @@ export const en = {
   "settings.customers.note": "On receipts, invoices and emails.",
   "settings.pay.title": "Techs and pay",
   "settings.pay.note": "The rules for jobs closed from now on.",
+  "settings.estimates.title": "Estimates",
   "settings.region.title": "Region",
   "settings.row.edit": "Edit",
   "settings.row.add": "Add",
@@ -1947,6 +1948,10 @@ export const en = {
   "settings.settleUp.closes": "This week closes {day}",
   "settings.settleUp.closesYourself":
     "This week closes {day}. You still close each settle-up yourself.",
+  // Tax rate (B487)
+  "settings.taxRate.title": "Tax rate",
+  "settings.taxRate.filledIn": "Filled in on new estimates. You can change it on each one.",
+  "settings.taxRate.savedStay": "Estimates and invoices you already made stay as they are.",
   // Tech share: money, so it always says who keeps their own share
   "settings.share.title": "Tech share",
   "settings.share.value": "{percent}% of each job, after parts",
