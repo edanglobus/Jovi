@@ -65,6 +65,7 @@ const job = (n: number) => ({
   closed_at: "2026-11-20T21:00:00+00:00",
   amount_cents: n % 7 === 0 ? null : 5000 + n,
   payment_method: n % 7 === 0 ? null : "cash",
+  unpaid_invoice: null,
 });
 
 /** An 'analytics.export_jobs' row as platform.claim_queue answers it. */
@@ -182,7 +183,10 @@ function setup(options: Options = {}) {
     const jobsNow = options.totalJobs ?? rows.length;
     return [
       {
-        answer: { items, totals: [{ business_id: BUSINESS, jobs: jobsNow, amount_cents: amount }] },
+        answer: {
+          items,
+          totals: [{ business_id: BUSINESS, jobs: jobsNow, amount_cents: amount, unpaid_cents: 0 }],
+        },
       },
     ];
   };

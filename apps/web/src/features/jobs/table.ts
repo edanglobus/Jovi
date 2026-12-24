@@ -19,6 +19,7 @@ import {
   spanOf,
   statusDot,
   statusWord,
+  type UnpaidInvoice,
 } from "@jovi/shared";
 import type {
   DataTableAction,
@@ -62,17 +63,30 @@ export function bandsOf(page: JobsTablePage, today: string): DataTableGroup<Jobs
   }));
 }
 
+const shortMoney = (cents: number) =>
+  formatMoney(cents as Cents, DEFAULT_LOCALE, "USD", { trimZeroCents: true });
+
 export const totalsStrip = ({ totals }: JobsTablePage): DataTableTotals => ({
   items: [
     { label: t("jobs.totals.jobs"), value: String(totals.jobs) },
     { label: t("jobs.totals.total"), value: money(totals.totalCents) },
     { label: t("jobs.totals.paid"), value: money(totals.paidCents), tone: "success" },
+    {
+      label: t("jobs.totals.unpaid"),
+      value: money(totals.unpaidCents),
+      ...(totals.unpaidCents > 0 && { tone: "warning" }),
+    },
     { label: t("jobs.totals.toDo"), value: money(totals.stillToDoCents) },
   ],
-  short: t("jobs.totals.short", {
-    count: totals.jobs,
-    paid: formatMoney(totals.paidCents as Cents, DEFAULT_LOCALE, "USD", { trimZeroCents: true }),
-  }),
+  short: joined(
+    [
+      t("jobs.totals.short", { count: totals.jobs, paid: shortMoney(totals.paidCents) }),
+      totals.unpaidCents > 0
+        ? t("jobs.totals.shortUnpaid", { unpaid: shortMoney(totals.unpaidCents) })
+        : null,
+    ],
+    DOT,
+  ),
 });
 
 /** "Showing 8 of 128 jobs" */
@@ -164,8 +178,13 @@ export function statusText(job: JobsTableRow): StatusBadge {
   return { ...status, words: joined([status.words, job.urgent ? t("jobs.urgent") : null], DOT) };
 }
 
-/** The quote of an open job, what a done one was paid; a canceled one has no charge. */
+/** What the customer still owes, whatever the status; else the quote of an open job, what a done one
+ * was paid, and no charge for a canceled one. */
 export function amountText(job: JobsTableRow): DataTableTextProps {
+  if (job.unpaidInvoice) {
+    const { totalCents } = job.unpaidInvoice;
+    return { top: money(totalCents), bottom: t("jobs.amount.unpaid"), tone: "warning" };
+  }
   if (job.status === "canceled") return { top: t("jobs.amount.noCharge"), muted: true };
   const done = job.status === "done";
   const cents = done ? job.amountCents : job.quotedPriceCents;
@@ -178,12 +197,29 @@ const rowName = (job: JobsTableRow): string => job.customerName ?? jobTitle(job)
 
 export const openLabel = (job: JobsTableRow): string => t("jobs.open", { name: rowName(job) });
 
-/** The row's one button: assign a tech, or call the one who is late or didn't close the job. */
-export function rowButton(
-  job: JobsTableRow,
-  canAssign: boolean,
-  onAssign: (jobId: string) => void,
-): DataTableAction | null {
+/** What the row's buttons do. */
+export interface RowActs {
+  canAssign: boolean;
+  onAssign: (jobId: string) => void;
+  onMarkPaid: (invoice: UnpaidInvoice) => void;
+}
+
+/** The row's one button: what its reason asks for, else Mark paid when the customer still owes. */
+export const rowButton = (job: JobsTableRow, acts: RowActs): DataTableAction | null =>
+  reasonButton(job, acts) ?? payButton(job, acts);
+
+function payButton(job: JobsTableRow, { onMarkPaid }: RowActs): DataTableAction | null {
+  const { unpaidInvoice } = job;
+  if (!unpaidInvoice) return null;
+  return {
+    label: t("jobs.button.markPaid"),
+    name: t("jobs.button.markPaidFor", { name: rowName(job) }),
+    onSelect: () => onMarkPaid(unpaidInvoice),
+  };
+}
+
+/** Assign a tech, or call the one who is late or didn't close the job. */
+function reasonButton(job: JobsTableRow, { canAssign, onAssign }: RowActs): DataTableAction | null {
   if (job.needsYou === "no_tech") {
     if (!canAssign) return null;
     return {

@@ -29,7 +29,7 @@ const ctx = { businessId: BUSINESS, month: "2026-11", timeZone: "America/Chicago
 const filters = { ...defaultHistoryFilters(), methods: ["cash" as const] };
 
 const totalsOf = (jobs: number): JobSearchPage["totals"] => [
-  { businessId: BUSINESS, jobs, amountCents: 100 * jobs },
+  { businessId: BUSINESS, jobs, amountCents: 100 * jobs, unpaidCents: 0 },
 ];
 
 const instantAnswer: JobsExport = {
@@ -96,8 +96,8 @@ describe("choose instant or queued (Month detail)", () => {
   it("PQ3. Given the totals span two lines (two businesses' rows), when the count is read, then it is their sum (totalJobs)", async () => {
     const f = fakes();
     const twoLines = [
-      { businessId: BUSINESS, jobs: 1300, amountCents: 1 },
-      { businessId: OTHER, jobs: 1180, amountCents: 1 },
+      { businessId: BUSINESS, jobs: 1300, amountCents: 1, unpaidCents: 0 },
+      { businessId: OTHER, jobs: 1180, amountCents: 1, unpaidCents: 0 },
     ];
 
     await press(f, twoLines);

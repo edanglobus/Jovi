@@ -43,13 +43,19 @@ export const jobTechName = (job: Pick<JobListItem, "techId" | "techName">): stri
 export const techFirstName = (job: Pick<JobListItem, "techId" | "techName">): string | null =>
   job.techId ? personName(job.techName?.trim().split(/\s+/)[0]) : null;
 
-export type QuickView = "all" | "needs_you" | "moving" | "canceled";
+export type QuickView = "all" | "needs_you" | "moving" | "unpaid" | "canceled";
 export type StatusChoice = "open" | "done" | "canceled";
 export type DatePreset = "last_7_days" | "this_week" | "this_month" | "last_month";
 /** A preset, or Last 7 days without its start: what Show older jobs asks once those days end. */
 export type DateFilter = DatePreset | "up_to_today";
 
-export const QUICK_VIEWS: readonly QuickView[] = ["all", "needs_you", "moving", "canceled"];
+export const QUICK_VIEWS: readonly QuickView[] = [
+  "all",
+  "needs_you",
+  "moving",
+  "unpaid",
+  "canceled",
+];
 export const STATUS_CHOICES: readonly StatusChoice[] = ["open", "done", "canceled"];
 // The shared filter sheet's presets (no "Today": not in the approved design).
 export const DATE_PRESETS: readonly DatePreset[] = [
@@ -64,6 +70,8 @@ const QUICK_STATUSES: Record<QuickView, JobStatus[] | undefined> = {
   // Not a status: the API decides who needs you (`needsYou` in the body).
   needs_you: undefined,
   moving: ["on_the_way", "arrived"],
+  // Not a status either: a job owes money done, open or canceled (`unpaid` in the body).
+  unpaid: undefined,
   canceled: ["canceled"],
 };
 
@@ -131,6 +139,10 @@ export const filtersOn = (filters: JobFilters, search: string): boolean =>
   filters.techIds.length > 0 ||
   filters.payments.length > 0;
 
+/** The Unpaid view with nothing else on, so an empty list means that nobody owes anything. */
+export const isOnlyUnpaid = (filters: JobFilters, search: string): boolean =>
+  filters.view === "unpaid" && !filtersOn({ ...filters, view: "all" }, search);
+
 /** The statuses a quick view or Status choice asks; undefined asks every status. */
 export function statusesOf(filters: JobFilters): JobStatus[] | undefined {
   if (filters.view) return QUICK_STATUSES[filters.view];
@@ -186,9 +198,11 @@ export function searchBody(ask: {
   return {
     businessId: ask.businessId,
     limit: ask.limit ?? JOBS_PAGE_SIZE,
+    withUnpaid: true,
     ...(ask.cursor && { cursor: ask.cursor }),
     ...(ask.q && { q: ask.q }),
     ...(filters.view === "needs_you" && { needsYou: true as const }),
+    ...(filters.view === "unpaid" && { unpaid: true as const }),
     ...(statuses && { statuses }),
     ...(filters.techIds.length > 0 && { techIds: filters.techIds }),
     ...(filters.payments.length > 0 && { paymentMethods: filters.payments }),

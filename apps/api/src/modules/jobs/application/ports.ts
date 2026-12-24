@@ -479,6 +479,8 @@ export interface JobFilterValues {
   cancelKinds: string[] | null;
   canceledFrom: string | null;
   canceledTo: string | null;
+  /** Only jobs with an unpaid invoice; null for every job. */
+  unpaid: true | null;
 }
 
 export interface JobSearchRequest extends JobFilterValues {
@@ -501,9 +503,9 @@ export interface JobSearchRepo {
 
 /** Where a row stands in the Jobs table (jobs.jobs_table; spec 2026-12-22-1800-jobs-table-api). */
 export interface JobsTablePlace {
-  /** Which part of the table, 0 to 5: late, no tech, not closed, today, days ahead, earlier. */
+  /** Which part of the table, 0 to 5: late, no tech, not closed and unpaid, today, ahead, earlier. */
   place: number;
-  /** Earlier days only, else 0. */
+  /** Earlier days; 1 for unpaid, which so comes after not closed; else 0. */
   daysAgo: number;
   /** The start as the database wrote it, so microseconds survive. */
   start: string;
@@ -513,6 +515,8 @@ export interface JobsTablePlace {
 export interface JobsTableRequest extends JobFilterValues {
   businessId: string;
   needsYou: boolean;
+  /** The app knows unpaid: its reason, its order and its money. */
+  withUnpaid: boolean;
   /** The last row shown and the moment of page one; null for the first page. */
   after: (JobsTablePlace & { moment: string }) | null;
   rows: number;

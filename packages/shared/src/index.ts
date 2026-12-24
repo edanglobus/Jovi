@@ -634,11 +634,14 @@ export {
   type TodayItem,
   type TodayReason,
   type TodayTech,
+  tableReasons,
   techClashSchema,
   todayItemSchema,
   todayReasons,
   todayTechSchema,
+  type UnpaidInvoice,
   undoOwnJob,
+  unpaidInvoiceSchema,
 } from "./contract/jobs";
 export {
   type Balance,

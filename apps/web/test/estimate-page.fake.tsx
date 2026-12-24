@@ -214,6 +214,7 @@ const routes: Record<string, (input: Input) => unknown> = {
           closedAt: null,
           amountCents: null,
           paymentMethod: null,
+          unpaidInvoice: null,
           quotedPriceCents: server.quotedPriceCents,
         },
       ]),

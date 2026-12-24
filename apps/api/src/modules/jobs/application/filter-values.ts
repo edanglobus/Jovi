@@ -24,4 +24,5 @@ export const filterValues = (input: JobFilters): JobFilterValues => ({
   cancelKinds: orNull(input.cancelKinds),
   canceledFrom: orNull(input.canceledFrom),
   canceledTo: orNull(input.canceledTo),
+  unpaid: orNull(input.unpaid),
 });
