@@ -124,7 +124,7 @@ export { PanelCheck, type PanelCheckProps } from "./PanelCheck";
 export { PercentStepper } from "./PercentStepper";
 export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
 export { PricedItems, TaxAndNote } from "./PricedFields";
-export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { heldState, type PageState, pageState, type QueryView, showsData } from "./page-state";
 export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
@@ -172,3 +172,5 @@ export { useSettled } from "./use-settled";
 // The estimate and the invoice form (B562).
 export { useTypedForm } from "./use-typed-form";
 export { useVisible } from "./use-visible";
+// After a refused read (B566): what the query client can't drop.
+export { useUnlessRefused, useWasRefused, withDay } from "./use-was-refused";

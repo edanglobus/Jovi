@@ -1,13 +1,12 @@
 // Past members' erase (B305): which person's confirm is open, Erase for good sent once, the
 // confirm's error. A 200 reads the team again; a 403 or 404 hides the team, as a read's does.
 // The words live in ../member.ts (B282's erase words).
-import { codeOf, type PastMember } from "@jovi/shared";
+import { codeOf, isGoneCode, type PastMember } from "@jovi/shared";
 import { openDrawer, pageHeading } from "@jovi/ui/web";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { eraseData, teamKey } from "../api";
 import { eraseErrorText, firstName } from "../member";
-import { isGone } from "../team";
 
 type Target = { businessId: string; userId: string; name: string };
 
@@ -63,7 +62,7 @@ export function usePastMembers(businessId: string | null, onLost: () => void): P
     onError: (error, target) => {
       if (target.businessId !== businessId) return;
       const code = codeOf(error) ?? "internal_error";
-      if (isGone(code)) {
+      if (isGoneCode(code)) {
         open(null);
         onLost();
         return;

@@ -866,7 +866,7 @@ describe("erase errors", () => {
   });
 
   it("Given the erase answers 403 or 404, when it lands, then the drawer closes and the team is hidden until Try again", async () => {
-    await eraseFails(failed("forbidden", 403));
+    await eraseFails(failed("permission_denied", 403));
     const after403 = { drawer: drawer(), confirm: confirm(), shown: shown() };
     act(() => root.unmount());
     root = createRoot(host);

@@ -140,7 +140,7 @@ export function useJobs(
   const listed = list.page?.items.find((job) => job.id === selectedId);
   const panel = useJobPanel({
     businessId,
-    selectedId,
+    selectedId: list.wasRefused ? null : selectedId,
     listed,
     listedAt: list.readAt,
     timeZone,

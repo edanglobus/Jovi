@@ -188,7 +188,7 @@ export function TeamPanel(props: PanelProps) {
  */
 export function TeamPage() {
   const team = useTeam();
-  const invite = useTeamInvites(team.businessId, team.onLost);
+  const invite = useTeamInvites(team.businessId, team.isRefused, team.onLost);
   const now = useNow();
   const balances = useBalances(team.businessId, team.actions);
   const member = useMember(team.businessId, team.members, team.actions, balances, team.onLost);

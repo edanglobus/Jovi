@@ -251,7 +251,8 @@ export function useMoney(url?: MoneyUrl) {
     returnTo: focus.returnTo,
     onRetry: () => {
       if (day.zone === "failed") day.retry();
-      else void query.refetch();
+      // Both failed: one press asks for both.
+      if (day.zone !== "failed" || query.isError) void query.refetch();
     },
   };
 }

@@ -33,6 +33,9 @@ read until the next good one (placeholder data is not a good one); another `of` 
 After the drop a new try has status `pending`, not `error`: a page that was refused says loading while it asks again. So a
 place that hides a copy "while refused" must use this hook, not the error.
 
+Jobs and Customers wait for the business day, so a refused day turns their own read off before its refusal is seen:
+there the day's refusal counts as the list's (`withDay`).
+
 | Copy                                               | Today                                               | New                                                      |
 | -------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------- |
 | `use-jobs-pages.ts` placeholder rows, `held`       | The last filter's rows show again on the next ask   | None while refused; `held` is dropped                    |
@@ -73,6 +76,7 @@ A write keeps its own words. What it must do: read again what is on screen, so a
 | --------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
 | `ui/assign.ts:179` `assignErrorReason`  | `no_business`: "Something went wrong. Pick a tech..." | "This job is no longer there." (404 and 403 as now)               |
 | `offers.ts:107` `lateSendFailure`       | `no_business`: the other words                        | The gone words                                                    |
+| `offers.ts:96` `sendOutcome`            | Any gone code: "Couldn't send the job"                | The gone words                                                    |
 | `offers.ts:134` `lateResendReason`      | Right                                                 | `isGoneCode`, same words                                          |
 | `cancel.ts:78` `cancelFailure`          | `no_business`: failed, Try again, nothing read        | As `permission_denied`: "You can't cancel jobs in this business." |
 | `cancel.ts:72`, `:90`, `:92`            | Right                                                 | No change: 404 and 403 have their own words                       |

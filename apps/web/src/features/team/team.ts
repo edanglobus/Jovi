@@ -14,7 +14,7 @@ import {
 } from "@jovi/shared";
 import type { DataTableTextProps } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { isRefused, type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
+import { type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
 
 /** The business the page shows: the first by id with team.manage. Display only, the API decides. */
 export const teamBusiness = (businesses: BusinessActions): string | null =>
@@ -148,10 +148,6 @@ export function techCount(all: TeamMember[], shown: TeamMember[], search: string
 /** No tech yet and no invite out: the page asks the owner to add their first tech. */
 export const needsFirstTech = (members: TeamMember[], invites: PendingInvite[]): boolean =>
   invites.length === 0 && members.every((member) => member.manages);
-
-/** Access is gone (403, 404): nothing read before may stay on screen. */
-export const isGone = (code: string | null): boolean =>
-  code !== null && (isRefused(code) || code === "not_found");
 
 export type TeamPageState = PageState | "no_access";
 

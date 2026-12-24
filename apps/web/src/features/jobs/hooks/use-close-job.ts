@@ -1,7 +1,13 @@
 // Close the job in the side panel (B321): what is typed for the open job, its split, and what an
 // answer does to the panel. Then the jobs and the money they changed read again (../read-again.ts). The send is in use-close-send.ts,
 // words and rules in ../close.ts and @jovi/shared `close-job`.
-import type { DoneClose, JobDetail, JobListItem, JobStatus } from "@jovi/shared";
+import {
+  type DoneClose,
+  isGoneCode,
+  type JobDetail,
+  type JobListItem,
+  type JobStatus,
+} from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
@@ -212,6 +218,7 @@ export function useCloseJob(
       readAgain();
       return;
     }
+    if (isGoneCode(code)) readAgain();
     if (code === "parts_above_amount_not_confirmed") {
       setAsking(true);
       return;

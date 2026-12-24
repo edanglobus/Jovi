@@ -19,11 +19,21 @@ export type TeamInvitesView = {
   onLost: () => void;
 };
 
-export function useTeamInvites(businessId: string | null, onLost: () => void): TeamInvitesView {
+export function useTeamInvites(
+  businessId: string | null,
+  isRefused: boolean,
+  onLost: () => void,
+): TeamInvitesView {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<OpenInvite | null>(null);
   // Set during render, so B never shows an invite of A.
   if (open !== null && open.businessId !== businessId) setOpen(null);
+  // It holds a name and a phone. Closed once per refusal, so Invite a tech is not a dead button.
+  const [shownRefused, setShownRefused] = useState(isRefused);
+  if (shownRefused !== isRefused) {
+    setShownRefused(isRefused);
+    if (isRefused) setOpen(null);
+  }
   const focus = useReturnFocus(open === null ? null : (open.invite?.id ?? "new"));
   const show = (invite: PendingInvite | null) => {
     if (businessId === null) return;

@@ -18,9 +18,9 @@ import {
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import {
+  heldState,
   type JobsDrill,
   type PageState,
-  pageState,
   type QueryView,
   searchText,
   type ZoneState,
@@ -250,9 +250,6 @@ export const totalText = (job: { status: JobStatus; amountCents: number | null }
 /** The page's states: the shared ones, a held list after a failed reload, and no business. */
 export type JobsPageState = PageState | "stale" | "no_access";
 
-const lostAccess = (errorCode: string | null) =>
-  errorCode === "not_found" || errorCode === "permission_denied";
-
 /**
  * Which state the page shows. Loading until the business time zone is known, the error state
  * when it can't be read. A failed reload keeps the held list (offline banner for no connection,
@@ -261,7 +258,5 @@ const lostAccess = (errorCode: string | null) =>
 export function jobsState(query: QueryView, zone: ZoneState = "known"): JobsPageState {
   if (zone === "failed") return "error";
   if (zone === "loading") return "loading";
-  if (lostAccess(query.errorCode)) return "error";
-  const state = pageState(query);
-  return state === "error" && query.hasData ? "stale" : state;
+  return heldState(query);
 }

@@ -413,7 +413,7 @@ describe("team page permissions", () => {
   it("Given any team call answers 403 or 404, when it lands, then no member names or phones of an old answer stay on screen", async () => {
     await open();
     const before = shown().includes("Dani Levi");
-    world.members = () => failed("forbidden", 403);
+    world.members = () => failed("permission_denied", 403);
     world.invites = () => failed("not_found", 404);
     await fill();
 
@@ -427,7 +427,7 @@ describe("team page permissions", () => {
   });
 
   it("Given any team call answers 403 or 404, when the invite itself lands with 403, then no member names or phones of an old answer stay on screen", async () => {
-    world.send = () => failed("forbidden", 403);
+    world.send = () => failed("permission_denied", 403);
     await open();
     const before = shown().includes("Dani Levi");
     await fill();
