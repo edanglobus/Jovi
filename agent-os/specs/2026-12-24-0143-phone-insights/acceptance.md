@@ -39,6 +39,7 @@ The example is December 22, 2026 of the pictures. Fields per card: `shape.md`.
 - [x] Given `bestMonth` November, then "November was the best month with Dani" and only its column is blue; December while it runs is "the best month so far"; null names none
 - [x] Given `mostDoneIds` with two, one or none, then "Mostly Lockout and Car key", "Mostly Lockout", or no card
 - [x] Given `team.manage` and a phone, then Call opens the dialer with it; else there is no Call, and the page still shows when that read fails
+- [x] Given `team.manage` is taken away while the page is open, then the phone already read is gone
 - [x] Given an id that is no tech of this business, or not an id, then "This tech wasn't found" with the way back
 - [x] Given a tech with no job in the month, then "$0" and "No finished jobs in December" show, with no job types
 
@@ -95,6 +96,8 @@ Only these change; every other test stays.
 
 - **"See the jobs" on What got away** on the phone (a parent line): the API can, but the phone's Jobs tab reads no filter from
   another page. A new row
+- **"Tap any bar or number to open the filtered job list"** (F9 and F10 in `product-spec.md`) on the phone: needs that same
+  filter, so it goes in the same new row as "See the jobs"
 - **The share button** (export): the phone has it in History, on the month's page. Bringing its queue, waiting and failed states
   here is a new row
 - Unpaid and Estimates (B463), Customers who come back and Call again (B465)

@@ -94,7 +94,7 @@ Limit 5,600,000 bytes, not raised. Measured on 2026-12-24 (`expo export --clear 
 5,545,679**, so 54,321 bytes are left. B462 took about 70,000 with nine new parts, so this must be smaller. Our own line is
 **5,590,000 on both**, to leave room for the next one. Measure after tasks 3, 5 and 7. Over it, cut in this order: the job
 types outline, the `count?` and `lineEnd?` props (one line under the bar instead), one page for all four parts. Never a test,
-a state or a permission line. No new library. **Built: iOS 5,584,597, Android 5,588,495.**
+a state or a permission line. No new library. **Built: iOS 5,584,753, Android 5,588,543.**
 
 ## Our defaults (autopilot, easy to change)
 
@@ -111,6 +111,7 @@ a state or a permission line. No new library. **Built: iOS 5,584,597, Android 5,
 - **One tech's header**: the app's avatar (40, not 56) and Call as the app's button with its word, not a round icon. With a
   long name, a 320 wide phone or large text, Call goes under the name
 - **The expected line and "not counted"** are two sentences: "About $11,755 by December 31. 2 booked jobs have no price yet, …"
+  The web shares this line, so it now has the ". " between them too (before, only a space)
 - Two parts of the web's card (the small six-month bars by the four numbers, "8 of December's 87 jobs") stay on the web
 
 ## In the picture, but left out

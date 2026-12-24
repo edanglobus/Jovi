@@ -824,7 +824,7 @@ export const en = {
   "calendar.slot.body": "Time is filled in. You add the customer next.",
   "calendar.slot.close": "Close",
   "calendar.slot.open": "New job for {column}",
-  // Monthly insights, This month (B26)
+  // Insights (B461)
   ...insightTexts,
   "insights.openLine": "What you kept, by job type and tech",
   "insights.refused": "You can't see Insights here",

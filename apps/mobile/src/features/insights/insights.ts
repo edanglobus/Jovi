@@ -144,6 +144,8 @@ export const techPhoneOptions = (ask: OwnAsk & { techId: string }) => {
       const member = valueOrThrow(answer).members.find(({ userId: id }) => id === techId);
       return { phone: member?.phone ?? null };
     },
+    // A closed query still holds its last answer
+    select: ({ phone }) => (canOpen ? phone : null),
     ...ownPayLife,
   });
 };

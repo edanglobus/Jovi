@@ -14,6 +14,6 @@ Parent: `../2026-12-22-2030-insights-v4`. "Our defaults" in `shape.md` are autop
 - [x] 6. `insights.ts`, the hook, Insights with its states and first jobs, Look back's row
 - [x] 7. One tech and the four parts, their routes in `_layout.tsx`. Measure the app: at most 5,590,000
 - [x] 8. Compare with the four pictures at 393, and at 320 with text doubled; the web's Insights in Chromium; pictures in the PR
-- [ ] 9. `apps/mobile/AGENTS.md`, `apps/web/AGENTS.md`; `pnpm verify` green, reviews, retro
+- [x] 9. `apps/mobile/AGENTS.md`, `apps/web/AGENTS.md`; `pnpm verify` green, reviews, retro
 
 If the PR gets too big, a safe cut is after task 6, with the tech and part rows not yet drawn as buttons.

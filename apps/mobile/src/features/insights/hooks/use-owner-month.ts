@@ -81,5 +81,5 @@ export function useTechPhone({ userId, access, techId }: Who & { techId: string 
   const { data } = useQuery(
     techPhoneOptions({ call: api.call, userId, businessId, techId, canOpen: canCall, isFront }),
   );
-  return data?.phone ?? null;
+  return data ?? null;
 }

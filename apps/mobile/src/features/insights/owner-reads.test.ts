@@ -172,6 +172,22 @@ describe("Call", () => {
     expect(off.sent).toEqual([]);
     expect(techOf(read({ data: daniValue() })).body.kind).toBe("month");
   });
+
+  it("Given `team.manage` is taken away while the page is open, then the phone already read is gone", async () => {
+    const { call } = fakeCall(() => ok({ members: [member(DANI, "+15125550163")] }));
+    const phone = (canOpen: boolean) => techPhoneOptions({ ...base, call, techId: DANI, canOpen });
+    const page = new QueryObserver(new QueryClient(), phone(true));
+    const close = page.subscribe(() => undefined);
+    await settle();
+    const before = page.getCurrentResult().data;
+
+    page.setOptions(phone(false));
+    const after = page.getCurrentResult().data;
+    close();
+
+    expect(before).toBe("+15125550163");
+    expect(after).toBeNull();
+  });
 });
 
 describe("permissions", () => {
