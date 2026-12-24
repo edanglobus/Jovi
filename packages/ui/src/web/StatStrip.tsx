@@ -23,10 +23,14 @@ export type StatStripItem = {
   bars?: readonly StatStripBar[];
 };
 
-export type StatStripProps = { items: readonly StatStripItem[] };
+export type StatStripProps = {
+  items: readonly StatStripItem[];
+  /** Lines between the numbers (design v4 insights); numbers with bars always have them. */
+  divided?: boolean;
+};
 
-export function StatStrip({ items }: StatStripProps) {
-  const drawn = items.some((item) => item.bars);
+export function StatStrip({ items, divided = false }: StatStripProps) {
+  const drawn = divided || items.some((item) => item.bars);
   // One column when very narrow, then two by two, then all in one line.
   return (
     <div
@@ -49,7 +53,10 @@ export function StatStrip({ items }: StatStripProps) {
             key={item.label}
             className={
               drawn
-                ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start gap-x-2 bg-bg-surface px-4 py-5 @min-[340px]:px-6"
+                ? cn(
+                    "min-w-0 bg-bg-surface px-4 py-5 @min-[340px]:px-6",
+                    item.bars && "grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-2",
+                  )
                 : "min-w-0"
             }
           >

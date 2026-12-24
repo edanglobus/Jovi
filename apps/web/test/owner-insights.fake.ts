@@ -45,11 +45,11 @@ export function numbersOf(
   };
 }
 
-const daysIn = (month: string) =>
+export const daysIn = (month: string) =>
   new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
 
 /** A running total from day `from` to `to`, growing evenly from `start` to exactly `end`. */
-const running = (from: number, to: number, start: number, end: number) =>
+export const running = (from: number, to: number, start: number, end: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => ({
     day: from + index,
     keptCents: to === from ? end : start + Math.round(((end - start) * index) / (to - from)),

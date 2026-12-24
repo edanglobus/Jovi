@@ -8,6 +8,7 @@ import {
   EXPORT_MAX_BUILDING,
   EXPORT_MAX_JOBS,
   formatMoney,
+  isGoneCode,
   type JobFilters,
   type JobsExport,
   type MonthNumbers,
@@ -232,13 +233,11 @@ export type InsightsState =
   | "stale"
   | "ready";
 
-// Access gone: the held numbers must not show.
-const GONE = new Set(["permission_denied", "not_found"]);
-
 /** Which state the page shows. A failed reload keeps the numbers, unless access is gone. */
 export function insightsState(businessId: string | null, query: QueryView): InsightsState {
   if (businessId === null) return "no_access";
-  if (query.errorCode !== null && GONE.has(query.errorCode)) return "error";
+  // Access gone: the held numbers must not show.
+  if (isGoneCode(query.errorCode)) return "error";
   const state = pageState(query);
   if (state === "error" && query.hasData) return "stale";
   return state;

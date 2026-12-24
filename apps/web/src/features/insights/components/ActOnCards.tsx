@@ -1,19 +1,17 @@
-// Money to act on (B463, design v4 web-insights): what customers still owe and the last estimates,
-// under the month's four numbers.
+// What to act on (design v4 web-insights), under the month's four numbers: what customers still owe and
+// the last estimates (B463), and the customers who come back (B465).
 import type { MoneyToActOn } from "@jovi/shared";
-import { BarList, Button, ButtonLink, ChartCard, SplitBar, SquareRow } from "@jovi/ui/web";
-import type { CSSProperties } from "react";
+import { BarList, ButtonLink, ChartCard, SplitBar, SquareRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
 import type { useMoneyToActOn } from "../hooks/use-money-to-act-on";
+import type { useComeBackCard } from "../hooks/use-returning-customers";
 import { estimatesCard, unpaidCard } from "../money-to-act-on";
-import { CardsLoading, CardsRow } from "./CardsRow";
+import { atBottom, CardLoading, CardsRow } from "./CardsRow";
+import { ComeBackCard } from "./ComeBackCard";
+import { PartError } from "./PartError";
 
 const MIN_WIDTH = 300;
-/** As high as a card with its three rows, so nothing below jumps. */
-const LOADING_HEIGHT = 340;
-/** At the card's bottom, however high its neighbor is. */
-const atBottom: CSSProperties = { marginBlockStart: "auto" };
 
 type CardProps = { money: MoneyToActOn; earlier: boolean };
 
@@ -52,35 +50,30 @@ function EstimatesCard({ money, earlier }: CardProps) {
   );
 }
 
-export function MoneyCards({
-  view,
-  money,
-  earlier,
-  onRetry,
+/** One row of what to act on: Unpaid, Estimates and who to call again, each part with its own ask. */
+export function ActOnCards({
+  money: { view, money, earlier, onRetry },
+  comeBack,
   canSeeJobs,
-}: ReturnType<typeof useMoneyToActOn> & { canSeeJobs: boolean }) {
+}: {
+  money: ReturnType<typeof useMoneyToActOn>;
+  comeBack: ReturnType<typeof useComeBackCard>;
+  canSeeJobs: boolean;
+}) {
   if (view === "none") return null;
-  if (view === "error") {
-    return (
-      <div role="alert">
-        <ChartCard
-          title={t("insights.toActOnError")}
-          action={
-            <Button variant="secondary" size="sm" onClick={onRetry}>
-              {t("ui.error.retry")}
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
-  if (!money) {
-    return <CardsLoading kind="card" count={2} blockSize={LOADING_HEIGHT} minWidth={MIN_WIDTH} />;
-  }
+  const moneyCards =
+    view === "error"
+      ? [<PartError key="error" title={t("insights.toActOnError")} onRetry={onRetry} />]
+      : money
+        ? [
+            <UnpaidCard key="unpaid" money={money} earlier={earlier} canSeeJobs={canSeeJobs} />,
+            <EstimatesCard key="estimates" money={money} earlier={earlier} />,
+          ]
+        : [<CardLoading key="unpaid" />, <CardLoading key="estimates" />];
   return (
     <CardsRow minWidth={MIN_WIDTH}>
-      <UnpaidCard money={money} earlier={earlier} canSeeJobs={canSeeJobs} />
-      <EstimatesCard money={money} earlier={earlier} />
+      {moneyCards}
+      <ComeBackCard {...comeBack} isEarlier={earlier} />
     </CardsRow>
   );
 }
