@@ -793,6 +793,7 @@ describe("get started: permissions", () => {
 
   it.each([
     ["permission_denied", 403],
+    ["no_business", 403],
     ["not_found", 404],
   ])(
     "Given a %s (%i) on a read or on Hide, then the card goes and is not asked again during that visit",

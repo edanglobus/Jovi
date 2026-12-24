@@ -29,11 +29,11 @@ describe("live dashboard poll interval", () => {
   });
 
   it("Given the board answered 403 or 404, when time passes, then the board is not asked", () => {
-    const lost = ["permission_denied", "not_found"].map((errorCode) =>
+    const lost = ["permission_denied", "no_business", "not_found"].map((errorCode) =>
       pollEvery({ visible: true, errorCode, status: "live" }),
     );
 
-    expect(lost).toEqual([false, false]);
+    expect(lost).toEqual([false, false, false]);
   });
 });
 
@@ -73,11 +73,11 @@ describe("live dashboard job change", () => {
   });
 
   it("Given the board answered 403 or 404, when a job changes, then the board is not asked", () => {
-    const asks = ["permission_denied", "not_found"].map((errorCode) =>
+    const asks = ["permission_denied", "no_business", "not_found"].map((errorCode) =>
       onJobChange({ visible: true, errorCode, now: 10_000, lastAskAt: null, pendingAt: null }),
     );
 
-    expect(asks).toEqual([{ ask: "no" }, { ask: "no" }]);
+    expect(asks).toEqual([{ ask: "no" }, { ask: "no" }, { ask: "no" }]);
   });
 });
 

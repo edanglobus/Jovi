@@ -40,6 +40,8 @@ a test of a refusal runs all three unless the line names one. Lines marked (guar
 
 - [x] Given Jobs, Customers, Money or Calendar gets `no_business`, then the page shows its error, not the held rows under "Couldn't refresh"
 - [x] Given the calendar gets `no_business`, then it is not asked again every 15 s
+- [x] Given Today gets `no_business`, then the held board goes and nothing polls
+- [x] Given Insights is refused, then its held names don't come back after a 500 and nothing is asked in a loop
 - [x] Given an export's read gets `no_business`, then its row says "This file is no longer available" with no Download
 
 ## A refused write says why and reads again
@@ -62,6 +64,6 @@ a test of a refusal runs all three unless the line names one. Lines marked (guar
 
 ## Out of scope
 
-- Dashboard, Settings, setup and Insights code: see `shape.md`, "Left for a follow-up"
+- Settings: see `shape.md`, "Left for a follow-up"
 - The phone app; what the API answers
 - Dropping every read of a business after one refusal (Insights only)

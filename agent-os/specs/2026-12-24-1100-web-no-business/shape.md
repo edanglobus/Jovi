@@ -97,18 +97,19 @@ A write keeps its own words. What it must do: read again what is on screen, so a
 
 - Tests make their own `QueryClient`. A test of the rule uses `createQueryClient()`; fakes answer 403 as
   `permission_denied` or `no_business`, never `forbidden`
-- Dashboard, Settings, setup and New job get the client's rule with no change of their own. Their tests must stay green
+- Settings, setup and New job get the client's rule with no change of their own. Their tests must stay green
 - `getCustomer` and Get started keep their own `retry`
 
-## Left for a follow-up (open PRs hold the folders)
+## Left for a follow-up
 
-- `features/dashboard` (#903): `dashboard.ts:54` `lostAccess` lacks `no_business`, so the poll goes on (the data is
-  dropped); then `heldState` fits there. `use-assigning.ts` keeps the pressed job in state
-- `features/settings`, `features/setup` (#904): no own list of gone codes; look for held copies in React state
-- `features/insights` (#895): `insights.ts:236`, `breakdowns.ts:6`, `compare.ts:127` keep own lists if #895 leaves them
+Done here once they merged: `features/dashboard` (#903) uses `isGoneCode` and `heldState`, so its poll stops on `no_business`
+too (`use-assigning.ts` closes when the board goes); `features/insights` (#895) has no own list and keeps its rule, tested on
+the page's client.
+
+- `features/settings`: the job type panel (`use-job-type-panel.ts`) keeps a name, price and share in state after a refusal
 
 ## Touches
 
 `apps/web/src/query-client.ts`, `apps/web/src/session-end.tsx`, `apps/web/src/features/` `jobs`, `money`, `calendar`,
-`customers`, `notifications`, `team`, `ui`, tests in `estimates` and `invoices`, `apps/web/test`, `apps/web/AGENTS.md`.
+`customers`, `notifications`, `team`, `ui`, `dashboard`, tests in `estimates`, `invoices` and `insights`, `apps/web/test`, `apps/web/AGENTS.md`.
 No DB tables.
