@@ -1272,3 +1272,83 @@ describe("@jovi/ui/web DataTable groups", () => {
     });
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-1130-web-field-table-details/acceptance.md (B444).
+describe("@jovi/ui/web DataTable: an empty later page", () => {
+  afterEach(() => {
+    setWindowWidth(1024);
+    document.body.replaceChildren();
+  });
+
+  const noRows = { ...base, rows: [], pageSize: 7 };
+  const empty = <p>No jobs here</p>;
+
+  it('Given pages from the API, page 3 of 3, no rows and empty, then empty shows and the footer stays: "Page 3 of 3", Next is disabled, and Previous calls onPageChange with 2', () => {
+    const onPageChange = vi.fn();
+
+    const view = mount(
+      <DataTable {...noRows} page={3} pageCount={3} empty={empty} onPageChange={onPageChange} />,
+    );
+
+    expect(view.bodyRows().map((row) => row.textContent)).toEqual(["No jobs here"]);
+    expect(view.host.textContent).toContain("Page 3 of 3");
+    expect(view.button("Next")?.disabled).toBe(true);
+    click(view.button("Previous"));
+    expect(onPageChange.mock.calls).toEqual([[2]]);
+    view.done();
+  });
+
+  it('Given page 2 with no rows and a pageCount that shrank to 1 or 0, then the footer says "Page 2 of 2" and Previous calls onPageChange with 1', () => {
+    for (const pageCount of [1, 0]) {
+      const onPageChange = vi.fn();
+
+      const view = mount(
+        <DataTable
+          {...noRows}
+          page={2}
+          pageCount={pageCount}
+          empty={empty}
+          onPageChange={onPageChange}
+        />,
+      );
+
+      expect(view.host.textContent, `pageCount ${pageCount}`).toContain("Page 2 of 2");
+      click(view.button("Previous"));
+      expect(onPageChange.mock.calls, `pageCount ${pageCount}`).toEqual([[1]]);
+      view.done();
+    }
+  });
+
+  it("Given a window under 900 px, card, page 3 of 3, no rows and empty, then Previous is there and works", () => {
+    setWindowWidth(899);
+    const onPageChange = vi.fn();
+
+    const view = mount(
+      <DataTable
+        {...noRows}
+        card={(job: Job) => ({ start: job.title })}
+        page={3}
+        pageCount={3}
+        empty={empty}
+        onPageChange={onPageChange}
+      />,
+    );
+
+    expect(view.host.querySelector("table")).toBeNull();
+    expect(view.host.textContent).toContain("No jobs here");
+    click(view.button("Previous"));
+    expect(onPageChange.mock.calls).toEqual([[2]]);
+    view.done();
+  });
+
+  it("Given page 1 with no rows and empty, then there is no footer, also when pageCount is more than 1", () => {
+    for (const pageCount of [1, 3]) {
+      const view = mount(<DataTable {...noRows} page={1} pageCount={pageCount} empty={empty} />);
+
+      expect(view.button("Previous"), `pageCount ${pageCount}`).toBeUndefined();
+      expect(view.button("Next"), `pageCount ${pageCount}`).toBeUndefined();
+      expect(view.host.textContent, `pageCount ${pageCount}`).toBe("JobAmountNo jobs here");
+      view.done();
+    }
+  });
+});
