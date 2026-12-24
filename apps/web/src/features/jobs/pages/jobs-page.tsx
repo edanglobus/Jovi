@@ -199,14 +199,20 @@ function JobsWithDrill({
 function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const markPaid = useMarkPaid(jobs.businessId);
+  /** Another list: what was said about the one before goes. */
+  const forgetThen =
+    <Args extends unknown[]>(change: (...args: Args) => void) =>
+    (...args: Args) => {
+      markPaid.onForget();
+      change(...args);
+    };
   return (
     <JobsPanel
       {...jobs}
       markPaid={markPaid}
-      onFilters={(next) => {
-        markPaid.onForget();
-        jobs.onFilters(next);
-      }}
+      onFilters={forgetThen(jobs.onFilters)}
+      onReset={forgetThen(jobs.onReset)}
+      onClearFilters={forgetThen(jobs.onClearFilters)}
       filtersOpen={filtersOpen}
       onOpenFilters={() => setFiltersOpen(true)}
       onCloseFilters={() => setFiltersOpen(false)}

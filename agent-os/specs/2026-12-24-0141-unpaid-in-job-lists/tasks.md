@@ -14,4 +14,4 @@ Spec approved by: Edan (V0 acceptance F16 and approved design v4 jobs table, der
 - [x] 9. Look at the built page at 1440, 900 and 390 px against the pictures (five views must fit or scroll in the toolbar)
 - [x] 10. Docs: `supabase/AGENTS.md`, `apps/web/AGENTS.md`, `architecture.md` (the door), glossary (Unpaid), permission matrix (Invoices row)
 - [x] 11. `pnpm verify` and `pnpm test:db` green
-- [ ] 12. Reviews, retro, PR ready
+- [x] 12. Reviews, retro, PR ready

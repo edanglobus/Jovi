@@ -7,11 +7,13 @@ import {
   api,
   auth,
   B,
+  button,
   detailsOf,
   dialog,
   doneJob,
   failed,
   host,
+  inDialog,
   job,
   later,
   OWNER,
@@ -189,6 +191,32 @@ describe("Mark paid: it worked", () => {
     expect(news()).not.toContain(markedPaid());
   });
 
+  it.each([
+    ["Clear all", () => press(button("Clear all"))],
+    [
+      "the drawer's Reset",
+      async () => {
+        await press(button("Filters"));
+        await press(inDialog("Reset"));
+      },
+    ],
+  ])(
+    "Given the line that says it is paid, when %s is pressed, then the line goes",
+    async (_, clear) => {
+      await open(<JobsPage />);
+      await press(button("Filters"));
+      await press(inDialog("Last 7 days"));
+      await press(inDialog("Show 2 jobs"));
+      await markPaidBy(GRACE);
+      const before = news();
+
+      await clear();
+
+      expect(before).toContain(markedPaid());
+      expect(news()).not.toContain(markedPaid());
+    },
+  );
+
   it("Given the job's panel is open, when its row is marked paid, then its Invoice card says Paid", async () => {
     const first = grace;
     api.answers.getJobDetail = detailsOf([first]);
@@ -210,21 +238,20 @@ describe("Mark paid: it did not work", () => {
   it.each([
     ["invoice_paid", "This invoice is already marked paid"],
     ["invoice_replaced", "A newer version was already sent in place of this one"],
-    ["permission_denied", null],
+    ["permission_denied", "You don't have access to do this"],
     ["not_found", "This invoice can't be marked paid any more"],
   ])(
     "Given a 409 `invoice_paid` or `invoice_replaced`, a 403 or a 404 (%s), then the check closes, a line says why and the list is read again",
     async (code, line) => {
       api.answers.payInvoice = () => failed(code);
       await open(<JobsPage />);
-      const [before, quiet] = [listReads(), news()];
+      const before = listReads();
 
       await markPaidBy(GRACE);
 
       expect(pays()).toHaveLength(1);
       expect(check()).toBeNull();
-      expect(news()).not.toBe(quiet);
-      if (line) expect(news()).toContain(line);
+      expect(news()).toContain(line);
       expect(news()).not.toContain(markedPaid());
       expect(listReads()).toBeGreaterThan(before);
     },
