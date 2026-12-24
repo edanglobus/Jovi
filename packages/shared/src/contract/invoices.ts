@@ -6,7 +6,13 @@
 // 2026-12-23-0002-undo-invoice-paid, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-1721-invoice-went-out-paid
 import { z } from "zod";
-import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
+import {
+  customerNote,
+  estimateLineSchema,
+  linesInput,
+  seenUpdatedAt,
+  taxBasisPoints,
+} from "./estimates";
 import { businessAddressSchema } from "./identity";
 import { paymentMethods } from "./jobs";
 import { defineRoute } from "./route";
@@ -96,6 +102,17 @@ const frozen = {
   status: 409,
   code: "invoice_frozen",
   when: "The invoice is not a draft",
+} as const;
+/** For a write that would go over, or send, what another person saved meanwhile (B570). */
+const draftUpdatedAt = seenUpdatedAt
+  .optional()
+  .describe(
+    "The invoice's updatedAt as the person saw it, unchanged. The app always sends it; left out, a change by someone else is not noticed",
+  );
+const invoiceChanged = {
+  status: 409,
+  code: "invoice_changed",
+  when: "The invoice changed after updatedAt: read it again",
 } as const;
 const alreadyPaid = {
   status: 409,
@@ -188,9 +205,10 @@ export const editInvoice = defineRoute({
     lines: linesInput.optional(),
     taxBasisPoints: taxBasisPoints.optional(),
     note: customerNote.optional(),
+    updatedAt: draftUpdatedAt,
   }),
   response: { status: 200, schema: invoiceAnswer },
-  errors: [notFoundOrErased, jobCanceled, frozen, alreadyPaid, totalTooLarge],
+  errors: [notFoundOrErased, jobCanceled, frozen, alreadyPaid, invoiceChanged, totalTooLarge],
 });
 
 // Spec: agent-os/specs/2026-12-22-1802-invoice-api
@@ -209,6 +227,7 @@ export const sendInvoice = defineRoute({
       .enum(paymentMethods)
       .optional()
       .describe("The customer paid already: it goes out marked paid. Leave out for unpaid"),
+    updatedAt: draftUpdatedAt,
   }),
   response: { status: 200, schema: invoiceAnswer },
   errors: [
@@ -217,6 +236,7 @@ export const sendInvoice = defineRoute({
     frozen,
     alreadyPaid,
     { status: 422, code: "no_lines", when: "The invoice has no lines" },
+    invoiceChanged,
     {
       status: 422,
       code: "no_customer_email",
