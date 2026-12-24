@@ -885,6 +885,7 @@ export {
   permissionKeySchema,
   permissionKeys,
   readBusinessesClaim,
+  worksForBusiness,
 } from "./permissions";
 export {
   callUrl,

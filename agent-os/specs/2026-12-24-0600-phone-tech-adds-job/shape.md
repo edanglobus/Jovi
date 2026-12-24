@@ -96,7 +96,8 @@ else the tech sees both jobs on Today and B's owner can cancel one. Too rare for
 
 One per person, not per business, as the pick can change. Same store as New job (`draft-store.ts`, key part `own`), so it
 is in the secure store, goes after 24 h, at sign out, when someone else signs in and with a deleted account. Same shape, plus
-`businessId` and `sent` (null by default, so old drafts still open). A pick alone is no draft.
+`businessId`, `sent` and `pickedZone`, the zone the time was picked in: with the pick gone (Undo, turned off), 5:15 PM still stays 5:15 PM
+for the next business (null by default, so old drafts still open). A pick alone is no draft.
 
 ## Where it lives
 
@@ -107,6 +108,8 @@ stay testable in node, and the feature's door has screens. A second feature woul
   `components/ForBusiness.tsx`, `screens/AddJobScreen.tsx`, `app/add-job.tsx`
 - Reused: `useDraft`, `useAddressSuggestions`, `useJobTypes`, `CustomerRows`, `JobTypeRow`, `WhenRow`, `MorePart`. They take the few fields they
   use, not all of `NewJobForm`; `MorePart` hides length, source and urgent. New job must look and work the same
+- `hooks/use-form-fields.ts`: what both forms' hooks do with fields and problems, taken out of `use-new-job.ts`
+- `worksForBusiness` in `@jovi/shared` (`permissions.ts`): `job.add_own` without `job.create`; the web (B437) needs it too
 - `sent-toast.ts`, `JobSentToast`: take what Undo sends and says, so both use them
 - `features/my-schedule`: its door gives `useWorkBusinesses()` (id, name, time zone), from the read it has. No import circle: it imports only `auth` and `shell`
 - `features/tech-job`: the business row and the close line. `features/today` does not change
@@ -119,6 +122,9 @@ stay testable in node, and the feature's door has screens. A second feature woul
 - **Undo gives the typed text back**: the wrong pick is why most press it, and the customer is on the phone
 - **"This job is for"** with one business: the picture's question fits only a choice
 - **The "+" is on all four tabs**, not only Today: the bar is one, and New job does the same
+- **The time's button says "Change time"**: the business has a "Change" of its own in the same sheet
+- **After a refusal no business is named by itself**, also when one is left: what was typed was meant for the other one
+- **"Job removed." alone** when what was typed did not come back (a new draft was started, or the phone couldn't save it)
 - **Email is in More**, not in the picture: the close needs it, and the parent spec says the tech may type it
 
 ## Out of scope
@@ -131,4 +137,5 @@ stay testable in node, and the feature's door has screens. A second feature woul
 ## Touches
 
 `apps/mobile/src/features/{new-job,my-schedule,tech-job}`, `apps/mobile/src/features/shell/phone-shell.test.ts`, `apps/mobile/src/app/add-job.tsx`,
-`apps/mobile/src/app/_layout.tsx` (one route), `apps/mobile/src/i18n/en.ts` (own keys), `apps/mobile/AGENTS.md`. Tables: none.
+`apps/mobile/src/app/_layout.tsx` (one route), `apps/mobile/src/i18n/en.ts` (own keys), `apps/mobile/src/testing`, `apps/mobile/AGENTS.md`,
+`packages/shared/src/permissions.ts` and `index.ts` (one function). Tables: none.

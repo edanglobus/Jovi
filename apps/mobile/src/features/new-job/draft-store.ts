@@ -7,6 +7,9 @@ import { draftSchema, isBlankDraft, type NewJobDraft } from "./form";
 /** Storage key start; the person and the business follow. */
 export const DRAFT_KEY_PREFIX = "jovi.newJob.draft";
 
+/** In place of the business: one Add a job draft per person, as its business is picked in the form (B436). */
+export const OWN_DRAFT = "own";
+
 /** A draft older than this is dropped on load and at app start: customer details don't stay on a phone for good. */
 export const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 

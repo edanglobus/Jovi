@@ -12,6 +12,7 @@ const SAVE_DELAY_MS = 500;
 
 export function useDraft(input: {
   userId: string;
+  /** The key's last part: the business, or `OWN_DRAFT`. */
   businessId: string;
   /** The draft the form starts from, given the saved one. Read once, when the form opens. */
   open: (saved: NewJobDraft | null) => NewJobDraft;
@@ -77,6 +78,12 @@ export function useDraft(input: {
     [saveNow],
   );
 
+  /** Saves the draft now, not in a moment. A failed write only shows: it must not stop a send. */
+  const flush = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (latest.current) setSaveFailed(!(await saver.save(latest.current)));
+  }, [saver]);
+
   /** The job exists: stop saving and remove the draft after any write already queued. */
   const finish = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -85,5 +92,5 @@ export function useDraft(input: {
     if (!(await saver.finish())) setSaveFailed(true);
   }, [saver]);
 
-  return { draft, latest, change, finish, saveFailed };
+  return { draft, latest, change, flush, finish, saveFailed };
 }

@@ -9,7 +9,7 @@ export function CustomFields({
   draft,
   fields,
 }: {
-  form: NewJobForm;
+  form: Pick<NewJobForm, "errors" | "setCustomField">;
   draft: NewJobDraft;
   fields: readonly FieldDefinition[];
 }) {

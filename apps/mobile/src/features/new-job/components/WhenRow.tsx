@@ -4,13 +4,25 @@ import { type When, whenChoices } from "@jovi/shared";
 import { Button, FormNote, GroupCard, ListRow, Segmented, space } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { t } from "../../../i18n";
+import { type TextKey, t } from "../../../i18n";
 import type { NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { canOpenPicker, deviceTimeZone, type LaterWhen, whenNote, whenRowText } from "../when";
 import { useTimePicker } from "./TimePicker";
 
-export function WhenRow({ form, draft }: { form: NewJobForm; draft: NewJobDraft }) {
+type Fields = Pick<NewJobForm, "errors" | "pickNow" | "pickTime"> & {
+  zone: NewJobForm["zone"] & { needsBusiness?: boolean };
+};
+
+export function WhenRow({
+  form,
+  draft,
+  changeLabel = "newJob.changeTime",
+}: {
+  form: Fields;
+  draft: NewJobDraft;
+  changeLabel?: TextKey;
+}) {
   const { zone, errors } = form;
   const { when, scheduledAt } = draft;
   const [wasBlocked, setWasBlocked] = useState(false);
@@ -35,12 +47,13 @@ export function WhenRow({ form, draft }: { form: NewJobForm; draft: NewJobDraft 
         <GroupCard>
           <ListRow
             title={whenRowText(scheduledAt, {
-              businessTimeZone: zone.timeZone,
+              // Add a job with its pick gone: the time is still the one picked for that business.
+              businessTimeZone: zone.timeZone ?? draft.pickedZone ?? undefined,
               deviceTimeZone: deviceTimeZone(),
             })}
             end={
               <Button variant="tertiary" size="sm" onPress={() => open(when)}>
-                {t("newJob.changeTime")}
+                {t(changeLabel)}
               </Button>
             }
           />

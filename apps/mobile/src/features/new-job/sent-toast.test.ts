@@ -216,4 +216,27 @@ describe("Job sent toast: Undo", () => {
     await undone;
     expect(toast.read()).toBeNull();
   });
+
+  // B436: the bar now also carries a tech's added job (./own-job-undo.test.ts).
+  it('Given an owner\'s "Job sent" bar, then its words, its 4 seconds and its Undo are as before', async () => {
+    const toast = createSentToast();
+    const { call, calls, answer } = deferredCall();
+    toast.show(3, sent);
+    const shown = toast.read();
+    vi.advanceTimersByTime(3_999);
+    const late = toast.read();
+    vi.advanceTimersByTime(1);
+    const gone = toast.read();
+    toast.show(3, sent);
+
+    const undone = toast.undo({ call, rereads: noReread });
+    answer(pulledBack);
+    await undone;
+
+    expect(shown).toEqual({ text: "Job sent · Offered to 3 · waiting", undo: "ready" });
+    expect(late).toEqual(shown);
+    expect(gone).toBeNull();
+    expect(calls.map((one) => one.route)).toEqual(["pullBackJob"]);
+    expect(toast.read()).toBeNull();
+  });
 });
