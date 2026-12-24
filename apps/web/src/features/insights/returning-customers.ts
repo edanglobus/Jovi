@@ -16,20 +16,16 @@ import {
 import type { BarListRow, ColumnChartColumn, RankTableRow, StatStripItem } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import { monthName, showNumber } from "./insights";
-import { money } from "./owner";
+import { beforeLine, dayName, money, nothingToName } from "./owner";
 
 /** `/insights/customers`, on the same month. */
 export const customersHref = (month: string) => `/insights/customers?month=${month}`;
 
 /** Whole percent, or jobs of a hundred, from basis points (2299 is 23). */
 const percent = (basisPoints: number) => Math.round(basisPoints / 100);
-const dayName = (month: string, day: number, form: "monthOnly" | "short" = "short") =>
-  t("insights.dayOfMonth", { month: monthName(month, form), day });
 const nameText = (name: string | null) => name ?? t("customers.noName");
 const jobsDone = ({ numbers }: ReturningCustomers) =>
   numbers.cameBack.jobsDone + numbers.new.jobsDone;
-const nothingToName = ({ kind }: { kind: "not_enough_jobs" | "no_jobs" }) =>
-  t(kind === "no_jobs" ? "insights.noJobs" : "insights.notEnoughJobs");
 
 const MONTHS_IN_YEAR = 12;
 const monthNumber = (month: string) =>
@@ -121,7 +117,7 @@ function jobsLine(returning: ReturningCustomers) {
   const more = expected ? expected.jobsAdded + expected.jobsWithoutPrice : 0;
   return more === 0
     ? jobs
-    : t("insights.moreBooked", { jobs, more, day: dayName(month, lastDayOf(month), "monthOnly") });
+    : t("insights.moreBooked", { jobs, more, day: dayName(month, lastDayOf(month), "long") });
 }
 
 /** The first card: the money kept from past customers, and its line by day. */
@@ -188,18 +184,9 @@ export function shareCard(returning: ReturningCustomers) {
   };
 }
 
-/** "17 by Nov 22" while the month runs, "17 in October" once it is over. */
-function jobsBefore({ before, isRunning }: ReturningCustomers) {
-  if (!before) return null;
-  const value = String(before.cameBack.jobsDone);
-  return isRunning
-    ? t("insights.byDay", { value, day: dayName(before.month, before.throughDay) })
-    : t("insights.inMonth", { value, month: monthName(before.month, "monthOnly") });
-}
-
 /** The four numbers. */
 export function customerNumberItems(returning: ReturningCustomers): StatStripItem[] {
-  const { numbers, comeBackRate, callAgain, isRunning } = returning;
+  const { numbers, comeBackRate, callAgain, isRunning, before } = returning;
   const { firstJobs, cameBack, rateBasisPoints } = comeBackRate;
   const newAverage = numbers.new.averageCents;
   const item = (label: string, value: string, line: string | null) => ({
@@ -208,7 +195,11 @@ export function customerNumberItems(returning: ReturningCustomers): StatStripIte
     ...(line !== null && { line }),
   });
   return [
-    item(t("insights.jobsFromPast"), String(numbers.cameBack.jobsDone), jobsBefore(returning)),
+    item(
+      t("insights.jobsFromPast"),
+      String(numbers.cameBack.jobsDone),
+      beforeLine(returning, before && String(before.cameBack.jobsDone)),
+    ),
     item(
       t("insights.theirAverage"),
       showNumber("money", numbers.cameBack.averageCents),

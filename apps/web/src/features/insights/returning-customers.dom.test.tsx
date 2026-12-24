@@ -786,8 +786,8 @@ describe("customers who come back: permissions", () => {
     expect(sentTo("listCallAgain")).toEqual([]);
   });
 
-  it("Given a read answers 403 or 404 after its names showed, then those names leave the screen", async () => {
-    for (const code of ["permission_denied", "not_found"]) {
+  it("Given a read answers 403, 404 or no business after its names showed, then those names leave the screen", async () => {
+    for (const code of ["permission_denied", "not_found", "no_business"]) {
       freshPage();
       answer({});
       answerQuiet();
@@ -815,6 +815,44 @@ describe("customers who come back: permissions", () => {
       expect(listGone, code).toContain("Hill Country Rentals");
       expect(shown(), code).not.toContain("Hill Country Rentals");
     }
+  });
+
+  it("Given the refusal is followed by a 500, then the names and phones stay away", async () => {
+    for (const code of ["permission_denied", "not_found", "no_business"]) {
+      for (const at of ["/insights", PAGE]) {
+        freshPage();
+        answer({});
+        answerQuiet();
+        await open(at);
+        const held = shown();
+        api.answers.listCallAgain = () => failed(code);
+        api.answers.getReturningCustomers = () => failed(code);
+        await reload();
+        api.answers.listCallAgain = () => failed("internal");
+        api.answers.getReturningCustomers = () => failed("internal");
+
+        await reload();
+
+        expect(held, `${code} ${at}`).toContain("Nina Alvarez");
+        expect(shown(), `${code} ${at}`).not.toMatch(/Nina Alvarez|Hill Country Rentals/);
+        expect(calls(), `${code} ${at}`).toEqual([]);
+      }
+    }
+  });
+
+  it("Given one month is refused, then another month seen before does not show its held names", async () => {
+    await open(`${PAGE}?month=2026-11`);
+    await goTo(`${PAGE}?month=2026-10`);
+    const before = shown();
+    api.answers.getReturningCustomers = () => failed("permission_denied");
+    await reload();
+    api.answers.getReturningCustomers = () => failed("internal");
+
+    await goTo(`${PAGE}?month=2026-11`);
+
+    expect(before).toContain("Hill Country Rentals");
+    expect(shown()).not.toContain("Hill Country Rentals");
+    expect(shown()).toContain("Reports couldn't load");
   });
 });
 
@@ -855,6 +893,24 @@ describe("customers who come back: states", () => {
     expect(failedPage).toContain("Customers to call again couldn't load");
     expect(best).toBe("Hill Country Rentals used you 9 times");
     expect(says(CALL)).toBe("6 good customers went quiet");
+  });
+
+  it("Given only the call again list fails on a reload, then its names stay under the banner, and Try again asks for it", async () => {
+    await open(PAGE);
+    api.answers.listCallAgain = () => failed("internal");
+    await reload();
+    const stale = banner("Couldn't refresh");
+    const isOver = isAbove(stale, keptCard());
+    const held = people(CALL).slice(0, 3);
+    answerQuiet();
+
+    await press(button("Try again"));
+
+    expect(stale).toBeDefined();
+    expect(isOver).toBe(true);
+    expect(held).toEqual(FIRST_THREE);
+    expect(banner("Couldn't refresh")).toBeUndefined();
+    expect(people(CALL).slice(0, 3)).toEqual(FIRST_THREE);
   });
 
   it("Given a reload fails, or the browser is offline, then the numbers stay under a banner", async () => {

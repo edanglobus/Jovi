@@ -477,6 +477,24 @@ describe("one tech: permissions", () => {
     expect(isOn("Export to Excel")).toBe(false);
   });
 
+  it("Given a 403 and then a 500, then no held number or phone shows: one tech", async () => {
+    signIn({ [A]: EVERYTHING });
+    phoneIs(PHONE);
+    await open();
+    const held = document.body.innerHTML;
+    for (const code of ["permission_denied", "internal"]) {
+      for (const id of ["getOwnerInsights", "listMembers", "listBalances"]) {
+        api.answers[id] = () => failed(code);
+      }
+      await reload();
+    }
+
+    expect(held).toContain("$4,047");
+    expect(held).toContain(PHONE);
+    expect(shown()).not.toContain("$4,047");
+    expect(document.body.innerHTML).not.toContain(PHONE);
+  });
+
   it("Given no `export.run`, then no export button on both pages", async () => {
     await open();
     const owner = button("Export to Excel");

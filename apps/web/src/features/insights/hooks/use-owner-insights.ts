@@ -1,13 +1,13 @@
 // Insights and one tech's page (B460): the month from the URL, the numbers and the Excel export.
 // Asked again on window focus and on Try again (TanStack Query); no polling.
-import { codeOf, isUuid, type OwnerInsights } from "@jovi/shared";
-import { useQuery } from "@tanstack/react-query";
+import { isUuid, type OwnerInsights } from "@jovi/shared";
 import { useBusinesses } from "../../auth";
 import { useOnline, viewAllBusiness } from "../../ui";
 import { readOwnerInsights } from "../api";
 import { exportBody, exportFileName, insightsQuery, insightsState, mayExport } from "../insights";
 import { hasNoJobs } from "../owner";
 import { type ExportAsk, useExport } from "./use-export";
+import { useRead } from "./use-read";
 import { useUrlMonth } from "./use-url-month";
 
 /** The shown month's export ask; null until a month is held. */
@@ -31,16 +31,15 @@ function useMonths(
   on: boolean,
 ) {
   const ask = (month: string | null) => ({
-    queryKey: ["insights", "owner", businessId, techId, month],
+    queryKey: ["insights", "owner", businessId, techId, month] as const,
     queryFn: () =>
       readOwnerInsights({
         ...insightsQuery(businessId as string, month),
         ...(techId !== null && { techId }),
       }),
-    staleTime: 0,
   });
-  const current = useQuery({ ...ask(null), enabled: on });
-  const chosen = useQuery({ ...ask(picked), enabled: on && picked !== null });
+  const current = useRead({ ...ask(null), enabled: on });
+  const chosen = useRead({ ...ask(picked), enabled: on && picked !== null });
   return { current, query: picked === null ? current : chosen };
 }
 
@@ -58,12 +57,9 @@ export function useOwnerInsights(techId: string | null) {
     businessId !== null && isTechId && !(leaving && techId !== null),
   );
   const held = query.data;
-  const errorCode = query.error ? (codeOf(query.error) ?? "internal") : null;
   const state = insightsState(businessId, {
-    isPending: query.isPending,
-    hasData: held !== undefined,
+    ...query,
     isEmpty: held !== undefined && hasNoJobs(held),
-    errorCode,
     online,
   });
   const insights = state === "error" ? undefined : held;
@@ -82,13 +78,11 @@ export function useOwnerInsights(techId: string | null) {
     state,
     /** No tech of this business has this id. */
     isTechMissing:
-      techId !== null && businessId !== null && (!isTechId || errorCode === "not_found"),
+      techId !== null && businessId !== null && (!isTechId || query.errorCode === "not_found"),
     showExport: mayExport(businesses, businessId),
     ...exporter,
     month: { ...menu(insights?.month ?? picked, current.data?.month), onPick },
-    onRetry: () => {
-      void query.refetch();
-    },
+    onRetry: query.refetch,
   };
 }
 

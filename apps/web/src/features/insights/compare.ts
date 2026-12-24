@@ -2,7 +2,7 @@
 // decides every number (B26, one call per month); this reads the months from the URL search,
 // builds the cards and picks the page state.
 // Spec: agent-os/specs/2026-12-15-1050-compare-months
-import type { MonthNumbers } from "@jovi/shared";
+import { isGoneCode, type MonthNumbers } from "@jovi/shared";
 import { t } from "../../i18n";
 import type { QueryView } from "../ui";
 import {
@@ -124,7 +124,7 @@ export function compareState(
   online: boolean,
 ): InsightsState {
   const codes = calls.flatMap((call) => (call.errorCode === null ? [] : [call.errorCode]));
-  const gone = codes.find((code) => code === "permission_denied" || code === "not_found");
+  const gone = codes.find(isGoneCode);
   return insightsState(businessId, {
     isPending: calls.some((call) => call.isPending),
     hasData: calls.every((call) => call.hasData),

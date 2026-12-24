@@ -282,6 +282,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`useReturningCustomers`, month as Insights' through `use-url-month.ts`). Two reads: `getReturningCustomers` for the
   shown month, and `listCallAgain`, always as of today and never asked without `customer.view` in the same business
   (`use-call-again.ts`). Words and rows in `returning-customers.ts`. Under 10 jobs ever the page goes to Insights
+  Every read of this feature goes through `hooks/use-read.ts` (B566): a 403, 404 or `no_business` takes the place of what
+  is held, for every month, so a later failure can't bring it back. Never call `useQuery` for a page's read here
   `/insights/history` (B189): Monthly archive from `/v1/history/months`, years (`Segmented`) from the URL
   search `year` (`archiveYear`), a row per month that opens `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no years or table.

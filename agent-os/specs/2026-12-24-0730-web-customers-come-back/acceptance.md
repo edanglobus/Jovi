@@ -66,7 +66,9 @@ under that parent, (states) the parent's "go with the system standards": `design
 - [x] Given a person without `customer.view`, then the call again list is not asked, the card on Insights has no names, and the page has no "To call again" or "Your best customers" card, but all other cards (parent, B464)
 - [x] Given a person without `analytics.view_all`, then the page says "No access to insights", with no month menu, and asks nothing (parent)
 - [x] Given `customer.view` in one business and `analytics.view_all` in another, then the list is not asked for either (parent: both, in the same business)
-- [x] Given a read answers 403 or 404 after its names showed, then those names leave the screen (states)
+- [x] Given a read answers 403, 404 or no business after its names showed, then those names leave the screen (states)
+- [x] Given the refusal is followed by a 500, then the names and phones stay away, on every page of Insights (B566)
+- [x] Given one month is refused, then another month seen before does not show its held names (B566)
 
 ## States
 
@@ -74,6 +76,7 @@ under that parent, (states) the parent's "go with the system standards": `design
 - [x] Given the page's read fails, then the error shows with Try again (states)
 - [x] Given only the call again list fails, then its card says "Customers to call again couldn't load" with Try again, and the rest stays (states)
 - [x] Given a reload fails, or the browser is offline, then the numbers stay under a banner (states)
+- [x] Given only the call again list fails on a reload, then its names stay under the banner, and Try again asks for it (states)
 - [x] Given a month with no done job, then the page shows $0, its cards say so in words, and the call again list is still there (states, B464)
 - [x] Given fewer than 10 jobs ever, then the page's address goes to Insights with its first jobs, and Back does not return here (parent: the jobs and no charts)
 
