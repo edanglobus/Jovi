@@ -75,13 +75,13 @@ Title: the business's name. "‹ Me".
 - 403 or 404 to a save: the page says who manages the business and the typed values go
 - A 400 puts its line under its field. A background read never changes what is typed. Back drops it without asking
 
-| Page      | Fields and words                                                                                                                                                     |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| contact   | Name (1 to 80), Phone (blank sends null). "On receipts, invoices and emails."                                                                                        |
-| address   | Street, Unit (optional), City, State, ZIP; sent whole; country as saved, else US. Not cleared here. "Customer emails need it: without an address none are sent."     |
+| Page      | Fields and words                                                                                                                                                                         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| contact   | Name (1 to 80), Phone (blank sends null). "On receipts, invoices and emails."                                                                                                            |
+| address   | Street, Unit (optional), City, State, ZIP; sent whole; country as saved, else US. Not cleared here. "Customer emails need it: without an address none are sent."                         |
 | reviews   | Search from 3 characters, 300 ms after the last key, one session token per opening, up to 5 places to pick plus the picked one, the saved one picked, Remove. An old answer never counts |
-| share     | See below                                                                                                                                                            |
-| time-zone | The seven US zones, and the saved one when it is another; a check on the pick. "Sets the day a job belongs to"                                                       |
+| share     | See below                                                                                                                                                                                |
+| time-zone | The seven US zones, and the saved one when it is another; a check on the pick. "Sets the day a job belongs to"                                                                           |
 
 Settle-up day keeps today's sheet, words and save.
 
@@ -108,13 +108,13 @@ the words stay in each app's `en.ts`, the same sentences as the web's.
 
 ## Existing tests that change
 
-| File                                      | What changes                                                                                   |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| File                                      | What changes                                                                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `business-settings/settle-up-day.test.ts` | Only "row on the Me tab": the row is on Business settings now. Sheet and save lines stay, but a refused save also gives the API's code |
-| `business-settings/job-types.test.ts`     | Only "Entry": the row is on Business settings, for each business. The rest stays as is         |
-| `team/invite-tech.test.ts`                | The Team row is on Business settings, for each business                                        |
-| `help/help.test.ts`                       | "Go to Me, tap your business, then Invite a tech."                                             |
-| Any that reads Team's "‹ Me"              | Team goes back to "‹ Business"                                                                 |
+| `business-settings/job-types.test.ts`     | Only "Entry": the row is on Business settings, for each business. The rest stays as is                                                 |
+| `team/invite-tech.test.ts`                | The Team row is on Business settings, for each business                                                                                |
+| `help/help.test.ts`                       | "Go to Me, tap your business, then Invite a tech."                                                                                     |
+| Any that reads Team's "‹ Me"              | Team goes back to "‹ Business"                                                                                                         |
 
 ## Size
 
