@@ -114,6 +114,10 @@ export function lateSendFailure(
   return { title: t("jobs.send.lateFailed", { job }), reason };
 }
 
+/** The failed Resend may have reached the techs: look before a second push (B587). */
+export const mayBeSent = (code: string | null): boolean =>
+  isNetworkFailure(code) || code === "internal_error";
+
 /** A Resend refused after its list went (B587): names the job and why, never a tech. One that may have
  * been sent says to look: a second one is a second push. */
 export function lateResend(

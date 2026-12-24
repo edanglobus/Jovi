@@ -4,13 +4,14 @@
 // list; other failures go back to the job with the banner's words (offers.ts).
 // A refusal acts only on the list it was sent from; one that worked closes any list of its job.
 // A refusal after that one went is said on the job, or on the page (`late`, B587).
+// One that may have been sent is said in the open list too, before a second push.
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
 import type { ApiResult, JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { readFreeTechs, resendTo } from "../api";
 import { jobTitle } from "../jobs";
-import { lateResend, type ResendOutcome, resendOutcome } from "../offers";
+import { lateResend, mayBeSent, type ResendOutcome, resendOutcome } from "../offers";
 import { refusedTechIds } from "../resend";
 import type { TechList } from "./use-choose-tech";
 import type { LateFailure } from "./use-late-failures";
@@ -34,6 +35,8 @@ export interface ResendView {
   sentLate: boolean;
   /** The open job's older Resend, refused after its list went. */
   notice: { title: string; body: string } | null;
+  /** That notice, for the list itself: only when the older one may have been sent. */
+  listNotice: { title: string; body: string } | null;
   /** The same for other jobs: for the page's banners. */
   late: LateFailure[];
   onOpen: () => void;
@@ -169,6 +172,7 @@ export function useResend(
     outcome: closedWith !== null && closedWith.jobId === jobId ? closedWith.outcome : null,
     sentLate: sentLateFor !== null && sentLateFor === jobId,
     notice: older.notice,
+    listNotice: older.failedWith && mayBeSent(older.failedWith.code) ? older.notice : null,
     late: older.late,
     onOpen: () => {
       if (jobId === null) return;

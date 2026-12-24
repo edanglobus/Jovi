@@ -125,6 +125,40 @@ it("Given Resend to is open again on that job when the old refusal comes, then t
   expect(words(host)).not.toContain(line);
 });
 
+it.each([
+  [
+    "no answer",
+    refused(503, "service_unavailable"),
+    "No answer came back. Open the job to see if it was sent.",
+  ],
+  [
+    "`internal_error`",
+    refused(500, "internal_error"),
+    "Something went wrong. Open the job to see if it was sent.",
+  ],
+])(
+  "Given Resend to is open again on that job when the old one ends with %s, then the list says it may have been sent, its picks stay, and so does the job after Cancel",
+  async (_answer, result, reason) => {
+    const { line, answer } = await onItsWay(<JobsPage />, resend);
+    await resend.leave();
+    await press(inDialog("Resend"));
+    await pickTech("Mike");
+
+    await answer(result);
+
+    const said = words(dialog()?.querySelector('[role="alert"]'));
+    expect(words(dialog())).toContain("Resend to");
+    expect(said).toContain(line);
+    expect(said).toContain(reason);
+    expect(isPicked("Mike")).toBe(true);
+    expect(resend.sendButton()?.hasAttribute("disabled")).toBe(false);
+    await press(inDialog("Cancel"));
+    expect(title()).toBe("Kevin Brooks");
+    expect(words(dialog())).toContain(reason);
+    expect(words(host)).not.toContain(line);
+  },
+);
+
 it("Given a Resend on its way and its panel closed, when it works, then no line shows and the jobs are read again", async () => {
   const { line, answer } = await onItsWay(<JobsPage />, resend);
   await press(inDialog("Close"));

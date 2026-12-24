@@ -20,6 +20,7 @@ Each line becomes one test with the same words. Words, tables and "late": `shape
 - [x] Given a late Resend answer of `no_techs`, `job_not_open`, `validation_failed` that names a tech, `not_found`, `permission_denied`, `no_business`, no answer, `internal_error` or anything else, then the line has the words of `shape.md` for it, and no tech's name
 - [x] Given Cancel went back to the job while it was sent, when the Resend is refused, then the job's panel says so, and the page does not
 - [x] Given Resend to is open again on that job when the old refusal comes, then the list and its picks stay as they are, and the line shows on the job after Cancel
+- [x] Given Resend to is open again on that job when the old one ends with no answer or `internal_error`, then the list says it may have been sent, its picks stay, and so does the job after Cancel
 - [x] Given a Resend on its way and its panel closed, when it works, then no line shows and the jobs are read again
 - [x] Given Resend to is open again on that job when the old Resend works, then the list closes and the panel says it was sent
 - [x] Given Cancel went back to the job while it was sent, when the Resend works, then the panel says it was sent, until Resend is pressed

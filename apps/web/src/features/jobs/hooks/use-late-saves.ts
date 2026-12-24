@@ -16,7 +16,7 @@ export function useLateSaves<S extends LateSend>(
   wordsOf: (send: S, code: string | null) => Words,
 ) {
   const { late, add, drop } = useLateFailures<S>(businessId, jobId);
-  const [earlier, setEarlier] = useState<Words | null>(null);
+  const [earlier, setEarlier] = useState<(Words & { code: string | null }) | null>(null);
   // Set during render, so another job's panel never shows it.
   const [shownJob, setShownJob] = useState(jobId);
   if (shownJob !== jobId) {
@@ -32,12 +32,14 @@ export function useLateSaves<S extends LateSend>(
   return {
     isOpen,
     fail: (send: S, code: string | null) => {
-      if (isOpen(send.jobId)) setEarlier(wordsOf(send, code));
+      if (isOpen(send.jobId)) setEarlier({ ...wordsOf(send, code), code });
       else add({ code, send });
     },
     forget: () => setEarlier(null),
     /** The open job's older try, for its panel. */
     notice: earlier && { title: earlier.title, body: earlier.reason },
+    /** Why it failed, for a form that says only some of them. */
+    failedWith: earlier && { code: earlier.code },
     /** The same in one line, for its form. */
     line: earlier && `${earlier.title}. ${earlier.reason}`,
     /** For the page's banners. */

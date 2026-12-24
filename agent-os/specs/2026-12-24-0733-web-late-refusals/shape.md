@@ -38,6 +38,9 @@ Titles: "Couldn't cancel AC service call · #1042" and "Couldn't resend AC servi
 
 A late Resend that worked says "Offer sent again" (`jobs.resend.lateSent`) when its job is open.
 
+With Resend to open again on that job, no answer and `internal_error` show in the list too, above the techs, with
+the same words: the next send is a second push. The other refusals wait on the job, behind the list.
+
 New words: `jobs.cancel.lateFailed`, `lateNoAnswer`, `lateMaybe`, `lateOther`; `jobs.resend.lateFailed`, `lateTech`,
 `lateNoAnswer`, `lateMaybe`, `lateOther`. The rest are the keys of today.
 
@@ -100,6 +103,12 @@ job's details, "the new tech has no name"). They are not in this spec.
 - The calls are one per job at a time (`useOnePerJob`)
 - PR #897 changes `features/calendar`, #895 `features/customers`: tests of those pages go in `features/jobs`, as
   `late-edit-people.dom.test.tsx` does
+
+## Not in this spec
+
+- The one-per-job keys (`useOnePerJob`) live in the hook of the page: going to another page while a call is on its
+  way loses them, so the same job can be sent again there
+- An API call has no timeout, and offline a mutation waits: the button stays off until an answer comes
 
 ## Touches
 
