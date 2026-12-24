@@ -22,7 +22,11 @@ export type PastMembersView = {
   returnTo: () => HTMLElement | null;
 };
 
-export function usePastMembers(businessId: string | null, onLost: () => void): PastMembersView {
+export function usePastMembers(
+  businessId: string | null,
+  isRefused: boolean,
+  onLost: () => void,
+): PastMembersView {
   const queryClient = useQueryClient();
   const [erasing, setErasing] = useState<Target | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -37,6 +41,12 @@ export function usePastMembers(businessId: string | null, onLost: () => void): P
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
+    setErasing(null);
+    setFailed(null);
+  }
+
+  // The confirm names the person.
+  if (isRefused && erasing !== null) {
     setErasing(null);
     setFailed(null);
   }

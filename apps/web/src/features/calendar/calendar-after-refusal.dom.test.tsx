@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-24-1100-web-no-business (B566): the calendar after a refusal. The whole page
 // on the app's query client, every draw looked at (test/after-refusal.fake.tsx); the API and the signed
 // in person are fakes (test/calendar-page.fake.tsx). Now is 2:10 PM, Tuesday Dec 22 2026, Chicago.
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askAgain,
@@ -23,13 +24,15 @@ import {
   api,
   dialog,
   freeTechs,
+  NOW,
+  open,
   press,
   shown,
   tearDown,
   wait,
   words,
 } from "../../../test/jobs-page.fake";
-import { CalendarPage } from ".";
+import { AssignJob, CalendarPage } from ".";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
@@ -46,6 +49,24 @@ const openPage = () =>
       <CalendarPage />
     </OnAppClient>,
   );
+
+/** Assign as Today opens it: it goes once it says it closed. */
+function OnToday({ jobId }: { jobId: string }) {
+  const [isOpen, setIsOpen] = useState(true);
+  if (!isOpen) return null;
+  return (
+    <AssignJob
+      jobId={jobId}
+      day="2026-12-22"
+      title="Car key"
+      now={new Date(NOW)}
+      onClose={() => setIsOpen(false)}
+      onChanged={() => undefined}
+      onLate={() => undefined}
+      returnTo={() => null}
+    />
+  );
+}
 
 let day: ReturnType<typeof setUpCalendar>;
 beforeEach(() => {
@@ -86,6 +107,29 @@ describe("Calendar: a refusal, then a 500", () => {
       expect(held).toBe(true);
       expect(refused.panel).toBe("");
       expect(find("[data-job]")).not.toBeNull();
+      expect(dialog()).toBeNull();
+    },
+  );
+});
+
+describe("Today's Assign: a refusal", () => {
+  it.each(REFUSALS)(
+    "Given the calendar is refused with Today's Assign open (%s), then the panel closes and stays closed",
+    async (code) => {
+      await open(
+        <OnAppClient>
+          <OnToday jobId={day.kevin.row.id} />
+        </OnAppClient>,
+      );
+      const held = words(dialog()).includes("88 Elm St");
+
+      const refused = await refuse(setCalendar, code);
+      api.answers.getCalendar = calendarAnswer;
+      await askAgain();
+
+      expect(held).toBe(true);
+      expect(refused.panel).toBe("");
+      expect(seenSince(["88 Elm St", "Kevin Brooks"])).toEqual([]);
       expect(dialog()).toBeNull();
     },
   );

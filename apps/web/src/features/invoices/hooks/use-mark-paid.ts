@@ -9,12 +9,15 @@ import { markPaid } from "../api";
 import { checkProblem, type LineNotice, paidNotice, refusalText, type SendWay } from "../invoices";
 import { useFocusBack } from "./use-focus-back";
 
-export function useMarkPaid(businessId: string | null) {
+/** `isRefused`: the list the row came from was refused. */
+export function useMarkPaid(businessId: string | null, isRefused: boolean) {
   const client = useQueryClient();
   const online = useOnline();
   const keys = useActionKeys();
   /** `press`: a check opened again is a new action, as the list was read since. */
   const [open, setOpen] = useState<{ invoice: UnpaidInvoice; press: string } | null>(null);
+  // It holds the invoice's number and total.
+  if (isRefused && open !== null) setOpen(null);
   const [way, setWay] = useState<SendWay | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<LineNotice | null>(null);

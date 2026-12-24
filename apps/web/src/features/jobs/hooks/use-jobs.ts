@@ -153,6 +153,7 @@ export function useJobs(
   return {
     businessId,
     page: list.page,
+    wasRefused: list.wasRefused,
     shownDate: list.shownDate,
     state: list.state,
     noJobsYet: list.noJobsYet,

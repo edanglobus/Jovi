@@ -202,7 +202,7 @@ function JobsFromUrl({
 
 function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const markPaid = useMarkPaid(jobs.businessId);
+  const markPaid = useMarkPaid(jobs.businessId, jobs.wasRefused);
   /** Another list: what was said about the one before goes. */
   const forgetThen =
     <Args extends unknown[]>(change: (...args: Args) => void) =>

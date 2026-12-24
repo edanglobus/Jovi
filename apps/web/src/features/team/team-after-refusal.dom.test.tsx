@@ -13,7 +13,7 @@ import {
   startAppClient,
 } from "../../../test/after-refusal.fake";
 import { waitingInvite } from "../../../test/invites.fake";
-import { A, api, auth, button, inDialog, ok, shown } from "../../../test/jobs-page.fake";
+import { A, api, auth, button, inDialog, ok, shown, words } from "../../../test/jobs-page.fake";
 import { setOnline } from "../../../test/mark-paid.fake";
 import {
   EVERY,
@@ -104,6 +104,27 @@ describe("Team: a refusal, then a 500", () => {
       expect(refused.panel).toBe("");
       expect(heldPeople()).toEqual(PEOPLE);
       expect(panels()).toEqual([]);
+    },
+  );
+
+  it.each(REFUSALS)(
+    "Given Team is refused with a past member's erase open (%s), then it closes and stays closed",
+    async (code) => {
+      const before = Object.fromEntries(READS.map((route) => [route, api.answers[route]]));
+      const confirm = () => document.querySelector('[role="alertdialog"]');
+      await openTeam();
+      await press(button("Erase Jordan's data"));
+      const held = words(confirm()).includes("Jordan");
+
+      await refuse(setReads, code);
+      const refused = confirm();
+      Object.assign(api.answers, before);
+      await askAgain();
+
+      expect(held).toBe(true);
+      expect(refused).toBeNull();
+      expect(heldPeople()).toEqual(PEOPLE);
+      expect(confirm()).toBeNull();
     },
   );
 

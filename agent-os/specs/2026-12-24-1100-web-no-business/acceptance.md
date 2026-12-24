@@ -27,11 +27,16 @@ a test of a refusal runs all three unless the line names one. Lines marked (guar
 - [x] Given a tech's lines or an old settlement are refused, then their amounts leave the panel
 - [x] Given the next page of questions is refused, then no question shows
 - [x] Given the balances and the business day are refused, when Try again is pressed once, then Money shows
+- [x] Given Jobs is refused with the Mark paid check open, then the check closes, and its number and total don't show after a 500, offline or once the list is back
+- [x] Given the open job's detail is refused with Close the job open, then the tech's name, the job's amount and the split don't show, also after a 500, and nothing can be sent
+- [x] Given the open job's detail is refused with a typed amount in Close the job, then the typed amount stays and the button is off, also while the job is asked again
 - [x] Given the split for a typed amount is refused, when it is asked again, then no older split shows, in the job panel and in Money
 - [x] Given the calendar is refused, when the next read gets a 500, then no job shows
 - [x] Given the calendar is refused with Assign open, then the panel closes and stays closed
+- [x] Given the calendar is refused with Today's Assign open, then the panel closes and stays closed
 - [x] Given Team is refused, when the next read gets a 500 or the browser is offline, then no member, invite or past member shows
 - [x] Given Team is refused with an invite open, then its panel closes and stays closed
+- [x] Given Team is refused with a past member's erase open, then it closes and stays closed
 - [x] Given a change of a tech is refused, when Try again is pressed offline, then no member shows
 - [x] Given the notifications are refused, when the next read gets a 500, then no notification shows
 - [x] Given an estimate's or an invoice's page is refused, when the next read gets a 500, then no customer or amount shows (guard)
@@ -43,6 +48,7 @@ a test of a refusal runs all three unless the line names one. Lines marked (guar
 - [x] Given Today gets `no_business`, then the held board goes and nothing polls
 - [x] Given Insights is refused, then its held names don't come back after a 500 and nothing is asked in a loop
 - [x] Given an export's read gets `no_business`, then its row says "This file is no longer available" with no Download
+- [x] Given a queued export's read is refused, then it is not asked again, the banner says the export didn't finish and Export to Excel is back on
 
 ## A refused write says why and reads again
 
@@ -64,6 +70,6 @@ a test of a refusal runs all three unless the line names one. Lines marked (guar
 
 ## Out of scope
 
-- Settings: see `shape.md`, "Left for a follow-up"
+- Settings and New job: see `shape.md`, "Left for a follow-up"
 - The phone app; what the API answers
 - Dropping every read of a business after one refusal (Insights only)

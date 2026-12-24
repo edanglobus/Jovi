@@ -4,6 +4,7 @@
 import type { JobsTableRow } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  askAgain,
   askInto500,
   OnAppClient,
   REFUSALS,
@@ -12,6 +13,19 @@ import {
   startAppClient,
   typeInPanel,
 } from "../../../test/after-refusal.fake";
+import {
+  CLOSER,
+  closeAnswers,
+  closeButton,
+  field,
+  fill,
+  isOff,
+  omar,
+  openJob,
+  panel,
+  pick,
+  startClose,
+} from "../../../test/close-job.fake";
 import {
   A,
   api,
@@ -25,6 +39,7 @@ import {
   inDialog,
   job,
   kevin,
+  later,
   manyJobs,
   moneyPreview,
   OWNER,
@@ -36,11 +51,15 @@ import {
   renderAgain,
   rowOf,
   rows,
+  sentTo,
   setUp,
   shown,
   tearDown,
+  unpaidGrace,
+  wait,
   words,
 } from "../../../test/jobs-page.fake";
+import { check, pressMarkPaid, setOnline } from "../../../test/mark-paid.fake";
 import { JobsPage } from ".";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
@@ -68,7 +87,10 @@ beforeEach(() => {
   setUp();
   startAppClient();
 });
-afterEach(tearDown);
+afterEach(() => {
+  setOnline(true);
+  tearDown();
+});
 
 describe("Jobs: a refusal, then a 500", () => {
   it.each(REFUSALS)(
@@ -198,6 +220,86 @@ describe("Jobs: a refusal, then a 500", () => {
       expect(held).toBe(true);
       expect(same).toEqual([]);
       expect(seenSince(["$60.30"])).toEqual([]);
+    },
+  );
+});
+
+describe("Jobs: a form or a check open when it is refused", () => {
+  it.each(REFUSALS)(
+    "Given Jobs is refused with the Mark paid check open (%s), then the check closes, and its number and total don't show after a 500, offline or once the list is back",
+    async (code) => {
+      auth.businesses = { [A]: [...OWNER, "job.close"] };
+      const grace = unpaidGrace();
+      const number = String(grace.unpaidInvoice?.number);
+      listOf(grace);
+      await open(<Page />);
+      await pressMarkPaid("Grace Kim");
+      const held = words(check());
+
+      await refuse(setTable, code);
+      const closed = check();
+      await askInto500(setTable);
+      setOnline(false);
+      const seen = seenSince([number, "$95.00"]);
+      setOnline(true);
+      listOf(grace);
+      await askAgain();
+
+      expect(held).toContain(number);
+      expect(held).toContain("$95.00");
+      expect(closed).toBeNull();
+      expect(seen).toEqual([]);
+      expect(rows()).toHaveLength(1);
+      expect(check()).toBeNull();
+    },
+  );
+
+  it.each(REFUSALS)(
+    "Given the open job's detail is refused with Close the job open (%s), then the tech's name, the job's amount and the split don't show, also after a 500, and nothing can be sent",
+    async (code) => {
+      auth.businesses = { [A]: CLOSER };
+      closeAnswers();
+      await openJob(<Page />, omar());
+      await startClose();
+      await pick("Cash");
+      await wait(400);
+      const texts = ["Dani", "$130.00", "$53.31", "$76.11"];
+      const held = texts.filter((text) => panel().includes(text));
+      const setDetail = (answer: () => unknown) => {
+        api.answers.getJobDetail = answer;
+      };
+
+      const refused = await refuse(setDetail, code);
+      const amount = field("Customer paid")?.value;
+      await askInto500(setDetail);
+
+      expect(held).toEqual(texts);
+      expect(refused.panel).toContain("This job changed. Nothing was saved from here.");
+      expect(amount).toBe("");
+      expect(seenSince(texts, "panel")).toEqual([]);
+      expect(sentTo("closeJob")).toEqual([]);
+    },
+  );
+
+  it.each(REFUSALS)(
+    "Given the open job's detail is refused with a typed amount in Close the job (%s), then the typed amount stays and the button is off, also while the job is asked again",
+    async (code) => {
+      auth.businesses = { [A]: CLOSER };
+      closeAnswers();
+      await openJob(<Page />, omar());
+      await startClose();
+      await pick("Cash");
+      await fill("Customer paid", "150.25");
+      const setDetail = (answer: () => unknown) => {
+        api.answers.getJobDetail = answer;
+      };
+
+      await refuse(setDetail, code);
+      setDetail(() => later().promise);
+      await askAgain();
+
+      expect(field("Customer paid")?.value).toBe("150.25");
+      expect(isOff(closeButton())).toBe(true);
     },
   );
 });

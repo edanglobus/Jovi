@@ -45,6 +45,11 @@ there the day's refusal counts as the list's (`withDay`).
 | `use-correction.ts`, `use-accept.ts` placeholder   | The last split shows while the next loads           | None while refused                                       |
 | Calendar's Assign panel                            | Stays open with customer and address                | Closes when the calendar is refused (`assign.onReplace`) |
 | Team's invite panel (`use-team-invites.ts`)        | Stays open with name and phone                      | Closes when a team read is refused                       |
+| Team's erase check (`use-past-members.ts`)         | Opens again by itself once Team is back             | Closes when a team read is refused                       |
+| Mark paid's check (`use-mark-paid.ts`)             | Stays open with the invoice's number and total      | Closes when Jobs is refused                              |
+| Today's Assign (`AssignJob.tsx`)                   | Stays open with customer and address                | Closes when its calendar is refused                      |
+| Close the job (`use-close-job.ts`)                 | Keeps the tech's name, the quote and the split      | Hidden while refused; what the person typed stays        |
+| Queued export (`use-export.ts`)                    | "Building", asked every 10 s for good               | "Export didn't finish", not asked again                  |
 | `use-team.ts` `onLost`                             | Hides; Try again while offline shows the held team  | Also `resetQueries` of the team's key                    |
 
 ## Reads: every place that checks codes by hand
@@ -107,6 +112,8 @@ too (`use-assigning.ts` closes when the board goes); `features/insights` (#895) 
 the page's client.
 
 - `features/settings`: the job type panel (`use-job-type-panel.ts`) keeps a name, price and share in state after a refusal
+- `features/new-job`: the phone lookup's name and address are copied into the draft and `sessionStorage`. Clearing only what
+  the API filled needs the draft to remember it, also after a reload: a change of the saved draft's shape
 
 ## Touches
 
