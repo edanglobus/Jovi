@@ -5,8 +5,8 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-24
 
 - [x] 1. Spec
 - [ ] 2. Red: `close-form.test.ts`, `close-preview.test.ts`, `close-outbox.test.ts`, `offline-moves.test.ts`,
-     `account-wipe.test.ts` (tech-job), `sign-out-warning.test.ts` (shell). Old tests that expect an older build's body
-     as it was saved (B28 list, B552 cleaning) now expect the list owner's `techId` too; nothing else in them changes
+      `account-wipe.test.ts` (tech-job), `sign-out-warning.test.ts` (shell). Old tests that expect an older build's body
+      as it was saved (B28 list, B552 cleaning) now expect the list owner's `techId` too; nothing else in them changes
 - [ ] 3. Green, B572: `closeBody`, `previewBody` and their hooks, the id on read, the reused answer, `errors.job_tech_changed`
 - [ ] 4. Green, B573: one reader entry by entry, the kept-aside list, count and dismiss, `OutboxBar`
 - [ ] 5. Green, sign out: `UnsentChanges.broken`, `readUnsent`, `dropWaiting`, `unsent-words.ts`, texts
