@@ -96,6 +96,18 @@ describe("the list", () => {
     expect(one.words()).toContain("1 customer");
   });
 
+  it("Given many customers, then each is its own item of the list, in one card with one title", async () => {
+    api.world.customers = [...Array(60).keys()].map((i) =>
+      item({ id: `${MARIA.slice(0, -2)}${i + 10}` }),
+    );
+
+    const list = await open(ListRoute);
+
+    expect(list.rows()).toHaveLength(60);
+    expect(list.listItems()).toBe(60);
+    expect(list.words().filter((word) => word === "Newest first")).toHaveLength(1);
+  });
+
   it('Given a last job today, yesterday, on Dec 14 and on Dec 14 of last year, then the lines read "Lockout, today", "Lockout, yesterday", "Lockout, Dec 14" and "Lockout, Dec 14, 2025", in the business time zone', async () => {
     const starts = [
       "2026-12-24T02:00:00.000Z",

@@ -1,9 +1,10 @@
 // Spec: agent-os/specs/2026-12-24-0400-phone-customers-v4 (B507): the Edit sheet, at its own route.
+import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leave, open, seen, settle, start } from "../../../test/screen.fake";
 import CustomerRoute from "../../app/customers/[customerId]";
 import ListRoute from "../../app/customers/index";
-import { A, B, bad, card, fakeApi, MARIA, NOW, never, OWNER } from "./fake-customers";
+import { A, B, bad, card, fakeApi, good, MARIA, NOW, never, OWNER } from "./fake-customers";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
@@ -179,6 +180,67 @@ describe("edit", () => {
       expect(sheet.field("Name")?.value).toBe("Maria Diaz");
       expect(sent()).toHaveLength(2);
       expect(closed()).toBe(0);
+    },
+  );
+
+  it("Given a save with no clear answer, when the old value is put back and Save is pressed, then it is sent, as the first may have been saved", async () => {
+    const saveChange = api.routes.editCustomer as (input: object) => unknown;
+    api.routes.editCustomer = () => bad("service_unavailable");
+    const sheet = await openSheet();
+    await sheet.type("Name", "Maria Diaz");
+    await sheet.press("Save");
+    api.routes.editCustomer = saveChange;
+
+    await sheet.type("Name", "Maria Lopez");
+    await sheet.press("Save");
+
+    expect(sent().map((input) => input.body)).toEqual([
+      { businessId: A, name: "Maria Diaz" },
+      { businessId: A, name: "Maria Lopez" },
+    ]);
+    expect(closed()).toBe(1);
+  });
+
+  it("Given a save the API surely refused, when the old value is put back and Save is pressed, then nothing more is sent and the sheet closes", async () => {
+    api.routes.editCustomer = () => ({ ...bad("rate_limited"), status: 429 });
+    const sheet = await openSheet();
+    await sheet.type("Name", "Maria Diaz");
+    await sheet.press("Save");
+
+    await sheet.type("Name", "Maria Lopez");
+    await sheet.press("Save");
+
+    expect(sent()).toHaveLength(1);
+    expect(closed()).toBe(1);
+  });
+
+  it.each(["closed", "signed out"])(
+    "Given the sheet is %s before the answer of a save, then the customer is not put back into memory",
+    async (how) => {
+      let answer: (value: unknown) => void = () => undefined;
+      api.routes.editCustomer = () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        });
+      const sheet = await openSheet();
+      await sheet.type("Name", "Maria Diaz");
+      await sheet.press("Save");
+
+      if (how === "closed") await leave();
+      else {
+        seen.signedIn = false;
+        await settle(1);
+      }
+      // Every change is seen: an answer nobody watches leaves memory a moment later.
+      const held: unknown[] = [];
+      const cache = (seen.client as QueryClient).getQueryCache();
+      const stop = cache.subscribe(({ query }) => held.push(query.state.data));
+      answer(good({ customer: card({ name: "Maria Diaz" }) }));
+      await settle();
+      stop();
+
+      expect(sent()).toHaveLength(1);
+      expect(JSON.stringify(held)).not.toContain("Maria");
     },
   );
 

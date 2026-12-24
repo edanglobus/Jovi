@@ -4,7 +4,7 @@ Part 7 of `../2026-12-23-0651-calendar-customers/` (approved by Edan 2026-12-23)
 `design/v4/calendar-customers/phone-customers.png` (Figma 405:7504), `phone-customer.png` (405:7636),
 `design/v4/empty-states/phone-customers.png` (424:6702).
 
-**No API, contract or table change.** Reads `searchCustomers`, `getCustomer`, `searchJobs`, `getBusinessTimeZone`;
+**No API, contract or table change** (the two longest lengths of an edit only get a name). Reads `searchCustomers`, `getCustomer`, `searchJobs`, `getBusinessTimeZone`;
 saves with `editCustomer` (B503). The API decides, counts and sums.
 
 ## The way in
@@ -16,7 +16,7 @@ The button on Jobs goes (B506's calendar button stays). PR 881 also edits Me: ad
 
 1. "Customers", under it "214 people and businesses" (the API's `total`; "1 customer" for one)
 2. Search: "Name, phone or address". Waits 250 ms after the last key, asks with `q` from 2 characters
-3. One card, "Newest first". The next page loads at the end of the list; a customer shows once
+3. One card, "Newest first", each row its own item of the list, so a long one stays fast. The next page loads at the end of the list; a customer shows once
 
 | Row   | Says                                                                                      |
 | ----- | ----------------------------------------------------------------------------------------- |
@@ -55,7 +55,9 @@ Shows only with `customer.edit` in this business. Name, Phone, Email, Address, S
 - An emptied name, email or address is cleared (`null`). The phone can't be empty
 - The shared contract checks the fields before anything is sent; the problem shows beside its field
 - `customer_phone_taken`: "Another customer has this phone" beside Phone, never who. What was typed stays
-- Any other failure: a line over Save, what was typed stays, Save sends again (the same edit twice is safe)
+- Any other failure: a line over Save, what was typed stays, Save sends again (the same edit twice is safe).
+  With no clear answer the edit may be saved, so what it sent goes again also when the old value is put back
+- Saved after the sheet closed or after sign out: the customer is not put back into memory
 - Saved: the sheet closes, the page has the answer at once, and every read that shows a name is read again
 - The route has only ids. Names, phones and emails are never in a route, storage or a log
 
@@ -88,9 +90,9 @@ Shows only with `customer.edit` in this business. Name, Phone, Email, Address, S
 ## Decisions (autopilot default, easy to change)
 
 - **"Newest first", not "Lately"**: `searchCustomers` orders by when a customer was first saved, and the phone can't sort
-  pages it has not read. "Lately" with last served first needs the API: follow-up row below
+  pages it has not read. "Lately" with last served first needs the API: B580
 - **No "Quote $130"** on an open job: `searchJobs` does not answer the quote, and `searchJobsTable` needs
-  `job.view_all`, which someone who sees customers may not have. Follow-up row below
+  `job.view_all`, which someone who sees customers may not have: B580
 - **No "Paid"** on job rows: not part of this item (B373, B564 gave the API the unpaid invoice)
 - Phone and spent leave the list row, as in the picture; both are on the customer page
 - Email shows on the page, or a saved email could not be seen after Edit
@@ -103,14 +105,16 @@ Shows only with `customer.edit` in this business. Name, Phone, Email, Address, S
 - No tab bar on these pages, as on Team, which also opens from Me
 - The Me row uses `GroupCard` and `ListRow`; the rest of Me moves with B354
 
-## Follow-up rows to add
+## Follow-up: backlog row B580
 
 - API: `searchJobs` answers an open job's quote, then the job rows here and on a tech's Jobs tab show "Quote $130"
 - API: `searchCustomers` can order by last served (cursor on it), then the phone's card reads "Lately". Until then the
   parent's "who was served lately first" is not met
+- API: `searchJobs` answers a job's notes, then the customer's history shows them
 
 ## Out of scope
 
+The notes of past jobs in the history (`searchJobs` does not answer them), "Quote $130" and "Lately": all in row B580.
 Unpaid and Paid (B373, B564), erase a customer (B520), opening a job from the customer page, a business name or picker
 on the list (B41), merging customers, the rest of Me (B354, B476).
 
@@ -118,4 +122,4 @@ on the list (B41), merging customers, the rest of Me (B354, B476).
 
 `apps/mobile/src/features/{customers,search,shell,tech-job}`, `apps/mobile/src/app/customers`,
 `apps/mobile/src/app/(tabs)/{me,jobs}.tsx`, `apps/mobile/src/app/_layout.tsx`, `apps/mobile/src/i18n/en.ts` (own keys),
-`apps/mobile/AGENTS.md`, `packages/shared/src/{maps.ts,index.ts}`. No DB tables.
+`apps/mobile/AGENTS.md`, `packages/shared/src/{maps.ts,index.ts,contract/customers.ts}`. No DB tables.

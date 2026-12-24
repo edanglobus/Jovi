@@ -6,6 +6,7 @@ import {
   type EditCustomer,
   editCustomer,
   isGoneCode,
+  mayHaveWorked,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { phoneText } from "./customers";
@@ -19,10 +20,6 @@ export interface EditForm {
 }
 export type EditField = keyof EditForm;
 export type EditProblems = Partial<Record<EditField, string>>;
-
-/** The most the API takes. */
-export const NAME_MAX = 80;
-export const ADDRESS_MAX = 300;
 
 export const editFormOf = ({ name, phone, email, lastAddress }: CustomerCard): EditForm => ({
   name: name ?? "",
@@ -47,11 +44,16 @@ export type EditAsk =
 
 /**
  * What Save sends: only what differs from the customer the sheet opened with. A field nobody touched
- * is not checked, so an old value the rules of today refuse does not block the others.
+ * is not checked, so an old value the rules of today refuse does not block the others. What an earlier
+ * Save sent with no clear answer (`unsure`) goes again, also as the old value: it may be saved.
  */
-export function editAsk(customer: CustomerCard, form: EditForm): EditAsk {
+export function editAsk(
+  customer: CustomerCard,
+  form: EditForm,
+  unsure: ReadonlySet<EditField>,
+): EditAsk {
   const start = editFormOf(customer);
-  const touched = FIELDS.filter((field) => form[field] !== start[field]);
+  const touched = FIELDS.filter((field) => form[field] !== start[field] || unsure.has(field));
   if (touched.length === 0) return { kind: "none" };
   // Empty is "clear it", but for the phone: the contract refuses an empty one.
   const typed = touched.map((field) => [
@@ -69,7 +71,7 @@ export function editAsk(customer: CustomerCard, form: EditForm): EditAsk {
   }
   // Read by the contract, "MARIA@Example.com" is the saved email again.
   const changes = touched
-    .filter((field) => read.data[field] !== customer[field])
+    .filter((field) => read.data[field] !== customer[field] || unsure.has(field))
     .map((field) => [field, read.data[field]]);
   if (changes.length === 0) return { kind: "none" };
   return { kind: "send", body: { businessId, ...Object.fromEntries(changes) } };
@@ -79,7 +81,7 @@ export type EditOutcome =
   | { kind: "saved"; customer: CustomerCard }
   | { kind: "refused" }
   | { kind: "problems"; problems: EditProblems }
-  | { kind: "failed"; text: string };
+  | { kind: "failed"; text: string; unsure: EditField[] };
 
 export async function sendEdit(
   call: ApiClient["call"],
@@ -97,5 +99,6 @@ export async function sendEdit(
   return {
     kind: "failed",
     text: t(isOffline ? "customers.edit.offline" : "customers.edit.failed"),
+    unsure: mayHaveWorked(answer) ? FIELDS.filter((field) => field in body) : [],
   };
 }

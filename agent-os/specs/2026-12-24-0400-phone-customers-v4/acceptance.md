@@ -17,6 +17,7 @@ Screens don't load in node: rules are tested in plain `.ts`, wiring by reading t
 - [ ] Given a search, then it is asked 250 ms after the last key, with `q` only from 2 characters, in the body and never in a route
 - [ ] Given a next page, when the end of the list is reached, then it is asked once with the cursor; a customer on both pages shows once
 - [ ] Given a person who sees customers in two businesses, then the list is asked with no `businessId` and shows both, each row's day in its own business's time zone, and a row opens the customer in its own business
+- [ ] Given many customers, then each is its own item of the list, in one card with one title
 
 ## The customer
 
@@ -39,6 +40,9 @@ Screens don't load in node: rules are tested in plain `.ts`, wiring by reading t
 - [ ] Given Edit, when a change is saved, then the page shows it (P), and the list and the other screens read again
 - [ ] Given `customer_phone_taken`, then "Another customer has this phone" shows beside Phone, the sheet stays with what was typed, and changing the phone clears it (P)
 - [ ] Given no connection or another failure, then a line says so, what was typed stays, and Save sends again
+- [ ] Given a save with no clear answer, when the old value is put back and Save is pressed, then it is sent, as the first may have been saved
+- [ ] Given a save the API surely refused, when the old value is put back and Save is pressed, then nothing more is sent and the sheet closes
+- [ ] Given the sheet is closed or signed out before the answer of a save, then the customer is not put back into memory
 - [ ] Given Save is pressed twice, then one edit is sent
 - [ ] Given the sheet is open, when the customer is read again behind it, then what was typed stays
 - [ ] Given the edit route, then it has only the two ids, and no name, phone or email is put in a route, storage or a log
@@ -69,11 +73,11 @@ Screens don't load in node: rules are tested in plain `.ts`, wiring by reading t
 Only these; every other test must pass unchanged.
 
 - `customers/customers.test.ts`: `customerRow` (phone and spent leave the row), `cardTotals` (goes), `cardJobRow` and
-  "cardJobRow job number" (title and line words), `customersEmptyText` if its words move
+  "cardJobRow job number" (title and line words), `customersEmptyText` (goes: the empty card has its own words)
 - `customers/removed-person.test.ts`: the line's form; it still names "Removed person"
 - `calendar/calendar-screen.test.ts` (B506, merged meanwhile): the calendar button is no longer "beside Customers"
 - `tech-job/work.test.ts`: `directionsUrl` is imported from `@jovi/shared`
 
 ## Out of scope
 
-See `shape.md`: "Lately" order, the quote of an open job, Paid, erase, opening a job from here, a business name on the list.
+See `shape.md`: "Lately" order, the quote of an open job and job notes in the history (all B580), Paid, erase, opening a job from here, a business name on the list.

@@ -1,6 +1,6 @@
 // The Edit sheet of one customer (B507): name, phone, email and address. What is sent and what an
 // answer means is in ../customer-edit.ts. With no customer.edit in this business nothing is asked.
-import type { CustomerCard } from "@jovi/shared";
+import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, type CustomerCard } from "@jovi/shared";
 import { Button, FormNote, Input, SheetPage } from "@jovi/ui";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
 import { CustomersNote } from "../components/CustomersNote";
-import { ADDRESS_MAX, type EditField, NAME_MAX } from "../customer-edit";
+import type { EditField } from "../customer-edit";
 import { customersScreenState, mayIn } from "../customers";
 import { customerCardOptions, heldAnswer } from "../customers-read";
 import { useEditCustomer } from "../hooks/use-edit-customer";
@@ -74,7 +74,7 @@ const FIELDS = [
   {
     field: "name",
     label: "newJob.name",
-    input: { ...PLAIN, autoCapitalize: "words", maxLength: NAME_MAX },
+    input: { ...PLAIN, autoCapitalize: "words", maxLength: CUSTOMER_NAME_MAX },
   },
   {
     field: "phone",
@@ -95,7 +95,7 @@ const FIELDS = [
   {
     field: "lastAddress",
     label: "newJob.address",
-    input: { ...PLAIN, autoCapitalize: "words", maxLength: ADDRESS_MAX },
+    input: { ...PLAIN, autoCapitalize: "words", maxLength: CUSTOMER_ADDRESS_MAX },
   },
 ] as const satisfies readonly { field: EditField; label: string; input: object }[];
 

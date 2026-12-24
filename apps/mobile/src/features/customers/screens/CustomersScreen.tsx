@@ -1,8 +1,7 @@
 // The customers list (B507, design/v4/calendar-customers/phone-customers.png): how many, search, and
 // a row per customer. What it says is in ../customers.ts, what it reads in ../customers-read.ts.
-import type { CustomerListItem } from "@jovi/shared";
 import { tokens } from "@jovi/shared";
-import { FormNote, GroupCard, ListRow, TabPage } from "@jovi/ui";
+import { FormNote, GroupCard, TabPage } from "@jovi/ui";
 import { router } from "expo-router";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
@@ -10,10 +9,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { createSearchBox, SearchBox } from "../../search";
+import { CustomerPart } from "../components/CustomerPart";
 import { CustomersNote } from "../components/CustomersNote";
 import { NoCustomers } from "../components/NoCustomers";
 import { RetryLine } from "../components/RetryLine";
-import { customerRow, customersEmptyText, showCustomersButton } from "../customers";
+import { customerRow, showCustomersButton } from "../customers";
 import { useCustomers } from "../hooks/use-customers";
 
 type Props = { onOpenCustomer: (businessId: string, customerId: string) => void };
@@ -60,27 +60,14 @@ function Customers({ onOpenCustomer }: Props) {
   const isQuiet = isReady && items.length === 0 && q === undefined && typed === "";
   const count = items.length > 0 ? t("customers.count", { count: total }) : undefined;
   const now = new Date();
-  const row = (item: CustomerListItem) => {
-    const { title, line, end } = customerRow(item, timeZones[item.businessId], now);
-    return (
-      <ListRow
-        key={item.id}
-        title={title}
-        {...(line && { line })}
-        amount={end}
-        onPress={() => onOpenCustomer(item.businessId, item.id)}
-      />
-    );
-  };
 
   return (
     <Page subtitle={isQuiet ? t("customers.none") : count}>
       {/* One list for every state, so the search box keeps its keyboard while an answer loads. */}
       <FlatList
         style={styles.list}
-        // One card with every row: a card can't be cut into a list's items.
-        data={items.length > 0 ? ["card"] : []}
-        keyExtractor={(key) => key}
+        data={items}
+        keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
         ListHeaderComponent={
@@ -104,13 +91,23 @@ function Customers({ onOpenCustomer }: Props) {
             isQuiet ? (
               <NoCustomers />
             ) : (
-              <GroupCard note={customersEmptyText(q)} />
+              <GroupCard note={t("customers.noMatch")} />
             )
           ) : (
             <CustomersNote state={state} onRetry={() => void query.refetch()} />
           )
         }
-        renderItem={() => <GroupCard title={t("customers.newest")}>{items.map(row)}</GroupCard>}
+        renderItem={({ item, index }) => {
+          const { title, line, end } = customerRow(item, timeZones[item.businessId], now);
+          const onPress = () => onOpenCustomer(item.businessId, item.id);
+          return (
+            <CustomerPart
+              row={{ title, ...(line && { line }), amount: end, onPress }}
+              isFirst={index === 0}
+              isLast={index === items.length - 1}
+            />
+          );
+        }}
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
@@ -130,6 +127,7 @@ function Customers({ onOpenCustomer }: Props) {
 const styles = StyleSheet.create({
   // Out to the page's edges, so a card keeps its shadow.
   list: { marginHorizontal: -tokens.space[4] },
-  content: { gap: tokens.space[4], paddingHorizontal: tokens.space[4] },
-  top: { gap: tokens.space[3] },
+  // No gap: it would cut the card between its rows.
+  content: { paddingHorizontal: tokens.space[4] },
+  top: { gap: tokens.space[3], paddingBottom: tokens.space[4] },
 });

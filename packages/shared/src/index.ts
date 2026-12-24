@@ -266,6 +266,8 @@ export {
   createApiClient,
 } from "./contract/client";
 export {
+  CUSTOMER_ADDRESS_MAX,
+  CUSTOMER_NAME_MAX,
   type Customer,
   type CustomerCard,
   type CustomerListItem,

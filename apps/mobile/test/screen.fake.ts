@@ -17,6 +17,7 @@ type Root = {
 /** What the app around the screen says: a test sets it, the stand-ins read it. */
 export const seen = {
   focused: true,
+  signedIn: true,
   params: {} as Record<string, string>,
   businesses: {} as Record<string, string[]>,
   appListeners: new Set<(state: string) => void>(),
@@ -227,7 +228,8 @@ const host = (type: string, props: Props, children: unknown) => ({
 function list(props: Props, data: unknown[]) {
   const item = props.renderItem as (o: unknown) => unknown;
   const empty = props.ListEmptyComponent;
-  return host("FlatList", { onEndReached: props.onEndReached, onScroll: props.onScroll }, [
+  const { onEndReached, onScroll } = props;
+  return host("FlatList", { onEndReached, onScroll, itemCount: data.length }, [
     part(props.ListHeaderComponent),
     data.map((one, index) => item({ item: one, index })),
     data.length === 0 ? part(empty) : null,
@@ -279,11 +281,14 @@ export async function auth() {
   return {
     ...errors,
     api: { call: async (route: { id: string }, input: unknown) => seen.api(route.id, input) },
-    useSignedIn: () => ({
-      userId: "0193b6a0-7c00-7000-8000-0000000000a9",
-      businesses: seen.businesses,
-      businessesTruncated: false,
-    }),
+    useSignedIn: () =>
+      seen.signedIn
+        ? {
+            userId: "0193b6a0-7c00-7000-8000-0000000000a9",
+            businesses: seen.businesses,
+            businessesTruncated: false,
+          }
+        : null,
     deviceStorage: seen.storage,
   };
 }
@@ -440,6 +445,8 @@ function page(root: Root) {
     /** True when `value` is read right after `label`. */
     reads: (label: string, value: string) =>
       wordsOf(root.nodes).some((word, i, list) => word === label && list[i + 1] === value),
+    /** How many items the list was given: only these are drawn one by one as it scrolls. */
+    listItems: () => all().find((node) => node.type === "FlatList")?.props.itemCount,
     has: (type: string) => all().some((node) => node.type === type),
     canPress: (label: string) => pressables(label).length > 0,
     async press(label: string) {
@@ -529,6 +536,7 @@ export async function start(now: string) {
   roots = [];
   effects = [];
   seen.focused = true;
+  seen.signedIn = true;
   seen.appState = "active";
   seen.appListeners.clear();
   seen.openUrl.mockReset().mockImplementation(async () => undefined);

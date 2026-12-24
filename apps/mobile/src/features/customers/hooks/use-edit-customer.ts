@@ -20,6 +20,8 @@ export function useEditCustomer(
   const [isSending, setIsSending] = useState(false);
   // The ref stops a second tap before the button shows it is off.
   const sending = useRef(false);
+  // What a Save with no clear answer sent.
+  const unsure = useRef<ReadonlySet<EditField>>(new Set());
   const isOpen = useRef(true);
   useEffect(() => {
     isOpen.current = true;
@@ -37,7 +39,9 @@ export function useEditCustomer(
     const { businessId, id } = customer;
     const outcome = await sendEdit(api.call, id, body);
     if (outcome.kind === "saved") {
-      client.setQueryData(customerCardKey(businessId, id), outcome.customer);
+      // Only over what is still held: after the screen or a sign out nobody is left to take it away.
+      const key = customerCardKey(businessId, id);
+      client.setQueryData(key, (held?: object) => held && outcome.customer);
       // The name is on Jobs, the calendar and Today too.
       void client.invalidateQueries();
     }
@@ -49,12 +53,15 @@ export function useEditCustomer(
       onClose();
     } else if (outcome.kind === "refused") onRefused();
     else if (outcome.kind === "problems") setProblems(outcome.problems);
-    else setFailed(outcome.text);
+    else {
+      unsure.current = new Set([...unsure.current, ...outcome.unsure]);
+      setFailed(outcome.text);
+    }
   };
 
   const save = async () => {
     if (sending.current) return;
-    const ask = editAsk(customer, form);
+    const ask = editAsk(customer, form, unsure.current);
     if (ask.kind === "none") return onClose();
     setFailed(null);
     setProblems(ask.kind === "problems" ? ask.problems : {});

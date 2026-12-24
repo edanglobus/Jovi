@@ -1149,7 +1149,6 @@ export const en = {
   "customers.line": "{type}, {date}",
   "customers.lineToday": "{type}, today",
   "customers.lineYesterday": "{type}, yesterday",
-  "customers.empty": "No customers yet",
   "customers.noMatch": "No customers match",
   "customers.first": "Your first customer shows here",
   "customers.firstBody": "Each one is saved when you make their job.",

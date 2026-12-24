@@ -136,10 +136,6 @@ export function cardJobRow(job: JobListItem, timeZone: string, now: Date) {
   };
 }
 
-/** "No customers yet" with no search; "No customers match" when a search found none. */
-export const customersEmptyText = (search: string | undefined): string =>
-  search?.trim() ? t("customers.noMatch") : t("customers.empty");
-
 export type CustomersState = "loading" | "offline" | "failed" | "ready";
 
 /** What the list or the customer shows: a failed reload keeps the last read. */

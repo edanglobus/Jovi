@@ -6,7 +6,6 @@ import {
   cardJobRow,
   cardTimeZone,
   customerRow,
-  customersEmptyText,
   customersScreenState,
   newJobButtonLabel,
   searchTerm,
@@ -103,14 +102,6 @@ describe("cardJobRow", () => {
       "Dec 14, Mike, On the way",
       "Dec 14, Mike, Arrived",
     ]);
-  });
-});
-
-describe("customersEmptyText", () => {
-  it('Given no customers, when the list shows, then the empty state "No customers yet" shows; given a search with no match, then "No customers match" shows', () => {
-    expect(customersEmptyText("")).toBe("No customers yet");
-    expect(customersEmptyText(undefined)).toBe("No customers yet");
-    expect(customersEmptyText("zzz")).toBe("No customers match");
   });
 });
 
