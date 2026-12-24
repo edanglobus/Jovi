@@ -33,6 +33,7 @@ import {
   novemberOf142,
   numbersOf,
 } from "../../../../test/owner-insights.fake";
+import { returningValue } from "../../../../test/returning-customers.fake";
 import { InsightsPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,6 +107,7 @@ function quietCards(id: string | undefined, query: Record<string, unknown>) {
   if (id === "queueJobsExport") return queuedAnswer(query);
   if (id === "getTechPay") return noTechPay(query);
   if (id === "getMoneyToActOn") return { ok: true, value: moneyValue() };
+  if (id === "getReturningCustomers") return { ok: true, value: returningValue() };
   return { ok: false, error: { code: "internal" } };
 }
 

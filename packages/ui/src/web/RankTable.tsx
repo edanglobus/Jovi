@@ -34,6 +34,8 @@ export type RankTableProps = {
   /** The first heads the labels, then one per cell. */
   columns: readonly string[];
   rows: readonly RankTableRow[];
+  /** On a phone the name goes over its numbers, for three long ones; four always do. */
+  nameOnTop?: boolean;
   render?: ChartLinkRender;
 };
 
@@ -42,10 +44,16 @@ const MANY_CELLS = 4;
 
 const LINE = "border-0 border-t border-solid border-border-default";
 
-export function RankTable({ columns, rows, render }: RankTableProps) {
-  const many = columns.length - 1 >= MANY_CELLS;
+export function RankTable({ columns, rows, nameOnTop = false, render }: RankTableProps) {
+  const isFour = columns.length - 1 >= MANY_CELLS;
+  const many = isFour || nameOnTop;
   const bars = rows.some((row) => row.cells.some((cell) => cell.size !== undefined));
-  const line = many ? "@max-[460px]:grid @max-[460px]:grid-cols-4" : "";
+  const line = cn(
+    many && "@max-[460px]:grid",
+    isFour && "@max-[460px]:grid-cols-4",
+    // A count, then "September 2025" and an amount.
+    nameOnTop && "@max-[460px]:grid-cols-[1fr_2.4fr_2fr]",
+  );
   const [first, ...numbers] = columns;
   return (
     <table className="m-0 w-full border-collapse font-sans">

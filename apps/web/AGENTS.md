@@ -277,7 +277,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   change replaces it with `/insights`, B212; the first id and none then the same id are not a
   change, B216).
   Unpaid and Estimates (B463): their own ask of today's numbers (`use-money-to-act-on.ts`), whatever month shows,
-  not under 10 jobs ever and not on a tech's page. Rows and words in `money-to-act-on.ts`, cards in `MoneyCards`
+  not under 10 jobs ever and not on a tech's page. Rows and words in `money-to-act-on.ts`, cards in `ActOnCards`
+  Customers who come back (B465): the third card of that row (`ComeBackCard`) and its page `/insights/customers`
+  (`useReturningCustomers`, month as Insights' through `use-url-month.ts`). Two reads: `getReturningCustomers` for the
+  shown month, and `listCallAgain`, always as of today and never asked without `customer.view` in the same business
+  (`use-call-again.ts`). Words and rows in `returning-customers.ts`. Under 10 jobs ever the page goes to Insights
   `/insights/history` (B189): Monthly archive from `/v1/history/months`, years (`Segmented`) from the URL
   search `year` (`archiveYear`), a row per month that opens `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no years or table.

@@ -36,15 +36,15 @@ and title kind. The screen puts two counts together, never money: new and came b
 
 Top to bottom as the picture. Back goes to Insights on the same month; the month menu is Insights'.
 
-| Card                    | Says                                                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Kept from past (tint)   | Money kept, "20 of 87 jobs, and 3 more booked by December 31", the running line. A finished month has no booked part     |
-| New and returning       | "23 of 100 jobs are from past customers, same as November" (or more than, fewer than, or no month); 6 columns, two parts |
-| Four numbers            | Jobs from past customers, Their average job, Came back in 2 months, To call again                                        |
-| To call again           | "6 good customers went quiet", 5 rows: name, "4 jobs, last in August", Call. "See all 6" opens the rest in the card      |
-| Your best customers     | "Hill Country Rentals used you 9 times", up to 5: jobs, last job, charged                                                |
-| What brings people back | "After Smart lock install, 35 of 100 customers come back", a bar per job type with "7 of 20" and 35%                     |
-| By tech, first job      | "Customers come back most after Carlos", the same bars; the note names the rate's months                                 |
+| Card                     | Says                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Kept from past (tint)    | Money kept, "20 of 87 jobs, and 3 more booked by December 31", the running line. A finished month has no booked part     |
+| New and returning        | "23 of 100 jobs are from past customers, same as November" (or more than, fewer than, or no month); 6 columns, two parts |
+| Four numbers             | Jobs from past customers, Their average job, Came back in 2 months, To call again                                        |
+| To call again            | "6 good customers went quiet", 5 rows: name, "4 jobs, last in August", Call. "See all 6" opens the rest in the card      |
+| Your best customers      | "Hill Country Rentals used you 9 times", up to 5: jobs, last job, charged                                                |
+| What brings people back  | "After Smart lock install, 35 of 100 customers come back", a bar per job type with "7 of 20" and 35%                     |
+| By tech on the first job | "Customers come back most after Carlos", the same bars; the note names the rate's months                                 |
 
 Without `customer.view` the page has no "To call again" and "Your best customers" cards. The count "To call again"
 stays in the four numbers: it names no one (B464).
@@ -69,14 +69,19 @@ stays in the four numbers: it names no one (B464).
   Reuse `insightHead`, `insightSizes`, `runningChart`, `monthWord`, `callUrl`, `MonthPicker`, `CardsRow`
 - Words in the web's `en.ts`: the phone would load them before it has the screens
 - `ColumnChart` parts get an optional number drawn inside (the picture has it, and no scale). The number is said
-  once to a screen reader, by the column's words. Check its contrast
-- `ListRow` has a `GroupCard`'s padding: give it a look for inside a `ChartCard`, or a small new part. Story and test
+  once to a screen reader, by the column's words. It is dark, not the picture's white: white on the blue is 3.5:1,
+  under the 4.5:1 of small text. A part too low for its number has none; the column's tip and words say it
+- `PersonList`, a new part: people inside a `ChartCard` (`ListRow` has a `GroupCard`'s padding)
+- `StatStrip` `divided`: lines between numbers with no bars. `RankTable` `nameOnTop`: on a phone the name goes over
+  three long numbers
 
 ## Small decisions (easy to change)
 
 - "See all 6" opens in place: there is no web picture of a list page. The answer holds 100 at most, so with more
   the link says "See the first 100"; the title still says the total
-- "last in August" is a month of the last 12; an older one gets its year, "last in August 2025"
+- "last in August" is this month or one of the 11 before it; from the same month a year ago on it gets its year,
+  "last in August 2025"
+- A month to come in the URL is a wrong month: the API answers 400, so the current month shows
 - The job type is the owner's own word, so the title says "After Smart lock install", without "a"
 - The picture's note says "who booked again"; the rule is a finished job, so it says "who came back"
 - "To call again" is today's: on an earlier month its card and number say "To call again today"
