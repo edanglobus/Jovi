@@ -1,9 +1,7 @@
 // Spec: agent-os/specs/2026-12-21-0630-settle-up-day (B195), acceptance.md "Phone: Business
-// settings (Me tab)". Design 268:9263 (Business settings / Settle-up day / Sheet). The row and the
-// sheet are thin; what they show and send is decided in settle-up-day.ts (plain TS). Assumed door
+// settings (Me tab)". Design 268:9263 (Business settings / Settle-up day / Sheet). The
+// sheet is thin; what they show and send is decided in settle-up-day.ts (plain TS). Assumed door
 // of that file:
-//   settleUpRow(businesses, business): the Me row { businessId, label, value } or null; null
-//     without business.manage (display only, the API checks)
 //   settleUpSheet({ saved: SettleUpDay, picked: weekday, timeZone, now }): title, body,
 //     days: { weekday, name, hint: string | null, checked }[] Monday to Sunday,
 //     summary: { closesLabel, closesOn, everyLabel, every }, save: { label }
@@ -12,11 +10,11 @@
 //     only { settleUpWeekday }. forget(queryKey) drops a cached read so it is asked again
 //     -> { kind: "unchanged", closes: true } (nothing sent)
 //      | { kind: "saved", closes: true, row } (row: the new day's name)
-//      | { kind: "gone", closes: true, hideRow: true } (403 or 404)
+//      | { kind: "gone", closes: true, refused: { refused: code } } (403 or 404)
 //      | { kind: "offline" | "failed", closes: false, picked, text }
 import type { ApiResult, BusinessDetails, SettleUpDay } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { saveSettleUpDay, settleUpRow, settleUpSheet } from "./settle-up-day";
+import { saveSettleUpDay, settleUpSheet } from "./settle-up-day";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 // Monday, Dec 21, 2026, 10:00 in New York.
@@ -66,36 +64,7 @@ function saveSetup(answer: Answer) {
 const sheet = (picked: number, saved: SettleUpDay = FRIDAY) =>
   settleUpSheet({ saved, picked, timeZone: ZONE, now: NOW });
 
-interface Fs {
-  readFileSync(path: URL, encoding: "utf8"): string;
-  existsSync(path: URL): boolean;
-}
-const fs = (
-  globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
-).process.getBuiltinModule("node:fs") as Fs;
-const meTab = new URL("../../app/(tabs)/me.tsx", import.meta.url);
-
-describe("Settle-up day row on the Me tab", () => {
-  it('Given the owner, when the Me tab shows, then the business settings card has a "Settle-up day" row reading "Friday" (the saved day)', () => {
-    const businesses = { [BUSINESS]: ["business.manage", "team.manage"] };
-
-    const row = settleUpRow(businesses, business());
-
-    expect(row).toEqual({ businessId: BUSINESS, label: "Settle-up day", value: "Friday" });
-    expect(fs.readFileSync(meTab, "utf8")).toMatch(
-      /import \{[^}]*\bSettleUpDayLink\b[^}]*\} from "\.\.\/\.\.\/features\/business-settings"/,
-    );
-  });
-
-  it('Given a tech or dispatcher (no `business.manage`), when the Me tab shows, then there is no "Settle-up day" row', () => {
-    const tech = { [BUSINESS]: ["job.accept", "job.view_own"] };
-    const dispatcher = { [BUSINESS]: ["job.create", "job.assign", "job.view_all"] };
-
-    const rows = [settleUpRow(tech, business()), settleUpRow(dispatcher, business())];
-
-    expect(rows).toEqual([null, null]);
-  });
-});
+// The row moved to Business settings (B476): its tests are in business-page.test.ts.
 
 describe("Settle-up day sheet", () => {
   it('Given the owner taps the row, when the sheet opens, then it reads "Settle-up day", "The day each week you square up with your techs. Past settle-ups stay as they are. You still close each one yourself.", lists Monday to Sunday with "Default" under Friday and a check on the saved day', () => {
@@ -189,8 +158,8 @@ describe("Saving the settle-up day", () => {
     const outcomes = [await refused.save(1), await missing.save(1)];
 
     expect(outcomes).toEqual([
-      { kind: "gone", closes: true, hideRow: true },
-      { kind: "gone", closes: true, hideRow: true },
+      { kind: "gone", closes: true, refused: { refused: "permission_denied" } },
+      { kind: "gone", closes: true, refused: { refused: "not_found" } },
     ]);
   });
 });

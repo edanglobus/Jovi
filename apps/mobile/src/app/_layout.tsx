@@ -44,6 +44,7 @@ export default function RootLayout() {
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="new-job" options={sheetOptions()} />
+          <Stack.Screen name="add-job" options={sheetOptions()} />
           <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
@@ -70,6 +71,8 @@ export default function RootLayout() {
           <Stack.Screen name="customers/edit/[customerId]" options={sheetOptions()} />
           <Stack.Screen name="login-security" />
           <Stack.Screen name="help" />
+          <Stack.Screen name="business/[businessId]/index" />
+          <Stack.Screen name="business/[businessId]/[part]" />
           <Stack.Screen name="job-types/[businessId]" />
           <Stack.Screen name="team/[businessId]" />
           <Stack.Screen name="team/invite/[businessId]" options={sheetOptions()} />

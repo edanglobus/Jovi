@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { closedSummary } from "../close-send";
 import { Closed, Saved } from "../components/CloseEnd";
 import { CloseForm } from "../components/CloseForm";
+import { useBusinessName } from "../hooks/use-business-name";
 import { useClosePage } from "../hooks/use-close-page";
 import type { CloseMode } from "../routes";
 
@@ -19,6 +20,7 @@ export function CloseJobScreen({
 }) {
   const router = useRouter();
   const page = useClosePage(businessId, jobId, mode);
+  const businessName = useBusinessName(businessId);
   const toToday = () => router.dismissTo("/today");
 
   if (page.outcome?.kind === "closed") {
@@ -28,5 +30,7 @@ export function CloseJobScreen({
   }
   // Saved with no network, or opened again while it waits: no second close can start (F15).
   if (page.savedBody) return <Saved body={page.savedBody} onDone={toToday} />;
-  return <CloseForm page={page} mode={mode} onBack={() => router.back()} />;
+  return (
+    <CloseForm page={page} mode={mode} businessName={businessName} onBack={() => router.back()} />
+  );
 }

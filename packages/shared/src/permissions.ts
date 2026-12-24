@@ -37,6 +37,12 @@ export const permissionKeySchema = z.enum(permissionKeys);
 /** A person's businesses and their actions in each, as the access token's claim says (ADR 0010). */
 export type BusinessActions = Readonly<Record<string, readonly PermissionKey[]>>;
 
+/** Does the person add jobs in this business as its tech (B436)? Someone who creates jobs there runs it. */
+export function worksForBusiness(businesses: BusinessActions, businessId: string): boolean {
+  const actions = businesses[businessId] ?? [];
+  return actions.includes("job.add_own") && !actions.includes("job.create");
+}
+
 const businessIdSchema = z.uuid();
 
 /** Only known keys count. Anything else in the claim is dropped, never trusted. */

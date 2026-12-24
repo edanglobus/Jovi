@@ -1,4 +1,4 @@
-// Job types and their tech share (B299, design 252:9257 and 252:9341): the Me row, the rows,
+// Job types and their tech share (B299, design 252:9257 and 252:9341): the rows,
 // the sheet's words, the pick and the save. The API decides; this words it and sends
 // setJobTypePercent. Spec: agent-os/specs/2026-12-21-0230-job-type-tech-share-phone
 import {
@@ -13,6 +13,8 @@ import {
   listJobTypePercents,
   listJobTypes,
   listMembers,
+  type Refused,
+  refusedOf,
   setJobTypePercent,
   type TeamMember,
 } from "@jovi/shared";
@@ -25,24 +27,12 @@ const MIN_PERCENT = 0;
 const MAX_PERCENT = 100;
 /** The own share line names this many techs, then "+N more". */
 const NAMED_TECHS = 3;
-/** Who may set split percents (product-spec 8.6). Display only: the API checks. */
-const SETS_PERCENTS = "team.manage";
-
-/** The Me tab's "Job types" row: the first business, by id, where the token gives team.manage. */
-export function jobTypesEntry(
-  businesses: Readonly<Record<string, readonly string[]>>,
-): { label: string; href: `/job-types/${string}` } | null {
-  const [businessId] = Object.keys(businesses)
-    .filter((id) => businesses[id]?.includes(SETS_PERCENTS))
-    .sort();
-  if (businessId === undefined) return null;
-  return { label: t("businessSettings.jobTypes.title"), href: `/job-types/${businessId}` };
-}
-
 export type JobTypesLoad =
   | { status: "loading" }
   | { status: "failed" }
   | { status: "offline" }
+  /** An answer to keep, so the old rows don't come back (B476). */
+  | ({ status: "refused" } & Refused)
   | { status: "loaded"; percents: JobTypePercent[]; jobTypes: JobType[] };
 
 const offline = (answer: ApiResult<unknown>) =>
@@ -61,6 +51,8 @@ export async function readJobTypes(deps: {
   if (percents.ok && types.ok) {
     return { status: "loaded", percents: percents.value.percents, jobTypes: types.value.jobTypes };
   }
+  const refused = refusedOf(percents) ?? refusedOf(types);
+  if (refused) return { status: "refused", ...refused };
   return offline(percents) || offline(types) ? { status: "offline" } : { status: "failed" };
 }
 
@@ -101,10 +93,10 @@ export function jobTypesView(load: JobTypesLoad): JobTypesView {
   if (load.status === "loading") {
     return { kind: "loading", title: t("businessSettings.jobTypes.loading") };
   }
-  if (load.status === "failed" || load.status === "offline") {
-    const key = load.status === "failed" ? "failed" : "offline";
+  if (load.status !== "loaded") {
+    const key = load.status === "offline" ? "offline" : "failed";
     return {
-      kind: load.status === "failed" ? "error" : "offline",
+      kind: key === "failed" ? "error" : "offline",
       title: t(`businessSettings.jobTypes.${key}.title`),
       body: t(`businessSettings.jobTypes.${key}.body`),
       action: t("businessSettings.jobTypes.retry"),

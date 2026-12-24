@@ -710,13 +710,14 @@ select is(
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
-        'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
+        'documents.create_invoice(uuid,uuid,jsonb)',
+        'documents.edit_invoice(uuid,uuid,jsonb,timestamp with time zone)', -- B570
         'documents.invoice(uuid,uuid)', 'documents.invoice_inbox(uuid,uuid)', -- B455
         'documents.invoice_pdf(uuid,uuid)',
         'documents.invoice_to_email(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
         'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
         'documents.revise_invoice(uuid,uuid)',
-        'documents.send_invoice(uuid,uuid,text)',
+        'documents.send_invoice(uuid,uuid,text,timestamp with time zone)', -- B570
         'documents.settle_invoice_email(uuid,uuid,uuid,boolean)', -- B451
         'documents.undo_invoice_paid(uuid,uuid)',
         'documents.undone_invoice(uuid,uuid)',

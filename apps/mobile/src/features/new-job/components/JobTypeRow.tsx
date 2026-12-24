@@ -8,18 +8,32 @@ import type { NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { CustomFields } from "./CustomFields";
 
+type Fields = Pick<
+  NewJobForm,
+  "jobTypes" | "jobType" | "errors" | "pickJobType" | "setCustomField"
+>;
+
 /** The line in place of the chips while there are none; null: there are. */
-function stateLine({ jobTypes }: NewJobForm): TextKey | null {
+function stateLine({ jobTypes }: Fields, emptyLine: TextKey): TextKey | null {
   if (jobTypes.isPending) return "newJob.typesLoading";
   if (jobTypes.isError)
     return isOffline(jobTypes.error) ? "newJob.typesOffline" : "newJob.typesFailed";
-  return jobTypes.data.length === 0 ? "newJob.typesEmpty" : null;
+  return jobTypes.data.length === 0 ? emptyLine : null;
 }
 
-export function JobTypeRow({ form, draft }: { form: NewJobForm; draft: NewJobDraft }) {
+export function JobTypeRow({
+  form,
+  draft,
+  emptyLine = "newJob.typesEmpty",
+}: {
+  form: Fields;
+  draft: NewJobDraft;
+  /** Said when the business has no job types. */
+  emptyLine?: TextKey;
+}) {
   const { jobTypes, jobType, errors } = form;
   const [showAll, setShowAll] = useState(false);
-  const line = stateLine(form);
+  const line = stateLine(form, emptyLine);
   if (line) {
     return (
       <>

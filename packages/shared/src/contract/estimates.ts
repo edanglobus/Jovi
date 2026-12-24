@@ -125,7 +125,7 @@ export const estimateSchema = z.object({
 export type Estimate = z.infer<typeof estimateSchema>;
 
 // Exactly what the answers hold (milliseconds). Postgres has no year 0.
-const seenUpdatedAt = z.iso
+export const seenUpdatedAt = z.iso
   .datetime({ precision: 3 })
   .refine((value) => !value.startsWith("0000"), "No year 0");
 /** For a write that would go over, or send, what another person saved meanwhile (B486). */

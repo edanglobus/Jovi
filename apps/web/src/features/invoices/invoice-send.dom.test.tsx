@@ -171,12 +171,15 @@ describe("send as already paid", () => {
     expect(sentTo("getJobMoney")).toEqual([]);
   });
 
-  it("Given a send as paid that landed but whose answer got lost, when Confirm is pressed again, then no second `sendInvoice` is sent and the page shows Paid", async () => {
+  // B570 replaces the B562 line.
+  it("Given a send as paid that landed but whose answer got lost, when Confirm is pressed again, then the second sendInvoice has the same Idempotency-Key and body, and the page shows Paid", async () => {
     server.jobStatus = "done";
     await draft();
+    let answered = 0;
     server.answers.sendInvoice = (input) => {
-      real("sendInvoice", input);
-      return offlineFailure();
+      const answer = real("sendInvoice", input);
+      answered += 1;
+      return answered === 1 ? offlineFailure() : answer;
     };
     await send();
     await pickWay("Card");
@@ -185,7 +188,10 @@ describe("send as already paid", () => {
 
     await confirm();
 
-    expect(sentTo("sendInvoice")).toHaveLength(1);
+    const [first, again, ...more] = sentTo("sendInvoice");
+    expect(more).toEqual([]);
+    expect(again?.idempotencyKey).toBe(first?.idempotencyKey);
+    expect(again?.body).toEqual(first?.body);
     expect(check()).toBeNull();
     expect(badge()).toBe("Paid");
     expect(news()).toMatch(/as paid/i);
@@ -230,7 +236,7 @@ describe("send as already paid", () => {
     await confirm();
 
     expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([
-      { businessId: A, paymentMethod: "zelle" },
+      { businessId: A, updatedAt: expect.any(String), paymentMethod: "zelle" },
     ]);
     expect(badge()).toBe("Paid");
     expect(words(cardOf("Payment"))).toContain("Zelle");
@@ -245,7 +251,9 @@ describe("send as already paid", () => {
 
     await confirm();
 
-    expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([{ businessId: A }]);
+    expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([
+      { businessId: A, updatedAt: expect.any(String) },
+    ]);
     expect(badge()).toBe("Unpaid");
     expect(news()).not.toMatch(/as paid/i);
   });
@@ -269,7 +277,7 @@ describe("send as already paid", () => {
     expect(words(check())).toMatch(/job changed/i);
     await confirm();
     expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([
-      { businessId: A, paymentMethod: "venmo" },
+      { businessId: A, updatedAt: expect.any(String), paymentMethod: "venmo" },
     ]);
     expect(badge()).toBe("Paid");
   });

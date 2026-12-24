@@ -13,6 +13,7 @@ import { CustomerRows } from "./CustomerRows";
 import { JobTypeRow } from "./JobTypeRow";
 import { MorePart } from "./MorePart";
 import { NewJobFooter } from "./NewJobFooter";
+import { OpenJobWarning } from "./OpenJobWarning";
 import { WhenRow } from "./WhenRow";
 import { WhoRow } from "./WhoRow";
 
@@ -40,7 +41,20 @@ export function NewJobForm({
         {draft && who ? (
           <>
             {businessRow}
-            <CustomerRows form={form} draft={draft} />
+            <CustomerRows
+              form={form}
+              draft={draft}
+              warning={
+                form.openJob ? (
+                  <OpenJobWarning
+                    title={t("newJob.openJob.title", {
+                      name: form.customer?.name ?? t("newJob.openJob.someone"),
+                    })}
+                    body={t("newJob.openJob.body")}
+                  />
+                ) : null
+              }
+            />
             <JobTypeRow form={form} draft={draft} />
             <WhenRow form={form} draft={draft} />
             <WhoRow form={form} view={who} />

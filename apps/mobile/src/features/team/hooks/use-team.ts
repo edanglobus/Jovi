@@ -2,13 +2,17 @@
 // under the invite sheet, so the list is new by the time the sheet closes.
 import { codeOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { api, useSignedIn } from "../../auth";
 import { useAppActive } from "../../shell";
 import { canManageTeam, type Read, teamReadOptions, teamView } from "../team";
 
 const MINUTE_MS = 60_000;
+
+/** Back to Business settings; a link that opened the page has nothing to go back to. */
+export const backToBusiness = (businessId: string) =>
+  router.canGoBack() ? router.back() : router.replace(`/business/${businessId}`);
 
 /** Moves once a minute, so a link runs out while the page is open. */
 function useMinute(): Date {
@@ -20,8 +24,9 @@ function useMinute(): Date {
   return now;
 }
 
-export function useTeamRead(businessId: string) {
-  const canOpen = canManageTeam(businessId, useSignedIn()?.businesses ?? {});
+/** `isNeeded` false: a page that doesn't show the team now asks nothing. */
+export function useTeamRead(businessId: string, isNeeded = true) {
+  const canOpen = canManageTeam(businessId, useSignedIn()?.businesses ?? {}) && isNeeded;
   const isFront = useAppActive();
   const query = useQuery(teamReadOptions({ call: api.call, businessId, canOpen, isFront }));
   const read: Read = {
