@@ -11,7 +11,7 @@
 //     later: { id, title, line, href }[]; `empty`: the words in place of the next job, or null
 //   directionsAfter(to, moved, address, os)   the maps url to open after a move, or null
 //   scheduleProblem({ state, hasData })   { title, action } or null; `state` as scheduleState gives it
-import type { BusinessActions, JobWork, ScheduleJob } from "@jovi/shared";
+import { type BusinessActions, directionsUrl, type JobWork, type ScheduleJob } from "@jovi/shared";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -36,7 +36,7 @@ import {
   type PhoneLocation,
   planMove,
 } from "./status-point";
-import { afterMove, directionsUrl } from "./work";
+import { afterMove } from "./work";
 
 // Loaded per test, so each test fails on its own while the module is missing.
 const load = () => import("./tech-today");

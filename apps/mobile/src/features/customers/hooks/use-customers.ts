@@ -1,37 +1,28 @@
-// The customers list, a page at a time, for the typed search (B25). Customers leave memory with
-// the screen: names and phones are personal data.
-import { type CustomerSearchPage, searchCustomers } from "@jovi/shared";
+// The customers list for one search, a page at a time (B25, B507). Rules in ../customers-read.ts.
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { api } from "../../auth";
+import { useBusinessTimeZones } from "../../shell";
 import { customersScreenState } from "../customers";
+import { customerListOptions, heldRows } from "../customers-read";
+import { useFrontRead } from "./use-front-read";
 
 export function useCustomers(q: string | undefined) {
-  const query = useInfiniteQuery({
-    queryKey: ["customers", "list", q ?? null],
-    queryFn: async ({ pageParam }): Promise<CustomerSearchPage> =>
-      valueOrThrow(
-        await api.call(searchCustomers, {
-          body: {
-            limit: 25,
-            ...(q === undefined ? {} : { q }),
-            ...(pageParam === undefined ? {} : { cursor: pageParam }),
-          },
-        }),
-      ),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    gcTime: 0,
-  });
-  const pages = query.data?.pages;
-  const state = customersScreenState({
-    isPending: query.isPending,
-    hasData: pages !== undefined,
-    errorCode: query.error instanceof ApiFailure ? query.error.code : null,
-  });
+  const query = useInfiniteQuery(customerListOptions(api.call, q));
+  const { data, refused, errorCode } = heldRows(query);
+  const items = data?.items ?? [];
+  const timeZones = useBusinessTimeZones([...new Set(items.map((item) => item.businessId))]);
+  useFrontRead(() => void query.refetch());
   return {
     query,
-    state,
-    items: pages?.flatMap((page) => page.items) ?? [],
-    total: pages?.[0]?.total ?? 0,
+    refused,
+    state: customersScreenState({
+      isPending: query.isPending,
+      hasData: data !== undefined,
+      errorCode,
+    }),
+    isStale: data !== undefined && query.isRefetchError,
+    items,
+    total: data?.total ?? 0,
+    timeZones,
   };
 }

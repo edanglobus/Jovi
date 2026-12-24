@@ -7,6 +7,7 @@ import {
   businessClock,
   callUrl,
   DEFAULT_LOCALE,
+  directionsUrl,
   formatDay,
   type JobWork,
   type MySchedule,
@@ -22,7 +23,7 @@ import { type MoveOrSave, pendingMove, type SavedAction, waitingFor } from "./cl
 import { type MeasureMiles, offerMiles } from "./offer";
 import { jobRoute, offerRoute } from "./routes";
 import type { PhoneLocation } from "./status-point";
-import { directionsUrl, jobButtons, mayClose, type NextStep } from "./work";
+import { jobButtons, mayClose, type NextStep } from "./work";
 
 const MINUTE_MS = 60_000;
 
