@@ -69,7 +69,6 @@ describe("new job button", () => {
 describe("content and the bar", () => {
   it.each([
     ["the board", "features/board/components/OwnerBoards.tsx"],
-    ["the calendar", "features/calendar/components/OwnerCalendars.tsx"],
     ["the jobs list", "features/search/screens/JobsList.tsx"],
   ])("Given %s, then its end has the bar's room under it", (_name, path) => {
     const code = read(path);

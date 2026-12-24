@@ -24,12 +24,6 @@ export interface EmailInvoiceDeps {
   errorReporter: ErrorReporter;
 }
 
-/** later: an item with no paid mark (queued before B452), so its PDF still says it is due. */
-function paidStatus(paid: boolean, onPdf: PaidMark | null): InvoiceEmail["paid"] {
-  if (!paid) return "no";
-  return onPdf ? "when_sent" : "later";
-}
-
 const samePaid = (a: PaidMark | null, b: PaidMark | null) => a?.on === b?.on && a?.with === b?.with;
 
 /**
@@ -77,7 +71,7 @@ export const emailInvoice =
         business: { ...invoice.business, logoId },
         number: invoice.number,
         totalCents: invoice.totalCents,
-        paid: paidStatus(paid, mark),
+        paid,
         pdf: emailed,
       });
     } catch (error) {

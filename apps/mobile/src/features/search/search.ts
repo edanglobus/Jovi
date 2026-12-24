@@ -160,7 +160,7 @@ export interface Me {
  * The rest opens nothing. Routes come from their features' doors.
  */
 export function jobRowRoute(
-  item: JobListItem,
+  item: Pick<JobListItem, "id" | "status" | "techId">,
   actions: readonly string[],
   businessId: string,
   me: Me,

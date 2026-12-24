@@ -10,7 +10,7 @@ import {
 } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import { onceOnly } from "../../../../platform/idempotency";
+import { onceOnly, Refused } from "../../../../platform/idempotency";
 import type {
   AddJobTypeOutcome,
   JobTypePercents,
@@ -89,13 +89,6 @@ const setPercentAnswer = z.discriminatedUnion("outcome", [
 /** The first answer, saved with the Idempotency-Key. */
 const storedAdd = z.object({ jobType: jobTypeSchema });
 
-/** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
-class Refused extends Error {
-  constructor(readonly outcome: "name_taken" | "full") {
-    super(outcome);
-  }
-}
-
 export interface JobTypesRepo extends JobTypesReader, JobTypesWriter, JobTypePercents {
   /**
    * Adds the pack's job types the business lacks, none when another pack came first (B471);
@@ -150,7 +143,7 @@ export function createJobTypesRepo(db: Db): JobTypesRepo {
         }
         return { outcome: "reused" };
       } catch (error) {
-        if (error instanceof Refused) return { outcome: error.outcome };
+        if (error instanceof Refused) return { outcome: error.code } as AddJobTypeOutcome;
         throw error;
       }
     },

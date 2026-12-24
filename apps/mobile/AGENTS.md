@@ -34,6 +34,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Jobs (B505, `features/search`): `jobs-tab.ts` has the chips, what to ask, the groups, row words and buttons; the web's rules for
   pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
   keeps old data under an error, so names would come back when the next read gets no answer
+- Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
+  `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
+  can't import `features/search` (circular through New job), so `app/calendar.tsx` gives it `jobRowRoute`
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
@@ -82,7 +85,9 @@ npx expo-doctor              # diagnose dependency and config issues
 - `metro.config.js` wraps Expo's Metro in Uniwind (B349); `_layout.tsx` imports `@jovi/ui/styles.css`
   first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
   No `babel.config.js`: Expo's preset adds the worklets plugin
-- `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515)
+- `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
+  `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
+  (`uniwind-colors.js`, B575)
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:

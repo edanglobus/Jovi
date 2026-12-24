@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-20-1830-job-type-percent (B298): the job type percent through the
 // real routes and database. Business default 35% (pack default), Ann 30%, as the acceptance says.
 import { randomUUID } from "node:crypto";
+import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
@@ -248,5 +249,48 @@ describe("job type percent against the real database", () => {
       close: { money: { techPercent: number; techShareCents: number } };
     };
     expect(body.close.money).toMatchObject({ techPercent: 40, techShareCents: 12_000 });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0040-clean-after-deploy
+describe("a refused job type, on the real database", () => {
+  it("Given a taken name or 200 live types, when a type is added, then it answers 409 `job_type_name_taken` or `job_types_full` and its Idempotency-Key is not kept", async () => {
+    const s = await shop();
+    const add = async (name: string, key: string) => {
+      const response = await send(
+        s.owner,
+        "POST",
+        "/v1/job-types",
+        {
+          businessId: s.businessId,
+          name,
+          icon: "wrench",
+          durationMinutes: 60,
+          priceMinCents: 5000,
+          priceMaxCents: 9000,
+        },
+        key,
+      );
+      return [response.status, ((await response.json()) as ApiError).error?.code];
+    };
+    const keys = [randomUUID(), randomUUID(), randomUUID()] as const;
+
+    const added = await add("Garage door", keys[0]);
+    const taken = await add("Garage door", keys[1]);
+    await db.admin`
+      insert into jobs.job_types (business_id, key, name, icon, duration_minutes)
+      select ${s.businessId}, 'extra_' || n, 'Extra ' || n, 'key', 30
+        from generate_series(1, 200 - (select count(*)::int from jobs.job_types
+                                        where business_id = ${s.businessId} and deleted_at is null)) n`;
+    const full = await add("One too many", keys[2]);
+
+    expect([added, taken, full]).toEqual([
+      [201, undefined],
+      [409, "job_type_name_taken"],
+      [409, "job_types_full"],
+    ]);
+    const kept = await db.admin`
+      select key from platform.idempotency_keys where key in ${db.admin([...keys])}`;
+    expect(kept.map((row) => row.key)).toEqual([keys[0]]);
   });
 });
