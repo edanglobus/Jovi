@@ -358,8 +358,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
 - `src/styles/fonts.css` + `public/fonts/`: Inter self-hosted (B339): one variable Latin woff2,
-  preloaded in `index.html`, `font-display: swap`; `fonts.ts` holds the file name and the font
-  stack (`--font-family`). Update the copy from `@fontsource-variable/inter` (a test pins it)
+  `font-display: swap`, never preloaded (Apple devices show their own font, B365); `fonts.ts` holds
+  the file name. The font list (`--font-family`) comes from `@jovi/tokens`. Update the copy from `@fontsource-variable/inter` (a test pins it)
 - Never write `#` plus 3 to 8 hex digits anywhere in `src/` (comments and test names too): the
   raw color test fails on "PR #516" or "issue #282". Write "PR 516", "issue 282", "job number 1043"
 - `src/i18n/`: every word on screen, `t("key")`; `personName(name)` for a row with a person id

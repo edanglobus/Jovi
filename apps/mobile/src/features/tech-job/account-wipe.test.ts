@@ -166,6 +166,30 @@ describe("What the saved list tells the delete screen (B324)", () => {
   );
 });
 
+// Spec: agent-os/specs/2026-12-24-0040-phone-close-own-id (B573)
+describe("A broken entry beside good ones (B573)", () => {
+  it("Given a broken entry beside good ones, when the delete screen reads the list, then the good ones are counted and it is told as broken; when the wipe runs, then nothing of this person stays", async () => {
+    const { storage, values } = memoryStorage();
+    const good = { ...close("close-1", 1), notSent: null };
+    const refused = { ...close("close-2", 2, JOB_2), notSent: refusal };
+    const broken = { ...close("close-3", 3), notSent: null, body: { result: "x" } };
+    values.set(`${QUEUE_KEY_PREFIX}.${DANI}`, JSON.stringify([good, broken, refused]));
+    const queue = createActionQueue(storage, DANI);
+
+    const unsent = await readAllUnsent(queue);
+    await wipeActions(DANI, { storage, queue, removePhotos: photoFolders().removePhotos });
+
+    expect(unsent).toEqual({
+      waiting: { ...none, closes: 1 },
+      refused: { ...none, closes: 1 },
+      broken: true,
+    });
+    expect(keysOf(values, DANI)).toEqual([]);
+    expect(await readAllUnsent(queue)).toEqual({ waiting: none, refused: none, broken: false });
+    expect(queue.brokenCount()).toBe(0);
+  });
+});
+
 describe("The wipe of saved actions (B324)", () => {
   it.each(["with the live queue", "at app start, with no queue"])(
     "Given the delete answers 200, then waiting and refused actions and kept photos of this person are gone, and another person's stay (%s)",

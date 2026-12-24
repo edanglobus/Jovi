@@ -18,8 +18,9 @@ lines here. These are the gates every row must keep.
       to the Figma frame, and the screen keeps every state it had (loading, empty, error, offline)
 - [ ] Given text in a moved screen, when checked, then contrast meets WCAG AA and tap targets are
       at least 44 pt on the phone and 24 px on the web
-- [ ] Given the Inter font, when the web loads, then it is self-hosted with `preload` and
-      `font-display: swap`; when the phone starts, then the font is embedded at build time
+- [ ] Given the Inter font, when the web loads, then it is self-hosted with
+      `font-display: swap` and not downloaded on Apple devices (B365); when the Android app starts, then
+      the font is embedded at build time
 - [ ] Given business logic, when a screen moves, then no rule moves into the app (the API decides)
 
 ## Spike gate (B337)

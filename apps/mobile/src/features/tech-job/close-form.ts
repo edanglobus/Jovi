@@ -129,15 +129,24 @@ export function nextAction(form: CloseForm, part: TypedPart): "part_waits" | "co
 
 export type CloseChoice = { kind: "done"; form: CloseForm } | { kind: "canceled"; reason: string };
 
+/**
+ * The person signed in, as the tech the job was seen for (B572): the API refuses the close when the
+ * job is someone else's by then. Null is signed out only, and leaves the field out.
+ */
+export const ownId = (userId: string | null) => (userId === null ? {} : { techId: userId });
+
 /** The body for Close job, or null while something it needs is missing. */
 export function closeBody(
   businessId: string,
   choice: CloseChoice,
   confirmPartsAboveAmount: boolean,
+  userId: string | null,
 ): CloseBody | null {
   if (choice.kind === "canceled") {
     const cancelReason = cleanLines(choice.reason);
-    return cancelReason ? { businessId, result: "customer_canceled", cancelReason } : null;
+    return cancelReason
+      ? { businessId, result: "customer_canceled", cancelReason, ...ownId(userId) }
+      : null;
   }
   const { form } = choice;
   if (!form.paymentMethod || emailProblem(form.email)) return null;
@@ -149,6 +158,7 @@ export function closeBody(
     parts,
     paymentMethod,
     paidTo,
+    ...ownId(userId),
   };
   return {
     ...doneCloseBody(done, confirmPartsAboveAmount),
