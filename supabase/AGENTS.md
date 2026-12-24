@@ -221,6 +221,8 @@
   `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum,
   jobs and last settle-up of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
   `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one
+- Tax rate (B487): `identity.businesses.tax_basis_points` is only what a new estimate's form starts with. Nothing in
+  `jobs` or `documents` reads it: a saved estimate or invoice keeps its own
 - Setup answers (B537): `identity.businesses.trade` (the first one stays, unless it was `other`; only
   `identity.create_business` writes it) and `works_alone` (`identity.update_business`), null when not
   known. `analytics.get_started_needed` (`jovi_api`) is `analytics.get_started` without the two steps

@@ -2,7 +2,16 @@
 // another Edit. `/settings?edit=share` opens one at once (B472).
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-const ROW_KEYS = ["name", "phone", "address", "google", "share", "settleUp", "timeZone"] as const;
+const ROW_KEYS = [
+  "name",
+  "phone",
+  "address",
+  "google",
+  "share",
+  "settleUp",
+  "taxRate",
+  "timeZone",
+] as const;
 export type RowKey = (typeof ROW_KEYS)[number];
 
 /** What the form of the open row needs. */

@@ -16,6 +16,7 @@ import {
   estimateFormChanged,
   estimateLimits,
   isJobOpen,
+  pricedAmountsChanged,
   taxPercentText,
 } from "./index";
 
@@ -190,5 +191,36 @@ describe("estimate form rules", () => {
 
     expect(marked).toEqual(marked.map(() => ["decide", "resend", "revise"]));
     expect(others.filter((actions) => (actions as string[]).includes("resend"))).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0350-saved-tax-rate (B487). The start rate is an optional last
+// argument, in basis points: estimateForm(estimate, rate), estimateFormChanged(form, estimate, rate)
+// and pricedAmountsChanged(form, saved, rate).
+describe("a new estimate's start rate (B487)", () => {
+  it("Given a start rate, when `estimateForm` makes a new form, then Tax is that rate as text; given a saved estimate, then its own rate wins, also 0", () => {
+    const rates = [825, 0, undefined].map((rate) => estimateForm(null, rate).taxPercent);
+    const own = [700, 0].map(
+      (taxBasisPoints) => estimateForm({ ...saved(), taxBasisPoints }, 825).taxPercent,
+    );
+
+    expect(rates).toEqual(["8.25%", "0%", ""]);
+    expect(own).toEqual(["7%", "0%"]);
+  });
+
+  it("Given a form as it started with a rate, when `estimateFormChanged` and `pricedAmountsChanged` are asked with that rate, then both are false; with another Tax typed, both are true", () => {
+    const start = estimateForm(null, 825);
+    const typed = { ...start, taxPercent: "5" };
+    const asked = (form: typeof start) => [
+      estimateFormChanged(form, null, 825),
+      pricedAmountsChanged(form, null, 825),
+    ];
+
+    const answers = [asked(start), asked(typed)];
+
+    expect(answers).toEqual([
+      [false, false],
+      [true, true],
+    ]);
   });
 });

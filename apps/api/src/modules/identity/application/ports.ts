@@ -57,6 +57,8 @@ export interface BusinessDetailsChange {
   /** B195: 0 Sunday to 6 Saturday; left out: kept. */
   settleUpWeekday?: number | undefined;
   worksAlone?: boolean | undefined;
+  /** B487: 825 is 8.25%; null clears it; left out: kept. */
+  taxBasisPoints?: number | null | undefined;
 }
 
 export type BusinessDetailsOutcome =
@@ -71,7 +73,8 @@ export type UpdateBusinessOutcome =
         | "unknown_time_zone"
         | "invalid_name"
         | "invalid_address"
-        | "invalid_google_place";
+        | "invalid_google_place"
+        | "invalid_tax_rate";
     };
 
 export interface BusinessesRepo {

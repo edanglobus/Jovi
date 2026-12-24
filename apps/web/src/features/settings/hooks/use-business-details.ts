@@ -14,7 +14,11 @@ const detailsKey = (businessId: string) => ["settings", businessId, "details"] a
 
 export type DetailsChange = Partial<
   Pick<BusinessDetails, "name" | "phone" | "googlePlace" | "timeZone">
-> & { address?: ReturnType<typeof addressBody>; settleUpWeekday?: number };
+> & {
+  address?: ReturnType<typeof addressBody>;
+  settleUpWeekday?: number;
+  taxBasisPoints?: number | null;
+};
 
 export function useBusinessDetails(businessId: string) {
   const client = useQueryClient();

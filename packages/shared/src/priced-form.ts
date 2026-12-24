@@ -42,8 +42,12 @@ export function taxPercentText(basisPoints: number): string {
   return `${Math.floor(basisPoints / 100)}${part && `.${part}`}%`;
 }
 
-/** What is saved as text to edit; null is a new one. There is always a line to type in. */
-export function pricedForm(saved: PricedSaved | null): PricedForm {
+/**
+ * What is saved as text to edit; null is a new one, which starts with `startRate`, the business's saved
+ * tax rate in basis points (B487). There is always a line to type in.
+ */
+export function pricedForm(saved: PricedSaved | null, startRate?: number): PricedForm {
+  const rate = saved ? saved.taxBasisPoints : startRate;
   const lines = (saved?.lines ?? []).map((line) => ({
     text: line.text,
     quantity: String(line.quantity),
@@ -51,23 +55,30 @@ export function pricedForm(saved: PricedSaved | null): PricedForm {
   }));
   return {
     lines: lines.length > 0 ? lines : [EMPTY_PRICED_LINE],
-    taxPercent: saved ? taxPercentText(saved.taxBasisPoints) : "",
+    taxPercent: rate === undefined ? "" : taxPercentText(rate),
     note: saved?.note ?? "",
   };
 }
 
 /** The saved amounts no longer fit what is typed: an item or the tax changed. */
-export const pricedAmountsChanged = (form: PricedForm, saved: PricedSaved | null): boolean =>
-  JSON.stringify(amountsOf(form)) !== JSON.stringify(amountsOf(pricedForm(saved)));
+export const pricedAmountsChanged = (
+  form: PricedForm,
+  saved: PricedSaved | null,
+  startRate?: number,
+): boolean =>
+  JSON.stringify(amountsOf(form)) !== JSON.stringify(amountsOf(pricedForm(saved, startRate)));
 
 const amountsOf = ({ lines, taxPercent }: PricedForm) => [
   lines.map(({ text, quantity, price }) => [text, quantity, price]),
   taxPercent,
 ];
 
-/** True once anything typed differs from what is saved (null: from an empty form). */
-export const pricedFormChanged = (form: PricedForm, saved: PricedSaved | null): boolean =>
-  form.note !== pricedForm(saved).note || pricedAmountsChanged(form, saved);
+/** True once anything typed differs from what is saved (null: from the form a new one starts with). */
+export const pricedFormChanged = (
+  form: PricedForm,
+  saved: PricedSaved | null,
+  startRate?: number,
+): boolean => form.note !== pricedForm(saved).note || pricedAmountsChanged(form, saved, startRate);
 
 /** A line with every field blank is not an item: it is dropped on save. */
 export const isBlankPricedLine = (line: PricedFormLine): boolean =>

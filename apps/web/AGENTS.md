@@ -99,7 +99,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
 - `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
-- `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer as a row in three
+- `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer, and the tax rate (B487), as a row in four
   cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
   focus goes in and back; `/settings?edit=share` opens one at once, B472). A row's form is mounted only while open: `useRowForm` (checks, one save at a
   time, problems) inside `RowForm`. Save sends only that row's field, then asks every read on screen again.
@@ -223,7 +223,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   reads again first and stops if `updatedAt` moved. A save sends the `updatedAt` of `base`, a send and a
   decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
   save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `useActionKeys` (`features/ui`) keeps one Idempotency-Key
-  per action and body. Amounts are the last saved answer, else "—". Shared with invoices from `features/ui` (B562): `useTypedForm`, `useOneAction`,
+  per action and body. A new one starts with
+  the business's tax rate (B487, `taxRateQuery`, only with `business.manage`; the page waits for it), which is not typed text. Amounts are the last saved answer, else "—". Shared with invoices from `features/ui` (B562): `useTypedForm`, `useOneAction`,
   `PricedItems`, `TaxAndNote`, `CustomerCard`, `ConflictBanner`, `priced.*` words. `useLeaveCheck` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Send by email" emails the customer a link to approve or decline (B333)
 - `src/features/invoices/` (B336, B562, B373): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
