@@ -60,20 +60,21 @@ function Body({
           action={{ label: t("ui.error.retry"), onPress: onRetry }}
         />
       ) : null}
-      {insights && state === "empty" ? (
-        <>
-          <EmptyState
-            icon="chart"
-            title={t("insights.empty")}
-            body={t("insights.emptyBody")}
-            action={{ label: t("insights.changeRange"), onPress: () => month.onOpen(true) }}
-          />
-          {whenEmpty?.(insights)}
-        </>
-      ) : null}
-      {insights && state !== "empty" ? (
+      {insights ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xl)" }}>
-          {children(insights)}
+          {state === "empty" ? (
+            <>
+              <EmptyState
+                icon="chart"
+                title={t("insights.empty")}
+                body={t("insights.emptyBody")}
+                action={{ label: t("insights.changeRange"), onPress: () => month.onOpen(true) }}
+              />
+              {whenEmpty?.(insights)}
+            </>
+          ) : (
+            children(insights)
+          )}
         </div>
       ) : null}
     </>

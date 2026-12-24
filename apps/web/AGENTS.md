@@ -213,6 +213,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   drawer pick of the same filter, and words one chip; ×, Clear all or a business
   change go to `/jobs`. `gotAway=true` (B523, from What got away) sends `cancelKinds` without
   `made_by_mistake` and `canceledFrom`/`canceledTo` in place of the done range
+  `/jobs?view=unpaid` (B463, `UNPAID_JOBS_HREF` in `ui/`, read by `linkedView`) opens the Unpaid view; any move
+  to another view goes back to `/jobs` (`useLinkedView`).
 - `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
   card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
@@ -273,6 +275,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   The month of `/insights` and a tech's page is the URL search `month` (`insightsSearch`; the menu navigates; a business
   change replaces it with `/insights`, B212; the first id and none then the same id are not a
   change, B216).
+  Unpaid and Estimates (B463): their own ask of today's numbers (`use-money-to-act-on.ts`), whatever month shows,
+  not under 10 jobs ever and not on a tech's page. Rows and words in `money-to-act-on.ts`, cards in `MoneyCards`
   `/insights/history` (B189): Monthly archive from `/v1/history/months`, years (`Segmented`) from the URL
   search `year` (`archiveYear`), a row per month that opens `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no years or table.

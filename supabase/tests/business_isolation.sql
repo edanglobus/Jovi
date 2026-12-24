@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(37);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -679,6 +679,7 @@ select is(
         'analytics.get_started(uuid)', 'analytics.get_started_needed(uuid)', -- B537
         'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
+        'analytics.money_to_act_on(uuid,integer)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.own_month(uuid,text)',
         'analytics.own_week(uuid,date)', 'analytics.owner_insights(uuid,text,uuid)',
@@ -1092,6 +1093,22 @@ create temp table returning_of_b as select isolation_test.returning_of_b() as an
 reset role;
 select is((select answer from returning_of_b), 'not_found not_found',
   'Given an owner of business A, when they ask for customers who come back to business B, then both answer not_found');
+
+-- B463: money to act on in another business is no business at all.
+create function isolation_test.money_of_b() returns text language plpgsql as $$
+begin
+  return analytics.money_to_act_on('00000000-0000-0000-0000-00000000000b', 10) ->> 'outcome';
+exception when undefined_function then return 'missing';
+end
+$$;
+grant execute on function isolation_test.money_of_b() to jovi_api;
+select set_config('request.jwt.claims', json_build_object(
+  'sub', '00000000-0000-0000-0000-0000000000a0', 'role', 'authenticated')::text, true);
+set local role jovi_api;
+create temp table money_of_b as select isolation_test.money_of_b() as answer;
+reset role;
+select is((select answer from money_of_b), 'not_found',
+  'Given an owner of business A, when they ask for money to act on in business B, then the answer is not_found');
 
 -- B459: a person's own pay in another business is no business at all.
 create function isolation_test.own_pay_of_b() returns text language plpgsql as $$

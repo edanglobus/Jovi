@@ -10,6 +10,7 @@ import { createMonthByAreaRepo } from "./adapters/db/areas.repo";
 import { createMonthBreakdownsRepo } from "./adapters/db/breakdowns.repo";
 import { createExportAuditRepo } from "./adapters/db/export-audit.repo";
 import { createGetStartedRepo } from "./adapters/db/get-started.repo";
+import { createMoneyToActOnRepo } from "./adapters/db/money-to-act-on.repo";
 import { createMonthNumbersRepo } from "./adapters/db/month.repo";
 import { createOwnPayRepo } from "./adapters/db/own-pay.repo";
 import { createOwnerInsightsRepo } from "./adapters/db/owner-insights.repo";
@@ -24,6 +25,7 @@ import { mountExportCompareRoutes } from "./adapters/http/export-compare.routes"
 import { mountExportQueueRoutes } from "./adapters/http/export-queue.routes";
 import { mountGetStartedRoutes } from "./adapters/http/get-started.routes";
 import { mountInsightsRoutes } from "./adapters/http/insights.routes";
+import { mountMoneyToActOnRoutes } from "./adapters/http/money-to-act-on.routes";
 import { mountOwnPayRoutes } from "./adapters/http/own-pay.routes";
 import { mountOwnerInsightsRoutes } from "./adapters/http/owner-insights.routes";
 import { mountReturningCustomersRoutes } from "./adapters/http/returning-customers.routes";
@@ -36,6 +38,7 @@ import { exportJobs } from "./application/export-jobs";
 import { exportSettlement } from "./application/export-settlement";
 import { exportTechPay } from "./application/export-tech-pay";
 import { getExport } from "./application/get-export";
+import { getMoneyToActOn } from "./application/get-money-to-act-on";
 import { getMonthBreakdowns } from "./application/get-month-breakdowns";
 import { getMonthByArea } from "./application/get-month-by-area";
 import { getMonthInsights } from "./application/get-month-insights";
@@ -60,6 +63,7 @@ export {
   mountExportRoutes,
   mountGetStartedRoutes,
   mountInsightsRoutes,
+  mountMoneyToActOnRoutes,
   mountOwnerInsightsRoutes,
   mountOwnPayRoutes,
   mountReturningCustomersRoutes,
@@ -98,6 +102,7 @@ export function createAnalyticsModule(deps: {
     getMonthByArea: getMonthByArea({ areas: createMonthByAreaRepo(deps.db) }),
     getOwnerInsights: getOwnerInsights({ ownerSums: createOwnerInsightsRepo(deps.db) }),
     getReturningCustomers: getReturningCustomers({ returningSums }),
+    getMoneyToActOn: getMoneyToActOn({ moneySums: createMoneyToActOnRepo(deps.db) }),
     getOwnMonth: getOwnMonth({ ownPay }),
     getOwnWeek: getOwnWeek({ ownPay }),
     listCallAgain: listCallAgain({ returningSums }),

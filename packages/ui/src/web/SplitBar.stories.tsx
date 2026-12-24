@@ -1,4 +1,4 @@
-// Web SplitBar: two parts, three parts, and nothing to split (Figma 375:5730).
+// Web SplitBar: two parts, three parts, nothing to split, and no words (Figma 375:5730).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { SplitBar } from "./SplitBar";
 
@@ -36,6 +36,14 @@ export const Parts: StoryObj = {
         parts={[
           { id: "you", label: "Paid to you", value: "$0", size: 0, tone: "solid" },
           { id: "techs", label: "Paid to your techs", value: "$0", size: 0, tone: "striped" },
+        ]}
+      />
+      <SplitBar
+        hideWords
+        parts={[
+          { id: "week", label: "Up to 7 days", value: "$425", size: 0.34, tone: "light" },
+          { id: "month", label: "8 to 30 days", value: "$395", size: 0.32, tone: "solid" },
+          { id: "older", label: "Over 30 days", value: "$420", size: 0.34, tone: "late" },
         ]}
       />
     </div>

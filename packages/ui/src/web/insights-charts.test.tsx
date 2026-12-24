@@ -243,3 +243,23 @@ describe("the new chart parts", () => {
     for (const out of [full, zero, none]) expect(out).not.toMatch(broken);
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0530-insights-to-act-on (B463). Assumed props: SplitBar
+// `hideWords`, a BarList row's `tone` (a small square before its label, as ChartLegend's).
+describe("@jovi/ui/web parts for money to act on", () => {
+  it("Given `SplitBar` with `hideWords`, then the bar shows and no word does; a row with a `tone` has its square", () => {
+    const Split = part("SplitBar");
+    const List = loose(BarList);
+    const parts = [{ id: "a", label: "Approved", value: "6", size: 1, tone: "solid" }];
+
+    const bar = renderToStaticMarkup(<Split parts={parts} hideWords />);
+    const list = renderToStaticMarkup(
+      <List rows={[{ id: "w", label: "Waiting", value: "$860", tone: "striped" }]} />,
+    );
+
+    expect(bar).toContain("bg-chart-kept");
+    expect(bar).not.toContain("Approved");
+    expect(list).toContain("bg-chart-card-tint");
+    expect(list).toMatch(/<span[^>]*aria-hidden="true"/);
+  });
+});

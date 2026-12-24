@@ -63,7 +63,7 @@ export const WideAndNarrow: StoryObj = {
   ),
 };
 
-/** A named row that is not the longest, no bars, and lines below (Figma 375:5730). */
+/** A named row that is not the longest, no bars, lines below, and rows with a tone (Figma 375:5730). */
 export const TopAndPlain: StoryObj = {
   render: () => (
     <div className="flex w-[360px] flex-col gap-6 bg-bg-page p-6 font-sans">
@@ -88,6 +88,15 @@ export const TopAndPlain: StoryObj = {
           rows={[
             { id: "else", label: "Customer found someone else", line: "3 jobs", value: "$595" },
             { id: "customer", label: "Customer canceled", line: "2 jobs", value: "$530" },
+          ]}
+        />
+      </ChartCard>
+      <ChartCard topic="Unpaid" title="$1,240 is waiting, $420 for over a month">
+        <BarList
+          rows={[
+            { id: "week", label: "Up to 7 days", line: "2", value: "$425", tone: "light" },
+            { id: "month", label: "8 to 30 days", line: "1", value: "$395", tone: "solid" },
+            { id: "older", label: "Over 30 days", line: "1", value: "$420", tone: "late" },
           ]}
         />
       </ChartCard>
