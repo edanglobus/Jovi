@@ -1272,3 +1272,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-24 [tools] (#874) Biome formats the spec's Markdown and disagrees with Prettier -> use `pnpm format`, not Prettier
 - 2026-12-24 [mobile] (#882) Chromium saves a see-through WebP 15 to 50% bigger than `cwebp -m 6`, and `-alpha_q` under about 80 shows rings in soft shadows -> draw in the browser, save with `cwebp -alpha_q 100`
 - 2026-12-24 [mobile] (#882) a vendor's own door can bring parts nobody calls (culori 76 KB, zod 53 KB) -> answer it in `metro.config.js` `resolveRequest`, with a test that reads the vendor's imports so an update can't break it unseen
+- 2026-12-24 [web] (#879) a form that starts from a value read in the background must compare typed text with the value it started with, not the newest read, or putting text back still counts as unsaved -> keep the start value while something is typed (`use-estimate-editor.ts`)
+- 2026-12-24 [tests] (#879) making `identity.update_business` again with more values broke pgTAP files that name its old signature -> search `supabase/tests` for the function's name and run `scripts/db-test.sh` before pushing
