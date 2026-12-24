@@ -6,16 +6,16 @@ Backlog row B496, from `2026-12-23-0008-contact-ends-at-close` (#752, B433), "Kn
 
 The hole is real, but it is the close itself, not a later save.
 
-| Path                                                                                 | Can a tech point the customer's email at themselves?                                                |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `POST /v1/jobs/{jobId}/close` with `customerEmail` -> `jobs.save_customer_email`     | **Yes, over a saved one too**: `customers.set_email` replaces it. The receipt goes to the new email |
-| The same function in the 24 h after the close                                        | Allowed in SQL, but no route calls it then: only create job and close job do, in their transaction  |
-| `sendInvoice`, also of a new version (`documents.send_invoice`)                      | Follows: it reads the saved email, so it goes to the one the tech put there                         |
-| `resendInvoice` (`documents.resend_invoice`)                                         | No: it goes to the invoice's own `sent_to`, fixed at the send                                       |
-| Receipt and review request (`messaging.receipt_email`, `review_request_email`)       | Follow the saved email, as `sendInvoice`                                                            |
-| `sendEstimate`, `resendEstimate`                                                     | Refused once the job is closed. Emails of the customer's next jobs follow the saved email           |
-| A job the tech added (`addOwnJob`, and its close)                                    | Fills only an empty email already (B435)                                                            |
-| `editCustomer`                                                                       | No: needs `customer.edit` and `customer.view`, which only owners hold                               |
+| Path                                                                             | Can a tech point the customer's email at themselves?                                                |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `POST /v1/jobs/{jobId}/close` with `customerEmail` -> `jobs.save_customer_email` | **Yes, over a saved one too**: `customers.set_email` replaces it. The receipt goes to the new email |
+| The same function in the 24 h after the close                                    | Allowed in SQL, but no route calls it then: only create job and close job do, in their transaction  |
+| `sendInvoice`, also of a new version (`documents.send_invoice`)                  | Follows: it reads the saved email, so it goes to the one the tech put there                         |
+| `resendInvoice` (`documents.resend_invoice`)                                     | No: it goes to the invoice's own `sent_to`, fixed at the send                                       |
+| Receipt and review request (`messaging.receipt_email`, `review_request_email`)   | Follow the saved email, as `sendInvoice`                                                            |
+| `sendEstimate`, `resendEstimate`                                                 | Refused once the job is closed. Emails of the customer's next jobs follow the saved email           |
+| A job the tech added (`addOwnJob`, and its close)                                | Fills only an empty email already (B435)                                                            |
+| `editCustomer`                                                                   | No: needs `customer.edit` and `customer.view`, which only owners hold                               |
 
 Why it matters: the owner's saved email is lost without a word, the customer never gets the receipt that
 shows the real amount, and every later email for that customer goes to the tech.
