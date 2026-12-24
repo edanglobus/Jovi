@@ -517,7 +517,10 @@ describe("waits in the action list", () => {
 
     const list = await createActionQueue(storage, ANN).list();
 
-    expect(list).toEqual(saved);
+    // Only the list owner's id is new on a close (B572).
+    const close = closeEntry("close-1");
+    const withId = { ...close, body: { ...close.body, techId: ANN }, notSent: null };
+    expect(list).toEqual([move, withId]);
   });
 
   it("Given a saved photo whose body names another business than its entry, when the list is read, then it is dropped", async () => {

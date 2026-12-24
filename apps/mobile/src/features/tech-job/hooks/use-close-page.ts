@@ -24,7 +24,8 @@ import { useClosePhoto } from "./use-close-photo";
 import { useClosePreview } from "./use-close-preview";
 
 export function useClosePage(businessId: string, jobId: string, mode: CloseMode) {
-  const work = useOpenJob(businessId, jobId);
+  const userId = useSignedIn()?.userId ?? null;
+  const work = useOpenJob(businessId, jobId, userId);
   const { send, outcome, savedBody, clearOutcome } = useCloseJob(businessId, jobId);
   const [form, setForm] = useState(() => ({
     ...emptyCloseForm(),
@@ -36,13 +37,13 @@ export function useClosePage(businessId: string, jobId: string, mode: CloseMode)
   const [reason, setReason] = useState("");
   const [triedReason, setTriedReason] = useState(false);
   const [askConfirm, setAskConfirm] = useState(false);
-  const preview = useClosePreview(businessId, jobId, form);
+  const preview = useClosePreview(businessId, jobId, form, userId);
   const photo = useClosePhoto();
 
   const sendClose = (confirmed: boolean) => {
     const choice: CloseChoice =
       mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form };
-    const body = closeBody(businessId, choice, confirmed);
+    const body = closeBody(businessId, choice, confirmed, userId);
     if (!body) return;
     const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
     send.mutate({ body, photo: withPhoto, onPhotoLost: photo.lost });
@@ -91,9 +92,10 @@ export function useClosePage(businessId: string, jobId: string, mode: CloseMode)
 export type ClosePage = ReturnType<typeof useClosePage>;
 
 /** The job as the job page under this sheet holds it: its number and the saved email. */
-function useOpenJob(businessId: string, jobId: string): JobWork | null {
+function useOpenJob(businessId: string, jobId: string, userId: string | null): JobWork | null {
   const queryClient = useQueryClient();
-  const userId = useSignedIn()?.userId;
-  const read = queryClient.getQueryData<Read<JobWork>>(workKeyFor(userId, businessId, jobId));
+  const read = queryClient.getQueryData<Read<JobWork>>(
+    workKeyFor(userId ?? undefined, businessId, jobId),
+  );
   return read?.value ?? null;
 }

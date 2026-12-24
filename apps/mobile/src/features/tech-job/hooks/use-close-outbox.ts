@@ -133,15 +133,23 @@ export function sendRound(queue: Queue, queryClient: QueryClient) {
 const noItems: SavedAction[] = [];
 const noSubscribe = () => () => undefined;
 
-/** The signed-in person's queue, its current list and whether it was read; null signed out. */
-export function useCloseOutbox(): { outbox: Queue; items: SavedAction[]; ready: boolean } | null {
+/**
+ * The signed-in person's queue, its current list, whether it was read and how many entries can't be
+ * read; null signed out.
+ */
+export function useCloseOutbox(): {
+  outbox: Queue;
+  items: SavedAction[];
+  ready: boolean;
+  broken: number;
+} | null {
   const userId = useSignedIn()?.userId ?? null;
   const outbox = userId ? queueFor(userId) : null;
   const items = useSyncExternalStore(
     outbox ? outbox.subscribe : noSubscribe,
     outbox ? outbox.snapshot : () => noItems,
   );
-  return outbox ? { outbox, items, ready: outbox.isReady() } : null;
+  return outbox ? { outbox, items, ready: outbox.isReady(), broken: outbox.brokenCount() } : null;
 }
 
 /** Runs the send rounds while the tabs are open (mounted once, in the tabs layout). */

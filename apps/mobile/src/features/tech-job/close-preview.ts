@@ -12,7 +12,7 @@ import {
 } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { type TextKey, t } from "../../i18n";
-import { amountCents, type CloseForm } from "./close-form";
+import { amountCents, type CloseForm, ownId } from "./close-form";
 import { balanceMove, splitLines } from "./close-send";
 
 export {
@@ -26,7 +26,11 @@ export {
 } from "@jovi/shared";
 
 /** The body for the preview, or null before the amount and method are set. */
-export function previewBody(businessId: string, form: CloseForm): PreviewBody | null {
+export function previewBody(
+  businessId: string,
+  form: CloseForm,
+  userId: string | null,
+): PreviewBody | null {
   if (form.amountText === "" || !form.paymentMethod) return null;
   const { parts, paymentMethod, paidTo } = form;
   return donePreviewBody({
@@ -35,6 +39,7 @@ export function previewBody(businessId: string, form: CloseForm): PreviewBody | 
     parts,
     paymentMethod,
     paidTo,
+    ...ownId(userId),
   });
 }
 
