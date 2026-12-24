@@ -57,7 +57,6 @@ export {
   inviteErrorText,
   inviteGoneText,
   inviteMessage,
-  isExpired,
   isRefused,
   messageText,
   readSplit,
