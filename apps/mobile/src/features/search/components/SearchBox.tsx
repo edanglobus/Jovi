@@ -1,4 +1,4 @@
-// The Jobs tab search field (design/v4/calendar-customers/phone-jobs.png): no label above.
+// The search field of Jobs and Customers (design/v4/calendar-customers/phone-jobs.png): no label above.
 import { Input } from "@jovi/ui";
 import { t } from "../../../i18n";
 

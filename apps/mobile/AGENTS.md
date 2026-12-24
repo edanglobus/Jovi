@@ -68,6 +68,15 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - A refused read is `{ refused: code }`, as in Team. Keys start with `ownPayKey(userId)`, with no `placeholderData`: a month must not
   show another month's numbers
 
+## Customers (B507, `features/customers`)
+
+- `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
+  query's answer, `{ refused: code }`, as in Team; every key starts with `CUSTOMERS_KEY`
+- The list sends no `businessId`: a row's day, New job and Edit follow the row's own business. `useBusinessTimeZones` in the shell
+  reads several zones, each once; never one `useBusinessTimeZone` per row
+- `apps/mobile/test/screen.fake.ts` runs the real routes, screens and hooks in vitest on a small stand-in for React and the native parts; a page is
+  read as its words and pressed by them
+
 ## Team and invites (B480, `features/team`)
 
 - `team.ts` reads and words the page, `invite-flow.ts` holds the sheet's steps and calls, `invite-view.ts` its words. The rules
