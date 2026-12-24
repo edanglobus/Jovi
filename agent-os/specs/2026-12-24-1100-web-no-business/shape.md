@@ -11,8 +11,9 @@ or new word.
 `apps/web/src/query-client.ts`, `createQueryClient()`, used by `session-end.tsx` for the page's client and each new one:
 
 - **A refused read loses its data.** `QueryCache.onError`: when `isGoneCode(codeOf(error))`,
-  `query.setState({ data: undefined, dataUpdatedAt: 0 })`. The error stays, so the page says what it says today. Tried on 5.108: a 500 after it has
-  no data, for a list by pages too, and no render falls between the error and the drop
+  `query.setState({ data: undefined, dataUpdatedAt: 0 })`. The error stays, so the page says what it
+  says today. Tried on 5.108 without React: a 500 after it has no data, for a list by pages too. Both changes come in
+  one tick, so no render should fall between them: the page tests must check it
 - **A refused read is asked once.** Default `retry`: 3 more tries as now, none for a gone code. Today the held rows stay
   about 7 s more. A query's own `retry` still wins
 
