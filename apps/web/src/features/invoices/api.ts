@@ -124,13 +124,19 @@ export const createDraft = async ({
     }),
   ).invoice;
 
+/** The draft a write is about, as the person saw it: a newer one is refused (B570). */
+type Seen = Pick<Invoice, "id" | "updatedAt">;
+
 export const editDraft = async (
   businessId: string,
-  invoiceId: string,
+  { id, updatedAt }: Seen,
   body: PricedFormBody,
 ): Promise<Invoice> =>
   valueOrThrow(
-    await getApi().call(editInvoice, { params: { invoiceId }, body: { businessId, ...body } }),
+    await getApi().call(editInvoice, {
+      params: { invoiceId: id },
+      body: { businessId, ...body, updatedAt },
+    }),
   ).invoice;
 
 type Write = { businessId: string; invoiceId: string; idempotencyKey: string };
@@ -156,11 +162,16 @@ const paidParts = (write: Write, paymentMethod: PaymentMethod) => {
   return { ...rest, body: { ...body, paymentMethod } };
 };
 
-/** Sends a draft as it is: marked paid with a method, else unpaid. */
-export const sendDraft = async (write: Write, way: SendWay): Promise<Invoice> =>
-  valueOrThrow(
-    await getApi().call(sendInvoice, way === "not_paid" ? partsOf(write) : paidParts(write, way)),
-  ).invoice;
+/** Sends the draft last saved at `updatedAt`: marked paid with a method, else unpaid. */
+export const sendDraft = async (
+  write: Write,
+  { updatedAt }: Seen,
+  way: SendWay,
+): Promise<Invoice> => {
+  const { body, ...rest } = way === "not_paid" ? partsOf(write) : paidParts(write, way);
+  return valueOrThrow(await getApi().call(sendInvoice, { ...rest, body: { ...body, updatedAt } }))
+    .invoice;
+};
 
 export const markPaid = async (write: Write, paymentMethod: PaymentMethod): Promise<Invoice> =>
   valueOrThrow(await getApi().call(payInvoice, paidParts(write, paymentMethod))).invoice;

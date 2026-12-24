@@ -80,6 +80,7 @@ describe("edit a draft", () => {
     expect(sentTo("editInvoice")).toMatchObject([{ params: { invoiceId: last().id } }]);
     expect(sentTo("editInvoice")[0]?.body).toEqual({
       businessId: A,
+      updatedAt: expect.any(String),
       lines: [
         { text: "Rekey cylinder", quantity: 2, unitCents: 5000 },
         { text: "Smart lock (Schlage Encode)", quantity: 1, unitCents: 24_900 },
@@ -214,18 +215,21 @@ describe("edit a draft", () => {
     expect(isOff("Save draft")).toBe(true);
   });
 
-  it("Given a save that landed but whose answer got lost, when Try again is pressed, then no second `editInvoice` is sent and the page shows it as saved", async () => {
+  // B570 replaces the B562 line.
+  it("Given a save that landed but whose answer got lost, when Try again is pressed, then the second editInvoice is refused with invoice_changed, the page shows it as saved and no banner says it changed", async () => {
     await draft();
+    const answered: unknown[] = [];
     server.answers.editInvoice = (input) => {
-      real("editInvoice", input);
-      return offlineFailure();
+      answered.push(real("editInvoice", input));
+      return answered.length === 1 ? offlineFailure() : answered.at(-1);
     };
     await type("price", "50");
     await save();
 
     await press(button("Try again"));
 
-    expect(sentTo("editInvoice")).toHaveLength(1);
+    expect(sentTo("editInvoice")).toHaveLength(2);
+    expect(answered[1]).toEqual(failed(409, "invoice_changed"));
     expect(shown()).not.toMatch(/changed since/i);
     expect(shown()).toContain("$480.63");
     expect(isOff("Save draft")).toBe(true);
