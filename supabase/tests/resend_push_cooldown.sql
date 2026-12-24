@@ -104,7 +104,7 @@ create function pg_temp.job(n text) returns uuid language sql as $$
   select ('00000000-0000-0000-0000-0000003090' || n)::uuid
 $$;
 create function pg_temp.send(business uuid, job uuid, techs uuid[]) returns jsonb language sql as $$
-  select pg_temp.try(format('select dispatch.send_offers(%L, %L, %L)', business, job, techs))
+  select pg_temp.try(format('select dispatch.send_offers(%L, %L, %L, null)', business, job, techs))
 $$;
 create function pg_temp.offer(job uuid, tech uuid) returns dispatch.job_offers language sql security definer as $$
   select * from dispatch.job_offers o where o.job_id = offer.job and o.tech_id = offer.tech

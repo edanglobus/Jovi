@@ -177,14 +177,14 @@ select is(
 select pg_temp.as_caller(pg_temp.ann());
 select messaging.set_quiet_hours(pg_temp.key_pro(), pg_temp.inside_start(), pg_temp.inside_end());
 select pg_temp.as_caller(pg_temp.olive());
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c1'), array[pg_temp.ann(), pg_temp.dan()]);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c1'), array[pg_temp.ann(), pg_temp.dan()], null);
 insert into answers values ('c1', messaging.notify_offers(pg_temp.key_pro(), pg_temp.job('c1')));
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c2'), array[pg_temp.ann()]);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c2'), array[pg_temp.ann()], null);
 insert into answers values ('c2', messaging.notify_offers(pg_temp.key_pro(), pg_temp.job('c2')));
 select pg_temp.as_caller(pg_temp.ann());
 select messaging.set_quiet_hours(pg_temp.key_pro(), pg_temp.outside_start(), pg_temp.outside_end());
 select pg_temp.as_caller(pg_temp.olive());
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c3'), array[pg_temp.ann()]);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c3'), array[pg_temp.ann()], null);
 insert into answers values ('c3', messaging.notify_offers(pg_temp.key_pro(), pg_temp.job('c3')));
 select pg_temp.as_owner();
 
@@ -215,7 +215,7 @@ select pg_temp.as_caller(pg_temp.dan());
 -- The window is built around now, so it holds now at any hour of the day.
 select messaging.set_quiet_hours(pg_temp.key_pro(), pg_temp.inside_start(), pg_temp.inside_end());
 select pg_temp.as_caller(pg_temp.bob());
-select dispatch.send_offers(pg_temp.bob_locks(), pg_temp.job('b1'), array[pg_temp.dan()]);
+select dispatch.send_offers(pg_temp.bob_locks(), pg_temp.job('b1'), array[pg_temp.dan()], null);
 insert into answers values ('b1', messaging.notify_offers(pg_temp.bob_locks(), pg_temp.job('b1')));
 select pg_temp.as_owner();
 
@@ -300,7 +300,7 @@ select is(
 select pg_temp.as_caller(pg_temp.eve());
 insert into answers values ('eve_off', dispatch.set_availability(pg_temp.key_pro(), false));
 select pg_temp.as_caller(pg_temp.olive());
-insert into answers values ('c6', dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c6'), null));
+insert into answers values ('c6', dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c6'), null, null));
 select pg_temp.as_owner();
 
 select is(
@@ -310,7 +310,7 @@ select is(
 );
 
 select pg_temp.as_caller(pg_temp.olive());
-insert into answers values ('c7', dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c7'), array[pg_temp.ann(), pg_temp.eve()]));
+insert into answers values ('c7', dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c7'), array[pg_temp.ann(), pg_temp.eve()], null));
 select pg_temp.as_owner();
 
 select is(
@@ -325,7 +325,7 @@ select dispatch.set_availability(pg_temp.key_pro(), false);
 select pg_temp.as_caller(pg_temp.dan());
 select dispatch.set_availability(pg_temp.key_pro(), false);
 select pg_temp.as_caller(pg_temp.olive());
-insert into answers values ('c8', dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c8'), null));
+insert into answers values ('c8', dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c8'), null, null));
 select pg_temp.as_owner();
 
 select is(
@@ -336,7 +336,7 @@ select is(
 select pg_temp.as_caller(pg_temp.eve());
 select dispatch.set_availability(pg_temp.key_pro(), true);
 select pg_temp.as_caller(pg_temp.olive());
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c9'), null);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c9'), null, null);
 select pg_temp.as_owner();
 
 select is(
@@ -345,7 +345,7 @@ select is(
 );
 
 select pg_temp.as_caller(pg_temp.bob());
-select dispatch.send_offers(pg_temp.bob_locks(), pg_temp.job('b2'), null);
+select dispatch.send_offers(pg_temp.bob_locks(), pg_temp.job('b2'), null, null);
 select pg_temp.as_owner();
 
 select is(
