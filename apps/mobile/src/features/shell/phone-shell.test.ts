@@ -69,21 +69,21 @@ describe("new job button", () => {
 });
 
 describe("content and the bar", () => {
-  it.each([
-    ["the calendar", "features/calendar/components/OwnerCalendars.tsx"],
-    ["the jobs list", "features/search/screens/JobsList.tsx"],
-  ])("Given %s, then its end has the bar's room under it", (_name, path) => {
-    const code = read(path);
+  it.each([["the jobs list", "features/search/screens/JobsList.tsx"]])(
+    "Given %s, then its end has the bar's room under it",
+    (_name, path) => {
+      const code = read(path);
 
-    const ends = code
-      .split("contentContainerStyle=")
-      .slice(1)
-      .map((part) => part.slice(0, 160));
+      const ends = code
+        .split("contentContainerStyle=")
+        .slice(1)
+        .map((part) => part.slice(0, 160));
 
-    expect(code).toContain("useTabBarRoom()");
-    expect(ends).not.toEqual([]);
-    expect(ends.filter((end) => !end.includes("paddingBottom: room"))).toEqual([]);
-  });
+      expect(code).toContain("useTabBarRoom()");
+      expect(ends).not.toEqual([]);
+      expect(ends.filter((end) => !end.includes("paddingBottom: room"))).toEqual([]);
+    },
+  );
 
   it("Given the balances, then the page scrolls with the bar's room under it (`TabScreen scroll`)", () => {
     const tag = tagOf(read("features/money/screens/MoneyScreen.tsx"), "TabScreen");

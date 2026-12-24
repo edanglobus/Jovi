@@ -451,6 +451,23 @@ describe("Jobs list row route (B316)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-24-0040-phone-calendar-v4 (B506): the calendar opens a job by the same rule.
+describe("A card of the calendar (B506)", () => {
+  it("Given a card, when pressed, then the job opens as it does from Jobs, from only what a calendar job has", () => {
+    const owner = ["job.view_all", "team.manage"];
+    const { id } = item();
+    const opens = (status: JobListItem["status"]) =>
+      jobRowRoute({ id, status, techId: DANI }, owner, BUSINESS, me);
+
+    expect(opens("done")).toMatchObject({ pathname: "/past-job/[jobId]", params: { jobId: id } });
+    expect(opens("on_the_way")).toMatchObject({
+      pathname: "/owner-job/[jobId]",
+      params: { jobId: id },
+    });
+    expect(opens("canceled")).toBeNull();
+  });
+});
+
 // Spec: agent-os/specs/2026-12-22-2309-tech-opens-own-job (B368).
 describe("A tech opens their own job from Jobs (B368)", () => {
   const owner = ["job.view_all", "team.manage", "job.update_status"];

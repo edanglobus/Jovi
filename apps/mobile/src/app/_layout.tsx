@@ -55,6 +55,7 @@ export default function RootLayout() {
           <Stack.Screen name="insights/index" />
           <Stack.Screen name="insights/techs/[techId]" />
           <Stack.Screen name="insights/parts/[part]" />
+          <Stack.Screen name="calendar" />
           <Stack.Screen name="my-month" />
           <Stack.Screen name="my-week" />
           <Stack.Screen name="history/index" />
