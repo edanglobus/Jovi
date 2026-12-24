@@ -1,5 +1,6 @@
+import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Button, muted, text, useNow } from "../../ui";
+import { muted, text, useNow } from "../../ui";
 import { useNotifications } from "../hooks/use-notifications";
 import { timeText } from "../notifications";
 import { NotificationRow } from "./NotificationRow";
@@ -39,7 +40,7 @@ export function NotificationsPanel({ id }: { id: string }) {
       {state === "error" ? (
         <div style={{ padding: "var(--space-lg)" }}>
           <p style={{ ...muted, marginBlockEnd: "var(--space-md)" }}>{t("notifications.failed")}</p>
-          <Button variant="ghost" onPress={onRetry}>
+          <Button variant="secondary" size="sm" onClick={() => onRetry()}>
             {t("ui.error.retry")}
           </Button>
         </div>

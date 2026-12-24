@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(13);
+select plan(14);
 
 create schema hot_test;
 
@@ -343,6 +343,39 @@ select is(
 ) from (values (
     $q$select i.business_id, i.job_id, i.id, i.number, i.total_cents from documents.invoices i
         where i.business_id = any (%L::uuid[]) and i.status = 'sent' and i.deleted_at is null$q$)) x(q);
+
+-- B590: jobs.unpaid_waiting itself, run as a person with job.close, not a copy of its body: what it read
+-- of documents.invoices in this transaction. Until it exists this check fails alone.
+create function hot_test.waiting_reads(business uuid) returns text language plpgsql as $$
+declare
+  invoices constant regclass := 'documents.invoices';
+  whole bigint := pg_stat_get_xact_numscans(invoices);
+  by_index bigint;
+begin
+  select sum(pg_stat_get_xact_numscans(x.indexrelid)) into by_index from pg_index x where x.indrelid = invoices;
+  execute 'select jobs.unpaid_waiting($1, now())' using business;
+  return format('Seq Scan %s, by index %s', pg_stat_get_xact_numscans(invoices) - whole,
+                (select sum(pg_stat_get_xact_numscans(x.indexrelid)) > by_index from pg_index x
+                  where x.indrelid = invoices));
+exception when undefined_function then
+  return 'jobs.unpaid_waiting is missing';
+end
+$$;
+set local session_replication_role = replica;
+insert into identity.roles (id, business_id, key, name)
+  values (md5('role 7')::uuid, md5('business 7')::uuid, 'owner', 'Owner');
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  select md5('business 7')::uuid, md5('role 7')::uuid, k from unnest(array['job.view_all', 'job.close']) k;
+insert into identity.memberships (business_id, user_id, role_id)
+  values (md5('business 7')::uuid, md5('tech 7 3')::uuid, md5('role 7')::uuid);
+set local session_replication_role = origin;
+select set_config('request.jwt.claims',
+  json_build_object('sub', md5('tech 7 3')::uuid, 'role', 'authenticated')::text, true);
+select is(
+  hot_test.waiting_reads(md5('business 7')::uuid),
+  'Seq Scan 0, by index t',
+  'Given 20 businesses with 500 jobs each and mostly paid invoices, when the waiting read is planned, then `documents.invoices` is read only by index'
+);
 
 select * from finish();
 rollback;

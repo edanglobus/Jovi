@@ -1,7 +1,7 @@
 import type { FixRequest } from "@jovi/shared";
-import { Drawer } from "@jovi/ui/web";
+import { Button, Drawer } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { Button, cardStyle, EmptyState, ErrorState, LoadingState, muted, text } from "../../ui";
+import { cardStyle, EmptyState, ErrorState, LoadingState, muted, text } from "../../ui";
 import type { AcceptView } from "../hooks/use-accept";
 import type { QuestionsView } from "../hooks/use-questions";
 import { askBlock, questionsDrawerState, questionsTitle } from "../questions";
@@ -31,7 +31,9 @@ function Ask({
       </section>
       {onAccept ? (
         <div>
-          <Button onPress={onAccept}>{t("money.accept.send")}</Button>
+          <Button variant="secondary" size="sm" onClick={() => onAccept()}>
+            {t("money.accept.send")}
+          </Button>
         </div>
       ) : null}
     </article>
@@ -118,9 +120,11 @@ export function QuestionsDrawer({
           </span>
         ) : null}
         {questions.hasMore ? (
-          <Button variant="ghost" onPress={questions.onMore}>
-            {t("money.questions.more")}
-          </Button>
+          <div>
+            <Button variant="tertiary" size="sm" onClick={() => questions.onMore()}>
+              {t("money.questions.more")}
+            </Button>
+          </div>
         ) : null}
       </div>
     </Drawer>

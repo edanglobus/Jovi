@@ -2,8 +2,8 @@ import { type Board, callUrl, type TodayItem } from "@jovi/shared";
 import { Button, ButtonLink, EmptyRow, GroupCard, ListRow } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
 import { moneyQuestionsHref, moneySettleHref } from "../../money";
-import { AppLink } from "../../ui";
-import { needText } from "../today";
+import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
+import { needText, unpaidText } from "../today";
 
 /** Which buttons the person gets. Display only: the API decides. */
 export interface NeedsYouRights {
@@ -32,6 +32,12 @@ function LinkTo({ href, label, name }: { href: string; label: string; name: stri
   );
 }
 
+/** A button's words, and its name with the row's title: rows repeat the same button. */
+const named = (button: string, title: string) => ({
+  label: button,
+  name: t("dashboard.needsYou.buttonFor", { button, title }),
+});
+
 /** The row's one button, or none when the person can't do it. */
 function NeedButton({
   item,
@@ -40,17 +46,12 @@ function NeedButton({
   onAssign,
 }: {
   item: TodayItem;
-  /** The row's title, in the button's name: rows repeat the same button. */
   title: string;
   can: NeedsYouRights;
   onAssign: (item: NoTechItem) => void;
 }) {
-  const named = (button: string) => ({
-    label: button,
-    name: t("dashboard.needsYou.buttonFor", { button, title }),
-  });
-  const assign = named(t("dashboard.needsYou.assign"));
-  const review = named(t("dashboard.needsYou.review"));
+  const assign = named(t("dashboard.needsYou.assign"), title);
+  const review = named(t("dashboard.needsYou.review"), title);
   switch (item.reason) {
     case "late":
       return item.techPhone ? (
@@ -72,10 +73,22 @@ function NeedButton({
       return can.money && can.settle ? (
         <LinkTo
           href={moneySettleHref(can.money, item.techId)}
-          {...named(t("dashboard.needsYou.settleUp"))}
+          {...named(t("dashboard.needsYou.settleUp"), title)}
         />
       ) : null;
   }
+}
+
+/** Always the last row. The API sends it only to someone who may read invoices. */
+function UnpaidRow({ unpaid }: { unpaid: NonNullable<Board["unpaid"]> }) {
+  const { title, line } = unpaidText(unpaid);
+  return (
+    <ListRow
+      title={title}
+      line={line}
+      end={<LinkTo href={UNPAID_JOBS_HREF} {...named(t("dashboard.needsYou.review"), title)} />}
+    />
+  );
 }
 
 /** What waits for the owner, in the API's order, each row with its one button. */
@@ -90,7 +103,7 @@ export function NeedsYou({
   can: NeedsYouRights;
   onAssign: (item: NoTechItem) => void;
 }) {
-  const { needsYou, needsYouCount } = board;
+  const { needsYou, needsYouCount, unpaid } = board;
   const more = needsYouCount - needsYou.length;
   return (
     <GroupCard
@@ -118,6 +131,7 @@ export function NeedsYou({
           />
         );
       })}
+      {unpaid && <UnpaidRow unpaid={unpaid} />}
     </GroupCard>
   );
 }
