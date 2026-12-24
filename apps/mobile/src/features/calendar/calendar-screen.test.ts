@@ -107,10 +107,10 @@ describe("the page", () => {
 });
 
 describe("a card that is pressed", () => {
-  // What `jobRowRoute` gives for a calendar job: features/search/search.test.ts.
+  // What `jobRowRoute` gives for a job: features/search/search.test.ts.
   it("Given a card, when pressed, then the job opens as it does from Jobs: the route gives the page `jobRowRoute`", () => {
-    expect(read("features/search/index.ts")).toMatch(/\bjobRowRoute\b/);
-    expect(route()).toContain("jobRowRoute(");
+    expect(route()).toMatch(/import \{ jobRowRoute \} from "\.\.\/features\/job-words"/);
+    expect(route()).toContain("jobRowRoute(job, ");
   });
 });
 

@@ -1,17 +1,25 @@
-// Job actions after a tap on a With a tech or Later today job (design owner-companion-today-and-
-// dispatch, Job actions / Menu). Only Cancel job for now; what shows comes from ../cancel.ts.
-import { colors, radius, space, textStyles } from "@jovi/ui";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+// Job actions after a tap on a job on the board (design owner-companion-today-and-dispatch, Job
+// actions / Menu): Open the job and Cancel job, then the other open jobs behind the same row. What
+// shows comes from ../cancel.ts and ../open-jobs.ts.
+import { colors, Icon, radius, space, textStyles } from "@jovi/ui";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { jobActions } from "../cancel";
 
 export function JobActionsSheet({
   sheet,
+  others,
+  onOther,
+  onOpenJob,
   onCancelJob,
   onDismiss,
   onClose,
 }: {
   sheet: ReturnType<typeof jobActions> | null;
+  others: readonly { id: string; title: string }[];
+  /** The sheet turns to that job. */
+  onOther: (id: string) => void;
+  onOpenJob: () => void;
   onCancelJob: () => void;
   /** iOS only: Job actions has gone, so the next sheet may open. */
   onDismiss: () => void;
@@ -40,6 +48,14 @@ export function JobActionsSheet({
             </Text>
             <Text style={styles.muted}>{sheet.status}</Text>
           </View>
+          {sheet.open ? (
+            <Pressable accessibilityRole="button" style={styles.option} onPress={onOpenJob}>
+              <View style={[styles.icon, styles.openIcon]} aria-hidden>
+                <Icon name="briefcase" color={colors.ink} />
+              </View>
+              <Text style={[styles.optionText, styles.open]}>{sheet.open.title}</Text>
+            </Pressable>
+          ) : null}
           {sheet.cancel ? (
             <Pressable
               accessibilityRole="button"
@@ -56,6 +72,24 @@ export function JobActionsSheet({
               </View>
             </Pressable>
           ) : null}
+          {others.length > 0 ? (
+            <ScrollView style={styles.others}>
+              <Text accessibilityRole="header" style={styles.muted}>
+                {t("board.actions.others")}
+              </Text>
+              {others.map(({ id, title }) => (
+                <Pressable
+                  key={id}
+                  accessibilityRole="button"
+                  style={styles.option}
+                  onPress={() => onOther(id)}
+                >
+                  <Text style={[styles.optionText, styles.open]}>{title}</Text>
+                  <Icon name="chevron-forward" color={colors.inkMuted} />
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
         </View>
       ) : null}
     </Modal>
@@ -65,6 +99,7 @@ export function JobActionsSheet({
 const styles = StyleSheet.create({
   shade: { flex: 1 },
   sheet: {
+    maxHeight: "85%",
     gap: space.lg,
     padding: space.xl,
     paddingBottom: space.xxl,
@@ -81,6 +116,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: colors.separator,
   },
+  others: { flexGrow: 0, flexShrink: 1 },
   head: { gap: space.xs },
   title: { ...textStyles.title2, color: colors.ink },
   option: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.lg },
@@ -92,6 +128,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: colors.dangerSoft,
   },
+  openIcon: { backgroundColor: colors.soft },
+  open: { ...textStyles.headline, color: colors.ink },
   iconText: { ...textStyles.headline, color: colors.danger },
   optionText: { flex: 1, gap: space.xs },
   danger: { ...textStyles.headline, color: colors.danger },

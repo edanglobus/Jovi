@@ -849,6 +849,7 @@ select is(
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
+        'platform.email_cap_owner(uuid)', -- B526: whose day count an email of a business is on
         'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         -- B467: an event or queue item that waits for a later day, without spending a try.

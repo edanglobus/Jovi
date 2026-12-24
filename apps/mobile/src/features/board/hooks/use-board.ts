@@ -1,41 +1,37 @@
-// One business's board, asked again every few seconds while Today shows and the app is in front.
-import { codeOf, getBoard, listUnavailableTechs } from "@jovi/shared";
-import { useQuery } from "@tanstack/react-query";
+// The boards of Today, each asked again every few seconds while Today shows and the app is in front.
+import { type Board, codeOf, isRefused } from "@jovi/shared";
+import { useQueries } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { api, valueOrThrow } from "../../auth";
+import { api, useSignedIn } from "../../auth";
 import { useAppActive } from "../../shell";
-import { boardState, refreshEvery, unavailableIdsOf, unavailableRefreshEvery } from "../board";
+import { type BoardState, boardState } from "../board";
+import { boardOptions } from "../board-read";
 
-export const boardKey = (businessId: string) => ["board", businessId];
+export interface BoardRead {
+  businessId: string;
+  board: Board | undefined;
+  state: BoardState;
+  /** Minutes count from the last read, so they move with each refresh. */
+  readAt: Date;
+  refetch: () => void;
+}
 
-export function useBoard(businessId: string) {
-  const focused = useIsFocused();
-  const appActive = useAppActive();
-  const board = useQuery({
-    queryKey: boardKey(businessId),
-    queryFn: async () => valueOrThrow(await api.call(getBoard, { query: { businessId } })),
-    refetchInterval: (query) =>
-      refreshEvery({ appActive, focused, errorCode: codeOf(query.state.error) }),
-    // Back in front or back on Today: read at once, don't wait for the next tick.
-    staleTime: 0,
-    // Tech names leave memory once the board is off screen.
-    gcTime: 0,
+export function useBoards(businessIds: readonly string[]): BoardRead[] {
+  const businesses = useSignedIn()?.businesses ?? {};
+  const view = { focused: useIsFocused(), appActive: useAppActive(), businesses };
+  const reads = useQueries({ queries: businessIds.map((id) => boardOptions(api, id, view)) });
+  return reads.map(({ data, error, isPending, dataUpdatedAt, refetch }, index) => {
+    const board = isRefused(data) ? undefined : data;
+    return {
+      businessId: businessIds[index] ?? "",
+      board,
+      state: boardState({
+        isPending,
+        hasData: board !== undefined,
+        errorCode: isRefused(data) ? data.refused : codeOf(error),
+      }),
+      readAt: new Date(dataUpdatedAt),
+      refetch: () => void refetch(),
+    };
   });
-  const errorCode = codeOf(board.error);
-  // Who is unavailable (B149): on the board's schedule; a failure only drops the marks.
-  const unavailable = useQuery({
-    queryKey: ["board.unavailable", businessId],
-    queryFn: async () =>
-      valueOrThrow(await api.call(listUnavailableTechs, { query: { businessId } })),
-    refetchInterval: () =>
-      unavailableRefreshEvery({ appActive, focused, boardErrorCode: errorCode }),
-    staleTime: 0,
-    gcTime: 0,
-  });
-  const state = boardState({
-    isPending: board.isPending,
-    hasData: board.data !== undefined,
-    errorCode,
-  });
-  return { board, state, unavailableIds: unavailableIdsOf(unavailable.data) };
 }

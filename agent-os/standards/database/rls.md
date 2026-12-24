@@ -71,10 +71,12 @@
   `messaging.tell_job_added`, from the added job queue item; B451 `documents.settle_invoice_email`, from
   the two invoice email queue items; B532 `messaging.settle_estimate_email`, from the `EstimateSent`
   listener and its failed queue item; B333 `messaging.estimate_email`, from that listener, and
-  `messaging.estimate_page`, from the estimate page after the link token checked out)
+  `messaging.estimate_page`, from the estimate page after the link token checked out; B526
+  `platform.email_cap_owner`, from the email cap)
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn
 - A no-caller function that reads or deletes a person's data refuses (42501) when
   `auth.uid()` is not null, so a caller's claims can't reach it (B73), with a pgTAP case as
-  `jovi_api` with claims
+  `jovi_api` with claims. `platform.email_cap_owner` has no such refusal: it answers only an id, no
+  name or contact, which the API hashes into a counter's key and never logs or answers
 - Every RLS or permission change needs the `security-reviewer` agent and the owner's review

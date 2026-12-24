@@ -8,6 +8,7 @@ export type { AccountWipe } from "./account-wipe";
 export { AboveTabBar } from "./components/AboveTabBar";
 export { AppTabBar } from "./components/AppTabBar";
 export { BusinessesLeftOutNotice } from "./components/BusinessesLeftOutNotice";
+export { CheckRow } from "./components/CheckRow";
 export { QueryProvider } from "./components/QueryProvider";
 export { accountWipe, onAccountWipe } from "./hooks/app-account-wipe";
 export { shareDeviceNow } from "./hooks/app-export-files";

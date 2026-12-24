@@ -108,6 +108,18 @@ describe("emails stopped alert: what fires", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+describe("emails stopped alert: papers that wait and Resend's quota", () => {
+  it("Given the alert list in `alerts.tf`, when it is read, then it has both new names", () => {
+    assert.deepEqual(
+      ["email_receipts_cap_reached", "email_provider_quota_reached"].filter(
+        (name) => !events.includes(name),
+      ),
+      [],
+    );
+  });
+});
+
 describe("emails stopped alert: who hears", () => {
   it("Given each environment, when the Terraform is read, then it has one email channel and one policy that uses it", () => {
     for (const block of [channel, policy]) {

@@ -11,13 +11,13 @@ import {
   getGetStarted,
   getStartedNext,
   hideGetStarted,
+  isGoneCode,
   type PermissionKey,
   showsMinutes,
   valueOrThrow,
 } from "@jovi/shared";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
-import { lostAccess } from "./board";
 
 type Api = Pick<ApiClient, "call">;
 
@@ -32,7 +32,7 @@ const may = (businesses: BusinessActions, businessId: string, action: Permission
 
 /** A hidden or finished card never comes back, and a refused read stays refused, during a visit. */
 const isOver = (data: GetStarted | undefined, errorCode: string | null): boolean =>
-  data?.show === false || lostAccess(errorCode);
+  data?.show === false || isGoneCode(errorCode);
 
 /** The checklist's read: only while Today is in front, again on each return and every minute. */
 export const getStartedOptions = (
@@ -51,7 +51,7 @@ export const getStartedOptions = (
       !isOver(state.data, codeOf(state.error)),
     refetchInterval: REFRESH_MS,
     // The app tries a failed read once more; a refused one stays refused.
-    retry: (count, error) => count < 1 && !lostAccess(codeOf(error)),
+    retry: (count, error) => count < 1 && !isGoneCode(codeOf(error)),
     staleTime: 0,
     // A new visit asks again.
     gcTime: 0,
@@ -135,7 +135,7 @@ export function hideFlow({
   async function send(): Promise<HideOutcome> {
     const answer: ApiResult<GetStarted> = await api.call(hideGetStarted, { body: { businessId } });
     // Refused: the card is not theirs any more, so it goes too.
-    if (!answer.ok && !lostAccess(answer.error.code)) {
+    if (!answer.ok && !isGoneCode(answer.error.code)) {
       return { kind: "failed", line: t("getStarted.hideFailed") };
     }
     // A read already on its way would bring the card back.

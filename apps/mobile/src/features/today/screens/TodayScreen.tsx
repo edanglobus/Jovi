@@ -1,0 +1,93 @@
+// The Today tab (B352, design/v4/ux-review/phone-owner-today.png and phone-tech-today.png): one scroll of
+// the parts the person has. Which ones, in what order, is in ../today.ts.
+import { useSignedIn } from "../../auth";
+import { BusinessBoard, boardBusinesses, GetStartedCard, useBoards } from "../../board";
+import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
+import { BusinessesLeftOutNotice, TabScreen, useBusinessNames } from "../../shell";
+import { PendingJoin } from "../../team";
+import {
+  acceptsJobs,
+  jobRoute,
+  LaterJobs,
+  NextJob,
+  OfferCards,
+  OutboxBar,
+  TakingJobs,
+  useTechDay,
+  useTodayOffers,
+} from "../../tech-job";
+import { type TodayPart, todayLine, todayParts } from "../today";
+
+const phoneTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export function TodayScreen() {
+  const signedIn = useSignedIn();
+  const businesses = signedIn?.businesses ?? {};
+  const boards = useBoards(boardBusinesses(businesses));
+  const names = useBusinessNames(signedIn?.userId ?? "", boards.length > 1);
+  const offers = useTodayOffers(acceptsJobs(businesses));
+  const tech = useTechDay(hasScheduleRow(businesses));
+  const { day, schedule, earlier, problem } = tech;
+  // A schedule that can't load takes the next job's place, so nobody misses one without a word.
+  const hasNextJob = Boolean(day?.next) || problem !== null;
+  const parts = todayParts(businesses, { hasNextJob });
+
+  const partOf = (part: TodayPart) => {
+    switch (part.kind) {
+      case "offers":
+        return <OfferCards key="offers" offers={offers} />;
+      case "getStarted":
+        return <GetStartedCard key={`started-${part.businessId}`} businessId={part.businessId} />;
+      case "nextJob":
+        return <NextJob key="next" {...tech} />;
+      case "board": {
+        const read = boards.find(({ businessId }) => businessId === part.businessId);
+        // Two boards need their names; one is the person's only one.
+        const name =
+          boards.length > 1 ? names?.find(({ id }) => id === part.businessId)?.name : undefined;
+        return read ? (
+          <BusinessBoard
+            key={part.businessId}
+            read={read}
+            name={name ?? null}
+            jobRoute={jobRoute}
+          />
+        ) : null;
+      }
+      case "laterOwn":
+        return <LaterJobs key="later" jobs={day?.later ?? []} />;
+      case "waiting":
+        // Not read yet counts as busy, so the row does not come and go.
+        return (
+          <TakingJobs key="waiting" hasOffer={offers.count !== 0} hasNextJob={hasNextJob || !day} />
+        );
+      case "schedule":
+        return <MyScheduleLink key="schedule" earlier={earlier} />;
+    }
+  };
+
+  return (
+    <>
+      <TabScreen
+        tab="today"
+        subtitle={todayLine({
+          now: new Date(),
+          timeZone: phoneTimeZone,
+          boards: boards.map(({ board }) => board),
+          schedule,
+        })}
+        notice={<BusinessesLeftOutNotice />}
+        scroll={parts.length > 0}
+      >
+        {parts.length > 0 ? (
+          <>
+            {/* Saved moves and closes the API refused (B28, B94) come before every part. */}
+            <OutboxBar />
+            {parts.map(partOf)}
+          </>
+        ) : undefined}
+      </TabScreen>
+      <PendingJoin />
+    </>
+  );
+}

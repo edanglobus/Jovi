@@ -25,6 +25,13 @@ type Business = MySchedule["businesses"][number];
 export const hasScheduleRow = (businesses: Record<string, readonly string[]>): boolean =>
   Object.values(businesses).some((actions) => actions.includes("job.update_status"));
 
+/** The row on Today, and how many jobs are still open from before today (B352). */
+export const myScheduleRow = (earlier: readonly ScheduleJob[] | undefined) => ({
+  title: t("mySchedule.open"),
+  line: earlier?.length ? t("mySchedule.stillOpen", { count: earlier.length }) : null,
+  href: "/my-schedule" as const,
+});
+
 const businessOf = (schedule: MySchedule, id: string): Business | undefined =>
   schedule.businesses.find((business) => business.id === id);
 

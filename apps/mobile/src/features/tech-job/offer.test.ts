@@ -1,11 +1,5 @@
 // Spec: agent-os/specs/2026-12-14-1520-tech-job-screens (offer card, accept, pass, gone offers)
-import {
-  createApiClient,
-  listNotifications,
-  type Notification,
-  type OfferView,
-  valueOrThrow,
-} from "@jovi/shared";
+import type { OfferView } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   acceptOutcome,
@@ -16,14 +10,12 @@ import {
   offerCard,
   offerMeta,
   offerMiles,
-  offerRows,
   offlineText,
 } from "./offer";
 import type { PermissionStatus, PhoneLocation } from "./status-point";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
-const JOB_2 = "0193b6a0-7c00-7000-8000-0000000000c2";
 
 const offer: OfferView = {
   jobId: JOB,
@@ -136,60 +128,6 @@ describe("declineOutcome", () => {
   it("Given the network failed, when Pass was sent, then the outcome is offline and the tech stays", () => {
     const error = { code: "service_unavailable", message: "No connection" };
     expect(declineOutcome({ ok: false, error })).toEqual({ kind: "offline" });
-  });
-});
-
-const note = (over: Partial<Notification>): Notification => ({
-  id: "0193b6a0-7c00-7000-8000-0000000000d1",
-  businessId: BUSINESS,
-  category: "job_offer",
-  jobId: JOB,
-  createdAt: "2026-12-14T15:00:00.000Z",
-  readAt: null,
-  ...over,
-});
-
-describe("offerRows", () => {
-  it("Given notifications, when the Today offers list is built, then it keeps one row per offered job, newest first, and drops other kinds", () => {
-    const rows = offerRows([
-      note({
-        id: "0193b6a0-7c00-7000-8000-0000000000d3",
-        jobId: JOB_2,
-        createdAt: "2026-12-14T16:00:00.000Z",
-      }),
-      note({ id: "0193b6a0-7c00-7000-8000-0000000000d2", category: "job_changed" }),
-      note({}),
-      note({ id: "0193b6a0-7c00-7000-8000-0000000000d4" }),
-      note({ id: "0193b6a0-7c00-7000-8000-0000000000d5", jobId: null }),
-    ]);
-    expect(rows).toEqual([
-      { jobId: JOB_2, businessId: BUSINESS, sentAt: "2026-12-14T16:00:00.000Z" },
-      { jobId: JOB, businessId: BUSINESS, sentAt: "2026-12-14T15:00:00.000Z" },
-    ]);
-  });
-
-  // B511. Spec: agent-os/specs/2026-12-23-1150-unknown-notice
-  it("Given a list with a job offer and an unknown kind, when Today lists the tech's offers, then the offer shows and the unknown kind makes no offer row", async () => {
-    const row = { ...note({}), businessName: "Key Pro", jobTitle: "Lockout" };
-    const listed = { ...row, jobNumber: null, amountCents: null, exportId: null, addedJob: null };
-    const unknown = { ...listed, category: "brand_new", jobId: JOB_2 };
-    const client = createApiClient({
-      baseUrl: "https://api.test",
-      fetch: async () =>
-        new Response(JSON.stringify({ items: [unknown, listed], nextCursor: null })),
-      getAccessToken: async () => "token-1",
-      onUnauthorized: () => undefined,
-      newId: () => JOB,
-    });
-    const { items } = valueOrThrow(await client.call(listNotifications, {}));
-
-    const rows = offerRows(items);
-
-    expect(rows).toEqual([{ jobId: JOB, businessId: BUSINESS, sentAt: row.createdAt }]);
-  });
-
-  it("Given no job offers, when the list is built, then it is empty", () => {
-    expect(offerRows([])).toEqual([]);
   });
 });
 
