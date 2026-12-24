@@ -15,7 +15,12 @@ import {
   startPreview,
 } from "../close-preview";
 
-export function useClosePreview(businessId: string, jobId: string, form: CloseForm) {
+export function useClosePreview(
+  businessId: string,
+  jobId: string,
+  form: CloseForm,
+  userId: string | null,
+) {
   const [state, setState] = useState(startPreview);
   // The ticket counter must survive renders between an ask and its answer.
   const latest = useRef<PreviewState>(state);
@@ -24,7 +29,7 @@ export function useClosePreview(businessId: string, jobId: string, form: CloseFo
     setState(next);
   }, []);
 
-  const body = previewBody(businessId, form);
+  const body = previewBody(businessId, form, userId);
   const bodyText = body ? JSON.stringify(body) : null;
 
   const ask = useCallback(
