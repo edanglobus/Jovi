@@ -46,6 +46,7 @@ export function board(overrides: Partial<Board> = {}): Board {
     revenueCents: 0,
     needsYou: [],
     needsYouCount: 0,
+    unpaid: null,
     techs: [],
     totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
     settleUpOn: "2026-12-18",

@@ -2,12 +2,13 @@
 // .ts, tested in node. What the page shows (2026-12-22-2001-web-today-v4): today-page.dom.test.tsx.
 import type { BusinessActions } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { minutesAgo, NOW } from "../../../test/board.fake";
+import { board, minutesAgo, NOW } from "../../../test/board.fake";
 import {
   DASHBOARD_REFRESH_MS,
   dashboardBusiness,
   dashboardState,
   elapsedText,
+  isEmptyDashboard,
   msToNextMinute,
   refreshEvery,
 } from "./dashboard";
@@ -73,6 +74,17 @@ describe("dashboard states", () => {
 
     expect(offline).toBe("offline");
     expect(unavailable).toBe("offline");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0935-unpaid-needs-you (B590)
+describe("dashboard with an unpaid invoice", () => {
+  it("Given a day with no jobs and a waiting invoice, then the board is not empty", () => {
+    const quiet = isEmptyDashboard(board());
+    const waiting = isEmptyDashboard(board({ unpaid: { invoices: 1, totalCents: 0 } }));
+
+    expect(quiet).toBe(true);
+    expect(waiting).toBe(false);
   });
 });
 

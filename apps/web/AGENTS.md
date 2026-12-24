@@ -131,7 +131,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   words; the API orders the rows, never sort them here. Buttons of Needs you: Assign opens the
   calendar's `AssignJob` on Today (`hooks/use-assigning.ts`), Review and Settle up are links
   (`/jobs`, `moneyQuestionsHref`, `moneySettleHref`), Money ones only when Money shows the
-  same business. A failed schedule is said in its card only; a held one that can't reload shows
+  same business. The unpaid invoices row (B590, the board's `unpaid`) is always last and not in "3 more"; its
+  Review opens `UNPAID_JOBS_HREF`. A failed schedule is said in its card only; a held one that can't reload shows
   the page's "Couldn't refresh" banner.
   A day with no jobs keeps the whole page (B559): `EmptyRow`s, and `HourLines` in the schedule. An empty board in the
   drawer's business (first with `job.create`) asks `searchJobs` (`businessId`, `limit` 1) on the same poll (B286): with
