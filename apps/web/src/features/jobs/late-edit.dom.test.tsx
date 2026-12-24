@@ -96,7 +96,7 @@ describe("an edit refused late", () => {
     ],
     ["404", refused(404, "not_found"), GONE],
     ["`illegal_status_change`", refused(409, "illegal_status_change"), GONE],
-    ["403", refused(403, "permission_denied"), GONE],
+    ["403", refused(403, "permission_denied"), "You can't edit jobs in this business."],
     [
       "no answer",
       refused(503, "service_unavailable"),

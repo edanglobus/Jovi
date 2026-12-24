@@ -39,7 +39,7 @@ Each line becomes one test with the same words. "The shared dialog" is `Dialog` 
 
 ## The slow tests (B516)
 
-- [x] Given the three slowest close job tests of `shape.md`, then each case is a test of its own with every check it had; in the two loops of five none takes over half of what its loop took (the loop of two is only split, see `shape.md`)
+- [ ] Given the three slowest close job tests of `shape.md`, then each case is a test of its own with every check it had, and none takes over half of what its loop took
 
 ## Whole
 

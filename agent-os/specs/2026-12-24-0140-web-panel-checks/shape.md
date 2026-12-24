@@ -40,7 +40,8 @@ Title: "Couldn't change AC service call · #1042" (its number). The reason:
 | --------------------------------- | -------------------------------------------------------- |
 | `tech_busy`                       | The tech has another job then. (as a late assign)        |
 | `validation_failed`               | the API's first message                                  |
-| 404, `illegal_status_change`, 403 | This job can't be edited anymore. (as in the form)       |
+| 404, `illegal_status_change`      | This job can't be edited anymore. (as in the form)       |
+| 403                               | You can't edit jobs in this business.                    |
 | no answer (`service_unavailable`) | No answer came back. Open the job to see if it changed.  |
 | another 5xx                       | Something went wrong. Open the job to see if it changed. |
 | anything else                     | Something went wrong. Open the job to change it again.   |
@@ -63,7 +64,8 @@ slow, so it goes along. No timeout is raised.
 
 After: the five late words 0.5 to 0.6 s each, the five methods 0.3 to 0.4 s, all under half. The loop of two
 does not get there: 0.7 to 1.1 s each, next to 1.6 to 2.1 s for its loop on the same busy machine. Two
-cases can't both be under half of what they took together.
+cases can't both be under half of what they took together, so that acceptance line stays open and B516 stays in
+the backlog for that loop.
 
 ## Decisions (Autopilot default, Edan can change)
 

@@ -698,6 +698,7 @@ export const en = {
   "jobs.edit.failed": "Couldn't save the changes. Try again.",
   // An edit refused after its form went (B550).
   "jobs.edit.lateFailed": "Couldn't change {job}",
+  "jobs.edit.lateNoAccess": "You can't edit jobs in this business.",
   "jobs.edit.lateNoAnswer": "No answer came back. Open the job to see if it changed.",
   "jobs.edit.lateMaybe": "Something went wrong. Open the job to see if it changed.",
   "jobs.edit.lateOther": "Something went wrong. Open the job to change it again.",
