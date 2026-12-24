@@ -1,12 +1,11 @@
 // The Name, Phone and Address rows (B474).
-import { type BusinessDetails, oneLine } from "@jovi/shared";
+import { addressBody, BUSINESS_NAME_MAX_LENGTH, type BusinessDetails, oneLine } from "@jovi/shared";
 import { Input } from "@jovi/ui/web";
 import { useEffect } from "react";
 import { t } from "../../../i18n";
 import { phoneText } from "../../ui";
 import {
   ADDRESS_FIELDS,
-  addressBody,
   addressForm,
   addressLine,
   checkAddress,
@@ -14,7 +13,6 @@ import {
   checkPhone,
   type FieldErrors,
   isSameAddress,
-  NAME_MAX_LENGTH,
 } from "../business-details";
 import type { DetailsChange } from "../hooks/use-business-details";
 import type { OpenRow, Rows } from "../hooks/use-open-row";
@@ -91,7 +89,7 @@ export function NameRow({ rows, business, save, onTyped }: TextRowProps) {
           type="text"
           title={title}
           start={business.name}
-          maxLength={NAME_MAX_LENGTH}
+          maxLength={BUSINESS_NAME_MAX_LENGTH}
           check={checkName}
           send={(name) => save({ name: oneLine(name) })}
           onTyped={onTyped}

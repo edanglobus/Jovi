@@ -60,4 +60,34 @@ describe("@jovi/ui/web ColumnChart", () => {
     expect(out).toContain(november.title);
     expect(out).not.toContain("tabindex");
   });
+
+  // Spec: agent-os/specs/2026-12-24-0730-web-customers-come-back (shape.md, Web).
+  it("Given a part with a `number`, then it is drawn inside the part and hidden from screen readers: the column's words say it once", () => {
+    const parts = [
+      { tone: "solid" as const, size: 0.25, number: "20" },
+      { tone: "gray" as const, size: 0.75, number: "62" },
+    ];
+    const july = { id: "07", label: "Jul", title: "July: twenty and more", top: false, parts };
+
+    const out = renderToStaticMarkup(<ColumnChart columns={[july]} scale={[]} />);
+
+    expect(out.match(/>20</g)).toHaveLength(1);
+    expect(out.match(/>62</g)).toHaveLength(1);
+    expect(out).toMatch(/aria-hidden="true"[^>]*>(<[^>]*>)*20</);
+    expect(out).toMatch(/aria-hidden="true"[^>]*>(<[^>]*>)*62</);
+  });
+
+  it("Given a part too low for its number, then the part is drawn without it", () => {
+    const parts = [
+      { tone: "solid" as const, size: 0.02, number: "2" },
+      { tone: "gray" as const, size: 0.98, number: "98" },
+    ];
+    const july = { id: "07", label: "Jul", title: "July: two and more", top: false, parts };
+
+    const out = renderToStaticMarkup(<ColumnChart columns={[july]} scale={[]} />);
+
+    expect(out).toContain("height:2.00%");
+    expect(out).not.toContain(">2<");
+    expect(out).toContain(">98<");
+  });
 });

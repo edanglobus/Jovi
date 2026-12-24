@@ -283,20 +283,20 @@ string, `packages/ui` never calls `t()`.
 Text props only, as the composites. The app can't style with classes (`styles.css` scans only
 `src/web`), so the shell's layout lives here.
 
-| Name          | Props                                                                                                                                                                         |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                     |
-| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                        |
-| `StatStrip`   | `items` `{label, value, line?, bars?}[]`: numbers in one card (B346), `bars` `{size, title, top?}[]` the months behind it, `title` read aloud (B460)                          |
-| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                    |
-| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330)            |
-| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                         |
-| `GroupCard`   | `title`, `line?` (under it), `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                  |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column), `amountTone?` good \| bad (B346)     |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                             |
-| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                                       |
-| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                                    |
-| `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `avatar?` (a name: a page about one person), `badge?`, `subtitle?`, `actions?` (row at the end); 32 px under it |
+| Name          | Props                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                                   |
+| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                                      |
+| `StatStrip`   | `items` `{label, value, line?, bars?}[]`, `divided?` (lines between them, B465): numbers in one card (B346), `bars` `{size, title, top?}[]` the months behind it, `title` read aloud (B460) |
+| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                                  |
+| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330)                          |
+| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                                       |
+| `GroupCard`   | `title`, `line?` (under it), `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                                |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column), `amountTone?` good \| bad (B346)                   |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                                           |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                                                     |
+| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                                                  |
+| `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `avatar?` (a name: a page about one person), `badge?`, `subtitle?`, `actions?` (row at the end); 32 px under it               |
 
 - A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search
   `Input` (`type="search"`) is a pill. `Segmented` stays on one line and scrolls sideways
@@ -312,11 +312,12 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   - `BarList` `rows` `{id, label, line?, lineWords?, value, size?, href?, name?}[]`,
     `top?` (the row in full blue; else none), `lineBelow?`; a row's `tone?` is a square before its label, for the
     rows of a `SplitBar` with `hideWords` or a `SquareRow` `tones` (one square per thing counted) above them (B463)
-  - `ColumnChart` `columns` `{id, label, title, top, parts, tip?, href?, name?}[]`, `scale` (stacked from `parts`; a plain
-    column with a `tip` is a Tab stop); `ChartLegend` `items` `{label, tone}[]`
+  - `PersonList` `rows` `{id, name, line, end?}[]`: people in a card, with a Call at the end (B465); in a `GroupCard` use `ListRow`
+  - `ColumnChart` `columns` `{id, label, title, top, parts, tip?, href?, name?}[]`, `scale` (`[]`: none; stacked from `parts`; a plain
+    column with a `tip` is a Tab stop); a part's `number?` is drawn in it when it fits, so say it in `title` and `tip`; `ChartLegend` `items` `{label, tone}[]`
   - `RunningChart` (in a tinted card) `days`, `lines` `{id, label, look, points}[]`, `marks?`,
     `dayLabel?`; `HeatGrid` `columns`, `rows`, with `HeatLegend`; `SplitBar` `parts`;
-    `RankTable` `columns`, `rows` (cells can be `marked`: the best one; nothing in a cell may be
+    `RankTable` `columns`, `rows`, `nameOnTop?` (three long numbers: under the name on a phone) (cells can be `marked`: the best one; nothing in a cell may be
     `relative`, or it takes the row link's clicks)
   - `PeriodPicker` `label`, `value`, `items`, `back`, `forward`: a `Menu` between two arrows
   - Colors are `chart/*` tokens: the one bar that matters `chart/kept`, the rest `chart/light`,

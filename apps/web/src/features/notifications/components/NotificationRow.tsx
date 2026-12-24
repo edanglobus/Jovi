@@ -1,7 +1,8 @@
 import type { ClientListedNotification } from "@jovi/shared";
+import { Button } from "@jovi/ui/web";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { Button, muted, text } from "../../ui";
+import { muted, text } from "../../ui";
 import { useNotificationRow } from "../hooks/use-notifications";
 
 const dot = (background: string): CSSProperties => ({
@@ -43,7 +44,12 @@ export function NotificationRow({ item, time }: { item: ClientListedNotification
         ) : null}
         {row.download ? (
           <div style={{ marginBlockStart: "var(--space-sm)" }}>
-            <Button variant="ghost" onPress={row.onDownload} disabled={row.downloading}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => row.onDownload()}
+              disabled={row.downloading}
+            >
               {t("notifications.download")}
             </Button>
           </div>

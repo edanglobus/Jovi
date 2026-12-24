@@ -1,8 +1,9 @@
 // The fields of setup step 4 (B472): techs or alone, and the default tech share.
+import { shareOf } from "@jovi/shared";
 import { ChoiceTiles } from "@jovi/ui/web";
 import { useId } from "react";
 import { t } from "../../../i18n";
-import { ShareField, ShareStep, shareOf } from "../../ui";
+import { ShareField, ShareStep } from "../../ui";
 import type { SetupTechsState } from "../hooks/use-setup-techs";
 
 const CHOICES = [

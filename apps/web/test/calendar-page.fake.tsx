@@ -162,6 +162,7 @@ export const boardAnswer = () => {
     revenueCents: 0,
     needsYou: [],
     needsYouCount: 0,
+    unpaid: null,
     techs: world.techs,
     totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
     settleUpOn: "2026-12-25",

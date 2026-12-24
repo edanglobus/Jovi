@@ -195,8 +195,9 @@ describe("closing", () => {
     expect(closes()).toHaveLength(1);
   });
 
-  it("Given any failed close, then the reason shows and everything typed is still there", async () => {
-    for (const code of ["service_unavailable", "internal_error", "rate_limited"]) {
+  it.each(["service_unavailable", "internal_error", "rate_limited"])(
+    "Given any failed close (%s), then the reason shows and everything typed is still there",
+    async (code) => {
       api.answers.closeJob = () => failed(code);
       await filled();
       await addPart("Deadbolt", "12.00");
@@ -204,12 +205,12 @@ describe("closing", () => {
 
       await press(closeButton());
 
-      expect(dialog()?.querySelector('[role="alert"]'), code).not.toBeNull();
-      expect(panel(), code).not.toBe(before);
-      expect(typed(), code).toEqual({ amount: "130.00", method: true, parts: true });
-      expect(isOff(closeButton()), code).toBe(false);
-    }
-  });
+      expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull();
+      expect(panel()).not.toBe(before);
+      expect(typed()).toEqual({ amount: "130.00", method: true, parts: true });
+      expect(isOff(closeButton())).toBe(false);
+    },
+  );
 
   it("Given the tech closed it meanwhile, when the close answers 409 `illegal_status_change` or 404, then the panel says the job changed, offers Back to the job and reads it again", async () => {
     for (const code of ["illegal_status_change", "not_found"]) {

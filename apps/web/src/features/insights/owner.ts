@@ -40,7 +40,7 @@ const words = ownerInsightWords({
   methodName: (method) => t(`jobs.payment.${method}`),
   reasonName: (reason) => t(`jobs.cancel.${reason}`),
 });
-export const { firstJobsCards } = words;
+export const { beforeLine, dayName, firstJobsCards, nothingToName } = words;
 
 /** "December so far" while the month runs, else "November". */
 const monthLabel = (insights: OwnerInsights, month: string, form: "monthOnly" | "short") => {
@@ -221,7 +221,7 @@ export function techJobTypes(insights: OwnerInsights) {
           type: words.jobTypeName(rows, title.mostKeptId),
           name: techOf(insights) ?? "",
         })
-      : words.nothingToName(title));
+      : nothingToName(title));
   return {
     head: head(t("insights.keptByType"), says),
     top: card.top,
@@ -398,8 +398,7 @@ function sameJobTitle(
   nameOf: (id: string) => string,
 ) {
   if (title.kind === "same_price") return t("insights.chargesSame", { name });
-  if (title.kind === "not_enough_jobs" || title.kind === "no_jobs")
-    return words.nothingToName(title);
+  if (title.kind === "not_enough_jobs" || title.kind === "no_jobs") return nothingToName(title);
   return t(title.kind === "charges_more" ? "insights.chargesMore" : "insights.chargesLess", {
     name,
     amount: money(title.differenceCents),

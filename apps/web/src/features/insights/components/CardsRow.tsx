@@ -15,6 +15,16 @@ const box = (minWidth: number, grow: number): CSSProperties => ({
 /** One card's part of a row: how narrow it gets before it wraps, and its share of what is left. */
 export type CardWidth = { min: number; grow: number };
 
+/** A month's first card beside its six months. */
+export const TOP_WIDTHS: readonly CardWidth[] = [
+  { min: 320, grow: 9 },
+  { min: 460, grow: 22 },
+];
+/** Two cards of the same width. */
+export const HALVES = { minWidth: 420 };
+/** At the card's bottom, however high its neighbor is. */
+export const atBottom: CSSProperties = { marginBlockStart: "auto" };
+
 /** `widths`: one per card; left out, all cards are `minWidth` or wider, and equal. */
 export function CardsRow({
   minWidth = 280,
@@ -45,6 +55,12 @@ const skeleton = (blockSize: number): CSSProperties => ({
   borderRadius: "var(--radius-lg)",
   background: "var(--color-soft)",
 });
+
+/** As high as a card with its three rows, so nothing below jumps. */
+const CARD_HEIGHT = 340;
+
+/** One gray box in a card's place. */
+export const CardLoading = () => <div data-skeleton="card" style={skeleton(CARD_HEIGHT)} />;
 
 /** 07 Loading: gray boxes in the cards' place. */
 export function CardsLoading({

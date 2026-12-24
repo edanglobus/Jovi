@@ -1,5 +1,6 @@
+import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Button, muted, text } from "../../ui";
+import { muted, text } from "../../ui";
 import type { SettleView } from "../hooks/use-settle";
 import type { SettleDialog } from "../settle";
 
@@ -34,12 +35,13 @@ export function SettleConfirm({
         </p>
       ) : null}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-sm)" }}>
-        <Button variant="ghost" onPress={settle.cancel}>
+        <Button variant="secondary" size="sm" onClick={() => settle.cancel()}>
           {words.cancel}
         </Button>
         <Button
+          size="sm"
           disabled={!canSend || settle.sending}
-          onPress={() => {
+          onClick={() => {
             if (canSend) settle.confirm();
           }}
         >

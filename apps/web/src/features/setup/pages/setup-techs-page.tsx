@@ -1,9 +1,10 @@
 // `/setup/techs`, setup step 4 (B472, design v4/onboarding/web-setup-4-techs-and-share). Thin: the state is
 // `use-setup-techs.ts`.
+import { shareOf } from "@jovi/shared";
 import { Navigate, useSearch } from "@tanstack/react-router";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
-import { ErrorState, LoadingState, shareOf } from "../../ui";
+import { ErrorState, LoadingState } from "../../ui";
 import { SetupPage } from "../components/SetupPage";
 import { SplitPreview } from "../components/SplitPreview";
 import { TechsForm } from "../components/TechsForm";
