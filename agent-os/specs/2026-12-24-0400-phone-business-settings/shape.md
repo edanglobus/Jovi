@@ -30,11 +30,11 @@ A card at the top of Me, before the other rows: one row per business where the t
 
 ## Routes
 
-| Route                             | Opens as | Shows                                                    |
-| --------------------------------- | -------- | -------------------------------------------------------- |
-| `/business/[businessId]`          | page     | Business settings                                        |
-| `/business/[businessId]/[part]`   | page     | `contact`, `address`, `reviews`, `share` or `time-zone`  |
-| `/job-types/[businessId]`, `/team/[businessId]`, `/team/invite/[businessId]` | as today | Unchanged. Get started still opens the first and last |
+| Route                                                                        | Opens as | Shows                                                   |
+| ---------------------------------------------------------------------------- | -------- | ------------------------------------------------------- |
+| `/business/[businessId]`                                                     | page     | Business settings                                       |
+| `/business/[businessId]/[part]`                                              | page     | `contact`, `address`, `reviews`, `share` or `time-zone` |
+| `/job-types/[businessId]`, `/team/[businessId]`, `/team/invite/[businessId]` | as today | Unchanged. Get started still opens the first and last   |
 
 An unknown part goes back to the page. The business id is checked against the token first: a business the person can't
 manage reads nothing and says "The owner manages this business".
@@ -43,17 +43,17 @@ manage reads nothing and says "The owner manages this business".
 
 Title: the business's name. "‹ Me".
 
-| Part               | Row                  | Value                                 | Opens                       | Needs                             |
-| ------------------ | -------------------- | ------------------------------------- | --------------------------- | --------------------------------- |
-| What customers see | Name and phone       | none                                  | `contact`                   | `business.manage`                 |
-|                    | Address              | "Not set", or none when set           | `address`                   | `business.manage`                 |
-|                    | Google reviews       | "On" or "Not set"                     | `reviews`                   | `business.manage`                 |
-| Work and pay       | Job types and prices | how many                              | `/job-types/<id>`           | `team.manage`                     |
-|                    | Tech share           | "35%"                                 | `share`                     | `business.manage` + `team.manage` |
-|                    | Settle-up day        | "Friday"                              | today's sheet, on this page | `business.manage`                 |
-| People             | Team                 | "3 techs" (active, not who manages)   | `/team/<id>`                | `team.manage`                     |
-|                    | Invite a tech        | none                                  | `/team/invite/<id>`         | `team.manage`                     |
-| Region             | Time zone            | "Central"; not a US zone: its city    | `time-zone`                 | `business.manage`                 |
+| Part               | Row                  | Value                               | Opens                       | Needs                             |
+| ------------------ | -------------------- | ----------------------------------- | --------------------------- | --------------------------------- |
+| What customers see | Name and phone       | none                                | `contact`                   | `business.manage`                 |
+|                    | Address              | "Not set", or none when set         | `address`                   | `business.manage`                 |
+|                    | Google reviews       | "On" or "Not set"                   | `reviews`                   | `business.manage`                 |
+| Work and pay       | Job types and prices | how many                            | `/job-types/<id>`           | `team.manage`                     |
+|                    | Tech share           | "35%"                               | `share`                     | `business.manage` + `team.manage` |
+|                    | Settle-up day        | "Friday"                            | today's sheet, on this page | `business.manage`                 |
+| People             | Team                 | "3 techs" (active, not who manages) | `/team/<id>`                | `team.manage`                     |
+|                    | Invite a tech        | none                                | `/team/invite/<id>`         | `team.manage`                     |
+| Region             | Time zone            | "Central"; not a US zone: its city  | `time-zone`                 | `business.manage`                 |
 
 - A row without its permission is not shown and its read is not asked; a part with no rows has no title
 - Reads: `getBusinessDetails` (the key Money's settle-up day uses today), `getBusinessSplit`, today's job types read, and
@@ -74,13 +74,13 @@ Title: the business's name. "‹ Me".
 - 403 or 404 to a save: the page says who manages the business and the typed values go
 - A 400 puts its line under its field. A background read never changes what is typed. Back drops it without asking
 
-| Page      | Fields and words                                                                                                                                                |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| contact   | Name (1 to 80), Phone (blank sends null). "On receipts, invoices and emails."                                                                                      |
-| address   | Street, Unit (optional), City, State, ZIP; sent whole; country as saved, else US. Not cleared here. "Customer emails need it: without an address none are sent."  |
+| Page      | Fields and words                                                                                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| contact   | Name (1 to 80), Phone (blank sends null). "On receipts, invoices and emails."                                                                                        |
+| address   | Street, Unit (optional), City, State, ZIP; sent whole; country as saved, else US. Not cleared here. "Customer emails need it: without an address none are sent."     |
 | reviews   | Search from 3 characters, 300 ms after the last key, one session token per opening, up to 5 places to pick, the saved one picked, Remove. An old answer never counts |
-| share     | See below                                                                                                                                                       |
-| time-zone | The seven US zones, and the saved one when it is another; a check on the pick. "Sets the day a job belongs to"                                                      |
+| share     | See below                                                                                                                                                            |
+| time-zone | The seven US zones, and the saved one when it is another; a check on the pick. "Sets the day a job belongs to"                                                       |
 
 Settle-up day keeps today's sheet, words and save.
 
@@ -107,13 +107,13 @@ the words stay in each app's `en.ts`, the same sentences as the web's.
 
 ## Existing tests that change
 
-| File                                          | What changes                                                                                   |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `business-settings/settle-up-day.test.ts`     | Only "row on the Me tab": the row is on Business settings now. Sheet and save lines stay as is |
-| `business-settings/job-types.test.ts`         | Only "Entry": the row is on Business settings, for each business. The rest stays as is         |
-| `team/invite-tech.test.ts`                    | The Team row is on Business settings, for each business                                        |
-| `help/help.test.ts`                           | "Go to Me, tap your business, then Invite a tech."                                             |
-| Any that reads Team's "‹ Me"                  | Team goes back to "‹ Business"                                                                 |
+| File                                      | What changes                                                                                   |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `business-settings/settle-up-day.test.ts` | Only "row on the Me tab": the row is on Business settings now. Sheet and save lines stay as is |
+| `business-settings/job-types.test.ts`     | Only "Entry": the row is on Business settings, for each business. The rest stays as is         |
+| `team/invite-tech.test.ts`                | The Team row is on Business settings, for each business                                        |
+| `help/help.test.ts`                       | "Go to Me, tap your business, then Invite a tech."                                             |
+| Any that reads Team's "‹ Me"              | Team goes back to "‹ Business"                                                                 |
 
 ## Size
 
