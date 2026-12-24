@@ -134,6 +134,15 @@ export function holdsBody(invoice: Invoice, body: PricedFormBody): boolean {
 /** Its PDF says paid though it isn't; not said once nobody can open that PDF. */
 export const pdfSaysPaid = (invoice: Invoice): boolean => invoice.wentOutPaid && !isErased(invoice);
 
+/** How an action went, in one line. */
+export type LineNotice = { kind: "done" | "refused"; line: string };
+
+/** What to say after Mark paid. A repeat answers the invoice as it is now: someone may have undone it. */
+export const paidNotice = ({ status, number }: Invoice): LineNotice =>
+  status === "paid"
+    ? { kind: "done", line: t("invoices.markedPaid", { number }) }
+    : { kind: "refused", line: t("invoices.refused.notPaid") };
+
 export const invoiceHref = (jobId: string): string => `/jobs/${encodeURIComponent(jobId)}/invoice`;
 
 /** "Dec 22, 2026" by the business's day. */

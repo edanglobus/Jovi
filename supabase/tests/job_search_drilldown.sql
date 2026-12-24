@@ -165,13 +165,13 @@ $$;
 
 -- Schema (run as the owner of the database).
 select is(
-  (select case when to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)') is null then 'missing'
+  (select case when to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz, boolean)') is null then 'missing'
      else coalesce(string_agg(r, ',' order by r), 'none') end
      from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
-    where to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)') is null
-       or has_function_privilege(r, to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz)')::oid, 'EXECUTE')),
+    where to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz, boolean)') is null
+       or has_function_privilege(r, to_regprocedure('jobs.search_jobs(uuid, text, text[], uuid[], uuid[], uuid, text[], integer, integer, timestamptz, timestamptz, timestamptz, uuid, integer, text[], integer[], integer[], timestamptz, timestamptz, text[], timestamptz, timestamptz, boolean)')::oid, 'EXECUTE')),
   'jovi_api',
-  'Given the migration, when it ran, then only jovi_api may call the 22 argument jobs.search_jobs (B497), and the older ones are gone'
+  'Given the migration, when it ran, then only jovi_api may call the 23 argument jobs.search_jobs (B564), and the older ones are gone'
 );
 
 select pg_temp.as_caller(pg_temp.u('a', '1'));

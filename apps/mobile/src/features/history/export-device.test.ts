@@ -64,7 +64,7 @@ describe("History export (B489)", () => {
     run.mutate({
       ctx: { businessId: BUSINESS, month: "2026-11", timeZone: "America/Chicago" },
       filters: defaultHistoryFilters(),
-      totals: [{ businessId: BUSINESS, jobs: 1, amountCents: 100 }],
+      totals: [{ businessId: BUSINESS, jobs: 1, amountCents: 100, unpaidCents: 0 }],
       press: "new",
     });
     await pressed.work;

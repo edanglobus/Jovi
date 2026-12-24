@@ -181,6 +181,21 @@ PR #870 changes `JobDrawer`, `CancelDialog`, `PartsConfirmDialog`, `EditJob`, `P
 - The Excel export takes `unpaid` too, as it shares the filters; no button offers it and it gets no column
 - The invoice's details (lines, email state) stay on its page. The row only says what Mark paid needs
 
+- Build: `jobs.my_unpaid_invoices` holds who may know of an unpaid invoice, so both lists share the rule.
+  `NoticeLine` joins the invoices door: the line over the table is the invoice page's own
+- Build: a 404 has its own words, "This invoice can't be marked paid any more": the invoice page's line says
+  "This is the invoice as it is now", and none shows here
+- Build: a check opened again is a new action with a new key; Confirm in the same open check keeps its key.
+  The line goes when a view or filter is picked
+- Build: "No unpaid jobs" shows only when nothing else is on; with a search it is "No jobs match these filters"
+
+## The unique index can't fail on saved rows
+
+Only `documents.*` functions write invoices, each under the job's lock. A new version starts only from the
+newest one, when that is not a draft and no version is paid. Its send first makes the version before it
+`replaced`, and is refused while a version is paid, so an undone paid mark never stands beside a newer sent
+one. Were a row wrong all the same, the migration stops the deploy and the running version stays.
+
 ## Questions for Edan (not blocking)
 
 - A canceled job with a sent invoice stays in the Unpaid view and total for good, unless it is marked paid.
@@ -196,6 +211,6 @@ PR #870 changes `JobDrawer`, `CancelDialog`, `PartsConfirmDialog`, `EditJob`, `P
 
 `packages/shared/src/contract`, `packages/shared/src/index.ts`, `apps/api/openapi.yaml`,
 `apps/api/src/modules/jobs`, `apps/web/src/features/jobs`, `apps/web/src/features/invoices`,
-`apps/web/src/i18n/en.ts`, `apps/web/test`, test builders in `apps/mobile` and `apps/api/src/modules/analytics`,
+`apps/web/src/i18n/en.ts`, `apps/web/test`, `apps/mobile/src/features/search`, test builders in `apps/mobile` and `apps/api/src/modules/analytics`,
 `supabase/migrations` (new files), `supabase/tests`, `supabase/AGENTS.md`, `apps/web/AGENTS.md`,
 `agent-os/product/architecture.md`, `agent-os/product/glossary.md`. Tables: an index on `documents.invoices`.
