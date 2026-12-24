@@ -1,8 +1,9 @@
 // Spec: agent-os/specs/2026-12-24-0643-phone-estimates, "Send, Resend and new version" and "Decided by hand
 // (owner)" (B485). The real page over a fake API; what is assumed of it is in fake-estimates.ts.
+import type { Estimate } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { leave, seen, start } from "../../../test/screen.fake";
+import { leave, type Page, seen, start } from "../../../test/screen.fake";
 import {
   A,
   type Api,
@@ -167,6 +168,14 @@ describe("send by email", () => {
 });
 
 describe("send again", () => {
+  /** Version 1's email failed, and words are typed on version 2. */
+  const typedOverFailed = async () => {
+    api.world.estimates = twoVersions({ status: "sent", emailFailedAt: FAILED_AT });
+    const page = await openEstimate();
+    await type(page, "note", "Words for version 2");
+    return page;
+  };
+
   it.each([
     ["failed", { emailFailedAt: FAILED_AT }, "The email didn't go out"],
     ["went to an old address", { emailChanged: true }, "The customer's email changed"],
@@ -203,10 +212,8 @@ describe("send again", () => {
   });
 
   it("Given a version 2 draft over a version 1 whose email failed, when Resend is pressed, then version 1 is sent again and what is typed on version 2 stays", async () => {
-    api.world.estimates = twoVersions({ status: "sent", emailFailedAt: FAILED_AT });
+    const page = await typedOverFailed();
     const [first] = api.world.estimates;
-    const page = await openEstimate();
-    await type(page, "note", "Words for version 2");
 
     await page.press("Resend");
 
@@ -215,6 +222,93 @@ describe("send again", () => {
     ]);
     expect(valuesOf(page, "note")).toEqual(["Words for version 2"]);
     expect(isOff(page, "Save draft")).toBe(false);
+  });
+
+  it("Given text typed on version 2 while another person saved it, when Resend of version 1 runs between two saves, then both saves write nothing and the page still says it changed", async () => {
+    const page = await typedOverFailed();
+    api.savedByAnother();
+
+    await page.press("Save draft");
+    await page.press("Resend");
+    await page.press("Save draft");
+
+    expect(api.writes().map(({ id }) => id)).toEqual(["resendEstimate"]);
+    expect(api.newest().lines.map(({ text }) => text)).toEqual(["Their line"]);
+    expect(page.text()).toContain("This estimate changed since you opened it");
+    expect(valuesOf(page, "note")).toEqual(["Words for version 2"]);
+  });
+
+  it.each([
+    [409, "estimate_approved", "The customer already approved a version of this estimate", true],
+    [422, "no_customer_email", "no email", true],
+    [429, "rate_limited", "Too many tries. Try again later.", false],
+  ])(
+    "Given a Resend refused with %s `%s`, then a line says why, the page reads again when something changed, and what is typed on version 2 stays",
+    async (status, code, why, readsAgain) => {
+      const page = await typedOverFailed();
+      const [first, second] = api.world.estimates as [Estimate, Estimate];
+      api.routes.resendEstimate = () => {
+        if (code === "estimate_approved") {
+          api.world.estimates = [{ ...first, status: "approved" }, second];
+        }
+        return refused(status, code);
+      };
+      const before = api.reads();
+
+      await page.press("Resend");
+
+      expect(page.text()).toContain(why);
+      expect(api.reads() > before).toBe(readsAgain);
+      expect(valuesOf(page, "note")).toEqual(["Words for version 2"]);
+      expect(isOff(page, "Save draft")).toBe(false);
+    },
+  );
+
+  it.each([
+    ["a customer with no saved email", () => Object.assign(api.world, { email: null })],
+    ["a done job", () => Object.assign(api.world, { jobStatus: "done" })],
+    ["a canceled job", () => Object.assign(api.world, { jobStatus: "canceled" })],
+  ])(
+    "Given a sent estimate whose email failed and %s, when the page shows, then there is no Resend",
+    async (_, given) => {
+      given();
+
+      const page = await openAs("sent", { emailFailedAt: FAILED_AT });
+
+      expect(page.words()).toContain("Sent");
+      expect(isOff(page, "Resend")).toBeUndefined();
+    },
+  );
+});
+
+describe("read only", () => {
+  const expectNoAction = (page: Page) => {
+    expect(hasFields(page)).toBe(false);
+    for (const action of [...SENDS, "Add item", "Make a new version", "Resend"]) {
+      expect([action, isOff(page, action)]).toEqual([action, undefined]);
+    }
+  };
+
+  it.each(["done", "canceled"] as const)(
+    "Given a %s job with a draft, when the page shows, then it is read only with no action",
+    async (status) => {
+      api.world.jobStatus = status;
+
+      const page = await openAs("draft");
+
+      expect(page.words()).toEqual(expect.arrayContaining(["Draft", "$469.81"]));
+      expectNoAction(page);
+    },
+  );
+
+  it("Given a version 2 draft over an approved version 1, when the page shows, then it shows version 1 and Approved with no action", async () => {
+    api.world.estimates = twoVersions({ status: "approved" }, { taxBasisPoints: 0 });
+
+    const page = await openEstimate();
+
+    expect(page.words()).toEqual(expect.arrayContaining(["Version 1", "Approved", "$469.81"]));
+    expect(page.words()).not.toContain("Draft");
+    expectNoAction(page);
   });
 });
 
@@ -302,10 +396,10 @@ describe("decided by hand", () => {
     },
   );
 
-  it("Given an approval answers, then the page shows Approved with the day and how, no action, and Owner job and Jobs read their price again", async () => {
+  it("Given an approval answers, then the page shows Approved with the day and how, no action, and Owner job, the job page and Jobs read their price again", async () => {
     const page = await openAs("sent");
     const client = seen.client as QueryClient;
-    const priced = [["ownerJob", A, JOB, "detail"], ["jobsSearch"]];
+    const priced = [["ownerJob", A, JOB, "detail"], ["jobWork", A, JOB, "ann"], ["jobsSearch"]];
     for (const key of priced) client.setQueryData(key, {});
     await page.press("Mark approved");
     await pickWay(page, "By phone");
@@ -319,6 +413,7 @@ describe("decided by hand", () => {
     }
     // Not there any more counts too: it is read when that screen shows.
     expect(priced.map((key) => client.getQueryState(key)?.isInvalidated ?? true)).toEqual([
+      true,
       true,
       true,
     ]);

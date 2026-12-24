@@ -314,6 +314,22 @@ describe("offline", () => {
     },
   );
 
+  it.each(["Save draft", "Send by email", "Mark approved", "Mark declined", "Resend"])(
+    "Given no network and typed text, when %s is pressed, then a line says nothing was saved and the typed text stays",
+    async (action) => {
+      api.world.estimates = twoVersions({ status: "sent", emailFailedAt: FAILED_AT });
+      const page = await openEstimate();
+      await type(page, "note", "My words");
+      seen.api = offline;
+
+      await page.press(action);
+
+      expect(page.text()).toContain("No internet. Nothing was saved");
+      expect(asks(page)).toBe(false);
+      expect(valuesOf(page, "note")).toEqual(["My words"]);
+    },
+  );
+
   it("Given no network, when a save is pressed, then the typed text stays, and another text gets a new Idempotency-Key", async () => {
     const page = await openEstimate();
     await fillItem(page, "My line", "1", "10");

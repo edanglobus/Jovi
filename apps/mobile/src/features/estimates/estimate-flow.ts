@@ -194,8 +194,10 @@ export function createEstimateFlow(deps: {
   /** The API said no because something changed: read all again, and say why nothing happened. */
   function showAsItIsNow(line: string) {
     set({ check: null });
+    // A resend is about the version before the draft, so what is typed over the draft stays.
+    const isResend = state.busy === "resend";
     return client.invalidateQueries({ queryKey: deps.pageKey }).then(() => {
-      set(AS_SAVED);
+      if (!isResend) set(AS_SAVED);
       refuse(line);
     });
   }
@@ -203,12 +205,16 @@ export function createEstimateFlow(deps: {
   /** The saved estimate as it is right now; null once the page was left or it is refused. */
   const readNow = () => client.fetchQuery(query).then((now) => (isOpen ? now : null));
 
-  /** An answer takes the place of what was held; text typed since `sent` went out stays. */
-  const hold = (held: HeldEstimate, sent?: EstimateForm) =>
+  /** An answer takes the place of what was held. */
+  const put = (answer: () => HeldEstimate) =>
     // A read asked before the write must not land over it.
     client.cancelQueries({ queryKey }).then(() => {
-      if (!isOpen) return;
-      client.setQueryData(queryKey, held);
+      if (isOpen) client.setQueryData(queryKey, answer());
+    });
+
+  /** The same for a new draft or status: text typed since `sent` went out stays, now over that one. */
+  const hold = (held: HeldEstimate, sent?: EstimateForm) =>
+    put(() => held).then(() => {
       const { typed } = state;
       if (typed && typed.form !== sent) set({ typed: { ...typed, base: held.newest } });
       else set({ typed: null, openItem: null });
@@ -287,8 +293,8 @@ export function createEstimateFlow(deps: {
         calls.resendEmail(from.id, key),
       )
       .then((answer) =>
-        // What is typed over a draft stays: a resend is about the version before it.
-        hold(withVersion(heldNow(), answer)).then(() => {
+        // Typed text keeps the draft it started from: over a newer one, a save would hide their change.
+        put(() => withVersion(heldNow(), answer)).then(() => {
           // Still marked: the line about it stays and says it.
           if (emailMark(answer) !== null) return;
           const line = email ? t("estimates.resent", { email }) : t("estimates.resentNoAddress");

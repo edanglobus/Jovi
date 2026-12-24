@@ -25,8 +25,9 @@ export function useEstimateFlow(
       jobId,
       query: estimateOptions(api.call, ids),
       pageKey: pageKey(ids),
-      // Owner job and the Jobs list show the job's price; their features can't be imported here.
-      pricedKeys: [["ownerJob", businessId, jobId], ["jobsSearch"]],
+      // Owner job, the tech's job page and the Jobs list show the job's price; their features can't be
+      // imported here.
+      pricedKeys: [["ownerJob", businessId, jobId], ["jobWork", businessId, jobId], ["jobsSearch"]],
       facts: () => latest.current,
       newKey: randomUUID,
     }),

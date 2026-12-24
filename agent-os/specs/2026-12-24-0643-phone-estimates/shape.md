@@ -98,6 +98,8 @@ Send by email asks in the shared `Dialog`. The "..." of the design has nothing l
   internet. Nothing was saved" with Try again and keeps the text. There is no queue for estimates: a price must not go out hours later
 - **Leaving** with unsaved text asks: `usePreventRemove` (Back, swipe, Android's back). Signing out is never held up
 - **Resend** is there for who sees the mark: the API hides it from a tech who added the job (B532)
+- **A resend is about the version before the draft**: sent or refused, what is typed on the draft stays, and so does the saved
+  one it started from. Only a save moves that, or the next save would write over someone else's
 
 ## Tech job page (B556)
 
@@ -115,7 +117,7 @@ The hard cap is 5.6 MB, and about 77 KB were left. The budget was 35 KB, from "o
 **It grew by 53 KB** (iOS 5,574,416, Android 5,577,958, against 5,521,752 and 5,525,390; `expo export --clear --source-maps`, both on
 one machine), so about 22 KB are left. A first version took 63 KB. Of the 53, 33 are code, 5 words, the rest tables per function
 and string: small functions, `async` and object spreads cost far more than their characters. What is left to cut are rules and
-states, and this spec keeps those.
+states, and this spec keeps those. **The autopilot run accepted the 53 KB**: it is under the hard cap.
 
 `DetailPage` gets the keyboard props `SheetPage` has (a field stays over the keyboard, a tap on a button counts at once). No
 change for pages without fields.
@@ -126,7 +128,7 @@ change for pages without fields.
 - A tech sees no answer buttons: `decideEstimateByHand` is for `job.view_all`
 - Its own small route for the rate, not a wider `getBusinessDetails`
 - The web still reads the rate from `getBusinessDetails`: owners have it there
-- After an approval by hand, Owner job and the Jobs tab read again, as their price changed
+- After an approval by hand, Owner job, the tech's job page and the Jobs tab read again, as their price changed
 - Send by email also shows on a new estimate, as drawn: it saves first, like on a draft
 - Both answers read the estimate again before their check, so the total shown is the saved one
 - What went wrong or was done shows in the bottom bar, beside the button that was pressed

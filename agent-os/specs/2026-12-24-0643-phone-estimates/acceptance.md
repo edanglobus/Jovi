@@ -60,6 +60,11 @@ Sources: product spec F16 (light in V0) and 8.6, design `phone-estimate`, and th
 - [ ] Given 422 `no_business_address` or 429, when the check is confirmed, then it stays open and says why
 - [ ] Given a sent estimate with a mark, when the page shows, then a notice says what is wrong with Resend; pressed, `resendEstimate` is sent once and a line says it is emailed again
 - [ ] Given a version 2 draft over a version 1 whose email failed, when Resend is pressed, then version 1 is sent again and what is typed on version 2 stays
+- [ ] Given text typed on version 2 while another person saved it, when Resend of version 1 runs between two saves, then both saves write nothing and the page still says it changed
+- [ ] Given a refused Resend (approved meanwhile, no email, too many tries), then a line says why, the page reads again when something changed, and what is typed on version 2 stays
+- [ ] Given a customer with no saved email, or a done or canceled job, when a sent estimate whose email failed shows, then there is no Resend
+- [ ] Given a done or canceled job with a draft, when the page shows, then it is read only with no action
+- [ ] Given a version 2 draft over an approved version 1, when the page shows, then it shows version 1 and Approved with no action
 - [ ] Given a sent, declined or expired estimate, when Make a new version is pressed, then `reviseEstimate` is sent and the page shows the new draft with the same number and "Version 2"
 - [ ] Given a version 2 draft whose version 1 is sent, when the page shows, then a line says version 1 still stands until this one is sent
 
@@ -67,7 +72,7 @@ Sources: product spec F16 (light in V0) and 8.6, design `phone-estimate`, and th
 
 - [ ] Given a draft with items, a sent or an expired estimate, when Mark approved is pressed, then the card asks with the total, says it becomes the job's price and can't be undone, and Confirm is off until By phone, In person or By message is picked
 - [ ] Given it is confirmed, then `decideEstimateByHand` holds the decision, the way, and the `totalCents` and `updatedAt` that were shown, with one Idempotency-Key
-- [ ] Given an approval answers, then the page shows Approved with the day and how, no action, and Owner job and Jobs read their price again
+- [ ] Given an approval answers, then the page shows Approved with the day and how, no action, and Owner job, the job page and Jobs read their price again
 - [ ] Given Mark declined is confirmed, then the page shows Declined with the day and how, and offers Make a new version
 
 ## Changed meanwhile
@@ -81,6 +86,7 @@ Sources: product spec F16 (light in V0) and 8.6, design `phone-estimate`, and th
 
 - [ ] Given no network, when the page opens, then it shows the app's offline state with Try again
 - [ ] Given no network, when a save, send, resend, answer or new version is pressed, then a line says nothing was saved, the typed text stays, and Try again sends the same Idempotency-Key
+- [ ] Given no network and typed text, when Save draft, Send by email, Mark approved, Mark declined or Resend is pressed, then a line says nothing was saved and the typed text stays
 - [ ] Given unsaved changes, when the person goes back, then a check asks Keep editing or Leave without saving; Keep editing keeps the text; with nothing unsaved nothing is asked
 - [ ] Given unsaved changes, when the person signs out or the session ends, then no check holds it up and the text is gone
 - [ ] Given the page was left, when a late answer comes, then nothing shows and nothing is held
