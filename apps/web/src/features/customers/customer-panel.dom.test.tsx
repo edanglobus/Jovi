@@ -101,8 +101,8 @@ describe("the customer panel", () => {
         items: designJobs(),
         nextCursor: null,
         totals: [
-          { businessId: B, jobs: 9, amountCents: 99_900 },
-          { businessId: A, jobs: 4, amountCents: 68_000 },
+          { businessId: B, jobs: 9, amountCents: 99_900, unpaidCents: 0 },
+          { businessId: A, jobs: 4, amountCents: 68_000, unpaidCents: 0 },
         ],
       });
 

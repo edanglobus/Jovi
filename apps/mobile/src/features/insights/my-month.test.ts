@@ -62,7 +62,7 @@ afterEach(() => {
 });
 
 describe("Look back", () => {
-  it("Given Look back, then My month shows with an employer, This month with any other business, and both for a person with both", () => {
+  it("Given Look back, then My month shows with an employer, Insights with a business the person sees all of, and both for a person with both", () => {
     const titles = [
       { [BRIGHT]: TECH },
       { [OWN_SHOP]: OWNER },
@@ -74,7 +74,7 @@ describe("Look back", () => {
     );
 
     const mine = ["My month", "What you earned, by day and job type", "/my-month"];
-    const business = ["This month", "Income, profit, best job types", "/insights"];
+    const business = ["Insights", "What you kept, by job type and tech", "/insights"];
     expect(titles).toEqual([
       [mine, null],
       [null, business],

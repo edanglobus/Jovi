@@ -153,13 +153,6 @@ const changesJson = (changes: EstimateChanges) =>
     ...(changes.note !== undefined && { note: changes.note }),
   });
 
-/**
- * Tells the database that this API sends the estimate email and knows its notices and its refusal
- * (B333); it holds them back from the version before. For the rest of the transaction.
- */
-const sayEmailsEstimates = (query: Query) =>
-  query("select set_config('jobs.emails_estimates', 'on', true)");
-
 /** Runs one write function; a refusal throws, so nothing it did (or the key) is kept. */
 async function write(query: Query, sql: string, params: unknown[]) {
   const [row] = await query<{ answer: unknown }>(sql, params);
@@ -188,7 +181,6 @@ async function once<R extends string>(
 ): Promise<OnceEstimateOutcome<R>> {
   const done = await onceAsCaller<{ estimate: Estimate }, R>(db, userId, scope, {
     work: async (query) => {
-      await sayEmailsEstimates(query);
       const estimate = await write(query, sql, params);
       await afterWrite?.(query, estimate);
       return { estimate };
@@ -298,15 +290,14 @@ export function createEstimatesRepo(db: Db, rateLimits: RateLimits): EstimatesRe
         [businessId, estimateId, decision, how, totalCents, updatedAt ?? null],
       ),
     decide: async (businessId, estimateId, decision, inbox) => {
-      const [row] = await db.asSystem(async (query) => {
-        await sayEmailsEstimates(query);
-        return query<{ answer: unknown }>("select jobs.decide_estimate($1, $2, $3, $4) as answer", [
+      const [row] = await db.asSystem((query) =>
+        query<{ answer: unknown }>("select jobs.decide_estimate($1, $2, $3, $4) as answer", [
           businessId,
           estimateId,
           decision,
           inbox,
-        ]);
-      });
+        ]),
+      );
       return decideAnswer.parse(row?.answer);
     },
   };

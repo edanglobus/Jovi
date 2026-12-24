@@ -25,9 +25,11 @@ function MyMonth({ userId, businesses }: { userId: string; businesses: BusinessA
     <OwnPayPage
       title={t("myMonth.title")}
       back={{ label: t("tabs.money"), onPress: () => router.dismissTo("/money") }}
-      steps={month}
-      words={{ back: t("myMonth.back"), forward: t("myMonth.forward") }}
-      onStep={step}
+      stepper={{
+        steps: month,
+        words: { back: t("myMonth.back"), forward: t("myMonth.forward") },
+        onStep: step,
+      }}
       chips={
         chips.length > 0 ? (
           <FilterChips label={t("myMonth.employers")} chips={chips} onPress={pick} />

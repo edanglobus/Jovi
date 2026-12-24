@@ -80,13 +80,17 @@ const row = (n: number, more: Record<string, unknown> = {}): Row => ({
   closed_at: "2026-11-20T21:00:00+00:00",
   amount_cents: 5000,
   payment_method: "cash",
+  unpaid_invoice: null,
   ...more,
 });
 
 function totalsOf(rows: Row[]) {
-  const byBusiness = new Map<string, { jobs: number; amount_cents: number }>();
+  const byBusiness = new Map<
+    string,
+    { jobs: number; amount_cents: number; unpaid_cents: number }
+  >();
   for (const r of rows) {
-    const line = byBusiness.get(r.business_id) ?? { jobs: 0, amount_cents: 0 };
+    const line = byBusiness.get(r.business_id) ?? { jobs: 0, amount_cents: 0, unpaid_cents: 0 };
     line.jobs += 1;
     if (r.status === "done") line.amount_cents += Number(r.amount_cents ?? 0);
     byBusiness.set(r.business_id, line);
@@ -661,15 +665,17 @@ describe("POST /v1/exports/jobs drill-down filters (B266)", () => {
       cancelKinds: ["price_too_high"],
       canceledFrom: "2026-11-01T05:00:00.000Z",
       canceledTo: "2026-12-01T06:00:00.000Z",
+      unpaid: true,
     });
 
     expect(response.status).toBe(200);
     const p = searchCalls()[0]?.params ?? [];
-    expect(p).toHaveLength(22);
+    expect(p).toHaveLength(23);
     expect(p.slice(19)).toEqual([
       ["price_too_high"],
       "2026-11-01T05:00:00.000Z",
       "2026-12-01T06:00:00.000Z",
+      true,
     ]);
     expect(p[14]).toEqual(["yelp"]);
     expect(p[15]).toEqual([0, 6]);
