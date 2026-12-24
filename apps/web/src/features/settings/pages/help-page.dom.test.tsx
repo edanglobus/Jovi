@@ -402,7 +402,7 @@ describe("Send feedback (B328)", () => {
     await write("first\r\nsec\u0000ond\u009f\n\tthird");
 
     const body = calls[0]?.input.body;
-    expect(body?.text).toBe("first\nsecond\n\tthird");
+    expect(body?.text).toBe("first\nsec ond \n\tthird");
     expect(feedbackInputSchema.safeParse(body).success).toBe(true);
     expect(shown()).toContain("Thanks.");
   });

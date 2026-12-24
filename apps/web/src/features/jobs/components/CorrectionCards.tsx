@@ -1,7 +1,7 @@
 // "Correct the amount" in the job panel (B240, behind its button since B374): the saved money, the
 // form (design jobs-job-drawer-correct-amount, Figma 212:10152) and the footer's Cancel and Save.
 import { type JobListItem, MAX_CORRECTION_REASON } from "@jovi/shared";
-import { Button } from "@jovi/ui/web";
+import { Button, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { ErrorState, Icon, LoadingState, muted, PercentStepper, TextField, text } from "../../ui";
 import { changeLines, correctionInfo, type MoneyLine, moneyCard, reasonHint } from "../correction";
@@ -120,15 +120,6 @@ export function CorrectionCards({
   );
 }
 
-const linkStyle = {
-  border: "none",
-  background: "none",
-  padding: 0,
-  color: "var(--color-accent)",
-  cursor: "pointer",
-  ...text("subhead"),
-} as const;
-
 /** Tech share: "<percent>%" and Change, or the whole-percent stepper once Change is pressed (B260). */
 function ShareLine({ line: one, correction }: { line: MoneyLine; correction: Shown }) {
   if (correction.percent === null) {
@@ -137,9 +128,7 @@ function ShareLine({ line: one, correction }: { line: MoneyLine; correction: Sho
         <span style={muted}>{one.label}</span>
         <span style={{ display: "flex", gap: "var(--space-sm)", alignItems: "baseline" }}>
           <span style={strong}>{one.value}</span>
-          <button type="button" onClick={correction.onChangePercent} style={linkStyle}>
-            {t("jobs.money.change")}
-          </button>
+          <TextLink onClick={correction.onChangePercent}>{t("jobs.money.change")}</TextLink>
         </span>
       </p>
     );

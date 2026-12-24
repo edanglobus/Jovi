@@ -8232,7 +8232,8 @@ paths:
 
 
             validation_failed: The reason is missing, blank or longer than 300 characters (B259), or
-            techPercent is not a whole percent 0 to 100 (B260)
+            has a control character other than a tab or line break, or half a surrogate pair (B571),
+            or techPercent is not a whole percent 0 to 100 (B260)
           content:
             application/json:
               schema:
@@ -17774,8 +17775,9 @@ paths:
             idempotency_key_required: The Idempotency-Key header is missing or not a UUID
 
 
-            validation_failed: businessId or jobId is not a UUID, or the reason is empty or longer
-            than 300 characters
+            validation_failed: businessId or jobId is not a UUID, or the reason is empty, longer
+            than 300 characters, or has a control character other than a tab or line break, or half
+            a surrogate pair
           content:
             application/json:
               schema:

@@ -2,7 +2,13 @@
 // "Cancel job"). The screen is thin; what it shows and sends is decided here. A hand-back needs
 // the server's yes, so it is never saved for later (F15).
 // Spec: agent-os/specs/2026-12-15-1025-hand-back
-import { type ApiResult, type CallInput, handBackJob, MAX_HAND_BACK_REASON } from "@jovi/shared";
+import {
+  type ApiResult,
+  type CallInput,
+  cleanLines,
+  handBackJob,
+  MAX_HAND_BACK_REASON,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 
 import type { JobLeft } from "./close-outbox";
@@ -34,7 +40,7 @@ export const noteMaxLength = (choice: HandBackChoice | null): number => {
 export function handBackReason(choice: HandBackChoice | null, note: string): string | null {
   const reason = HAND_BACK_REASONS.find((one) => one.value === choice);
   if (!reason) return null;
-  const typed = note.trim();
+  const typed = cleanLines(note);
   if (reason.needsNote) return typed === "" ? null : typed;
   const words = t(reason.label);
   return typed === "" ? words : `${words}: ${typed}`;

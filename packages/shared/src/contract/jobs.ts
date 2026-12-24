@@ -477,11 +477,8 @@ export const closeJob = defineRoute({
 /** Most characters in a correction reason, as in a cancel or hand-back reason. */
 export const MAX_CORRECTION_REASON = 300;
 /** Why the owner changed the amount. Kept on the correction line; the tech reads it there. */
-export const correctionReasonSchema = z
-  .string()
-  .trim()
+export const correctionReasonSchema = linesInput(MAX_CORRECTION_REASON)
   .min(1)
-  .max(MAX_CORRECTION_REASON)
   .describe(
     "Why the amount changed, in the owner's words. The tech sees it on the correction line",
   );
@@ -532,7 +529,7 @@ export const correctJobAmount = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "The reason is missing, blank or longer than 300 characters (B259), or techPercent is not a whole percent 0 to 100 (B260)",
+      when: "The reason is missing, blank or longer than 300 characters (B259), or has a control character other than a tab or line break, or half a surrogate pair (B571), or techPercent is not a whole percent 0 to 100 (B260)",
     },
     {
       status: 404,
