@@ -117,6 +117,10 @@ The estimate email (B333): `jobs.send_estimate` writes `EstimateSent`; the liste
 customer's saved email is another one the link is closed, B533). GET shows `messaging.estimate_page`; only
 the POST decides, through `jobs.decideEstimate` (app.ts). `jobs.save_estimate_decision` tells the `job.view_all`
 holders and the tech in its own transaction, through the door `messaging.notify_estimate_decided`.
+How an email ended (B532): the listener, or the queue item `messaging.estimate_email_failed` that a trigger
+on `platform.outbox` plans when `EstimateSent` fails for good, runs `messaging.settle_estimate_email`. It marks
+the estimate through `jobs.mark_estimate_email` and tells each `job.view_all` holder once.
+`jobs.resend_estimate` writes another `EstimateSent`, only when a mark is there.
 The review request (B127, B201): trigger `jobs.plan_review_request` plans a
 `messaging.review_requests` row and a `messaging.review_request` queue item {jobId} 2 hours after
 the close; the queue handler reads `messaging.review_request_email` (asSystem, 24 hours at most).
@@ -127,6 +131,10 @@ queue item 60 minutes after the move on the way; the handler runs `messaging.ale
 A job a tech adds (B435): `jobs.add_own_job` plans a `messaging.job_added` queue item {jobId} for 20
 seconds later, when the undo ends; the handler runs `messaging.tell_job_added` (job_added to each
 `job.view_all` holder but the adder; skipped when undone).
+Unpaid in the job lists (B564): `jobs` reads `documents` only through the door `documents.unpaid_invoices`
+(granted to no one), once per list, for the businesses where the caller holds `job.close`.
+Money to act on (B463): `analytics.money_to_act_on` reads the unpaid invoices' send times through the door
+`documents.unpaid_sent` (over `unpaid_invoices`) and the last sent estimates through `jobs.last_estimates`.
 A failed invoice email (B451): a trigger on `platform.queue` plans a `documents.invoice_email_failed`
 item {invoiceId, emailId} when a `documents.email_invoice` item is parked; it and a refused email run
 `documents.settle_invoice_email`, which marks the invoice and tells each `job.view_all` holder once

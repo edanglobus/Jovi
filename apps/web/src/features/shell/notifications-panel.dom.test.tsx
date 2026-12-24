@@ -226,6 +226,25 @@ describe("notifications panel", () => {
     expect(rows()[0]?.textContent).toContain("Rekey");
   });
 
+  // B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+  it('Given an `estimate_email_failed` notice, when it shows on the web, then its row says "Estimate email failed" and the job type', async () => {
+    api.list = page([
+      row({
+        id: NOTE_1,
+        category: "estimate_email_failed",
+        exportId: null,
+        jobId: JOB,
+        jobTitle: "Rekey",
+      }),
+    ]);
+    await mount();
+
+    await press(bell());
+
+    expect(rows()[0]?.textContent).toContain("Estimate email failed");
+    expect(rows()[0]?.textContent).toContain("Rekey");
+  });
+
   it("WQ16. Given the shell, when the owner presses the bell in the toolbar, then the Notifications panel opens (`aria-expanded` true) and lists the first page of `listNotifications`; Escape or a click outside closes it", async () => {
     api.list = page([
       row({ id: NOTE_1, exportId: EXPORT_1 }),

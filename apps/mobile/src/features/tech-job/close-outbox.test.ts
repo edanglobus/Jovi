@@ -1,9 +1,10 @@
 // Spec: agent-os/specs/2026-12-14-2020-tech-offline (F15: a close with no network is kept and
 // sent once when the network is back). Since B94 closes live in the one action queue
 // (offline-moves.test.ts has the moves).
-import type { ApiResult, JobClose } from "@jovi/shared";
+import { type ApiResult, closeJob, type JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import type { CloseBody } from "./close-form";
+import { errorMessage } from "../../i18n";
+import { type CloseBody, closeBody, emptyCloseForm, pickMethod } from "./close-form";
 import { sendCloseInOrder } from "./close-order";
 import {
   type ActionQueue,
@@ -13,6 +14,8 @@ import {
   createActionRounds,
   dropUnsent,
   jobCloseState,
+  type NotSentReason,
+  OUTBOX_KEY_PREFIX,
   QUEUE_KEY_PREFIX,
   queueSummary,
   readUnsent,
@@ -116,7 +119,9 @@ describe("closeOrSave", () => {
     );
     expect(answer).toEqual({ kind: "saved" });
     const again = await createActionQueue(storage, ANN).list();
-    expect(again).toEqual([{ ...entry("key-1", JOB, 5), notSent: null }]);
+    // Read again, a body with no `techId` gets the list owner's id (B572).
+    const withId = { ...body, techId: ANN };
+    expect(again).toEqual([{ ...entry("key-1", JOB, 5), body: withId, notSent: null }]);
   });
 
   it("Given a close that reached the API, when the answer comes back, then nothing is saved and the answer is shown", async () => {
@@ -447,6 +452,7 @@ describe("unsent changes at sign out", () => {
         throw new Error("keychain locked");
       },
       snapshot: queue.snapshot,
+      brokenCount: queue.brokenCount,
     };
 
     const unsent = await readUnsent(locked);
@@ -530,5 +536,298 @@ describe("a taken close leaves the saved copy", () => {
 
     expect(whileWaiting).toEqual([]);
     expect(left).toEqual([[BUSINESS, JOB]]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("closes saved offline by an older build", () => {
+  const part = (name: string) => ({ name, quantity: 1, costCents: 500, paidBy: "tech" as const });
+  const savedAs = (key: string, savedAt: number, itsBody: CloseBody) => ({
+    ...entry(key, JOB, savedAt),
+    body: itsBody,
+    notSent: null as NotSentReason | null,
+  });
+  const left = (cancelReason: string): CloseBody => ({
+    businessId: BUSINESS,
+    result: "customer_canceled",
+    cancelReason,
+  });
+  /** As the phone sends it: the list is Ann's, so the read adds her id (B572). */
+  const byAnn = (itsBody: CloseBody): CloseBody => ({ ...itsBody, techId: ANN });
+  const lists = [
+    ["today's list", QUEUE_KEY_PREFIX],
+    ["the B28 list", OUTBOX_KEY_PREFIX],
+  ] as const;
+  /** The saved text as that build wrote it: B28 saved closes with no kind. */
+  const storageWith = (prefix: string, saved: ReturnType<typeof savedAs>[]) => {
+    const storage = memoryStorage();
+    const old = prefix === OUTBOX_KEY_PREFIX;
+    const rows = saved.map(({ kind, ...rest }) => (old ? rest : { kind, ...rest }));
+    storage.values.set(`${prefix}.${ANN}`, JSON.stringify(rows));
+    return storage;
+  };
+
+  it.each(lists)(
+    "Given closes saved offline by an older build, one with a tab in a part name, when the phone reads them, then all are kept and that one is sent clean with its same key (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        savedAs("key-1", 1, { ...body, parts: [part("Deadbolt")] }),
+        savedAs("key-2", 2, { ...body, parts: [part("Pins"), part("Dead\tbolt \ud83d")] }),
+        savedAs("key-3", 3, left("Gate\u000042\r\nBye")),
+      ]);
+      const outbox = createActionQueue(storage, ANN);
+      const sent: SavedClose[] = [];
+
+      const kept = await outbox.list();
+      await createSendRounds(outbox, async (saved) => {
+        sent.push(saved);
+        return closed;
+      }).run();
+
+      expect(kept.map((saved) => saved.key)).toEqual(["key-1", "key-2", "key-3"]);
+      expect(outbox.isBroken()).toBe(false);
+      expect(sent.map((saved) => [saved.key, saved.body])).toEqual([
+        ["key-1", byAnn({ ...body, parts: [part("Deadbolt")] })],
+        ["key-2", byAnn({ ...body, parts: [part("Pins"), part("Dead bolt")] })],
+        ["key-3", byAnn(left("Gate 42\nBye"))],
+      ]);
+      for (const saved of sent) expect(closeJob.body.safeParse(saved.body).success).toBe(true);
+    },
+  );
+
+  // Cleaned, such a text is empty, and the contract refuses an empty one: the list must not break.
+  it.each(lists)(
+    "Given a saved close whose part name or reason is control characters only, when the phone reads the list, then all are kept (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        savedAs("key-1", 1, body),
+        savedAs("key-2", 2, { ...body, parts: [part("\u0000")] }),
+        savedAs("key-3", 3, left("\u0007")),
+      ]);
+      const outbox = createActionQueue(storage, ANN);
+
+      const kept = await outbox.list();
+
+      expect(kept.map((saved) => saved.key)).toEqual(["key-1", "key-2", "key-3"]);
+      expect(outbox.isBroken()).toBe(false);
+      // The part keeps its cost under a plain word.
+      expect(kept.map((saved) => saved.body)).toEqual([
+        byAnn(body),
+        byAnn({ ...body, parts: [part("Part")] }),
+        byAnn(left("Customer canceled")),
+      ]);
+    },
+  );
+
+  const refusedAs = (code: string, saved: ReturnType<typeof savedAs>) => ({
+    ...saved,
+    notSent: { code, message: code },
+  });
+  const tabbed = { ...body, parts: [part("Dead\tbolt")] };
+
+  it.each(lists)(
+    "Given a close refused as validation_failed for a tab, when the updated app reads it, then it is sent once more with its same key (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        refusedAs("validation_failed", savedAs("key-1", 1, tabbed)),
+      ]);
+      const sent: SavedClose[] = [];
+      const start = () => {
+        const outbox = createActionQueue(storage, ANN);
+        const rounds = createSendRounds(outbox, async (saved) => {
+          sent.push(saved);
+          return fail("validation_failed", 400);
+        });
+        return { outbox, rounds };
+      };
+
+      await start().rounds.run();
+      const restarted = start();
+      await restarted.rounds.run();
+
+      expect(sent.map((saved) => [saved.key, saved.body])).toEqual([
+        ["key-1", byAnn({ ...body, parts: [part("Dead bolt")] })],
+      ]);
+      expect((await restarted.outbox.list())[0]?.notSent?.code).toBe("validation_failed");
+    },
+  );
+
+  it.each([
+    ["cleaning changes nothing", [refusedAs("validation_failed", savedAs("key-1", 1, body))]],
+    ["the reason is another", [refusedAs("illegal_status_change", savedAs("key-1", 1, tabbed))]],
+    [
+      "the job has a newer close saved",
+      [refusedAs("validation_failed", savedAs("key-1", 1, tabbed)), savedAs("key-2", 2, body)],
+    ],
+  ])(
+    "Given a refused close, when the updated app reads it and %s, then it stays not sent",
+    async (_, saved) => {
+      const outbox = createActionQueue(storageWith(QUEUE_KEY_PREFIX, saved), ANN);
+
+      const [first] = await outbox.list();
+
+      expect(first?.key).toBe("key-1");
+      expect(first?.notSent).toEqual(saved[0]?.notSent);
+    },
+  );
+
+  // Spec: agent-os/specs/2026-12-24-0040-phone-close-own-id (B572)
+  it.each(lists)(
+    "Given closes saved by an older build with no `techId`, done and customer canceled, when the phone reads them, then each is sent with the list owner's id and its same key (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        savedAs("key-1", 1, body),
+        savedAs("key-2", 2, left("No show")),
+      ]);
+      const sent: SavedClose[] = [];
+
+      await createSendRounds(createActionQueue(storage, ANN), async (saved) => {
+        sent.push(saved);
+        return closed;
+      }).run();
+
+      expect(sent.map((saved) => [saved.key, saved.body])).toEqual([
+        ["key-1", byAnn(body)],
+        ["key-2", byAnn(left("No show"))],
+      ]);
+      for (const saved of sent) expect(closeJob.body.safeParse(saved.body).success).toBe(true);
+    },
+  );
+
+  it.each(lists)(
+    "Given a saved close that has a `techId`, when the phone reads it, then that id stays (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        savedAs("key-1", 1, { ...body, techId: OLIVE }),
+        savedAs("key-2", 2, body),
+      ]);
+
+      const kept = await createActionQueue(storage, ANN).list();
+
+      expect(kept.map((saved) => saved.body)).toEqual([{ ...body, techId: OLIVE }, byAnn(body)]);
+    },
+  );
+
+  it.each(lists)(
+    "Given a close refused as `validation_failed` whose text needs no cleaning and with no `techId`, when the updated app reads it, then it stays not sent; when a round runs, then it is not sent again (%s)",
+    async (_, prefix) => {
+      const storage = storageWith(prefix, [
+        refusedAs("validation_failed", savedAs("key-1", 1, body)),
+      ]);
+      const outbox = createActionQueue(storage, ANN);
+      const sent: string[] = [];
+
+      const kept = await outbox.list();
+      await createSendRounds(outbox, async (saved) => {
+        sent.push(saved.key);
+        return closed;
+      }).run();
+
+      // The id is on it, and that did not count as a cleaned text.
+      expect(kept.map((saved) => [saved.body, saved.notSent?.code])).toEqual([
+        [byAnn(body), "validation_failed"],
+      ]);
+      expect(sent).toEqual([]);
+      expect(await outbox.list()).toHaveLength(1);
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-24-0040-phone-close-own-id (B572)
+describe("a saved close with the caller's own id", () => {
+  const twoCloses = async () => {
+    const storage = memoryStorage();
+    const outbox = createActionQueue(storage, OLIVE);
+    await outbox.save({ ...entry("key-1", JOB, 1), body: { ...body, techId: OLIVE } });
+    await outbox.save({ ...entry("key-2", JOB_2, 2), body: { ...body, techId: OLIVE } });
+    return outbox;
+  };
+  /** The API as Olive's rounds see it: her first job is Mike's now. */
+  const roundsOf = (outbox: ActionQueue, code: string) => {
+    const sent: string[] = [];
+    const jobsLeft: string[] = [];
+    const unused = async () => {
+      throw new Error("no moves saved here");
+    };
+    const rounds = createActionRounds(outbox, {
+      move: unused,
+      readJob: unused,
+      close: async (saved) => {
+        sent.push(saved.key);
+        return saved.key === "key-1" ? fail(code) : closed;
+      },
+      jobLeft: async (_, jobId) => {
+        jobsLeft.push(jobId);
+      },
+    });
+    return { rounds, sent, jobsLeft };
+  };
+
+  it("Given a close with the caller's id and no network, when it is saved and sent later, then the body, with its `techId`, and the key are the same", async () => {
+    const storage = memoryStorage();
+    const form = { ...pickMethod(emptyCloseForm(), "cash"), amountText: "185" };
+    const typed = closeBody(BUSINESS, { kind: "done", form }, false, OLIVE);
+    if (!typed) throw new Error("no body");
+    const sentNow = { key: "key-1", businessId: BUSINESS, jobId: JOB, body: typed };
+    const sent: SavedClose[] = [];
+
+    await closeOrSave(offline, sentNow, createActionQueue(storage, OLIVE));
+    await createSendRounds(createActionQueue(storage, OLIVE), async (saved) => {
+      sent.push(saved);
+      return closed;
+    }).run();
+
+    expect(typed).toEqual({ ...body, techId: OLIVE });
+    expect(sent.map((saved) => [saved.key, saved.body])).toEqual([["key-1", typed]]);
+  });
+
+  it("Given a saved close, when the API answers 409 `job_tech_changed`, then it stays in the list as not sent, later rounds do not send it, and the next saved close is sent", async () => {
+    const outbox = await twoCloses();
+    const { rounds, sent } = roundsOf(outbox, "job_tech_changed");
+
+    const first = await rounds.run();
+    await rounds.run();
+
+    expect(sent).toEqual(["key-1", "key-2"]);
+    expect(first.closed.map((saved) => saved.key)).toEqual(["key-2"]);
+    expect((await outbox.list()).map((saved) => [saved.key, saved.notSent?.code])).toEqual([
+      ["key-1", "job_tech_changed"],
+    ]);
+  });
+
+  it('Given that refused close, when Today shows its reason, then it says "This job is with another tech now."', async () => {
+    const outbox = await twoCloses();
+    await roundsOf(outbox, "job_tech_changed").rounds.run();
+
+    const [refused] = queueSummary(await outbox.list()).notSent;
+
+    expect(refused?.notSent && errorMessage(refused.notSent)).toBe(
+      "This job is with another tech now.",
+    );
+  });
+
+  it("Given that refused close, when the job screen asks, then no close waits for the job", async () => {
+    const outbox = await twoCloses();
+    await roundsOf(outbox, "job_tech_changed").rounds.run();
+
+    const items = await outbox.list();
+
+    expect(items).toHaveLength(1);
+    expect(waitingFor(items, JOB)).toBeUndefined();
+    expect(jobCloseState({ ready: true, items }, JOB)).toEqual({
+      hideClose: false,
+      showSaved: false,
+    });
+  });
+
+  it("Given a saved close that had landed without its answer, when it is sent again and the API answers 409 `idempotency_key_reused`, then it leaves the list, counts as closed in the round and the job leaves the saved copy", async () => {
+    const outbox = await twoCloses();
+    const { rounds, jobsLeft } = roundsOf(outbox, "idempotency_key_reused");
+
+    const round = await rounds.run();
+
+    expect(await outbox.list()).toEqual([]);
+    expect(round.closed.map((saved) => saved.key)).toEqual(["key-1", "key-2"]);
+    expect(jobsLeft).toEqual([JOB, JOB_2]);
   });
 });

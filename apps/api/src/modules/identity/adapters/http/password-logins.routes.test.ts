@@ -35,6 +35,7 @@ import { createFakeDb } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { createMemoryRateLimits, type RateLimits } from "../../../../platform/rate-limit";
 import { letItRun, noWait } from "../../../../platform/testing";
 import {
   createMemoryEmailCodeStore,
@@ -105,6 +106,7 @@ function setup(
     /** Wraps the fake vendor, to fail or hang a send. */
     vendor?: (fake: EmailSender) => EmailSender;
     sleep?: (ms: number) => Promise<void>;
+    rateLimits?: RateLimits;
   } = {},
 ) {
   const captured = captureLogger();
@@ -135,6 +137,7 @@ function setup(
     limitsHmacSecret: LIMITS_SECRET,
     sleep: options.sleep ?? noWait,
     reservedNamesHmacSecret: RESERVED_SECRET,
+    ...(options.rateLimits && { rateLimits: options.rateLimits }),
   });
   // Each sign up its own IP, so the code limits of setup never touch a test's own calls.
   let setupIp = 0;
@@ -1625,4 +1628,91 @@ describe("The safe reason of a failed change notice (B555)", () => {
       for (const raw of [OLD, NEW, "mailbox", code]) expect(written).not.toContain(raw);
     },
   );
+});
+
+// B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+describe("The change notice and the day's email count (B526)", () => {
+  const OLD = "sam@example.com";
+  const NEW = "new@example.com";
+
+  /** Sam asks for a change to NEW; answers what confirms it. */
+  async function askedChange(rateLimits: RateLimits) {
+    const app = setup({ rateLimits });
+    const sam = await app.person(OLD);
+    await app.askEmailChange(sam, NEW);
+    const code = app.lastCode(NEW);
+    const confirm = () => app.confirmEmailChange(sam, NEW, code);
+    const notices = () => app.email.sent.filter((m) => m.to === OLD && !CODE.test(m.text));
+    return { confirm, notices };
+  }
+
+  it("Given an email change, when the notice goes to the old address, then the day's total has one more and no owner's count changes", async () => {
+    const store = createMemoryRateLimits();
+    const counted: string[] = [];
+    const { confirm, notices } = await askedChange({
+      take: async (checks, query) => {
+        const full = await store.take(checks, query);
+        if (!full) counted.push(...checks.map((check) => check.name));
+        return full;
+      },
+    });
+    counted.length = 0;
+
+    const response = await confirm();
+
+    expect(response.status).toBe(200);
+    expect(notices()).toHaveLength(1);
+    expect(counted.filter((name) => name === "email_total")).toHaveLength(1);
+    expect(counted).not.toContain("email_per_owner");
+  });
+
+  it("Given a count that fails, when an email is changed, then the notice still goes out and the change answers as today", async () => {
+    const store = createMemoryRateLimits();
+    let failed = 0;
+    const { confirm, notices } = await askedChange({
+      take: async (checks, query) => {
+        if (!checks.some((check) => check.name === "email_total")) return store.take(checks, query);
+        failed += 1;
+        throw new Error("db down");
+      },
+    });
+
+    const response = await confirm();
+
+    expect(failed).toBeGreaterThan(0);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: NEW, username: null });
+    expect(notices()).toHaveLength(1);
+  });
+});
+
+describe("A login code when Resend's quota is used up (B526)", () => {
+  /** A sign up code asked from a vendor that fails like this. */
+  async function askedWith(error: EmailSendFailed) {
+    const app = setup({
+      vendor: () => ({
+        send: async () => {
+          throw error;
+        },
+      }),
+    });
+    const response = await app.send("POST", "/auth/sign-up/codes", { email: "free@example.com" });
+    await letItRun();
+    const reasons = app.lines
+      .filter((line) => line.message === "email_code_send_failed")
+      .map((line) => line.fields?.reason);
+    const { requestId: _requestId, ...body } = (await response.json()) as Record<string, unknown>;
+    const error_ = body.error as Record<string, unknown> | undefined;
+    if (error_) delete error_.requestId;
+    return { answer: { status: response.status, body }, reasons };
+  }
+
+  it("Given Resend's quota is used up, when a login code is asked for, then it answers as for a provider that is down, and the log line's reason is `quota`", async () => {
+    const down = await askedWith(new EmailSendFailed("unavailable", 503));
+
+    const quota = await askedWith(new EmailSendFailed("quota", 429));
+
+    expect(quota.answer).toEqual(down.answer);
+    expect(quota.reasons).toEqual(["quota"]);
+  });
 });

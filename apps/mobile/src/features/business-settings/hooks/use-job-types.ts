@@ -7,27 +7,27 @@ import {
   type JobTypePick,
   type JobTypeSaveOutcome,
   jobTypesView,
-  readJobTypes,
   readShareSheet,
   saveJobTypeShare,
   startPick,
   stepPick,
 } from "../job-types";
-
-export const jobTypesKey = (businessId: string) => ["jobTypePercents", businessId] as const;
+import { errorCodeOf, jobTypesKey, jobTypesOptions } from "./use-reads";
 
 const call: typeof api.call = (route, input) => api.call(route, input);
 
 export function useJobTypes(businessId: string) {
-  const query = useQuery({
-    queryKey: jobTypesKey(businessId),
-    queryFn: () => readJobTypes({ call, businessId }),
-  });
+  const query = useQuery(jobTypesOptions(businessId));
+  const errorCode = errorCodeOf(query.error);
+  const failed = { status: errorCode === "service_unavailable" ? "offline" : "failed" } as const;
+  const isWaiting = query.isFetching && (errorCode !== null || query.data?.status !== "loaded");
   return {
     view: jobTypesView(
-      query.isFetching && query.data?.status !== "loaded"
+      isWaiting
         ? { status: "loading" }
-        : (query.data ?? { status: "loading" }),
+        : errorCode
+          ? failed
+          : (query.data ?? { status: "loading" }),
     ),
     retry: () => void query.refetch(),
   };

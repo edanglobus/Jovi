@@ -55,3 +55,13 @@ export const Kinds: StoryObj = {
     </View>
   ),
 };
+
+/** A day and what it paid (design/v4/insights/phone-my-week.png). */
+export const WithAmount: StoryObj = {
+  render: () => (
+    <GroupCard title="Saturday 19" amount="$161.00">
+      <ListRow title="Car key" line="$260.00 less $55.00 parts, your 35%" amount="$71.75" />
+      <ListRow title="Lockout" line="$135.00, your 35%" amount="$47.25" />
+    </GroupCard>
+  ),
+};

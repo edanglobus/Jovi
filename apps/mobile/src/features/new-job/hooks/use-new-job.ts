@@ -1,12 +1,6 @@
 // The New job form: the draft, customer lookup, job types, who is free and Create job. Rules live in the
 // plain files beside (../form.ts, ../when.ts, ../who.ts, ../send.ts); this only wires them to React.
-import {
-  businessClock,
-  type Calendar,
-  type CustomerLookup,
-  getCalendar,
-  type JobType,
-} from "@jovi/shared";
+import { businessClock, type Calendar, type CustomerLookup, getCalendar } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRandomBytes } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,19 +10,12 @@ import { type CustomerParams, draftOnOpen, type SlotParams } from "../assign";
 import { knownCustomer } from "../customer-lookup";
 import { createDispatchFlow, type DispatchCall, type DispatchOutcome } from "../dispatch-flow";
 import {
-  type FieldErrors,
   fillFromCustomer,
   fillFromPick,
-  formProblems,
-  isMoreOpen,
   lookupPhone,
   markSent,
-  moreAfterEdit,
-  moreAfterProblems,
-  type NewJobDraft,
   startDraft,
   type Who,
-  withJobType,
   withPhone,
   withStreet,
 } from "../form";
@@ -36,19 +23,15 @@ import { freeTechsKey } from "../free-techs-read";
 import { type OffersState, offersStateOf } from "../offers-state";
 import { type PickLoad, type PickRow, tapRow } from "../pick-techs";
 import { sentToast } from "../sent-toast";
-import { chooseNow, type LaterWhen, withPick } from "../when";
+import { type LaterWhen, withPick } from "../when";
 import { dropMissingTech, mainButton, sendTo, withTech, withWho } from "../who";
 import { useAddressSuggestions } from "./use-address-suggestions";
 import { useCustomerLookup } from "./use-customer-lookup";
 import { useDraft } from "./use-draft";
+import { useFormFields } from "./use-form-fields";
+import { useFreeAt } from "./use-free-at";
 import { useJobTypes } from "./use-job-types";
 import { useZoneAndTechs } from "./use-zone-and-techs";
-
-/** The error path (as in the request body) of a draft key with another name. */
-const PATHS: Partial<Record<keyof NewJobDraft, string>> = {
-  aptNote: "address",
-  price: "quotedPriceCents",
-};
 
 export interface NewJobOptions {
   businessId: string;
@@ -112,41 +95,14 @@ export function useNewJob({
         randomBytes: getRandomBytes,
       }),
   });
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [banner, setBanner] = useState<string | null>(null);
   const [openJob, setOpenJob] = useState(false);
-  /** null: not pressed yet, so the open part is open only with something typed in it. */
-  const [morePressed, setMorePressed] = useState<boolean | null>(null);
   /** Whose name and address were filled in last. */
   const filledFrom = useRef<CustomerLookup | null>(null);
 
   const jobTypes = useJobTypes(businessId);
-  const typeOf = useCallback(
-    (of: NewJobDraft | null): JobType | undefined =>
-      jobTypes.data?.find((type) => type.id === of?.jobTypeId),
-    [jobTypes.data],
-  );
-  const jobType = typeOf(draft);
+  const fields = useFormFields({ draft, change, jobTypes });
+  const { jobType, edit, refuse, setBanner } = fields;
 
-  /** Changes the draft; the problems at these paths (as in the request body) go. */
-  const edit = useCallback(
-    (next: (current: NewJobDraft) => NewJobDraft, clears: readonly string[] = []) => {
-      const before = change(next);
-      if (!before) return;
-      setMorePressed((pressed) => moreAfterEdit(pressed, before, typeOf(before)));
-      setErrors((current) =>
-        Object.fromEntries(Object.entries(current).filter(([path]) => !clears.includes(path))),
-      );
-    },
-    [change, typeOf],
-  );
-
-  const update = useCallback(
-    <K extends Exclude<keyof NewJobDraft, "phone">>(key: K, value: NewJobDraft[K]) => {
-      edit((current) => ({ ...current, [key]: value }), [PATHS[key] ?? key]);
-    },
-    [edit],
-  );
   /** Another customer's number also takes out what the last one filled in. */
   const typePhone = useCallback(
     (text: string) => {
@@ -162,31 +118,16 @@ export function useNewJob({
     },
     [edit],
   );
-  const setCustomField = useCallback(
-    (key: string, value: string | boolean) =>
-      edit(
-        (current) => ({ ...current, customFields: { ...current.customFields, [key]: value } }),
-        [`customFields.${key}`],
-      ),
-    [edit],
-  );
-  /** Another job type: its fields and its length start again (design N.1). */
-  const pickJobType = useCallback(
-    (id: string) => edit((current) => withJobType(current, id), ["jobTypeId", "durationMinutes"]),
-    [edit],
-  );
-
   const board = useZoneAndTechs({ businessId, userId, canList });
   const { techs, timeZone } = board;
   const can = { canAssign, canAccept, canList };
+  const freeAt = useFreeAt({ businessId, who: draft && { draft, can, techs }, jobType });
   const isLoaded = draft !== null;
   // The board may answer without a tech kept from a slot or an old draft.
   useEffect(() => {
     if (isLoaded && techs) edit((current) => dropMissingTech(current, techs));
   }, [isLoaded, techs, edit]);
 
-  /** "Now": the picked time is dropped and never sent. */
-  const pickNow = useCallback(() => edit(chooseNow, ["scheduledAt"]), [edit]);
   /** A time from the picker: its wall clock is the business's, stored as UTC. */
   const pickTime = useCallback(
     (when: LaterWhen, picked: Date) => {
@@ -259,16 +200,6 @@ export function useNewJob({
     return result.ok ? result.value : undefined;
   }, [businessId, draft?.scheduledAt, timeZone]);
 
-  /** Nothing was sent: the problems show, also those in the closed part. */
-  const refuse = useCallback(
-    (problems: FieldErrors) => {
-      setErrors(problems);
-      setMorePressed((pressed) => moreAfterProblems(pressed, problems, jobType));
-      setBanner(t("newJob.check"));
-    },
-    [jobType],
-  );
-
   const land = useCallback(
     async (outcome: DispatchOutcome) => {
       switch (outcome.kind) {
@@ -317,7 +248,7 @@ export function useNewJob({
           return;
       }
     },
-    [busyCalendar, onCreated, pickMessage, refuse, businessId],
+    [busyCalendar, onCreated, pickMessage, refuse, setBanner, businessId],
   );
 
   const send = useMutation({
@@ -367,44 +298,32 @@ export function useNewJob({
   const submit = (allowOpenJob = false) => {
     const current = latest.current;
     if (!current || send.isPending) return;
-    const problems = Object.entries(formProblems(current, jobType));
-    if (problems.length > 0 || !jobType) {
-      refuse(Object.fromEntries(problems.map(([path, one]) => [path, t(`newJob.problem.${one}`)])));
-      return;
-    }
-    const view = { draft: current, can, techs };
+    const type = fields.check(current);
+    if (!type) return;
+    // Only an answer for the time and length being sent: they may have changed since the last draw.
+    const view = freeAt.addTo({ draft: current, can, techs });
     if (mainButton(view).disabled) return;
     setBanner(null);
     // Saved with the draft: with no answer, the job may be made.
     edit(markSent);
-    send.mutate(() => flow.send(current, { jobType, can, allowOpenJob, ...sendTo(view) }));
+    send.mutate(() => flow.send(current, { jobType: type, can, allowOpenJob, ...sendTo(view) }));
   };
 
   return {
+    ...fields,
     draft,
-    update,
     typePhone,
-    setCustomField,
-    errors,
-    banner,
     openJob,
     sending: send.isPending,
     saveFailed,
-    more: {
-      isOpen: draft !== null && isMoreOpen(morePressed, draft, jobType),
-      setOpen: setMorePressed,
-    },
     zone: { timeZone, failed: board.failed, readAgain: board.readAgain },
-    pickNow,
     pickTime,
     typeStreet,
     addresses,
-    pickJobType,
     jobTypes,
-    jobType,
     customer,
     /** What the Who gets it rules take; null while the draft loads. */
-    who: draft && { draft, can, techs },
+    who: draft && freeAt.addTo({ draft, can, techs }),
     techsLoading: board.techsLoading,
     choose,
     pickTech,

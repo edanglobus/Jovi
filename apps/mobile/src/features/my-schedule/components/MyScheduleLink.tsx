@@ -1,18 +1,19 @@
-// The "My schedule" row on Today, for someone who works jobs in a business (B138).
-import { LegacyButton as Button } from "@jovi/ui";
+// The "My schedule" row on Today, for someone who works jobs in a business (B138, B352).
+import type { ScheduleJob } from "@jovi/shared";
+import { GroupCard, ListRow } from "@jovi/ui";
 import { router } from "expo-router";
-import { t } from "../../../i18n";
-import { useSignedIn } from "../../auth";
-import { hasScheduleRow } from "../schedule";
+import { myScheduleRow } from "../schedule";
 
-export function MyScheduleLink() {
-  const signedIn = useSignedIn();
-  if (!signedIn || !hasScheduleRow(signedIn.businesses)) return null;
+export function MyScheduleLink({ earlier }: { earlier: readonly ScheduleJob[] | undefined }) {
+  const { title, line, href } = myScheduleRow(earlier);
   return (
-    <Button
-      variant="tinted"
-      label={t("mySchedule.open")}
-      onPress={() => router.push("/my-schedule")}
-    />
+    <GroupCard>
+      <ListRow
+        icon="calendar"
+        title={title}
+        line={line ?? undefined}
+        onPress={() => router.push(href)}
+      />
+    </GroupCard>
   );
 }

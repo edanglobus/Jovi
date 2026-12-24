@@ -19,8 +19,12 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   icon?: IconName;
   /** A person's name: their Avatar before the title. */
   avatar?: string;
+  /** A small calendar page before the title ("FRI", "25"); `title` is read aloud. */
+  date?: { weekday: string; day: string; title: string };
   /** Money at the end. */
   amount?: string;
+  /** What a setting is now, gray, before the chevron ("Not set"). */
+  value?: string;
   /** Badge or Button. */
   end?: ReactNode;
   /** Opens something. With `end`, only the start and the words are the button. */
@@ -69,8 +73,30 @@ function Part({ onPress, picked, className, disabled, ...props }: PartProps) {
   );
 }
 
-/** Decorative: the title already says the name. */
-function Start({ icon, avatar }: { icon: IconName | undefined; avatar: string | undefined }) {
+type StartProps = {
+  icon: IconName | undefined;
+  avatar: string | undefined;
+  date: ListRowProps["date"];
+};
+
+/** The title already says the name of an icon or avatar; a date has its own words. */
+function Start({ icon, avatar, date }: StartProps) {
+  if (date) {
+    return (
+      <View
+        accessible
+        aria-label={date.title}
+        className="min-h-11 min-w-11 items-center justify-center rounded-card bg-bg-selected px-1.5"
+      >
+        <Text className="font-sans text-caption leading-[16px] font-[600] text-status-danger uppercase">
+          {date.weekday}
+        </Text>
+        <Text className="font-sans text-body leading-[20px] font-[600] tabular-nums text-text-primary">
+          {date.day}
+        </Text>
+      </View>
+    );
+  }
   if (!icon && !avatar) return null;
   return (
     <View aria-hidden>
@@ -82,16 +108,20 @@ function Start({ icon, avatar }: { icon: IconName | undefined; avatar: string | 
 
 type EndProps = {
   amount: string | undefined;
+  value: string | undefined;
   end: ReactNode;
   opens: boolean;
   picked: boolean;
 };
 
-function End({ amount, end, opens, picked }: EndProps) {
-  if (!amount && !end && !opens && !picked) return null;
+function End({ amount, value, end, opens, picked }: EndProps) {
+  if (!amount && !value && !end && !opens && !picked) return null;
   return (
     <View className="ms-auto shrink flex-row items-center gap-3 py-1 pe-4">
       {end}
+      {value ? (
+        <Text className="shrink font-sans text-body text-text-tertiary">{value}</Text>
+      ) : null}
       {amount ? (
         <Text className="font-sans text-body-small font-[500] tabular-nums text-text-primary">
           {amount}
@@ -117,7 +147,9 @@ export function ListRow({
   tone = "neutral",
   icon,
   avatar,
+  date,
   amount,
+  value,
   end,
   onPress,
   disabled = false,
@@ -132,7 +164,7 @@ export function ListRow({
   const isWide = Boolean(avatar) && hasEnd;
   // Large text needs more room, so the end moves before a name breaks.
   const { fontScale } = useWindowDimensions();
-  const isTight = fontScale > 1 && (hasEnd || Boolean(amount));
+  const isTight = fontScale > 1 && (hasEnd || Boolean(amount || value));
   const room = (isWide ? WORDS_WITH_AVATAR : WORDS) * fontScale;
   // Said in full, else the avatar's name would be read too.
   const spoken = (parts: (string | undefined)[]) => parts.filter(Boolean).join(", ");
@@ -142,17 +174,17 @@ export function ListRow({
       onPress={wholeRow}
       disabled={disabled}
       picked={picked}
-      aria-label={wholeRow ? spoken([title, line, amount]) : undefined}
+      aria-label={wholeRow ? spoken([title, line, date?.title, amount, value]) : undefined}
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
       <Part
         onPress={wordsOnly}
         disabled={disabled}
-        aria-label={wordsOnly ? spoken([title, line]) : undefined}
+        aria-label={wordsOnly ? spoken([title, line, date?.title]) : undefined}
         style={isTight ? { flexBasis: room } : undefined}
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
-        <Start icon={icon} avatar={avatar} />
+        <Start icon={icon} avatar={avatar} date={date} />
         <View className="min-w-0 flex-1">
           <Text className="font-sans text-body font-[500] text-text-primary">{title}</Text>
           {line ? (
@@ -162,6 +194,7 @@ export function ListRow({
       </Part>
       <End
         amount={amount}
+        value={value}
         end={end}
         opens={Boolean(wholeRow) && picked === undefined}
         picked={Boolean(picked)}

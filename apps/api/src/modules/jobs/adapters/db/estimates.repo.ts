@@ -1,6 +1,7 @@
 // Postgres side of EstimatesRepo: jobs.create_estimate, job_estimate, estimate, edit_estimate,
 // send_estimate, revise_estimate (migration 20261222140000), decide_estimate (20261224020000),
-// decide_estimate_by_hand (20261223120000) and estimate_inbox (20261224000000), with the
+// decide_estimate_by_hand (20261223120000), estimate_inbox (20261224000000) and resend_estimate
+// (20261224080000), with the
 // Idempotency-Key claimed in the write's own transaction.
 import {
   type Estimate,
@@ -51,6 +52,8 @@ const estimateRow = z
     updated_at: utcTime,
     sent_at: utcTime.nullable(),
     valid_until: utcTime.nullable(),
+    email_failed_at: utcTime.nullable(),
+    email_changed: z.boolean(),
     decided_at: utcTime.nullable(),
     decided_how: z.enum(estimateDecidedHow).nullable(),
     decided_by: z.uuid().nullable(),
@@ -80,6 +83,8 @@ const estimateRow = z
       updatedAt: e.updated_at,
       sentAt: e.sent_at,
       validUntil: e.valid_until,
+      emailFailedAt: e.email_failed_at,
+      emailChanged: e.email_changed,
       decidedAt: e.decided_at,
       decidedHow: e.decided_how,
       decidedBy: e.decided_by,
@@ -87,7 +92,7 @@ const estimateRow = z
   );
 
 /** What the write functions answer when they saved: the outcome names the write. */
-const saved = new Set(["created", "edited", "sent", "revised", "decided"]);
+const saved = new Set(["created", "edited", "sent", "resent", "revised", "decided"]);
 const writeOutcome = z.object({ outcome: z.string() });
 const writeAnswer = z.object({ estimate: estimateRow });
 
@@ -148,13 +153,6 @@ const changesJson = (changes: EstimateChanges) =>
     ...(changes.note !== undefined && { note: changes.note }),
   });
 
-/**
- * Tells the database that this API sends the estimate email and knows its notices and its refusal
- * (B333); it holds them back from the version before. For the rest of the transaction.
- */
-const sayEmailsEstimates = (query: Query) =>
-  query("select set_config('jobs.emails_estimates', 'on', true)");
-
 /** Runs one write function; a refusal throws, so nothing it did (or the key) is kept. */
 async function write(query: Query, sql: string, params: unknown[]) {
   const [row] = await query<{ answer: unknown }>(sql, params);
@@ -183,7 +181,6 @@ async function once<R extends string>(
 ): Promise<OnceEstimateOutcome<R>> {
   const done = await onceAsCaller<{ estimate: Estimate }, R>(db, userId, scope, {
     work: async (query) => {
-      await sayEmailsEstimates(query);
       const estimate = await write(query, sql, params);
       await afterWrite?.(query, estimate);
       return { estimate };
@@ -262,6 +259,17 @@ export function createEstimatesRepo(db: Db, rateLimits: RateLimits): EstimatesRe
         [businessId, estimateId, updatedAt ?? null],
         countEmail(userId),
       ),
+    // Counted also when the database had nothing to send: skipping it would tell a tech what the
+    // marks hide from them (B435).
+    resend: (userId, { businessId, estimateId, key, requestHash }) =>
+      once(
+        db,
+        userId,
+        { businessId, key, requestHash },
+        "select jobs.resend_estimate($1, $2) as answer",
+        [businessId, estimateId],
+        countEmail(userId),
+      ),
     revise: (userId, { businessId, estimateId, key, requestHash }) =>
       once(
         db,
@@ -282,15 +290,14 @@ export function createEstimatesRepo(db: Db, rateLimits: RateLimits): EstimatesRe
         [businessId, estimateId, decision, how, totalCents, updatedAt ?? null],
       ),
     decide: async (businessId, estimateId, decision, inbox) => {
-      const [row] = await db.asSystem(async (query) => {
-        await sayEmailsEstimates(query);
-        return query<{ answer: unknown }>("select jobs.decide_estimate($1, $2, $3, $4) as answer", [
+      const [row] = await db.asSystem((query) =>
+        query<{ answer: unknown }>("select jobs.decide_estimate($1, $2, $3, $4) as answer", [
           businessId,
           estimateId,
           decision,
           inbox,
-        ]);
-      });
+        ]),
+      );
       return decideAnswer.parse(row?.answer);
     },
   };

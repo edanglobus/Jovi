@@ -1,153 +1,132 @@
-// Spec: agent-os/specs/2026-12-14-2030-calendar
-// The app has no component test runner, so these test the feature logic the calendar screen calls.
-import { type Calendar, type CalendarJob, statusWord } from "@jovi/shared";
-import { describe, expect, it, vi } from "vitest";
-import { t } from "../../i18n";
+// Specs: agent-os/specs/2026-12-14-2030-calendar and 2026-12-24-0040-phone-calendar-v4 (B506): the business and
+// the picks of the page, the arrows, the refresh and the key.
+//
+// Assumed door (`./calendar`) for B506. CalendarPicks is { businessId, day, techId }, all null at the start:
+//   startPicks(); pickBusiness(picks, id); pickTech(picks, chipId); pickDay(picks, day)   the next picks
+//   moveWeek(picks, shownDay, step)          the arrows: -1 or 1
+//   canOpenCalendar(businesses)              the button on Jobs
+//   shownBusiness(businesses, picks)         its id, or null: no access
+//   businessChips(businesses, picks, names)  { id, label, on }[] for FilterChips; none with one business
+//   shownDay(picks, now, timeZone)           the picked day, or the business's today
+import type { Calendar, CalendarJob } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
 import {
+  businessChips,
   CALENDAR_REFRESH_MS,
   calendarKey,
   calendarQueryKey,
   calendarRequest,
-  calendarState,
-  dayColumns,
-  isEmptyCalendar,
-  lanes,
+  canOpenCalendar,
+  moveWeek,
   nowLine,
-  placeBlock,
+  pickBusiness,
+  pickDay,
+  pickTech,
   refreshEvery,
   shiftDay,
-  todayViews,
+  shownBusiness,
+  shownDay,
+  startPicks,
   weekDays,
 } from "./calendar";
-import { legend, looks } from "./components/looks";
+import { A, B, DANI, job, NOW, NY, OWNER, roles, TECH, TODAY, week } from "./fake-week";
 
-// Only its colors are used here; the real door needs a phone.
-vi.mock("@jovi/ui", async () => ({ colors: (await import("@jovi/shared")).colors }));
-
-const NY = "America/New_York";
-const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
-const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
-
-const job = (id: string, parts: Partial<CalendarJob> = {}): CalendarJob => ({
-  id: `0193b6a0-7c00-7000-8000-0000000000${id}`,
-  status: "accepted",
-  urgent: false,
-  techId: MIKE,
-  jobType: { name: "Car lockout", icon: "car" },
-  address: "1 Main St",
-  start: "2026-12-14T15:00:00.000Z",
-  minutes: 30,
-  quotedPriceCents: null,
-  offeredTo: 0,
-  customerName: null,
-  lateSince: null,
-  techPhone: null,
-  ...parts,
-});
-
-const calendar = (parts: Partial<Calendar> = {}): Calendar => ({
-  timeZone: NY,
-  from: "2026-12-14",
-  days: 1,
-  techs: [
-    { id: ANN, name: "Ann" },
-    { id: MIKE, name: "Mike" },
-  ],
-  jobs: [],
-  ...parts,
-});
-
+const calendar = (parts: Partial<Calendar> = {}): Calendar =>
+  week([], { from: "2026-12-14", days: 1, ...parts });
 const short = (jobs: CalendarJob[]) => jobs.map((j) => j.id.slice(-2));
 
-describe("todayViews", () => {
-  it("given a person with `job.view_all`, when Today shows, then a List / Calendar switch shows; List is the board, Calendar the calendar", () => {
-    expect(todayViews(["job.view_all", "job.create"])).toEqual(["list", "calendar"]);
+const both = roles({ [B]: OWNER, [A]: OWNER });
+const names = [
+  { id: B, name: "Bob Locks" },
+  { id: A, name: "Key Pro" },
+];
+
+describe("way in", () => {
+  it("Given a tech without `job.view_all`, then Jobs has no calendar button", () => {
+    expect(canOpenCalendar(roles({ [A]: TECH }))).toBe(false);
+    expect(shownBusiness(roles({ [A]: TECH }), startPicks())).toBeNull();
+    expect(canOpenCalendar(roles({ [A]: TECH, [B]: ["job.view_all"] }))).toBe(true);
   });
 
-  it("given a tech without `job.view_all`, when Today shows, then there is no switch", () => {
-    expect(todayViews(["job.accept", "job.update_status"])).toEqual([]);
-  });
-});
+  it("Given Jobs, when the calendar button is pressed, then the business's today opens, not the phone's or UTC's", () => {
+    // 11:45 PM on the 22nd in New York.
+    const late = new Date("2026-12-23T04:45:00.000Z");
 
-describe("dayColumns", () => {
-  it("given the Day view, when jobs load, then columns are Needs a tech then each tech", () => {
-    const columns = dayColumns(
-      calendar({
-        jobs: [
-          job("c1", { techId: MIKE }),
-          job("c2", { techId: null, status: "offered" }),
-          job("c3", { techId: ANN }),
-        ],
-      }),
-    );
-
-    expect(columns.map((c) => c.techId)).toEqual([null, ANN, MIKE]);
-    expect(columns.map((c) => short(c.jobs))).toEqual([["c2"], ["c3"], ["c1"]]);
-    expect(columns.map((c) => c.name)).toEqual(["Needs a tech", "Ann", "Mike"]);
-  });
-
-  it('given no jobs in the view, when the calendar shows, then "No jobs in this view" shows with the tech columns still drawn', () => {
-    const empty = calendar();
-
-    expect(isEmptyCalendar(empty)).toBe(true);
-    expect(dayColumns(empty).map((c) => c.techId)).toEqual([null, ANN, MIKE]);
-    expect(isEmptyCalendar(calendar({ jobs: [job("c1")] }))).toBe(false);
+    expect(shownDay(startPicks(), late, NY)).toBe(TODAY);
+    expect(shownDay(startPicks(), late, "Asia/Jerusalem")).toBe("2026-12-23");
   });
 });
 
-describe("placeBlock", () => {
-  it("given the Day view, when jobs load, then blocks are placed by business-time start and length", () => {
-    // 15:00 UTC is 10:00 in New York.
-    expect(placeBlock(job("c1"), "2026-12-14", NY)).toEqual({ startMinute: 600, minutes: 30 });
-  });
+describe("more than one business", () => {
+  it("Given `job.view_all` in two or more businesses, then a row of business chips is above the week strip, the first one picked", () => {
+    const chips = businessChips(both, startPicks(), names);
 
-  it("given a job at 23:30 business time, when its day is drawn, then it sits at 23:30 of that day even though UTC says the next day", () => {
-    const late = job("c1", { start: "2026-12-15T04:30:00.000Z", minutes: 60 });
-
-    expect(placeBlock(late, "2026-12-14", NY)).toEqual({ startMinute: 1410, minutes: 60 });
-  });
-});
-
-describe("lanes", () => {
-  it("given two jobs of one day that overlap, when the week draws, then they sit side by side; a later one gets the full width", () => {
-    const found = lanes(
-      [
-        job("c1", { start: "2026-12-14T15:00:00.000Z", minutes: 60 }),
-        job("c2", { start: "2026-12-14T15:30:00.000Z", minutes: 30 }),
-        job("c3", { start: "2026-12-14T17:00:00.000Z", minutes: 30 }),
-      ],
-      "2026-12-14",
-      NY,
-    );
-
-    expect([...found.entries()].map(([id, place]) => [id.slice(-2), place])).toEqual([
-      ["c1", { lane: 0, of: 2 }],
-      ["c2", { lane: 1, of: 2 }],
-      ["c3", { lane: 0, of: 1 }],
+    expect(shownBusiness(both, startPicks())).toBe(A);
+    expect(chips).toEqual([
+      { id: A, label: "Key Pro", on: true },
+      { id: B, label: "Bob Locks", on: false },
     ]);
   });
-});
 
-// Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). A block and the legend take their
-// look by the job's status word (`looks` and `legend` of components/looks.ts).
-describe("the calendar's looks", () => {
-  it("Given the calendar, when it shows, then the column with no tech says Needs a tech and the legend has the shared words", () => {
-    const [noTech] = dayColumns(calendar());
+  it("Given names that are not read yet, then the chips say Business 1 and Business 2", () => {
+    const chips = businessChips(both, startPicks(), undefined);
 
-    const words = legend.map((word) => t(`status.${word}`));
-
-    expect(noTech?.name).toBe("Needs a tech");
-    expect(words).toEqual(["Needs a tech", "Accepted", "On the way", "Arrived", "Done"]);
+    expect(chips.map((chip) => chip.label)).toEqual(["Business 1", "Business 2"]);
   });
 
-  it("given the Day view, when jobs load, then each status has the look of its own word", () => {
-    const statuses = ["new", "offered", "accepted", "on_the_way", "arrived", "done"] as const;
+  it("Given one business, then there is no row of business chips", () => {
+    const oneOwned = roles({ [A]: OWNER, [B]: TECH });
 
-    const found = statuses.map((status) => looks[statusWord(status)]);
+    expect(businessChips(roles({ [A]: OWNER }), startPicks(), names)).toEqual([]);
+    expect(businessChips(oneOwned, startPicks(), names)).toEqual([]);
+  });
 
-    expect(found.every((look) => look !== undefined)).toBe(true);
-    expect(found[0]).toBe(found[1]);
-    expect(new Set(found).size).toBe(5);
+  it("Given another business is picked, then that business's week is read and the tech filter is Everyone again", () => {
+    const danis = { businessId: null, day: "2026-12-24", techId: DANI };
+
+    const picks = pickBusiness(danis, B);
+
+    expect(picks).toEqual({ businessId: B, day: "2026-12-24", techId: null });
+    expect(shownBusiness(both, picks)).toBe(B);
+    expect(businessChips(both, picks, names).map((chip) => chip.on)).toEqual([false, true]);
+  });
+
+  it("Given a picked business whose `job.view_all` was taken away, then the first one shows again", () => {
+    const picks = pickBusiness(startPicks(), B);
+
+    expect(shownBusiness(roles({ [A]: OWNER, [B]: TECH }), picks)).toBe(A);
+  });
+
+  it("Given `job.view_all` in business B only, then the calendar asks for B and never for A", () => {
+    const onlyB = roles({ [A]: TECH, [B]: ["job.view_all"] });
+
+    expect(shownBusiness(onlyB, startPicks())).toBe(B);
+    expect(shownBusiness(onlyB, pickBusiness(startPicks(), A))).toBe(B);
+  });
+});
+
+describe("what is picked", () => {
+  it("Given the arrows, when pressed, then the same weekday a week back or ahead shows, and that week is asked from its Monday", () => {
+    const ahead = shownDay(moveWeek(startPicks(), TODAY, 1), NOW, NY);
+    const back = shownDay(moveWeek(startPicks(), TODAY, -1), NOW, NY);
+
+    expect([back, ahead]).toEqual(["2026-12-15", "2026-12-29"]);
+    expect(calendarRequest("week", ahead)).toEqual({ from: "2026-12-28", days: 7 });
+    expect(calendarRequest("week", back)).toEqual({ from: "2026-12-14", days: 7 });
+  });
+
+  it("Given a picked tech, when another day or week shows, then they stay picked", () => {
+    const danis = pickTech(startPicks(), DANI);
+
+    expect(pickDay(danis, "2026-12-24")).toEqual({ ...danis, day: "2026-12-24" });
+    expect(moveWeek(danis, TODAY, 1).techId).toBe(DANI);
+  });
+
+  it("Given a tech is picked, when Everyone is pressed, then no tech is picked", () => {
+    const danis = pickTech(startPicks(), DANI);
+
+    expect(danis.techId).toBe(DANI);
+    expect(pickTech(danis, "everyone").techId).toBeNull();
   });
 });
 
@@ -211,33 +190,12 @@ describe("refreshEvery", () => {
     expect(refreshEvery({ appActive: true, focused: false, errorCode: null })).toBe(false);
   });
 
-  it("given access is gone (403 or 404), when time passes, then the calendar stops asking", () => {
+  it("given access is gone (403, 404 or `no_business`), when time passes, then the calendar stops asking", () => {
     expect(refreshEvery({ appActive: true, focused: true, errorCode: "permission_denied" })).toBe(
       false,
     );
     expect(refreshEvery({ appActive: true, focused: true, errorCode: "not_found" })).toBe(false);
-  });
-});
-
-describe("calendarState", () => {
-  it("given the calendar is loading, failed, or the phone is offline, when it shows, then loading, retry or offline state shows", () => {
-    expect(calendarState({ isPending: true, hasData: false, errorCode: null })).toBe("loading");
-    expect(calendarState({ isPending: false, hasData: false, errorCode: "internal" })).toBe(
-      "failed",
-    );
-    expect(
-      calendarState({ isPending: false, hasData: false, errorCode: "service_unavailable" }),
-    ).toBe("offline");
-  });
-
-  it("given a calendar read once, when a reload fails, then the last read stays unless access is gone (403 or 404)", () => {
-    expect(calendarState({ isPending: false, hasData: true, errorCode: "internal" })).toBe("ready");
-    expect(calendarState({ isPending: false, hasData: true, errorCode: "permission_denied" })).toBe(
-      "failed",
-    );
-    expect(calendarState({ isPending: false, hasData: true, errorCode: "not_found" })).toBe(
-      "failed",
-    );
+    expect(refreshEvery({ appActive: true, focused: true, errorCode: "no_business" })).toBe(false);
   });
 });
 

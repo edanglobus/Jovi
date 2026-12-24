@@ -1,29 +1,40 @@
 // The owner cancels a job from Today (B220): what Job actions and the reason sheet show, the body
 // sent to B108's route and what each answer means. The sheets only draw this.
 // Spec: agent-os/specs/2026-12-15-1805-cancel-taken-job-app
-import { type ApiResult, type BoardJob, type CallInput, cancelJob, statusWord } from "@jovi/shared";
+import {
+  type ApiResult,
+  type BoardJob,
+  type CallInput,
+  cancelJob,
+  cleanLines,
+  statusWord,
+} from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import type { RowKind } from "./board";
-
-/** With a tech and Later today rows open Job actions; Needs you cards and Closed rows don't. */
-export const opensJobActions = (kind: RowKind): boolean =>
-  kind === "inProgress" || kind === "later";
+import { jobRowRoute, type Me } from "../job-words";
 
 // Not "Removed person": an erased person's open jobs go back to new (B232, B283 out of scope).
 const techWords = (job: BoardJob) => job.techName ?? t("board.someone");
 
-/** Job actions: "{job type} · {tech}", the status, and Cancel job when the person may (display only). */
+/**
+ * Job actions: "{job type} · {tech}", the status, then Open the job and Cancel job, each only when
+ * the person may (display only). Null when they may do neither: the row is no button.
+ */
 export function jobActions(
   job: BoardJob,
   businessId: string,
   businesses: Readonly<Record<string, readonly string[]>>,
+  me: Me,
 ) {
-  const mayCancel = businesses[businessId]?.includes("job.cancel") ?? false;
+  const actions = businesses[businessId] ?? [];
+  const href = jobRowRoute(job, actions, businessId, me);
+  const mayCancel = actions.includes("job.cancel");
+  if (!href && !mayCancel) return null;
   return {
     title: job.techId
       ? t("board.actions.title", { jobType: job.jobType.name, tech: personName(job.techName) })
       : job.jobType.name,
     status: t(`status.${statusWord(job.status)}`),
+    open: href ? { title: t("board.actions.open"), href } : null,
     cancel: mayCancel
       ? { title: t("board.actions.cancel"), subtitle: t("board.actions.cancelHint") }
       : null,
@@ -48,12 +59,13 @@ export const cancelSheetStart = (): { choice: CancelChoice; note: string } => ({
   note: "",
 });
 
-/** The choice's words, then ": note" when the trimmed note is not empty. */
+/** The choice's words, then ": note" when the clean note is not empty. */
 export function cancelReason(choice: CancelChoice, note: string): string {
   const picked = CANCEL_REASONS.find((reason) => reason.value === choice) ?? CANCEL_REASONS[0];
   const words = t(picked.label);
-  const trimmed = note.trim().slice(0, CANCEL_NOTE_MAX);
-  return trimmed ? t("board.cancel.reasonWithNote", { choice: words, note: trimmed }) : words;
+  // Cleaned after the cut: the cut can leave half an emoji.
+  const clean = cleanLines(note.trim().slice(0, CANCEL_NOTE_MAX));
+  return clean ? t("board.cancel.reasonWithNote", { choice: words, note: clean }) : words;
 }
 
 export const toCancelInput = (

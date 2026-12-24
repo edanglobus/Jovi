@@ -1,6 +1,6 @@
 // The job beside the table in the shared side panel (B374, design/v4/side-panel): who it is, what
 // needs the owner now, details, money and history. Forms open in its place.
-import type { JobListItem, JobStatus } from "@jovi/shared";
+import type { JobDetail, JobListItem } from "@jovi/shared";
 import {
   Badge,
   Button,
@@ -44,7 +44,7 @@ import { ShareFooter } from "./ShareCards";
 import { TechBusyCheck, WhoCanTakeIt } from "./WhoCanTakeIt";
 
 /** Draws the Estimate and Invoice cards; passed in, as they read by themselves and this drawer has no hooks for it. */
-export type DocumentCardsOf = (jobId: string, status: JobStatus) => ReactNode;
+export type DocumentCardsOf = (job: JobDetail) => ReactNode;
 
 export type JobDrawerProps = {
   detail: JobDetailView;
@@ -66,7 +66,7 @@ export type JobDrawerProps = {
   close?: CloseJobView | undefined;
   /** B314: a done job's photo under Money, and its full size overlay. */
   closePhoto?: ClosePhotoView | undefined;
-  /** B334, B336: the Estimate and Invoice cards of a job in this status; none without `job.close`. */
+  /** B334, B336: the Estimate and Invoice cards of a job; none without `job.close`. */
   documents?: DocumentCardsOf | undefined;
   /** The signed-in person: never sent an offer, and not named as the tech in the cancel dialog. */
   userId?: string | null;
@@ -289,6 +289,7 @@ function Body({
   sendFree,
   resend,
   close,
+  edit,
   closePhoto,
   documents,
   timeZone,
@@ -315,13 +316,14 @@ function Body({
         job={detail.job}
         closeNotice={close?.notice}
         correctionNotice={correction.shown ? correction.notice : null}
+        editNotice={edit?.notice ?? null}
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
       {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />
       <ClosePhotoCard closePhoto={closePhoto} />
-      {documents?.(job.id, detail.job.status)}
+      {documents?.(detail.job)}
       {isDone ? details : null}
       <JobHistory job={detail.job} timeZone={timeZone} now={now} />
     </>

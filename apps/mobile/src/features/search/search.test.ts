@@ -2,19 +2,23 @@
 // API decides the list, the totals and the saved sets; this builds the asks, the words and the
 // states (plain TS, so the screen stays thin).
 // Spec: agent-os/specs/2026-12-15-1025-search-extras
-import type { ApiResult, Calendar, JobListItem, JobSearchPage, SavedFilter } from "@jovi/shared";
+import {
+  type ApiResult,
+  type Calendar,
+  type JobListItem,
+  type JobSearchPage,
+  type SavedFilter,
+  searchJobs,
+} from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
+import { jobRowRoute, jobsBusiness, type Me, moneyText } from "../job-words";
 import { noFilters } from "./jobs-tab";
 import {
   dateBounds,
   filtersChip,
-  jobRowRoute,
-  jobsBusiness,
   jobsLine,
   jobsListState,
   jobsQuery,
-  type Me,
-  moneyText,
   nextJobsCursor,
   noPicks,
   pickChips,
@@ -69,6 +73,7 @@ const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
   closedAt: "2026-12-10T19:00:00.000Z",
   amountCents: 18000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
   ...parts,
 });
 
@@ -76,8 +81,8 @@ const page = (parts: Partial<JobSearchPage> = {}): JobSearchPage => ({
   items: [item()],
   nextCursor: null,
   totals: [
-    { businessId: SECOND_BUSINESS, jobs: 5, amountCents: 50000 },
-    { businessId: BUSINESS, jobs: 23, amountCents: 298000 },
+    { businessId: SECOND_BUSINESS, jobs: 5, amountCents: 50000, unpaidCents: 0 },
+    { businessId: BUSINESS, jobs: 23, amountCents: 298000, unpaidCents: 0 },
   ],
   ...parts,
 });
@@ -446,6 +451,23 @@ describe("Jobs list row route (B316)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-24-0040-phone-calendar-v4 (B506): the calendar opens a job by the same rule.
+describe("A card of the calendar (B506)", () => {
+  it("Given a card, when pressed, then the job opens as it does from Jobs, from only what a calendar job has", () => {
+    const owner = ["job.view_all", "team.manage"];
+    const { id } = item();
+    const opens = (status: JobListItem["status"]) =>
+      jobRowRoute({ id, status, techId: DANI }, owner, BUSINESS, me);
+
+    expect(opens("done")).toMatchObject({ pathname: "/past-job/[jobId]", params: { jobId: id } });
+    expect(opens("on_the_way")).toMatchObject({
+      pathname: "/owner-job/[jobId]",
+      params: { jobId: id },
+    });
+    expect(opens("canceled")).toBeNull();
+  });
+});
+
 // Spec: agent-os/specs/2026-12-22-2309-tech-opens-own-job (B368).
 describe("A tech opens their own job from Jobs (B368)", () => {
   const owner = ["job.view_all", "team.manage", "job.update_status"];
@@ -502,5 +524,28 @@ describe("A tech opens their own job from Jobs (B368)", () => {
   it("Given a member with `job.view_all` but not `team.manage`, when they tap an open job, then only their own opens the job page", () => {
     expect(jobRowRoute(row("accepted"), office, BUSINESS, me)).toEqual(jobPage);
     expect(jobRowRoute(row("accepted", MIKE), office, BUSINESS, me)).toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("the text of a search", () => {
+  it("Given a search text with a tab or half an emoji inside, when the app builds the body, then it is one clean line the contract accepts", () => {
+    const typed = ["Maria\tLopez", "Maria \ud83d"];
+
+    const asks = typed.flatMap((q) => [
+      jobsQuery(ctx, noPicks(), q),
+      showCountQuery(ctx, noPicks(), q),
+    ]);
+
+    expect(asks.map((ask) => ask.q)).toEqual(["Maria Lopez", "Maria Lopez", "Maria", "Maria"]);
+    for (const ask of asks) expect(searchJobs.body.safeParse(ask).success).toBe(true);
+  });
+
+  it("Given a search with fewer than 2 characters left, when it is typed, then it asks without `q`", () => {
+    const typed = ["\u0000\u0007\u009f", "M\u0000"];
+
+    const asks = typed.map((q) => jobsQuery(ctx, noPicks(), q));
+
+    for (const ask of asks) expect(ask).not.toHaveProperty("q");
   });
 });

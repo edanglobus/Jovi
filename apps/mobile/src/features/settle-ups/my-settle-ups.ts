@@ -13,6 +13,7 @@ import {
   type listSettleUps,
   type SettleUpDay,
   type SettleUpsPage,
+  seesOwnOnly,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import {
@@ -35,10 +36,7 @@ const money = (cents: number) => formatMoney(cents as Cents, DEFAULT_LOCALE);
 export const canOpenMySettleUps = (businesses: BusinessActions): string | null =>
   Object.keys(businesses)
     .sort()
-    .find((id) => {
-      const actions = businesses[id] ?? [];
-      return actions.includes("balance.view_own") && !actions.includes("balance.view_all");
-    }) ?? null;
+    .find((id) => seesOwnOnly(businesses[id] ?? [])) ?? null;
 
 export const mySettleUpsRoute = () => ({ pathname: "/settle-ups/mine" }) as const;
 
@@ -81,8 +79,7 @@ export function openSettleUpAs(
 ): SettleUpOpener | null {
   const { businessId, side } = params;
   if (side === "mine" && typeof businessId === "string") {
-    const actions = businesses[businessId] ?? [];
-    if (actions.includes("balance.view_own") && !actions.includes("balance.view_all")) {
+    if (seesOwnOnly(businesses[businessId] ?? [])) {
       return { businessId, techUserId: userId };
     }
   }

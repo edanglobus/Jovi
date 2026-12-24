@@ -1,7 +1,6 @@
 // Spec: agent-os/specs/2026-12-21-0230-job-type-tech-share-phone (B299), acceptance.md.
 // Design 252:9257 (Job types) and 252:9341 (Tech share sheet). The screen and sheet are thin;
 // what they show and send is decided in job-types.ts (plain TS). Assumed door of that file:
-//   jobTypesEntry(businesses): the Me row { label, href } or null
 //   readJobTypes({ call, businessId }): asks listJobTypePercents and listJobTypes -> JobTypesLoad
 //   jobTypesView(load): loading | error | offline | empty | list { title, rows: { jobTypeId, name, line } }
 //   readShareSheet({ call, businessId }): asks listMembers and getBusinessSplit
@@ -22,7 +21,6 @@ import { describe, expect, it } from "vitest";
 import {
   customPick,
   jobTypeShareSheet,
-  jobTypesEntry,
   jobTypesView,
   readJobTypes,
   readShareSheet,
@@ -32,7 +30,6 @@ import {
 } from "./job-types";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
-const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const AC = "0193b6a0-7c00-7000-8000-0000000000a1";
 const WATER = "0193b6a0-7c00-7000-8000-0000000000a2";
 
@@ -137,31 +134,7 @@ function saveSetup(answer: Answer, jobTypeId = AC) {
   return { save, sent, reloads: () => reloads };
 }
 
-describe("Entry", () => {
-  it('Given a token with `team.manage` for a business, when the Me tab shows, then it has a "Job types" row that opens `/job-types/{businessId}`', () => {
-    const businesses = { [BUSINESS]: ["team.manage", "job.view_all"] };
-
-    const entry = jobTypesEntry(businesses);
-
-    expect(entry).toEqual({ label: "Job types", href: `/job-types/${BUSINESS}` });
-  });
-
-  it("Given a token with `team.manage` for two businesses, when the row is pressed, then it opens the one with the smaller id", () => {
-    const businesses = { [OTHER_BUSINESS]: ["team.manage"], [BUSINESS]: ["team.manage"] };
-
-    const entry = jobTypesEntry(businesses);
-
-    expect(entry?.href).toBe(`/job-types/${BUSINESS}`);
-  });
-
-  it('Given a token without `team.manage` (a tech), when the Me tab shows, then there is no "Job types" row', () => {
-    const businesses = { [BUSINESS]: ["job.accept", "job.view_own"] };
-
-    const entry = jobTypesEntry(businesses);
-
-    expect(entry).toBeNull();
-  });
-});
+// The row moved to Business settings (B476): its tests are in business-page.test.ts.
 
 describe("Job types screen", () => {
   it("Given the screen opens, then `GET /v1/job-types/percents` and `GET /v1/job-types` are asked with the screen's business id", async () => {

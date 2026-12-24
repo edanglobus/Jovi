@@ -99,6 +99,7 @@ const job = (n: number) => ({
   closed_at: "2026-11-20T21:00:00+00:00",
   amount_cents: 5000,
   payment_method: "cash",
+  unpaid_invoice: null,
 });
 
 type Options = {
@@ -127,7 +128,7 @@ function setup(options: Options = {}) {
   const searchJobs: Answer = (params) => {
     const after = params[12] === null ? 0 : rows.findIndex((r) => r.id === params[12]) + 1;
     const items = rows.slice(after, after + Number(params[13]));
-    const totals = [{ business_id: BUSINESS, jobs, amount_cents: jobs * 5000 }];
+    const totals = [{ business_id: BUSINESS, jobs, amount_cents: jobs * 5000, unpaid_cents: 0 }];
     return [{ answer: { items, totals } }];
   };
   const answers: [string, Answer][] = [

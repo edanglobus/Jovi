@@ -230,15 +230,18 @@ describe("a last try that may have closed it", () => {
     }
   });
 
-  it("Given such a try, when the panel is closed or another job is opened and the next try finds the job changed, then it says the last try may have closed it", async () => {
-    const leave = {
-      closed: () => press(inPanel("Close")),
-      another: async () => {
+  it.each([
+    ["the panel is closed", () => press(inPanel("Close"))],
+    [
+      "another job is opened",
+      async () => {
         await press(backLink());
         await press(openButton(rowOf("Linda Park")));
       },
-    };
-    for (const [name, go] of Object.entries(leave)) {
+    ],
+  ])(
+    "Given such a try, when %s and the next try finds the job changed, then it says the last try may have closed it",
+    async (_name, go) => {
       api.answers.closeJob = () => failed("internal_error");
       await filled(linda());
       await press(closeButton());
@@ -249,10 +252,10 @@ describe("a last try that may have closed it", () => {
       await pick("Cash");
       await press(closeButton());
 
-      expect(panel(), name).toContain(MAYBE);
-      expect(panel(), name).not.toContain(CHANGED);
-    }
-  });
+      expect(panel()).toContain(MAYBE);
+      expect(panel()).not.toContain(CHANGED);
+    },
+  );
 
   it("Given a try that failed after its panel closed, when the next one finds the job changed, then it says so too, and another job does not", async () => {
     const answer = holdClose();
@@ -308,15 +311,15 @@ describe("a last try that may have closed it", () => {
     expect(panel()).not.toContain(MAYBE);
   });
 
-  it("Given a close that failed after its panel closed, then the page says why in words", async () => {
-    const why = {
-      service_unavailable: "No answer came back. Open the job to see if it closed.",
-      internal_error: "Something went wrong. Open the job to see if it closed.",
-      rate_limited: "Something went wrong. Open the job to close it again.",
-      permission_denied: "You can't close this job.",
-      illegal_status_change: CHANGED,
-    };
-    for (const [code, reason] of Object.entries(why)) {
+  it.each([
+    ["service_unavailable", "No answer came back. Open the job to see if it closed."],
+    ["internal_error", "Something went wrong. Open the job to see if it closed."],
+    ["rate_limited", "Something went wrong. Open the job to close it again."],
+    ["permission_denied", "You can't close this job."],
+    ["illegal_status_change", CHANGED],
+  ])(
+    "Given a close that failed after its panel closed (%s), then the page says why in words",
+    async (code, reason) => {
       const answer = holdClose();
       const row = await filled();
       await press(closeButton());
@@ -325,10 +328,10 @@ describe("a last try that may have closed it", () => {
       await answer(failed(code));
 
       const title = `Couldn't close ${row.jobType.name} · #${row.number}`;
-      expect(pageBanner(), code).toContain(title);
-      expect(pageBanner(), code).toContain(reason);
-    }
-  });
+      expect(pageBanner()).toContain(title);
+      expect(pageBanner()).toContain(reason);
+    },
+  );
 
   it("Given a business B job after A's lost try, then B's words are its own, and A's come back with A", async () => {
     api.answers.closeJob = () => failed("service_unavailable");
@@ -473,6 +476,109 @@ describe("another tech under the form", () => {
     expect(sentTo("previewJobClose").length).toBe(asked + 1);
     expect(panel()).toContain("50%");
     expect(isOff(closeButton())).toBe(false);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535)
+describe("a refusal because the job is another tech's now", () => {
+  const MIKE = { techId: "0193b6a0-7c00-7000-8000-0000000000b7", techName: "Mike" };
+  const NOBODY_NAMED = /has this job now/;
+  /** The web still shows Dani; the next read of the job answers `now`. */
+  const refuse = (
+    route: "closeJob" | "previewJobClose",
+    row: ReturnType<typeof omar>,
+    now: Parameters<typeof omar>[0],
+  ) => {
+    api.answers[route] = () => {
+      api.table = () => page([{ ...row, ...now }]);
+      api.answers.getJobDetail = detailsOf([{ ...row, ...now }]);
+      return failed("job_tech_changed");
+    };
+  };
+
+  it('Given the web still shows Dani, when the close or the split answers 409 `job_tech_changed`, then the job is read again, the form says the job changed and "Mike has this job now.", what was typed stays and the button is off', async () => {
+    const asks = {
+      closeJob: () => press(closeButton()),
+      previewJobClose: async () => {
+        await fill("Customer paid", "150.25");
+        await wait(400);
+        // The read again starts when `wait` ends: its answer needs one more turn.
+        await settle();
+      },
+    };
+    for (const [route, ask] of Object.entries(asks)) {
+      api.answers.previewJobClose = () => ok(split());
+      const row = await filled();
+      await fill("Customer paid", "150.25");
+      await wait(400);
+      refuse(route as keyof typeof asks, row, MIKE);
+      const reads = sentTo("getJobDetail").length;
+      if (route === "previewJobClose") await fill("Customer paid", "149");
+
+      await ask();
+
+      expect(sentTo("getJobDetail").length, route).toBeGreaterThan(reads);
+      expect(panel(), route).toContain(CHANGED);
+      expect(panel(), route).toContain("Mike has this job now.");
+      expect(field("Customer paid")?.value, route).toBe("150.25");
+      expect(isOff(closeButton()), route).toBe(true);
+    }
+  });
+
+  it('Given a try with no answer, when the job then reads as Mike\'s and still open, then the form says the job changed and "Mike has this job now.", not that the last try may have closed it', async () => {
+    api.answers.closeJob = () => failed("service_unavailable");
+    const row = await filled();
+    await press(closeButton());
+    const now = { ...row, ...MIKE };
+    api.table = () => page([now]);
+    api.answers.getJobDetail = detailsOf([now]);
+
+    await readAgain();
+
+    expect(panel()).toContain(CHANGED);
+    expect(panel()).toContain("Mike has this job now.");
+    expect(panel()).not.toContain(MAYBE);
+    expect(isOff(closeButton())).toBe(true);
+  });
+
+  it('Given the new tech has no name, then it says "Another tech has this job now."; given the job is new or done by then, then it names nobody', async () => {
+    const saidAfter = async (now: Parameters<typeof omar>[0]) => {
+      const row = await filled();
+      refuse("closeJob", row, now);
+      await press(closeButton());
+      return panel();
+    };
+
+    const noName = await saidAfter({ ...MIKE, techName: null });
+    const taken = await saidAfter({ status: "new", techId: null, techName: null });
+    const done = await saidAfter({ ...MIKE, status: "done" });
+
+    expect(noName).toContain(CHANGED);
+    expect(noName).toContain("Another tech has this job now.");
+    for (const said of [taken, done]) {
+      expect(said).toContain(CHANGED);
+      expect(said).not.toMatch(NOBODY_NAMED);
+    }
+  });
+
+  it("Given that refusal, when the form is opened again and sent, then it sends Mike's id with a new key", async () => {
+    const row = await filled();
+    refuse("closeJob", row, MIKE);
+    await press(closeButton());
+    api.answers.closeJob = closed;
+
+    await press(inPanel("Back to the job"));
+    await startClose();
+    await pick("Cash");
+    await wait(400);
+    await press(closeButton());
+
+    const [first, second] = sentTo("closeJob").map(
+      ({ input }) => input as unknown as { body: unknown; idempotencyKey: string },
+    );
+    expect(second?.body).toMatchObject({ techId: MIKE.techId });
+    expect(second?.idempotencyKey).toEqual(expect.any(String));
+    expect(second?.idempotencyKey).not.toBe(first?.idempotencyKey);
   });
 });
 

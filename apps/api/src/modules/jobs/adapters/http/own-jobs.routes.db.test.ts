@@ -600,7 +600,7 @@ describe("the owner's customer", () => {
     });
   });
 
-  it("Given a tech closes a job they added with a customer email, then it is saved only when the customer has none; on a job the owner sent it is saved as today", async () => {
+  it("Given a tech closes a job they added with a customer email, then it is saved only when the customer has none; the same on a job the owner sent (B496)", async () => {
     const s = await shop();
     const atClose = { customerEmail: "at.close@example.com" };
     const phone = await knownPhone(s);
@@ -617,7 +617,7 @@ describe("the owner's customer", () => {
 
     expect((await customerOf(s, phone))?.email).toBe(SAVED.customerEmail);
     expect((await customerOf(s, fresh.phone))?.email).toBe(atClose.customerEmail);
-    expect((await customerOf(s, sent.phone))?.email).toBe(atClose.customerEmail);
+    expect((await customerOf(s, sent.phone))?.email).toBe(SAVED.customerEmail);
     // And the close says nothing about which it was.
     expect(answers[0]).toBe(answers[1]);
   });
@@ -1253,6 +1253,251 @@ describe("control characters in a job's text", () => {
       ),
     );
     expect(await stateOf()).toEqual(before);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("control characters in the other job texts", () => {
+  it("Given a NUL or half a surrogate pair in each of these fields, when the route is called, then 400 `validation_failed` and nothing is saved (real database)", async () => {
+    const s = await shop();
+    const { businessId } = s;
+    const { jobId, phone } = await sentJob(s, s.ann, SAVED);
+    await arrive(s, s.ann, jobId);
+    const customer = await customerOf(s, phone);
+    const stateOf = async () => ({
+      jobs: await db.admin`
+        select id, status, cancel_reason from jobs.jobs where business_id = ${businessId}`,
+      parts: await db.admin`select name from jobs.job_parts where business_id = ${businessId}`,
+      moves: await db.admin`select id from ledger.entries where business_id = ${businessId}`,
+      types: await db.admin`
+        select id, name from jobs.job_types where business_id = ${businessId} order by id`,
+      customers: await db.admin`
+        select name, last_address from customers.customers where business_id = ${businessId}`,
+      exports: await db.admin`
+        select id from analytics.exports where business_id = ${businessId}`,
+    });
+    const before = await stateOf();
+    const money = (name: string) => ({
+      businessId,
+      amountCents: 20_000,
+      parts: [{ name, quantity: 1, costCents: 500, paidBy: "tech" }],
+      paymentMethod: "card",
+    });
+    const newType = {
+      businessId,
+      icon: "key",
+      durationMinutes: 30,
+      priceMinCents: null,
+      priceMaxCents: null,
+    };
+    const job = `/v1/jobs/${jobId}`;
+    type Try = [route: string, path: string, ask: (text: string) => Response | Promise<Response>];
+    const tries: Try[] = [
+      ["closeJob", "parts.0.name", (name) => sendClose(s, s.ann, jobId, money(name))],
+      [
+        "closeJob",
+        "cancelReason",
+        (cancelReason) =>
+          call(
+            s.ann,
+            "POST",
+            `${job}/close`,
+            { businessId, result: "customer_canceled", cancelReason },
+            randomUUID(),
+          ),
+      ],
+      [
+        "previewJobClose",
+        "parts.0.name",
+        (name) => call(s.ann, "POST", `${job}/close-preview`, money(name)),
+      ],
+      [
+        "cancelJob",
+        "reason",
+        (reason) => call(s.owner, "POST", `${job}/cancel`, { businessId, reason }),
+      ],
+      [
+        "addJobType",
+        "name",
+        (name) => call(s.owner, "POST", "/v1/job-types", { ...newType, name }, randomUUID()),
+      ],
+      [
+        "editJobType",
+        "name",
+        (name) => call(s.owner, "PATCH", `/v1/job-types/${s.type.id}`, { businessId, name }),
+      ],
+      [
+        "editCustomer",
+        "name",
+        (name) => call(s.owner, "PATCH", `/v1/customers/${customer?.id}`, { businessId, name }),
+      ],
+      [
+        "editCustomer",
+        "lastAddress",
+        (lastAddress) =>
+          call(s.owner, "PATCH", `/v1/customers/${customer?.id}`, { businessId, lastAddress }),
+      ],
+      ["searchCustomers", "q", (q) => call(s.owner, "POST", "/v1/customers/search", { q })],
+      ["searchJobs", "q", (q) => call(s.owner, "POST", "/v1/jobs/search", { q })],
+      [
+        "searchJobsTable",
+        "q",
+        (q) => call(s.owner, "POST", "/v1/jobs-table/search", { businessId, q }),
+      ],
+      ["exportJobs", "q", (q) => call(s.owner, "POST", "/v1/exports/jobs", { businessId, q })],
+      [
+        "queueJobsExport",
+        "q",
+        (q) => call(s.owner, "POST", "/v1/exports/jobs/queue", { id: randomUUID(), businessId, q }),
+      ],
+    ];
+    const texts = { NUL: "Gate\u0000 42", half: "Gate 42 \ud83d" };
+
+    const said: string[] = [];
+    for (const [kind, text] of Object.entries(texts)) {
+      for (const [route, path, ask] of tries) {
+        const response = await ask(text);
+        const { error } = (await response.json()) as Partial<ApiError>;
+        const paths = error?.details?.map((one) => one.path).join();
+        said.push(`${kind} ${route} ${path}: ${response.status} ${error?.code} ${paths}`);
+      }
+    }
+
+    expect(said).toEqual(
+      Object.keys(texts).flatMap((kind) =>
+        tries.map(([route, path]) => `${kind} ${route} ${path}: 400 validation_failed ${path}`),
+      ),
+    );
+    expect(await stateOf()).toEqual(before);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B553)
+describe("own job before the lock", () => {
+  const move = (s: Shop, who: Person, jobId: string) =>
+    call(who, "POST", `/v1/jobs/${jobId}/status`, {
+      businessId: s.businessId,
+      status: "on_the_way",
+    });
+  const customerLeft = (s: Shop, who: Person, jobId: string) =>
+    call(
+      who,
+      "POST",
+      `/v1/jobs/${jobId}/close`,
+      { businessId: s.businessId, result: "customer_canceled", cancelReason: "Left" },
+      randomUUID(),
+    );
+  /** Every call that locks a job it is given. */
+  const lockers = {
+    move,
+    close: customerLeft,
+    estimate: (s: Shop, who: Person, jobId: string) => document(s, who, jobId, "estimates"),
+    invoice: (s: Shop, who: Person, jobId: string) => document(s, who, jobId, "invoices"),
+  };
+  const names = Object.keys(lockers) as (keyof typeof lockers)[];
+  const said = async (name: string, response: Response) => {
+    const { error } = (await response.json()) as Partial<ApiError>;
+    return `${name}: ${response.status} ${error?.code ?? "ok"}`;
+  };
+  /** What a move, close, estimate or invoice would leave behind. */
+  const leftOn = async (jobId: string) => {
+    const [row] = await db.admin`
+      select j.status, j.tech_id,
+             (select count(*)::int from jobs.job_events e
+               where e.job_id = j.id and e.to_status in ('on_the_way', 'canceled')) as events,
+             (select count(*)::int from ledger.entries l where l.job_id = j.id) as moves,
+             (select count(*)::int from jobs.estimates e where e.job_id = j.id) as estimates,
+             (select count(*)::int from documents.invoices i where i.job_id = j.id) as invoices
+        from jobs.jobs j where j.id = ${jobId}`;
+    return row;
+  };
+  const untouched = (tech: Person) => ({
+    status: "accepted",
+    tech_id: tech.userId,
+    events: 0,
+    moves: 0,
+    estimates: 0,
+    invoices: 0,
+  });
+
+  it("Given another tech's job locked by another transaction, when a tech moves it, closes it, or starts an estimate or invoice on it, then 404 `not_found` at once, without waiting for the lock", async () => {
+    const s = await shop();
+    const { jobId } = await sentJob(s, s.dan);
+
+    // The answers come while the lock is still held: one that waits runs into lock_timeout.
+    const answers = await db.admin.begin(async (tx) => {
+      await tx`select 1 from jobs.jobs where id = ${jobId} for update`;
+      return Promise.all(
+        names.map(async (name) => said(name, await lockers[name](s, s.ann, jobId))),
+      );
+    });
+
+    expect(answers).toEqual(names.map((name) => `${name}: 404 not_found`));
+    expect(await leftOn(jobId)).toEqual(untouched(s.dan));
+  });
+
+  it("Given a tech's move, close or estimate waits while the owner gives the job away, when it goes on, then 404 `not_found` and nothing is saved", async () => {
+    const s = await shop();
+    const toDan = { businessId: s.businessId, techId: s.dan.userId, allowOverlap: true };
+
+    for (const name of ["move", "close", "estimate"] as const) {
+      const { jobId } = await sentJob(s, s.ann);
+
+      const [given, late] = await inOrderAtJobRow(db.admin, jobId, [
+        () => call(s.owner, "POST", `/v1/jobs/${jobId}/take-back`, toDan),
+        () => lockers[name](s, s.ann, jobId),
+      ]);
+
+      await ok(given as Response);
+      expect(await said(name, late as Response)).toBe(`${name}: 404 not_found`);
+      expect(await leftOn(jobId)).toEqual(untouched(s.dan));
+    }
+  });
+
+  it("Given the tech's own job, or a caller with `job.view_all`, when they move, close or price it, then it works as before", async () => {
+    const s = await shop();
+
+    for (const who of [s.ann, s.owner]) {
+      const { jobId } = await sentJob(s, s.ann);
+
+      await ok(document(s, who, jobId, "estimates"), 201);
+      await ok(document(s, who, jobId, "invoices"), 201);
+      await ok(move(s, who, jobId));
+      await ok(customerLeft(s, who, jobId));
+
+      expect(await leftOn(jobId)).toMatchObject({
+        status: "canceled",
+        events: 2,
+        estimates: 1,
+        invoices: 1,
+      });
+    }
+  });
+
+  it("Given a caller without the action, when they move, close or price a job, then 42501 as before; from business B, 404 `not_found`", async () => {
+    const a = await shop();
+    const b = await shop(a.world);
+    const anns = await sentJob(a, a.ann);
+    const dans = await sentJob(a, a.dan);
+    const all = async (s: Pick<Shop, "businessId">, who: Person, jobId: string) =>
+      Promise.all(
+        names.map(async (name) => said(name, await lockers[name](s as Shop, who, jobId))),
+      );
+
+    const elsewhere = [await all(a, b.ann, anns.jobId), await all(b, b.ann, anns.jobId)];
+    // Taken away after the token was issued, so the database is what refuses.
+    await db.admin`
+      update identity.role_permissions p set deleted_at = now()
+        from identity.roles r
+       where r.id = p.role_id and r.business_id = ${a.businessId} and r.key = 'technician'
+         and p.permission_key in ('job.update_status', 'job.close')`;
+    const refusedNow = [await all(a, a.ann, anns.jobId), await all(a, a.ann, dans.jobId)];
+
+    const each = (answer: string) => names.map((name) => `${name}: ${answer}`);
+    expect(elsewhere).toEqual([each("404 not_found"), each("404 not_found")]);
+    expect(refusedNow).toEqual([each("403 permission_denied"), each("403 permission_denied")]);
+    expect(await leftOn(anns.jobId)).toEqual(untouched(a.ann));
+    expect(await leftOn(dans.jobId)).toEqual(untouched(a.dan));
   });
 });
 

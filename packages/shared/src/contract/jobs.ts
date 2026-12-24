@@ -8,11 +8,11 @@ import {
   UNDO_ADD_SECONDS,
   UNDO_ADD_TAKEN_SECONDS,
 } from "../constants/limits";
-import { anyControl, controlExceptLines, halfCharacter } from "../control-characters";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
+import { cleanLine, linesInput, searchInput } from "./text-inputs";
 
 export const jobTypeSchema = z.object({
   id: z.uuid(),
@@ -71,22 +71,9 @@ export type CustomFields = z.infer<typeof customFieldsSchema>;
 // Spec: agent-os/specs/2026-12-23-1432-job-text-and-address-rules (B524)
 // The text a job takes in, one piece per field so createJob, addOwnJob and editJob can't differ.
 // Answers keep the schemas above: a job saved with a tab before this must still be read.
-const NO_CONTROL = "No control characters";
-const NO_HALF = "No broken characters";
-const cleanLine = (text: z.ZodString) =>
-  text
-    .refine((value) => !anyControl.test(value), NO_CONTROL)
-    .refine((value) => !halfCharacter.test(value), NO_HALF);
 const nameInput = cleanLine(z.string().trim().min(1).max(80));
 const addressInput = cleanLine(z.string().trim().min(1).max(300));
-/** Tabs and line breaks stay; every line break is saved as one kind. */
-const notesInput = z
-  .string()
-  .trim()
-  .overwrite((value) => value.replace(/\r\n?/g, "\n"))
-  .max(1000)
-  .refine((value) => !controlExceptLines.test(value), NO_CONTROL)
-  .refine((value) => !halfCharacter.test(value), NO_HALF);
+const notesInput = linesInput(1000);
 const customFieldsInput = z.record(
   z.string(),
   z.union([cleanLine(z.string().max(200)), z.number(), z.boolean()]),
@@ -377,6 +364,10 @@ export const partLineSchema = z.object({
   paidBy: z.enum(moneyParties),
 });
 export type PartLine = z.infer<typeof partLineSchema>;
+/** A part a close takes in. Answers keep `partLineSchema` (see text-inputs.ts). */
+export const partLineInput = partLineSchema.extend({
+  name: cleanLine(z.string().trim().min(1).max(MAX_PART_NAME)),
+});
 
 export const closeResults = ["done", "customer_canceled"] as const;
 export type CloseResult = (typeof closeResults)[number];
@@ -405,6 +396,22 @@ export const closeSchema = z.object({
 });
 export type JobClose = z.infer<typeof closeSchema>;
 
+// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535)
+/** The tech a close or its preview was made for. Lower case, as the database answers ids. */
+export const seenTechId = z
+  .uuid()
+  .toLowerCase()
+  .optional()
+  .describe(
+    "The job's tech the person saw. Always send it; without it (older apps) the close is for the job's tech of now, unchecked",
+  );
+/** 409 of `closeJob` and `previewJobClose` when the sent `techId` is not the job's tech now. */
+export const jobTechChanged = {
+  status: 409,
+  code: "job_tech_changed",
+  when: "techId is not the job's tech now. Nothing was saved: read the job again",
+} as const;
+
 // Spec: agent-os/specs/2026-12-14-0400-close-job, before arrived: 2026-12-23-0951-owner-close-early
 export const closeJob = defineRoute({
   id: "closeJob",
@@ -421,7 +428,7 @@ export const closeJob = defineRoute({
       businessId: z.uuid(),
       result: z.literal("done"),
       amountCents: closeCents.describe("What the customer paid, in cents"),
-      parts: z.array(partLineSchema).max(50).default([]),
+      parts: z.array(partLineInput).max(50).default([]),
       paymentMethod: z.enum(paymentMethods),
       paidTo: z
         .enum(moneyParties)
@@ -433,12 +440,16 @@ export const closeJob = defineRoute({
         .describe("The person confirmed parts that cost more than the amount (B32)"),
       customerEmail: customerEmailSchema
         .optional()
-        .describe("Saved on the job's customer; leave out to keep the saved one"),
+        .describe(
+          "Fills the job's customer only where it has no email; only someone who creates jobs replaces a saved one. Leave out to keep it",
+        ),
+      techId: seenTechId,
     }),
     z.object({
       businessId: z.uuid(),
       result: z.literal("customer_canceled"),
-      cancelReason: z.string().trim().min(1).max(300),
+      cancelReason: linesInput(300).min(1),
+      techId: seenTechId,
     }),
   ]),
   response: { status: 200, schema: z.object({ job: jobSchema, close: closeSchema }) },
@@ -453,6 +464,7 @@ export const closeJob = defineRoute({
       code: "illegal_status_change",
       when: "Done needs an arrived job, or with job.view_all an accepted, on the way or arrived one; customer canceled needs an accepted, on the way or arrived job",
     },
+    jobTechChanged,
     {
       status: 409,
       code: "parts_above_amount_not_confirmed",
@@ -465,11 +477,8 @@ export const closeJob = defineRoute({
 /** Most characters in a correction reason, as in a cancel or hand-back reason. */
 export const MAX_CORRECTION_REASON = 300;
 /** Why the owner changed the amount. Kept on the correction line; the tech reads it there. */
-export const correctionReasonSchema = z
-  .string()
-  .trim()
+export const correctionReasonSchema = linesInput(MAX_CORRECTION_REASON)
   .min(1)
-  .max(MAX_CORRECTION_REASON)
   .describe(
     "Why the amount changed, in the owner's words. The tech sees it on the correction line",
   );
@@ -520,7 +529,7 @@ export const correctJobAmount = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "The reason is missing, blank or longer than 300 characters (B259), or techPercent is not a whole percent 0 to 100 (B260)",
+      when: "The reason is missing, blank or longer than 300 characters (B259), or has a control character other than a tab or line break, or half a surrogate pair (B571), or techPercent is not a whole percent 0 to 100 (B260)",
     },
     {
       status: 404,
@@ -619,7 +628,7 @@ export const cancelJob = defineRoute({
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
     businessId: z.uuid(),
-    reason: z.string().trim().min(1).max(300),
+    reason: linesInput(300).min(1),
   }),
   response: {
     status: 200,
@@ -739,7 +748,7 @@ export const editJob = defineRoute({
 // Spec: agent-os/specs/2026-12-15-2100-edit-job-types (B112)
 /** Longest job type name, counted as zod does (`name.length`, after trim). */
 export const JOB_TYPE_NAME_MAX = 60;
-const jobTypeName = z.string().trim().min(1).max(JOB_TYPE_NAME_MAX);
+const jobTypeName = cleanLine(z.string().trim().min(1).max(JOB_TYPE_NAME_MAX));
 const jobTypePrice = quotedPriceCents.nullable();
 const jobTypeNameTaken = {
   status: 409,
@@ -1649,6 +1658,16 @@ export const WEEKDAYS = 7;
 /** Hours in a day: 0 to 23 (B192 byHour, B266 search). */
 export const DAY_HOURS = 24;
 
+// Spec: agent-os/specs/2026-12-24-0141-unpaid-in-job-lists (B564)
+/** A job's sent invoice that is not marked paid: what Mark paid needs. */
+export const unpaidInvoiceSchema = z.object({
+  id: z.uuid().describe("The sent version: payInvoice takes it"),
+  number: z.int(),
+  totalCents: z.int().describe("What the customer owes, tax too"),
+});
+
+export type UnpaidInvoice = z.infer<typeof unpaidInvoiceSchema>;
+
 /**
  * One row of the job list and search (F10). customerName and address are null when the caller
  * may not see them: no customer.view, and not their own job from taken to close (8.6).
@@ -1671,6 +1690,9 @@ export const jobListItemSchema = z.object({
   closedAt: z.iso.datetime().nullable(),
   amountCents: z.int().nullable().describe("Done jobs only"),
   paymentMethod: z.enum(paymentMethods).nullable().describe("Done jobs only"),
+  unpaidInvoice: unpaidInvoiceSchema
+    .nullable()
+    .describe("Null when nothing is owed, and without job.close in the business"),
 });
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;
@@ -1694,11 +1716,7 @@ const filterCents = z.int().min(0).max(MAX_CLOSE_CENTS);
 /** The filters of the job list (F10). Search and the Excel export (B27) take the same ones. */
 export const jobFiltersSchema = z.object({
   businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
-  q: z
-    .string()
-    .trim()
-    .min(2)
-    .max(100)
+  q: searchInput
     .optional()
     .describe("Part of the customer name, phone digits, address or notes, or a job number (#1042)"),
   statuses: z.array(z.enum(jobStatuses)).min(1).max(jobStatuses.length).optional(),
@@ -1750,6 +1768,7 @@ export const jobFiltersSchema = z.object({
     .describe("Canceled jobs with one of these reasons"),
   canceledFrom: z.iso.datetime().optional().describe("UTC; canceled jobs closed at or after it"),
   canceledTo: z.iso.datetime().optional().describe("UTC; canceled jobs closed before it"),
+  unpaid: z.literal(true).optional().describe("Only jobs with a sent invoice not marked paid"),
 });
 
 export type JobFilters = z.infer<typeof jobFiltersSchema>;
@@ -1808,6 +1827,7 @@ export const searchJobs = defineRoute({
             businessId: z.uuid(),
             jobs: z.int().min(0).describe("Jobs matching the filters, every page"),
             amountCents: z.int().describe("Sum of amounts of the matching done jobs"),
+            unpaidCents: z.int().describe("Sum of the unpaid invoices of the matching jobs"),
           }),
         )
         .describe("One per business with a match; money is never added across businesses"),
@@ -1831,11 +1851,14 @@ export const searchJobs = defineRoute({
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
 // Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
+/** Why a row is under Needs you in the Jobs table: Today's reasons, and unpaid. */
+export const tableReasons = [...needsYouReasons, "unpaid"] as const;
+
 /** One row of the Jobs table: the job list row, plus what the owner sees and acts on. */
 export const jobsTableRowSchema = jobListItemSchema.extend({
   day: z.iso.date().describe("The day it starts, in the business time zone"),
   quotedPriceCents: z.int().nullable().describe("Open jobs only; null when not set"),
-  needsYou: z.enum(needsYouReasons).nullable().describe("Null when it can wait"),
+  needsYou: z.enum(tableReasons).nullable().describe("Null when it can wait"),
   ...jobLateSchema.shape,
 });
 
@@ -1845,6 +1868,12 @@ const jobsTableSearchSchema = checkJobFilters(
   pageQuerySchema.extend(jobFiltersSchema.shape).extend({
     businessId: z.uuid(),
     needsYou: z.literal(true).optional().describe("Only jobs that need you"),
+    withUnpaid: z
+      .literal(true)
+      .optional()
+      .describe(
+        "This app knows unpaid: unpaid done jobs come under Needs you with the reason unpaid, and their money is in unpaidCents. Left out, the reasons, groups and money are as before",
+      ),
   }),
 );
 
@@ -1878,8 +1907,9 @@ export const searchJobsTable = defineRoute({
         ),
       totals: z.object({
         jobs: z.int().min(0).describe("Jobs matching the filters"),
-        totalCents: z.int().describe("paidCents plus stillToDoCents"),
-        paidCents: z.int().describe("Amounts of done jobs; a done job counts as paid for now"),
+        totalCents: z.int().describe("paidCents plus unpaidCents plus stillToDoCents"),
+        paidCents: z.int().describe("Amounts of done jobs, but with withUnpaid the unpaid ones"),
+        unpaidCents: z.int().describe("Unpaid invoices; 0 without withUnpaid"),
         stillToDoCents: z.int().describe("Quoted prices of open jobs"),
       }),
       needsYouJobs: z

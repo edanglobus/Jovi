@@ -383,7 +383,7 @@ describe("permissions", () => {
   });
 
   const REFUSED = ["forbidden", "permission_denied", "no_business", "not_found"];
-  const PERSONAL = new RegExp(`Luis|Tom|Dani|555|${TOM_EMAIL}|${BUSINESS_NAME}`);
+  const PERSONAL = new RegExp(`Luis|Tom|Dani|555-?01\\d\\d|${TOM_EMAIL}|${BUSINESS_NAME}`);
 
   it.each(
     REFUSED.flatMap((code) => [["listMembers", code] as const, ["listInvites", code] as const]),

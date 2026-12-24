@@ -58,7 +58,34 @@ export {
   welcomeWays,
 } from "./auth";
 // Balance logic both apps use (B102, moved down from the phone).
-export { type BalanceSide, balanceTotals, compareBalances, settleSide } from "./balances";
+export {
+  type BalanceSide,
+  balanceBusinesses,
+  balanceTotals,
+  compareBalances,
+  seesOwnOnly,
+  settleSide,
+} from "./balances";
+// What Business settings decides on the phone (B476); the web moves to it later.
+export {
+  type AddressForm,
+  addressBody,
+  BUSINESS_NAME_MAX_LENGTH,
+  isBusinessName,
+  isBusinessPhone,
+  missingAddressFields,
+  type NeededAddressField,
+  PLACE_SEARCH_MIN_LENGTH,
+  PLACE_SEARCH_WAIT_MS,
+  placeCards,
+  placeSearchText,
+  SHARE_STEP,
+  shareFacts,
+  shareOf,
+  stepShare,
+  US_ZONES,
+  zoneOptions,
+} from "./business-settings-rules";
 export {
   addDays,
   businessClock,
@@ -165,6 +192,7 @@ export {
   EXPORT_MAX_BUILDING,
   EXPORT_MAX_JOBS,
   type ExportWithLink,
+  estimateResults,
   exportCompare,
   exportJobs,
   exportSettlement,
@@ -173,6 +201,7 @@ export {
   type GetStartedStepKey,
   getExport,
   getGetStarted,
+  getMoneyToActOn,
   getMonthBreakdowns,
   getMonthByArea,
   getMonthInsights,
@@ -201,15 +230,18 @@ export {
   listSettleUps,
   MAX_BEST_CUSTOMERS,
   MAX_CALL_AGAIN,
+  MAX_ESTIMATES_COUNTED,
   MAX_HIGHLIGHTS,
   MIN_JOBS_FOR_CHARTS,
   MIN_JOBS_OF_GOOD_CUSTOMER,
   MIN_JOBS_TO_NAME,
+  type MoneyToActOn,
   type MonthBreakdowns,
   type MonthByArea,
   type MonthInsights,
   type MonthNumbers,
   type MyMonth,
+  moneyToActOnSchema,
   monthNumbersSchema,
   monthSchema,
   monthScopes,
@@ -245,10 +277,22 @@ export {
   techBestColumns,
   techPayLineSchema,
   techPayNumbersSchema,
+  UNPAID_MONTH_DAYS,
+  UNPAID_NEW_DAYS,
+  unpaidAges,
   WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "./contract/analytics";
-export { ApiFailure, codeOf, isGoneCode, valueOrThrow } from "./contract/api-failure";
+export {
+  ApiFailure,
+  codeOf,
+  isGoneCode,
+  isRefused,
+  orRefused,
+  type Refused,
+  refusedOf,
+  valueOrThrow,
+} from "./contract/api-failure";
 export {
   type ApiClient,
   type ApiClientOptions,
@@ -259,6 +303,8 @@ export {
   createApiClient,
 } from "./contract/client";
 export {
+  CUSTOMER_ADDRESS_MAX,
+  CUSTOMER_NAME_MAX,
   type Customer,
   type CustomerCard,
   type CustomerListItem,
@@ -339,6 +385,7 @@ export {
   getJobEstimate,
   type HandDecisionWay,
   handDecisionWays,
+  resendEstimate,
   reviseEstimate,
   sendEstimate,
 } from "./contract/estimates";
@@ -626,11 +673,14 @@ export {
   type TodayItem,
   type TodayReason,
   type TodayTech,
+  tableReasons,
   techClashSchema,
   todayItemSchema,
   todayReasons,
   todayTechSchema,
+  type UnpaidInvoice,
   undoOwnJob,
+  unpaidInvoiceSchema,
 } from "./contract/jobs";
 export {
   type Balance,
@@ -752,7 +802,6 @@ export {
   type Result,
 } from "./errors";
 export {
-  basisPointsOfText,
   checkEstimateForm,
   EMPTY_ESTIMATE_LINE,
   type EstimateAction,
@@ -768,7 +817,6 @@ export {
   estimateFormChanged,
   isBlankEstimateLine,
   isJobOpen,
-  taxPercentText,
 } from "./estimate-form";
 // Send feedback on both help screens (B328).
 export {
@@ -798,6 +846,18 @@ export {
 } from "./i18n/translator";
 // New record ids (B184).
 export { isUuid, isUuidV7, type RandomBytes, type UuidV7Deps, uuidv7 } from "./ids";
+// What Insights says and draws, the same in both apps (B461, moved down from the web).
+export {
+  hasNoJobs,
+  type InsightTextKey,
+  insightHead,
+  insightSizes,
+  insightTexts,
+  lastDayOf,
+  type OwnerInsightTools,
+  ownerInsightWords,
+  runningChart,
+} from "./insights";
 // Join link for an invite (B103 web, B38 phone).
 export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
 // What an invite form and its waiting list decide (B480, moved down from the web).
@@ -824,6 +884,7 @@ export {
 } from "./jobs-table";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
+export { directionsUrl } from "./maps";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 // New job's rules, the same on the phone and the web (B379).
 export {
@@ -845,6 +906,7 @@ export {
   permissionKeySchema,
   permissionKeys,
   readBusinessesClaim,
+  worksForBusiness,
 } from "./permissions";
 export {
   callUrl,
@@ -866,6 +928,24 @@ export {
   RECEIPT_LONG_EDGE,
   RECEIPT_QUALITY,
 } from "./photo-size";
+// The form of an estimate and an invoice (B562).
+export {
+  basisPointsOfText,
+  checkPricedForm,
+  EMPTY_PRICED_LINE,
+  isBlankPricedLine,
+  type PricedForm,
+  type PricedFormBody,
+  type PricedFormField,
+  type PricedFormLine,
+  type PricedFormProblem,
+  type PricedFormProblems,
+  type PricedSaved,
+  pricedAmountsChanged,
+  pricedForm,
+  pricedFormChanged,
+  taxPercentText,
+} from "./priced-form";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,
@@ -886,6 +966,7 @@ export {
   statusTexts,
   statusWord,
 } from "./status-words";
+export { isAlreadyStored } from "./storage-answer";
 export {
   colors,
   radius,
@@ -911,12 +992,16 @@ export {
 // Who can get a job that waits for a tech (B377).
 export {
   freeFirst,
+  freeThen,
   freeToOffer,
   isFreeTech,
+  type LaterTime,
+  laterTime,
   type OfferTo,
   offerTo,
   refusedTechIds,
   type Techs,
   techsOf,
   waitsForTech,
+  waitUntil,
 } from "./who-takes-it";

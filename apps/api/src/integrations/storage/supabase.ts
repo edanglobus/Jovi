@@ -3,6 +3,7 @@
 // (nightly cleanup only, B174), the logo reader (`logos` only, B318) and the writer (queue
 // handlers only, buckets `exports` B173 and `invoices` B410) are separate adapters with the secret
 // key. Tokens, keys, paths and signed urls never go in a log or error: only the step and status do.
+import { isAlreadyStored } from "@jovi/shared";
 import { z } from "zod";
 import {
   type FileStorage,
@@ -31,6 +32,7 @@ export interface SupabaseSecretKeyDeps {
 
 const uploadBody = z.object({ url: z.string().min(1) });
 const readBody = z.object({ signedURL: z.string().min(1) });
+const UPLOAD_STEP = "sign_upload";
 const REFUSED = new Set([400, 401, 403, 404]);
 
 /** Each path part is encoded; the slashes between them stay. */
@@ -45,6 +47,13 @@ async function answerOf(step: string, call: () => Promise<Response>): Promise<Re
   } catch {
     // The fetch error is left out: it may name the url.
     throw new StorageUnavailable(step);
+  }
+  // Only an upload link can meet a file that is already there (B500). The body goes no further.
+  if (step === UPLOAD_STEP && !response.ok) {
+    const body = await response.text().catch(() => "");
+    if (isAlreadyStored(response.status, body)) {
+      throw new StorageRefused(step, response.status, true);
+    }
   }
   if (REFUSED.has(response.status)) throw new StorageRefused(step, response.status);
   if (!response.ok) throw new StorageUnavailable(step, response.status);
@@ -84,7 +93,7 @@ export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileSt
   return {
     async signUpload({ bucket, path, accessToken }): Promise<SignedLink> {
       const answer = await sign(
-        "sign_upload",
+        UPLOAD_STEP,
         `/object/upload/sign/${objectPath(bucket, path)}`,
         accessToken,
         {},
@@ -92,7 +101,7 @@ export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileSt
       );
       return { url: absolute(answer.url), expiresAt: endsIn(UPLOAD_LINK_SECONDS) };
     },
-    async signRead({ bucket, path, accessToken, seconds }): Promise<SignedLink> {
+    async signRead({ bucket, path, accessToken, seconds, downloadName }): Promise<SignedLink> {
       const answer = await sign(
         "sign_read",
         `/object/sign/${objectPath(bucket, path)}`,
@@ -100,7 +109,13 @@ export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileSt
         { expiresIn: seconds },
         readBody,
       );
-      return { url: absolute(answer.signedURL), expiresAt: endsIn(seconds) };
+      const url = absolute(answer.signedURL);
+      return {
+        // Added after signing, as storage-js does: Storage does not sign the name.
+        url:
+          downloadName === undefined ? url : `${url}&download=${encodeURIComponent(downloadName)}`,
+        expiresAt: endsIn(seconds),
+      };
     },
   };
 }

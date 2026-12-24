@@ -5,7 +5,7 @@
 -- business_id (a person can be in many businesses); identity_rls.sql covers it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(37);
 
 -- Helpers, gone at rollback. Security invoker: they run as the role that calls them.
 create schema isolation_test;
@@ -679,6 +679,7 @@ select is(
         'analytics.get_started(uuid)', 'analytics.get_started_needed(uuid)', -- B537
         'analytics.hide_get_started(uuid)',
         'analytics.history_months(uuid)',
+        'analytics.money_to_act_on(uuid,integer)',
         'analytics.month_breakdowns(uuid,text)', 'analytics.month_by_area(uuid,text)',
         'analytics.month_numbers(uuid,text)', 'analytics.own_month(uuid,text)',
         'analytics.own_week(uuid,date)', 'analytics.owner_insights(uuid,text,uuid)',
@@ -709,13 +710,14 @@ select is(
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
-        'documents.create_invoice(uuid,uuid,jsonb)', 'documents.edit_invoice(uuid,uuid,jsonb)',
+        'documents.create_invoice(uuid,uuid,jsonb)',
+        'documents.edit_invoice(uuid,uuid,jsonb,timestamp with time zone)', -- B570
         'documents.invoice(uuid,uuid)', 'documents.invoice_inbox(uuid,uuid)', -- B455
         'documents.invoice_pdf(uuid,uuid)',
         'documents.invoice_to_email(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
         'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
         'documents.revise_invoice(uuid,uuid)',
-        'documents.send_invoice(uuid,uuid,text)',
+        'documents.send_invoice(uuid,uuid,text,timestamp with time zone)', -- B570
         'documents.settle_invoice_email(uuid,uuid,uuid,boolean)', -- B451
         'documents.undo_invoice_paid(uuid,uuid)',
         'documents.undone_invoice(uuid,uuid)',
@@ -737,14 +739,12 @@ select is(
         'identity.create_invite(uuid,text,text,smallint,bytea)',
         'identity.create_invite(uuid,text,text,text,text,smallint,bytea)', -- B477
         'identity.delete_my_account(boolean)', 'identity.disable_member(uuid,uuid)',
-        'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone,uuid)',
         'identity.email_add_wrong_try(uuid)', 'identity.email_delete_old(timestamp with time zone)',
         'identity.email_mark_used(uuid,timestamp with time zone)', 'identity.email_newest_code(text,text)',
         'identity.email_newest_code(text,text,uuid)',
         'identity.email_release_code(uuid,timestamp with time zone)',
         'identity.email_send_counts(text,text,text,timestamp with time zone,timestamp with time zone)',
-        'identity.email_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.enable_member(uuid,uuid)', 'identity.erase_member(uuid,uuid)',
         'identity.join_invite(bytea)', 'identity.leave_business(uuid)',
@@ -772,7 +772,7 @@ select is(
         'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.team_members(uuid)',
-        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean)',
+        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean)',
         'identity.user_id_by_phone(text)', 'identity.user_login_by_email(text)',
         'identity.user_login_by_username(text)', 'identity.user_login_email_taken(text)',
         'identity.user_login_of(uuid)',
@@ -801,18 +801,18 @@ select is(
         'jobs.job_percent_peek(uuid,uuid)',
         'jobs.job_type_for_edit(uuid,uuid,uuid)',
         'jobs.job_type_for_job(uuid,uuid)', 'jobs.job_type_percents(uuid)',
-        'jobs.jobs_table(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,boolean,timestamp with time zone,integer,integer,timestamp with time zone,uuid,integer,text[],timestamp with time zone,timestamp with time zone)',
+        'jobs.jobs_table(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,boolean,timestamp with time zone,integer,integer,timestamp with time zone,uuid,integer,text[],timestamp with time zone,timestamp with time zone,boolean,boolean)',
         'jobs.list_job_types(uuid)',
         'jobs.list_saved_filters(uuid)', 'jobs.load_trade_pack(uuid,text,jsonb)',
         'jobs.move_status(uuid,uuid,text,double precision,double precision,double precision)',
         'jobs.my_schedule(date,integer)', 'jobs.picked_place(uuid,text)',
-        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.revise_estimate(uuid,uuid)',
+        'jobs.remember_pick(uuid,text,jsonb)', 'jobs.resend_estimate(uuid,uuid)', -- B532
+        'jobs.revise_estimate(uuid,uuid)',
         'jobs.save_customer_email(uuid,uuid,text)',
         'jobs.save_filters(uuid,text,jsonb)', 'jobs.save_place(uuid,uuid,jsonb)',
-        'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,text[],timestamp with time zone,timestamp with time zone)',
+        'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,text[],timestamp with time zone,timestamp with time zone,boolean)',
         'jobs.send_estimate(uuid,uuid,timestamp with time zone)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
-        'jobs.stored_job_number(uuid,uuid)',
         'jobs.undo_own_job(uuid,uuid)',
         'jobs.work_view(uuid,uuid)',
         'ledger.ask_fix(uuid,uuid,text,text)',
@@ -826,7 +826,7 @@ select is(
         'messaging.alert_unanswered_offers(integer,integer)',
         'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)',
-        'messaging.estimate_email(uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B533
+        'messaging.estimate_email(uuid,uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B532, B533
         'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
         'messaging.keep_push_tickets(uuid,jsonb)',
@@ -836,13 +836,14 @@ select is(
         'messaging.push_tokens_of(uuid)',
         'messaging.quiet_hours_of(uuid)',
         'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid)',
-        'messaging.register_push_token(text)',
+        'messaging.register_push_token(text,uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
         'messaging.remove_push_token(text)',
         'messaging.review_request_email(uuid,uuid)',
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
+        'messaging.settle_estimate_email(uuid,uuid,uuid,boolean)', -- B532
         'messaging.settle_push_tickets(uuid,text[],text[])',
         -- B435: the queue worker's notice of a job a tech added (no caller).
         'messaging.tell_job_added(uuid,uuid)',
@@ -850,6 +851,7 @@ select is(
         'platform.add_event(uuid,text,timestamp with time zone,jsonb)',
         'platform.claim_events(integer)',
         'platform.claim_idempotency_key(uuid,uuid,text)', 'platform.claim_queue(integer)',
+        'platform.email_cap_owner(uuid)', -- B526: whose day count an email of a business is on
         'platform.enqueue(uuid,text,jsonb,timestamp with time zone)',
         'platform.event_delivered(uuid)', 'platform.event_failed(uuid,text)',
         -- B467: an event or queue item that waits for a later day, without spending a try.
@@ -1092,6 +1094,22 @@ create temp table returning_of_b as select isolation_test.returning_of_b() as an
 reset role;
 select is((select answer from returning_of_b), 'not_found not_found',
   'Given an owner of business A, when they ask for customers who come back to business B, then both answer not_found');
+
+-- B463: money to act on in another business is no business at all.
+create function isolation_test.money_of_b() returns text language plpgsql as $$
+begin
+  return analytics.money_to_act_on('00000000-0000-0000-0000-00000000000b', 10) ->> 'outcome';
+exception when undefined_function then return 'missing';
+end
+$$;
+grant execute on function isolation_test.money_of_b() to jovi_api;
+select set_config('request.jwt.claims', json_build_object(
+  'sub', '00000000-0000-0000-0000-0000000000a0', 'role', 'authenticated')::text, true);
+set local role jovi_api;
+create temp table money_of_b as select isolation_test.money_of_b() as answer;
+reset role;
+select is((select answer from money_of_b), 'not_found',
+  'Given an owner of business A, when they ask for money to act on in business B, then the answer is not_found');
 
 -- B459: a person's own pay in another business is no business at all.
 create function isolation_test.own_pay_of_b() returns text language plpgsql as $$

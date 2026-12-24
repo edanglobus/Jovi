@@ -4,6 +4,7 @@ import {
   exportJobs,
   exportTechPay,
   getExport,
+  getMoneyToActOn,
   getMonthInsights,
   getOwnerInsights,
   getTechPay,
@@ -28,6 +29,10 @@ export const readOwnerInsights = async (query: {
   month?: string;
   techId?: string;
 }) => valueOrThrow(await getApi().call(getOwnerInsights, { query }));
+
+/** What is unpaid and the last estimates, as of today (B463). */
+export const readMoneyToActOn = async (query: { businessId: string }) =>
+  valueOrThrow(await getApi().call(getMoneyToActOn, { query }));
 
 export const readBalances = async (query: { businessId: string }) =>
   valueOrThrow(await getApi().call(listBalances, { query })).balances;

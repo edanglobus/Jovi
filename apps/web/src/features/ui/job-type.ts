@@ -6,6 +6,7 @@ import {
   formatMoney,
   JOB_TYPE_NAME_MAX,
   MAX_QUOTED_PRICE_CENTS,
+  oneLine,
 } from "@jovi/shared";
 import { type TextKey, t } from "../../i18n";
 
@@ -18,7 +19,7 @@ export const priceText = (cents: number | null): string =>
   cents === null ? "" : formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
 
 export function nameLine(typed: string): TextKey | undefined {
-  const name = typed.trim();
+  const name = oneLine(typed);
   if (name === "") return "jobType.nameMissing";
   // UTF-16 length, as the API counts it.
   return name.length > JOB_TYPE_NAME_MAX ? "jobType.nameTooLong" : undefined;

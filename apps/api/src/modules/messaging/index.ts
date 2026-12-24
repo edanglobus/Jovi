@@ -50,6 +50,7 @@ import type { EmailPort, PushReceiptsPort } from "./application/ports";
 import { readPushReceipts } from "./application/push-receipts";
 import { registerPushToken, removePushToken } from "./application/push-tokens";
 import {
+  estimateEmailFailedKind,
   eveningSummaryKind,
   jobAddedKind,
   readPushReceiptsKind,
@@ -59,6 +60,7 @@ import {
 import { type JobDone, receiptPage, sendReceipt } from "./application/receipt";
 import { sendReviewRequest } from "./application/review-request";
 import { notifyOffers, pushSaved } from "./application/send";
+import { settleFailedEstimateEmail } from "./application/settle-failed-estimate-email";
 import { alertStuckJob } from "./application/stuck-job-alert";
 import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
@@ -180,6 +182,7 @@ export function createMessagingModule(deps: {
         `${publicApiUrl}/e/${makeEstimateToken(secret, businessId, estimateId, inbox)}`,
       ...deps,
     }),
+    settleFailedEstimateEmail: settleFailedEstimateEmail({ ...estimates, logger: deps.logger }),
     estimatePage: estimatePage(estimates),
     answerEstimate: answerEstimate(estimates),
     /** For the documents queue handler: the frozen invoice with its PDF (B410). */
@@ -221,7 +224,7 @@ export function subscribeMessaging(
   events.subscribe<JobMovedOnTheWay>("JobMovedOnTheWay", messaging.sendOnTheWay);
   // Written by the jobs trigger queue_receipt (B126).
   events.subscribe<JobDone>("JobDone", messaging.sendReceipt);
-  // Written by jobs.send_estimate (B333).
+  // Written by jobs.send_estimate (B333) and jobs.resend_estimate (B532).
   events.subscribe<EstimateSent>("EstimateSent", messaging.sendEstimateEmail);
 }
 
@@ -236,6 +239,8 @@ export function messagingQueueHandlers(
     queueHandler(stuckJobAlertKind, messaging.alertStuckJob),
     // Planned by a tech's add (messaging.plan_job_added, B435), when its undo ends.
     queueHandler(jobAddedKind, messaging.tellJobAdded),
+    // Planned when the outbox gives up on EstimateSent (messaging.plan_estimate_email_failed, B532).
+    queueHandler(estimateEmailFailedKind, messaging.settleFailedEstimateEmail),
     // Planned hourly by pg_cron (messaging.plan_evening_summaries) for 19:00 business time.
     queueHandler(eveningSummaryKind, messaging.eveningSummary),
     // Planned every 15 minutes by pg_cron (messaging.plan_push_receipt_reads, B360).

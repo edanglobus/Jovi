@@ -1,6 +1,6 @@
 // The shared door's api failure, used by web pages and plain .ts queries (B279).
 import { describe, expect, it } from "vitest";
-import { ApiFailure, codeOf, isGoneCode, valueOrThrow } from "../index";
+import { ApiFailure, codeOf, isGoneCode, isRefused, orRefused, valueOrThrow } from "../index";
 
 describe("shared api failure", () => {
   it("Given an ok result, when valueOrThrow reads it, then its value comes back", () => {
@@ -43,5 +43,17 @@ describe("shared api failure", () => {
     const gone = codes.map(isGoneCode);
 
     expect(gone).toEqual([true, true, true, false, false]);
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0040-phone-today-v4 (B352)
+  it("Given a read, when it is refused, then the refusal is its answer; any other failure stays an error", async () => {
+    const failing = (code: string) => () => Promise.reject(new ApiFailure(code));
+
+    const value = await orRefused(async () => ({ name: "Sarah" }));
+    const refused = await orRefused(failing("permission_denied"));
+
+    expect([value, refused]).toEqual([{ name: "Sarah" }, { refused: "permission_denied" }]);
+    expect([value, refused, undefined].map(isRefused)).toEqual([false, true, false]);
+    await expect(orRefused(failing("service_unavailable"))).rejects.toBeInstanceOf(ApiFailure);
   });
 });

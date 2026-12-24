@@ -158,6 +158,7 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => {
     closedAt: null,
     amountCents: null,
     paymentMethod: null,
+    unpaidInvoice: null,
     ...parts,
   };
 };
@@ -1325,7 +1326,7 @@ describe("jobs page job drawer extras (B255)", () => {
       expect(api.searched.length).toBeGreaterThan(searches);
     });
 
-    it('Given the assign answers 409 tech_busy, when the dialog shows, then it offers "Pick another tech" first and "Assign anyway", and Assign anyway sends allowOverlap: true', async () => {
+    it('Given the assign answers 409 tech_busy, when the dialog shows, then it offers "Assign anyway" and "Pick another tech" last, as its main button (B549, before: first), and Assign anyway sends allowOverlap: true', async () => {
       api.answers.assignJob = (input) =>
         (input.body as { allowOverlap?: boolean }).allowOverlap
           ? { ok: true, value: { job: {}, techNotified: true } }
@@ -1337,8 +1338,7 @@ describe("jobs page job drawer extras (B255)", () => {
       const labels = check ? buttonsIn(check).map(words) : [];
       await press(check ? named(check, "Assign anyway") : undefined);
 
-      expect(labels.indexOf("Pick another tech")).toBeGreaterThanOrEqual(0);
-      expect(labels.indexOf("Pick another tech")).toBeLessThan(labels.indexOf("Assign anyway"));
+      expect(labels).toEqual(["Assign anyway", "Pick another tech"]);
       expect(sentTo("assignJob").map((one) => one.body)).toEqual([
         { businessId: A, techId: MIKE },
         { businessId: A, techId: MIKE, allowOverlap: true },
@@ -1435,8 +1435,9 @@ describe("jobs page cancel reason (B227)", () => {
   };
   const radios = () =>
     [
-      ...(cancelDialog()?.querySelectorAll<HTMLElement>('input[type="radio"], [role="radio"]') ??
-        []),
+      ...(cancelDialog()?.querySelectorAll<HTMLElement>(
+        'input[type="radio"]:not([aria-hidden]), [role="radio"]',
+      ) ?? []),
     ].map((one) => ({
       element: one,
       name: words(one.closest("label") ?? one) || (one.getAttribute("aria-label") ?? ""),

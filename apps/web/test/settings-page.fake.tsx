@@ -211,6 +211,8 @@ function update(id: string, body: Body): Answer {
     ...(rest as Partial<BusinessDetails>),
     settleUp: { weekday, nextOn: world.nextOn },
   };
+  // B487: null clears the rate, and a cleared one is left out of the answer.
+  if (body.taxBasisPoints === null) delete world.details[id].taxBasisPoints;
   return ok({ business: world.details[id] });
 }
 

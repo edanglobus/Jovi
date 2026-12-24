@@ -11,6 +11,7 @@
 // - a check is `role="alertdialog"` with "Confirm" (and for a decision "By phone", "In person",
 //   "By message"); the leave check has "Leave without saving" and "Keep editing"
 // - the card is a `<section>` headed "Estimate"
+// - a banner is a live region (`role="status"` or `"alert"`) with its action's button in it
 import type { Estimate, JobDetail } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -39,6 +40,8 @@ export const NOW = "2026-12-22T20:10:00.000Z";
 export const SENT_AT = "2026-12-23T03:00:00.000Z";
 /** Jan 21 in Chicago, already Jan 22 in UTC. */
 export const VALID_UNTIL = "2027-01-22T03:00:00.000Z";
+/** When its email failed for good (B532). */
+export const FAILED_AT = "2026-12-22T19:30:00.000Z";
 
 type Body = Record<string, unknown>;
 type PageComponent = () => ReactNode;
@@ -111,6 +114,8 @@ export function estimate(
     updatedAt: "2026-12-22T18:00:00.000Z",
     sentAt: sent ? SENT_AT : null,
     validUntil: sent ? VALID_UNTIL : null,
+    emailFailedAt: null,
+    emailChanged: false,
     decidedAt: null,
     decidedHow: null,
     decidedBy: null,
@@ -136,7 +141,7 @@ export const newest = () => server.estimates.at(-1) as Estimate;
 export const sentTo = (id: string) =>
   server.sent.filter((one) => one.id === id).map((o) => o.input);
 export const writes = () =>
-  server.sent.filter((one) => /^(create|edit|send|revise|decide)Estimate/.test(one.id));
+  server.sent.filter((one) => /^(create|edit|send|resend|revise|decide)Estimate/.test(one.id));
 
 let ticks = 0;
 const tick = () => {
@@ -209,6 +214,7 @@ const routes: Record<string, (input: Input) => unknown> = {
           closedAt: null,
           amountCents: null,
           paymentMethod: null,
+          unpaidInvoice: null,
           quotedPriceCents: server.quotedPriceCents,
         },
       ]),
@@ -248,6 +254,18 @@ const routes: Record<string, (input: Input) => unknown> = {
       validUntil: VALID_UNTIL,
       updatedAt: tick(),
     });
+  },
+  // B532: `updatedAt` stays, as the API keeps it.
+  resendEstimate: (input) => {
+    const found = byId(input);
+    if (!found) return failed(404, "not_found");
+    if (jobClosed()) return failed(409, "job_closed");
+    if (found.status === "draft") return failed(409, "estimate_draft");
+    if (found.status === "replaced") return failed(409, "estimate_replaced");
+    if (found.status === "expired") return failed(409, "estimate_expired");
+    if (found.status !== "sent") return failed(409, "already_decided");
+    if (!server.email) return failed(422, "no_customer_email");
+    return put({ ...found, emailFailedAt: null, emailChanged: false });
   },
   reviseEstimate: (input) => {
     const found = byId(input);
@@ -499,6 +517,13 @@ export const named = (scope: ParentNode, name: string) =>
     (one) => words(one) === name || one.getAttribute("aria-label") === name,
   );
 export const button = (name: string) => named(document, name);
+const regions = () => [
+  ...document.querySelectorAll<HTMLElement>('[role="status"], [role="alert"], [aria-live]'),
+];
+/** What the live regions say. */
+export const news = () => regions().map(words).filter(Boolean).join(" ");
+/** The banner with these words. */
+export const bannerOf = (text: RegExp) => regions().find((one) => text.test(words(one)));
 /** Every button that sends something. */
 export const SENDING = ["Save draft", "Send by email", "Mark approved", "Mark declined"];
 export const check = () => document.querySelector<HTMLElement>('[role="alertdialog"]');

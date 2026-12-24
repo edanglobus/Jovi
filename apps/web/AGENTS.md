@@ -27,6 +27,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
   Limit: a key must come from code in `src/` that ran (then its word is there, whoever shows it), never from storage, the API or a package
+  (`packages/shared/src/insights/owner-insights.ts` is read too: its words load with Insights)
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
@@ -56,13 +57,16 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   a plain `<a>`: importing `features/ui` from auth makes a cycle (`ui` -> `api.ts` -> auth).
   Its `supabase-auth-client.ts` is the only supabase-js importer, so the `LiveJobs` port lives here for now
   Look (B449, `design/v4/login`): every page is `components/AuthPage.tsx`; a new name or icon is
-  `PRODUCT_NAME` and `public/app-mark.svg`. `linePlace` says under which field a line shows. `AuthCard` and `authStyles`
-  are only for the failed log out now (B348)
+  `PRODUCT_NAME` and `public/app-mark.svg`. `linePlace` says under which field a line shows. The failed
+  log out (`LogOutCard`) is the bare `FormPage`, no mascot (B565)
   Beside the form: one picture of the mascot with the app, `MascotWithApp` in a `ScenePanel` (B545)
+- `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
+  looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
+  a link as the current page on every page under it too
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
-- `src/features/setup/` (B322, design/v4/onboarding/web-setup-*): bare pages, each a `SetupPage` (`StepPage` with a
+- `src/features/setup/` (B322, design/v4/onboarding/web-setup-\*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
   first load: never import a trade pack, `JobTypeIcon` or a page from a file that is
   - Steps 1 and 2 with no business: `SetUpPage`, the gate's page at any path. `hooks/use-new-business.ts` holds
@@ -95,7 +99,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
 - `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
-- `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer as a row in three
+- `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer, and the tax rate (B487), as a row in four
   cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
   focus goes in and back; `/settings?edit=share` opens one at once, B472). A row's form is mounted only while open: `useRowForm` (checks, one save at a
   time, problems) inside `RowForm`. Save sends only that row's field, then asks every read on screen again.
@@ -152,7 +156,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - A press on a job opens the jobs panel. Assign tech and Move (only with `job.assign`) open `AssignDrawer`
     (B147) in its place, one panel at a time: techs from `/v1/jobs/{id}/free-techs` (an erased one is named in
     `readFreeTechs`, B466), a dashed preview in the Day grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens
-    the Tech busy `Dialog` (anyway sends `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error
+    the Tech busy check (`PanelCheck`; anyway sends `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error
     reasons from `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
     panel for one job outside the calendar: it reads the job's own day, or says it couldn't open.
     Beside the page like a job (B470, looking: a dimmed page would hide the preview, which scrolls into view)
@@ -164,7 +168,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `hooks/use-jobs-pages.ts`: 25 a page, Show older jobs adds the next page by cursor; past Last 7
   days it drops only the filter's start (`up_to_today`, as days ahead come before earlier ones) and
   asks page one with the rows held plus 25 (100 at most). A row's
-  button: Assign tech opens the panel on that job, Call is a `tel:` link. `/v1/calendar`
+  button: Assign tech opens the panel on that job, Call is a `tel:` link, else Mark paid
+  when the row has an `unpaidInvoice` (B373): `useMarkPaid` and `MarkPaidCheck` of the invoices door, keyed by
+  business in `jobs-page.tsx`. Every ask sends `withUnpaid`. `/v1/calendar`
   (`days` 1) once for time zone and tech names.
   Filters are page state. The job opens in the `@jovi/ui/web` `Drawer` (design/v4/side-panel): beside
   the list from 1200 px (`DRAWER_ROOM` on the page), over it below. `JobDrawer` puts the parts together:
@@ -172,17 +178,18 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `ClosePhotoCard`, the Estimate and Invoice cards, `JobHistory`; `footer.ts` says which buttons a status has. A done
   job starts with its Money. All from `GET /v1/jobs/{id}` (B157, `getJobDetail`, `gcTime` 0); until it
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
-  the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
+  the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy check, B255),
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
   Close the job (B321, `job.close`: on `arrived` the main button; on accepted and on the way a second one,
   only with `job.view_all`, B521; `closeShown` in `close.ts` is the one place, also for the open form) opens
   the form in the same panel: rules shared with the phone in `@jovi/shared` `close-job`, words in
   `close.ts`, typed values per job in `hooks/use-close-job.ts`, the API's split in `use-close-preview.ts`,
-  the send in `use-close-send.ts` (one per job, photo first, same body = same key). `finished-photo.ts`
+  the send in `use-close-send.ts` (one per job, photo first, same body = same key). Both
+  send the tech the form opened for as `techId`: a 409 `job_tech_changed` closes nothing and the form names the new tech (B535). `finished-photo.ts`
   draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
-  An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job
-  (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). An offered job has Resend, the Resend to list (B297, `resend.ts`,
+  An assign, a send, a close, a correction or an edit that fails after the panel closed shows a banner on the page that names the job
+  (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). With its job open, the panel says it (`useLateSaves`: corrections and edits, B550). An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
   opens the form in the same panel, dimmed (B240, `hooks/use-correction.ts`): the split for the typed
@@ -194,8 +201,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   a close or a correction also the customers and the balances, when it lands (`read-again.ts`).
   Edit job, Resend, Correct the amount and Close open in the job's place, dimmed (`openForm` in `JobDrawer`):
   one `Drawer` element whose `subject` changes, so it still knows what opened it. Filters is a typing panel over the
-  page. The small dialogs and the photo are still `features/ui` ones, inside `OverPanel`, which puts them over the
-  panel and keeps their Escape.
+  page. The checks over it are `PanelCheck` (B549); the photo is a `Dialog` sized in `jobs.css`.
   `JobsPanel` is the page without hooks (not in the door)
   Another page opens a job in its own panel through the door (B469): `useJobPanel` (call it always, nulls
   when none is open; `listed` is the row found in the page's list at each render, never a copy, `listedAt`
@@ -207,6 +213,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   drawer pick of the same filter, and words one chip; ×, Clear all or a business
   change go to `/jobs`. `gotAway=true` (B523, from What got away) sends `cancelKinds` without
   `made_by_mistake` and `canceledFrom`/`canceledTo` in place of the done range
+  `/jobs?view=unpaid` (B463, `UNPAID_JOBS_HREF` in `ui/`, read by `linkedView`) opens the Unpaid view; any move
+  to another view goes back to `/jobs` (`useLinkedView`).
 - `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
   card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
@@ -215,15 +223,21 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   reads again first and stops if `updatedAt` moved. A save sends the `updatedAt` of `base`, a send and a
   decision that of the estimate their check showed (B486, B417), never of a later read. `estimate_changed` on a
   save reads again (did a lost save land?), else keeps the typed text under the conflict banner; `useActionKeys` (`features/ui`) keeps one Idempotency-Key
-  per action and body. Amounts are the last saved answer, else "—". `use-leave-check.ts` asks before unsaved
+  per action and body. A new one starts with
+  the business's tax rate (B487, `taxRateQuery`, only with `business.manage`; the page waits for it), which is not typed text. Amounts are the last saved answer, else "—". Shared with invoices from `features/ui` (B562): `useTypedForm`, `useOneAction`,
+  `PricedItems`, `TaxAndNote`, `CustomerCard`, `ConflictBanner`, `priced.*` words. `useLeaveCheck` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Send by email" emails the customer a link to approve or decline (B333)
-- `src/features/invoices/` (B336): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
-  (only once there is an invoice; `JobPanel` passes it in with the Estimate card). Both need `job.close` and
+- `src/features/invoices/` (B336, B562, B373): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
+  (Create invoice until there is one, none on a canceled job; `JobPanel` passes it in with the Estimate card). Both need `job.close` and
   share `invoiceQuery`: the current version, the one a draft fixes, and each version already seen, all read
   again together. `invoiceActions` (`invoices.ts`) is the table of what a version offers.
   `hooks/use-invoice-actions.ts`: one action at a time; the page stays on the version the API answered, then
-  reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A send
-  reads the draft first and stops if `updatedAt` moved. `use-focus-back.ts`: the focus after a check
+  reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A save
+  sends the `updatedAt` its text started from, a send that of its check (B570): no read before; `invoice_changed` reads again. `use-focus-back.ts`: the focus after a check.
+  `use-mark-paid.ts`: the same check from a list, which holds only id, number and total.
+  Looking makes nothing: `CreateInvoice` sends `createInvoice` on a press and the API picks the lines. A draft is a form
+  (`use-invoice-draft.ts`). `versionOnPage`: typed text
+  keeps its draft on the page. `use-paid-way.ts`: a send asks how it was paid, a done job's method is picked
 - `src/features/customers/`: `/customers`, the business's customers (B105, v4 B348): `PageSearch` (same rules
   as jobs), a `DataTable` 25 at a time from `POST /v1/customers/search` (Show more customers joins the next page
   by cursor, `heldPage`; an open customer stays), and the customer in the shared side panel (B469, design/v4/side-panel): Spent with you, Jobs and Last job
@@ -237,8 +251,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
-  API picks what each card says (`title.kind`) and every number; `owner.ts` turns an answer into
-  words and drawing sizes, `components/*Cards.tsx` draw it. Rows and "See the 5 jobs" (What got
+  API picks what each card says (`title.kind`) and every number; `ownerInsightWords` in `@jovi/shared`
+  (B461, the phone uses it too) turns an answer into words and sizes, `owner.ts` adds links, tips and tables, `components/*Cards.tsx` draw it. Rows and "See the 5 jobs" (What got
   away, B523) open `/jobs` by `jobsDrillHref`. Under 10 jobs ever: `FirstJobs` in place
   of the charts; payroll, the exports and the month picker stay. Settle up shows only when Money shows the business
   (`showsInMoney`). The
@@ -262,6 +276,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   The month of `/insights` and a tech's page is the URL search `month` (`insightsSearch`; the menu navigates; a business
   change replaces it with `/insights`, B212; the first id and none then the same id are not a
   change, B216).
+  Unpaid and Estimates (B463): their own ask of today's numbers (`use-money-to-act-on.ts`), whatever month shows,
+  not under 10 jobs ever and not on a tech's page. Rows and words in `money-to-act-on.ts`, cards in `MoneyCards`
   `/insights/history` (B189): Monthly archive from `/v1/history/months`, years (`Segmented`) from the URL
   search `year` (`archiveYear`), a row per month that opens `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no years or table.
@@ -338,7 +354,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Only the owner, no invite out (B560): the table's `next` row invites the first tech.
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `PanelCheck` (a check over a side panel: the `@jovi/ui/web` `Dialog` with `stay`, the way back, `go`, the way on, and `main`, which of them is the main button, B549; its focus is `useOpenerFocus`: back to the opener, or the panel when that is off or gone), `TextField`, `Pill`, states, banners,
   `PageSearch` (a page's search box), `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380; with a `NewJobSlot` second, at its time and tech, B536), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and
@@ -351,8 +367,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   so a failed call throws its code for TanStack Query. No web copy (B279)
 - `src/styles/tokens.css`: CSS variables from the shared tokens. Written, never edited
 - `src/styles/fonts.css` + `public/fonts/`: Inter self-hosted (B339): one variable Latin woff2,
-  preloaded in `index.html`, `font-display: swap`; `fonts.ts` holds the file name and the font
-  stack (`--font-family`). Update the copy from `@fontsource-variable/inter` (a test pins it)
+  `font-display: swap`, never preloaded (Apple devices show their own font, B365); `fonts.ts` holds
+  the file name. The font list (`--font-family`) comes from `@jovi/tokens`. Update the copy from `@fontsource-variable/inter` (a test pins it)
 - Never write `#` plus 3 to 8 hex digits anywhere in `src/` (comments and test names too): the
   raw color test fails on "PR #516" or "issue #282". Write "PR 516", "issue 282", "job number 1043"
 - `src/i18n/`: every word on screen, `t("key")`; `personName(name)` for a row with a person id

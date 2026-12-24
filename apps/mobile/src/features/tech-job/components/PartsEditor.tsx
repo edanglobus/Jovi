@@ -8,8 +8,10 @@ import { t } from "../../../i18n";
 import {
   addPart,
   changeCount,
+  isPartTyped,
   noPart,
   type PartDraft,
+  partName,
   priceCents,
   removePart,
   type TypedPart,
@@ -109,8 +111,7 @@ function AddPart({
   const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState(false);
   const eachCents = priceCents(part.price);
-  const name = part.name.trim();
-  const isTyped = name !== "" || part.price.trim() !== "";
+  const name = partName(part);
   const start = () => {
     setTried(false);
     setRefused(false);
@@ -153,7 +154,7 @@ function AddPart({
       <Button variant="secondary" size="md" disabled={disabled} onPress={add}>
         {t("close.savePart")}
       </Button>
-      {isTyped ? (
+      {isPartTyped(part) ? (
         <Button variant="tertiary" size="md" disabled={disabled} onPress={start}>
           {t("close.clearPart")}
         </Button>

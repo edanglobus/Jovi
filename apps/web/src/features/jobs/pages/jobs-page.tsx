@@ -3,6 +3,7 @@ import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
+import { type MarkPaid, MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import {
   EmptyState,
   ErrorState,
@@ -18,11 +19,19 @@ import { JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
 import { NoJobsYet } from "../components/NoJobsYet";
 import { StateBanner } from "../components/StateBanner";
+import { linkedView } from "../drill";
 import { filterChips } from "../filter-chips";
 import type { JobPanelView } from "../hooks/use-job-panel";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
-import { type DateFilter, filtersOn, type JobFilters, type JobsPageState } from "../jobs";
+import {
+  type DateFilter,
+  filtersOn,
+  isOnlyUnpaid,
+  type JobFilters,
+  type JobsPageState,
+  type QuickView,
+} from "../jobs";
 import { shownText } from "../table";
 
 type PanelProps = JobPanelView & {
@@ -51,6 +60,7 @@ type PanelProps = JobPanelView & {
   onCloseJob: () => void;
   /** Assign tech in a row: opens the job's panel. */
   onAssign: (id: string) => void;
+  markPaid: MarkPaid;
   older: JobsPages["older"];
   onRetry: () => void;
   onClearFilters: () => void;
@@ -75,10 +85,14 @@ function Body(props: PanelProps) {
           timeZone={props.timeZone}
           date={props.shownDate}
           selectedId={props.selectedId}
-          canAssign={props.canAssign}
+          rowActs={{
+            canAssign: props.canAssign,
+            onAssign: props.onAssign,
+            onMarkPaid: props.markPaid.onAsk,
+          }}
           onSelect={props.onSelect}
-          onAssign={props.onAssign}
           older={props.older}
+          onlyUnpaid={props.drillChip === null && isOnlyUnpaid(props.filters, props.search)}
           onClearFilters={canClear ? props.onClearFilters : null}
         />
       ) : null}
@@ -120,7 +134,11 @@ export function JobsPanel(props: PanelProps) {
   return (
     <>
       {/* Its own layer, so the banners stay under an open drawer. An open job keeps its room free. */}
-      <div className={openJob && DRAWER_ROOM} style={{ isolation: "isolate" }}>
+      <div
+        ref={props.markPaid.root}
+        className={openJob && DRAWER_ROOM}
+        style={{ isolation: "isolate" }}
+      >
         <LateAssigns late={props.late} />
         {header}
         <div
@@ -149,8 +167,10 @@ export function JobsPanel(props: PanelProps) {
             }
           />
         </div>
+        {props.markPaid.notice ? <NoticeLine notice={props.markPaid.notice} /> : null}
         <Body {...props} />
       </div>
+      <MarkPaidCheck check={props.markPaid.check} />
       <FilterDrawer
         open={props.filtersOpen}
         filters={props.filters}
@@ -165,19 +185,38 @@ export function JobsPanel(props: PanelProps) {
   );
 }
 
-/** The page with its hooks; `drill` from the URL, `onDropDrill` goes back to the plain list. */
-function JobsWithDrill({
+/** The page with its hooks; `drill` and `linked` from the URL, `onLeaveUrl` goes to the plain list. */
+function JobsFromUrl({
   drill,
-  onDropDrill,
+  linked,
+  onLeaveUrl,
 }: {
   drill: JobsDrill | null;
-  onDropDrill: () => void;
+  linked: QuickView | null;
+  onLeaveUrl: () => void;
 }) {
+  const jobs = useJobs(drill, linked, onLeaveUrl);
+  // Another business starts over: a check or an answer of the one before shows nothing here.
+  return <JobsOfBusiness key={jobs.businessId} jobs={jobs} />;
+}
+
+function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const jobs = useJobs(drill, onDropDrill);
+  const markPaid = useMarkPaid(jobs.businessId);
+  /** Another list: what was said about the one before goes. */
+  const forgetThen =
+    <Args extends unknown[]>(change: (...args: Args) => void) =>
+    (...args: Args) => {
+      markPaid.onForget();
+      change(...args);
+    };
   return (
     <JobsPanel
       {...jobs}
+      markPaid={markPaid}
+      onFilters={forgetThen(jobs.onFilters)}
+      onReset={forgetThen(jobs.onReset)}
+      onClearFilters={forgetThen(jobs.onClearFilters)}
       filtersOpen={filtersOpen}
       onOpenFilters={() => setFiltersOpen(true)}
       onCloseFilters={() => setFiltersOpen(false)}
@@ -185,22 +224,28 @@ function JobsWithDrill({
   );
 }
 
-const noDrop = () => undefined;
+const stay = () => undefined;
 
-/** Under the router: the drill is the URL search (B266), read again here as a test route has no
- * validateSearch. */
+/** Under the router: the drill (B266) or the linked view (B463) is the URL search, read again here as a
+ * test route has no validateSearch. */
 function RoutedJobs() {
-  const drill = jobsDrillSearch(useSearch({ strict: false }) as Record<string, unknown>);
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
   const navigate = useNavigate();
-  const dropDrill = useCallback(() => {
+  const leaveUrl = useCallback(() => {
     void navigate({ to: "/jobs", search: {} });
   }, [navigate]);
-  return <JobsWithDrill drill={drill} onDropDrill={dropDrill} />;
+  return (
+    <JobsFromUrl
+      drill={jobsDrillSearch(search)}
+      linked={linkedView(search)}
+      onLeaveUrl={leaveUrl}
+    />
+  );
 }
 
 /** `/jobs`: every job of the business, searched and filtered on the server (F10). Outside a
- * router (page tests) there is no URL, so no drill. */
+ * router (page tests) there is no URL, so no drill and no linked view. */
 export function JobsPage() {
   const router = useRouter({ warn: false });
-  return router ? <RoutedJobs /> : <JobsWithDrill drill={null} onDropDrill={noDrop} />;
+  return router ? <RoutedJobs /> : <JobsFromUrl drill={null} linked={null} onLeaveUrl={stay} />;
 }

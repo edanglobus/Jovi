@@ -12,6 +12,7 @@ import {
   type PaymentMethod,
 } from "./contract/jobs";
 import type { ClosePreview, previewJobClose } from "./contract/ledger";
+import { oneLine } from "./control-characters";
 
 /** The contract's part line limit and count range. */
 const MAX_PARTS = 50;
@@ -50,7 +51,7 @@ const lineCents = (part: PartDraft): number => part.eachCents * part.count;
 const lineFits = (part: PartDraft): boolean => lineCents(part) <= MAX_CLOSE_CENTS;
 
 export function addPart(parts: PartDraft[], part: PartDraft): PartDraft[] {
-  if (parts.length >= MAX_PARTS || part.name.trim() === "" || part.eachCents <= 0) return parts;
+  if (parts.length >= MAX_PARTS || oneLine(part.name) === "" || part.eachCents <= 0) return parts;
   return lineFits(part) ? [...parts, part] : parts;
 }
 
@@ -91,11 +92,16 @@ export interface DoneClose {
   parts: PartDraft[];
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
+  /** The tech the form was opened for (B535): the API refuses the close when it is another one's. */
+  techId?: string;
 }
+
+/** Left out when there is none, so an older body and its key stay the same. */
+const seenTech = ({ techId }: DoneClose) => (techId === undefined ? {} : { techId });
 
 const partLines = (parts: PartDraft[]) =>
   parts.map((part) => ({
-    name: part.name.trim(),
+    name: oneLine(part.name),
     quantity: part.count,
     costCents: lineCents(part),
     paidBy: part.paidBy,
@@ -108,6 +114,7 @@ export const donePreviewBody = (close: DoneClose): PreviewBody => ({
   parts: partLines(close.parts),
   paymentMethod: close.paymentMethod,
   paidTo: close.paidTo,
+  ...seenTech(close),
 });
 
 /** The body to close a job as done with. */
@@ -119,6 +126,7 @@ export const doneCloseBody = (close: DoneClose, confirmPartsAboveAmount: boolean
   paymentMethod: close.paymentMethod,
   paidTo: close.paidTo,
   confirmPartsAboveAmount,
+  ...seenTech(close),
 });
 
 export interface SentClose {
@@ -148,6 +156,7 @@ export function closeOutcome(result: ApiResult<{ close: JobClose }>): CloseOutco
     case "parts_above_amount_not_confirmed":
       return { kind: "confirm_parts" };
     case "illegal_status_change":
+    case "job_tech_changed":
     case "not_found":
       return { kind: "changed" };
     case "service_unavailable":
@@ -206,6 +215,7 @@ function viewOf(result: ApiResult<{ preview: ClosePreview }>): PreviewView {
   switch (result.error.code) {
     case "not_found":
     case "illegal_status_change":
+    case "job_tech_changed":
       return { kind: "changed" };
     case "service_unavailable":
       return { kind: "offline" };

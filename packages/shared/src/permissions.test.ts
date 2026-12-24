@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { permissionKeySchema, readBusinessesClaim } from "./permissions";
+import { permissionKeySchema, readBusinessesClaim, worksForBusiness } from "./permissions";
 
 describe("permission key schema", () => {
   it("accepts a known action and refuses an unknown one", () => {
@@ -37,5 +37,22 @@ describe("readBusinessesClaim", () => {
     const read = readBusinessesClaim(JSON.parse('{"__proto__": ["job.create"]}'));
     expect(Object.keys(read)).toEqual([]);
     expect(({} as Record<string, unknown>).length).toBeUndefined();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0600-phone-tech-adds-job (B436)
+describe("worksForBusiness", () => {
+  it('"Works for" is `job.add_own` without `job.create`', () => {
+    const businesses = {
+      tech: ["job.add_own", "job.close"],
+      owner: ["job.create", "job.add_own"],
+      viewer: ["job.view_all"],
+    } as const;
+
+    const works = [...Object.keys(businesses), "other"].filter((id) =>
+      worksForBusiness(businesses, id),
+    );
+
+    expect(works).toEqual(["tech"]);
   });
 });

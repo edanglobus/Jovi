@@ -4,8 +4,8 @@
 // Spec: agent-os/specs/2026-12-22-1400-estimates
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
-import { anyControl, controlExceptLines } from "../control-characters";
 import { defineRoute } from "./route";
+import { cleanLine, linesInput } from "./text-inputs";
 
 /** Limits the estimate screens check too, so the person sees the rule before saving. */
 export const estimateLimits = {
@@ -42,20 +42,16 @@ export type EstimateStatus = (typeof estimateStatuses)[number];
 // Control characters would break the email and page lines. The note may hold new lines and tabs;
 // a line's text holds none.
 export const estimateLineInputSchema = z.object({
-  text: z
-    .string()
-    .trim()
-    .min(1)
-    .max(estimateLimits.lineTextMaxChars)
-    .refine((value) => !anyControl.test(value), "No control characters")
-    .describe("What the line is, e.g. Rekey cylinder"),
+  text: cleanLine(z.string().trim().min(1).max(estimateLimits.lineTextMaxChars)).describe(
+    "What the line is, e.g. Rekey cylinder",
+  ),
   quantity: z.int().min(1).max(estimateLimits.maxQuantity),
   unitCents: z.int().min(0).max(estimateLimits.maxCents).describe("Price of one, in cents"),
 });
 export type EstimateLineInput = z.infer<typeof estimateLineInputSchema>;
 
 /** Priced lines a person sends: estimates and invoices (B335) take the same ones. */
-export const linesInput = z.array(estimateLineInputSchema).max(estimateLimits.maxLines);
+export const pricedLinesInput = z.array(estimateLineInputSchema).max(estimateLimits.maxLines);
 export const taxBasisPoints = z
   .int()
   .min(0)
@@ -66,12 +62,9 @@ const validDays = z
   .min(estimateLimits.minValidDays)
   .max(estimateLimits.maxValidDays)
   .describe("Days the price holds once sent");
-export const customerNote = z
-  .string()
-  .trim()
-  .max(estimateLimits.noteMaxChars)
-  .refine((value) => !controlExceptLines.test(value), "No control characters")
-  .describe("Note to the customer; empty clears it");
+export const customerNote = linesInput(estimateLimits.noteMaxChars).describe(
+  "Note to the customer; empty clears it",
+);
 
 export const estimateLineSchema = z.object({
   text: z.string(),
@@ -111,6 +104,17 @@ export const estimateSchema = z.object({
   updatedAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
   validUntil: z.iso.datetime().nullable().describe("sentAt + validDays; null if it was never sent"),
+  emailFailedAt: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "When its last email failed for good: the provider refused it, or every try failed. Null while it is being tried, once it goes out, after resendEstimate (until that fails too), and once the customer can't answer any more (decided, expired, replaced, job closed). Always null to a technician who added the job: the owner sees it (B532)",
+    ),
+  emailChanged: z
+    .boolean()
+    .describe(
+      "True when the customer's saved email is not the one it was last emailed to, so the link in that email is closed: offer resendEstimate, or adding an email when it was removed. False once the customer can't answer any more, and always to a technician who added the job (B532)",
+    ),
   decidedAt: z.iso.datetime().nullable().describe("When it was approved or declined"),
   decidedHow: z.enum(estimateDecidedHow).nullable().describe("null until it is decided"),
   decidedBy: z
@@ -121,7 +125,7 @@ export const estimateSchema = z.object({
 export type Estimate = z.infer<typeof estimateSchema>;
 
 // Exactly what the answers hold (milliseconds). Postgres has no year 0.
-const seenUpdatedAt = z.iso
+export const seenUpdatedAt = z.iso
   .datetime({ precision: 3 })
   .refine((value) => !value.startsWith("0000"), "No year 0");
 /** For a write that would go over, or send, what another person saved meanwhile (B486). */
@@ -154,6 +158,23 @@ const totalTooLarge = {
   when: "The total with tax is above the highest job price",
 } as const;
 
+const noCustomerEmail = {
+  status: 422,
+  code: "no_customer_email",
+  when: "The job's customer has no email to send the estimate to",
+} as const;
+const noBusinessAddress = {
+  status: 422,
+  code: "no_business_address",
+  when: "The business has no postal address, which every customer email must show",
+} as const;
+/** sendEstimate and resendEstimate both email the customer, so they share the count. */
+const tooManyEmails = {
+  status: 429,
+  code: "rate_limited",
+  when: "Too many estimate emails in an hour, sends and resends together: for this job (all versions), to this address or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
+} as const;
+
 // Spec: agent-os/specs/2026-12-22-1400-estimates
 export const createEstimate = defineRoute({
   id: "createEstimate",
@@ -168,7 +189,7 @@ export const createEstimate = defineRoute({
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
     businessId: z.uuid(),
-    lines: linesInput.default([]),
+    lines: pricedLinesInput.default([]),
     taxBasisPoints: taxBasisPoints.default(0),
     validDays: validDays.default(estimateLimits.defaultValidDays),
     note: customerNote.optional(),
@@ -223,7 +244,7 @@ export const editEstimate = defineRoute({
   params: z.object({ estimateId: z.uuid() }),
   body: z.object({
     businessId: z.uuid(),
-    lines: linesInput.optional(),
+    lines: pricedLinesInput.optional(),
     taxBasisPoints: taxBasisPoints.optional(),
     validDays: validDays.optional(),
     note: customerNote.optional(),
@@ -269,21 +290,39 @@ export const sendEstimate = defineRoute({
     },
     estimateChanged,
     { status: 422, code: "no_lines", when: "The estimate has no lines" },
+    noCustomerEmail,
+    noBusinessAddress,
+    tooManyEmails,
+  ],
+});
+
+// Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+export const resendEstimate = defineRoute({
+  id: "resendEstimate",
+  method: "post",
+  path: "/v1/estimates/{estimateId}/resend",
+  tag: "jobs",
+  summary:
+    "Email a sent estimate again, to the customer's saved email now, when its last email failed (emailFailedAt) or that email changed since (emailChanged). Else no second email goes out and it answers the estimate as it is. Lines, price and validUntil stay",
+  access: "job.close",
+  idempotent: true,
+  params: z.object({ estimateId: z.uuid() }),
+  body: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: estimateAnswer },
+  errors: [
+    notFound,
+    jobClosed,
+    { status: 409, code: "estimate_draft", when: "The estimate is a draft: send it first" },
+    { status: 409, code: "estimate_replaced", when: "A newer version was sent: resend that one" },
+    { status: 409, code: "already_decided", when: "This or another version was decided already" },
     {
-      status: 422,
-      code: "no_customer_email",
-      when: "The job's customer has no email to send the estimate to",
+      status: 409,
+      code: "estimate_expired",
+      when: "Its price is not valid any more: make a new version",
     },
-    {
-      status: 422,
-      code: "no_business_address",
-      when: "The business has no postal address, which every customer email must show",
-    },
-    {
-      status: 429,
-      code: "rate_limited",
-      when: "Too many estimate emails in an hour: for this job (all versions), to this address or by this caller. Nothing was sent. Retry-After says when to try again; a repeat of an Idempotency-Key does not count",
-    },
+    noCustomerEmail,
+    noBusinessAddress,
+    tooManyEmails,
   ],
 });
 
@@ -370,6 +409,7 @@ export const estimateRoutes = [
   getEstimate,
   editEstimate,
   sendEstimate,
+  resendEstimate,
   reviseEstimate,
   decideEstimateByHand,
 ] as const;

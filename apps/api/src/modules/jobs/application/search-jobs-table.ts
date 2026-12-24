@@ -21,6 +21,7 @@ export const searchJobsTable =
       ...filterValues(input),
       businessId: input.businessId,
       needsYou: input.needsYou ?? false,
+      withUnpaid: input.withUnpaid ?? false,
       after,
       rows: input.limit + 1,
     });

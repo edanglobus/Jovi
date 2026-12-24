@@ -1,81 +1,144 @@
-// The customers list and card (F8, B25). The API picks who sees which customer and sums the
-// money; this only words and formats it. Spec: agent-os/specs/2026-12-15-0157-customer-history
+// The customers list and one customer (F8, B25, B507): who sees what, and the words. The API picks,
+// counts and sums; this only says it. Spec: agent-os/specs/2026-12-24-0400-phone-customers-v4
 import {
+  addDays,
+  businessClock,
   type Cents,
+  type CustomerCard,
   type CustomerListItem,
   DEFAULT_LOCALE,
-  formatDate,
   formatMoney,
   formatUsPhone,
   type JobListItem,
-  type JobSearchPage,
+  oneLine,
   type PhoneE164,
-  statusDot,
   statusWord,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 
-/** The Jobs tab shows "Customers" to someone with customer.view in any business (display only). */
-export const showCustomersButton = (businesses: Record<string, readonly string[]>): boolean =>
-  Object.values(businesses).some((actions) => actions.includes("customer.view"));
+type Businesses = Readonly<Record<string, readonly string[]>>;
+
+/** May the person do it in this business? Display only: the API checks each call. */
+export const mayIn = (
+  businesses: Businesses,
+  businessId: string,
+  action: "customer.view" | "customer.edit" | "job.create",
+): boolean => businesses[businessId]?.includes(action) ?? false;
+
+/** Me shows "Customers" to someone with customer.view in any business. */
+export const showCustomersButton = (businesses: Businesses): boolean =>
+  Object.keys(businesses).some((id) => mayIn(businesses, id, "customer.view"));
 
 /** "(555) 123-4567": the design shows US phones without the +1. */
-const phoneText = (phone: string): string => formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
+export const phoneText = (phone: string): string =>
+  formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
 
-const money = (cents: number): string => formatMoney(cents as Cents, DEFAULT_LOCALE);
+/** "$680", and "$225.50" when there are cents. */
+const money = (cents: number): string =>
+  formatMoney(cents as Cents, DEFAULT_LOCALE, "USD", { trimZeroCents: true });
 
-const jobsText = (count: number): string => t("customers.jobs", { count });
+type DayWord = "today" | "yesterday" | "date";
 
-/** One list row: name, phone, "N jobs", and what they paid in that business. */
-export const customerRow = (item: CustomerListItem) => ({
-  title: item.name ?? t("customers.noName"),
-  phone: phoneText(item.phone),
-  jobs: jobsText(item.pastJobCount),
-  spent: money(item.spentCents),
-});
-
-/** "Total spent" and "N jobs" of the card, from searchJobs totals of the customer's business. */
-export function cardTotals(page: JobSearchPage, businessId: string) {
-  const totals = page.totals.find((total) => total.businessId === businessId);
-  return {
-    label: t("customers.totalSpent"),
-    spent: money(totals?.amountCents ?? 0),
-    jobs: jobsText(totals?.jobs ?? 0),
-  };
+/** Which day it was in the business: "Dec 14", with the year when it is not this one. */
+function dayOf(at: string, timeZone: string, now: Date): { word: DayWord; date: string } {
+  const { day } = businessClock(new Date(at), timeZone);
+  const today = businessClock(now, timeZone).day;
+  const date = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    ...(day.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }),
+  }).format(new Date(at));
+  if (day === today) return { word: "today", date };
+  return { word: day === addDays(today, -1) ? "yesterday" : "date", date };
 }
 
-/** The card's phone and last address line. */
-export const cardSubtitle = (phone: string, lastAddress: string | null): string =>
-  lastAddress
-    ? t("customers.cardSubtitle", { phone: phoneText(phone), address: lastAddress })
-    : phoneText(phone);
+function dayText(at: string, timeZone: string, now: Date): string {
+  const { word, date } = dayOf(at, timeZone, now);
+  return word === "date" ? date : t(`customers.${word}`);
+}
 
-/** The card's date zone (B164): the business's, else the phone's while it loads or fails, else UTC. */
+/** "Lockout, today". With no time zone yet only the type: never a wrong day. */
+function lastJobLine(
+  { lastJob }: CustomerListItem,
+  timeZone: string | undefined,
+  now: Date,
+): string | undefined {
+  if (!lastJob) return undefined;
+  const type = lastJob.jobType;
+  if (timeZone === undefined) return type;
+  const { word, date } = dayOf(lastJob.start, timeZone, now);
+  if (word === "today") return t("customers.lineToday", { type });
+  if (word === "yesterday") return t("customers.lineYesterday", { type });
+  return t("customers.line", { type, date });
+}
+
+/** One row of the list, with its day in the time zone of its own business. */
+export const customerRow = (item: CustomerListItem, timeZone: string | undefined, now: Date) => ({
+  title: item.name ?? phoneText(item.phone),
+  line: lastJobLine(item, timeZone, now),
+  end: t("customers.jobs", { count: item.pastJobCount }),
+});
+
+/** The zone of one customer's dates (B164): the business's, else the phone's while it loads or fails, else UTC. */
 export const cardTimeZone = (
   businessZone: string | undefined,
   phoneZone: string | undefined,
 ): string => businessZone ?? phoneZone ?? "UTC";
 
-/** One job of the card: type, date in the business zone, tech (when there is one), status word and dot. */
-export function cardJobRow(job: JobListItem, timeZone: string) {
-  const date = formatDate(job.start, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
+/** "Customer since March"; another year "Customer since March 2025". */
+function sinceText(createdAt: string, timeZone: string, now: Date): string {
+  const yearOf = (at: Date) => businessClock(at, timeZone).day.slice(0, 4);
+  const at = new Date(createdAt);
+  const month = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    timeZone,
+    month: "long",
+    ...(yearOf(at) !== yearOf(now) && { year: "numeric" }),
+  }).format(at);
+  return t("customers.since", { month });
+}
+
+/** What the page says of the customer. The numbers are the API's. */
+export function customerFacts(customer: CustomerCard, timeZone: string, now: Date) {
+  const { name, createdAt, spentCents, pastJobCount, lastJob, phone, email, lastAddress } =
+    customer;
   return {
-    title: job.jobType.name,
-    subtitle: job.techId
-      ? t("customers.jobLineTech", { number: job.number, date, tech: personName(job.techName) })
-      : t("customers.jobLine", { number: job.number, date }),
-    status: t(`status.${statusWord(job.status)}`),
-    dot: statusDot(job.status),
+    title: name ?? t("customers.noName"),
+    since: sinceText(createdAt, timeZone, now),
+    numbers: [
+      { label: t("customers.spent"), value: money(spentCents) },
+      { label: t("customers.jobsTitle"), value: String(pastJobCount) },
+      {
+        label: t("customers.lastJob"),
+        value: lastJob ? dayText(lastJob.start, timeZone, now) : t("customers.none"),
+      },
+    ],
+    contacts: [
+      { label: t("newJob.phone"), value: phoneText(phone) },
+      ...(email ? [{ label: t("newJob.email.label"), value: email }] : []),
+      ...(lastAddress ? [{ label: t("newJob.address"), value: lastAddress }] : []),
+    ],
   };
 }
 
-/** "No customers yet" with no search; "No customers match" when a search found none. */
-export const customersEmptyText = (search: string | undefined): string =>
-  search?.trim() ? t("customers.noMatch") : t("customers.empty");
+/** One job of the customer: "Lockout · #1042" over "Today, Dani, Done", and what a done one paid. */
+export function cardJobRow(job: JobListItem, timeZone: string, now: Date) {
+  const parts = [
+    dayText(job.start, timeZone, now),
+    ...(job.techId ? [personName(job.techName)] : []),
+    t(`status.${statusWord(job.status)}`),
+  ];
+  const isPaid = job.status === "done" && job.amountCents !== null;
+  return {
+    title: t("search.rowTitle", { type: job.jobType.name, number: job.number }),
+    line: parts.join(", "),
+    amount: isPaid ? money(job.amountCents ?? 0) : undefined,
+  };
+}
 
 export type CustomersState = "loading" | "offline" | "failed" | "ready";
 
-/** What the list or card shows: a failed reload keeps the last read. */
+/** What the list or the customer shows: a failed reload keeps the last read. */
 export function customersScreenState(query: {
   isPending: boolean;
   hasData: boolean;
@@ -88,7 +151,7 @@ export function customersScreenState(query: {
 
 /** The search sent to the API: 2 or more characters, else the whole list. */
 export const searchTerm = (typed: string): string | undefined => {
-  const term = typed.trim();
+  const term = oneLine(typed);
   return term.length >= 2 ? term : undefined;
 };
 
@@ -98,8 +161,6 @@ export function newJobButtonLabel(name: string | null): string {
   return first ? t("customers.newJobFor", { name: first }) : t("customers.newJob");
 }
 
-/** The card's New job button needs job.create in the card's business (display only; the API checks). */
-export const showNewJobButton = (
-  businesses: Record<string, readonly string[]>,
-  businessId: string,
-): boolean => businesses[businessId]?.includes("job.create") ?? false;
+/** New job for this customer needs job.create in the customer's own business. */
+export const showNewJobButton = (businesses: Businesses, businessId: string): boolean =>
+  mayIn(businesses, businessId, "job.create");

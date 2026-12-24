@@ -1,33 +1,33 @@
-// "Job sent · Offered to 3 · waiting" above the tab bar, with Undo on the right (design
-// owner-companion-new-job, Today / Job sent). Undo rules live in ../sent-toast.ts (B233).
+// "Job sent · Offered to 3 · waiting" (design owner-companion-new-job, Today / Job sent) or "Added for Bright
+// Home Services" (B436) above the tab bar, with Undo on the right. Undo rules live in ../sent-toast.ts (B233).
 import { colors, radius, space, textStyles } from "@jovi/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { api } from "../../auth";
-import { boardKey } from "../../board";
-import { calendarKey } from "../../calendar";
-import { sentToast } from "../sent-toast";
+import { isGoodNews, readAgain, sentToast } from "../sent-toast";
 
 // The Undo text looks small but still takes a 44 pt tap (ui-and-design.md).
 const undoHitSlop = 12;
 
-export function JobSentToast() {
+/** `shownIn`: the reads that list a job. The tabs give them, as those features import this one. */
+export function JobSentToast({
+  shownIn,
+}: {
+  shownIn: readonly ((businessId: string) => QueryKey)[];
+}) {
   const view = useSyncExternalStore(sentToast.listen, sentToast.read);
   const queryClient = useQueryClient();
   if (!view) return null;
   const undo = () =>
     sentToast.undo({
-      call: (route, input) => api.call(route, input),
-      rereads: [
-        (businessId) => queryClient.invalidateQueries({ queryKey: boardKey(businessId) }),
-        (businessId) => queryClient.invalidateQueries({ queryKey: calendarKey(businessId) }),
-      ],
+      call: (route, input) => api.call(route, input as never),
+      rereads: readAgain(queryClient, shownIn),
     });
   return (
     <View style={styles.toast} accessibilityLiveRegion="polite" accessibilityRole="alert">
-      {view.undo === null ? null : <Text style={styles.check}>{t("newJob.sent.icon")}</Text>}
+      {isGoodNews(view) ? <Text style={styles.check}>{t("newJob.sent.icon")}</Text> : null}
       <Text style={styles.text}>{view.text}</Text>
       {view.undo === null ? null : (
         <Pressable

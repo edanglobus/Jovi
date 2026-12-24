@@ -1,9 +1,9 @@
-// The cards beside the items (Figma 309:2705): who it is for, its options, and the customer's answer.
+// The cards beside the items (Figma 309:2705): who it is for, its options, its details and the customer's answer.
 import type { Estimate, EstimateDecision, JobDetail } from "@jovi/shared";
-import { Button, FormNote, Input, Textarea } from "@jovi/ui/web";
+import { Button, FormNote, Input } from "@jovi/ui/web";
 import type { CSSProperties } from "react";
 import { t } from "../../../i18n";
-import { muted, SideCard, text } from "../../ui";
+import { CustomerCard, muted, SideCard, TaxAndNote, text } from "../../ui";
 import { dayText, problemText } from "../estimates";
 import type { EstimateEditor } from "../hooks/use-estimate-editor";
 
@@ -11,38 +11,31 @@ const line: CSSProperties = { ...text("callout"), margin: 0, overflowWrap: "anyw
 const quiet: CSSProperties = { ...line, color: "var(--color-text-secondary)" };
 
 /** Who it goes to. With no email the owner reads why "Send by email" is off. */
-export function CustomerCard({
+export function SendToCard({
+  editor: { isEditing, actions, refusedEmail },
   customer,
   email,
-  isDraft,
-  needsEmail,
 }: {
+  editor: EstimateEditor;
   customer: JobDetail["customer"];
   email: string | null | undefined;
-  isDraft: boolean;
-  needsEmail: boolean;
 }) {
+  const needsEmail = actions.includes("send") && (email === null || refusedEmail);
   return (
-    <SideCard title={isDraft ? t("estimates.sendTo") : t("estimates.customer")}>
-      {customer?.name ? <p style={{ ...line, fontWeight: 600 }}>{customer.name}</p> : null}
-      {email ? <p style={quiet}>{email}</p> : null}
-      {customer ? (
-        <p style={quiet}>{customer.address}</p>
-      ) : (
-        <p style={quiet}>{t("jobs.detail.noAccess")}</p>
-      )}
-      {needsEmail ? <FormNote>{t("estimates.noEmail")}</FormNote> : null}
-    </SideCard>
+    <CustomerCard
+      title={t(isEditing ? "priced.sendTo" : "estimates.customer")}
+      customer={customer}
+      email={email}
+      noEmail={needsEmail ? t("estimates.noEmail") : null}
+    />
   );
 }
 
 export function OptionsCard({ editor }: { editor: EstimateEditor }) {
   const { form, problems, onField } = editor;
-  const error = (field: "taxPercent" | "validDays" | "note") =>
-    problems[field] && problemText(field, problems[field]);
   return (
     <>
-      <SideCard title={t("estimates.options")}>
+      <SideCard title={t("priced.options")}>
         <Input
           name="validDays"
           data-field="validDays"
@@ -51,28 +44,10 @@ export function OptionsCard({ editor }: { editor: EstimateEditor }) {
           autoComplete="off"
           end={<span style={muted}>{t("estimates.days")}</span>}
           value={form.validDays}
-          onChange={(event) => onField("validDays", { ...form, validDays: event.target.value })}
-          error={error("validDays")}
+          onChange={(event) => onField("validDays", { validDays: event.target.value })}
+          error={problems.validDays && problemText("validDays", problems.validDays)}
         />
-        <Input
-          name="taxPercent"
-          data-field="taxPercent"
-          label={t("estimates.tax")}
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder={t("estimates.noTax")}
-          value={form.taxPercent}
-          onChange={(event) => onField("taxPercent", { ...form, taxPercent: event.target.value })}
-          error={error("taxPercent")}
-        />
-        <Textarea
-          name="note"
-          data-field="note"
-          label={t("estimates.note")}
-          value={form.note}
-          onChange={(event) => onField("note", { ...form, note: event.target.value })}
-          error={error("note")}
-        />
+        <TaxAndNote fields={editor} />
       </SideCard>
       <FormNote>{t("estimates.freezes")}</FormNote>
     </>
@@ -97,7 +72,7 @@ export function DetailsCard({ estimate, timeZone }: { estimate: Estimate; timeZo
       ) : null}
       {note ? (
         <div>
-          <p style={quiet}>{t("estimates.note")}</p>
+          <p style={quiet}>{t("priced.note")}</p>
           <p style={{ ...line, whiteSpace: "pre-wrap" }}>{note}</p>
         </div>
       ) : null}

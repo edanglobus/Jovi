@@ -1,5 +1,5 @@
 // Spec: agent-os/specs/2026-12-14-1620-close-job-screens (F4 close form)
-import { MAX_CLOSE_CENTS } from "@jovi/shared";
+import { closeJob, MAX_CLOSE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import {
@@ -13,9 +13,11 @@ import {
   emailProblem,
   emptyCloseForm,
   howOf,
+  isPartTyped,
   needsPartsConfirm,
   nextAction,
   noPart,
+  partName,
   partsTotals,
   pickHow,
   pickMethod,
@@ -134,7 +136,7 @@ describe("closeBody", () => {
       amountText: "185",
       parts: [{ name: " Wire nuts ", eachCents: 1820, count: 2, paidBy: "tech" as const }],
     };
-    expect(closeBody(businessId, { kind: "done", form }, true)).toEqual({
+    expect(closeBody(businessId, { kind: "done", form }, true, null)).toEqual({
       businessId,
       result: "done",
       amountCents: 18500,
@@ -146,11 +148,13 @@ describe("closeBody", () => {
   });
 
   it("Given Customer canceled with an empty reason, when the body is built, then there is none to send", () => {
-    expect(closeBody(businessId, { kind: "canceled", reason: "   " }, false)).toBeNull();
+    expect(closeBody(businessId, { kind: "canceled", reason: "   " }, false, null)).toBeNull();
   });
 
   it("Given Customer canceled with a reason, when the body is built, then it is customer_canceled with no money", () => {
-    expect(closeBody(businessId, { kind: "canceled", reason: " Customer left " }, false)).toEqual({
+    expect(
+      closeBody(businessId, { kind: "canceled", reason: " Customer left " }, false, null),
+    ).toEqual({
       businessId,
       result: "customer_canceled",
       cancelReason: "Customer left",
@@ -159,7 +163,7 @@ describe("closeBody", () => {
 
   it("Given no payment method yet, when the body is built, then there is none to send", () => {
     const form = { ...emptyCloseForm(), amountText: "10" };
-    expect(closeBody(businessId, { kind: "done", form }, false)).toBeNull();
+    expect(closeBody(businessId, { kind: "done", form }, false, null)).toBeNull();
   });
 });
 
@@ -234,7 +238,7 @@ describe("pickHow", () => {
 
     expect(howOf(other)).toBe("other");
     expect(other.paymentMethod).toBeNull();
-    expect(closeBody(businessId, { kind: "done", form: other }, false)).toBeNull();
+    expect(closeBody(businessId, { kind: "done", form: other }, false, null)).toBeNull();
     expect(howOf(pickMethod(other, "venmo"))).toBe("other");
   });
 
@@ -291,7 +295,7 @@ describe("close customer email", () => {
   it('Given a done close with email " Dana@Example.com ", when the body is built, then customerEmail is "dana@example.com"', () => {
     const choice = done(" Dana@Example.com ");
 
-    const body = closeBody(businessId, choice, false);
+    const body = closeBody(businessId, choice, false, null);
 
     expect(body).toMatchObject({ result: "done", customerEmail: "dana@example.com" });
   });
@@ -299,7 +303,7 @@ describe("close customer email", () => {
   it("Given a done close with email empty, when the body is built, then it has no customerEmail", () => {
     const choice = done("");
 
-    const body = closeBody(businessId, choice, false);
+    const body = closeBody(businessId, choice, false, null);
 
     expect(body).toMatchObject({ result: "done" });
     expect(body).not.toHaveProperty("customerEmail");
@@ -308,7 +312,7 @@ describe("close customer email", () => {
   it('Given a done close with email "dana@", when the body is built, then it is refused (null) and the problem is emailInvalid', () => {
     const choice = done("dana@");
 
-    const body = closeBody(businessId, choice, false);
+    const body = closeBody(businessId, choice, false, null);
 
     expect(body).toBeNull();
     expect(emailProblem(choice.form.email)).toBe("emailInvalid");
@@ -325,7 +329,7 @@ describe("close customer email", () => {
   });
 
   it("Given a customer canceled close, when the body is built, then it has no customerEmail", () => {
-    const body = closeBody(businessId, { kind: "canceled", reason: "Customer left" }, false);
+    const body = closeBody(businessId, { kind: "canceled", reason: "Customer left" }, false, null);
 
     expect(body).not.toBeNull();
     expect(body).not.toHaveProperty("customerEmail");
@@ -337,5 +341,74 @@ describe("close customer email", () => {
 
     expect(label).toBe("Customer email (optional)");
     expect(hint).toBe("For the receipt and review request.");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0040-phone-close-own-id (B572). Olive owns the business and works
+// as a tech: with `job.view_all` only her id in the body stops a close of a job that is Mike's now.
+describe("own id on a close", () => {
+  const olive = "0193b6a0-7c00-7000-8000-0000000000a0";
+  const form = { ...pickMethod(emptyCloseForm(), "cash"), amountText: "185" };
+
+  it.each([
+    ["done", { kind: "done" as const, form }],
+    ["customer canceled", { kind: "canceled" as const, reason: "Customer left" }],
+  ])(
+    "Given Olive's own job, when she closes it as %s, then the body has her id as `techId`",
+    (_, choice) => {
+      const body = closeBody(businessId, choice, false, olive);
+
+      expect(body).toMatchObject({ techId: olive });
+      expect(closeJob.body.safeParse(body).success).toBe(true);
+    },
+  );
+
+  it("Given nobody signed in, when the body is built, then it has no `techId`", () => {
+    const body = closeBody(businessId, { kind: "done", form }, false, null);
+
+    expect(body).not.toBeNull();
+    expect(body).not.toHaveProperty("techId");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("the text of a customer canceled reason", () => {
+  it("Given a close reason with an invisible control character, when the app builds the body, then it is gone and the lines stay", () => {
+    const reason = "Gate\u0000\u000742\r\nDog\t😀\nBye \ud83d";
+
+    const body = closeBody(businessId, { kind: "canceled", reason }, false, null);
+
+    expect(body).toMatchObject({ cancelReason: "Gate 42\nDog\t😀\nBye" });
+    expect(closeJob.body.safeParse(body).success).toBe(true);
+  });
+
+  it("Given a reason of control characters only, when it is typed, then it counts as blank", () => {
+    const typed = ["\u0000", "\u0007 \u009f", "\ud83d"];
+
+    const bodies = typed.map((reason) =>
+      closeBody(businessId, { kind: "canceled", reason }, false, null),
+    );
+
+    expect(bodies).toEqual([null, null, null]);
+  });
+});
+
+describe("the text of a part being typed", () => {
+  it("Given a part name with a tab or half an emoji inside, when it is added, then it is one clean line", () => {
+    expect(partName({ ...noPart(), name: " Dead\tbolt \ud83d" })).toBe("Dead bolt");
+  });
+
+  it("Given a part name or price of control characters only, when Close job is tapped, then it counts as blank and does not wait", () => {
+    const form = { ...pickMethod(emptyCloseForm(), "cash"), amountText: "50" };
+
+    const blank = [
+      { ...noPart(), name: "\u0000 \u0007" },
+      { ...noPart(), name: "\ud83d" },
+      { ...noPart(), price: "\u0000" },
+    ];
+
+    expect(blank.map((part) => isPartTyped(part))).toEqual([false, false, false]);
+    expect(blank.map((part) => nextAction(form, part))).toEqual(["send", "send", "send"]);
+    expect(isPartTyped({ ...noPart(), name: "Key" })).toBe(true);
   });
 });

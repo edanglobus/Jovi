@@ -8,6 +8,9 @@ import { tokens } from "./index";
 
 const files = Object.values(readTokenFiles());
 const css = toThemeCss(files);
+// B365: San Francisco on Apple devices, Inter on all others.
+const fontStack =
+  '-apple-system, BlinkMacSystemFont, "Inter", ui-sans-serif, system-ui, sans-serif';
 
 /** The lines inside `@theme { ... }`, trimmed. */
 function themeLines(text: string): string[] {
@@ -33,13 +36,13 @@ function themeVars(text: string): Map<string, string> {
   );
 }
 
-/** What a theme.css value must look like: hex colors, px sizes, em letter spacing. */
+/** What a theme.css value must look like: hex colors, px sizes, em letter spacing, a font list. */
 function shapeOf(name: string): RegExp {
   const shapes: [boolean, RegExp][] = [
     [name.startsWith("--color-"), /^#[0-9A-F]{6}([0-9A-F]{2})?$/],
     [name.endsWith("--letter-spacing"), /^-?[\d.]+em$/],
     [name.endsWith("--font-weight"), /^\d{3}$/],
-    [name.startsWith("--font-"), /^Inter$/],
+    [name.startsWith("--font-"), /^(?:[\w-]+|"[^"]+")(?:, (?:[\w-]+|"[^"]+"))*$/],
   ];
   return shapes.find(([matches]) => matches)?.[1] ?? /^\d+px$/;
 }
@@ -101,10 +104,9 @@ describe("theme.css", () => {
     }
   });
 
-  it("Given a text style, when written, then it gives --text-<name> (font size), and --text-<name>--line-height, --text-<name>--font-weight, --text-<name>--letter-spacing when the style has them, and --font-sans: Inter", () => {
+  it("Given a text style, when written, then it gives --text-<name> (font size), and --text-<name>--line-height, --text-<name>--font-weight, --text-<name>--letter-spacing when the style has them", () => {
     const vars = themeVars(css);
 
-    expect(vars.get("--font-sans")).toBe("Inter");
     expect(vars.get("--text-display")).toBe("36px");
     expect(vars.get("--text-display--line-height")).toBe("44px");
     expect(vars.get("--text-display--font-weight")).toBe("600");
@@ -116,6 +118,28 @@ describe("theme.css", () => {
     expect(vars.get("--text-body--font-weight")).toBe("400");
     expect(vars.has("--text-body--letter-spacing")).toBe(false);
     expect(vars.get("--text-large-title--line-height")).toBe("41px");
+  });
+
+  it('Given the JSON, when the writer runs, then --font-sans in theme.css and tokens.font.sans are both -apple-system, BlinkMacSystemFont, "Inter", ui-sans-serif, system-ui, sans-serif', () => {
+    const vars = themeVars(css);
+
+    expect(vars.get("--font-sans")).toBe(fontStack);
+    expect(toTokens(files).font.sans).toBe(fontStack);
+    expect(tokens.font.sans).toBe(fontStack);
+  });
+
+  it("Given the font stack, then the Apple names come before Inter, and system-ui and ui-sans-serif come after it, so Windows and Android show Inter", () => {
+    const families = (themeVars(css).get("--font-sans") ?? "")
+      .split(",")
+      .map((name) => name.trim());
+
+    const inter = families.indexOf('"Inter"');
+
+    expect(inter).toBeGreaterThan(0);
+    expect(families.slice(0, inter)).toEqual(["-apple-system", "BlinkMacSystemFont"]);
+    expect(families.slice(inter + 1)).toEqual(
+      expect.arrayContaining(["ui-sans-serif", "system-ui"]),
+    );
   });
 
   it("Given the radius tokens, when written, then they are --radius-badge: 6px ... --radius-full: 9999px", () => {

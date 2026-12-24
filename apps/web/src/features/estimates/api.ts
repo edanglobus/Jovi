@@ -8,12 +8,13 @@ import {
   type Estimate,
   type EstimateFormBody,
   editEstimate,
-  getCustomer,
+  getBusinessDetails,
   getEstimate,
   getJobDetail,
   getJobEstimate,
   isGoneCode,
   type JobDetail,
+  resendEstimate,
   reviseEstimate,
   sendEstimate,
   valueOrThrow,
@@ -44,10 +45,6 @@ async function readEstimate(businessId: string, jobId: string): Promise<HeldEsti
   return { newest, previous: estimate };
 }
 
-const readEmail = async (businessId: string, customerId: string): Promise<string | null> =>
-  valueOrThrow(await getApi().call(getCustomer, { params: { customerId }, query: { businessId } }))
-    .customer.email;
-
 // Contact and note leave memory with the page or drawer.
 const NOT_KEPT = { staleTime: 0, gcTime: 0 } as const;
 
@@ -64,10 +61,16 @@ export const estimateQuery = (businessId: string, jobId: string) => ({
   ...NOT_KEPT,
 });
 
-export const emailQuery = (businessId: string, customerId: string) => ({
-  queryKey: ["jobs", "estimate-email", businessId, customerId] as const,
-  queryFn: () => readEmail(businessId, customerId),
-  retry: false,
+/** The rate a new estimate starts with (B487); null: none saved, or not theirs to read. */
+async function readTaxRate(businessId: string): Promise<number | null> {
+  const answer = await getApi().call(getBusinessDetails, { params: { businessId } });
+  return isRefused(answer) ? null : (valueOrThrow(answer).business.taxBasisPoints ?? null);
+}
+
+/** Not under "jobs": a job action never changes it. */
+export const taxRateQuery = (businessId: string) => ({
+  queryKey: ["estimates", "tax-rate", businessId] as const,
+  queryFn: () => readTaxRate(businessId),
   ...NOT_KEPT,
 });
 
@@ -109,6 +112,20 @@ export const sendDraft = async (
     await getApi().call(sendEstimate, {
       params: { estimateId: id },
       body: { businessId, updatedAt },
+      idempotencyKey,
+    }),
+  ).estimate;
+
+/** Emails a sent one again; the API sends nothing when its email is already on its way (B532). */
+export const resendEmail = async (
+  businessId: string,
+  estimateId: string,
+  idempotencyKey: string,
+): Promise<Estimate> =>
+  valueOrThrow(
+    await getApi().call(resendEstimate, {
+      params: { estimateId },
+      body: { businessId },
       idempotencyKey,
     }),
   ).estimate;

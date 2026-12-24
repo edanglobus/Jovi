@@ -17,6 +17,7 @@ export const invoiceRefusals = [
   "invoice_exists",
   "invoice_frozen",
   "invoice_paid",
+  "invoice_changed",
   "invoice_draft",
   "invoice_replaced",
   "invoice_not_paid",
@@ -43,6 +44,12 @@ interface OneInvoice {
   invoiceId: string;
 }
 
+/** The draft an edit or a send is for. */
+interface SeenInvoice extends OneInvoice {
+  /** Its updatedAt as the person saw it; left out, a change by someone else is not noticed. */
+  updatedAt?: string | undefined;
+}
+
 /** Invoices (B335). Every call runs as the caller; the database checks job.close and the own-job
  * rule live. */
 export interface InvoicesRepo {
@@ -54,12 +61,12 @@ export interface InvoicesRepo {
   /** The job's paid version, else its newest. */
   forJob(userId: string, input: { businessId: string; jobId: string }): InvoiceResult;
   byId(userId: string, input: OneInvoice): InvoiceResult;
-  edit(userId: string, input: OneInvoice & InvoiceChanges): InvoiceResult;
+  edit(userId: string, input: SeenInvoice & InvoiceChanges): InvoiceResult;
   /** With a payment method it goes out paid. send and resend email the customer: they throw 429
    * over the limits of platform/document-email-limits.ts, and a repeat of a key counts nothing. */
   send(
     userId: string,
-    input: OneInvoice & { paymentMethod?: PaymentMethod | undefined },
+    input: SeenInvoice & { paymentMethod?: PaymentMethod | undefined },
     once: OnceRequest,
   ): InvoiceResult;
   revise(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
@@ -74,8 +81,11 @@ export interface InvoicesRepo {
   undoPaid(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
   /** Queues one more email of a sent or paid invoice (B410). */
   resend(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
-  /** Where the saved PDF is, older versions too. */
-  pdf(userId: string, input: OneInvoice): Promise<Result<InvoiceFile, InvoiceRefusal>>;
+  /** Where the saved PDF is, older versions too, and the invoice's number for its name. */
+  pdf(
+    userId: string,
+    input: OneInvoice,
+  ): Promise<Result<InvoiceFile & { number: number }, InvoiceRefusal>>;
   /** For the queue handler, with no caller. */
   toEmail(input: OneInvoice): Promise<InvoiceToEmailAnswer>;
   /** For the queue handlers, with no caller: how this email ended (B451). A failed newest email marks
@@ -156,7 +166,7 @@ export interface SignFailure {
 /** Signs a read link with the caller's own token (Storage RLS: documents.may_read_invoice). */
 export interface InvoiceLinkSigner {
   read(
-    file: InvoiceFile,
+    file: InvoiceFile & { downloadName: string },
     accessToken: string,
     seconds: number,
   ): Promise<{ ok: true; link: SignedLink } | { ok: false; failure: SignFailure }>;

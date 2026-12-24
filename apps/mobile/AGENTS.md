@@ -34,9 +34,48 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Jobs (B505, `features/search`): `jobs-tab.ts` has the chips, what to ask, the groups, row words and buttons; the web's rules for
   pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
   keeps old data under an error, so names would come back when the next read gets no answer
+- Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
+  `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
+  can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
+
+## Today (B352, `features/today`)
+
+- `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
+- `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
+- A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`
+- Today reads My schedule from memory. A job that closed, moved or left goes through `dropEarlierRow` or `showMovedRow`
+  (`features/my-schedule`), or its card stays until the next read
+- Reading every query again must not measure an offer again: its distance has `staleTime: "static"`, as the
+  API allows 10 an hour. Invalidate only the keys a change touches
+- A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
+- An offer answered on Today is never kept to send later
+
+## Insights (B461, `features/insights`)
+
+- `/insights`, one tech and the four parts are for `analytics.view_all`, the first such business by id (`insightsAccess`).
+  All read `getOwnerInsights` through `use-owner-month.ts`; the parts use Insights' own key, so they ask nothing new
+- The API decides numbers, order and titles. Words, rows and sizes come from `ownerInsightWords` in `@jovi/shared`, which the
+  web uses too: change a sentence there. Words only the phone says are in `en.ts`
+
+## My month and My week (B462, `features/insights`)
+
+- An employer is a business where the person sees only their own balance (`balanceBusinesses` in `@jovi/shared`). It has My month;
+  Insights (`insights.ts`) is for the businesses they run
+- `my-month.ts`, `my-week.ts` and `compare.ts` ask, word and size; `own-pay.ts` is what they share. Never add two employers' money
+- A refused read is `{ refused: code }`, as in Team. Keys start with `ownPayKey(userId)`, with no `placeholderData`: a month must not
+  show another month's numbers
+
+## Customers (B507, `features/customers`)
+
+- `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
+  query's answer, `{ refused: code }`, as in Team; every key starts with `CUSTOMERS_KEY`
+- The list sends no `businessId`: a row's day, New job and Edit follow the row's own business. `useBusinessTimeZones` in the shell
+  reads several zones, each once; never one `useBusinessTimeZone` per row
+- `apps/mobile/test/screen.fake.ts` runs the real routes, screens and hooks in vitest on a small stand-in for React and the native parts; a page is
+  read as its words and pressed by them
 
 ## Team and invites (B480, `features/team`)
 
@@ -47,6 +86,16 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - A refused read (403, `no_business`, 404) is the query's answer, `{ refused: code }`, never its error: TanStack Query keeps the last
   answer through errors, so names and phones would come back
 - After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
+
+## Business settings (B476, `features/business-settings`)
+
+- Me has one row per business the person manages (`business.ts`); the page's rows, values and permissions are there too. Edit pages:
+  `edit.ts` says what a field starts with and what Save sends, `use-edit.ts` keeps only what is typed
+- One key per read (`read.ts`): Money's settle-up day, the page and the edit pages share `detailsKey`. A 403 or 404 is `Refused`
+  (`refusedOf` in `@jovi/shared`), an answer and never an error
+- A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
+- A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
+- `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
 
 ## Commands
 
@@ -61,13 +110,15 @@ npx expo-doctor              # diagnose dependency and config issues
 ## Rules
 
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
-- Inter is embedded by the `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`,
-  one per weight of `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new
-  file on iOS and Android and a new build
+- The iPhone shows its system font, with no font file (B365). On Android Inter is embedded by the
+  `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`, one per weight of
+  `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new Android file and build
 - `metro.config.js` wraps Expo's Metro in Uniwind (B349); `_layout.tsx` imports `@jovi/ui/styles.css`
   first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
   No `babel.config.js`: Expo's preset adds the worklets plugin
-- `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515)
+- `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
+  `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
+  (`uniwind-colors.js`, B575)
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:
@@ -101,6 +152,9 @@ npx expo-doctor              # diagnose dependency and config issues
   The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A
   close photo is kept at pick and listed only at close (`close-order.ts`), so its close goes after it.
   A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
+- Work saved on the phone (`tech-job/close-outbox.ts`) is read entry by entry: one this build can't read is kept aside as it
+  was, never sent and never logged, and Today says so (B573). Every change of the list or of that count gives a new
+  `snapshot()`, or screens don't draw again. A close has the signed-in person's id as `techId` (B572)
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
   `require` inside a function, as `photos/expo-photo-device.ts` and
   `tech-job/hooks/phone-location.ts`): an older build has none, and a feature door must stay
@@ -114,13 +168,17 @@ npx expo-doctor              # diagnose dependency and config issues
   never logged. `followSignedInRun` removes it in an `onBeforeSignOut` step (it needs the session;
   3 s cap), also stops delivery on the phone (`stopDelivery`, on again at the next token read,
   B388), and forgets it when the session ends. A 401 or a session that ends by itself runs no
-  before step (B359): `sessionEnded` then stops delivery on the phone, but the server keeps the
-  token. `signUp` does nothing with nobody signed in (B495)
+  before step (B359): `sessionEnded` then stops delivery on the phone; the server sends nothing
+  to a token whose session is gone. At app open "signed out" can also be no network, so it stops only
+  when `hasSavedSession()` says no (B512). `signUp` does nothing with nobody signed in (B495)
 - An answer from a push button (Accept, Can't) waits in memory (`tech-job/offer-press.ts`) and never
   in a route param: a link must not accept a job. It is sent only in front, within 30 s, by the
   person the push was for (`notifications/offer-press.ts`, B361). A 403 to an answer, also from the
   screen's buttons, or to the offer's own read, refreshes the session and sends it once more, by
   the same rules (B395). So does a 404 when the token lists other businesses but not the offer's (B513)
+- A tapped push opens what its inbox row opens (`openTarget` in `notifications/inbox.ts`: add a new
+  category there once). It waits until its person is signed in, the app is in front and `index` has
+  sent them to Today. `showInFront` hides another person's push while the app is open (B389)
 - Files leave the phone through `shareDeviceNow()` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).
@@ -129,9 +187,16 @@ npx expo-doctor              # diagnose dependency and config issues
 - New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
   `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A new field: in `MorePart`, and in
   shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+- Add a job (B436, `own-job.ts`, `own-job-send.ts`): a tech's form for a business they work for, with New job's rows. It never calls
+  `lookupCustomer`, `getBoard` or `getFreeTechs`: the tech must not learn that the business knows the customer. A change after a send
+  with no answer gets a new id and undoes the first job first (`renewed`, `sent`); change its draft only through `edit`
+- New job for later (B567): `free-at.ts` asks who is free then and which answer counts; `who.ts` words it from `WhoView.later`.
+  Take a view for the button or the send from `useFreeAt().addTo`, never from the query: an old time's answer must not count
 - New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
   `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
   401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
+- A test that needs a whole screen or its hooks draws it with `src/testing/fake-screen.ts` (stand-ins for React, `@jovi/ui`, React Native and
+  TanStack Query; see `new-job/own-job.test.ts`). It has no layout: look at the page in Storybook too
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
 - `features/brand`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (Welcome) and `MascotPeek` (wraps the one card that needs a look). Only

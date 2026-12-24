@@ -169,9 +169,11 @@ describe("large text", () => {
 });
 
 describe("look back", () => {
-  it("Given an owner, then Look back comes after Settle up with This month, History and Settle-ups, each opening the screen it opened before", () => {
+  it("Given an owner, then Look back comes after Settle up with This month, My month, History and Settle-ups, each opening the screen it opened before", () => {
     const rows = [
       "insightsLookBack(",
+      // A tech has My month in This month's place (B462).
+      "myMonthLookBack(",
       "historyLookBack(",
       "settleUpsLookBack(",
       "mySettleUpsLookBack(",
@@ -189,6 +191,7 @@ describe("look back", () => {
     const app = files("features").map(read).join("\n");
 
     expect(doors[0]).toContain("insightsLookBack");
+    expect(doors[0]).toContain("myMonthLookBack");
     expect(doors[1]).toContain("historyLookBack");
     expect(doors[2]).toMatch(/\bsettleUpsLookBack\b/);
     expect(doors[2]).toContain("mySettleUpsLookBack");

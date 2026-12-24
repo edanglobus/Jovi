@@ -1,8 +1,8 @@
 // Customers routes. Spec: agent-os/specs/2026-12-13-2115-customers-lookup
 import { z } from "zod";
-import { anyControl } from "../control-characters";
 import { phoneSchema } from "../phone";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
+import { cleanLine, searchInput } from "./text-inputs";
 
 /**
  * A customer's email as typed (B124): trimmed and saved lower case, so one address is one key.
@@ -152,13 +152,7 @@ export const searchCustomers = defineRoute({
     "Reads across the caller's businesses; a businessId filter is checked, and the database keeps only businesses where the caller has customer.view, live",
   body: pageQuerySchema.extend({
     businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
-    q: z
-      .string()
-      .trim()
-      .min(2)
-      .max(100)
-      .optional()
-      .describe("Part of the name, the last address, or phone digits"),
+    q: searchInput.optional().describe("Part of the name, the last address, or phone digits"),
   }),
   response: {
     status: 200,
@@ -213,23 +207,19 @@ export const getCustomer = defineRoute({
   ],
 });
 
+/** The longest name and address an edit takes; the phone's fields stop there too. */
+export const CUSTOMER_NAME_MAX = 80;
+export const CUSTOMER_ADDRESS_MAX = 300;
+
 /** What an edit may change. A field left out stays as it is. */
 const customerEditFields = z.object({
-  name: z
-    .string()
-    .trim()
-    .max(80)
-    .refine((value) => !anyControl.test(value), "No control characters")
+  name: cleanLine(z.string().trim().max(CUSTOMER_NAME_MAX))
     .nullable()
     .optional()
     .describe("null or blank clears it"),
   phone: phoneSchema.optional().describe("Typed any way; saved as E.164. It can't be cleared"),
   email: customerEmailSchema.nullable().optional().describe("Saved lower case; null clears it"),
-  lastAddress: z
-    .string()
-    .trim()
-    .max(300)
-    .refine((value) => !anyControl.test(value), "No control characters")
+  lastAddress: cleanLine(z.string().trim().max(CUSTOMER_ADDRESS_MAX))
     .nullable()
     .optional()
     .describe("null or blank clears it. Saved jobs keep their own address"),

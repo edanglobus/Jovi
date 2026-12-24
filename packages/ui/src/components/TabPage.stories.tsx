@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { View } from "react-native";
 import { mark } from "../../testing/story-pictures";
+import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { GroupCard } from "./GroupCard";
 import { ListRow } from "./ListRow";
@@ -58,6 +59,28 @@ export const WithBack: StoryObj = {
         <GroupCard>
           <ListRow avatar="Dani Reyes" title="Dani Reyes" line="(512) 555-0142" amount="35%" />
         </GroupCard>
+      </TabPage>
+    </View>
+  ),
+};
+
+/** design/v4/insights/phone-one-tech.png, with a long name: the button goes under it. */
+export const Person: StoryObj = {
+  render: () => (
+    <View style={FULL}>
+      <TabPage
+        title="Alexander Montgomery"
+        subtitle="December, 35% share"
+        topInset={59}
+        back={{ label: "Insights", onPress: noop }}
+        start={<Avatar name="Alexander Montgomery" />}
+        end={
+          <Button variant="secondary" size="sm" icon="phone">
+            Call
+          </Button>
+        }
+      >
+        {null}
       </TabPage>
     </View>
   ),

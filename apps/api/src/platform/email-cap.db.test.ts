@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeEmailSender, type EmailMessage, EmailSendFailed } from "../integrations/email";
-import { createEmailCap } from "./email-cap";
+import { type CountedEmail, createEmailCap } from "./email-cap";
 import { createLogger } from "./logger";
 import { createFakeErrorReporter } from "./monitoring";
 import { createPostgresRateLimits } from "./rate-limit";
@@ -51,8 +51,11 @@ function instance() {
   const rateLimits = createPostgresRateLimits({ db: db.openDb(), hmacSecret: "email-cap-secret" });
   const errorReporter = createFakeErrorReporter();
   const cap = createEmailCap({ rateLimits, logger: createLogger("fatal"), errorReporter });
-  const take = (businessId: string = randomUUID(), key = `receipt-${randomUUID()}`) =>
-    cap.take({ kind: "receipt", businessId, key });
+  const take = (
+    businessId: string = randomUUID(),
+    key = `receipt-${randomUUID()}`,
+    kind: CountedEmail["kind"] = "receipt",
+  ) => cap.take({ kind, businessId, key });
   const fill = async (count: number) => {
     for (let n = 0; n < count; n++) expect(await take()).toBeNull();
   };
@@ -93,12 +96,29 @@ describe("the daily email cap on a real database", () => {
 
     const rows = await db.admin`select * from platform.rate_limit_counters`;
     const names = rows.map((row) => row.name);
-    expect(names).toEqual(
-      expect.arrayContaining(["email_once", "email_per_business", "email_total"]),
-    );
+    expect(names).toEqual(expect.arrayContaining(["email_once", "email_per_owner", "email_total"]));
     const table = JSON.stringify(rows);
     expect(table).not.toContain(businessId);
     expect(table).not.toMatch(/maria|receipt/);
+  });
+});
+
+// B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+describe("an alert when papers wait", () => {
+  it("Given a review request already held back today, when the first receipt is held back, then `email_receipts_cap_reached` is reported once that day, also with two instances and for the invoice after it", async () => {
+    const [one, two] = [instance(), instance()];
+    await one.fill(30);
+    const review = await one.take(randomUUID(), "review-1", "review_request");
+    await one.fill(10);
+
+    await Promise.all([one, two, one, two].map((api) => api.take()));
+    await two.take(randomUUID(), "invoice-1", "invoice");
+
+    expect(review?.name).toBe("email_total");
+    const reached = [...one.alerts(), ...two.alerts()].filter(
+      (alert) => alert === "email_receipts_cap_reached",
+    );
+    expect(reached).toHaveLength(1);
   });
 });
 
@@ -115,11 +135,14 @@ const feedback = {
 function makeWorld() {
   const email = createFakeEmailSender();
   const lines: Record<string, unknown>[] = [];
-  const provider = { down: false };
+  /** `keys`: the idempotency key of every try. */
+  const provider = { down: false, quota: false, keys: [] as (string | undefined)[] };
   const app = db.app({
     db: pool,
     email: {
       send: async (message: EmailMessage) => {
+        provider.keys.push(message.idempotencyKey);
+        if (provider.quota) throw new EmailSendFailed("quota", 429);
         if (provider.down) throw new EmailSendFailed("unavailable", 503);
         return email.send(message);
       },
@@ -359,8 +382,117 @@ describe("a receipt over the daily cap", () => {
     expect(world.mails("Your receipt")).toHaveLength(1);
     // Both tries were one email of the day.
     expect(await hits("email_total")).toEqual([1]);
-    expect(await hits("email_per_business")).toEqual([1]);
+    expect(await hits("email_per_owner")).toEqual([1]);
   });
+});
+
+// B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+describe("a receipt when Resend's quota is used up", () => {
+  it("Given Resend's quota is used up, when a receipt, invoice, estimate, review request or feedback email is sent, then it waits until one minute past UTC midnight, no try is spent and nothing is marked failed (receipt)", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    world.provider.quota = true;
+
+    await closedJob(s);
+    await world.app.outbox.deliverDue();
+
+    expect(world.mails("Your receipt")).toHaveLength(0);
+    expect(await eventOf(s, "JobDone")).toEqual(waitsUntil(midnight(1)));
+  });
+
+  it("Given that waiting receipt, when the quota has room the next day, then it goes out once with the same key", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    world.provider.quota = true;
+    const jobId = await closedJob(s);
+    await world.app.outbox.deliverDue();
+    const tried = world.provider.keys.at(-1);
+
+    world.provider.quota = false;
+    await comes(midnight(1));
+    await world.app.outbox.deliverDue();
+    await world.app.outbox.deliverDue();
+
+    expect(world.mails("Your receipt").map((m) => m.idempotencyKey)).toEqual([tried]);
+    expect(tried).toEqual(expect.any(String));
+    expect(await receiptSentAt(s, jobId)).toEqual(expect.any(String));
+  });
+});
+
+describe("fair order for held receipts", () => {
+  /** A closed job whose receipt event still waits, also after later calls. */
+  async function heldJob(s: Shop) {
+    const jobId = await acceptedJob(s);
+    await moveTo(s, jobId, "on_the_way");
+    await moveTo(s, jobId, "arrived");
+    await db.admin`
+      update platform.outbox set state = 'delivered'
+       where state = 'waiting' and name <> 'JobDone'`;
+    await s.world.ok(s.tech, "POST", `/v1/jobs/${jobId}/close`, {
+      businessId: s.businessId,
+      result: "done",
+      amountCents: 37000,
+      parts: [],
+      paymentMethod: "cash",
+    });
+  }
+
+  /** 30 held receipts of A, then 2 of B, all waiting for midnight(2). */
+  async function heldReceipts() {
+    // Today's noon, so tomorrow's 00:01 is still ahead of the database's clock.
+    vi.setSystemTime(new Date(NOON.getTime() + 24 * 60 * 60_000));
+    const world = makeWorld();
+    const [a, b] = [await shop(world), await shop(world)];
+    await fillDay(a);
+    for (let n = 0; n < 30; n++) await heldJob(a);
+    for (let n = 0; n < 2; n++) await heldJob(b);
+    await db.admin`
+      update customers.customers set email = 'bob@example.com'
+       where business_id = ${b.businessId}`;
+    for (let n = 0; n < 3; n++) await world.app.outbox.deliverDue();
+    expect(world.mails("Your receipt")).toHaveLength(0);
+    /** Whose receipts went out, in order. */
+    const sentTo = () =>
+      world.mails("Your receipt").map((m) => (m.to === "bob@example.com" ? "B" : "A"));
+    return { world, sentTo };
+  }
+
+  it("Given 30 held receipts of A, written before 2 of B, when the next day starts, then B's 2 go out before A's fourth", async () => {
+    const { world, sentTo } = await heldReceipts();
+
+    // The next day starts: 00:01 is now, and each tick of the timer is 20 seconds later.
+    vi.setSystemTime(midnight(2));
+    await db.admin`
+      update platform.outbox set next_try_at = next_try_at - (${midnight(2)}::timestamptz - now())
+       where state = 'waiting'`;
+    for (let tick = 0; tick < 31; tick++) {
+      await world.app.outbox.deliverDue();
+      await db.admin`
+        update platform.outbox set next_try_at = next_try_at - interval '20 seconds'
+         where state = 'waiting'`;
+    }
+
+    const order = sentTo();
+    expect(order).toHaveLength(32);
+    const fourthOfA = order
+      .map((shopName, at) => (shopName === "A" ? at : -1))
+      .filter((at) => at >= 0)[3];
+    expect(order.slice(0, fourthOfA).filter((shopName) => shopName === "B")).toHaveLength(2);
+  }, 120_000);
+
+  it("Given those held receipts and an API that wakes up hours late, when it delivers once, then A and B still take turns", async () => {
+    const { world, sentTo } = await heldReceipts();
+
+    // Every row is overdue, each still in its own place.
+    vi.setSystemTime(midnight(2));
+    await db.admin`
+      update platform.outbox set next_try_at = next_try_at - interval '2 days'
+       where state = 'waiting'`;
+    await world.app.outbox.deliverDue();
+
+    expect(sentTo()).toHaveLength(32);
+    expect(sentTo().slice(0, 4)).toEqual(["A", "B", "A", "B"]);
+  }, 120_000);
 });
 
 // B333. Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page (Limits)
@@ -402,6 +534,20 @@ describe("an estimate over the daily cap", () => {
     expect((await eventOf(s, "EstimateSent"))?.state).toBe("delivered");
   });
 
+  it("Given Resend's quota is used up, when a receipt, invoice, estimate, review request or feedback email is sent, then it waits until one minute past UTC midnight, no try is spent and nothing is marked failed (estimate)", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    world.provider.quota = true;
+
+    const estimateId = await sendEstimate(s);
+
+    expect(estimateMails(world)).toBe(0);
+    expect(await eventOf(s, "EstimateSent")).toEqual(waitsUntil(midnight(1)));
+    const [row] = await db.admin`
+      select email_failed_at from jobs.estimates where id = ${estimateId}`;
+    expect(row).toEqual({ email_failed_at: null });
+  });
+
   it("Given that waiting estimate, when it is declined by hand before midnight, then nothing is sent", async () => {
     const world = makeWorld();
     const s = await shop(world);
@@ -421,6 +567,39 @@ describe("an estimate over the daily cap", () => {
     expect(waiting).toEqual(waitsUntil(midnight(1)));
     expect(estimateMails(world)).toBe(0);
     expect((await eventOf(s, "EstimateSent"))?.state).toBe("delivered");
+  });
+});
+
+// B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+describe("a resent estimate over the daily cap", () => {
+  it("Given an email that waits for tomorrow, when the email is corrected and it is resent, then only the new address gets one email", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await fillDay(s);
+    const jobId = await acceptedJob(s);
+    const made = await world.ok(s.owner, "POST", `/v1/jobs/${jobId}/estimates`, {
+      businessId: s.businessId,
+      lines: [{ text: "Rekey", quantity: 1, unitCents: 37000 }],
+    });
+    const { estimate } = (await made.json()) as { estimate: { id: string } };
+    const body = { businessId: s.businessId };
+    await world.ok(s.owner, "POST", `/v1/estimates/${estimate.id}/send`, body);
+    const waiting = await eventOf(s, "EstimateSent");
+    await db.admin`
+      update customers.customers set email = 'maria.garcia@example.com'
+       where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+
+    await world.ok(s.owner, "POST", `/v1/estimates/${estimate.id}/resend`, body);
+    const today = world.mails("Your estimate from").length;
+    await comes(midnight(1));
+    await world.app.outbox.deliverDue();
+    await world.app.outbox.deliverDue();
+
+    expect(waiting).toEqual(waitsUntil(midnight(1)));
+    expect(today).toBe(0);
+    expect(world.mails("Your estimate from").map((mail) => mail.to)).toEqual([
+      "maria.garcia@example.com",
+    ]);
   });
 });
 
@@ -464,6 +643,20 @@ describe("a review request over the daily cap", () => {
     expect((await item(s))?.state).toBe("done");
   });
 
+  it("Given Resend's quota is used up, when a receipt, invoice, estimate, review request or feedback email is sent, then it waits until one minute past UTC midnight, no try is spent and nothing is marked failed (review request)", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await closedJob(s);
+    await world.app.outbox.deliverDue();
+    world.provider.quota = true;
+    await closedHoursAgo(jobId, 3);
+
+    await world.app.queue.runDue();
+
+    expect(world.mails("How did")).toHaveLength(0);
+    expect(await item(s)).toEqual({ state: "waiting", tries: 0, run_at: midnight(1) });
+  });
+
   it("Given a review request that waited, when the close is then under 24 hours ago, then it goes out once", async () => {
     const world = makeWorld();
     const s = await shop(world);
@@ -491,6 +684,40 @@ describe("on the way and feedback over the daily cap", () => {
     await moveTo(s, jobId, "on_the_way");
     await world.app.outbox.deliverDue();
     const event = await eventOf(s, "JobMovedOnTheWay");
+    await comes(midnight(1));
+    await world.app.outbox.deliverDue();
+
+    expect(event?.state).toBe("delivered");
+    expect(world.mails("Dani from Lock Pros is on the way")).toHaveLength(0);
+    expect(world.lines).toContainEqual(
+      expect.objectContaining({ message: "on the way email skipped", reason: "daily_cap", jobId }),
+    );
+  });
+
+  // B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+  it("Given Resend's quota is used up, when a receipt, invoice, estimate, review request or feedback email is sent, then it waits until one minute past UTC midnight, no try is spent and nothing is marked failed (feedback)", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    world.provider.quota = true;
+    const before = world.mails("").length;
+
+    await sendFeedback(s);
+    await world.app.outbox.deliverDue();
+
+    expect(world.mails("").length - before).toBe(0);
+    expect(await eventOf(s, "FeedbackSent")).toEqual(waitsUntil(midnight(1)));
+  });
+
+  it("Given Resend's quota is used up, when a tech goes on the way, then no email is sent then or later, the log says `daily_cap` and the event is done", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const jobId = await acceptedJob(s);
+    world.provider.quota = true;
+
+    await moveTo(s, jobId, "on_the_way");
+    await world.app.outbox.deliverDue();
+    const event = await eventOf(s, "JobMovedOnTheWay");
+    world.provider.quota = false;
     await comes(midnight(1));
     await world.app.outbox.deliverDue();
 

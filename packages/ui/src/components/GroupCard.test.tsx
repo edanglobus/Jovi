@@ -70,3 +70,20 @@ describe("@jovi/ui GroupCard with a count", () => {
     view.done();
   });
 });
+
+// Spec: agent-os/specs/2026-12-23-2125-phone-my-month (B462): a day of My week.
+describe("@jovi/ui GroupCard with an amount", () => {
+  it("Given `GroupCard` with an amount, then the amount is after the title on the band, and not in the heading", () => {
+    const view = mount(
+      <GroupCard title="Saturday 19" amount="$161.00">
+        <ListRow title="Lockout" amount="$42.00" />
+      </GroupCard>,
+    );
+
+    const heading = view.one("heading");
+
+    expect(view.host.textContent).toBe("Saturday 19$161.00Lockout$42.00");
+    expect(heading.textContent).toBe("Saturday 19");
+    view.done();
+  });
+});

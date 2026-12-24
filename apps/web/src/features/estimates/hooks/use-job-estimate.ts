@@ -1,8 +1,9 @@
-// What the estimate page reads (B334): the job, its estimate, the business's zone and the email.
-import type { JobDetail } from "@jovi/shared";
+// What the estimate page reads (B334): the job, its estimate, the business's zone and the email, and for
+// a new estimate the business's saved tax rate (B487).
+import { isJobOpen, type JobDetail } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useBusinessDay, useOnline } from "../../ui";
-import { emailQuery, estimateQuery, jobQuery } from "../api";
+import { customerEmailQuery, useBusinessDay, useOnline } from "../../ui";
+import { estimateQuery, jobQuery, taxRateQuery } from "../api";
 import type { HeldEstimate } from "../estimates";
 
 export type NotReadyState = "loading" | "failed" | "offline" | "no_job";
@@ -13,6 +14,8 @@ export type JobEstimateView =
       job: JobDetail;
       held: HeldEstimate;
       timeZone: string;
+      /** The tax rate a new estimate starts with, in basis points; undefined: none. */
+      startRate: number | undefined;
       /** null: the customer has none; undefined: not known (loading, or not theirs to see). */
       email: string | null | undefined;
       /** The last read failed; what shows is from before. */
@@ -22,7 +25,7 @@ export type JobEstimateView =
 export function useJobEstimate(
   businessId: string,
   jobId: string,
-  canSeeCustomer: boolean,
+  { canSeeCustomer, canReadRate }: { canSeeCustomer: boolean; canReadRate: boolean },
 ): { online: boolean; view: JobEstimateView; readAgain: () => void } {
   const online = useOnline();
   const job = useQuery(jobQuery(businessId, jobId));
@@ -30,30 +33,38 @@ export function useJobEstimate(
   const day = useBusinessDay(businessId);
   const customerId = (canSeeCustomer && job.data?.customer?.id) || null;
   const email = useQuery({
-    ...emailQuery(businessId, customerId ?? ""),
+    ...customerEmailQuery(businessId, customerId ?? ""),
     enabled: customerId !== null,
   });
+  const isNew = held.data?.newest === null && !!job.data && isJobOpen(job.data.status);
+  const needsRate = canReadRate && isNew;
+  const rate = useQuery({ ...taxRateQuery(businessId), enabled: needsRate });
+  // The form waits for it: a slow read must not make an estimate without tax.
+  const lacksRate = needsRate && rate.data === undefined;
   const readAgain = () => {
     void job.refetch();
     void held.refetch();
+    if (lacksRate) void rate.refetch();
     if (day.timeZone === null) day.retry();
   };
 
   const isFailed = job.isError || held.isError;
   const view = (): JobEstimateView => {
     if (job.data === null || held.data === null) return { state: "no_job" };
-    if (job.data && held.data && day.timeZone !== null) {
+    if (job.data && held.data && day.timeZone !== null && !lacksRate) {
       return {
         state: "ready",
         job: job.data,
         held: held.data,
         timeZone: day.timeZone,
+        startRate: rate.data ?? undefined,
         email: email.data,
         isStale: isFailed,
       };
     }
     if (!online) return { state: "offline" };
-    return { state: isFailed || day.zone === "failed" ? "failed" : "loading" };
+    const isRateFailed = lacksRate && rate.isError;
+    return { state: isFailed || isRateFailed || day.zone === "failed" ? "failed" : "loading" };
   };
   return { online, view: view(), readAgain };
 }

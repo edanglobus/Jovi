@@ -23,6 +23,7 @@ const OWNER = [
   "job_stuck",
   "job_added",
   "invoice_email_failed",
+  "estimate_email_failed",
   "evening_summary",
 ] as const;
 

@@ -9,12 +9,16 @@ export interface SignedLink {
 export interface FileStorage {
   /** A link the phone PUTs the file to. Supabase keeps it 2 hours. */
   signUpload(input: { bucket: string; path: string; accessToken: string }): Promise<SignedLink>;
-  /** A link to read the file for `seconds`. */
+  /**
+   * A link to read the file for `seconds`. With `downloadName` the browser saves the file under
+   * that name. The name is not signed: who holds the link can change it, but not the file.
+   */
   signRead(input: {
     bucket: string;
     path: string;
     accessToken: string;
     seconds: number;
+    downloadName?: string;
   }): Promise<SignedLink>;
 }
 
@@ -67,6 +71,8 @@ export class StorageRefused extends Error {
   constructor(
     readonly step: string,
     readonly status?: number,
+    /** An upload link was refused because the path already has a file (B500). */
+    readonly alreadyThere = false,
   ) {
     super(`Storage ${step} refused${status === undefined ? "" : ` (${status})`}`);
   }

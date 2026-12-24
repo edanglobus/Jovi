@@ -1,6 +1,6 @@
 // Jobs tab (design/v4/calendar-customers/phone-jobs.png, B505): the search box, the chips, then the
 // groups of the owner's jobs or a tech's own list. What it says and asks is in jobs-tab.ts and search.ts.
-// Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
+// Rendered as TabScreen children, so the tab title stays the shell's.
 import type { BusinessActions } from "@jovi/shared";
 import { colors, FilterChips, FormNote, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";
@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { jobsBusiness } from "../../job-words";
 import { sheetHandoff, useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
 import { FilterSheet } from "../components/FilterSheet";
@@ -34,7 +35,6 @@ import {
   tableTotals,
 } from "../jobs-tab";
 import {
-  jobsBusiness,
   jobsLine,
   pickSet,
   pressSaveCurrent,

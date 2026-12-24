@@ -1,5 +1,5 @@
-// Door of the calendar feature (B23): the owner's calendar on Today and its List / Calendar switch.
-// The calendar's query key prefix: another feature that changes a job reads it again (B250).
-export { calendarKey, type TodayView, todayViews } from "./calendar";
-export { OwnerCalendars } from "./components/OwnerCalendars";
-export { TodaySwitch } from "./components/TodaySwitch";
+// Door of the calendar feature (B506): the page, the button on Jobs that opens it, and the query key's prefix:
+// another feature that changes a job reads the calendar again (B250).
+export { calendarKey, calendarRoute } from "./calendar";
+export { CalendarButton } from "./components/CalendarButton";
+export { CalendarScreen } from "./screens/CalendarScreen";

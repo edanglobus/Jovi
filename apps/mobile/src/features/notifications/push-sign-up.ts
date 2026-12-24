@@ -1,10 +1,10 @@
 // Saves this phone's push token for the signed-in person and removes it before sign out (B359).
 // Sign out also stops delivery on the phone, whatever the server still knows (B388), and so does a
-// session that ends by itself (B495).
+// session that ends by itself (B495) or was already gone at app open (B512).
 // Only reads the permission: the explainer is the one place that asks (F17). The token stays in
 // memory only and is never logged.
 // Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-23-0009-push-follow-ups,
-// 2026-12-23-0036-push-stops-with-session
+// 2026-12-23-0036-push-stops-with-session, 2026-12-23-2110-push-stops-dead-session
 import {
   offerPushActions,
   offerPushCategory,
@@ -235,8 +235,9 @@ export function createPushSignUp({
     },
     endRun,
     /**
-     * Ends the run and stops delivery on the phone. The server keeps the token: a remove needs
-     * the session. After a normal sign out `leave` has already stopped it.
+     * Ends the run and stops delivery on the phone. A remove needs the session, so the server keeps
+     * the token, but sends nothing to it once its session is gone (B512). After a normal sign out
+     * `leave` has already stopped it.
      */
     sessionEnded(): void {
       const ended = run;
@@ -249,19 +250,56 @@ export function createPushSignUp({
 export type PushSignUp = ReturnType<typeof createPushSignUp>;
 
 /**
+ * At app open (B512): "signed out" is also what no network looks like, so stop only when no session
+ * is saved. Asks at each "signed out" until it stopped once or someone signed in; after a log in
+ * `onPersonLeaves` does the stop.
+ */
+function stopWhenNobodySaved(
+  { sessionEnded }: Pick<PushSignUp, "sessionEnded">,
+  {
+    session,
+    hasSavedSession,
+  }: {
+    session: Pick<SessionStore, "state" | "subscribe">;
+    hasSavedSession: () => Promise<boolean>;
+  },
+): void {
+  let done = false;
+  const check = async () => {
+    const { status } = session.state();
+    if (status === "signed_in") done = true;
+    if (done || status !== "signed_out") return;
+    try {
+      const saved = await hasSavedSession();
+      // Someone may have signed in, or another check stopped it, during the read.
+      if (saved || done) return;
+      done = true;
+      sessionEnded();
+    } catch (error) {
+      warn("saved session read failed", error);
+    }
+  };
+  session.subscribe(() => void check());
+  void check();
+}
+
+/**
  * Ends the run with the session and stops delivery, also when no sign-out step runs (a 401, a
  * session that ends by itself). Ends it after every sign out too, also one that failed. A
- * refreshed session keeps the run.
+ * refreshed session keeps the run. Until someone is signed in, a phone with no saved session stops too.
  */
 export function followSignedInRun(
   pushSignUp: Pick<PushSignUp, "beforeSignOut" | "endRun" | "sessionEnded">,
   auth: {
     session: Pick<SessionStore, "state" | "subscribe">;
+    /** Rejects when the read fails: then nothing is stopped. */
+    hasSavedSession: () => Promise<boolean>;
     onBeforeSignOut: (step: () => Promise<void>) => void;
     onSignOut: (step: () => Promise<void>) => void;
   },
 ): void {
   onPersonLeaves(auth.session, pushSignUp.sessionEnded);
+  stopWhenNobodySaved(pushSignUp, auth);
   auth.onBeforeSignOut(pushSignUp.beforeSignOut);
   auth.onSignOut(async () => pushSignUp.endRun());
 }

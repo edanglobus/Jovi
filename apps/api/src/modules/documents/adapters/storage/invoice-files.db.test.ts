@@ -3,7 +3,8 @@
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0002-undo-invoice-paid,
 // 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap,
-// 2026-12-23-1721-invoice-went-out-paid
+// 2026-12-23-1721-invoice-went-out-paid, 2026-12-24-0040-clean-after-deploy,
+// 2026-12-24-0040-invoice-pdf-name
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -16,7 +17,12 @@ import { createFakeFileStorage, createFakeLogoReader } from "../../../../integra
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
-import { startTestDb, type TestDb, untilWaiting } from "../../../../platform/testing";
+import {
+  recordQueries,
+  startTestDb,
+  type TestDb,
+  untilWaiting,
+} from "../../../../platform/testing";
 import { createStorageCleanup } from "../../../files";
 import { createDocumentsModule, documentsQueueHandlers } from "../../index";
 
@@ -39,11 +45,11 @@ beforeEach(async () => {
   // The day's email count is one for all businesses (B467), so this file would fill it.
   await db.admin`
     delete from platform.rate_limit_counters
-     where name in ('email_once', 'email_per_business', 'email_total')`;
+     where name in ('email_once', 'email_per_owner', 'email_total')`;
 });
 
 /** One app with its own fakes: every person of a test calls through it, and its queue runs. */
-function makeWorld() {
+function makeWorld(database = pool) {
   const documents: unknown[] = [];
   const order: string[] = [];
   const lines: string[] = [];
@@ -80,7 +86,7 @@ function makeWorld() {
   };
   const logger = createLogger("debug", {}, (line) => lines.push(line));
   const deps = {
-    db: pool,
+    db: database,
     pdf,
     email: mail,
     storage,
@@ -283,6 +289,8 @@ async function draft(s: Shop, body: object = {}, jobId?: string) {
 }
 const send = (s: Shop, who: Person, id: string, body: object = {}, key: string = randomUUID()) =>
   call(who, "POST", `/v1/invoices/${id}/send`, { businessId: s.businessId, ...body }, key);
+const edit = (s: Shop, who: Person, id: string, body: object) =>
+  call(who, "PATCH", `/v1/invoices/${id}`, { businessId: s.businessId, ...body });
 const resend = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
   call(who, "POST", `/v1/invoices/${id}/resend`, { businessId: s.businessId }, key);
 const link = (s: Shop, who: Person, id: string) =>
@@ -1362,6 +1370,25 @@ describe("invoice email limits", () => {
     expect(await items(s)).toHaveLength(5);
   });
 
+  // B570
+  it("Given a send refused with invoice_changed, when it comes with the new updatedAt and the same Idempotency-Key, then it answers 200 sent, and only that one counts for the email limits", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const seen = (await draft(s)).invoice;
+    const now = await answer(await edit(s, s.owner, seen.id, { note: "Theirs" }));
+    const key = randomUUID();
+    const first = await send(s, s.owner, seen.id, { updatedAt: seen.updatedAt }, key);
+
+    const response = await send(s, s.owner, seen.id, { updatedAt: now.updatedAt }, key);
+
+    await refused(first, 409, "invoice_changed");
+    expect(await answer(response)).toMatchObject({ status: "sent", note: "Theirs" });
+    // Five emails of one job fill its hour: the send and these four.
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, seen.id));
+    await tooMany(await resend(s, s.owner, seen.id));
+    expect(await items(s)).toHaveLength(5);
+  });
+
   it("Given a send or resend that is refused, when it is asked for many times, then it counts nothing", async () => {
     const world = makeWorld();
     const s = await shop(world);
@@ -1679,6 +1706,34 @@ describe("an invoice email that failed for good", () => {
     expect(await items(s)).toHaveLength(queued);
   });
 
+  // B570
+  it("Given a draft version 2 over a sent version 1, when version 1's email fails, is resent, or version 1 is marked paid and undone, then version 2's updatedAt stays and its edit and send with it answer 200", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice: first } = await sent(s);
+    const second = await revise(s, first.id);
+    const updatedAt = async () => (await byId(s, second.id)).updatedAt;
+
+    await failForGood(world);
+    const failed = await byId(s, first.id);
+    const afterFail = await updatedAt();
+    await answer(await resend(s, s.owner, first.id));
+    await runQueue(world);
+    const afterResend = await updatedAt();
+    await markPaid(s, first.id);
+    const afterPaid = await updatedAt();
+    await undoPaid(s, first.id);
+    const afterUndo = await updatedAt();
+
+    expect(failed.emailFailedAt, "version 1 is marked").toEqual(expect.any(String));
+    expect([afterFail, afterResend, afterPaid, afterUndo]).toEqual(Array(4).fill(second.updatedAt));
+    const edited = await answer(
+      await edit(s, s.owner, second.id, { note: "Fixed", updatedAt: second.updatedAt }),
+    );
+    const mailedSecond = await send(s, s.owner, second.id, { updatedAt: edited.updatedAt });
+    expect((await answer(mailedSecond)).status).toBe("sent");
+  });
+
   it("Given a resend that holds the job, when the email it follows is settled as failed at the same time, then neither ends in a deadlock", async () => {
     const world = makeWorld();
     const s = await shop(world);
@@ -1741,16 +1796,49 @@ describe("an invoice email over the daily cap", () => {
   });
 });
 
+// B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+describe("an invoice email when Resend's quota is used up", () => {
+  it("Given Resend's quota is used up, when a receipt, invoice, estimate, review request or feedback email is sent, then it waits until one minute past UTC midnight, no try is spent and nothing is marked failed (invoice)", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    world.email.send = async () => {
+      throw new EmailSendFailed("quota", 429);
+    };
+
+    const { invoice } = await sent(s);
+    const now = new Date();
+    await runQueue(world);
+
+    const [row] = await db.admin<{ state: string; tries: number; run_at: Date }[]>`
+      select state, tries, run_at from platform.queue
+       where business_id = ${s.businessId} and kind = 'documents.email_invoice'`;
+    const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 1);
+    expect(row).toEqual({ state: "waiting", tries: 0, run_at: new Date(midnight) });
+    const path = `/v1/invoices/${invoice.id}?businessId=${s.businessId}`;
+    const read = await answer(await call(s.owner, "GET", path));
+    expect(read.emailFailedAt).toBeNull();
+  });
+});
+
 describe("invoice download", () => {
   const url = async (response: Response) => {
     await expectStatus(response, 200);
     return (await response.json()) as { url: string; expiresAt: string };
   };
 
-  it("Given a sent invoice with its PDF saved, when its link is asked for, then it answers a url signed with the caller's own token that ends in 60 seconds", async () => {
+  /** A sent invoice with this number, its PDF saved. */
+  async function mailedAs(s: Shop, number: number) {
+    const { invoice } = await draft(s);
+    await db.admin`update documents.invoices set number = ${number} where id = ${invoice.id}`;
+    await answer(await send(s, s.owner, invoice.id));
+    await runQueue(s.world);
+    return invoice;
+  }
+
+  it('Given sent invoice 1042 with its PDF saved, when its link is asked for, then the link is signed with the download name "Invoice 1042.pdf", the caller\'s own token and 60 seconds', async () => {
     const world = makeWorld();
     const s = await shop(world);
-    const { invoice } = await mailed(s);
+    const invoice = await mailedAs(s, 1042);
 
     const got = await url(await link(s, s.owner, invoice.id));
 
@@ -1761,27 +1849,30 @@ describe("invoice download", () => {
         path: pathOf(s, invoice.id),
         accessToken: s.owner.bearer,
         seconds: 60,
+        downloadName: "Invoice 1042.pdf",
       },
     ]);
     expect(got.url).toContain(pathOf(s, invoice.id));
+    expect(new URL(got.url).searchParams.getAll("download")).toEqual(["Invoice 1042.pdf"]);
     const seconds = (Date.parse(got.expiresAt) - Date.now()) / 1000;
     expect(seconds).toBeGreaterThan(50);
     expect(seconds).toBeLessThanOrEqual(61);
   });
 
-  it("Given a replaced version with its PDF saved, when its link is asked for, then it works", async () => {
+  it("Given a replaced version with its PDF saved, when its link is asked for, then its name has the invoice's number too", async () => {
     const world = makeWorld();
     const s = await shop(world);
-    const { invoice: first } = await mailed(s);
+    const first = await mailedAs(s, 1042);
     const second = await revise(s, first.id);
     await answer(await send(s, s.owner, second.id));
 
     const got = await url(await link(s, s.owner, first.id));
 
     expect(got.url).toContain(pathOf(s, first.id));
+    expect(new URL(got.url).searchParams.getAll("download")).toEqual(["Invoice 1042.pdf"]);
   });
 
-  it("Given a draft, when its link is asked for, then it answers 409 invoice_draft; a sent one with no file yet answers 409 pdf_not_ready", async () => {
+  it("Given a draft, when its link is asked for, then it answers 409 invoice_draft; a sent one with no file yet answers 409 pdf_not_ready, and nothing is signed", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const drafted = (await draft(s)).invoice;
@@ -2149,7 +2240,7 @@ describe("the paid copy of an invoice", () => {
     },
   );
 
-  it('Given an item queued before this shipped with paid true and no paidMark, when it runs, then the PDF is as it was sent and the email says "The invoice as sent is attached. It is marked paid. Thank you."', async () => {
+  it('Given an item queued before B452 with paid true and no paidMark, when it runs, then one email goes out that says "$97.43 paid. Thank you." and the PDF is as it was sent', async () => {
     const world = makeWorld();
     const s = await shop(world);
     const { invoice } = await mailed(s);
@@ -2164,11 +2255,25 @@ describe("the paid copy of an invoice", () => {
     expect(world.invoiceMails()).toHaveLength(2);
     const [first, again] = world.invoiceMails();
     for (const body of [again?.text, again?.html]) {
-      expect(body).toContain("The invoice as sent is attached. It is marked paid. Thank you.");
+      expect(body).toContain("$97.43 paid. Thank you.");
+      expect(body).toContain("The PDF is attached.");
       expect(body).not.toContain("due on receipt");
-      expect(body).not.toContain("$97.43 paid");
     }
     expect(again?.attachments).toEqual(first?.attachments);
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0040-clean-after-deploy
+  it("Given the API, when it sends or resends an invoice, then no query it runs sets `documents.paid_mark`", async () => {
+    const queries: string[] = [];
+    const s = await shop(makeWorld(recordQueries(pool, queries)));
+
+    const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+    await answer(await resend(s, s.owner, invoice.id));
+
+    for (const call of ["documents.send_invoice(", "documents.resend_invoice("]) {
+      expect(queries.some((query) => query.includes(call))).toBe(true);
+    }
+    expect(queries.filter((query) => query.includes("paid_mark"))).toEqual([]);
   });
 
   it("Given a tech who may resend their job's paid invoice, when they do, then the paid copy goes only to the address it was sent to, sentTo in the answer is null, and the PDF they can open is the one as it was sent", async () => {
@@ -2261,7 +2366,7 @@ describe("invoice PDF: permissions", () => {
     expect(resent).toMatchObject({ billTo: null, note: null, sentTo: null });
   });
 
-  it("Given a tech not assigned to the job, or an owner of business A with business B's invoice, when they resend or ask for the link, then they get 404, and the Storage policy refuses the file", async () => {
+  it("Given a tech not assigned to the job, or an owner of business A with business B's invoice, when they resend or ask for the link, then they get 404 and nothing is signed, and the Storage policy refuses the file", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const other = await shop(world);
@@ -2269,6 +2374,7 @@ describe("invoice PDF: permissions", () => {
     const path = pathOf(s, invoice.id);
     await expectStatus(await link(s, s.owner, invoice.id), 200);
     const queued = (await items(s)).length;
+    world.storage.calls.length = 0;
 
     for (const [who, businessId] of [
       [s.ann, s.businessId],
@@ -2282,6 +2388,7 @@ describe("invoice PDF: permissions", () => {
       expect(await policyShows(who.userId, path)).toBe(0);
     }
     expect(await items(s)).toHaveLength(queued);
+    expect(world.storage.calls).toEqual([]);
   });
 
   it("Given a person whose role lacks job.close, when they call either route, then they get 403 permission_denied, and the Storage policy answers false without an error", async () => {

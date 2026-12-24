@@ -2,7 +2,7 @@
 @theme {
   --*: initial;
   --spacing: 4px;
-  --font-sans: Inter;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-brand-25: #F5F8FF;
   --color-brand-50: #EFF4FF;
   --color-brand-100: #D1E0FF;
@@ -85,6 +85,7 @@
   --color-chart-busy-2: #CADCFF;
   --color-chart-busy-3: #A3C2FB;
   --color-chart-busy-4: #7AA6F5;
+  --color-chart-late: #D9822B;
   --color-chart-best: #0040C1;
   --radius-badge: 6px;
   --radius-control: 8px;

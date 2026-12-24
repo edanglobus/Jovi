@@ -86,7 +86,7 @@ export async function sendPhoto(
     sha256: photo.sha256,
   });
   if (!started.ok) {
-    // An earlier finish landed but its answer was lost: finish again says so.
+    // An earlier PUT or finish landed but its answer was lost: finish goes on.
     if (started.error.code === "attachment_id_taken") return finish(photo, senders);
     return failed(started.error);
   }

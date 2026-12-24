@@ -10,7 +10,7 @@ import { useShellScreen } from "../features/auth";
 import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
 import "../features/new-job";
-import { useOfferPresses } from "../features/notifications";
+import { useOfferPresses, usePushTaps } from "../features/notifications";
 import { lockedSheetOptions, QueryProvider, sheetOptions } from "../features/shell";
 import { useOpenOffer } from "../features/tech-job";
 import { t } from "../i18n";
@@ -20,6 +20,7 @@ import { t } from "../i18n";
 export default function RootLayout() {
   const screen = useShellScreen();
   useOfferPresses(useOpenOffer(screen === "tabs"));
+  usePushTaps(screen === "tabs");
   // The same picture as the start screen in app.json, so nothing jumps while the session loads.
   if (screen === "loading") {
     return (
@@ -43,6 +44,7 @@ export default function RootLayout() {
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="new-job" options={sheetOptions()} />
+          <Stack.Screen name="add-job" options={sheetOptions()} />
           <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
@@ -52,7 +54,12 @@ export default function RootLayout() {
           <Stack.Screen name="owner-job/[jobId]" />
           <Stack.Screen name="owner-job/edit/[jobId]" />
           <Stack.Screen name="past-job/[jobId]" />
-          <Stack.Screen name="insights" />
+          <Stack.Screen name="calendar" />
+          <Stack.Screen name="insights/index" />
+          <Stack.Screen name="insights/techs/[techId]" />
+          <Stack.Screen name="insights/parts/[part]" />
+          <Stack.Screen name="my-month" />
+          <Stack.Screen name="my-week" />
           <Stack.Screen name="history/index" />
           <Stack.Screen name="history/[month]" />
           <Stack.Screen name="balances/[businessId]/[techId]" />
@@ -61,8 +68,11 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
+          <Stack.Screen name="customers/edit/[customerId]" options={sheetOptions()} />
           <Stack.Screen name="login-security" />
           <Stack.Screen name="help" />
+          <Stack.Screen name="business/[businessId]/index" />
+          <Stack.Screen name="business/[businessId]/[part]" />
           <Stack.Screen name="job-types/[businessId]" />
           <Stack.Screen name="team/[businessId]" />
           <Stack.Screen name="team/invite/[businessId]" options={sheetOptions()} />

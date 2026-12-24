@@ -114,6 +114,7 @@ describe("inboxRows", () => {
       "job_stuck",
       "job_added",
       "invoice_email_failed",
+      "estimate_email_failed",
       "evening_summary",
     ] as const;
 
@@ -143,6 +144,20 @@ describe("inboxRows", () => {
     const action = tapAction(failed);
 
     expect(rows[0]?.title).toBe("Invoice email failed · Rekey");
+    expect(action).toEqual({
+      markRead: true,
+      open: { pathname: "/owner-job/[jobId]", params: { jobId: JOB, businessId: B } },
+    });
+  });
+
+  // B532. Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
+  it('Given an `estimate_email_failed` notice, when it shows on the phone, then it says "Estimate email failed" and a tap opens the owner\'s job', () => {
+    const failed = note({ category: "estimate_email_failed", businessId: B, jobTitle: "Rekey" });
+
+    const { rows } = inboxRows([failed], NOW, ZONE);
+    const action = tapAction(failed);
+
+    expect(rows[0]?.title).toBe("Estimate email failed · Rekey");
     expect(action).toEqual({
       markRead: true,
       open: { pathname: "/owner-job/[jobId]", params: { jobId: JOB, businessId: B } },

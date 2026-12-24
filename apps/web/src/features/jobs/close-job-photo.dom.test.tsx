@@ -56,6 +56,7 @@ let drawn: { width: number; height: number; type?: string; quality?: unknown }[]
 let puts: { url: string; method: string | undefined; body: unknown }[];
 let order: string[];
 let putStatus: () => number;
+let putBody: string | null;
 
 beforeEach(async () => {
   setUp();
@@ -66,6 +67,7 @@ beforeEach(async () => {
   puts = [];
   order = [];
   putStatus = () => 200;
+  putBody = null;
   for (const id of ["startAttachmentUpload", "finishAttachmentUpload", "closeJob"]) {
     record(id);
   }
@@ -76,7 +78,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (url: unknown, init?: RequestInit) => {
     order.push("PUT");
     puts.push({ url: String(url), method: init?.method, body: init?.body });
-    return new Response(null, { status: putStatus() });
+    return new Response(putBody, { status: putStatus() });
   });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     drawImage: () => undefined,
@@ -314,4 +316,60 @@ describe("photo", () => {
     expect(sentTo("finishAttachmentUpload")).toEqual([]);
     expect(sentTo("closeJob")).toEqual([]);
   });
+});
+
+// Spec: agent-os/specs/2026-12-23-2335-photo-upload-try-again (B500).
+describe("photo: try again after a lost answer", () => {
+  it("Given Storage answers a Duplicate to the PUT, when the job is closed with a photo, then finish and `closeJob` are sent", async () => {
+    putStatus = () => 400;
+    putBody = JSON.stringify({ statusCode: "409", error: "Duplicate" });
+    await filled();
+    await choose();
+
+    await send();
+
+    expect(order).toEqual(["startAttachmentUpload", "PUT", "finishAttachmentUpload", "closeJob"]);
+  });
+
+  it("Given the PUT got no answer, when Try again is pressed and start answers `attachment_id_taken`, then the same photo is finished with no second PUT and the job closes", async () => {
+    putStatus = () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await filled();
+    await choose();
+    await send();
+    const closesBefore = sentTo("closeJob").length;
+    api.answers.startAttachmentUpload = () => failed("attachment_id_taken");
+    record("startAttachmentUpload");
+    order.length = 0;
+
+    await press(inPanel("Try again"));
+    await settlePhoto();
+
+    expect(closesBefore).toBe(0);
+    expect(order).toEqual(["startAttachmentUpload", "finishAttachmentUpload", "closeJob"]);
+    expect(puts).toHaveLength(1);
+    const [first, second] = sentTo("startAttachmentUpload");
+    expect(second?.input.body).toEqual(first?.input.body);
+  });
+
+  it.each([
+    ["an expired link", JSON.stringify({ statusCode: "400", error: "InvalidJWT" })],
+    ["an empty body", ""],
+    ["a body that is not JSON", "<html>"],
+  ])(
+    "Given any other 400 to the PUT (%s), then the form says the photo failed and `closeJob` is not sent",
+    async (_name, body) => {
+      putStatus = () => 400;
+      putBody = body;
+      await filled();
+      await choose();
+
+      await send();
+
+      expect(dialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/photo/i);
+      expect(sentTo("finishAttachmentUpload")).toEqual([]);
+      expect(sentTo("closeJob")).toEqual([]);
+    },
+  );
 });

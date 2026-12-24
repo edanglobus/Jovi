@@ -3,6 +3,7 @@
 import {
   finishAttachmentUpload,
   fitLongEdge,
+  isAlreadyStored,
   photoRuleFor,
   startAttachmentUpload,
   storageBuckets,
@@ -54,7 +55,7 @@ export async function preparePhoto(picked: File): Promise<FinishedPhoto | null> 
   }
 }
 
-/** PUTs the file to the signed link; true when Storage has it (409: it had it already). */
+/** PUTs the file to the signed link; true when Storage has it (also when it had it already). */
 async function put(url: string, file: Blob): Promise<boolean> {
   try {
     const answer = await fetch(url, {
@@ -62,7 +63,8 @@ async function put(url: string, file: Blob): Promise<boolean> {
       headers: { "Content-Type": JPEG },
       body: file,
     });
-    return answer.ok || answer.status === 409;
+    if (answer.ok) return true;
+    return isAlreadyStored(answer.status, await answer.text().catch(() => ""));
   } catch {
     return false;
   }
@@ -86,7 +88,7 @@ export async function sendPhoto(
       sha256: photo.sha256,
     },
   });
-  // Taken: an earlier finish landed but its answer was lost, so finish says so again.
+  // Taken: an earlier PUT or finish landed but its answer was lost, so finish goes on.
   if (!started.ok && started.error.code !== "attachment_id_taken") return started.error.code;
   if (started.ok && !(await put(started.value.upload.url, photo.file))) return "upload_failed";
   // The PUT is outside getApi(): nothing goes on in the next person's name (B390).

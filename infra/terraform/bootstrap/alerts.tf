@@ -11,6 +11,8 @@ locals {
     "email_code_daily_cap_reached",
     "email_code_send_failed",
     "email_daily_cap_reached",
+    "email_provider_quota_reached",
+    "email_receipts_cap_reached",
     "invite_email_send_failed",
   ]
 

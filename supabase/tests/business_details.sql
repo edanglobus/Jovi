@@ -112,8 +112,8 @@ $$;
 
 select has_function(
   'identity', 'update_business',
-  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean', 'smallint', 'boolean'],
-  'Given the database, when the business details function is looked up, then identity.update_business(business, name, phone, clear_phone, time_zone, address, clear_address, google_place, clear_google_place, settle_up_weekday, works_alone) exists'
+  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean', 'smallint', 'boolean', 'integer', 'boolean'],
+  'Given the database, when the business details function is looked up, then identity.update_business(business, name, phone, clear_phone, time_zone, address, clear_address, google_place, clear_google_place, settle_up_weekday, works_alone, tax_basis_points, clear_tax_basis_points) exists'
 );
 
 -- B295 replaced the 7-argument one (google review link).
@@ -143,14 +143,14 @@ select hasnt_function(
 
 select results_eq(
   $$select prosecdef from pg_proc
-     where oid in (to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean, smallint, boolean)'),
+     where oid in (to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean, smallint, boolean, integer, boolean)'),
                    to_regprocedure('identity.business_details(uuid)'))$$,
   $$values (true), (true)$$,
   'Given the database functions, when they are looked up, then both are security definer'
 );
 
 select results_eq(
-  $$select r, has_function_privilege(r, to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean, smallint, boolean)'), 'execute')
+  $$select r, has_function_privilege(r, to_regprocedure('identity.update_business(uuid, text, text, boolean, text, jsonb, boolean, jsonb, boolean, smallint, boolean, integer, boolean)'), 'execute')
       from unnest(array['jovi_api', 'authenticated', 'anon']) r$$,
   $$values ('jovi_api', true), ('authenticated', false), ('anon', false)$$,
   'Given the database function, when grants are read, then only jovi_api may execute it'
@@ -173,7 +173,7 @@ select is(
   jsonb_build_object('outcome', 'found', 'business', jsonb_build_object(
     'id', '00000000-0000-0000-0000-00000001130a', 'name', 'Key Pro', 'phone', '+12145550100',
     'address', null, 'time_zone', 'America/New_York', 'google_place', null,
-    'settle_up_weekday', 5, 'trade', null, 'works_alone', null)),
+    'settle_up_weekday', 5, 'trade', null, 'works_alone', null, 'tax_basis_points', null)),
   'Given a business with no address, when the owner gets its details, then address is null'
 );
 

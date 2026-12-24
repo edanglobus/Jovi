@@ -47,8 +47,8 @@ const byText = { channel: "text", phone: LUIS_PHONE } as const;
 const byEmail = { channel: "email", email: LUIS_EMAIL } as const;
 const OWNER_MANAGES = "The owner manages the team";
 const digits = (text: string | undefined) => text?.replace(/\D/g, "");
-/** The phone or its link, a name or an email of anyone in these tests. */
-const PERSONAL = /Luis|Tom|Perez|Nguyen|555|@example|#t=/;
+/** The phone or its link, a name or an email of anyone in these tests. A bare 555 is also in some timestamps. */
+const PERSONAL = /Luis|Tom|Perez|Nguyen|555-?01\d\d|@example|#t=/;
 
 const closers: (() => void)[] = [];
 afterEach(() => {

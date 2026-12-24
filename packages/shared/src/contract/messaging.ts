@@ -22,6 +22,8 @@ export const notificationAudience = {
   job_added: "owner",
   // B451: an invoice email that failed for good.
   invoice_email_failed: "owner",
+  // B532: an estimate email that failed for good.
+  estimate_email_failed: "owner",
   evening_summary: "owner",
   // B333: the customer answered an estimate. For who sees every job, and the job's tech.
   estimate_approved: "everyone",
@@ -299,6 +301,7 @@ export const pushChannelOf = {
   job_stuck: "jobs",
   job_added: "jobs",
   invoice_email_failed: "jobs",
+  estimate_email_failed: "jobs",
   estimate_approved: "jobs",
   estimate_declined: "jobs",
   week_closed: "updates",
@@ -324,7 +327,7 @@ export const registerPushToken = defineRoute({
   path: "/v1/push-tokens",
   tag: "messaging",
   summary:
-    "Save this phone's push token for the caller, so their pushes reach it. Sending it again only refreshes it; a token another person saved moves to the caller (one phone, one person). A person keeps at most 10; the oldest goes",
+    "Save this phone's push token for the caller, so their pushes reach it. Sending it again only refreshes it; a token another person saved moves to the caller (one phone, one person). A person keeps at most 10; the oldest goes. Pushes stop when the session that saved it ends",
   access: "signed_in",
   noBusinessCheck: "A push token is the caller's own, for all their businesses",
   body: z.object({ token: pushTokenSchema }),

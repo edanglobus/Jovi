@@ -2,8 +2,9 @@
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances (B89 techName)
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
-import { moneyParties, partLineSchema, paymentMethods } from "./jobs";
+import { jobTechChanged, moneyParties, partLineInput, paymentMethods, seenTechId } from "./jobs";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
+import { linesInput } from "./text-inputs";
 
 /** job: the move written on close. correction: the owner changed a closed job's amount. */
 export const ledgerEntryKinds = ["job", "correction"] as const;
@@ -209,12 +210,13 @@ export const previewJobClose = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     amountCents: previewCents.describe("What the customer paid, in cents"),
-    parts: z.array(partLineSchema).max(50).default([]),
+    parts: z.array(partLineInput).max(50).default([]),
     paymentMethod: z.enum(paymentMethods),
     paidTo: z
       .enum(moneyParties)
       .optional()
       .describe("Who received the money; default: the business for card, else the tech"),
+    techId: seenTechId,
   }),
   response: { status: 200, schema: z.object({ preview: closePreviewSchema }) },
   errors: [
@@ -228,6 +230,7 @@ export const previewJobClose = defineRoute({
       code: "illegal_status_change",
       when: "The job can't close as done now: it needs arrived, or with job.view_all accepted, on the way or arrived",
     },
+    { ...jobTechChanged, when: "techId is not the job's tech now: read the job again" },
   ],
 });
 
@@ -307,10 +310,7 @@ export const createFixRequest = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     reason: z.enum(fixReasons),
-    note: z
-      .string()
-      .trim()
-      .max(MAX_FIX_NOTE_CHARS)
+    note: linesInput(MAX_FIX_NOTE_CHARS)
       .nullable()
       .default(null)
       .describe("What's wrong; empty counts as none"),

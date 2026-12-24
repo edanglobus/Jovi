@@ -22,14 +22,15 @@ const danisJob: JobListItem = {
   closedAt: null,
   amountCents: 18000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
 };
 
 describe("Removed person on the phone customer card", () => {
   it('Given a customer\'s job of Dani, when Olivia opens the customer card, then the job line names "Removed person"', () => {
     const job = danisJob;
 
-    const row = cardJobRow(job, "America/Chicago");
+    const row = cardJobRow(job, "America/Chicago", new Date("2026-12-24T03:00:00.000Z"));
 
-    expect(row.subtitle).toMatch(/^#1001 · .+ · Removed person$/);
+    expect(row.line).toBe("Dec 14, Removed person, Done");
   });
 });

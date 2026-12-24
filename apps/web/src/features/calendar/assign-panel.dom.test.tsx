@@ -15,12 +15,15 @@ import {
   host,
   inDialog,
   isShared,
+  isSharedCheck,
   later,
   MIKE,
   named,
   ok,
   PANEL,
   press,
+  pressAt,
+  pressBeside,
   room,
   sentTo,
   settle,
@@ -133,6 +136,60 @@ describe("assign and move in the shared panel", () => {
     expect(checkOf("busy then")).toBeUndefined();
     expect(look()).toMatchObject({ title: "Car key", shared: true });
     expect(dialog()?.contains(document.activeElement)).toBe(true);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0140-web-panel-checks (B549).
+describe("the busy check over Assign", () => {
+  async function openBusy() {
+    api.answers.assignJob = () => failed("tech_busy");
+    await openCalendar(<CalendarPage />);
+    await press(assignKevin());
+    await press(techButton(MIKE));
+    await press(inDialog("Assign to Mike"));
+  }
+  const check = () => checkOf("Mike is busy then");
+  const inCheck = (name: string) => named(check() ?? document.createElement("p"), name);
+
+  it("Given a busy tech in Assign, then the check is the shared dialog, and its main button is the safe one: Pick another tech", async () => {
+    await openBusy();
+
+    const buttons = [...(check()?.querySelectorAll("button") ?? [])].slice(-2);
+
+    expect(check()?.getAttribute("role")).toBe("alertdialog");
+    expect(isSharedCheck(check())).toBe(true);
+    expect(buttons.map(words)).toEqual(["Assign to Mike anyway", "Pick another tech"]);
+    // The shared `Button`'s main look: the ink border.
+    expect(buttons.map((one) => one.classList.contains("border-text-primary"))).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it("Given a busy tech in Assign and techs free then, when a free tech is pressed in the check, then that tech is picked and the check closes", async () => {
+    await openBusy();
+    const shared = isSharedCheck(check());
+
+    await press(inCheck("Dani"));
+
+    expect(shared).toBe(true);
+    expect(check()).toBeUndefined();
+    expect(techButton(DANI)?.getAttribute("aria-pressed")).toBe("true");
+    expect(inDialog("Assign to Dani")).toBeDefined();
+    expect(sentTo("assignJob")).toHaveLength(1);
+  });
+
+  it("Given that check on a page under 1200 px, when the check or the dimmed page is pressed, then Assign stays open", async () => {
+    setWindowWidth(1000);
+    await openBusy();
+    const shared = isSharedCheck(check());
+
+    await pressAt(check()?.querySelector("h2"));
+    await pressBeside(check());
+
+    expect(shared).toBe(true);
+    expect(check()).toBeDefined();
+    expect(look().title).toBe("Car key");
   });
 });
 

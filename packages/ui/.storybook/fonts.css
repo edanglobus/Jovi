@@ -1,5 +1,6 @@
-/* Registers Inter under the name the app uses ("Inter"), so stories render like the app. Same
-   variable file the web self-hosts (@fontsource-variable/inter, B339). */
+/* Registers Inter under the name the app uses ("Inter"), so stories render like the app: Inter on
+   the Linux machine that makes the pictures, on a Mac the system font for parts styled with
+   classes (B365). Same variable file the web self-hosts (@fontsource-variable/inter, B339). */
 @font-face {
   font-family: "Inter";
   font-weight: 100 900;

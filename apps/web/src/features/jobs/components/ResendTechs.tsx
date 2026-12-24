@@ -2,9 +2,9 @@
 // checkboxes, Cancel and "Resend to N". Words, order and the button come from resend.ts.
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
 import type { JobOpenOffer } from "@jovi/shared";
-import { Button as PanelButton } from "@jovi/ui/web";
+import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Banner, Button, muted, text } from "../../ui";
+import { Banner, muted, text } from "../../ui";
 import type { ResendView } from "../hooks/use-resend";
 import { pickedInOrder, type ResendRow, resendButton, resendRows } from "../resend";
 
@@ -62,7 +62,7 @@ function TechList({ resend, rows }: { resend: ResendView; rows: ResendRow[] }) {
         <p style={{ ...text("subhead"), ...muted, ...line, flex: 1 }}>
           {t("calendar.assign.techsError")}
         </p>
-        <Button variant="ghost" onPress={list.onRetry}>
+        <Button variant="secondary" size="sm" onClick={list.onRetry}>
           {t("calendar.assign.tryAgain")}
         </Button>
       </div>
@@ -132,16 +132,16 @@ export function ResendFooter(props: ResendProps) {
   const button = resendButton(resend.picked.length, resend.sending);
   return (
     <>
-      <PanelButton variant="secondary" size="sm" onClick={resend.onCancel}>
+      <Button variant="secondary" size="sm" onClick={resend.onCancel}>
         {t("jobs.resend.cancel")}
-      </PanelButton>
-      <PanelButton
+      </Button>
+      <Button
         size="sm"
         onClick={() => resend.onSend(pickedInOrder(rowsOf(props), resend.picked))}
         disabled={button.disabled}
       >
         {button.label}
-      </PanelButton>
+      </Button>
     </>
   );
 }

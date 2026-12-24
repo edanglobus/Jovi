@@ -1,4 +1,6 @@
 // Written by pnpm --filter @jovi/tokens tokens from src/json. Do not edit.
+import { phoneFont } from "./phone-font";
+
 export const tokens = {
   "color": {
     "primitive": {
@@ -117,6 +119,7 @@ export const tokens = {
         "busy2": "#CADCFF",
         "busy3": "#A3C2FB",
         "busy4": "#7AA6F5",
+        "late": "#D9822B",
         "best": "#0040C1"
       }
     }
@@ -142,58 +145,58 @@ export const tokens = {
   },
   "text": {
     "display": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 36,
       "lineHeight": 44,
       "fontWeight": "600",
       "letterSpacing": -0.72
     },
     "heading1": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 30,
       "lineHeight": 38,
       "fontWeight": "600",
       "letterSpacing": -0.6
     },
     "heading2": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 24,
       "lineHeight": 32,
       "fontWeight": "600",
       "letterSpacing": -0.36
     },
     "title": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 18,
       "lineHeight": 28,
       "fontWeight": "600"
     },
     "body": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 16,
       "lineHeight": 24,
       "fontWeight": "400"
     },
     "bodySmall": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 14,
       "lineHeight": 20,
       "fontWeight": "400"
     },
     "label": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 14,
       "lineHeight": 20,
       "fontWeight": "600"
     },
     "caption": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 12,
       "lineHeight": 18,
       "fontWeight": "500"
     },
     "largeTitle": {
-      "fontFamily": "Inter",
+      "fontFamily": phoneFont,
       "fontSize": 34,
       "lineHeight": 41,
       "fontWeight": "700",
@@ -201,6 +204,6 @@ export const tokens = {
     }
   },
   "font": {
-    "sans": "Inter"
+    "sans": "-apple-system, BlinkMacSystemFont, \"Inter\", ui-sans-serif, system-ui, sans-serif"
   }
 } as const;

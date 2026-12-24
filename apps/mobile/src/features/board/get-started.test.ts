@@ -287,7 +287,7 @@ describe("get started on the phone: loading and failure", () => {
 
     expect(reads()).toBe(1);
     expect(today.card()).toBeNull();
-    // The board never waits for the card: OwnerBoards draws both, side by side.
+    // The board never waits for the card: TodayScreen draws both, as parts of their own.
     expect(read("./components/BusinessBoard.tsx")).not.toMatch(/get-?started/i);
   });
 
@@ -552,9 +552,20 @@ describe("get started on the phone: permissions", () => {
     expect(lines).toEqual(["2 of 5 done · about 5 minutes", "3 of 5 done"]);
     expect(ofA.card()).toBeNull();
     expect(ofB.card()?.line).toBe("3 of 5 done");
-    // Each business's card comes right before its board.
-    expect(read("./components/OwnerBoards.tsx")).toMatch(
-      /<GetStartedCard businessId=\{id\} \/>\s*<BusinessBoard businessId=\{id\} \/>/,
-    );
+    // Its place on the page, over the boards: today/today.test.ts (B352).
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0400-phone-business-settings (B476), acceptance.md "Kept".
+describe("Kept", () => {
+  it("Given Get started's first two steps, then they still open Job types and the invite sheet of that business", () => {
+    const view = getStartedView({ data: checklist([]), errorCode: null }, A, businesses());
+
+    expect(view?.steps.slice(0, 2).map((step) => step.opens)).toEqual([
+      `/job-types/${A}`,
+      `/team/invite/${A}`,
+    ]);
+    expect(read("../../app/job-types/[businessId].tsx")).toMatch(/<JobTypesScreen\b/);
+    expect(read("../../app/team/invite/[businessId].tsx")).toMatch(/<InviteScreen\b/);
   });
 });

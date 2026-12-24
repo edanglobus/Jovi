@@ -20,6 +20,7 @@ import {
   OWNER,
   offered,
   offlineFailure,
+  ok,
   openWith,
   pickWay,
   press,
@@ -192,6 +193,23 @@ describe("mark as paid and undo", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-2230-web-create-invoice (B562), "Mark as paid".
+describe("mark as paid, undone meanwhile", () => {
+  it("Given a mark as paid whose answer comes back unpaid, when it shows, then no line says it is marked paid, and one says it isn't marked paid any more", async () => {
+    await openWith(InvoicePage, invoice());
+    // A repeat answers the invoice as it is now: someone undid it.
+    server.answers.payInvoice = () => ok({ invoice: change(last().id, {}) });
+    await press(button("Mark as paid"));
+    await pickWay("Cash");
+
+    await press(inCheck("Confirm"));
+
+    expect(badge()).toBe("Unpaid");
+    expect(news()).not.toMatch(/is marked paid/i);
+    expect(news()).toMatch(/isn.t marked paid any more/i);
+  });
+});
+
 describe("went out paid", () => {
   const wentOutPaid = () => invoice({ wentOutPaid: true });
   const draft = async (parts = {}) => {
@@ -231,7 +249,9 @@ describe("went out paid", () => {
     expect(words(check())).toMatch(/can.t be changed/i);
     expect(invoiceWrites()).toEqual([]);
     await press(inCheck("Confirm"));
-    expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([{ businessId: A }]);
+    expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([
+      { businessId: A, updatedAt: expect.any(String) },
+    ]);
     expect(keysOf("sendInvoice")[0]).toBeTruthy();
     expect(check()).toBeNull();
     expect(badge()).toBe("Unpaid");
@@ -245,7 +265,9 @@ describe("went out paid", () => {
 
     await press(inCheck("Confirm"));
 
-    expect(sentTo("sendInvoice")).toEqual([]);
+    // B570: the send is refused and the saved invoice stays.
+    expect(sentTo("sendInvoice")).toHaveLength(1);
+    expect(last()).toMatchObject({ status: "draft", note: "Changed by another person" });
     expect(check()).toBeNull();
     expect(badge()).toBe("Draft");
     expect(shown()).toContain("$500.00");

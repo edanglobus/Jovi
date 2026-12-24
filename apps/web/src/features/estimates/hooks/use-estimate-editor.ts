@@ -7,18 +7,17 @@ import {
   type EstimateDecision,
   type EstimateForm,
   type EstimateFormBody,
-  type EstimateFormField,
-  type EstimateFormProblems,
   estimateActions,
   estimateForm,
   estimateFormChanged,
   type HandDecisionWay,
   isBlankEstimateLine,
+  pricedAmountsChanged,
 } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { t } from "../../../i18n";
-import { useActionKeys } from "../../ui";
+import { useActionKeys, useOneAction, useTypedForm } from "../../ui";
 import {
   createDraft,
   decideByHand,
@@ -26,27 +25,29 @@ import {
   estimateQuery,
   jobQuery,
   newVersion,
+  resendEmail,
   sendDraft,
 } from "../api";
 import {
-  amountsChanged,
   checkProblem,
   countingEstimate,
+  emailMark,
   type HeldEstimate,
   hasMoved,
   holdsBody,
+  markedEstimate,
   refusalText,
+  resendProblem,
+  withVersion,
 } from "../estimates";
-import { useFieldFocus } from "./use-field-focus";
 
 /** The page asks for job.close, so whoever is here may decide by hand. */
 const canDecide = true;
 
-/** What is typed, over the saved estimate it started from. */
-type Typed = { form: EstimateForm; base: Estimate | null };
 /** The open check, with the estimate whose total it shows. */
 export type EstimateCheck = { kind: "send" | EstimateDecision; estimate: Estimate };
 export type EstimateNotice =
+  | { kind: "done"; line: string }
   | { kind: "refused"; line: string }
   /** Someone else saved it: the typed text stays until the person asks for the saved one. */
   | { kind: "conflict" }
@@ -57,67 +58,57 @@ export function useEstimateEditor({
   jobId,
   jobOpen,
   held,
+  startRate,
+  email,
   online,
 }: {
   businessId: string;
   jobId: string;
   jobOpen: boolean;
   held: HeldEstimate;
+  /** The tax rate a new estimate starts with, in basis points; undefined: none (B487). */
+  startRate: number | undefined;
+  /** null: the customer has none; undefined: not known. */
+  email: string | null | undefined;
   online: boolean;
 }) {
   const client = useQueryClient();
   const query = estimateQuery(businessId, jobId);
   const keys = useActionKeys();
 
-  // The ref is what an action reads after its waits; the state draws it.
-  const [typed, drawTyped] = useState<Typed | null>(null);
-  const typedNow = useRef<Typed | null>(null);
-  const setTyped = (next: Typed | null) => {
-    typedNow.current = next;
-    drawTyped(next);
-  };
-  const [problems, setProblems] = useState<EstimateFormProblems>({});
+  // The rate the form started with. Typed text is compared with that one, never with a later read.
+  const [rate, setRate] = useState(startRate);
+  const text = useTypedForm({
+    saved: held.newest,
+    formOf: (saved: Estimate | null) => estimateForm(saved, rate),
+    isChanged: (form: EstimateForm, saved: Estimate | null) =>
+      estimateFormChanged(form, saved, rate),
+    check: checkEstimateForm,
+  });
+  if (!text.changed && rate !== startRate) setRate(startRate);
   const [notice, setNotice] = useState<EstimateNotice | null>(null);
   const [refusedEmail, setRefusedEmail] = useState(false);
   const [check, setCheck] = useState<EstimateCheck | null>(null);
   const [way, setWay] = useState<HandDecisionWay | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const { focusOn, root } = useFieldFocus();
-
-  // Gone once the page shows another job or business, or the person left: a late answer stops here.
-  const alive = useRef(false);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-
-  const base = typed ? typed.base : held.newest;
-  const form = typed ? typed.form : estimateForm(held.newest);
+  const { base, form, changed } = text;
   const counting = countingEstimate(held);
-  const isEditing =
-    typed !== null || estimateActions(counting, { jobOpen, canDecide }).includes("edit");
+  const isEditing = changed || estimateActions(counting, { jobOpen, canDecide }).includes("edit");
   const shown = isEditing ? base : counting;
-  const actions = estimateActions(shown, { jobOpen: jobOpen || typed !== null, canDecide });
+  const actions = estimateActions(shown, { jobOpen: jobOpen || changed, canDecide });
 
-  const [busy, setBusy] = useState(false);
-  const running = useRef(false);
-  async function run(action: () => Promise<void>) {
-    if (running.current || !online) return;
-    running.current = true;
-    setBusy(true);
-    setNotice(null);
-    setProblem(null);
-    try {
-      await action();
-    } catch (error) {
-      if (alive.current) await explain(codeOf(error), action);
-    } finally {
-      running.current = false;
-      if (alive.current) setBusy(false);
-    }
-  }
+  const marked = jobOpen ? markedEstimate(held) : null;
+  const canResend =
+    email !== null && estimateActions(marked, { jobOpen, canDecide }).includes("resend");
+
+  const { busy, isAlive, isRunning, run, runAgain } = useOneAction({
+    online,
+    onStart: () => {
+      setNotice(null);
+      setProblem(null);
+    },
+    onError: explain,
+  });
 
   async function explain(code: string | null, action: () => Promise<void>) {
     const refused = refusalText(code);
@@ -130,14 +121,14 @@ export function useEstimateEditor({
       case "estimate_exists":
         return setNotice({ kind: "conflict" });
       case "total_too_large":
-        return setNotice({ kind: "refused", line: t("estimates.refused.totalTooHigh") });
+        return setNotice({ kind: "refused", line: t("priced.totalTooHigh") });
       case "no_customer_email":
         setCheck(null);
         return setRefusedEmail(true);
       default:
         // An open check stays open: its Confirm is the way to try again.
         if (check) return setProblem(checkProblem(code));
-        return setNotice({ kind: "failed", onRetry: () => void latest.current(action) });
+        return setNotice({ kind: "failed", onRetry: () => runAgain(action) });
     }
   }
 
@@ -145,15 +136,15 @@ export function useEstimateEditor({
   async function showAsItIsNow(line: string) {
     setCheck(null);
     await client.invalidateQueries({ queryKey: ["jobs"] });
-    if (!alive.current) return;
-    setTyped(null);
+    if (!isAlive()) return;
+    text.drop();
     setNotice({ kind: "refused", line });
   }
 
   /** What was held may not be theirs to see now: it goes before the page asks again. */
   function forget() {
     setCheck(null);
-    setTyped(null);
+    text.drop();
     void client.resetQueries({ queryKey: jobQuery(businessId, jobId).queryKey });
     void client.resetQueries({ queryKey: query.queryKey });
   }
@@ -161,17 +152,16 @@ export function useEstimateEditor({
   /** The saved estimate as it is right now; null once the page is gone or it is refused. */
   async function readNow(): Promise<HeldEstimate | null> {
     const now = await client.fetchQuery(query);
-    return alive.current ? now : null;
+    return isAlive() ? now : null;
   }
 
   /** An answer takes the place of what was held; text typed since it was sent stays. */
   async function hold(answer: Estimate, previous: Estimate | null, sent?: EstimateForm) {
     // A read asked before the write must not land over it.
     await client.cancelQueries({ queryKey: query.queryKey });
-    if (!alive.current) return;
+    if (!isAlive()) return;
     client.setQueryData(query.queryKey, { newest: answer, previous });
-    const now = typedNow.current;
-    setTyped(now && now.form !== sent ? { form: now.form, base: answer } : null);
+    text.landed(answer, sent);
   }
 
   /** Edits the draft the person saw; null when someone else saved it since. */
@@ -203,16 +193,10 @@ export function useEstimateEditor({
 
   /** Saves what is typed; null when it was not saved, and the page says why. */
   async function save(): Promise<Estimate | null> {
-    const now = typedNow.current;
+    const now = text.typedNow();
     if (!now) return null;
-    const checked = checkEstimateForm(now.form);
-    if (!checked.ok) {
-      setProblems(checked.problems);
-      focusOn(Object.keys(checked.problems)[0] as EstimateFormField);
-      return null;
-    }
-    setProblems({});
-    const { body } = checked;
+    const body = text.checked(now.form);
+    if (!body) return null;
     if (now.base === null) {
       const answer = await keys.withKey(["create", body], (key) =>
         createDraft(businessId, jobId, body, key),
@@ -225,17 +209,17 @@ export function useEstimateEditor({
 
   /** The saved estimate a check may ask about, with nothing left unsaved. */
   async function savedToAsk(): Promise<Estimate | null> {
-    if (!typedNow.current) return base;
+    if (!text.typedNow()) return base;
     const saved = await save();
-    return typedNow.current ? null : saved;
+    return text.typedNow() ? null : saved;
   }
 
   const saysChanged = () => setNotice({ kind: "refused", line: t("estimates.refused.changed") });
 
   const askSend = async () => {
-    const isUnchanged = typedNow.current === null;
+    const isUnchanged = text.typedNow() === null;
     const estimate = await savedToAsk();
-    if (!estimate || !alive.current) return;
+    if (!estimate || !isAlive()) return;
     if (isUnchanged) {
       const now = await readNow();
       if (!now) return;
@@ -265,7 +249,7 @@ export function useEstimateEditor({
 
   const askDecision = async (decision: EstimateDecision) => {
     const estimate = await savedToAsk();
-    if (!estimate || !alive.current) return;
+    if (!estimate || !isAlive()) return;
     setWay(null);
     setCheck({ kind: decision, estimate });
   };
@@ -294,60 +278,75 @@ export function useEstimateEditor({
     await hold(answer, from);
   };
 
-  // Try again runs the action of the draw it is pressed in, with what is typed and online then.
-  const latest = useRef(run);
-  latest.current = run;
+  /** Why it didn't go out. What is typed over a draft stays: a resend is about the version before it. */
+  async function explainResend(error: unknown) {
+    const refused = resendProblem(codeOf(error));
+    if (refused === null) throw error;
+    if (refused.readAgain) await client.invalidateQueries({ queryKey: ["jobs"] });
+    if (isAlive()) setNotice({ kind: "refused", line: refused.line });
+  }
 
-  const change = (next: EstimateForm) =>
-    setTyped(estimateFormChanged(next, base) ? { form: next, base } : null);
+  const resend = async (from: Estimate) => {
+    let answer: Estimate;
+    try {
+      // Another mark or address is another email, with its own key.
+      answer = await keys.withKey(["resend", from.id, from.emailFailedAt, email], (key) =>
+        resendEmail(businessId, from.id, key),
+      );
+    } catch (error) {
+      return explainResend(error);
+    }
+    // A read asked before the answer must not land over it.
+    await client.cancelQueries({ queryKey: query.queryKey });
+    if (!isAlive()) return;
+    client.setQueryData<HeldEstimate | null>(query.queryKey, (now) =>
+      withVersion(now ?? held, answer),
+    );
+    // Not "sent": it may wait for tomorrow. Still marked: the banner stays and says it.
+    if (emailMark(answer) !== null) return;
+    const line = email ? t("estimates.resent", { email }) : t("estimates.resentNoAddress");
+    setNotice({ kind: "done", line });
+  };
 
   return {
-    root,
+    root: text.root,
     form,
+    problems: text.problems,
+    onField: text.onField,
+    onLines: text.onLines,
     shown,
     isEditing,
     actions,
     held,
-    problems,
     notice,
     busy,
     refusedEmail,
     /** Something to price: a blank line is dropped on save. */
     hasItems: form.lines.some((line) => !isBlankEstimateLine(line)),
     /** Unsaved text. */
-    changed: typed !== null,
+    changed,
     /** The held amounts don't fit the form. */
-    amountsStale: typed !== null && amountsChanged(typed.form, typed.base),
-    onField: (field: EstimateFormField, next: EstimateForm) => {
-      change(next);
-      setProblems(({ [field]: _fixed, ...rest }) => rest);
-    },
-    /** An item came or went: `focus` is the item whose text gets the focus. */
-    onLines: (lines: EstimateForm["lines"], focus: number) => {
-      change({ ...form, lines });
-      // Their numbers moved.
-      setProblems(({ taxPercent, validDays, note }) => ({
-        ...(taxPercent && { taxPercent }),
-        ...(validDays && { validDays }),
-        ...(note && { note }),
-      }));
-      focusOn(`lines.${focus}.text`);
-    },
+    amountsStale: changed && pricedAmountsChanged(form, base, rate),
     onSave: () =>
-      void run(async () => {
+      run(async () => {
         await save();
       }),
     onShowSaved: () =>
-      void run(async () => {
+      run(async () => {
         const now = await readNow();
         if (!now) return;
-        setTyped(null);
-        setProblems({});
+        text.drop();
       }),
-    onAskSend: () => void run(askSend),
-    onAskDecision: (decision: EstimateDecision) => void run(() => askDecision(decision)),
+    onAskSend: () => run(askSend),
+    onAskDecision: (decision: EstimateDecision) => run(() => askDecision(decision)),
+    /** The version whose email failed or went to an old address (B532). */
+    marked,
+    canResend,
+    onResend: () => {
+      if (marked) run(() => resend(marked));
+    },
     onRevise: () => {
-      if (shown) void run(() => revise(shown));
+      if (shown) run(() => revise(shown));
     },
     check: check && {
       ...check,
@@ -357,12 +356,12 @@ export function useEstimateEditor({
       onWay: setWay,
       onCancel: () => {
         // An answer on its way decides what shows.
-        if (!running.current) setCheck(null);
+        if (!isRunning()) setCheck(null);
       },
       onConfirm: () => {
         const { kind } = check;
-        if (kind === "send") void run(() => confirmSend(check));
-        else if (way) void run(() => confirmDecision(check, kind, way));
+        if (kind === "send") run(() => confirmSend(check));
+        else if (way) run(() => confirmDecision(check, kind, way));
       },
     },
   };

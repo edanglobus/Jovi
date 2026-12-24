@@ -271,6 +271,8 @@ export interface CloseRequest {
   requestHash: string;
   /** A done close only: saved on the job's customer in the same transaction (B124). */
   customerEmail?: string | undefined;
+  /** The tech the caller saw on the job (B535); left out: not checked. */
+  techId?: string | undefined;
 }
 
 export interface CloseAnswer {
@@ -281,12 +283,13 @@ export interface CloseAnswer {
 /** A `repeat` wrote nothing: its answer is the closed job as it is now (B407). */
 export type CloseOutcome =
   | { outcome: "closed" | "repeat"; answer: CloseAnswer }
-  | { outcome: "not_found" | "illegal" | "reused" };
+  | { outcome: "not_found" | "illegal" | "job_tech_changed" | "reused" };
 
 export interface JobCloseRepo {
   /**
-   * In one transaction: claims the key, locks the job and reads it, asks `decide` for the money,
-   * then closes the job and writes the tech's ledger move. A refusal keeps nothing.
+   * In one transaction: claims the key, locks the job and reads it, and refuses when `techId` is
+   * not the job's tech now. Then asks `decide` for the money, closes the job and writes the tech's
+   * ledger move. A refusal keeps nothing.
    */
   close(
     userId: string,
@@ -476,6 +479,8 @@ export interface JobFilterValues {
   cancelKinds: string[] | null;
   canceledFrom: string | null;
   canceledTo: string | null;
+  /** Only jobs with an unpaid invoice; null for every job. */
+  unpaid: true | null;
 }
 
 export interface JobSearchRequest extends JobFilterValues {
@@ -498,9 +503,9 @@ export interface JobSearchRepo {
 
 /** Where a row stands in the Jobs table (jobs.jobs_table; spec 2026-12-22-1800-jobs-table-api). */
 export interface JobsTablePlace {
-  /** Which part of the table, 0 to 5: late, no tech, not closed, today, days ahead, earlier. */
+  /** Which part of the table, 0 to 5: late, no tech, not closed and unpaid, today, ahead, earlier. */
   place: number;
-  /** Earlier days only, else 0. */
+  /** Earlier days; 1 for unpaid, which so comes after not closed; else 0. */
   daysAgo: number;
   /** The start as the database wrote it, so microseconds survive. */
   start: string;
@@ -510,6 +515,8 @@ export interface JobsTablePlace {
 export interface JobsTableRequest extends JobFilterValues {
   businessId: string;
   needsYou: boolean;
+  /** The app knows unpaid: its reason, its order and its money. */
+  withUnpaid: boolean;
   /** The last row shown and the moment of page one; null for the first page. */
   after: (JobsTablePlace & { moment: string }) | null;
   rows: number;
@@ -644,6 +651,13 @@ export type SendEstimateRefusal =
   | "estimate_changed"
   | "no_customer_email"
   | "no_business_address";
+export type ResendEstimateRefusal =
+  | "estimate_draft"
+  | "estimate_replaced"
+  | "already_decided"
+  | "estimate_expired"
+  | "no_customer_email"
+  | "no_business_address";
 export type ReviseEstimateRefusal = "estimate_draft" | "estimate_approved" | "not_newest";
 
 export type DecideByHandRefusal =
@@ -700,6 +714,11 @@ export interface EstimatesRepo {
     userId: string,
     request: SeenEstimate & OnceRequest,
   ): Promise<OnceEstimateOutcome<SendEstimateRefusal>>;
+  /** Emails it again when a mark is there, else nothing goes out (B532). Counts and throws as send. */
+  resend(
+    userId: string,
+    request: { businessId: string; estimateId: string } & OnceRequest,
+  ): Promise<OnceEstimateOutcome<ResendEstimateRefusal>>;
   revise(
     userId: string,
     request: { businessId: string; estimateId: string } & OnceRequest,

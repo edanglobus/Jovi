@@ -1,5 +1,7 @@
-/* Inter, self-hosted (B339): one variable Latin file from @fontsource-variable/inter, preloaded
-   by index.html. swap shows the fallback at once, then Inter. Path pinned by fonts.test.ts. */
+/* Inter, self-hosted (B339): one variable Latin file from @fontsource-variable/inter. Never
+   preloaded: an Apple device shows its own font and must not download it (B365); the hidden word
+   in index.html asks for it on the others. swap shows the fallback at once, then Inter. Path
+   pinned by fonts.test.ts. */
 @font-face {
   font-family: "Inter";
   font-style: normal;

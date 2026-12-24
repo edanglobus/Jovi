@@ -123,6 +123,7 @@ const doneJob = (parts: Partial<JobListItem> = {}): JobListItem => ({
   closedAt: "2026-12-12T18:30:00.000Z",
   amountCents: 42000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
   ...parts,
 });
 

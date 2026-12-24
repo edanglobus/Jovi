@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakeEmailSender } from "../../../../integrations/email";
 import {
   expectNoCrash,
   inOrderAtJobRow,
@@ -755,5 +756,408 @@ describe("an owner closes a job before Arrived", () => {
     expect(response.status).toBe(409);
     expect(await codeOf(response)).toBe("illegal_status_change");
     expect(await saved(jobId)).toMatchObject({ status: "accepted", ...nothingSaved });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2336-close-for-the-seen-tech (B535)
+describe("a close is for the tech the owner saw", () => {
+  /** Olive's shop: Dani (the shop's first tech) at 35%, Mike at 50%, both without `job.view_all`. */
+  async function twoTechShop() {
+    const s = await shop();
+    const mike = await person();
+    const phone = await db.admin`select phone from auth.users where id = ${mike.userId}`;
+    const invite = await post(s.owner.app, s.owner.bearer, "/v1/invites", {
+      businessId: s.businessId,
+      phone: `+${phone[0]?.phone}`,
+      name: "Mike",
+    });
+    expect(invite.status).toBe(201);
+    const { token } = (await invite.json()) as { token: string };
+    expect((await post(mike.app, mike.bearer, "/v1/invites/join", { token })).status).toBe(200);
+    for (const [userId, percent] of [
+      [s.ann.userId, 35],
+      [mike.userId, 50],
+    ] as const) {
+      await db.admin`
+        update identity.memberships set tech_percent = ${percent}
+         where business_id = ${s.businessId} and user_id = ${userId}`;
+    }
+    return {
+      ...s,
+      dani: s.ann,
+      mike: { ...mike, bearer: (await db.tokenFor(mike.userId)).bearer },
+      ownerAgain: { ...s.owner, app: db.app({ db: db.openDb(2) }) },
+    };
+  }
+  type Two = Awaited<ReturnType<typeof twoTechShop>>;
+
+  // One shop for all: each person opens a pool, and a shop per test runs out of connections.
+  let s: Two;
+  beforeAll(async () => {
+    s = await twoTechShop();
+  }, 60_000);
+
+  const giveToMike = (s: Two, jobId: string) =>
+    post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/take-back`, {
+      businessId: s.businessId,
+      techId: s.mike.userId,
+      allowOverlap: true,
+    });
+  /** Dani's accepted job, given to Mike. */
+  async function mikesJob(s: Two) {
+    const jobId = await annsJob(s);
+    const given = await giveToMike(s, jobId);
+    expect(given.status, await given.clone().text()).toBe(200);
+    return jobId;
+  }
+
+  /** $200.00 in cash with a $40.00 part the tech paid. */
+  const money = (s: Two) => ({
+    businessId: s.businessId,
+    amountCents: 20_000,
+    parts: [{ name: "Cylinder", quantity: 1, costCents: 4_000, paidBy: "tech" }],
+    paymentMethod: "cash",
+  });
+  const doneFor = (s: Two, techId?: string) => ({
+    ...money(s),
+    result: "done",
+    customerEmail: "dana@example.com",
+    ...(techId ? { techId } : {}),
+  });
+  const canceledFor = (s: Two, techId: string) => ({
+    businessId: s.businessId,
+    result: "customer_canceled",
+    cancelReason: "No one home",
+    techId,
+  });
+  const closeAs = (caller: Person, jobId: string, body: unknown, key: string = randomUUID()) =>
+    post(caller.app, caller.bearer, `/v1/jobs/${jobId}/close`, body, key);
+  const previewAs = (s: Two, caller: Person, jobId: string, techId?: string) =>
+    post(caller.app, caller.bearer, `/v1/jobs/${jobId}/close-preview`, {
+      ...money(s),
+      ...(techId ? { techId } : {}),
+    });
+
+  const movesOf = async (jobId: string) =>
+    (
+      await db.admin`
+        select tech_id, cents from ledger.entries where job_id = ${jobId} order by created_at, id`
+    ).map((move) => ({ techId: move.tech_id, cents: Number(move.cents) }));
+
+  /** Everything a close may write, to compare before and after a refusal. */
+  async function everythingOf(jobId: string) {
+    const [row] = await db.admin`
+      select to_jsonb(j) as job, c.email,
+             (select count(*)::int from jobs.job_parts p where p.job_id = j.id) as parts,
+             (select count(*)::int from jobs.job_events e where e.job_id = j.id) as events,
+             (select count(*)::int from platform.outbox o
+               where o.payload ->> 'jobId' = j.id::text) as outbox
+        from jobs.jobs j join customers.customers c on c.id = j.customer_id
+       where j.id = ${jobId}`;
+    return { ...row, moves: await movesOf(jobId) };
+  }
+
+  const expectRefused = async (response: Response, code: string) => {
+    expect(response.status, await response.clone().text()).toBe(409);
+    expect(await codeOf(response)).toBe(code);
+  };
+
+  it("Given Dani's arrived job, when Olive closes it with Dani's id, then it is done with Dani's percent and the one ledger move is Dani's", async () => {
+    const jobId = await arrivedJob(s);
+
+    const response = await closeAs(s.owner, jobId, doneFor(s, s.dani.userId));
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      job: { status: "done" },
+      close: { money: { techPercent: 35 } },
+    });
+    expect(await movesOf(jobId)).toEqual([{ techId: s.dani.userId, cents: -10_400 }]);
+  });
+
+  it("Given the job is Mike's now, when Olive closes it with Dani's id, as done or as customer canceled, then the answer is 409 `job_tech_changed` and nothing is saved: no status, money, parts, event, ledger move, customer email or outbox row", async () => {
+    const jobId = await mikesJob(s);
+    const before = await everythingOf(jobId);
+
+    const done = await closeAs(s.owner, jobId, doneFor(s, s.dani.userId));
+    const canceled = await closeAs(s.owner, jobId, canceledFor(s, s.dani.userId));
+
+    await expectRefused(done, "job_tech_changed");
+    await expectRefused(canceled, "job_tech_changed");
+    expect(await everythingOf(jobId)).toEqual(before);
+  });
+
+  it("Given that 409, when the same key comes with Mike's id, then it closes once, with Mike's percent and move", async () => {
+    const jobId = await mikesJob(s);
+    const key = randomUUID();
+    await expectRefused(
+      await closeAs(s.owner, jobId, doneFor(s, s.dani.userId), key),
+      "job_tech_changed",
+    );
+
+    const response = await closeAs(s.owner, jobId, doneFor(s, s.mike.userId), key);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({ close: { money: { techPercent: 50 } } });
+    expect(await movesOf(jobId)).toEqual([{ techId: s.mike.userId, cents: -8_000 }]);
+  });
+
+  it("Given Olive's close with Dani's id waits at the job row behind a change to Mike, then it gets 409 `job_tech_changed` and there is no ledger move", async () => {
+    const jobId = await annsJob(s);
+
+    const [given, closed] = (await inOrderAtJobRow(db.admin, jobId, [
+      () => giveToMike(s, jobId),
+      () => closeAs(s.ownerAgain, jobId, doneFor(s, s.dani.userId)),
+    ])) as [Response, Response];
+
+    await expectNoCrash([given, closed]);
+    expect(given.status).toBe(200);
+    await expectRefused(closed, "job_tech_changed");
+    expect(await movesOf(jobId)).toEqual([]);
+  });
+
+  it("Given the job is Mike's now, when a close comes without `techId`, then it closes for Mike as before", async () => {
+    const jobId = await mikesJob(s);
+
+    const response = await closeAs(s.owner, jobId, doneFor(s));
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await movesOf(jobId)).toEqual([{ techId: s.mike.userId, cents: -8_000 }]);
+  });
+
+  it("Given a close with Dani's id that landed, when the same key and body come again, then the answer is the closed job and there is one move", async () => {
+    const jobId = await arrivedJob(s);
+    const key = randomUUID();
+    const first = await closeAs(s.owner, jobId, doneFor(s, s.dani.userId), key);
+
+    const again = await closeAs(s.ownerAgain, jobId, doneFor(s, s.dani.userId), key);
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(await again.json()).toEqual(await first.json());
+    expect(await movesOf(jobId)).toHaveLength(1);
+  });
+
+  it("Given the job is new, or Mike's and done, when Olive closes it with Dani's id, then the answer is 409 `illegal_status_change`", async () => {
+    const fresh = await newJob(s);
+    const done = await mikesJob(s);
+    expect((await closeAs(s.owner, done, doneFor(s))).status).toBe(200);
+
+    const onNew = await closeAs(s.owner, fresh, doneFor(s, s.dani.userId));
+    const onDone = await closeAs(s.owner, done, doneFor(s, s.dani.userId));
+
+    await expectRefused(onNew, "illegal_status_change");
+    await expectRefused(onDone, "illegal_status_change");
+  });
+
+  it("Given Dani's id in upper case, when Olive closes Dani's job, then it closes", async () => {
+    const jobId = await arrivedJob(s);
+
+    const response = await closeAs(s.owner, jobId, doneFor(s, s.dani.userId.toUpperCase()));
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await movesOf(jobId)).toHaveLength(1);
+  });
+
+  it("Given Dani's job, when Olive asks for the preview with Dani's id, then it answers Dani's split", async () => {
+    const jobId = await arrivedJob(s);
+
+    const response = await previewAs(s, s.owner, jobId, s.dani.userId);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      preview: { techPercent: 35, techShareCents: 9_600, balanceChangeCents: -10_400 },
+    });
+  });
+
+  it("Given the job is Mike's now, when Olive asks for the preview with Dani's id, then the answer is 409 `job_tech_changed`; without `techId` it is Mike's split", async () => {
+    const jobId = await mikesJob(s);
+
+    const named = await previewAs(s, s.owner, jobId, s.dani.userId);
+    const unnamed = await previewAs(s, s.owner, jobId);
+
+    await expectRefused(named, "job_tech_changed");
+    expect(unnamed.status).toBe(200);
+    expect(await unnamed.json()).toMatchObject({
+      preview: { techPercent: 50, techShareCents: 12_000 },
+    });
+  });
+
+  it("Given a new job, when Olive asks for the preview with Dani's id, then the answer is 409 `illegal_status_change`", async () => {
+    const jobId = await newJob(s);
+
+    const response = await previewAs(s, s.owner, jobId, s.dani.userId);
+
+    await expectRefused(response, "illegal_status_change");
+  });
+
+  it("Given the job is Mike's now, when Dani closes it or asks for its preview with Dani's id, then the answer is 404", async () => {
+    const jobId = await mikesJob(s);
+
+    const closed = await closeAs(s.dani, jobId, doneFor(s, s.dani.userId));
+    const previewed = await previewAs(s, s.dani, jobId, s.dani.userId);
+
+    expect([closed.status, previewed.status]).toEqual([404, 404]);
+    expect(await movesOf(jobId)).toEqual([]);
+  });
+
+  it("Given a job of business A, when the owner of business B closes it or asks for its preview with its tech's id, then the answer is 404", async () => {
+    const b = await shop();
+    const jobId = await arrivedJob(s);
+    const asB = { ...s, businessId: b.businessId };
+
+    const closed = await closeAs(b.owner, jobId, doneFor(asB, s.dani.userId));
+    const previewed = await previewAs(asB, b.owner, jobId, s.dani.userId);
+
+    expect([closed.status, previewed.status]).toEqual([404, 404]);
+    expect(await movesOf(jobId)).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0620-customer-email-after-close (B496).
+describe("a tech fills an empty customer email, never changes one", () => {
+  /** A receipt and an invoice are only sent with the business's address. */
+  const giveAddress = (s: Shop) => db.admin`
+    update identity.businesses
+       set address_street = '412 7th St', address_city = 'Austin', address_region = 'TX',
+           address_postal_code = '78701', address_country = 'US'
+     where id = ${s.businessId}`;
+  /** The job's customer gets a saved email, as the owner would have typed it. */
+  const saveEmail = (jobId: string, email: string) => db.admin`
+    update customers.customers set email = ${email}
+     where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+  const emailOf = async (jobId: string) => {
+    const [row] = await db.admin<{ email: string | null }[]>`
+      select c.email from jobs.jobs j join customers.customers c on c.id = j.customer_id
+       where j.id = ${jobId}`;
+    return row?.email;
+  };
+  const closeWith = (
+    s: Shop,
+    caller: Person,
+    jobId: string,
+    customerEmail?: string,
+    key: string = randomUUID(),
+  ) =>
+    post(
+      caller.app,
+      caller.bearer,
+      `/v1/jobs/${jobId}/close`,
+      { ...closeBody(s, 20_000), ...(customerEmail ? { customerEmail } : {}) },
+      key,
+    );
+  /** The same answer but for what differs between any two jobs: ids, numbers and times. */
+  const shapeOf = async (response: Response) =>
+    (await response.text())
+      .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "id")
+      .replace(/\d{4}-\d\d-\d\dT[0-9:.+]+Z?/g, "time")
+      .replace(/"number":\d+/g, '"number":0');
+
+  it("Given a customer with a saved email, when the tech closes the job done with another `customerEmail`, then the close answers 200 as without it, the saved email stays and the receipt goes to the saved one", async () => {
+    const s = await shop();
+    await giveAddress(s);
+    const email = createFakeEmailSender();
+    const app = db.app({ db: db.openDb(2), email });
+    const ann = { ...s.ann, app };
+    const plain = await arrivedJob(s);
+    const jobId = await arrivedJob(s);
+    await saveEmail(plain, "plain@example.com");
+    await saveEmail(jobId, "saved@example.com");
+
+    const without = await closeWith(s, ann, plain);
+    const response = await closeWith(s, ann, jobId, "ann@example.com");
+    await app.outbox.deliverDue();
+
+    expect([without.status, response.status]).toEqual([200, 200]);
+    expect(await shapeOf(response)).toBe(await shapeOf(without));
+    expect(await emailOf(jobId)).toBe("saved@example.com");
+    const to = email.sent.map((message) => message.to);
+    expect(to).toContain("saved@example.com");
+    expect(to).not.toContain("ann@example.com");
+  });
+
+  it("Given that closed job, when the tech sends its invoice, then the owner reads `sentTo` as the saved email", async () => {
+    const s = await shop();
+    await giveAddress(s);
+    const jobId = await arrivedJob(s);
+    await saveEmail(jobId, "saved@example.com");
+    expect((await closeWith(s, s.ann, jobId, "ann@example.com")).status).toBe(200);
+    const made = await post(
+      s.ann.app,
+      s.ann.bearer,
+      `/v1/jobs/${jobId}/invoices`,
+      { businessId: s.businessId, lines: [{ text: "Rekey", quantity: 1, unitCents: 20_000 }] },
+      randomUUID(),
+    );
+    expect(made.status, await made.clone().text()).toBe(201);
+    const { invoice } = (await made.json()) as { invoice: { id: string } };
+
+    const sent = await post(
+      s.ann.app,
+      s.ann.bearer,
+      `/v1/invoices/${invoice.id}/send`,
+      { businessId: s.businessId },
+      randomUUID(),
+    );
+
+    expect(sent.status, await sent.clone().text()).toBe(200);
+    const read = await s.owner.app.request(
+      `/v1/invoices/${invoice.id}?businessId=${s.businessId}`,
+      {
+        headers: { authorization: `Bearer ${s.owner.bearer}` },
+      },
+    );
+    expect(await read.json()).toMatchObject({ invoice: { sentTo: "saved@example.com" } });
+  });
+
+  it("Given a customer with a saved email, when the owner closes the job done with another `customerEmail`, then the new one is saved", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    await saveEmail(jobId, "saved@example.com");
+
+    const response = await closeWith(s, s.owner, jobId, "new@example.com");
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await emailOf(jobId)).toBe("new@example.com");
+  });
+
+  it("Given a person who owns A and is a tech in B, when they close a job for B with another `customerEmail`, then B's saved email stays; on their own job in A it is replaced", async () => {
+    const a = await shop();
+    const b = await shop();
+    const [user] = await db.admin`select phone from auth.users where id = ${a.owner.userId}`;
+    const invite = await post(b.owner.app, b.owner.bearer, "/v1/invites", {
+      businessId: b.businessId,
+      phone: `+${user?.phone}`,
+      name: "Olive",
+    });
+    expect(invite.status, await invite.clone().text()).toBe(201);
+    const { token } = (await invite.json()) as { token: string };
+    const joined = await post(a.owner.app, a.owner.bearer, "/v1/invites/join", { token });
+    expect(joined.status, await joined.clone().text()).toBe(200);
+    const both: Person = { ...a.owner, bearer: (await db.tokenFor(a.owner.userId)).bearer };
+    const inB = await newJob(b);
+    const assigned = await post(b.owner.app, b.owner.bearer, `/v1/jobs/${inB}/assign`, {
+      businessId: b.businessId,
+      techId: both.userId,
+      allowOverlap: true,
+    });
+    expect(assigned.status, await assigned.clone().text()).toBe(200);
+    for (const status of ["on_the_way", "arrived"]) {
+      const moved = await post(both.app, both.bearer, `/v1/jobs/${inB}/status`, {
+        businessId: b.businessId,
+        status,
+      });
+      expect(moved.status, await moved.clone().text()).toBe(200);
+    }
+    const inA = await arrivedJob(a);
+    await saveEmail(inB, "b-saved@example.com");
+    await saveEmail(inA, "a-saved@example.com");
+
+    const closedB = await closeWith(b, both, inB, "olive@example.com");
+    const closedA = await closeWith(a, both, inA, "a-new@example.com");
+
+    expect(closedB.status, await closedB.clone().text()).toBe(200);
+    expect(closedA.status, await closedA.clone().text()).toBe(200);
+    expect(await emailOf(inB)).toBe("b-saved@example.com");
+    expect(await emailOf(inA)).toBe("a-new@example.com");
   });
 });

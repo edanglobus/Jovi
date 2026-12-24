@@ -1,6 +1,8 @@
 // node scripts/brand-icons.mjs: draws every app icon file again from design/brand/app-icon.svg.
-// Run it after the icon changes. Needs Chromium (PLAYWRIGHT_CHROMIUM_PATH, or Playwright's own).
-import { copyFileSync, readFileSync } from "node:fs";
+// Run it after the icon changes. Needs Chromium (PLAYWRIGHT_CHROMIUM_PATH, or Playwright's own)
+// and `cwebp` (apt or brew: `webp`).
+import { execFileSync } from "node:child_process";
+import { copyFileSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -35,3 +37,8 @@ for (const { path, svg, size } of pictures) {
   await page.screenshot({ path, omitBackground: true });
 }
 await browser.close();
+
+// In the app's bundle, unlike the others: the same pixels as WebP are smaller (B575).
+const mark = `${assets}/app-mark.png`;
+execFileSync("cwebp", ["-quiet", "-lossless", "-z", "9", mark, "-o", `${assets}/app-mark.webp`]);
+rmSync(mark);

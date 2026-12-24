@@ -15,7 +15,7 @@ export interface Caller {
    * The verifier always sets it. Optional so hand-made test callers need not; absent means false.
    */
   businessesTruncated?: boolean;
-  /** The Supabase session of this token (`session_id` claim); only web session start reads it. */
+  /** The Supabase session of this token (`session_id` claim), as sent: check it is a UUID before use. */
   sessionId?: string;
   /**
    * The Bearer token itself, set by the auth middleware. Only the files module reads it, to sign

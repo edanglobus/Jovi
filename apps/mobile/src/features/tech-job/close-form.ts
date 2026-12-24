@@ -3,12 +3,14 @@
 // The parts, method, body and key rules moved down to @jovi/shared, for the web too (B321).
 import {
   type CloseBody,
+  cleanLines,
   customerEmailSchema,
   doneCloseBody,
   MAX_CLOSE_CENTS,
   type MethodPick,
   type MoneyParty,
   needsPartsConfirm,
+  oneLine,
   type PartDraft,
   pickMethod,
 } from "@jovi/shared";
@@ -113,23 +115,38 @@ export interface TypedPart {
 
 export const noPart = (): TypedPart => ({ name: "", price: "", paidBy: "business" });
 
+/** The name as it is added: one clean line, "" when nothing readable is typed (B552). */
+export const partName = (part: TypedPart): string => oneLine(part.name);
+
+export const isPartTyped = (part: TypedPart): boolean =>
+  partName(part) !== "" || oneLine(part.price) !== "";
+
 /** What Close job does: a part that is typed but not added first, then the F4 question, then send. */
 export function nextAction(form: CloseForm, part: TypedPart): "part_waits" | "confirm" | "send" {
-  if (part.name.trim() !== "" || part.price.trim() !== "") return "part_waits";
+  if (isPartTyped(part)) return "part_waits";
   return needsPartsConfirm(amountCents(form.amountText), form.parts) ? "confirm" : "send";
 }
 
 export type CloseChoice = { kind: "done"; form: CloseForm } | { kind: "canceled"; reason: string };
+
+/**
+ * The person signed in, as the tech the job was seen for (B572): the API refuses the close when the
+ * job is someone else's by then. Null is signed out only, and leaves the field out.
+ */
+export const ownId = (userId: string | null) => (userId === null ? {} : { techId: userId });
 
 /** The body for Close job, or null while something it needs is missing. */
 export function closeBody(
   businessId: string,
   choice: CloseChoice,
   confirmPartsAboveAmount: boolean,
+  userId: string | null,
 ): CloseBody | null {
   if (choice.kind === "canceled") {
-    const cancelReason = choice.reason.trim();
-    return cancelReason ? { businessId, result: "customer_canceled", cancelReason } : null;
+    const cancelReason = cleanLines(choice.reason);
+    return cancelReason
+      ? { businessId, result: "customer_canceled", cancelReason, ...ownId(userId) }
+      : null;
   }
   const { form } = choice;
   if (!form.paymentMethod || emailProblem(form.email)) return null;
@@ -141,6 +158,7 @@ export function closeBody(
     parts,
     paymentMethod,
     paidTo,
+    ...ownId(userId),
   };
   return {
     ...doneCloseBody(done, confirmPartsAboveAmount),

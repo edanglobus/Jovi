@@ -12,7 +12,7 @@ import {
 } from "../../ui";
 import { jobTypesQuery } from "../api";
 import { drillChip } from "../drill";
-import { type JobFilters, NO_FILTERS } from "../jobs";
+import { type JobFilters, NO_FILTERS, type QuickView, withView } from "../jobs";
 import { useJobPanel } from "./use-job-panel";
 import { useJobsPages } from "./use-jobs-pages";
 
@@ -60,15 +60,44 @@ function useAskedDrill(
 }
 
 /**
- * The jobs page's state. `drill` comes from the URL (B266); `onDropDrill` leaves it (goes to
- * /jobs), on ×, Clear filters or a business change.
+ * The view a link opened (`/jobs?view=unpaid`, B463). A new one in the URL starts the list over on it;
+ * when the page moves to another view, for any reason, the URL is left.
  */
-export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void = () => undefined) {
+function useLinkedView(
+  linked: QuickView | null,
+  filters: JobFilters,
+  startOver: (next: JobFilters) => void,
+  onLeave: () => void,
+) {
+  const [shown, setShown] = useState(linked);
+  if (shown !== linked) {
+    setShown(linked);
+    // Not when the page already moved on: its own pick stays.
+    if (linked !== null) startOver(withView(NO_FILTERS, linked));
+    else if (filters.view === shown) startOver(NO_FILTERS);
+  }
+  const movedOn = linked !== null && filters.view !== linked;
+  useEffect(() => {
+    if (movedOn) onLeave();
+  }, [movedOn, onLeave]);
+}
+
+/**
+ * The jobs page's state. `drill` (B266) and `linked` (B463) come from the URL; `onLeaveUrl` goes to
+ * the plain /jobs, on ×, Clear filters or a business change.
+ */
+export function useJobs(
+  drill: JobsDrill | null = null,
+  linked: QuickView | null = null,
+  onLeaveUrl: () => void = () => undefined,
+) {
   const businesses = useBusinesses();
   const businessId = viewAllBusiness(businesses);
   const day = useBusinessDay(businessId);
   const { timeZone, techs } = day;
-  const [filters, setFilters] = useState<JobFilters>(NO_FILTERS);
+  const [filters, setFilters] = useState<JobFilters>(
+    linked ? withView(NO_FILTERS, linked) : NO_FILTERS,
+  );
   const [search, setSearch] = useState("");
   // Set once older jobs were asked for past Last 7 days: how many rows page one then brings.
   const [firstLimit, setFirstLimit] = useState<number | null>(null);
@@ -79,16 +108,20 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     setSelectedId(null);
   }, []);
   const { asked: q, setAsked } = useDebouncedSearch(search, toPageOne);
+  const startOver = (next: JobFilters) => {
+    setFilters(next);
+    setSearch("");
+    setAsked(undefined);
+    toPageOne();
+  };
+  useLinkedView(linked, filters, startOver, onLeaveUrl);
   // A new business starts clean, set during render so no search asks B with A's cursor or techs.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
-    setFilters(NO_FILTERS);
-    setSearch("");
-    setAsked(undefined);
-    toPageOne();
+    startOver(NO_FILTERS);
   }
-  const askedDrill = useAskedDrill(businessId, drill, onDropDrill, toPageOne);
+  const askedDrill = useAskedDrill(businessId, drill, onLeaveUrl, toPageOne);
   const drillName = useDrillChip(businessId, askedDrill, techs);
   const list = useJobsPages({
     businessId,
@@ -118,6 +151,7 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     toPageOne();
   };
   return {
+    businessId,
     page: list.page,
     shownDate: list.shownDate,
     state: list.state,
@@ -136,12 +170,10 @@ export function useJobs(drill: JobsDrill | null = null, onDropDrill: () => void 
     onFilters: changeFilters,
     onReset: () => changeFilters(NO_FILTERS),
     onClearFilters: () => {
-      changeFilters(NO_FILTERS);
-      setSearch("");
-      setAsked(undefined);
-      if (askedDrill) onDropDrill();
+      startOver(NO_FILTERS);
+      if (askedDrill) onLeaveUrl();
     },
-    onDropDrill,
+    onDropDrill: onLeaveUrl,
     onSelect: setSelectedId,
     onCloseJob: () => setSelectedId(null),
     /** Assign tech in a row: the job's panel, where each tech has Assign (B374). */

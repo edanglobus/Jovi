@@ -1,5 +1,6 @@
+import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Button, buttonStyle, Dialog, Icon, muted, OverPanel, offStyle, text } from "../../ui";
+import { muted, PanelCheck, text } from "../../ui";
 import type { BusyDialog } from "../assign";
 
 export interface TechBusyProps {
@@ -23,48 +24,40 @@ export function TechBusyDialog({
   onAnyway,
 }: TechBusyProps) {
   return (
-    <OverPanel>
-      <Dialog title={dialog.title} onClose={onPickAnother} icon={<Icon name="warning" />}>
-        <p style={{ ...text("body"), ...muted, margin: 0 }}>{dialog.body}</p>
-        {dialog.freeAt ? (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "var(--space-sm)",
-              alignSelf: "stretch",
-              padding: "var(--space-md)",
-              borderRadius: "var(--radius-md)",
-              background: "var(--color-soft)",
-            }}
-          >
-            <p style={{ ...text("caption"), ...muted, margin: 0 }}>{dialog.freeAt}</p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-sm)" }}>
-              {dialog.free.map((tech) => (
-                <Button key={tech.id} variant="ghost" onPress={() => onPickFree(tech.id)}>
-                  {tech.name}
-                </Button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        <Button onPress={onPickAnother}>{t("calendar.assign.pickAnother")}</Button>
-        <button
-          type="button"
-          onClick={onAnyway}
-          disabled={sending}
+    <PanelCheck
+      icon="warning"
+      title={dialog.title}
+      description={dialog.body}
+      main="stay"
+      stay={{ label: t("calendar.assign.pickAnother"), onPress: onPickAnother }}
+      go={{ label: anyway, onPress: onAnyway, disabled: sending }}
+    >
+      {dialog.freeAt ? (
+        <div
           style={{
-            ...buttonStyle("ghost"),
-            border: "none",
-            background: "transparent",
-            color: "var(--color-accent)",
-            ...(sending && offStyle),
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-sm)",
+            padding: "var(--space-md)",
+            borderRadius: "var(--radius-md)",
+            background: "var(--color-soft)",
           }}
         >
-          {anyway}
-        </button>
-      </Dialog>
-    </OverPanel>
+          <p style={{ ...text("caption"), ...muted, margin: 0 }}>{dialog.freeAt}</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-sm)" }}>
+            {dialog.free.map((tech) => (
+              <Button
+                key={tech.id}
+                variant="secondary"
+                size="sm"
+                onClick={() => onPickFree(tech.id)}
+              >
+                {tech.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </PanelCheck>
   );
 }

@@ -394,6 +394,11 @@ paths:
                       worksAlone:
                         description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
                         type: boolean
+                      taxBasisPoints:
+                        description: "The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"
+                        type: integer
+                        minimum: 0
+                        maximum: 10000
                     required:
                       - id
                       - name
@@ -461,9 +466,10 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     patch:
       operationId: updateBusinessDetails
-      summary: Change the business's name, phone, address, time zone, Google place, settle-up day or
-        whether the owner works alone. Only the fields sent change; phone or address null clears it,
-        an address is sent whole. Answers the whole business
+      summary:
+        Change the business's name, phone, address, time zone, Google place, settle-up day, tax
+        rate or whether the owner works alone. Only the fields sent change; phone, address or tax
+        rate null clears it, an address is sent whole. Answers the whole business
       tags:
         - identity
       security:
@@ -569,6 +575,16 @@ paths:
                 worksAlone:
                   description: B537; what the owner says in setup. The tech share and invites stay as they are
                   type: boolean
+                taxBasisPoints:
+                  description:
+                    B487; the tax rate a new estimate starts with, 825 is 8.25%. null clears it. Saved
+                    estimates and invoices never change
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000
+                      description: "Tax rate in basis points: 825 is 8.25%"
+                    - type: "null"
       responses:
         "200":
           description: Done
@@ -683,6 +699,11 @@ paths:
                       worksAlone:
                         description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
                         type: boolean
+                      taxBasisPoints:
+                        description: "The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"
+                        type: integer
+                        minimum: 0
+                        maximum: 10000
                     required:
                       - id
                       - name
@@ -7559,8 +7580,17 @@ paths:
                       description: The person confirmed parts that cost more than the amount (B32)
                       type: boolean
                     customerEmail:
-                      description: Saved on the job's customer; leave out to keep the saved one
+                      description:
+                        Fills the job's customer only where it has no email; only someone who creates jobs
+                        replaces a saved one. Leave out to keep it
                       type: string
+                    techId:
+                      description:
+                        The job's tech the person saw. Always send it; without it (older apps) the close is for
+                        the job's tech of now, unchecked
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                   required:
                     - businessId
                     - result
@@ -7579,6 +7609,13 @@ paths:
                       type: string
                       minLength: 1
                       maxLength: 300
+                    techId:
+                      description:
+                        The job's tech the person saw. Always send it; without it (older apps) the close is for
+                        the job's tech of now, unchecked
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                   required:
                     - businessId
                     - result
@@ -7863,6 +7900,10 @@ paths:
 
             illegal_status_change: Done needs an arrived job, or with job.view_all an accepted, on
             the way or arrived one; customer canceled needs an accepted, on the way or arrived job
+
+
+            job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
+            again
 
 
             parts_above_amount_not_confirmed: The parts cost more than the amount and
@@ -8212,7 +8253,8 @@ paths:
 
 
             validation_failed: The reason is missing, blank or longer than 300 characters (B259), or
-            techPercent is not a whole percent 0 to 100 (B260)
+            has a control character other than a tab or line break, or half a surrogate pair (B571),
+            or techPercent is not a whole percent 0 to 100 (B260)
           content:
             application/json:
               schema:
@@ -12082,6 +12124,10 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                unpaid:
+                  description: Only jobs with a sent invoice not marked paid
+                  type: boolean
+                  const: true
       responses:
         "200":
           description: Done
@@ -12182,6 +12228,31 @@ paths:
                                 - venmo
                             - type: "null"
                           description: Done jobs only
+                        unpaidInvoice:
+                          anyOf:
+                            - type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  description: "The sent version: payInvoice takes it"
+                                number:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                totalCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                  description: What the customer owes, tax too
+                              required:
+                                - id
+                                - number
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
+                          description: Null when nothing is owed, and without job.close in the business
                       required:
                         - id
                         - businessId
@@ -12198,6 +12269,7 @@ paths:
                         - closedAt
                         - amountCents
                         - paymentMethod
+                        - unpaidInvoice
                       additionalProperties: false
                   nextCursor:
                     type:
@@ -12222,10 +12294,16 @@ paths:
                           minimum: -9007199254740991
                           maximum: 9007199254740991
                           description: Sum of amounts of the matching done jobs
+                        unpaidCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description: Sum of the unpaid invoices of the matching jobs
                       required:
                         - businessId
                         - jobs
                         - amountCents
+                        - unpaidCents
                       additionalProperties: false
                     description: One per business with a match; money is never added across businesses
                 required:
@@ -12461,8 +12539,19 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                unpaid:
+                  description: Only jobs with a sent invoice not marked paid
+                  type: boolean
+                  const: true
                 needsYou:
                   description: Only jobs that need you
+                  type: boolean
+                  const: true
+                withUnpaid:
+                  description:
+                    "This app knows unpaid: unpaid done jobs come under Needs you with the reason unpaid,
+                    and their money is in unpaidCents. Left out, the reasons, groups and money are
+                    as before"
                   type: boolean
                   const: true
               required:
@@ -12567,6 +12656,31 @@ paths:
                                 - venmo
                             - type: "null"
                           description: Done jobs only
+                        unpaidInvoice:
+                          anyOf:
+                            - type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  description: "The sent version: payInvoice takes it"
+                                number:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                totalCents:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                  description: What the customer owes, tax too
+                              required:
+                                - id
+                                - number
+                                - totalCents
+                              additionalProperties: false
+                            - type: "null"
+                          description: Null when nothing is owed, and without job.close in the business
                         day:
                           type: string
                           format: date
@@ -12586,6 +12700,7 @@ paths:
                                 - late
                                 - no_tech
                                 - not_closed
+                                - unpaid
                             - type: "null"
                           description: Null when it can wait
                         lateSince:
@@ -12616,6 +12731,7 @@ paths:
                         - closedAt
                         - amountCents
                         - paymentMethod
+                        - unpaidInvoice
                         - day
                         - quotedPriceCents
                         - needsYou
@@ -12675,12 +12791,17 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: paidCents plus stillToDoCents
+                        description: paidCents plus unpaidCents plus stillToDoCents
                       paidCents:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Amounts of done jobs; a done job counts as paid for now
+                        description: Amounts of done jobs, but with withUnpaid the unpaid ones
+                      unpaidCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Unpaid invoices; 0 without withUnpaid
                       stillToDoCents:
                         type: integer
                         minimum: -9007199254740991
@@ -12690,6 +12811,7 @@ paths:
                       - jobs
                       - totalCents
                       - paidCents
+                      - unpaidCents
                       - stillToDoCents
                     additionalProperties: false
                   needsYouJobs:
@@ -13594,6 +13716,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -13637,6 +13778,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -13867,6 +14010,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -13910,6 +14072,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -14111,6 +14275,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -14154,6 +14337,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -14405,6 +14590,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -14448,6 +14652,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -14694,6 +14900,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -14737,6 +14962,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -14819,9 +15046,335 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           description:
-            "rate_limited: Too many estimate emails in an hour: for this job (all versions), to
-            this address or by this caller. Nothing was sent. Retry-After says when to try again; a
-            repeat of an Idempotency-Key does not count"
+            "rate_limited: Too many estimate emails in an hour, sends and resends together: for
+            this job (all versions), to this address or by this caller. Nothing was sent.
+            Retry-After says when to try again; a repeat of an Idempotency-Key does not count"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/estimates/{estimateId}/resend:
+    post:
+      operationId: resendEstimate
+      summary:
+        Email a sent estimate again, to the customer's saved email now, when its last email failed
+        (emailFailedAt) or that email changed since (emailChanged). Else no second email goes out
+        and it answers the estimate as it is. Lines, price and validUntil stay
+      tags:
+        - jobs
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: estimateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - businessId
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estimate:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      jobId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      number:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Shown as E-<number>; the same on every version
+                      version:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                      previousVersionId:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - sent
+                          - approved
+                          - declined
+                          - expired
+                          - replaced
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            quantity:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                              description: quantity x unitCents
+                          required:
+                            - text
+                            - quantity
+                            - unitCents
+                            - totalCents
+                          additionalProperties: false
+                      subtotalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxBasisPoints:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: subtotal x rate, rounded half up to a cent
+                      totalCents:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      validDays:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      note:
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      sentAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      validUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
+                      decidedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description: When it was approved or declined
+                      decidedHow:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - email_link
+                              - phone
+                              - in_person
+                              - message
+                          - type: "null"
+                        description: null until it is decided
+                      decidedBy:
+                        anyOf:
+                          - type: string
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          - type: "null"
+                        description: The person who marked it by hand; null for the email link or until decided
+                    required:
+                      - id
+                      - businessId
+                      - jobId
+                      - number
+                      - version
+                      - previousVersionId
+                      - status
+                      - lines
+                      - subtotalCents
+                      - taxBasisPoints
+                      - taxCents
+                      - totalCents
+                      - validDays
+                      - note
+                      - createdAt
+                      - updatedAt
+                      - sentAt
+                      - validUntil
+                      - emailFailedAt
+                      - emailChanged
+                      - decidedAt
+                      - decidedHow
+                      - decidedBy
+                    additionalProperties: false
+                required:
+                  - estimate
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            idempotency_key_required: The Idempotency-Key header is missing or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or no such estimate or job they can price"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
+            job_closed: The job is done or canceled: its price is settled
+
+
+            estimate_draft: The estimate is a draft: send it first
+
+
+            estimate_replaced: A newer version was sent: resend that one
+
+
+            already_decided: This or another version was decided already
+
+
+            estimate_expired: Its price is not valid any more: make a new version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: >-
+            no_customer_email: The job's customer has no email to send the estimate to
+
+
+            no_business_address: The business has no postal address, which every customer email must
+            show
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description:
+            "rate_limited: Too many estimate emails in an hour, sends and resends together: for
+            this job (all versions), to this address or by this caller. Nothing was sent.
+            Retry-After says when to try again; a repeat of an Idempotency-Key does not count"
           content:
             application/json:
               schema:
@@ -14998,6 +15551,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -15041,6 +15613,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -15313,6 +15887,25 @@ paths:
                             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                           - type: "null"
                         description: sentAt + validDays; null if it was never sent
+                      emailFailedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When its last email failed for good: the provider refused it, or every try failed.
+                          Null while it is being tried, once it goes out, after resendEstimate
+                          (until that fails too), and once the customer can't answer any more
+                          (decided, expired, replaced, job closed). Always null to a technician who
+                          added the job: the owner sees it (B532)"
+                      emailChanged:
+                        type: boolean
+                        description:
+                          "True when the customer's saved email is not the one it was last emailed to, so the
+                          link in that email is closed: offer resendEstimate, or adding an email
+                          when it was removed. False once the customer can't answer any more, and
+                          always to a technician who added the job (B532)"
                       decidedAt:
                         anyOf:
                           - type: string
@@ -15356,6 +15949,8 @@ paths:
                       - updatedAt
                       - sentAt
                       - validUntil
+                      - emailFailedAt
+                      - emailChanged
                       - decidedAt
                       - decidedHow
                       - decidedBy
@@ -17201,8 +17796,9 @@ paths:
             idempotency_key_required: The Idempotency-Key header is missing or not a UUID
 
 
-            validation_failed: businessId or jobId is not a UUID, or the reason is empty or longer
-            than 300 characters
+            validation_failed: businessId or jobId is not a UUID, or the reason is empty, longer
+            than 300 characters, or has a control character other than a tab or line break, or half
+            a surrogate pair
           content:
             application/json:
               schema:
@@ -18643,6 +19239,13 @@ paths:
                   enum:
                     - tech
                     - business
+                techId:
+                  description:
+                    The job's tech the person saw. Always send it; without it (older apps) the close is for
+                    the job's tech of now, unchecked
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
               required:
                 - businessId
                 - amountCents
@@ -18745,9 +19348,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description:
-            "illegal_status_change: The job can't close as done now: it needs arrived, or with
-            job.view_all accepted, on the way or arrived"
+          description: >-
+            illegal_status_change: The job can't close as done now: it needs arrived, or with
+            job.view_all accepted, on the way or arrived
+
+
+            job_tech_changed: techId is not the job's tech now: read the job again
           content:
             application/json:
               schema:
@@ -19436,6 +20042,7 @@ paths:
                             - job_stuck
                             - job_added
                             - invoice_email_failed
+                            - estimate_email_failed
                             - evening_summary
                             - estimate_approved
                             - estimate_declined
@@ -19636,6 +20243,7 @@ paths:
                           - job_stuck
                           - job_added
                           - invoice_email_failed
+                          - estimate_email_failed
                           - evening_summary
                           - estimate_approved
                           - estimate_declined
@@ -19758,6 +20366,7 @@ paths:
                             - job_stuck
                             - job_added
                             - invoice_email_failed
+                            - estimate_email_failed
                             - evening_summary
                             - estimate_approved
                             - estimate_declined
@@ -19852,6 +20461,7 @@ paths:
               - job_stuck
               - job_added
               - invoice_email_failed
+              - estimate_email_failed
               - evening_summary
               - estimate_approved
               - estimate_declined
@@ -19898,6 +20508,7 @@ paths:
                           - job_stuck
                           - job_added
                           - invoice_email_failed
+                          - estimate_email_failed
                           - evening_summary
                           - estimate_approved
                           - estimate_declined
@@ -20190,7 +20801,7 @@ paths:
       summary:
         Save this phone's push token for the caller, so their pushes reach it. Sending it again
         only refreshes it; a token another person saved moves to the caller (one phone, one person).
-        A person keeps at most 10; the oldest goes
+        A person keeps at most 10; the oldest goes. Pushes stop when the session that saved it ends
       tags:
         - messaging
       security:
@@ -23137,6 +23748,231 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/insights/money-to-act-on:
+    get:
+      operationId: getMoneyToActOn
+      summary:
+        "Money to act on in one business, as of today: unpaid invoices by age, and how many of the
+        last 10 sent estimates became jobs, wait or were declined"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: analytics.view_all
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  unpaid:
+                    type: object
+                    properties:
+                      title:
+                        oneOf:
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: waiting
+                              totalCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              olderCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - kind
+                              - totalCents
+                              - olderCents
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: nothing_unpaid
+                            required:
+                              - kind
+                            additionalProperties: false
+                      invoices:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      totalCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      ages:
+                        minItems: 3
+                        maxItems: 3
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            age:
+                              type: string
+                              enum:
+                                - week
+                                - month
+                                - older
+                            invoices:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - age
+                            - invoices
+                            - totalCents
+                          additionalProperties: false
+                    required:
+                      - title
+                      - invoices
+                      - totalCents
+                      - ages
+                    additionalProperties: false
+                  estimates:
+                    type: object
+                    properties:
+                      title:
+                        oneOf:
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: became_jobs
+                              becameJobs:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              counted:
+                                type: integer
+                                minimum: 1
+                                maximum: 10
+                            required:
+                              - kind
+                              - becameJobs
+                              - counted
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: no_estimates
+                            required:
+                              - kind
+                            additionalProperties: false
+                      results:
+                        minItems: 3
+                        maxItems: 3
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            result:
+                              type: string
+                              enum:
+                                - became_job
+                                - waiting
+                                - declined
+                            estimates:
+                              type: integer
+                              minimum: 0
+                              maximum: 10
+                            totalCents:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - result
+                            - estimates
+                            - totalCents
+                          additionalProperties: false
+                    required:
+                      - title
+                      - results
+                    additionalProperties: false
+                required:
+                  - timeZone
+                  - unpaid
+                  - estimates
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks analytics.view_all
+
+
+            permission_denied: The caller may not see every analytics (no analytics.view_all),
+            checked live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/insights/own-month:
     get:
       operationId: getOwnMonth
@@ -24060,6 +24896,10 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                unpaid:
+                  description: Only jobs with a sent invoice not marked paid
+                  type: boolean
+                  const: true
       responses:
         "200":
           description: Done
@@ -24337,6 +25177,10 @@ paths:
                   type: string
                   format: date-time
                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                unpaid:
+                  description: Only jobs with a sent invoice not marked paid
+                  type: boolean
+                  const: true
                 id:
                   type: string
                   format: uuid
@@ -26403,7 +27247,7 @@ paths:
         "409":
           description:
             "attachment_id_taken: The id is already used for another job, kind or person, or the
-            file is finished"
+            file is finished, or its file is already in Storage: finish it"
           content:
             application/json:
               schema:
@@ -28714,6 +29558,13 @@ paths:
                   type: string
                   maxLength: 1000
                   description: Note to the customer; empty clears it
+                updatedAt:
+                  description:
+                    The invoice's updatedAt as the person saw it, unchanged. The app always sends it; left
+                    out, a change by someone else is not noticed
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$
               required:
                 - businessId
       responses:
@@ -29003,6 +29854,8 @@ paths:
             invoice_frozen: The invoice is not a draft
 
             invoice_paid: A version of this invoice is paid
+
+            invoice_changed: The invoice changed after updatedAt: read it again
           content:
             application/json:
               schema:
@@ -29086,6 +29939,13 @@ paths:
                     - check
                     - zelle
                     - venmo
+                updatedAt:
+                  description:
+                    The invoice's updatedAt as the person saw it, unchanged. The app always sends it; left
+                    out, a change by someone else is not noticed
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$
               required:
                 - businessId
       responses:
@@ -29384,6 +30244,9 @@ paths:
 
 
             invoice_paid: A version of this invoice is paid
+
+
+            invoice_changed: The invoice changed after updatedAt: read it again
           content:
             application/json:
               schema:

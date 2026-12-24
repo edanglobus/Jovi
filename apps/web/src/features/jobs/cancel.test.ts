@@ -12,7 +12,7 @@
 // - cancelInput(businessId, jobId, reason) -> { params: { jobId }, body: { businessId, reason } }
 // - cancelDoneBanner(techNotified, techName | null) -> the drawer banner after a 200
 // - cancelFailure(code | null) -> { message, closes, readAgain, tryAgain }
-import type { JobStatus } from "@jovi/shared";
+import { cancelJob, type JobStatus } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   CANCEL_OTHER_MAX,
@@ -214,5 +214,25 @@ describe("web cancel reason (B227) permissions", () => {
     const withoutCancel = cancelShown("accepted", false);
 
     expect([withCancel, withoutCancel]).toEqual([true, false]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
+describe("web cancel reason: its text", () => {
+  it("Given a cancel reason with an invisible control character, when the app builds the body, then it is gone and the lines stay", () => {
+    const typed = "Gate\u0000\u000742\r\nDog\t😀\nBye \ud83d";
+
+    const input = cancelInput(A, JOB, cancelReason("other", typed));
+
+    expect(input.body.reason).toBe("Gate 42\nDog\t😀\nBye");
+    expect(cancelJob.body.safeParse(input.body).success).toBe(true);
+  });
+
+  it("Given a reason of control characters only, when it is typed, then it counts as blank", () => {
+    const typed = ["\u0000", "\u0007 \u009f", "\ud83d"];
+
+    const sendable = typed.map((other) => cancelSendable("other", other));
+
+    expect(sendable).toEqual([false, false, false]);
   });
 });

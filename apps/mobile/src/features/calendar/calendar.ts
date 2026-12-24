@@ -1,25 +1,16 @@
-// The owner's calendar on Today (F11). The API picks the jobs by the business days; this places
-// them in columns and hours by the business time zone, never the phone's.
-// Spec: agent-os/specs/2026-12-14-2030-calendar
-import { addDays, type Calendar, type CalendarJob, DEFAULT_LOCALE } from "@jovi/shared";
+// The calendar page (B506): the business and what is picked, the query's key and how often it is read. The API
+// picks the jobs by the business days; days here follow the business time zone, never the phone's.
+// Specs: agent-os/specs/2026-12-14-2030-calendar and 2026-12-24-0040-phone-calendar-v4
+import { type BusinessActions, businessClock, isGoneCode, shiftDay } from "@jovi/shared";
+import type { FilterChip } from "@jovi/ui";
 import { t } from "../../i18n";
 
-export type TodayView = "list" | "calendar";
 // The pure calendar time code lives in @jovi/shared (B104, shared with the owner web).
-export {
-  businessClock,
-  type CalendarView,
-  calendarRequest,
-  lanes,
-  nowLine,
-  placeBlock,
-  shiftDay,
-  weekDays,
-  weekStart,
-} from "@jovi/shared";
+export { calendarRequest, nowLine, shiftDay, weekDays } from "@jovi/shared";
 
-/** Every day and week of one business's calendar; a feature that changes a job reads it again
- * (B250). */
+export const calendarRoute = "/calendar";
+
+/** Every week of one business's calendar; a feature that changes a job reads it again (B250). */
 export const calendarKey = (businessId: string) => ["calendar", businessId];
 export const calendarQueryKey = (businessId: string, from: string, days: number) => [
   ...calendarKey(businessId),
@@ -27,72 +18,69 @@ export const calendarQueryKey = (businessId: string, from: string, days: number)
   days,
 ];
 
-/** Today's List / Calendar switch shows only to someone who sees every job. */
-export const todayViews = (actions: readonly string[]): TodayView[] =>
-  actions.includes("job.view_all") ? ["list", "calendar"] : [];
-
-export interface DayColumn {
-  /** null = Needs a tech (not taken yet). */
+/** What the person picked; null: the first business, its today, everyone. */
+export interface CalendarPicks {
+  businessId: string | null;
+  day: string | null;
   techId: string | null;
-  name: string;
-  jobs: CalendarJob[];
 }
 
-/** Needs a tech first, then one column per tech in the API's order (by name), jobs or not. */
-export function dayColumns(calendar: Calendar): DayColumn[] {
-  const of = (techId: string | null) => calendar.jobs.filter((job) => job.techId === techId);
-  return [
-    { techId: null, name: t("status.needs_tech"), jobs: of(null) },
-    ...calendar.techs.map((tech) => ({ techId: tech.id, name: tech.name, jobs: of(tech.id) })),
-  ];
+/** The chip that is no tech. */
+export const EVERYONE = "everyone";
+
+export const startPicks = (): CalendarPicks => ({ businessId: null, day: null, techId: null });
+/** The day stays; a tech of one business is not in the other. */
+export const pickBusiness = (picks: CalendarPicks, businessId: string): CalendarPicks => ({
+  ...picks,
+  businessId,
+  techId: null,
+});
+export const pickTech = (picks: CalendarPicks, chipId: string): CalendarPicks => ({
+  ...picks,
+  techId: chipId === EVERYONE ? null : chipId,
+});
+export const pickDay = (picks: CalendarPicks, day: string): CalendarPicks => ({ ...picks, day });
+/** The arrows: the same weekday, a week back or ahead. */
+export const moveWeek = (picks: CalendarPicks, from: string, step: -1 | 1): CalendarPicks =>
+  pickDay(picks, shiftDay(from, "week", step));
+
+export const shownDay = (picks: CalendarPicks, now: Date, timeZone: string): string =>
+  picks.day ?? businessClock(now, timeZone).day;
+
+/** The businesses whose every job the person sees, by id. */
+const calendarBusinesses = (businesses: BusinessActions): string[] =>
+  Object.keys(businesses)
+    .filter((id) => businesses[id]?.includes("job.view_all"))
+    .sort();
+
+export const canOpenCalendar = (businesses: BusinessActions): boolean =>
+  calendarBusinesses(businesses).length > 0;
+
+/** The picked business, or the first one; null: no access to any. */
+export function shownBusiness(businesses: BusinessActions, picks: CalendarPicks): string | null {
+  const ids = calendarBusinesses(businesses);
+  return ids.find((id) => id === picks.businessId) ?? ids[0] ?? null;
 }
 
-export const isEmptyCalendar = (calendar: Calendar): boolean => calendar.jobs.length === 0;
-
-/** "Thu, Dec 11" for a day. */
-export const dayTitle = (day: string): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-    timeZone: "UTC",
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(`${day}T00:00:00Z`));
-
-const monthDay = (day: string, show: "monthDay" | "day"): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-    timeZone: "UTC",
-    ...(show === "monthDay" ? { month: "short" } : {}),
-    day: "numeric",
-  }).format(new Date(`${day}T00:00:00Z`));
-
-/** "Dec 8 – 14" for a week from Monday ("Dec 29 – Jan 4" across months). */
-export function weekTitle(from: string): string {
-  const to = addDays(from, 6);
-  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-  return t("calendar.weekRange", {
-    from: monthDay(from, "monthDay"),
-    to: monthDay(to, sameMonth ? "day" : "monthDay"),
-  });
+/** One chip per business, only when there is something to choose. */
+export function businessChips(
+  businesses: BusinessActions,
+  picks: CalendarPicks,
+  names: readonly { id: string; name: string }[] | undefined,
+): FilterChip[] {
+  const ids = calendarBusinesses(businesses);
+  if (ids.length < 2) return [];
+  const shown = shownBusiness(businesses, picks);
+  return ids.map((id, index) => ({
+    id,
+    label:
+      names?.find((one) => one.id === id)?.name ?? t("money.businessNumber", { number: index + 1 }),
+    on: id === shown,
+  }));
 }
-
-/** One letter for the week header: "M", "T"... */
-export const weekdayLetter = (day: string): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone: "UTC", weekday: "narrow" }).format(
-    new Date(`${day}T00:00:00Z`),
-  );
-
-/** The day of the month: "8". */
-export const dayOfMonth = (day: string): string => String(Number(day.slice(8, 10)));
-
-/** "8a", "12p" for the hour rail. */
-export const hourLabel = (hour: number): string =>
-  t(hour < 12 ? "calendar.hourAm" : "calendar.hourPm", { hour: hour % 12 === 0 ? 12 : hour % 12 });
 
 /** How often the calendar asks again while it shows (spec: 15 s). */
 export const CALENDAR_REFRESH_MS = 15_000;
-
-const lostAccess = (errorCode: string | null) =>
-  errorCode === "not_found" || errorCode === "permission_denied";
 
 /** Ask again only while the calendar is on screen, the app is in front and access is not gone. */
 export const refreshEvery = (view: {
@@ -100,18 +88,4 @@ export const refreshEvery = (view: {
   focused: boolean;
   errorCode: string | null;
 }): number | false =>
-  view.appActive && view.focused && !lostAccess(view.errorCode) ? CALENDAR_REFRESH_MS : false;
-
-export type CalendarState = "loading" | "offline" | "failed" | "ready";
-
-/** A failed reload keeps the last read, unless access is gone (403 or 404). */
-export function calendarState(query: {
-  isPending: boolean;
-  hasData: boolean;
-  errorCode: string | null;
-}): CalendarState {
-  if (lostAccess(query.errorCode)) return "failed";
-  if (query.hasData) return "ready";
-  if (query.isPending) return "loading";
-  return query.errorCode === "service_unavailable" ? "offline" : "failed";
-}
+  view.appActive && view.focused && !isGoneCode(view.errorCode) ? CALENDAR_REFRESH_MS : false;

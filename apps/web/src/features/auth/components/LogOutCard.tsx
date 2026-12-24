@@ -1,30 +1,23 @@
+import { Button, FormNote, FormPage } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { AppLogo } from "../../brand";
 import { useLogOut } from "../hooks/use-log-out";
-import { AuthCard } from "./AuthCard";
-import { authStyles } from "./styles";
 
 /** In place of the app once the session died after Log out was pressed: only the retry (B442). */
 export function LogOutCard({ isLeaving }: { isLeaving: boolean }) {
   // Not `failed` of the hook: this card is mounted after the press, so the owner knows.
   const { logOut } = useLogOut();
   return (
-    <AuthCard title={t("usePhoneApp.logOut")}>
+    <FormPage logo={<AppLogo />} title={t("usePhoneApp.logOut")}>
       {isLeaving ? null : (
-        <>
-          <p role="alert" style={authStyles.error}>
-            {t("logOut.failed")}
-          </p>
-          <p style={authStyles.subtitle}>{t("logOut.failedBody")}</p>
-        </>
+        <div>
+          <FormNote tone="error">{t("logOut.failed")}</FormNote>
+          <FormNote>{t("logOut.failedBody")}</FormNote>
+        </div>
       )}
-      <button
-        type="button"
-        disabled={isLeaving}
-        onClick={() => void logOut()}
-        style={authStyles.button}
-      >
+      <Button size="xl" disabled={isLeaving} onClick={() => void logOut()}>
         {t("usePhoneApp.logOut")}
-      </button>
-    </AuthCard>
+      </Button>
+    </FormPage>
   );
 }

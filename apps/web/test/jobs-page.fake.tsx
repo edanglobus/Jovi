@@ -4,7 +4,13 @@
 // Assumed markup: views are radios (`Segmented`); a job is a `<tr>` with no `<th>`, or a `<li>` under
 // 900 px; its first button is the open button (`DataTable`); the drawers are `role="dialog"`. The job's
 // panel beside the page (B374) may be a `role="region"` named by its title instead.
-import type { CorrectionPreview, FreeTech, JobDetail, JobsTableRow } from "@jovi/shared";
+import type {
+  CorrectionPreview,
+  FreeTech,
+  JobDetail,
+  JobsTableRow,
+  UnpaidInvoice,
+} from "@jovi/shared";
 import { DRAWER_ROOM } from "@jovi/ui/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cloneElement, type ReactElement } from "react";
@@ -104,6 +110,7 @@ export function job(parts: Partial<JobsTableRow> = {}): JobsTableRow {
     closedAt: null,
     amountCents: null,
     paymentMethod: null,
+    unpaidInvoice: null,
     quotedPriceCents: 13_000,
     ...parts,
   });
@@ -141,7 +148,7 @@ export const linda = (parts: Partial<JobsTableRow> = {}) =>
     ...parts,
   });
 
-/** Grace's job: Carlos arrived on Saturday and never closed it (Unpaid in the picture is B373). */
+/** Grace's job before it was closed: Carlos arrived on Saturday and never closed it. */
 export const grace = (parts: Partial<JobsTableRow> = {}) =>
   job({
     status: "arrived",
@@ -173,6 +180,28 @@ export const doneJob = (parts: Partial<JobsTableRow> = {}) =>
     ...parts,
   });
 
+let nextInvoice = 1041;
+/** A sent invoice that is not marked paid: $95.00, or this total. */
+export function unpaidInvoice(totalCents = 9_500): UnpaidInvoice {
+  nextInvoice += 1;
+  const id = `0193b6a0-7c00-7000-8000-${String(nextInvoice).padStart(12, "0")}`;
+  return { id, number: nextInvoice, totalCents };
+}
+
+/** Grace's job as in the design: done on Saturday, its $95.00 invoice still unpaid (B373). */
+export const unpaidGrace = (parts: Partial<JobsTableRow> = {}) =>
+  grace({
+    status: "done",
+    needsYou: "unpaid",
+    techPhone: null,
+    closedAt: "2026-12-19T21:00:00.000Z",
+    quotedPriceCents: null,
+    amountCents: 9_500,
+    paymentMethod: "check",
+    unpaidInvoice: unpaidInvoice(),
+    ...parts,
+  });
+
 export const canceledJob = (parts: Partial<JobsTableRow> = {}) =>
   job({
     status: "canceled",
@@ -190,7 +219,7 @@ export const canceledJob = (parts: Partial<JobsTableRow> = {}) =>
 export const designJobs = () => [
   kevin(),
   linda(),
-  grace(),
+  unpaidGrace(),
   doneJob(),
   doneJob({
     customerName: "Sarah Miller",
@@ -395,6 +424,24 @@ export const checkOf = (title: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find((one) =>
     words(one.querySelector("h2")).includes(title),
   );
+/** Is this the one shared check (`@jovi/ui/web` Dialog)? */
+export const isSharedCheck = (check: Element | null | undefined) =>
+  check?.classList.contains("rounded-sheet") ?? false;
+/** Presses here as a mouse does. A real press sends all of these; a click alone closes nothing. */
+export async function pressAt(target: Element | null | undefined) {
+  if (!target) throw new Error("Nothing to press at");
+  const init = { bubbles: true, cancelable: true, button: 0 };
+  act(() => {
+    target.dispatchEvent(new PointerEvent("pointerdown", { ...init, pointerType: "mouse" }));
+    target.dispatchEvent(new MouseEvent("mousedown", init));
+    target.dispatchEvent(new PointerEvent("pointerup", { ...init, pointerType: "mouse" }));
+    target.dispatchEvent(new MouseEvent("mouseup", init));
+    target.dispatchEvent(new MouseEvent("click", init));
+  });
+  await settle();
+}
+/** Presses the dimmed page beside a check: what is around its card lies over everything. */
+export const pressBeside = (check: Element | undefined) => pressAt(check?.parentElement);
 export async function escapeIn(target: HTMLElement | undefined) {
   if (!target) throw new Error("Nothing to press Escape in");
   act(() => {
