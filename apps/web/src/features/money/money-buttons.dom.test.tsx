@@ -219,6 +219,20 @@ describe("the last old buttons of Money", () => {
     expect(variantOf(inDialog("Try again"), "md")).toBe("primary");
   });
 
+  // Green before the change too: `settlement.manage` alone doesn't bring Close week.
+  it("Given an owner with `settlement.manage` opens a tech with a balance of 0 whose lines can't be read, then Try again is v4 primary", async () => {
+    api.answers.listBalances = () =>
+      ok({
+        balances: [{ techId: DANI, techName: "Dani", balanceCents: 0, jobs: 1, settledAt: null }],
+      });
+    api.answers.listLedgerEntries = () => failed("internal");
+
+    await openTech("Dani");
+
+    expect(inDialog("Close week")).toBeUndefined();
+    expect(variantOf(inDialog("Try again"), "md")).toBe("primary");
+  });
+
   it("Given the settle-up failed, then the v4 primary button reads Try again and a press sends it again", async () => {
     await openConfirm("Dani");
     await press(inDialog("Mark as received"));

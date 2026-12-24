@@ -1,7 +1,7 @@
 # Acceptance: the last old buttons of web Money, Notifications and Assign (B588)
 
 Each line becomes one test with the same words. "v4 secondary" and so on is `Button` of `@jovi/ui/web` in that
-variant, size `sm`. Table and sources: `shape.md`.
+variant, size `sm`; only `ErrorState`'s Try again (the lines can't be read) is size `md`. Table and sources: `shape.md`.
 
 ## Money
 
@@ -12,6 +12,7 @@ variant, size `sm`. Table and sources: `shape.md`.
 - [x] Given the confirm step over a tech's lines, then Cancel is v4 secondary and Mark as received (or Mark as paid) is v4 primary, in that order, and it is the panel's only primary button
 - [x] Given a tech's lines can't be read, then Try again is v4 secondary beside Close week and in the confirm step, whose button stays the panel's only primary one, and a press reads the lines again
 - [x] Given a tech's lines can't be read and there is nothing to settle, then Try again stays v4 primary
+- [x] Given an owner with `settlement.manage` opens a tech with a balance of 0 whose lines can't be read, then Try again is v4 primary
 - [x] Given the settle-up failed, then the v4 primary button reads Try again and a press sends it again
 - [x] Given the page is offline or the settle-up is on its way, then the confirm button is `disabled` and a press sends nothing, and Cancel still works
 
