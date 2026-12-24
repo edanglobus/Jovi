@@ -15,7 +15,7 @@ sending by email (#816, #829), failed email and Resend (#855) and the saved tax 
 - In `packages/shared/src/contract/identity.ts`, exported, **not yet in `identityRoutes`**: `test-writer` adds it with `pnpm contract`
 - Database: `identity.business_tax_rate(business uuid) returns jsonb`, `{outcome: found | not_found, tax_basis_points}`. Checks
   live: an active member (else `not_found`), `job.close` (else 42501). Only `jovi_api` runs it. No table change. One file,
-  `20261224172000_tech_reads_tax_rate.sql`
+  `20261224192000_tech_reads_tax_rate.sql`
 - API: beside `getBusinessTimeZone` in `modules/identity`. Nothing in `modules/jobs` changes
 - Someone in no business gets 403 `no_business`, at the API's gate, as on every route
 - Why this right: `job.close` is who may create an estimate, and the rate already shows on every estimate they read. The rest
