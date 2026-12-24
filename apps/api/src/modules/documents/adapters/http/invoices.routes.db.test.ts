@@ -208,7 +208,7 @@ const send = (
   s: Shop,
   who: Person,
   id: string,
-  body: { paymentMethod?: string } = {},
+  body: { paymentMethod?: string; updatedAt?: unknown } = {},
   key: string = randomUUID(),
 ) => call(who, "POST", `/v1/invoices/${id}/send`, { businessId: s.businessId, ...body }, key);
 const revise = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
@@ -309,6 +309,14 @@ const sentEvents = async (s: Shop) => [
     select business_id, payload from platform.outbox
      where name = 'InvoiceSent' and business_id = ${s.businessId}`),
 ];
+
+/** Invoice emails waiting in the queue for this business. */
+const queuedEmails = async (s: Shop) => {
+  const [row] = await db.admin<{ n: number }[]>`
+    select count(*)::int as n from platform.queue
+     where business_id = ${s.businessId} and kind = 'documents.email_invoice'`;
+  return row?.n;
+};
 
 /** The saved status, for an invoice the caller can no longer read. */
 const statusOf = async (invoiceId: string) => {
@@ -1734,5 +1742,296 @@ describe("invoices: permissions", () => {
     const answers = await everyRoute(s, s.ann, jobId, invoice.id);
 
     for (const response of answers) await refused(response, 404, "not_found");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0600-invoice-seen-version (B570)
+const theirChanges = {
+  note: "Ann's note",
+  lines: [{ text: "Deadbolt", quantity: 1, unitCents: 1100 }],
+};
+const myChanges = {
+  note: "Mine",
+  lines: [{ text: "Safe opening", quantity: 1, unitCents: 7000 }],
+};
+
+/** What no answer ever holds as an `updatedAt`. */
+const badTimes = [
+  "2026-12-22T10:00:00Z",
+  "2026-12-22T10:00:00.123456Z",
+  "2026-12-22T10:00:00.123+02:00",
+  "yesterday",
+  null,
+  "0000-01-01T00:00:00.000Z",
+];
+
+/** A draft the owner opened (`seen`), then the job's tech saved (`now`). */
+async function savedByTech(s: Shop, changes: object = theirChanges) {
+  const made = await draft(s);
+  await assign(s, made.jobId);
+  const seen = made.invoice;
+  const now = await answer(await edit(s, s.ann, seen.id, changes));
+  return { jobId: made.jobId, seen, now };
+}
+
+describe("invoices: edit and send what the person saw", () => {
+  it("Given a draft another person saved after the owner opened it, when the owner edits it with the old updatedAt, then it answers 409 invoice_changed and the other person's lines, note and totals stay", async () => {
+    const s = await shop();
+    const { seen, now } = await savedByTech(s);
+
+    const response = await edit(s, s.owner, seen.id, { ...myChanges, updatedAt: seen.updatedAt });
+
+    await refused(response, 409, "invoice_changed");
+    expect(now).toMatchObject({ note: "Ann's note", subtotalCents: 1100 });
+    expect(await answer(await read(s, s.owner, seen.id))).toEqual(now);
+  });
+
+  it("Given a draft another person saved after the owner opened it, when the owner sends it with the old updatedAt, then it answers 409 invoice_changed, it stays a draft, and no InvoiceSent and no email are written", async () => {
+    const s = await shop();
+    const { seen, now } = await savedByTech(s);
+
+    const response = await send(s, s.owner, seen.id, { updatedAt: seen.updatedAt });
+
+    await refused(response, 409, "invoice_changed");
+    expect(now.status).toBe("draft");
+    expect(await answer(await read(s, s.owner, seen.id))).toEqual(now);
+    expect(await sentEvents(s)).toEqual([]);
+    expect(await queuedEmails(s)).toBe(0);
+  });
+
+  it("Given a draft nobody else changed, when it is edited, edited again and sent, each with the updatedAt of the answer before, then each answers 200", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+    const { updatedAt } = invoice;
+
+    const first = await answer(await edit(s, s.owner, invoice.id, { note: "One", updatedAt }));
+    const second = await answer(
+      await edit(s, s.owner, invoice.id, { lines: myChanges.lines, updatedAt: first.updatedAt }),
+    );
+    const last = await answer(await send(s, s.owner, invoice.id, { updatedAt: second.updatedAt }));
+
+    expect(last).toMatchObject({ status: "sent", note: "One", subtotalCents: 7000 });
+  });
+
+  it("Given a draft another person saved, when the owner edits or sends it with no updatedAt, then it answers 200 as before", async () => {
+    const s = await shop();
+    const { seen } = await savedByTech(s);
+
+    const edited = await answer(await edit(s, s.owner, seen.id, { note: "Mine" }));
+    const mailed = await answer(await send(s, s.owner, seen.id));
+
+    expect(edited).toMatchObject({ note: "Mine", subtotalCents: 1100 });
+    expect(mailed.status).toBe("sent");
+  });
+
+  it("Given an old updatedAt, when a canceled job's draft, a sent invoice, or a draft whose earlier version is paid is edited or sent, then it answers job_canceled, invoice_frozen or invoice_paid as before; a send of a draft with no lines answers no_lines", async () => {
+    const s = await shop();
+    const canceled = await savedByTech(s);
+    await endJob(s, canceled.jobId, "canceled");
+    const mailed = await savedByTech(s);
+    await answer(await send(s, s.owner, mailed.seen.id));
+    const { first, second } = await revised(s);
+    await answer(await edit(s, s.owner, second.id, theirChanges));
+    await answer(await pay(s, s.owner, first.id));
+    const empty = await savedByTech(s, { lines: [] });
+    const cases = [
+      { seen: canceled.seen, code: "job_canceled" },
+      { seen: mailed.seen, code: "invoice_frozen" },
+      { seen: second, code: "invoice_paid" },
+    ];
+
+    for (const { seen, code } of cases) {
+      const { updatedAt } = seen;
+      await refused(await edit(s, s.owner, seen.id, { note: "Mine", updatedAt }), 409, code);
+      await refused(await send(s, s.owner, seen.id, { updatedAt }), 409, code);
+    }
+    const { updatedAt } = empty.seen;
+    await refused(await send(s, s.owner, empty.seen.id, { updatedAt }), 422, "no_lines");
+  });
+
+  it("Given an old updatedAt, when an edit is also over the highest total, or a send has no customer email or no business address, then it answers 409 invoice_changed", async () => {
+    const s = await shop();
+    const bare = await shop();
+    const over = await savedByTech(s);
+    const noEmail = await savedByTech(s);
+    await db.admin`
+      update customers.customers set email = null
+       where id = (select customer_id from jobs.jobs where id = ${noEmail.jobId})`;
+    const noAddress = await savedByTech(bare);
+    await db.admin`
+      update identity.businesses
+         set address_street = null, address_unit = null, address_city = null,
+             address_region = null, address_postal_code = null, address_country = null
+       where id = ${bare.businessId}`;
+    const lines = [{ text: "Safe", quantity: 1, unitCents: MAX_QUOTED_PRICE_CENTS }];
+    const editAt = (updatedAt: string) => edit(s, s.owner, over.seen.id, { lines, updatedAt });
+    const sendAt = (at: Shop, id: string, updatedAt: string) =>
+      send(at, at.owner, id, { updatedAt });
+
+    const tooLarge = await editAt(over.seen.updatedAt);
+    const unmailed = await sendAt(s, noEmail.seen.id, noEmail.seen.updatedAt);
+    const unaddressed = await sendAt(bare, noAddress.seen.id, noAddress.seen.updatedAt);
+
+    for (const response of [tooLarge, unmailed, unaddressed]) {
+      await refused(response, 409, "invoice_changed");
+    }
+    // With the right time each gives its own refusal, so each had the second problem too.
+    await refused(await editAt(over.now.updatedAt), 422, "total_too_large");
+    await refused(
+      await sendAt(s, noEmail.seen.id, noEmail.now.updatedAt),
+      422,
+      "no_customer_email",
+    );
+    await refused(
+      await sendAt(bare, noAddress.seen.id, noAddress.now.updatedAt),
+      422,
+      "no_business_address",
+    );
+  });
+
+  it("Given an updatedAt that is not a UTC time with 3 decimals, when an edit or a send holds it, then it answers 400 validation_failed and nothing changes", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+
+    for (const updatedAt of badTimes) {
+      const edited = await edit(s, s.owner, invoice.id, { note: "Mine", updatedAt });
+      const mailed = await send(s, s.owner, invoice.id, { updatedAt });
+
+      await refused(edited, 400, "validation_failed");
+      await refused(mailed, 400, "validation_failed");
+    }
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(invoice);
+  });
+});
+
+describe("invoices: an edit and another write at the same moment", () => {
+  it("Given two edits with the same updatedAt, when both wait on the job's lock, then the first is saved and the second answers 409 invoice_changed", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await draft(s);
+    const { updatedAt } = invoice;
+
+    const [first, second] = await inOrderAtJobRow(db.admin, jobId, [
+      () => edit(s, s.owner, invoice.id, { ...myChanges, updatedAt }),
+      () => edit(s, s.owner, invoice.id, { ...theirChanges, updatedAt }),
+    ]);
+
+    const saved = await answer(first as Response);
+    expect(saved.note).toBe("Mine");
+    await refused(second as Response, 409, "invoice_changed");
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(saved);
+  });
+
+  it("Given an edit and a send with the same updatedAt, when both wait on the job's lock and the edit is first, then the send answers 409 invoice_changed; when the send is first, the edit answers 409 invoice_frozen", async () => {
+    const s = await shop();
+    const one = await draft(s);
+    const other = await draft(s);
+    const editOf = ({ id, updatedAt }: Invoice) =>
+      edit(s, s.owner, id, { ...myChanges, updatedAt });
+    const sendOf = ({ id, updatedAt }: Invoice) => send(s, s.owner, id, { updatedAt });
+
+    const [edited, sendAfter] = await inOrderAtJobRow(db.admin, one.jobId, [
+      () => editOf(one.invoice),
+      () => sendOf(one.invoice),
+    ]);
+    const [mailed, editAfter] = await inOrderAtJobRow(db.admin, other.jobId, [
+      () => sendOf(other.invoice),
+      () => editOf(other.invoice),
+    ]);
+
+    const saved = await answer(edited as Response);
+    await refused(sendAfter as Response, 409, "invoice_changed");
+    expect(await answer(await read(s, s.owner, one.invoice.id))).toEqual(saved);
+    const frozen = await answer(mailed as Response);
+    expect(frozen).toMatchObject({ status: "sent", lines: other.invoice.lines });
+    await refused(editAfter as Response, 409, "invoice_frozen");
+    expect(await answer(await read(s, s.owner, other.invoice.id))).toEqual(frozen);
+  });
+});
+
+describe("invoices: edit and send repeats with updatedAt", () => {
+  it("Given a send with updatedAt, when it comes again with the same Idempotency-Key and body, then it answers 200 with the sent invoice, and one InvoiceSent and one email are written", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+    const body = { updatedAt: invoice.updatedAt };
+    const key = randomUUID();
+    const first = await answer(await send(s, s.owner, invoice.id, body, key));
+
+    const again = await send(s, s.owner, invoice.id, body, key);
+
+    expect(first.status).toBe("sent");
+    expect(await answer(again)).toEqual(first);
+    expect(await sentEvents(s)).toHaveLength(1);
+    expect(await queuedEmails(s)).toBe(1);
+  });
+
+  it("Given a send with updatedAt that landed, when the same Idempotency-Key comes with another updatedAt, then it answers 409 idempotency_key_reused", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+    const key = randomUUID();
+    const { updatedAt } = invoice;
+    const first = await answer(await send(s, s.owner, invoice.id, { updatedAt }, key));
+
+    const response = await send(s, s.owner, invoice.id, { updatedAt: first.updatedAt }, key);
+
+    expect(first.updatedAt).not.toBe(updatedAt);
+    await refused(response, 409, "idempotency_key_reused");
+  });
+
+  it("Given an edit that landed, when the same edit comes again with the updatedAt from before it, then it answers 409 invoice_changed and the saved invoice stays as it was", async () => {
+    const s = await shop();
+    const { invoice } = await draft(s);
+    const body = { ...myChanges, updatedAt: invoice.updatedAt };
+    const saved = await answer(await edit(s, s.owner, invoice.id, body));
+
+    const again = await edit(s, s.owner, invoice.id, body);
+
+    await refused(again, 409, "invoice_changed");
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(saved);
+  });
+});
+
+describe("invoices: edit and send permissions with updatedAt", () => {
+  it("Given a tech assigned to the job, when they edit or send its invoice with the right updatedAt, then it works; with an old one they get 409 invoice_changed", async () => {
+    const s = await shop();
+    const made = await draft(s);
+    await assign(s, made.jobId);
+    const seen = made.invoice;
+    const now = await answer(await edit(s, s.owner, seen.id, { note: "The owner's note" }));
+    const old = { note: "Ann's note", updatedAt: seen.updatedAt };
+
+    const oldEdit = await edit(s, s.ann, seen.id, old);
+    const oldSend = await send(s, s.ann, seen.id, { updatedAt: seen.updatedAt });
+    const edited = await edit(s, s.ann, seen.id, { ...old, updatedAt: now.updatedAt });
+
+    await refused(oldEdit, 409, "invoice_changed");
+    await refused(oldSend, 409, "invoice_changed");
+    const saved = await answer(edited);
+    expect(saved.note).toBe("Ann's note");
+    const mailed = await send(s, s.ann, seen.id, { updatedAt: saved.updatedAt });
+    expect((await answer(mailed)).status).toBe("sent");
+  });
+
+  it("Given a tech not assigned to the job, or an owner of another business, when they edit or send the invoice with a right or an old updatedAt, then they get 404 both times", async () => {
+    const s = await shop();
+    const other = await shop();
+    const seen = (await draft(s)).invoice;
+    const now = await answer(await edit(s, s.owner, seen.id, { note: "The owner's note" }));
+    // The other owner names either business.
+    const callers = [
+      { names: s, who: s.ann },
+      { names: s, who: other.owner },
+      { names: other, who: other.owner },
+    ];
+
+    for (const { names, who } of callers) {
+      for (const { updatedAt } of [now, seen]) {
+        const edited = await edit(names, who, seen.id, { note: "Mine", updatedAt });
+        const mailed = await send(names, who, seen.id, { updatedAt });
+
+        await refused(edited, 404, "not_found");
+        await refused(mailed, 404, "not_found");
+      }
+    }
+    expect(await answer(await read(s, s.owner, seen.id))).toEqual(now);
   });
 });

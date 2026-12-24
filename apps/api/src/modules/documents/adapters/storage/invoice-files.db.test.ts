@@ -289,6 +289,8 @@ async function draft(s: Shop, body: object = {}, jobId?: string) {
 }
 const send = (s: Shop, who: Person, id: string, body: object = {}, key: string = randomUUID()) =>
   call(who, "POST", `/v1/invoices/${id}/send`, { businessId: s.businessId, ...body }, key);
+const edit = (s: Shop, who: Person, id: string, body: object) =>
+  call(who, "PATCH", `/v1/invoices/${id}`, { businessId: s.businessId, ...body });
 const resend = (s: Shop, who: Person, id: string, key: string = randomUUID()) =>
   call(who, "POST", `/v1/invoices/${id}/resend`, { businessId: s.businessId }, key);
 const link = (s: Shop, who: Person, id: string) =>
@@ -1368,6 +1370,25 @@ describe("invoice email limits", () => {
     expect(await items(s)).toHaveLength(5);
   });
 
+  // B570
+  it("Given a send refused with invoice_changed, when it comes with the new updatedAt and the same Idempotency-Key, then it answers 200 sent, and only that one counts for the email limits", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const seen = (await draft(s)).invoice;
+    const now = await answer(await edit(s, s.owner, seen.id, { note: "Theirs" }));
+    const key = randomUUID();
+    const first = await send(s, s.owner, seen.id, { updatedAt: seen.updatedAt }, key);
+
+    const response = await send(s, s.owner, seen.id, { updatedAt: now.updatedAt }, key);
+
+    await refused(first, 409, "invoice_changed");
+    expect(await answer(response)).toMatchObject({ status: "sent", note: "Theirs" });
+    // Five emails of one job fill its hour: the send and these four.
+    for (let n = 0; n < 4; n++) await answer(await resend(s, s.owner, seen.id));
+    await tooMany(await resend(s, s.owner, seen.id));
+    expect(await items(s)).toHaveLength(5);
+  });
+
   it("Given a send or resend that is refused, when it is asked for many times, then it counts nothing", async () => {
     const world = makeWorld();
     const s = await shop(world);
@@ -1683,6 +1704,34 @@ describe("an invoice email that failed for good", () => {
     expect(repeat.emailFailedAt).toEqual(expect.any(String));
     expect(repeat.emailFailedAt).toBe((await byId(s, invoice.id)).emailFailedAt);
     expect(await items(s)).toHaveLength(queued);
+  });
+
+  // B570
+  it("Given a draft version 2 over a sent version 1, when version 1's email fails, is resent, or version 1 is marked paid and undone, then version 2's updatedAt stays and its edit and send with it answer 200", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice: first } = await sent(s);
+    const second = await revise(s, first.id);
+    const updatedAt = async () => (await byId(s, second.id)).updatedAt;
+
+    await failForGood(world);
+    const failed = await byId(s, first.id);
+    const afterFail = await updatedAt();
+    await answer(await resend(s, s.owner, first.id));
+    await runQueue(world);
+    const afterResend = await updatedAt();
+    await markPaid(s, first.id);
+    const afterPaid = await updatedAt();
+    await undoPaid(s, first.id);
+    const afterUndo = await updatedAt();
+
+    expect(failed.emailFailedAt, "version 1 is marked").toEqual(expect.any(String));
+    expect([afterFail, afterResend, afterPaid, afterUndo]).toEqual(Array(4).fill(second.updatedAt));
+    const edited = await answer(
+      await edit(s, s.owner, second.id, { note: "Fixed", updatedAt: second.updatedAt }),
+    );
+    const mailedSecond = await send(s, s.owner, second.id, { updatedAt: edited.updatedAt });
+    expect((await answer(mailedSecond)).status).toBe("sent");
   });
 
   it("Given a resend that holds the job, when the email it follows is settled as failed at the same time, then neither ends in a deadlock", async () => {

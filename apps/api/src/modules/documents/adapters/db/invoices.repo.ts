@@ -1,6 +1,6 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
-// 20261223070000, 20261223201000, 20261223212000, 20261223221000, 20261223225000 and
-// 20261224001000), with the Idempotency-Key claimed in the write's own transaction.
+// 20261223070000, 20261223201000, 20261223212000, 20261223221000, 20261223225000, 20261224001000
+// and 20261224160000), with the Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -279,18 +279,19 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
       call(userId, "documents.job_invoice($1, $2)", [businessId, jobId]),
     byId: (userId, { businessId, invoiceId }) =>
       call(userId, "documents.invoice($1, $2)", [businessId, invoiceId]),
-    edit: (userId, { businessId, invoiceId, ...changes }) =>
-      call(userId, "documents.edit_invoice($1, $2, $3::text::jsonb)", [
+    edit: (userId, { businessId, invoiceId, updatedAt, ...changes }) =>
+      call(userId, "documents.edit_invoice($1, $2, $3::text::jsonb, $4)", [
         businessId,
         invoiceId,
         changesJson(changes),
+        updatedAt ?? null,
       ]),
-    send: (userId, { businessId, invoiceId, paymentMethod }, once) =>
+    send: (userId, { businessId, invoiceId, updatedAt, paymentMethod }, once) =>
       callOnce(
         userId,
         { businessId, ...once },
-        "documents.send_invoice($1, $2, $3)",
-        [businessId, invoiceId, paymentMethod ?? null],
+        "documents.send_invoice($1, $2, $3, $4)",
+        [businessId, invoiceId, paymentMethod ?? null, updatedAt ?? null],
         { emails: true },
       ),
     revise: (userId, { businessId, invoiceId }, once) =>

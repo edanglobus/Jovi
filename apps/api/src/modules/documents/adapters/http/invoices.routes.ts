@@ -2,7 +2,7 @@
 // says job.close here, the database checks it and the own-job rule live. Undoing a paid mark also
 // needs job.change_amount_after_close.
 // Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
-// 2026-12-23-0002-undo-invoice-paid
+// 2026-12-23-0002-undo-invoice-paid, 2026-12-24-0600-invoice-seen-version
 import {
   createInvoice,
   editInvoice,
@@ -39,6 +39,8 @@ const refusals: Record<InvoiceRefusal, () => AppError> = {
   invoice_frozen: () =>
     conflict("invoice_frozen", "Once sent, this invoice can't be changed. Make a new version"),
   invoice_paid: () => conflict("invoice_paid", "This invoice is paid already"),
+  invoice_changed: () =>
+    conflict("invoice_changed", "The invoice changed. Read it again, then try again"),
   invoice_draft: () => conflict("invoice_draft", "This invoice is still a draft"),
   invoice_replaced: () => conflict("invoice_replaced", "A newer version was sent. Use that one"),
   invoice_not_paid: () => conflict("invoice_not_paid", "This invoice is not marked paid"),
