@@ -11,7 +11,7 @@ half in B346 (`../2026-12-22-2001-web-today-v4/`).
 ## The page, top to bottom
 
 One scroll. Each part shows only to who has it. The List / Calendar switch leaves Today: the calendar opens from Jobs (B506, PR 878).
-`today.tsx` imports nothing from `features/calendar`. That folder is not edited here: PR 878 cleans it.
+`today.tsx` imports nothing from `features/calendar`. PR 878 cleans that folder; its empty stand-ins for Today's old switch go here.
 
 | Part                                                | Who                                                                |
 | --------------------------------------------------- | ------------------------------------------------------------------ |
@@ -119,6 +119,7 @@ Bax over an offer (B542), a tech adds a job (B436), the calendar and its code (B
 
 ## Touches
 
-`apps/mobile/src/features/{today,job-words,board,tech-job,my-schedule,search,shell}`, `apps/mobile/src/app/(tabs)/today.tsx`,
+`apps/mobile/src/features/{today,job-words,board,tech-job,my-schedule,search,shell,calendar}`, `apps/mobile/src/app/(tabs)/{today,_layout}.tsx`,
+`apps/mobile/src/app/calendar.tsx`,
 `apps/mobile/src/features/new-job` (the sent toast), `apps/mobile/src/i18n/en.ts`, `apps/mobile/AGENTS.md`,
 `packages/shared/src/contract/api-failure.ts` (`orRefused`), `packages/ui/src/index.ts` (exports `useRoomy`). Tables: none.
