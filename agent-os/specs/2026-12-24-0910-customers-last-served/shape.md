@@ -7,9 +7,9 @@ first". Pictures: `design/v4/calendar-customers/phone-customers.png`, `phone-cus
 
 `POST /v1/customers/search`, access and errors as today. New optional input `order: "last_job"`; the answer does not change.
 
-| `order`    | Order                                                                                    |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| left out   | the last saved customer first, as today (the web and phones not updated yet)             |
+| `order`    | Order                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| left out   | the last saved customer first, as today (the web and phones not updated yet)               |
 | `last_job` | `lastJob.start`, latest first; no live job: when the customer was saved. Ties: by id, down |
 
 - The cursor holds that same time as the database wrote it, so microseconds survive
@@ -24,9 +24,9 @@ first". Pictures: `design/v4/calendar-customers/phone-customers.png`, `phone-cus
 
 `POST /v1/jobs/search`, input, access and errors as today. Each item becomes `jobSearchRowSchema`:
 
-| Field              | Not null when                                                                                                    |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `quotedPriceCents` | the job is open, a quote is set, and the caller has `job.view_all` in its business, live                         |
+| Field              | Not null when                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `quotedPriceCents` | the job is open, a quote is set, and the caller has `job.view_all` in its business, live                          |
 | `notes`            | `customerId` was asked, the job has notes, and the caller has `job.view_all` and `customer.view` there, both live |
 
 - **Techs get nothing new**: without `job.view_all` both are null, also on their own job
