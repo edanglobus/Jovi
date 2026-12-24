@@ -23,10 +23,9 @@ vi.mock("../search", async () => (await import("../../../test/screen.fake")).sea
 vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 vi.mock("../brand", () => ({ Mascot: "Mascot" }));
 vi.mock("../calendar", () => ({ CalendarButton: () => null, calendarRoute: "/calendar" }));
-vi.mock("../business-settings", () => ({ JobTypesLink: () => null, SettleUpDayLink: () => null }));
+vi.mock("../business-settings", () => ({ BusinessRows: () => null }));
 vi.mock("../me", () => ({ MeLinks: () => null }));
 vi.mock("../notifications", () => ({ NotificationsLinks: () => null }));
-vi.mock("../team", () => ({ TeamLink: () => null }));
 
 let api: ReturnType<typeof fakeApi>;
 const REFUSED = "You can't see customers here.";

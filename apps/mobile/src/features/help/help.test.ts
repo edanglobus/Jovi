@@ -153,7 +153,7 @@ describe("Common questions (B328)", () => {
       "Can I close a job without internet?",
     ]);
     expect(questions.map((one) => one.answer)).toEqual([
-      expect.stringMatching(/^Go to Me, then Team, and tap Invite\./),
+      expect.stringMatching(/^Go to Me, tap your business, then Invite a tech\./),
       expect.stringMatching(/^Parts are paid back first/),
       expect.stringMatching(/tap Close week/),
       expect.stringMatching(/^Yes, if the job is already open on your phone\./),
@@ -161,6 +161,14 @@ describe("Common questions (B328)", () => {
     expect(read("screens/HelpScreen.tsx", new URL("./", import.meta.url))).toContain(
       "<DisclosureRow",
     );
+  });
+
+  it("Given Help's answer on inviting, then it says to go to Me, tap your business, then Invite a tech", () => {
+    const phone = setUp();
+
+    const invite = phone.help.view().questions.find((one) => one.key === "invite");
+
+    expect(invite?.answer).toContain("Go to Me, tap your business, then Invite a tech.");
   });
 
   it("Given `INVITE_DAYS`, then the invite answer says that number of days", () => {

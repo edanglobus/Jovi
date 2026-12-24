@@ -1,0 +1,113 @@
+// The fields New job and Add a job (B436) share: changing the draft, the problems beside the fields and the
+// part under "Add price". Rules live in ../form.ts and ../when.ts; this only wires them to React.
+import type { JobType } from "@jovi/shared";
+import { useCallback, useState } from "react";
+import { t } from "../../../i18n";
+import {
+  type FieldErrors,
+  formProblems,
+  isMoreOpen,
+  moreAfterEdit,
+  moreAfterProblems,
+  type NewJobDraft,
+  withJobType,
+} from "../form";
+import { chooseNow } from "../when";
+import type { useJobTypes } from "./use-job-types";
+
+/** The error path (as in the request body) of a draft key with another name. */
+const PATHS: Partial<Record<keyof NewJobDraft, string>> = {
+  aptNote: "address",
+  price: "quotedPriceCents",
+};
+
+export function useFormFields(input: {
+  draft: NewJobDraft | null;
+  /** From `useDraft`: answers the draft before; null when nothing changed. */
+  change: (edit: (current: NewJobDraft) => NewJobDraft) => NewJobDraft | null;
+  jobTypes: ReturnType<typeof useJobTypes>;
+}) {
+  const { draft, change, jobTypes } = input;
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [banner, setBanner] = useState<string | null>(null);
+  /** null: not pressed yet, so the open part is open only with something typed in it. */
+  const [morePressed, setMorePressed] = useState<boolean | null>(null);
+
+  const typeOf = useCallback(
+    (of: NewJobDraft | null): JobType | undefined =>
+      jobTypes.data?.find((type) => type.id === of?.jobTypeId),
+    [jobTypes.data],
+  );
+  const jobType = typeOf(draft);
+
+  /** Changes the draft; the problems at these paths (as in the request body) go. */
+  const edit = useCallback(
+    (next: (current: NewJobDraft) => NewJobDraft, clears: readonly string[] = []) => {
+      const before = change(next);
+      if (!before) return;
+      setMorePressed((pressed) => moreAfterEdit(pressed, before, typeOf(before)));
+      setErrors((current) =>
+        Object.fromEntries(Object.entries(current).filter(([path]) => !clears.includes(path))),
+      );
+    },
+    [change, typeOf],
+  );
+
+  const update = useCallback(
+    <K extends Exclude<keyof NewJobDraft, "phone">>(key: K, value: NewJobDraft[K]) => {
+      edit((current) => ({ ...current, [key]: value }), [PATHS[key] ?? key]);
+    },
+    [edit],
+  );
+  const setCustomField = useCallback(
+    (key: string, value: string | boolean) =>
+      edit(
+        (current) => ({ ...current, customFields: { ...current.customFields, [key]: value } }),
+        [`customFields.${key}`],
+      ),
+    [edit],
+  );
+  /** Another job type: its fields and its length start again (design N.1). */
+  const pickJobType = useCallback(
+    (id: string) => edit((current) => withJobType(current, id), ["jobTypeId", "durationMinutes"]),
+    [edit],
+  );
+  /** "Now": the picked time is dropped and never sent. */
+  const pickNow = useCallback(() => edit(chooseNow, ["scheduledAt"]), [edit]);
+
+  /** Nothing was sent: the problems show, also those in the closed part. */
+  const refuse = useCallback(
+    (problems: FieldErrors) => {
+      setErrors(problems);
+      setMorePressed((pressed) => moreAfterProblems(pressed, problems, jobType));
+      setBanner(t("newJob.check"));
+    },
+    [jobType],
+  );
+  /** The job type of a draft that may be sent; null: its problems show. */
+  const check = (current: NewJobDraft): JobType | null => {
+    const problems = Object.entries(formProblems(current, jobType));
+    if (problems.length === 0 && jobType) return jobType;
+    refuse(Object.fromEntries(problems.map(([path, one]) => [path, t(`newJob.problem.${one}`)])));
+    return null;
+  };
+
+  return {
+    jobType,
+    errors,
+    setErrors,
+    banner,
+    setBanner,
+    edit,
+    update,
+    setCustomField,
+    pickJobType,
+    pickNow,
+    refuse,
+    check,
+    more: {
+      isOpen: draft !== null && isMoreOpen(morePressed, draft, jobType),
+      setOpen: setMorePressed,
+    },
+  };
+}

@@ -12,6 +12,7 @@ const SAVE_DELAY_MS = 500;
 
 export function useDraft(input: {
   userId: string;
+  /** The key's last part: the business, or `OWN_DRAFT`. */
   businessId: string;
   /** The draft the form starts from, given the saved one. Read once, when the form opens. */
   open: (saved: NewJobDraft | null) => NewJobDraft;
@@ -25,6 +26,7 @@ export function useDraft(input: {
   const saver = useMemo(() => createDraftSaver(store), [store]);
   const [draft, setDraft] = useState<NewJobDraft | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [isFinished, setFinished] = useState(false);
   /** The draft as it is now, before React draws it; null before it loads and once the job is made. */
   const latest = useRef<NewJobDraft | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -77,13 +79,20 @@ export function useDraft(input: {
     [saveNow],
   );
 
+  /** Saves the draft now, not in a moment. A failed write only shows: it must not stop a send. */
+  const flush = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (latest.current) setSaveFailed(!(await saver.save(latest.current)));
+  }, [saver]);
+
   /** The job exists: stop saving and remove the draft after any write already queued. */
   const finish = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     latest.current = null;
+    setFinished(true);
     // Only shown; it must not hide that the job was created.
     if (!(await saver.finish())) setSaveFailed(true);
   }, [saver]);
 
-  return { draft, latest, change, finish, saveFailed };
+  return { draft, latest, change, flush, finish, isFinished, saveFailed };
 }

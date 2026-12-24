@@ -1,7 +1,7 @@
 // The tech's job page (B378, design/v4/ux-review/phone-tech-job.png): the steps, what to know, where, and
 // one next step fixed at the bottom. A move saved offline shows a notice and the next step from its
 // status (B94). A job the owner canceled shows the canceled view (B244).
-import { colors, DetailPage, Notice, space } from "@jovi/ui";
+import { colors, DetailPage, GroupCard, ListRow, Notice, space } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
@@ -18,6 +18,7 @@ import { JobWhere } from "../components/JobWhere";
 import { LocationDenied, LocationExplainer } from "../components/LocationViews";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
+import { useBusinessName } from "../hooks/use-business-name";
 import { useCanceledJob } from "../hooks/use-canceled-job";
 import { useCloseOutbox } from "../hooks/use-close-outbox";
 import { useJobWork } from "../hooks/use-job-work";
@@ -34,6 +35,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const closer = mayClose(useSignedIn()?.businesses ?? {}, businessId);
+  const businessName = useBusinessName(businessId);
   const saved = jobCloseState(useCloseOutbox(), jobId);
   // "gone" comes before held data: a 404 must not leave the address and phone on screen (8.6).
   const state = screenState({
@@ -100,6 +102,11 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         </View>
       ) : null}
       <JobHead work={work.data} status={status} onOpen={open} />
+      {businessName ? (
+        <GroupCard>
+          <ListRow title={businessName} avatar={businessName} />
+        </GroupCard>
+      ) : null}
       <JobDetails work={work.data} />
       <JobWhere address={job.address} />
       <JobActions

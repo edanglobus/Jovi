@@ -233,11 +233,11 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   share `invoiceQuery`: the current version, the one a draft fixes, and each version already seen, all read
   again together. `invoiceActions` (`invoices.ts`) is the table of what a version offers.
   `hooks/use-invoice-actions.ts`: one action at a time; the page stays on the version the API answered, then
-  reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A send
-  reads the draft first and stops if `updatedAt` moved. `use-focus-back.ts`: the focus after a check.
+  reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A save
+  sends the `updatedAt` its text started from, a send that of its check (B570): no read before; `invoice_changed` reads again. `use-focus-back.ts`: the focus after a check.
   `use-mark-paid.ts`: the same check from a list, which holds only id, number and total.
   Looking makes nothing: `CreateInvoice` sends `createInvoice` on a press and the API picks the lines. A draft is a form
-  (`use-invoice-draft.ts`); `editInvoice` has no `updatedAt`, so a save reads right before it. `versionOnPage`: typed text
+  (`use-invoice-draft.ts`). `versionOnPage`: typed text
   keeps its draft on the page. `use-paid-way.ts`: a send asks how it was paid, a done job's method is picked
 - `src/features/customers/`: `/customers`, the business's customers (B105, v4 B348): `PageSearch` (same rules
   as jobs), a `DataTable` 25 at a time from `POST /v1/customers/search` (Show more customers joins the next page

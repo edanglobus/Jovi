@@ -1,6 +1,6 @@
 // A tech's My week (B462, design/v4/insights/phone-my-week.png): the read, and what the page shows: each
 // day's jobs and how their pay adds up. Spec: agent-os/specs/2026-12-23-2125-phone-my-month
-import { addDays, getOwnWeek, type OwnWeek, weekStart } from "@jovi/shared";
+import { addDays, getOwnWeek, isRefused, type OwnWeek, weekStart } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
 import {
@@ -9,7 +9,6 @@ import {
   exact,
   failedBody,
   fullDay,
-  isRefused,
   letterWeekday,
   loadingBody,
   longWeekday,

@@ -66,6 +66,26 @@ export {
   seesOwnOnly,
   settleSide,
 } from "./balances";
+// What Business settings decides on the phone (B476); the web moves to it later.
+export {
+  type AddressForm,
+  addressBody,
+  BUSINESS_NAME_MAX_LENGTH,
+  isBusinessName,
+  isBusinessPhone,
+  missingAddressFields,
+  type NeededAddressField,
+  PLACE_SEARCH_MIN_LENGTH,
+  PLACE_SEARCH_WAIT_MS,
+  placeCards,
+  placeSearchText,
+  SHARE_STEP,
+  shareFacts,
+  shareOf,
+  stepShare,
+  US_ZONES,
+  zoneOptions,
+} from "./business-settings-rules";
 export {
   addDays,
   businessClock,
@@ -270,6 +290,7 @@ export {
   isRefused,
   orRefused,
   type Refused,
+  refusedOf,
   valueOrThrow,
 } from "./contract/api-failure";
 export {
@@ -885,6 +906,7 @@ export {
   permissionKeySchema,
   permissionKeys,
   readBusinessesClaim,
+  worksForBusiness,
 } from "./permissions";
 export {
   callUrl,

@@ -87,6 +87,16 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   answer through errors, so names and phones would come back
 - After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
+## Business settings (B476, `features/business-settings`)
+
+- Me has one row per business the person manages (`business.ts`); the page's rows, values and permissions are there too. Edit pages:
+  `edit.ts` says what a field starts with and what Save sends, `use-edit.ts` keeps only what is typed
+- One key per read (`read.ts`): Money's settle-up day, the page and the edit pages share `detailsKey`. A 403 or 404 is `Refused`
+  (`refusedOf` in `@jovi/shared`), an answer and never an error
+- A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
+- A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
+- `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
+
 ## Commands
 
 ```bash
@@ -177,11 +187,16 @@ npx expo-doctor              # diagnose dependency and config issues
 - New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
   `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A new field: in `MorePart`, and in
   shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+- Add a job (B436, `own-job.ts`, `own-job-send.ts`): a tech's form for a business they work for, with New job's rows. It never calls
+  `lookupCustomer`, `getBoard` or `getFreeTechs`: the tech must not learn that the business knows the customer. A change after a send
+  with no answer gets a new id and undoes the first job first (`renewed`, `sent`); change its draft only through `edit`
 - New job for later (B567): `free-at.ts` asks who is free then and which answer counts; `who.ts` words it from `WhoView.later`.
   Take a view for the button or the send from `useFreeAt().addTo`, never from the query: an old time's answer must not count
 - New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
   `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
   401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
+- A test that needs a whole screen or its hooks draws it with `src/testing/fake-screen.ts` (stand-ins for React, `@jovi/ui`, React Native and
+  TanStack Query; see `new-job/own-job.test.ts`). It has no layout: look at the page in Storybook too
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with
   `process.getBuiltinModule` (see `photos/fake-photo-device.ts`)
 - `features/brand`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (Welcome) and `MascotPeek` (wraps the one card that needs a look). Only

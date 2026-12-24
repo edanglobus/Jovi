@@ -140,6 +140,12 @@ function amounts({ lines, taxBasisPoints }: Pick<Invoice, "lines" | "taxBasisPoi
   return { lines: rest.lines, taxBasisPoints, subtotalCents, taxCents, totalCents };
 }
 
+/** Another save since the person saw it: the API's `invoice_changed` (B570). Left out, no check. */
+const isStale = (found: Invoice, { body }: Input) =>
+  body?.updatedAt !== undefined && body.updatedAt !== found.updatedAt;
+/** Sends that worked, by Idempotency-Key: a repeat answers the invoice as it is now. */
+const sends = new Map<string, string>();
+
 let links = 0;
 addRoutes({
   getJobInvoice: () => {
@@ -197,19 +203,30 @@ addRoutes({
     store.invoices.push(invoice({ status: "draft", ...store.starts }));
     return ok({ invoice: last() });
   },
-  editInvoice: over((found, { body = {} }) => {
+  editInvoice: over((found, input) => {
+    const { body = {} } = input;
     if (server.jobStatus === "canceled") return failed(409, "job_canceled");
     if (found.status !== "draft") return failed(409, "invoice_frozen");
     if (isPaid()) return failed(409, "invoice_paid");
-    const next = { ...found, ...(body as Partial<Invoice>) };
+    if (isStale(found, input)) return failed(409, "invoice_changed");
+    // Only the changes: `updatedAt` in the body is what the person saw, never saved.
+    const { updatedAt: _seen, ...changes } = body as Partial<Invoice>;
+    const next = { ...found, ...changes };
     return saved(found.id, { ...amounts(next), note: next.note || null });
   }),
-  sendInvoice: over((found, { body }) => {
+  sendInvoice: over((found, input) => {
+    const { body, idempotencyKey } = input;
+    const asked = JSON.stringify([found.id, body]);
+    const before = sends.get(idempotencyKey ?? "");
+    if (before === asked) return ok({ invoice: found });
+    if (before !== undefined) return failed(409, "idempotency_key_reused");
     if (server.jobStatus === "canceled") return failed(409, "job_canceled");
     if (found.status !== "draft") return failed(409, "invoice_frozen");
     if (isPaid()) return failed(409, "invoice_paid");
     if (found.lines.length === 0) return failed(422, "no_lines");
+    if (isStale(found, input)) return failed(409, "invoice_changed");
     if (!server.email) return failed(422, "no_customer_email");
+    if (idempotencyKey) sends.set(idempotencyKey, asked);
     if (found.previousVersionId) {
       change(found.previousVersionId, {
         status: "replaced",
@@ -252,6 +269,7 @@ export function setUp() {
   basicSetUp();
   store.invoices = [];
   store.starts = {};
+  sends.clear();
   opened = [];
   signedIn({ businesses: { [A]: FULL_OWNER } });
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (

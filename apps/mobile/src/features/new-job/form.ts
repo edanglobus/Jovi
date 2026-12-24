@@ -63,6 +63,14 @@ export const draftSchema = z
     picked: z.object({ placeId: z.string(), street: z.string() }).nullable().default(null),
     /** The number the job was last sent for (B379): it may be made, even with no answer. */
     sentFor: z.string().nullable().default(null),
+    /** Add a job only (B436): the business picked in the form, as one draft is for all of them. */
+    businessId: z.uuid().nullable().default(null),
+    /** The zone the time was picked in, so its clock stays the same for another business. */
+    pickedZone: z.string().nullable().default(null),
+    /** The job last sent with no answer yet: it may be saved. */
+    sent: z.object({ jobId: z.uuid(), businessId: z.uuid() }).nullable().default(null),
+    /** The picked business turned the tech off: no other one is named by itself, also once reopened. */
+    refused: z.boolean().default(false),
     /** Who gets it (B79). Left out by drafts saved before: filled in below. */
     who: z.enum(whoChoices).optional(),
   })
@@ -107,6 +115,10 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   assignTo: null,
   picked: null,
   sentFor: null,
+  businessId: null,
+  pickedZone: null,
+  sent: null,
+  refused: false,
   who: "all",
 });
 
@@ -118,12 +130,10 @@ export function startDraft(found: NewJobDraft | null, randomBytes: RandomBytes):
 const blank = (value: string | boolean | undefined) =>
   value === undefined || (typeof value === "string" && oneLine(value) === "");
 
-/** True when nothing was typed: no draft to keep. */
+/** True when nothing was typed: no draft to keep. A picked business alone is not typed. */
 export function isBlankDraft(draft: NewJobDraft): boolean {
-  const { id: _id, ...rest } = draft;
-  return (
-    JSON.stringify(rest) === JSON.stringify((({ id: _, ...empty }) => empty)(emptyDraft(draft.id)))
-  );
+  const typed = { ...draft, businessId: null, pickedZone: null, refused: false };
+  return JSON.stringify(typed) === JSON.stringify(emptyDraft(draft.id));
 }
 
 /** The E.164 number to look up, once the phone is a full US number; else null. */
@@ -276,8 +286,14 @@ export const moreAfterProblems = (
 ): boolean | null => (hasMoreProblem(errors, jobType) ? true : pressed);
 
 /** The link of the closed part; after Hide it says there is something in it. */
-export const moreLabel = (draft: NewJobDraft, jobType: JobType | undefined): string =>
-  t(hasMore(draft, jobType) ? "newJob.more.show" : "newJob.more.add");
+export const moreLabel = (
+  draft: NewJobDraft,
+  jobType: JobType | undefined,
+  isOwn = false,
+): string => {
+  if (hasMore(draft, jobType)) return t(isOwn ? "addJob.more.show" : "newJob.more.show");
+  return t(isOwn ? "addJob.more.add" : "newJob.more.add");
+};
 
 /** "Usually $120 to $220" for the line under Price; "" when the job type has no range. */
 export function usualPrice(jobType: JobType | undefined): string {
