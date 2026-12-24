@@ -1,5 +1,5 @@
-// A form's save whose answer comes after the form went (B469 corrections, B550 edits): its panel closed,
-// moved to another job, or the same job was opened again. A failure is said on the page, or in the
+// A form's save whose answer comes after the form went (B469 corrections, B550 edits, B587 cancels and
+// Resends): its panel closed, moved to another job, or the same job was opened again. A failure is said on the page, or in the
 // panel when its job is open.
 import { useEffect, useRef, useState } from "react";
 import { type LateFailure, useLateFailures } from "./use-late-failures";
@@ -16,7 +16,7 @@ export function useLateSaves<S extends LateSend>(
   wordsOf: (send: S, code: string | null) => Words,
 ) {
   const { late, add, drop } = useLateFailures<S>(businessId, jobId);
-  const [earlier, setEarlier] = useState<Words | null>(null);
+  const [earlier, setEarlier] = useState<(Words & { code: string | null }) | null>(null);
   // Set during render, so another job's panel never shows it.
   const [shownJob, setShownJob] = useState(jobId);
   if (shownJob !== jobId) {
@@ -27,14 +27,19 @@ export function useLateSaves<S extends LateSend>(
   useEffect(() => {
     openJob.current = jobId;
   }, [jobId]);
+  /** That job is the open one now, whichever opening the call was sent from. */
+  const isOpen = (id: string) => openJob.current === id;
   return {
+    isOpen,
     fail: (send: S, code: string | null) => {
-      if (openJob.current === send.jobId) setEarlier(wordsOf(send, code));
+      if (isOpen(send.jobId)) setEarlier({ ...wordsOf(send, code), code });
       else add({ code, send });
     },
     forget: () => setEarlier(null),
     /** The open job's older try, for its panel. */
     notice: earlier && { title: earlier.title, body: earlier.reason },
+    /** Why it failed, for a form that says only some of them. */
+    failedWith: earlier && { code: earlier.code },
     /** The same in one line, for its form. */
     line: earlier && `${earlier.title}. ${earlier.reason}`,
     /** For the page's banners. */

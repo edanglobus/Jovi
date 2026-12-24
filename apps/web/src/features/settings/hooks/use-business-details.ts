@@ -1,5 +1,6 @@
 // The business behind the rows (B295, rows since B474): one read, and a save of only the row's field.
 import {
+  type BusinessAddress,
   type BusinessDetails,
   getBusinessDetails,
   updateBusinessDetails,
@@ -7,7 +8,6 @@ import {
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApi } from "../../../api";
-import type { addressBody } from "../business-details";
 import { type SaveAnswer, saveProblem } from "./use-row-form";
 
 const detailsKey = (businessId: string) => ["settings", businessId, "details"] as const;
@@ -15,7 +15,7 @@ const detailsKey = (businessId: string) => ["settings", businessId, "details"] a
 export type DetailsChange = Partial<
   Pick<BusinessDetails, "name" | "phone" | "googlePlace" | "timeZone">
 > & {
-  address?: ReturnType<typeof addressBody>;
+  address?: BusinessAddress;
   settleUpWeekday?: number;
   taxBasisPoints?: number | null;
 };

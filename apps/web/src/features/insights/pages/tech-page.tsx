@@ -1,9 +1,10 @@
 // `/insights/techs/<id>`: one tech's month in this business (B460, design v4 web-one-tech). Read only.
 import { callUrl } from "@jovi/shared";
-import { ButtonLink, TextLink } from "@jovi/ui/web";
+import { ButtonLink } from "@jovi/ui/web";
 import { useParams } from "@tanstack/react-router";
 import { personName, t } from "../../../i18n";
-import { AppLink, EmptyState, PageHeader } from "../../ui";
+import { EmptyState, PageHeader } from "../../ui";
+import { BackLink } from "../components/BackLink";
 import { ExportButton } from "../components/ExportButton";
 import { MonthCards } from "../components/MonthCards";
 import { MonthPicker } from "../components/MonthPicker";
@@ -11,19 +12,7 @@ import { OwnerStates } from "../components/OwnerStates";
 import { TechBalanceCard, TechCards } from "../components/TechCards";
 import { type OwnerPage, useOwnerInsights } from "../hooks/use-owner-insights";
 import { type TechFacts, useTechFacts } from "../hooks/use-tech-facts";
-import { insightsHref } from "../insights";
 import { techLine } from "../owner";
-
-/** The way back, on the same month. */
-function BackLink({ month }: { month: string | null }) {
-  const href = month ? insightsHref(month) : "/insights";
-  const label = t("insights.title");
-  return (
-    <TextLink href={href} icon="chevron-back" render={<AppLink href={href}>{label}</AppLink>}>
-      {label}
-    </TextLink>
-  );
-}
 
 function Header({ page, facts }: { page: OwnerPage; facts: TechFacts }) {
   const { insights, state, month } = page;

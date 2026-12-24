@@ -968,6 +968,103 @@ describe("today needs you", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-24-0935-unpaid-needs-you (B590). The row the API sends beside its rows.
+describe("today needs you: unpaid invoices", () => {
+  const waiting = (invoices: number, totalCents = 81500, parts: Partial<Board> = {}) =>
+    today({ unpaid: { invoices, totalCents }, ...parts });
+  const lineOf = (scope: Element | undefined, text: string) =>
+    [...(scope?.querySelectorAll("p") ?? [])].find((one) => words(one).includes(text));
+
+  it('Given 2 waiting invoices of $815.00, then Needs you has "2 unpaid invoices" over "$815.00 · sent over a week ago"', async () => {
+    world.board = () => ok(waiting(2));
+
+    await open();
+
+    expect(texts(rows(NEEDS)[0]).slice(0, 2)).toEqual([
+      "2 unpaid invoices",
+      "$815.00 · sent over a week ago",
+    ]);
+  });
+
+  it('Given 1 waiting invoice, then the title is "1 unpaid invoice"', async () => {
+    world.board = () => ok(waiting(1));
+
+    await open();
+
+    expect(texts(rows(NEEDS)[0])[0]).toBe("1 unpaid invoice");
+  });
+
+  it("Given late, not closed and balance rows too, then the unpaid row is the last one, and its line is not amber", async () => {
+    const needsYou = [lateItem("+15551112222"), notClosedItem(), balanceItem()];
+    world.board = () => ok(waiting(2, 81500, { needsYou, needsYouCount: 3 }));
+
+    await open();
+
+    const shown = rows(NEEDS);
+    const AMBER = "text-status-warning";
+    expect(shown.map((one) => texts(one)[0])).toEqual([
+      "James Carter · Rekey",
+      "2 jobs not closed",
+      "Dani owes $310.00",
+      "2 unpaid invoices",
+    ]);
+    expect(lineOf(shown[0], "late")?.className).toContain(AMBER);
+    expect(lineOf(shown[3], "sent over a week ago")?.className).not.toContain(AMBER);
+  });
+
+  it('Given the row, then its button is "Review", named "Review: 2 unpaid invoices", and opens `/jobs?view=unpaid`', async () => {
+    world.board = () => ok(waiting(2));
+
+    await open();
+
+    const buttons = controls(row(NEEDS, "2 unpaid invoices"));
+    expect(buttons.map((one) => [words(one), nameOf(one), hrefOf(one)])).toEqual([
+      ["Review", "Review: 2 unpaid invoices", "/jobs?view=unpaid"],
+    ]);
+  });
+
+  it("Given `unpaid` is null, then there is no such row", async () => {
+    world.board = () => ok(waiting(2));
+    await open();
+    const withInvoices = rows(NEEDS).length;
+    world.board = () => ok(today({ unpaid: null }));
+
+    await openAgain();
+
+    expect(withInvoices).toBe(1);
+    expect(words(card(NEEDS))).not.toMatch(/unpaid/i);
+  });
+
+  it('Given nothing else needs the owner, then the card shows the row and not "Nothing needs you right now"', async () => {
+    world.board = () => ok(waiting(2));
+
+    await open();
+
+    expect(words(card(NEEDS))).toContain("2 unpaid invoices");
+    expect(words(card(NEEDS))).not.toContain("Nothing needs you right now");
+  });
+
+  it('Given more rows than the API lists, then the unpaid row shows and "3 more" counts only the API\'s rows', async () => {
+    const needsYou = [noTechItem(), balanceItem()];
+    world.board = () => ok(waiting(2, 81500, { needsYou, needsYouCount: 5 }));
+
+    await open();
+
+    expect(row(NEEDS, "2 unpaid invoices")).toBeDefined();
+    expect(texts(card(NEEDS)).filter((one) => /\bmore\b/.test(one))).toEqual(["3 more"]);
+  });
+
+  it("Given a day with no jobs and a waiting invoice, then the board is not empty and no first job is offered", async () => {
+    world.anyJob = false;
+    world.board = () => ok(waiting(1));
+
+    await open();
+
+    expect(words(card(SCHEDULE))).toContain("No jobs today");
+    expect(pageWords()).not.toContain("Your first job goes here");
+  });
+});
+
 describe("today your techs", () => {
   const onJob = (status: "accepted" | "on_the_way" | "arrived") => ({
     job: boardJob({ status, customerName: "Sarah Miller", techId: DANI, techName: "Dani" }),

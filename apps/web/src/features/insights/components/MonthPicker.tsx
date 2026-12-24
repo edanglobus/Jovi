@@ -1,10 +1,10 @@
 import { PeriodPicker } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import type { OwnerPage } from "../hooks/use-owner-insights";
+import type { ShownMonth } from "../hooks/use-url-month";
 import { monthName } from "../insights";
 
 /** The shown month with an arrow each way, and the menu of 12 from the month itself (B460). */
-export function MonthPicker({ month }: { month: OwnerPage["month"] }) {
+export function MonthPicker({ month }: { month: ShownMonth }) {
   const { shown, choices, earlier, later, open, onOpen, onPick } = month;
   if (!shown) return null;
   const step = (label: string, to: string | undefined) => ({

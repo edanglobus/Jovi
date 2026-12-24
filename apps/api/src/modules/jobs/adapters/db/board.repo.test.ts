@@ -71,6 +71,7 @@ describe("board repo", () => {
             },
           ],
           needs_you_count: 5,
+          unpaid: { invoices: 2, total_cents: 19784 },
           techs: [
             {
               id: ANN,
@@ -148,6 +149,8 @@ describe("board repo", () => {
         },
       ],
       needsYouCount: 5,
+      // Spec: agent-os/specs/2026-12-24-0935-unpaid-needs-you (B590).
+      unpaid: { invoices: 2, totalCents: 19784 },
       techs: [
         {
           id: ANN,
@@ -183,6 +186,7 @@ describe("board repo", () => {
           revenue_cents: 0,
           needs_you: [],
           needs_you_count: 0,
+          unpaid: null,
           techs: [],
           totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
           settle_up_on: "2026-12-18",
@@ -204,6 +208,7 @@ describe("board repo", () => {
       revenue_cents: 0,
       needs_you: [],
       needs_you_count: 0,
+      unpaid: null,
       techs: [],
       totals: { jobs: 0, done: 0, in_progress: 0, booked_cents: 0, techs_owe_cents: null },
       settle_up_on: "2026-12-18",

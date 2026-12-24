@@ -1,8 +1,8 @@
 import type { CalendarJob, FreeTech, FreeTechsJob } from "@jovi/shared";
-import { Drawer, Button as PanelButton } from "@jovi/ui/web";
+import { Button, Drawer } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { Banner, Button, muted, Pill, statusColor, text } from "../../ui";
+import { Banner, muted, Pill, statusColor, text } from "../../ui";
 import {
   customerLine,
   type DrawerKind,
@@ -135,7 +135,7 @@ function List({
         <p style={{ ...text("subhead"), ...muted, ...line, flex: 1 }}>
           {t("calendar.assign.techsError")}
         </p>
-        <Button variant="ghost" onPress={list.onRetry}>
+        <Button variant="secondary" size="sm" onClick={() => list.onRetry()}>
           {t("calendar.assign.tryAgain")}
         </Button>
       </div>
@@ -189,12 +189,12 @@ export function AssignDrawer(props: AssignDrawerProps) {
       }}
       footer={
         <>
-          <PanelButton variant="secondary" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             {t("calendar.assign.cancel")}
-          </PanelButton>
-          <PanelButton size="sm" onClick={onSend} disabled={button.disabled || sending}>
+          </Button>
+          <Button size="sm" onClick={onSend} disabled={button.disabled || sending}>
             {button.label}
-          </PanelButton>
+          </Button>
         </>
       }
     >

@@ -33,6 +33,7 @@ import {
   novemberOf142,
   numbersOf,
 } from "../../../../test/owner-insights.fake";
+import { returningValue } from "../../../../test/returning-customers.fake";
 import { InsightsPage } from "..";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,6 +107,7 @@ function quietCards(id: string | undefined, query: Record<string, unknown>) {
   if (id === "queueJobsExport") return queuedAnswer(query);
   if (id === "getTechPay") return noTechPay(query);
   if (id === "getMoneyToActOn") return { ok: true, value: moneyValue() };
+  if (id === "getReturningCustomers") return { ok: true, value: returningValue() };
   return { ok: false, error: { code: "internal" } };
 }
 
@@ -602,8 +604,8 @@ describe("insights page permissions", () => {
     expect(api.exported).toEqual([]);
   });
 
-  it("Given the month answers 403 or 404, when the page shows, then the held numbers no longer show and the error state shows", async () => {
-    for (const code of ["permission_denied", "not_found"]) {
+  it("Given the month answers 403, 404 or no business, then a 500, when the page shows, then the held numbers no longer show and the error state shows", async () => {
+    for (const code of ["permission_denied", "not_found", "no_business"]) {
       client.clear();
       api.month = monthAnswer();
       await open();
@@ -614,6 +616,11 @@ describe("insights page permissions", () => {
 
       expect(shown(), code).not.toContain("$18,420");
       expect(shown(), code).toContain("Reports couldn't load");
+
+      api.month = () => failed("internal");
+      await reload();
+
+      expect(shown(), code).not.toContain("$18,420");
     }
   });
 });

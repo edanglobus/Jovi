@@ -40,6 +40,40 @@ const meta: Meta = {
 };
 export default meta;
 
+const jobs = [
+  [20, 62],
+  [30, 68],
+  [23, 63],
+  [2, 96],
+  [0, 0],
+  [20, 67],
+].map(([cameBack = 0, first = 0], index) => ({
+  id: MONTHS[index] ?? "",
+  label: MONTHS[index] ?? "",
+  title: `${MONTHS[index]}: Came back ${cameBack}, New ${first}`,
+  top: index === 5,
+  parts: [
+    { tone: "solid" as const, size: cameBack / 98, number: String(cameBack) },
+    { tone: "gray" as const, size: first / 98, number: String(first) },
+  ],
+}));
+
+/** Counts inside the parts and no scale (Figma 375:7339). */
+export const WithNumbers: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-6 bg-bg-page p-6 font-sans">
+      <ChartCard topic="New and returning" title="23 of 100 jobs are from past customers">
+        <ColumnChart columns={jobs} scale={[]} />
+      </ChartCard>
+      <div className="w-[320px]">
+        <ChartCard topic="New and returning" title="23 of 100 jobs are from past customers">
+          <ColumnChart columns={jobs} scale={[]} />
+        </ChartCard>
+      </div>
+    </div>
+  ),
+};
+
 /** Money kept, techs' pay and parts over a scale (Figma 375:5730). */
 export const Stacked: StoryObj = {
   render: () => (

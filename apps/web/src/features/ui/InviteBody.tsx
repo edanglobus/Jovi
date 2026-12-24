@@ -1,7 +1,7 @@
 // What a step of the invite form shows (B479, design/v4/invite-tech/web-invite.png and
 // web-invite-ready.png): no head, no buttons and no width of its own, so Team's side panel and
 // setup's page each draw around it.
-import { INVITE_NAME_MAX } from "@jovi/shared";
+import { INVITE_CHANNELS, INVITE_NAME_MAX } from "@jovi/shared";
 import {
   DrawerActions,
   DrawerField,
@@ -32,11 +32,7 @@ const person: CSSProperties = {
   border: "1px solid var(--color-separator)",
 };
 
-const WAYS = [
-  { value: "text", label: t("team.way.text") },
-  { value: "whatsapp", label: t("team.way.whatsapp") },
-  { value: "email", label: t("team.way.email") },
-] as const;
+const WAYS = INVITE_CHANNELS.map((way) => ({ value: way, label: t(`team.way.${way}`) }));
 
 type FieldsProps = {
   invite: InviteView;

@@ -4,6 +4,7 @@ import {
   confirmGetStartedSetup,
   getBusinessDetails,
   setBusinessSplit,
+  shareOf,
   updateBusinessDetails,
   valueOrThrow,
 } from "@jovi/shared";
@@ -13,7 +14,7 @@ import { useState } from "react";
 import { getApi } from "../../../api";
 import type { TextKey } from "../../../i18n";
 import { useOnce, withinLimit } from "../../auth";
-import { shareOf, splitQuery } from "../../ui";
+import { splitQuery } from "../../ui";
 import { dropKept, keep, keptOf, type TechsAnswer } from "../kept";
 import { SETUP_INVITE_PATH, SETUP_JOB_TYPES_PATH, SETUP_READY_PATH } from "../setup-steps";
 import { watchSession } from "../watch-session";

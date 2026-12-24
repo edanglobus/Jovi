@@ -1,7 +1,6 @@
 // Compare periods: the business's current month (the menus' anchor, This month's cached call)
 // and one call per month shown. The months live in the URL search; picking one navigates.
-import { codeOf, monthChoices } from "@jovi/shared";
-import { useQuery } from "@tanstack/react-query";
+import { monthChoices } from "@jovi/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useBusinesses } from "../../auth";
@@ -16,6 +15,7 @@ import {
 } from "../compare";
 import { insightsQuery, mayExport } from "../insights";
 import { useExport } from "./use-export";
+import { useRead } from "./use-read";
 
 // Two years, so last year's same month can be picked.
 const MENU_MONTHS = 24;
@@ -24,20 +24,11 @@ export type CompareMenu = "a" | "b" | null;
 
 /** One month call, keyed as This month's so its cache is shared. Off until the month is known. */
 function useMonth(businessId: string | null, month: string | null, on = true) {
-  const query = useQuery({
+  return useRead({
     queryKey: ["insights", "month", businessId, month],
     queryFn: () => readMonth(insightsQuery(businessId as string, month)),
     enabled: businessId !== null && on,
-    staleTime: 0,
   });
-  return {
-    query,
-    view: {
-      isPending: query.isPending,
-      hasData: query.data !== undefined,
-      errorCode: query.error ? (codeOf(query.error) ?? "internal") : null,
-    },
-  };
 }
 
 export function useCompare() {
@@ -55,13 +46,13 @@ export function useCompare() {
   }
 
   const current = useMonth(businessId, null);
-  const months = current.query.data ? compareMonths(search, current.query.data.month) : null;
+  const months = current.data ? compareMonths(search, current.data.month) : null;
   const a = useMonth(businessId, months?.month ?? "", months !== null);
   const b = useMonth(businessId, months?.with ?? "", months !== null);
 
-  const state = compareState(businessId, [current.view, a.view, b.view], online);
-  const numbersA = a.query.data?.current;
-  const numbersB = b.query.data?.current;
+  const state = compareState(businessId, [current, a, b], online);
+  const numbersA = a.data?.current;
+  const numbersB = b.data?.current;
   // Nothing to ask while loading or failed: Export to Excel is off (B239).
   const ready = state === "ready" || state === "stale";
   const exporter = useExport(
@@ -84,7 +75,7 @@ export function useCompare() {
             { month: months.with, numbers: numbersB },
           )
         : null,
-    choices: current.query.data ? monthChoices(current.query.data.month, MENU_MONTHS) : [],
+    choices: current.data ? monthChoices(current.data.month, MENU_MONTHS) : [],
     menu,
     showExport: mayExport(businesses, businessId),
     ...exporter,
@@ -94,7 +85,7 @@ export function useCompare() {
     },
     onShow: show,
     onRetry: () => {
-      for (const call of [current, a, b]) void call.query.refetch();
+      for (const call of [current, a, b]) call.refetch();
     },
   };
 }

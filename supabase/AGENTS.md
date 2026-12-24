@@ -220,7 +220,9 @@
   totals; both take the moment). Questions and balances show only with `balance.view_all` and
   `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum,
   jobs and last settle-up of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
-  `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one
+  `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one.
+  `unpaid` (B590) is `jobs.unpaid_waiting`: done jobs' invoices sent over 7 business days ago (`UNPAID_NEW_DAYS`),
+  null without `job.close`. Never a `needs_you` reason: an installed app fails on one it doesn't know
 - Tax rate (B487): `identity.businesses.tax_basis_points` is only what a new estimate's form starts with. Nothing in
   `jobs` or `documents` reads it: a saved estimate or invoice keeps its own
 - Setup answers (B537): `identity.businesses.trade` (the first one stays, unless it was `other`; only

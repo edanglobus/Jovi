@@ -1,9 +1,8 @@
 // The Google reviews row (B295, a row since B474): search, pick a place, or remove the saved one.
-import type { GooglePlace } from "@jovi/shared";
+import { type GooglePlace, placeCards } from "@jovi/shared";
 import { Button, Icon, Input } from "@jovi/ui/web";
 import { useId, useState } from "react";
 import { t } from "../../../i18n";
-import { placeCards } from "../business-details";
 import { type PlaceSearch, usePlaceSearch } from "../hooks/use-place-search";
 import { useRowForm } from "../hooks/use-row-form";
 import type { DetailsRowProps } from "./ContactRows";

@@ -28,6 +28,18 @@ describe("@jovi/ui/web StatStrip", () => {
     ]);
   });
 
+  it("Given `divided`, then the numbers have lines between them, with no bars", () => {
+    const items = [{ label: "To call again", value: "6" }];
+
+    const out = renderToStaticMarkup(<StatStrip items={items} divided />);
+
+    expect(out).toContain("gap-px");
+    expect(renderToStaticMarkup(<StatStrip items={items} />)).not.toContain("gap-px");
+    // The second column is for the bars: without them the value would land in it.
+    expect(out).not.toContain("grid-cols-[minmax(0,1fr)_auto]");
+    expect(shownText(out)).toEqual(["To call again", "6"]);
+  });
+
   it("Given a narrow window, then the numbers wrap into fewer columns", () => {
     const out = renderToStaticMarkup(<StatStrip items={[{ label: "Jobs today", value: "4" }]} />);
 
