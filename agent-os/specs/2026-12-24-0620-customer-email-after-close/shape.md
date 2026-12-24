@@ -58,6 +58,12 @@ No TypeScript logic, no screen, no words in the app.
    to the saved one. The owner changes it on the customer
 4. **A typo by the tech** is also the owner's to fix: a second try finds an email there
 
+## Replaces
+
+Three existing tests had a tech replace a saved email at the close. The last line of "The owner's customer" in
+`2026-12-23-0032-tech-adds-job` now says the opposite (`own-jobs.routes.db.test.ts`). In
+`idempotency.db.test.ts` and `estimate.page.db.test.ts` the owner closes instead; what they check is the same.
+
 ## What stays open
 
 A tech can still type their own address where the customer has **none**. No check can tell it from the

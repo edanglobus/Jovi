@@ -72,7 +72,7 @@ One helper gives the contact; every read below uses it. It applies to the caller
 
 - The email itself still goes to the business's saved address with the saved name: the customer is the owner's
 - **Email typed at close**: on a job they added it fills only an empty email, and counts as typed. On a job the
-  owner sent, as today. Otherwise adding a job would let a tech change any customer's email
+  owner sent, the same since B496. Otherwise adding a job would let a tech change any customer's email
 - After close everything hides as in B433
 - The RLS policy `jobs_read_given` leaves out a job the caller made: the row has the real `customer_id`
 
