@@ -60,6 +60,17 @@ describe("@jovi/ui ListRow", () => {
     view.done();
   });
 
+  // B476, spec 2026-12-24-0400-phone-business-settings.
+  it("Given a value, then it stands before the chevron, and the row is read with it", () => {
+    const view = mount(<ListRow title="Address" value="Not set" onPress={() => undefined} />);
+    const row = view.one("button");
+
+    expect(readAloud(row)).toBe("Address, Not set");
+    expect(row.textContent).toBe("AddressNot set");
+    expect(row.querySelector(CHEVRON)).not.toBeNull();
+    view.done();
+  });
+
   // B480, spec 2026-12-23-1434-phone-team-invites ("every way is off").
   it("Given a disabled ListRow, then a press does nothing and a screen reader hears that it is off", () => {
     const onPress = vi.fn();

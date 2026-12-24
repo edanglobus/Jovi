@@ -1,4 +1,4 @@
-// Team under Me (B480, design/v4/invite-tech/phone-team.png): who is waiting to join, then the techs.
+// Team, opened from Business settings (B480, design/v4/invite-tech/phone-team.png): who is waiting to join, then the techs.
 // ../team.ts says what shows; this draws it.
 import { Button, colors, FormNote, GroupCard, ListRow, space, TabPage, textStyles } from "@jovi/ui";
 import { router } from "expo-router";
@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { backToMe } from "../hooks/use-invite";
+import { backToBusiness } from "../hooks/use-invite";
 import { useTeam } from "../hooks/use-team";
 import type { TeamView, TechRow, WaitingRow } from "../team";
 
@@ -19,7 +19,7 @@ export function TeamScreen({ businessId }: { businessId: string }) {
     <TabPage
       title={t("team.title")}
       subtitle={ready?.subtitle}
-      back={{ label: t("tabs.me"), onPress: backToMe }}
+      back={{ label: t("businessSettings.back"), onPress: () => backToBusiness(businessId) }}
       end={
         invite ? (
           <Button size="md" onPress={() => router.push(invite.href)}>

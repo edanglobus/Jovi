@@ -1,9 +1,8 @@
-// Settle-up day (B195, design 268:9263): the Me row, the sheet's words, the preview and the save.
+// Settle-up day (B195, design 268:9263): the sheet's words, the preview and the save.
 // The API decides the saved day's date; this words it and previews a day not saved yet.
 // Spec: agent-os/specs/2026-12-21-0630-settle-up-day
 import {
   type ApiClient,
-  type BusinessDetails,
   DEFAULT_LOCALE,
   DEFAULT_SETTLE_UP_WEEKDAY,
   formatDay,
@@ -17,39 +16,8 @@ import { t } from "../../i18n";
 
 type Call = ApiClient["call"];
 
-/** Who may change the day (product-spec 8.6). Display only: the API checks. */
-const CHANGES_DAY = "business.manage";
-
-/** The business whose day the Me row shows: the first, by id, where the token gives business.manage. */
-export function settleUpBusiness(
-  businesses: Readonly<Record<string, readonly string[]>>,
-): string | null {
-  const [businessId] = Object.keys(businesses)
-    .filter((id) => businesses[id]?.includes(CHANGES_DAY))
-    .sort();
-  return businessId ?? null;
-}
-
-const dayName = (weekday: number) => weekdayName(weekday, DEFAULT_LOCALE);
-
-export interface SettleUpRow {
-  businessId: string;
-  label: string;
-  value: string;
-}
-
-/** The Me tab's "Settle-up day" row with the saved day; null without business.manage. */
-export function settleUpRow(
-  businesses: Readonly<Record<string, readonly string[]>>,
-  business: BusinessDetails | undefined,
-): SettleUpRow | null {
-  if (!business || !businesses[business.id]?.includes(CHANGES_DAY)) return null;
-  return {
-    businessId: business.id,
-    label: t("businessSettings.settleUp.title"),
-    value: dayName(business.settleUp.weekday),
-  };
-}
+/** "Friday". */
+export const dayName = (weekday: number) => weekdayName(weekday, DEFAULT_LOCALE);
 
 export interface SettleUpSheet {
   title: string;
@@ -91,7 +59,7 @@ export function settleUpSheet(input: {
 export type SettleUpSaveOutcome =
   | { kind: "unchanged"; closes: true }
   | { kind: "saved"; closes: true; row: string }
-  /** 403 or 404: no longer allowed; the row hides. */
+  /** 403 or 404: no longer allowed; the page asks again and says so. */
   | { kind: "gone"; closes: true; hideRow: true }
   | { kind: "offline" | "failed"; closes: false; picked: number; text: string };
 

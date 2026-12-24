@@ -126,7 +126,9 @@ The cap is 5,600,000 bytes. Open PRs 873 and 876 leave no room together, so **th
 - The edit pages with no picture (contact, address, reviews, time zone) use the frame of the drawn Tech share page
 - "Today it is $91 and $169" (web) is not on the phone: the picture leaves it out
 - Tech share's step is 5, as on the web and in the parent spec; job types keep their step of 1
-- New parts (row with a gray value, bar, big number) stay in the feature: PR 873 holds `packages/ui`
+- `ListRow` gets `value` (gray, before the chevron), as PR 873 is in. The bar and the big number stay in the feature
+- The big number does not grow with the phone's text size, and is smaller under 360 wide: "100%" must fit between − and +
+- `Refused`, `refusedOf` and `isRefused` moved from My month to `@jovi/shared`, as this is the third place that needs them
 
 ## Order with open PRs
 

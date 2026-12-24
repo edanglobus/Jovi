@@ -23,6 +23,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   date?: { weekday: string; day: string; title: string };
   /** Money at the end. */
   amount?: string;
+  /** What a setting is now, gray, before the chevron ("Not set"). */
+  value?: string;
   /** Badge or Button. */
   end?: ReactNode;
   /** Opens something. With `end`, only the start and the words are the button. */
@@ -106,16 +108,20 @@ function Start({ icon, avatar, date }: StartProps) {
 
 type EndProps = {
   amount: string | undefined;
+  value: string | undefined;
   end: ReactNode;
   opens: boolean;
   picked: boolean;
 };
 
-function End({ amount, end, opens, picked }: EndProps) {
-  if (!amount && !end && !opens && !picked) return null;
+function End({ amount, value, end, opens, picked }: EndProps) {
+  if (!amount && !value && !end && !opens && !picked) return null;
   return (
     <View className="ms-auto shrink flex-row items-center gap-3 py-1 pe-4">
       {end}
+      {value ? (
+        <Text className="shrink font-sans text-body text-text-tertiary">{value}</Text>
+      ) : null}
       {amount ? (
         <Text className="font-sans text-body-small font-[500] tabular-nums text-text-primary">
           {amount}
@@ -143,6 +149,7 @@ export function ListRow({
   avatar,
   date,
   amount,
+  value,
   end,
   onPress,
   disabled = false,
@@ -157,7 +164,7 @@ export function ListRow({
   const isWide = Boolean(avatar) && hasEnd;
   // Large text needs more room, so the end moves before a name breaks.
   const { fontScale } = useWindowDimensions();
-  const isTight = fontScale > 1 && (hasEnd || Boolean(amount));
+  const isTight = fontScale > 1 && (hasEnd || Boolean(amount ?? value));
   const room = (isWide ? WORDS_WITH_AVATAR : WORDS) * fontScale;
   // Said in full, else the avatar's name would be read too.
   const spoken = (parts: (string | undefined)[]) => parts.filter(Boolean).join(", ");
@@ -167,7 +174,7 @@ export function ListRow({
       onPress={wholeRow}
       disabled={disabled}
       picked={picked}
-      aria-label={wholeRow ? spoken([title, line, date?.title, amount]) : undefined}
+      aria-label={wholeRow ? spoken([title, line, date?.title, amount, value]) : undefined}
       className="min-h-11 flex-row flex-wrap items-stretch"
     >
       <Part
@@ -187,6 +194,7 @@ export function ListRow({
       </Part>
       <End
         amount={amount}
+        value={value}
         end={end}
         opens={Boolean(wholeRow) && picked === undefined}
         picked={Boolean(picked)}

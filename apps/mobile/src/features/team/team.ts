@@ -1,4 +1,4 @@
-// Team under Me (B480, design/v4/invite-tech/phone-team.png): the Me row, the reads, and what the
+// Team, opened from Business settings (B480, design/v4/invite-tech/phone-team.png): the reads, and what the
 // page shows: who is waiting to join, then the techs. The API decides; this asks and words it.
 // Spec: agent-os/specs/2026-12-23-1434-phone-team-invites
 import {
@@ -8,13 +8,14 @@ import {
   formatUsPhone,
   getBusinessSplit,
   inviteDaysLeft,
-  isGoneCode,
   isInviteExpired,
   listInvites,
   listMembers,
   listMyBusinesses,
   type PendingInvite,
   type PhoneE164,
+  type Refused,
+  refusedOf,
   type TeamMember,
   valueOrThrow,
 } from "@jovi/shared";
@@ -26,16 +27,6 @@ type Call = ApiClient["call"];
 /** Who may see the team and invite (product-spec 8.6). Display only: the API checks each call. */
 export const canManageTeam = (businessId: string, businesses: BusinessActions): boolean =>
   businesses[businessId]?.includes("team.manage") ?? false;
-
-/** Me's Team row: the first business, by id, the person manages the team of. */
-export function teamEntry(
-  businesses: BusinessActions,
-): { label: string; href: `/team/${string}` } | null {
-  const [businessId] = Object.keys(businesses)
-    .filter((id) => canManageTeam(id, businesses))
-    .sort();
-  return businessId === undefined ? null : { label: t("team.title"), href: `/team/${businessId}` };
-}
 
 /** One key per business: every change of an invite reads it again. */
 export const teamKey = (businessId: string) => ["team", businessId] as const;
@@ -52,21 +43,8 @@ const readBusinessName = (call: Call, businessId: string): Promise<string | null
     mine.ok ? (mine.value.businesses.find(({ id }) => id === businessId)?.name ?? null) : null,
   );
 
-/**
- * The access is gone, or the business is. An answer, not an error: a query keeps its last answer
- * through errors, and nothing that was read may stay.
- */
-interface Refused {
-  refused: string;
-}
-const refusedOf = (answers: ApiResult<unknown>[]): Refused | null => {
-  for (const answer of answers) {
-    if (answer.ok) continue;
-    const { code } = answer.error;
-    if (code === "forbidden" || isGoneCode(code)) return { refused: code };
-  }
-  return null;
-};
+const refusedIn = (answers: ApiResult<unknown>[]): Refused | null =>
+  answers.map(refusedOf).find((refused) => refused !== null) ?? null;
 
 export const teamReadOptions = (options: {
   call: Call;
@@ -87,7 +65,7 @@ export const teamReadOptions = (options: {
         readBusinessName(call, businessId),
       ]).then(
         ([members, invites, businessName]) =>
-          refusedOf([members, invites]) ?? {
+          refusedIn([members, invites]) ?? {
             members: valueOrThrow(members).members,
             invites: valueOrThrow(invites).invites,
             businessName,
@@ -117,7 +95,7 @@ export const inviteFactsOptions = (options: {
         call(getBusinessSplit, { params: { businessId } }),
       ]).then(
         ([businessName, split]) =>
-          refusedOf([split]) ?? {
+          refusedIn([split]) ?? {
             businessName,
             defaultPercent: split.ok ? split.value.split.defaultTechPercent : null,
           },

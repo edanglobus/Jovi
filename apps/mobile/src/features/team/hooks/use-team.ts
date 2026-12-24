@@ -20,8 +20,9 @@ function useMinute(): Date {
   return now;
 }
 
-export function useTeamRead(businessId: string) {
-  const canOpen = canManageTeam(businessId, useSignedIn()?.businesses ?? {});
+/** `isNeeded` false: a page that doesn't show the team now asks nothing. */
+export function useTeamRead(businessId: string, isNeeded = true) {
+  const canOpen = canManageTeam(businessId, useSignedIn()?.businesses ?? {}) && isNeeded;
   const isFront = useAppActive();
   const query = useQuery(teamReadOptions({ call: api.call, businessId, canOpen, isFront }));
   const read: Read = {

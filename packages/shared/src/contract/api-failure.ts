@@ -24,3 +24,19 @@ export const codeOf = (error: unknown): string | null =>
  */
 export const isGoneCode = (code: string | null): boolean =>
   code === "not_found" || code === "permission_denied" || code === "no_business";
+
+/**
+ * A read's answer when the access is gone, or the business is. An answer, not an error: a query keeps
+ * its last answer through errors, and nothing that was read may come back.
+ */
+export interface Refused {
+  refused: string;
+}
+
+export const refusedOf = (answer: ApiResult<unknown>): Refused | null =>
+  !answer.ok && (answer.status === 403 || answer.status === 404)
+    ? { refused: answer.error.code }
+    : null;
+
+export const isRefused = (data: unknown): data is Refused =>
+  typeof data === "object" && data !== null && "refused" in data;

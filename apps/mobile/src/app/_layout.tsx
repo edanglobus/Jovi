@@ -67,6 +67,8 @@ export default function RootLayout() {
           <Stack.Screen name="customers/[customerId]" />
           <Stack.Screen name="login-security" />
           <Stack.Screen name="help" />
+          <Stack.Screen name="business/[businessId]/index" />
+          <Stack.Screen name="business/[businessId]/[part]" />
           <Stack.Screen name="job-types/[businessId]" />
           <Stack.Screen name="team/[businessId]" />
           <Stack.Screen name="team/invite/[businessId]" options={sheetOptions()} />

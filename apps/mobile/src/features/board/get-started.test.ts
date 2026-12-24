@@ -558,3 +558,17 @@ describe("get started on the phone: permissions", () => {
     );
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0400-phone-business-settings (B476), acceptance.md "Kept".
+describe("Kept", () => {
+  it("Given Get started's first two steps, then they still open Job types and the invite sheet of that business", () => {
+    const view = getStartedView({ data: checklist([]), errorCode: null }, A, businesses());
+
+    expect(view?.steps.slice(0, 2).map((step) => step.opens)).toEqual([
+      `/job-types/${A}`,
+      `/team/invite/${A}`,
+    ]);
+    expect(read("../../app/job-types/[businessId].tsx")).toMatch(/<JobTypesScreen\b/);
+    expect(read("../../app/team/invite/[businessId].tsx")).toMatch(/<InviteScreen\b/);
+  });
+});

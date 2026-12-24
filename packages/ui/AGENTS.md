@@ -26,19 +26,19 @@ from `@jovi/shared`.
 The web's names, variants and sizes, React Native's events. Native props pass through, `style` for
 layout only, no `className` (`src/native-props.ts`).
 
-| Name          | Props                                                                                                                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                                                                       |
-| `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                                                            |
-| `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `hintEnd?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                                                     |
-| `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                                                                  |
-| `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                                                         |
-| `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic      |
-| `Card`        | `View` props; radius 24, padding 20                                                                                                                                                      |
-| `GroupCard`   | `title?`, `count?` or `amount?` (at the end of the band), `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                               |
-| `ProgressBar` | `label` (read aloud), `value`, `max`, `steps?` (one piece each); shows no text (B330)                                                                                                    |
-| `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                          |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `date?` (a small calendar page), `amount?`, `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check) |
+| Name          | Props                                                                                                                                                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`      | `variant`, `size` sm 36 \| md 40 \| xl 48 (default xl), `icon?`, `loading?`, `children` (a string)                                                                                                                               |
+| `Badge`       | `tone`, `hollow?` (a ring: On the way), `children` (a string)                                                                                                                                                                    |
+| `Input`       | `label`, `hideLabel?`, `icon?`, `hint?`, `hintEnd?`, `error?`, `labelEnd?`, `end?`, `ltr?`, `disabled?`, `TextInput`                                                                                                             |
+| `Checkbox`    | `label`, `hideLabel?`, `checked?`, `defaultChecked?`, `onCheckedChange?`, `disabled?`, `indeterminate?`                                                                                                                          |
+| `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                                                                                                 |
+| `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic                                              |
+| `Card`        | `View` props; radius 24, padding 20                                                                                                                                                                                              |
+| `GroupCard`   | `title?`, `count?` or `amount?` (at the end of the band), `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                                                       |
+| `ProgressBar` | `label` (read aloud), `value`, `max`, `steps?` (one piece each); shows no text (B330)                                                                                                                                            |
+| `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                                                                  |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `date?` (a small calendar page), `amount?`, `value?` (what a setting is now, gray), `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check) |
 
 `DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
 `Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
