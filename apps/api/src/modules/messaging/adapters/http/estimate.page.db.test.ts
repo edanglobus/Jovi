@@ -306,7 +306,7 @@ const cancel = async (s: Shop, jobId: string) => {
   const body = { businessId: s.businessId, reason: "Changed mind" };
   await expectStatus(await callAs(s.world, s.olive, "POST", `/v1/jobs/${jobId}/cancel`, body), 200);
 };
-async function closeDone(s: Shop, jobId: string, more: object = {}) {
+async function closeDone(s: Shop, jobId: string, more: object = {}, closer = s.ann) {
   for (const status of ["on_the_way", "arrived"]) {
     const body = { businessId: s.businessId, status };
     await expectStatus(await callAs(s.world, s.ann, "POST", `/v1/jobs/${jobId}/status`, body), 200);
@@ -319,7 +319,7 @@ async function closeDone(s: Shop, jobId: string, more: object = {}) {
     paymentMethod: "cash",
     ...more,
   };
-  await expectStatus(await callAs(s.world, s.ann, "POST", `/v1/jobs/${jobId}/close`, body), 200);
+  await expectStatus(await callAs(s.world, closer, "POST", `/v1/jobs/${jobId}/close`, body), 200);
 }
 async function erase(s: Shop, jobId: string) {
   const [job] = await db.admin`select customer_id from jobs.jobs where id = ${jobId}`;
@@ -952,7 +952,8 @@ describe("estimate link after the email is corrected (B533)", () => {
       expectOpen(await open(s, path));
 
       if (change === "saved on a new job") await newJob(s, { phone, typedEmail: NEW });
-      if (change.includes("close")) await closeDone(s, other, { customerEmail: NEW });
+      // By the owner: a tech never replaces the saved email (B496).
+      if (change.includes("close")) await closeDone(s, other, { customerEmail: NEW }, s.olive);
       if (change === "cleared") await correct(s, jobId, null);
 
       const [saved] = await db.admin`

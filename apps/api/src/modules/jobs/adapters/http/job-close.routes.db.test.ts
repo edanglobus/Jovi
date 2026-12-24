@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakeEmailSender } from "../../../../integrations/email";
 import {
   expectNoCrash,
   inOrderAtJobRow,
@@ -1009,5 +1010,154 @@ describe("a close is for the tech the owner saw", () => {
 
     expect([closed.status, previewed.status]).toEqual([404, 404]);
     expect(await movesOf(jobId)).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0620-customer-email-after-close (B496).
+describe("a tech fills an empty customer email, never changes one", () => {
+  /** A receipt and an invoice are only sent with the business's address. */
+  const giveAddress = (s: Shop) => db.admin`
+    update identity.businesses
+       set address_street = '412 7th St', address_city = 'Austin', address_region = 'TX',
+           address_postal_code = '78701', address_country = 'US'
+     where id = ${s.businessId}`;
+  /** The job's customer gets a saved email, as the owner would have typed it. */
+  const saveEmail = (jobId: string, email: string) => db.admin`
+    update customers.customers set email = ${email}
+     where id = (select customer_id from jobs.jobs where id = ${jobId})`;
+  const emailOf = async (jobId: string) => {
+    const [row] = await db.admin<{ email: string | null }[]>`
+      select c.email from jobs.jobs j join customers.customers c on c.id = j.customer_id
+       where j.id = ${jobId}`;
+    return row?.email;
+  };
+  const closeWith = (
+    s: Shop,
+    caller: Person,
+    jobId: string,
+    customerEmail?: string,
+    key: string = randomUUID(),
+  ) =>
+    post(
+      caller.app,
+      caller.bearer,
+      `/v1/jobs/${jobId}/close`,
+      { ...closeBody(s, 20_000), ...(customerEmail ? { customerEmail } : {}) },
+      key,
+    );
+  /** The same answer but for what differs between any two jobs: ids, numbers and times. */
+  const shapeOf = async (response: Response) =>
+    (await response.text())
+      .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "id")
+      .replace(/\d{4}-\d\d-\d\dT[0-9:.+]+Z?/g, "time")
+      .replace(/"number":\d+/g, '"number":0');
+
+  it("Given a customer with a saved email, when the tech closes the job done with another `customerEmail`, then the close answers 200 as without it, the saved email stays and the receipt goes to the saved one", async () => {
+    const s = await shop();
+    await giveAddress(s);
+    const email = createFakeEmailSender();
+    const app = db.app({ db: db.openDb(2), email });
+    const ann = { ...s.ann, app };
+    const plain = await arrivedJob(s);
+    const jobId = await arrivedJob(s);
+    await saveEmail(plain, "plain@example.com");
+    await saveEmail(jobId, "saved@example.com");
+
+    const without = await closeWith(s, ann, plain);
+    const response = await closeWith(s, ann, jobId, "ann@example.com");
+    await app.outbox.deliverDue();
+
+    expect([without.status, response.status]).toEqual([200, 200]);
+    expect(await shapeOf(response)).toBe(await shapeOf(without));
+    expect(await emailOf(jobId)).toBe("saved@example.com");
+    const to = email.sent.map((message) => message.to);
+    expect(to).toContain("saved@example.com");
+    expect(to).not.toContain("ann@example.com");
+  });
+
+  it("Given that closed job, when the tech sends its invoice, then the owner reads `sentTo` as the saved email", async () => {
+    const s = await shop();
+    await giveAddress(s);
+    const jobId = await arrivedJob(s);
+    await saveEmail(jobId, "saved@example.com");
+    expect((await closeWith(s, s.ann, jobId, "ann@example.com")).status).toBe(200);
+    const made = await post(
+      s.ann.app,
+      s.ann.bearer,
+      `/v1/jobs/${jobId}/invoices`,
+      { businessId: s.businessId, lines: [{ text: "Rekey", quantity: 1, unitCents: 20_000 }] },
+      randomUUID(),
+    );
+    expect(made.status, await made.clone().text()).toBe(201);
+    const { invoice } = (await made.json()) as { invoice: { id: string } };
+
+    const sent = await post(
+      s.ann.app,
+      s.ann.bearer,
+      `/v1/invoices/${invoice.id}/send`,
+      { businessId: s.businessId },
+      randomUUID(),
+    );
+
+    expect(sent.status, await sent.clone().text()).toBe(200);
+    const read = await s.owner.app.request(
+      `/v1/invoices/${invoice.id}?businessId=${s.businessId}`,
+      {
+        headers: { authorization: `Bearer ${s.owner.bearer}` },
+      },
+    );
+    expect(await read.json()).toMatchObject({ invoice: { sentTo: "saved@example.com" } });
+  });
+
+  it("Given a customer with a saved email, when the owner closes the job done with another `customerEmail`, then the new one is saved", async () => {
+    const s = await shop();
+    const jobId = await arrivedJob(s);
+    await saveEmail(jobId, "saved@example.com");
+
+    const response = await closeWith(s, s.owner, jobId, "new@example.com");
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await emailOf(jobId)).toBe("new@example.com");
+  });
+
+  it("Given a person who owns A and is a tech in B, when they close a job for B with another `customerEmail`, then B's saved email stays; on their own job in A it is replaced", async () => {
+    const a = await shop();
+    const b = await shop();
+    const [user] = await db.admin`select phone from auth.users where id = ${a.owner.userId}`;
+    const invite = await post(b.owner.app, b.owner.bearer, "/v1/invites", {
+      businessId: b.businessId,
+      phone: `+${user?.phone}`,
+      name: "Olive",
+    });
+    expect(invite.status, await invite.clone().text()).toBe(201);
+    const { token } = (await invite.json()) as { token: string };
+    const joined = await post(a.owner.app, a.owner.bearer, "/v1/invites/join", { token });
+    expect(joined.status, await joined.clone().text()).toBe(200);
+    const both: Person = { ...a.owner, bearer: (await db.tokenFor(a.owner.userId)).bearer };
+    const inB = await newJob(b);
+    const assigned = await post(b.owner.app, b.owner.bearer, `/v1/jobs/${inB}/assign`, {
+      businessId: b.businessId,
+      techId: both.userId,
+      allowOverlap: true,
+    });
+    expect(assigned.status, await assigned.clone().text()).toBe(200);
+    for (const status of ["on_the_way", "arrived"]) {
+      const moved = await post(both.app, both.bearer, `/v1/jobs/${inB}/status`, {
+        businessId: b.businessId,
+        status,
+      });
+      expect(moved.status, await moved.clone().text()).toBe(200);
+    }
+    const inA = await arrivedJob(a);
+    await saveEmail(inB, "b-saved@example.com");
+    await saveEmail(inA, "a-saved@example.com");
+
+    const closedB = await closeWith(b, both, inB, "olive@example.com");
+    const closedA = await closeWith(a, both, inA, "a-new@example.com");
+
+    expect(closedB.status, await closedB.clone().text()).toBe(200);
+    expect(closedA.status, await closedA.clone().text()).toBe(200);
+    expect(await emailOf(inB)).toBe("b-saved@example.com");
+    expect(await emailOf(inA)).toBe("a-new@example.com");
   });
 });

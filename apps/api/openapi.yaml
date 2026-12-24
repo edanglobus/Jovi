@@ -7559,7 +7559,9 @@ paths:
                       description: The person confirmed parts that cost more than the amount (B32)
                       type: boolean
                     customerEmail:
-                      description: Saved on the job's customer; leave out to keep the saved one
+                      description:
+                        Fills the job's customer only where it has no email; only someone who creates jobs
+                        replaces a saved one. Leave out to keep it
                       type: string
                     techId:
                       description:
