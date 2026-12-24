@@ -2,6 +2,7 @@
 // push after a tech's ask, on a real database). The functions are in
 // supabase/tests/fix_request_notices.sql.
 import { randomUUID } from "node:crypto";
+import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakePushSender, type PushSender } from "../../../../integrations/push";
 import { createLogger, type LogFields, type Logger } from "../../../../platform/logger";
@@ -194,5 +195,25 @@ describe("a tech's ask for a fix notifies the owner, on the real database (B197)
       (e) => e.message === "push failed" && noticeIds.includes(String(e.fields?.notificationId)),
     );
     expect(logged).toHaveLength(1);
+  }, 60_000);
+});
+
+// Spec: agent-os/specs/2026-12-24-0040-clean-after-deploy
+describe("a refused fix request, on the real database", () => {
+  it("Given an open ask on the job, when the tech asks again with a new key, then it answers 409 `fix_already_asked` and that key is not kept", async () => {
+    const { businessId, ann, jobId } = await doneJob();
+    const { app } = appWith(createFakePushSender());
+    const ask = (key: string) =>
+      post(app, ann.bearer, `/v1/jobs/${jobId}/fix-requests`, askBody(businessId), key);
+    const key = randomUUID();
+
+    const first = await ask(randomUUID());
+    const refused = await ask(key);
+
+    expect([first.status, refused.status]).toEqual([201, 409]);
+    expect(((await refused.json()) as ApiError).error.code).toBe("fix_already_asked");
+    expect(
+      await db.admin`select key from platform.idempotency_keys where key = ${key}`,
+    ).toHaveLength(0);
   }, 60_000);
 });
