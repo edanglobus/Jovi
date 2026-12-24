@@ -1264,3 +1264,11 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-23 [jobs] (#863) an owner who works as a tech has `job.view_all`, so their own close on the phone (also one saved offline) still passes after the job went to another tech -> the phone needs to send the caller's own id as `techId` (new row)
 - 2026-12-23 [web tests] (#863) `wait()` runs its timers in one `act`, so a read started by an effect of a timed answer lands only after one more turn -> call `settle()` after `wait()`
 - 2026-12-23 [web] (#863) `techFirstName` answers "Removed person" for a tech without a name, never null -> check `techName` first when the words need another fallback
+- 2026-12-24 [testing] (#877) a new test in `modules/*/application` imported the fake email sender from `integrations/`, and only `pnpm boundaries` caught it -> collect the emails in a small list in the test, as `email-footer.test.ts` does
+- 2026-12-24 [mobile] (#878) a throwaway Storybook that draws an `apps/mobile` screen said "No QueryClient set": story and screen loaded two copies of TanStack Query -> point `@tanstack/react-query` at the real path (`realpathSync`) of the app's copy
+- 2026-12-24 [mobile] (#878) a new test imported another feature's file past its door and only `pnpm boundaries` saw it -> run `pnpm boundaries` in the red step too
+- 2026-12-24 [mobile] (#874) a function that takes `id | null` passed every test with a hook that gave null -> run the hook itself with a small stand-in for React (`tech-job/own-id-hooks.test.ts`)
+- 2026-12-24 [testing] (#874) `apps/web/src/features/auth/session-owner.test.ts` hits its 5 s limit when several agents share the 4 cores (2 of 3 finished full runs, other tests each time; it passes alone) -> give that file a longer timeout
+- 2026-12-24 [tools] (#874) Biome formats the spec's Markdown and disagrees with Prettier -> use `pnpm format`, not Prettier
+- 2026-12-24 [mobile] (#882) Chromium saves a see-through WebP 15 to 50% bigger than `cwebp -m 6`, and `-alpha_q` under about 80 shows rings in soft shadows -> draw in the browser, save with `cwebp -alpha_q 100`
+- 2026-12-24 [mobile] (#882) a vendor's own door can bring parts nobody calls (culori 76 KB, zod 53 KB) -> answer it in `metro.config.js` `resolveRequest`, with a test that reads the vendor's imports so an update can't break it unseen
