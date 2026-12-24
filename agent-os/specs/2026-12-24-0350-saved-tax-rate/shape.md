@@ -23,7 +23,7 @@ Errors as today: 400 `validation_failed` (path `taxBasisPoints`), 403 `permissio
   default null` (null keeps) and `clear_tax_basis_points boolean default false`. The API version still running calls it
   with 11 values and keeps the rate. A direct call with a rate out of range answers `invalid_tax_rate`
 - `identity.business_details_json` answers `tax_basis_points`
-- Two files after `20261224090100` (open PRs #871 and #877 hold up to there): `20261224100000`, `20261224100100`
+- Two files after `20261224090100` (open PRs #871 and #877 hold up to there): `20261224120000`, `20261224120100`
 - Nothing in `jobs` or `documents` reads the rate, so a changed rate can't reach a saved estimate or invoice
 
 ## Settings (web)

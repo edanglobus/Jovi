@@ -5,7 +5,7 @@
 -- Adding the column takes a short lock: give up rather than queue behind a long query.
 set local lock_timeout = '5s';
 
--- 20261224100100 validates the check.
+-- 20261224120100 validates the check.
 alter table identity.businesses
   add column tax_basis_points integer,
   add constraint businesses_tax_basis_points_check check (tax_basis_points between 0 and 10000) not valid;
