@@ -80,6 +80,7 @@ describe("Rows", () => {
     expect(lists()).toEqual([
       ["What customers see", ["Logo", "Name", "Phone", "Address", "Google reviews"]],
       ["Techs and pay", ["Tech share", "Settle-up day", "Team"]],
+      ["Estimates", ["Tax rate"]],
       ["Region", ["Time zone"]],
     ]);
     expect(says("Logo")).toContain("bright-home-logo.png");

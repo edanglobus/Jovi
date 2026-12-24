@@ -932,6 +932,91 @@ export const listCallAgain = defineRoute({
   ],
 });
 
+// Money to act on (B463): what customers still owe by age, and the last estimates by their answer.
+// Both are as of today, whatever month Insights shows.
+// Spec: agent-os/specs/2026-12-24-0530-insights-to-act-on
+
+/** Oldest age, in business days since the invoice was sent, of the first two groups. */
+export const UNPAID_NEW_DAYS = 7;
+export const UNPAID_MONTH_DAYS = 30;
+
+/** 0 to UNPAID_NEW_DAYS, then to UNPAID_MONTH_DAYS, then older. */
+export const unpaidAges = ["week", "month", "older"] as const;
+
+/** How many of the last sent estimates are counted, one per job. */
+export const MAX_ESTIMATES_COUNTED = 10;
+
+/** became_job: approved, or the job is done. declined: declined, or the job was canceled. */
+export const estimateResults = ["became_job", "waiting", "declined"] as const;
+
+export const moneyToActOnSchema = z.object({
+  /** IANA zone of the business; ages count its days. */
+  timeZone: z.string(),
+  unpaid: z.object({
+    title: z.discriminatedUnion("kind", [
+      /** "$1,240 is waiting, $420 for over a month"; olderCents is 0 when nothing is that old. */
+      z.object({ kind: z.literal("waiting"), totalCents: z.int(), olderCents: z.int() }),
+      z.object({ kind: z.literal("nothing_unpaid") }),
+    ]),
+    invoices: z.int().min(0),
+    /** The same as the Jobs table's unpaid total with no filter. */
+    totalCents: z.int().min(0),
+    /** Every age in unpaidAges order, also with 0; they add up to the total. */
+    ages: z
+      .array(
+        z.object({
+          age: z.enum(unpaidAges),
+          invoices: z.int().min(0),
+          totalCents: z.int().min(0),
+        }),
+      )
+      .length(unpaidAges.length),
+  }),
+  estimates: z.object({
+    title: z.discriminatedUnion("kind", [
+      /** "6 of your last 10 became jobs". */
+      z.object({
+        kind: z.literal("became_jobs"),
+        becameJobs: z.int().min(0),
+        counted: z.int().min(1).max(MAX_ESTIMATES_COUNTED),
+      }),
+      z.object({ kind: z.literal("no_estimates") }),
+    ]),
+    /** Every result in estimateResults order, also with 0; they add up to `counted`. */
+    results: z
+      .array(
+        z.object({
+          result: z.enum(estimateResults),
+          estimates: z.int().min(0).max(MAX_ESTIMATES_COUNTED),
+          totalCents: z.int().min(0),
+        }),
+      )
+      .length(estimateResults.length),
+  }),
+});
+export type MoneyToActOn = z.infer<typeof moneyToActOnSchema>;
+
+export const getMoneyToActOn = defineRoute({
+  id: "getMoneyToActOn",
+  method: "get",
+  path: "/v1/insights/money-to-act-on",
+  tag: "analytics",
+  summary:
+    "Money to act on in one business, as of today: unpaid invoices by age, and how many of the last 10 sent estimates became jobs, wait or were declined",
+  access: "analytics.view_all",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: moneyToActOnSchema },
+  errors: [
+    { status: 400, code: "validation_failed", when: "businessId is wrong" },
+    {
+      status: 403,
+      code: "permission_denied",
+      when: "The caller may not see every analytics (no analytics.view_all), checked live",
+    },
+    { status: 404, code: "not_found", when: "The caller is not in the business" },
+  ],
+});
+
 // A tech's own month and week (B459): what they earned by day, week and job type in one business, for
 // the v4 My month and My week. Only the caller's own jobs, whatever they may see of others.
 // Spec: agent-os/specs/2026-12-23-0031-tech-pay-days
@@ -1785,6 +1870,7 @@ export const analyticsRoutes = [
   getOwnerInsights,
   getReturningCustomers,
   listCallAgain,
+  getMoneyToActOn,
   getOwnMonth,
   getOwnWeek,
   exportJobs,

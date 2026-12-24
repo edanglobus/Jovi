@@ -1,6 +1,13 @@
 // Web BarList (design v4 insights): rows with a value and a bar under it, inside a ChartCard.
 import { useId } from "react";
-import { barPercent, barTone, ChartLink, type ChartLinkRender } from "./ChartLink";
+import {
+  barPercent,
+  barTone,
+  ChartLink,
+  type ChartLinkRender,
+  type ChartTone,
+  ToneSquare,
+} from "./ChartLink";
 import { cn } from "./cn";
 
 export type BarListRow = {
@@ -12,6 +19,8 @@ export type BarListRow = {
   lineWords?: string;
   /** The bar in words, as "$7,540". */
   value: string;
+  /** A small square before the label, as the row's part of a SplitBar or its squares. */
+  tone?: ChartTone;
   /** The bar's length, 0 to 1; left out, the row has no bar. */
   size?: number;
   /** Makes the row a link; `name` is read aloud. */
@@ -82,7 +91,15 @@ function Row({
               lineBelow ? "flex-col" : "flex-wrap items-baseline gap-x-2",
             )}
           >
-            <span className="text-body-small font-[500] text-text-primary">{row.label}</span>
+            {row.tone ? (
+              <span className="flex items-center gap-2 text-body-small font-[500] text-text-primary">
+                <ToneSquare tone={row.tone} />
+                {/* The row lines up with the words, not the square. */}
+                <span className="self-baseline">{row.label}</span>
+              </span>
+            ) : (
+              <span className="text-body-small font-[500] text-text-primary">{row.label}</span>
+            )}
             {row.line ? <Line id={`${wordsId}-line`} row={row} /> : null}
           </span>
           <span

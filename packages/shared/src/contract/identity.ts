@@ -7,6 +7,7 @@ import { DEFAULT_TECH_PERCENT } from "../constants/limits";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
 import { customerEmailSchema } from "./customers";
+import { taxBasisPoints } from "./estimates";
 import { jobTypeSchema, WEEKDAYS } from "./jobs";
 import { defineRoute } from "./route";
 import { cleanLine } from "./text-inputs";
@@ -148,6 +149,9 @@ export const businessDetailsSchema = z.object({
     .boolean()
     .optional()
     .describe("The owner's answer in setup: alone, or with techs (B537); left out: not answered"),
+  taxBasisPoints: taxBasisPoints
+    .optional()
+    .describe("The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"),
 });
 
 export type BusinessDetails = z.infer<typeof businessDetailsSchema>;
@@ -214,7 +218,7 @@ export const updateBusinessDetails = defineRoute({
   path: "/v1/businesses/{businessId}",
   tag: "identity",
   summary:
-    "Change the business's name, phone, address, time zone, Google place, settle-up day or whether the owner works alone. Only the fields sent change; phone or address null clears it, an address is sent whole. Answers the whole business",
+    "Change the business's name, phone, address, time zone, Google place, settle-up day, tax rate or whether the owner works alone. Only the fields sent change; phone, address or tax rate null clears it, an address is sent whole. Answers the whole business",
   access: "business.manage",
   params: businessParams,
   body: z
@@ -235,6 +239,12 @@ export const updateBusinessDetails = defineRoute({
         .optional()
         .describe(
           "B537; what the owner says in setup. The tech share and invites stay as they are",
+        ),
+      taxBasisPoints: taxBasisPoints
+        .nullable()
+        .optional()
+        .describe(
+          "B487; the tax rate a new estimate starts with, 825 is 8.25%. null clears it. Saved estimates and invoices never change",
         ),
     })
     .refine((body) => Object.values(body).some((value) => value !== undefined), {

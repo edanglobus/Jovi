@@ -185,6 +185,9 @@
   once per call. A new read or answer with a name, phone, address, note or custom field asks it, or
   goes through `jobs.matching_jobs`, `jobs.job_answer` or `jobs.estimate_note_shown`. Only the write
   `jobs.save_customer_email` keeps 24 hours
+- A customer's saved email (B496): without `job.create`, `jobs.save_customer_email` only fills an empty one and
+  always answers `saved`, so nobody learns there was one. A new way to save it for a tech uses the door
+  `customers.fill_email`, never `customers.set_email`
 - A job a tech added (B435): `jobs.add_own_job`, `jobs.undo_own_job` (`jovi_api`, `job.add_own` live) and
   `messaging.tell_job_added` (no caller, queue). `jobs.tech_adds` (no grant) keeps what they typed. Nothing
   the adder reads may tell that the business knew the phone: `jobs.my_typed_contacts` is the rule, granted
@@ -218,6 +221,8 @@
   `balance.view_own`, through the doors `ledger.open_questions` and `ledger.open_balances` (the sum,
   jobs and last settle-up of `ledger.balances` in one pass, `today_api.sql` keeps them equal);
   `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one
+- Tax rate (B487): `identity.businesses.tax_basis_points` is only what a new estimate's form starts with. Nothing in
+  `jobs` or `documents` reads it: a saved estimate or invoice keeps its own
 - Setup answers (B537): `identity.businesses.trade` (the first one stays, unless it was `other`; only
   `identity.create_business` writes it) and `works_alone` (`identity.update_business`), null when not
   known. `analytics.get_started_needed` (`jovi_api`) is `analytics.get_started` without the two steps

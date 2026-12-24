@@ -394,6 +394,11 @@ paths:
                       worksAlone:
                         description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
                         type: boolean
+                      taxBasisPoints:
+                        description: "The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"
+                        type: integer
+                        minimum: 0
+                        maximum: 10000
                     required:
                       - id
                       - name
@@ -461,9 +466,10 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     patch:
       operationId: updateBusinessDetails
-      summary: Change the business's name, phone, address, time zone, Google place, settle-up day or
-        whether the owner works alone. Only the fields sent change; phone or address null clears it,
-        an address is sent whole. Answers the whole business
+      summary:
+        Change the business's name, phone, address, time zone, Google place, settle-up day, tax
+        rate or whether the owner works alone. Only the fields sent change; phone, address or tax
+        rate null clears it, an address is sent whole. Answers the whole business
       tags:
         - identity
       security:
@@ -569,6 +575,16 @@ paths:
                 worksAlone:
                   description: B537; what the owner says in setup. The tech share and invites stay as they are
                   type: boolean
+                taxBasisPoints:
+                  description:
+                    B487; the tax rate a new estimate starts with, 825 is 8.25%. null clears it. Saved
+                    estimates and invoices never change
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000
+                      description: "Tax rate in basis points: 825 is 8.25%"
+                    - type: "null"
       responses:
         "200":
           description: Done
@@ -683,6 +699,11 @@ paths:
                       worksAlone:
                         description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
                         type: boolean
+                      taxBasisPoints:
+                        description: "The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"
+                        type: integer
+                        minimum: 0
+                        maximum: 10000
                     required:
                       - id
                       - name
@@ -7559,7 +7580,9 @@ paths:
                       description: The person confirmed parts that cost more than the amount (B32)
                       type: boolean
                     customerEmail:
-                      description: Saved on the job's customer; leave out to keep the saved one
+                      description:
+                        Fills the job's customer only where it has no email; only someone who creates jobs
+                        replaces a saved one. Leave out to keep it
                       type: string
                     techId:
                       description:
@@ -23694,6 +23717,231 @@ paths:
 
             permission_denied: The caller has no customer.view or no analytics.view_all, checked
             live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/insights/money-to-act-on:
+    get:
+      operationId: getMoneyToActOn
+      summary:
+        "Money to act on in one business, as of today: unpaid invoices by age, and how many of the
+        last 10 sent estimates became jobs, wait or were declined"
+      tags:
+        - analytics
+      security:
+        - bearer: []
+      x-permission: analytics.view_all
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeZone:
+                    type: string
+                  unpaid:
+                    type: object
+                    properties:
+                      title:
+                        oneOf:
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: waiting
+                              totalCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              olderCents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - kind
+                              - totalCents
+                              - olderCents
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: nothing_unpaid
+                            required:
+                              - kind
+                            additionalProperties: false
+                      invoices:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      totalCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      ages:
+                        minItems: 3
+                        maxItems: 3
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            age:
+                              type: string
+                              enum:
+                                - week
+                                - month
+                                - older
+                            invoices:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            totalCents:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - age
+                            - invoices
+                            - totalCents
+                          additionalProperties: false
+                    required:
+                      - title
+                      - invoices
+                      - totalCents
+                      - ages
+                    additionalProperties: false
+                  estimates:
+                    type: object
+                    properties:
+                      title:
+                        oneOf:
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: became_jobs
+                              becameJobs:
+                                type: integer
+                                minimum: 0
+                                maximum: 9007199254740991
+                              counted:
+                                type: integer
+                                minimum: 1
+                                maximum: 10
+                            required:
+                              - kind
+                              - becameJobs
+                              - counted
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              kind:
+                                type: string
+                                const: no_estimates
+                            required:
+                              - kind
+                            additionalProperties: false
+                      results:
+                        minItems: 3
+                        maxItems: 3
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            result:
+                              type: string
+                              enum:
+                                - became_job
+                                - waiting
+                                - declined
+                            estimates:
+                              type: integer
+                              minimum: 0
+                              maximum: 10
+                            totalCents:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                          required:
+                            - result
+                            - estimates
+                            - totalCents
+                          additionalProperties: false
+                    required:
+                      - title
+                      - results
+                    additionalProperties: false
+                required:
+                  - timeZone
+                  - unpaid
+                  - estimates
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: businessId is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: >-
+            no_business: The caller belongs to no business
+
+
+            permission_denied: The caller lacks analytics.view_all
+
+
+            permission_denied: The caller may not see every analytics (no analytics.view_all),
+            checked live
           content:
             application/json:
               schema:

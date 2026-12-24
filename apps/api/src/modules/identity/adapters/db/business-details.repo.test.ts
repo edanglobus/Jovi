@@ -89,8 +89,22 @@ describe("business details repo", () => {
     expect(db.calls).toEqual([
       {
         userId: OLIVE,
-        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11) as answer",
-        params: [BUSINESS, null, null, true, null, null, false, null, false, null, null],
+        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11, $12, $13) as answer",
+        params: [
+          BUSINESS,
+          null,
+          null,
+          true,
+          null,
+          null,
+          false,
+          null,
+          false,
+          null,
+          null,
+          null,
+          false,
+        ],
       },
     ]);
   });
@@ -113,6 +127,8 @@ describe("business details repo", () => {
       false,
       null,
       null,
+      null,
+      false,
     ]);
   });
 
@@ -135,6 +151,8 @@ describe("business details repo", () => {
       false,
       null,
       null,
+      null,
+      false,
     ]);
   });
 
@@ -153,6 +171,8 @@ describe("business details repo", () => {
       false,
       null,
       null,
+      null,
+      false,
     ]);
   });
 
@@ -193,6 +213,8 @@ describe("business details repo", () => {
       false,
       null,
       null,
+      null,
+      false,
     ]);
   });
 
@@ -216,6 +238,8 @@ describe("business details repo", () => {
       true,
       null,
       null,
+      null,
+      false,
     ]);
   });
 
@@ -270,6 +294,8 @@ describe("business details repo", () => {
         false,
         null,
         worksAlone,
+        null,
+        false,
       ]);
     },
   );

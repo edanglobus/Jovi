@@ -35,15 +35,20 @@ export const EMPTY_ESTIMATE_LINE = EMPTY_PRICED_LINE;
 /** A line with every field blank is not an item: it is dropped on save. */
 export const isBlankEstimateLine = isBlankPricedLine;
 
-/** The estimate as text to edit; null is a new one. There is always a line to type in. */
-export const estimateForm = (estimate: Estimate | null): EstimateForm => ({
-  ...pricedForm(estimate),
+/** The estimate as text to edit; null is a new one, which starts with `startRate` (`pricedForm`). */
+export const estimateForm = (estimate: Estimate | null, startRate?: number): EstimateForm => ({
+  ...pricedForm(estimate, startRate),
   validDays: String(estimate?.validDays ?? estimateLimits.defaultValidDays),
 });
 
-/** True once anything typed differs from the saved estimate (null: from an empty form). */
-export const estimateFormChanged = (form: EstimateForm, estimate: Estimate | null): boolean =>
-  form.validDays !== estimateForm(estimate).validDays || pricedFormChanged(form, estimate);
+/** True once anything typed differs from the saved estimate (null: from the form a new one starts with). */
+export const estimateFormChanged = (
+  form: EstimateForm,
+  estimate: Estimate | null,
+  startRate?: number,
+): boolean =>
+  form.validDays !== estimateForm(estimate).validDays ||
+  pricedFormChanged(form, estimate, startRate);
 
 /** The body to send, or what is wrong by field, in the order the fields show. */
 export function checkEstimateForm(form: EstimateForm): EstimateFormCheck {

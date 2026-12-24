@@ -172,17 +172,17 @@ select results_eq(
   $$select f, array(select r from unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
                      where has_function_privilege(r, to_regprocedure(f)::oid, 'EXECUTE') order by r)
       from unnest(array['identity.create_business(uuid,text,text,smallint,text)',
-                        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean)']) f
+                        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean)']) f
      order by f$$,
   $$values ('identity.create_business(uuid,text,text,smallint,text)', array['jovi_api']),
-           ('identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean)', array['jovi_api'])$$,
+           ('identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean)', array['jovi_api'])$$,
   'Given the changed database functions, then only jovi_api may run create_business and update_business'
 );
 
 select is(
   (select count(*)::int from pg_proc
     where pronamespace = 'identity'::regnamespace and proname in ('create_business', 'update_business')
-      and pronargs in (5, 11)),
+      and pronargs in (5, 13)),
   (select count(*)::int from pg_proc
     where pronamespace = 'identity'::regnamespace and proname in ('create_business', 'update_business')),
   'Given the changed database functions, when functions are listed, then the ones with 4 and 10 values are gone (a call with fewer would be ambiguous)'

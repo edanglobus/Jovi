@@ -367,3 +367,142 @@ describe("works alone on a real database (B537)", () => {
     expect(await savedAlone(a.businessId)).toBe(true);
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0350-saved-tax-rate (B487)
+describe("saved tax rate on a real database (B487)", () => {
+  const savedRate = async (businessId: string) =>
+    (
+      await db.admin`
+        select tax_basis_points from identity.businesses where id = ${businessId}`
+    )[0]?.tax_basis_points as number | null;
+  const refusal = async (response: Response) => [response.status, await codeOf(response)];
+  /** The answer's rate and the next read's. */
+  const saveRate = async (s: Shop, taxBasisPoints: number | null) => {
+    const answer = await s.patch({ taxBasisPoints });
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    return [await businessOf(answer), await businessOf(await s.get())];
+  };
+
+  it("Given a business with no rate, when its details are read, then `taxBasisPoints` is left out", async () => {
+    const s = await shop();
+
+    const read = await businessOf(await s.get());
+
+    expect(read).not.toHaveProperty("taxBasisPoints");
+    expect(await savedRate(s.businessId)).toBeNull();
+  });
+
+  it("Given the owner sends `taxBasisPoints` 825, then the answer and the next read have 825; the same with 0 and 10000", async () => {
+    const s = await shop();
+
+    const seen = [];
+    for (const points of [825, 0, 10_000]) {
+      seen.push((await saveRate(s, points)).map((one) => one?.taxBasisPoints));
+    }
+
+    expect(seen).toEqual([
+      [825, 825],
+      [0, 0],
+      [10_000, 10_000],
+    ]);
+  });
+
+  it("Given a saved rate, when null is sent, then the answer and the next read leave it out", async () => {
+    const s = await shop();
+    const [saved] = await saveRate(s, 825);
+
+    const cleared = await saveRate(s, null);
+
+    expect(saved?.taxBasisPoints).toBe(825);
+    for (const one of cleared) expect(one).not.toHaveProperty("taxBasisPoints");
+    expect(await savedRate(s.businessId)).toBeNull();
+  });
+
+  it("Given a saved rate, when only the name is sent, then the rate stays; when only the rate is sent, then the name, phone, address and settle-up day stay", async () => {
+    const s = await shop();
+    const address = {
+      street: "100 Main St",
+      unit: null,
+      city: "Dallas",
+      region: "TX",
+      postalCode: "75201",
+      country: "US",
+    };
+    await s.patch({ phone: "+12145550106", address, settleUpWeekday: 1, taxBasisPoints: 825 });
+
+    const renamed = await businessOf(await s.patch({ name: "Lock Pro" }));
+    const [changed] = await saveRate(s, 700);
+
+    expect(renamed).toMatchObject({ name: "Lock Pro", taxBasisPoints: 825 });
+    expect(changed).toEqual({ ...renamed, taxBasisPoints: 700 });
+    expect(changed).toMatchObject({
+      phone: "+12145550106",
+      address,
+      settleUp: { weekday: 1 },
+    });
+  });
+
+  it('Given `taxBasisPoints` is -1, 10001, 8.25 or "825", when it is sent, then the answer is 400 `validation_failed` and nothing is saved', async () => {
+    const s = await shop();
+    await saveRate(s, 825);
+
+    const answers = [];
+    for (const taxBasisPoints of [-1, 10_001, 8.25, "825"]) {
+      answers.push(await refusal(await s.patch({ name: "Lock Pro", taxBasisPoints })));
+    }
+
+    expect(answers).toEqual(Array(4).fill([400, "validation_failed"]));
+    expect(await savedRate(s.businessId)).toBe(825);
+    expect((await businessOf(await s.get())).name).toBe("Key Pro");
+  });
+
+  it("Given a tech or dispatcher of business A (no `business.manage`), when they send `taxBasisPoints`, then they get 403 `permission_denied` and nothing is saved", async () => {
+    const s = await shop();
+    const tech = await techOf(s);
+    await saveRate(s, 825);
+    const path = `/v1/businesses/${s.businessId}`;
+    const attempt = async () =>
+      refusal(await send(s.app, tech, "PATCH", path, { taxBasisPoints: 500 }));
+
+    const asTech = await attempt();
+    // The same person, now with what a dispatcher may do.
+    await db.admin`
+      insert into identity.role_permissions (business_id, role_id, permission_key)
+      select r.business_id, r.id, k
+        from identity.roles r, unnest(array['job.create', 'job.assign', 'job.view_all']) k
+       where r.business_id = ${s.businessId} and r.key = 'technician'
+      on conflict do nothing`;
+    const asDispatcher = await attempt();
+
+    expect([asTech, asDispatcher]).toEqual(Array(2).fill([403, "permission_denied"]));
+    expect(await savedRate(s.businessId)).toBe(825);
+  });
+
+  it("Given the owner lost `business.manage` after the token was issued, when they send it, then they get 403 (checked live)", async () => {
+    const s = await shop();
+    await saveRate(s, 825);
+    await db.admin`
+      update identity.role_permissions set deleted_at = now()
+       where business_id = ${s.businessId} and permission_key = 'business.manage'`;
+
+    const answer = await refusal(await s.patch({ taxBasisPoints: 500 }));
+
+    expect(answer).toEqual([403, "permission_denied"]);
+    expect(await savedRate(s.businessId)).toBe(825);
+  });
+
+  it("Given the owner of business B, when they send it for business A, then they get 404 `not_found` and A is unchanged", async () => {
+    const a = await shop();
+    const b = await shop();
+    await saveRate(a, 825);
+
+    const answer = await refusal(
+      await send(b.app, b.owner, "PATCH", `/v1/businesses/${a.businessId}`, {
+        taxBasisPoints: 500,
+      }),
+    );
+
+    expect(answer).toEqual([404, "not_found"]);
+    expect(await savedRate(a.businessId)).toBe(825);
+  });
+});

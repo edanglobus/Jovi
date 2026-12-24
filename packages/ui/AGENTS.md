@@ -307,7 +307,8 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   router's link, `name` hides the words in a link, so `ChartLink` reads the value too
   (`aria-describedby`)
   - `BarList` `rows` `{id, label, line?, lineWords?, value, size?, href?, name?}[]`,
-    `top?` (the row in full blue; else none), `lineBelow?`
+    `top?` (the row in full blue; else none), `lineBelow?`; a row's `tone?` is a square before its label, for the
+    rows of a `SplitBar` with `hideWords` or a `SquareRow` `tones` (one square per thing counted) above them (B463)
   - `ColumnChart` `columns` `{id, label, title, top, parts, tip?, href?, name?}[]`, `scale` (stacked from `parts`; a plain
     column with a `tip` is a Tab stop); `ChartLegend` `items` `{label, tone}[]`
   - `RunningChart` (in a tinted card) `days`, `lines` `{id, label, look, points}[]`, `marks?`,
@@ -316,7 +317,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
     `relative`, or it takes the row link's clicks)
   - `PeriodPicker` `label`, `value`, `items`, `back`, `forward`: a `Menu` between two arrows
   - Colors are `chart/*` tokens: the one bar that matters `chart/kept`, the rest `chart/light`,
-    techs' pay striped, parts gray. Only charts use them; a meaning is never by color alone
+    techs' pay striped, parts gray, money that waits too long `chart/late`. Only charts use them; a meaning is never by color alone
 - Calendar (B504): `CalendarDay` `label`, `fromHour`, `hours`, `now?`, `columns` `{id, name, line, isPerson, blocks, slots?, preview?}[]`;
   a block is `{id, startMinute, minutes, title, line, status, look, late?, note?, button?, move?, onOpen, lane}`. Each line of a
   block has a fixed height (`PART` in `CalendarBlock.tsx`): change it with the classes. `calendarBlockMinutes(block)` is how long it looks,

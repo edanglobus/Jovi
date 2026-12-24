@@ -440,7 +440,9 @@ export const closeJob = defineRoute({
         .describe("The person confirmed parts that cost more than the amount (B32)"),
       customerEmail: customerEmailSchema
         .optional()
-        .describe("Saved on the job's customer; leave out to keep the saved one"),
+        .describe(
+          "Fills the job's customer only where it has no email; only someone who creates jobs replaces a saved one. Leave out to keep it",
+        ),
       techId: seenTechId,
     }),
     z.object({

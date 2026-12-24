@@ -4,7 +4,7 @@
 -- Rows and the audit log are read as the database owner.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(30);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro, Ann and Tom are its techs, Mia only
 -- sees customers, Bob owns Bob Locks.
@@ -373,6 +373,128 @@ select results_eq(
        and l.changed_columns @> array['deleted_at']$$,
   $$values (1, true, true)$$,
   'Given an erase of a customer with an email, when its audit row is read, then email is among the changed columns and is "changed" before and after'
+);
+
+-- B496: a tech fills an empty email, never changes a saved one.
+-- Spec: agent-os/specs/2026-12-24-0620-customer-email-after-close
+-- Short ids: u('1') Olive (a0), Ann (a1), Tom (a2) as above.
+create function pg_temp.u(n text) returns uuid language sql immutable as $$
+  select ('00000000-0000-0000-0000-0000000124' || n)::uuid
+$$;
+-- jobs.save_customer_email in Key Pro, as the API for `person`.
+create function pg_temp.save(person text, job uuid, email text) returns jsonb language plpgsql as $$
+declare
+  result jsonb;
+begin
+  perform pg_temp.as_caller(pg_temp.u(person));
+  result := pg_temp.answer(format('select jobs.save_customer_email(%L, %L, %L)',
+                                  pg_temp.u('0a'), job, email));
+  reset role;
+  return result;
+end
+$$;
+create function pg_temp.customer_rows(customer uuid) returns int language sql as $$
+  select count(*)::int from audit.log
+   where table_name = 'customers.customers' and row_id = customer
+$$;
+
+-- f4: no email. f5: a saved one, with an open job (c5) and one Olive closed (d6). f6: erased. d5,
+-- d7 and d8: closed done by Ann.
+insert into customers.customers (id, business_id, phone, name, last_address, job_count, email, deleted_at)
+select pg_temp.u(n), pg_temp.u('0a'), '+1555124100' || right(n, 1), 'B496 ' || n, '4 Elm St', 1, email, gone
+  from (values ('f4', null, null), ('f5', 'kept@example.com', null), ('f6', null, now())) v(n, email, gone);
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id)
+values (pg_temp.u('c5'), pg_temp.u('0a'), pg_temp.u('f5'), pg_temp.u('e1'), '4 Elm St', pg_temp.u('a0'),
+        'new', null);
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id,
+                       amount_cents, payment_method, paid_to, tech_percent, tech_share_cents,
+                       business_share_cents, closed_at, closed_by)
+select pg_temp.u(job), pg_temp.u('0a'), pg_temp.u(customer), pg_temp.u('e1'), '4 Elm St', pg_temp.u('a0'),
+       'done', pg_temp.u('a1'), 10000, 'cash', 'tech', 40, 4000, 6000, now(), pg_temp.u(closer)
+  from (values ('d5', 'f4', 'a1'), ('d6', 'f5', 'a0'), ('d7', 'f5', 'a1'), ('d8', 'f6', 'a1'))
+       v(job, customer, closer);
+
+create temp table filled as select pg_temp.save('a1', pg_temp.u('d5'), 'door@example.com') as answer;
+create temp table filled_again as
+  select pg_temp.save('a1', pg_temp.u('d5'), 'ann@example.com') as answer;
+
+select is(
+  array[(select answer::text from filled_again), pg_temp.email_of(pg_temp.u('f4'))],
+  array['{"outcome": "saved"}', 'door@example.com'],
+  'Given a customer whose email a tech filled, when the same tech saves another within 24 h, then the first one stays'
+);
+
+select results_eq(
+  $$select actor_user_id, after ->> 'email', before ->> 'email' is distinct from after ->> 'email' or before ->> 'email' = 'changed'
+      from audit.log
+     where table_name = 'customers.customers' and row_id = pg_temp.u('f4')
+       and action = 'customers.customers.update' and changed_columns @> array['email']
+     order by occurred_at limit 1$$,
+  $$values (pg_temp.u('a1'), 'changed', true)$$,
+  'Given a tech filled an empty email, then its audit row names that tech and shows the email as "changed"'
+);
+
+create temp table before_other as select pg_temp.customer_rows(pg_temp.u('f5')) as n;
+create temp table other as select pg_temp.save('a1', pg_temp.u('d7'), 'ann@example.com') as answer;
+
+select is(
+  array[(select answer::text from other), pg_temp.email_of(pg_temp.u('f5'))],
+  array['{"outcome": "saved"}', 'kept@example.com'],
+  'Given a customer with a saved email, when the tech who closed their job saves another, then the saved one stays and the answer is the same `saved`'
+);
+
+select is(
+  pg_temp.customer_rows(pg_temp.u('f5')),
+  (select n from before_other),
+  'Given a saved email, when a tech''s other one is not used, then the audit log gets no new customer row'
+);
+
+create temp table owner_open as
+  select pg_temp.save('a0', pg_temp.u('c5'), 'open@example.com') as answer,
+         pg_temp.email_of(pg_temp.u('f5')) as email;
+create temp table owner_closed as
+  select pg_temp.save('a0', pg_temp.u('d6'), 'closed@example.com') as answer;
+
+select is(
+  array[(select answer -> 'customer' ->> 'email' from owner_open), (select email from owner_open),
+        (select answer -> 'customer' ->> 'email' from owner_closed), pg_temp.email_of(pg_temp.u('f5'))],
+  array['open@example.com', 'open@example.com', 'closed@example.com', 'closed@example.com'],
+  'Given a customer with a saved email, when the owner saves another for their job, open or closed by the owner, then the new one is saved and the answer has the customer'
+);
+
+create temp table erased as select pg_temp.save('a1', pg_temp.u('d8'), 'gone@example.com') as answer;
+
+select is(
+  array[(select answer::text from erased), pg_temp.email_of(pg_temp.u('f6'))],
+  array['{"outcome": "not_found"}', 'null'],
+  'Given an erased customer, when the tech who closed their job saves an email, then the answer is `not_found` and nothing is saved'
+);
+
+-- Ann adds job c6 with an email; Tom takes it over, closes it and saves his own.
+insert into identity.role_permissions (business_id, role_id, permission_key)
+values (pg_temp.u('0a'), pg_temp.u('ae'), 'job.add_own');
+select pg_temp.as_caller(pg_temp.u('a1'));
+select jobs.add_own_job(new_id => pg_temp.u('c6'), business => pg_temp.u('0a'),
+  customer_phone => '+15551241099', customer_name => 'Nia', customer_email => 'nia@example.com',
+  job_address => '6 Elm St', job_type => pg_temp.u('e1'), scheduled => null, quoted_cents => null,
+  job_notes => null, fields => '{}', allow_open_job => false, place => null);
+reset role;
+update jobs.jobs set tech_id = pg_temp.u('a2') where id = pg_temp.u('c6');
+update jobs.jobs set status = 'on_the_way' where id = pg_temp.u('c6');
+update jobs.jobs set status = 'arrived' where id = pg_temp.u('c6');
+update jobs.jobs
+   set status = 'done', amount_cents = 10000, payment_method = 'cash',
+       paid_to = 'tech', tech_percent = 40, tech_share_cents = 4000, business_share_cents = 6000,
+       closed_at = now(), closed_by = pg_temp.u('a2')
+ where id = pg_temp.u('c6');
+select pg_temp.save('a2', pg_temp.u('c6'), 'tom@example.com');
+
+select is(
+  array[(select c.email from customers.customers c join jobs.jobs j on j.customer_id = c.id
+          where j.id = pg_temp.u('c6')),
+        (select customer_email from jobs.tech_adds where job_id = pg_temp.u('c6'))],
+  array['nia@example.com', 'nia@example.com'],
+  'Given a job tech A added with an email and tech B closed, when B saves another email, then the customer''s email and what A typed both stay'
 );
 
 select * from finish();

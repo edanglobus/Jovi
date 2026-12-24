@@ -447,6 +447,10 @@
       "busy-4": {
         "$value": "{primitive.chart-blue.400}"
       },
+      "late": {
+        "$value": "{primitive.warning.500}",
+        "$description": "Money that waits too long, as unpaid over 30 days"
+      },
       "best": {
         "$value": "{primitive.brand.800}",
         "$description": "The best number of a column, on status/info-bg"
