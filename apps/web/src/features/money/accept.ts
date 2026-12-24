@@ -6,6 +6,7 @@ import {
   type BusinessActions,
   type Cents,
   type CorrectionPreview,
+  cleanLines,
   DEFAULT_LOCALE,
   type FixRequest,
   formatMoney,
@@ -22,12 +23,15 @@ export const mayAccept = (businesses: BusinessActions, businessId: string | null
 /** The ask's reason chip words: "Wrong price". */
 export const reasonName = (ask: FixRequest): string => t(`money.questions.reason.${ask.reason}`);
 
-/** The tech's note as the correction's reason, cut to fit; no note: the reason chip's words. */
+/**
+ * The tech's note as the correction's reason, cut to fit; no note: the reason chip's words.
+ * Cleaned: a note may be older than the contract's rule, and the cut can halve an emoji.
+ */
 export function acceptReason(ask: FixRequest): string {
-  const note = ask.note?.trim() ?? "";
+  const note = cleanLines(ask.note ?? "");
   if (note === "") return reasonName(ask);
   if (note.length <= MAX_CORRECTION_REASON) return note;
-  return `${note.slice(0, MAX_CORRECTION_REASON - 1).trimEnd()}…`;
+  return `${cleanLines(note.slice(0, MAX_CORRECTION_REASON - 1))}…`;
 }
 
 /** Accept and pay is on for a valid amount that differs from the saved one. */

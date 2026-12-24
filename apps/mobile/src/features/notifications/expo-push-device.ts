@@ -9,7 +9,7 @@ import type * as ExpoDevice from "expo-device";
 import type * as ExpoNotifications from "expo-notifications";
 import { Platform } from "react-native";
 import type { PermissionStatus } from "./permission";
-import { type PushDevice, unavailablePushDevice } from "./push-device";
+import { PUSH_TAP, type PushDevice, unavailablePushDevice } from "./push-device";
 import { cappedThen } from "./step-cap";
 
 /** Short, so the unregister still fits in the 3 s of a sign out. */
@@ -64,7 +64,10 @@ function adapter(): PushDevice {
       const read = ({ actionIdentifier, notification }: ExpoNotifications.NotificationResponse) =>
         listener({
           id: notification.request.identifier,
-          action: actionIdentifier,
+          action:
+            actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER
+              ? PUSH_TAP
+              : actionIdentifier,
           data: notification.request.content.data,
         });
       const subscription = Notifications.addNotificationResponseReceivedListener(read);
@@ -75,6 +78,20 @@ function adapter(): PushDevice {
     },
     clearResponse: async () => Notifications.clearLastNotificationResponse(),
     dismiss: (id) => Notifications.dismissNotificationAsync(id),
+    showInFront(decide) {
+      Notifications.setNotificationHandler({
+        handleNotification: async ({ request }) => {
+          const show = decide(request.content.data);
+          return {
+            shouldShowBanner: show,
+            shouldShowList: show,
+            shouldPlaySound: show,
+            // The app keeps no unread count for its icon.
+            shouldSetBadge: false,
+          };
+        },
+      });
+    },
   };
 }
 
