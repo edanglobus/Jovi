@@ -13,10 +13,10 @@ unpaid money). **The phone half of B590 stays open**: the phone shows nothing ne
 
 No picture has it, so it follows "2 jobs not closed" with Review:
 
-| Part   | Words                                                             |
-| ------ | ----------------------------------------------------------------- |
-| Title  | "2 unpaid invoices", "1 unpaid invoice"                           |
-| Line   | "$815.00 · sent over a week ago"                                  |
+| Part   | Words                                                               |
+| ------ | ------------------------------------------------------------------- |
+| Title  | "2 unpaid invoices", "1 unpaid invoice"                             |
+| Line   | "$815.00 · sent over a week ago"                                    |
 | Button | Review, named "Review: 2 unpaid invoices"; opens `UNPAID_JOBS_HREF` |
 
 Gray line, not amber: nothing is late today. Always last, under the API's own rows.
@@ -53,8 +53,8 @@ unpaid: z
   ),
 ```
 
-| id         | method, path    | access         | input        | errors                                                  |
-| ---------- | --------------- | -------------- | ------------ | ------------------------------------------------------- |
+| id         | method, path    | access         | input        | errors                                                                      |
+| ---------- | --------------- | -------------- | ------------ | --------------------------------------------------------------------------- |
 | `getBoard` | GET `/v1/board` | `job.view_all` | `businessId` | as today: 400 `validation_failed`, 403 `permission_denied`, 404 `not_found` |
 
 **Older phones are safe.** `needsYou` is a strict union, so a new `reason` would fail the whole board.
