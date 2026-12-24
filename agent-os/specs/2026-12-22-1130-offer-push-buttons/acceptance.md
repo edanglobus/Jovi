@@ -7,6 +7,7 @@ v0-acceptance, B73, B359 and B15 their approved specs, `phone` a platform limit 
 **Android shows no buttons in any state today**: a push that arrives with the app in front is not
 shown at all until B389, and with the app closed or behind it has no buttons (#660). **iPhone
 buttons are not proven** until a real phone runs them (B326): the lines below pass on fakes.
+Correction (B389): in front the package shows the push by default, see that `shape.md`.
 
 ## The push (API)
 
