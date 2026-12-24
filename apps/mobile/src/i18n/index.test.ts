@@ -35,14 +35,14 @@ describe("job status words", () => {
     expect(Object.fromEntries(own)).toEqual(statusTexts);
   });
 
-  it("Given this app's `en.ts`, when it is read, then no other key of a job's status says Unassigned, Scheduled, Working, On site or Sent to techs", () => {
+  it("Given this app's `en.ts`, when it is read, then no other key of a job's status says Unassigned, Scheduled, Working, On site or Sent to techs (Insights names the tech of jobs with none, not a status)", () => {
     const oldWord = /unassigned|^(scheduled|working|on site|sent to techs)$/i;
 
     const found = Object.entries(en).filter(([, text]) =>
       (typeof text === "string" ? [text] : Object.values(text)).some((one) => oldWord.test(one)),
     );
 
-    expect(found.map(([key]) => key)).toEqual([]);
+    expect(found.map(([key]) => key)).toEqual(["insights.unassigned"]);
   });
 });
 

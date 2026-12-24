@@ -72,6 +72,7 @@ const row = (parts: Partial<JobListItem> = {}): JobListItem => ({
   closedAt: CLOSED,
   amountCents: 18000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
   ...parts,
 });
 

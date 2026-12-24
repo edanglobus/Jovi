@@ -20,6 +20,8 @@ import {
   type HeldInvoice,
   type InvoiceAction,
   isSentAs,
+  type LineNotice,
+  paidNotice,
   refusalText,
   type SendWay,
   versionOnPage,
@@ -33,8 +35,7 @@ import { usePaidWay } from "./use-paid-way";
 /** The open check, with the invoice whose number and total it shows. */
 export type InvoiceCheck = { kind: "pay" | "undo" | "send"; invoice: Invoice };
 export type InvoiceNotice =
-  | { kind: "done"; line: string }
-  | { kind: "refused"; line: string }
+  | LineNotice
   /** Someone else saved the draft: the typed text stays until the person asks for the saved one. */
   | { kind: "conflict" }
   | { kind: "failed"; onRetry: () => void };
@@ -189,12 +190,7 @@ export function useInvoiceActions({
   const confirmPaid = async (invoice: Invoice, method: PaymentMethod) => {
     const action = actionOver("pay", invoice, method);
     const answer = await write(action, invoice, (parts) => markPaid(parts, method));
-    // A repeat answers the invoice as it is now: someone may have undone it.
-    const said: InvoiceNotice =
-      answer.status === "paid"
-        ? done(t("invoices.markedPaid", { number: answer.number }))
-        : { kind: "refused", line: t("invoices.refused.notPaid") };
-    await finish(answer, said);
+    await finish(answer, paidNotice(answer));
   };
 
   const confirmUndo = async (invoice: Invoice) => {

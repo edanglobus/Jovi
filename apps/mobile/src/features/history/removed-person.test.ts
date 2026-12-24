@@ -23,6 +23,7 @@ const doneJob = (parts: Partial<JobListItem> = {}): JobListItem => ({
   closedAt: "2026-11-14T19:00:00.000Z",
   amountCents: 18000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
   ...parts,
 });
 
