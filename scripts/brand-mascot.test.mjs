@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { CHEER_SHEET } from "../apps/mobile/src/features/brand/mascot-cheer-order.ts";
 import { MASCOT_START } from "../apps/mobile/src/features/brand/mascot-start.ts";
 import { PICTURES, SENT } from "./brand-mascot.mjs";
 
@@ -41,6 +42,19 @@ test("Given the script's list, then each pose has a picture in the source folder
       assert.ok(existsSync(`${root}design/v4/bax/moving/${name}.webp`), name);
     }
   }
+});
+
+test("Given the frames the script leaves out, then the app plays the earlier one that looks the same in their place", () => {
+  const { closed } = PICTURES.find(({ moving }) => moving).moving;
+  const all = Array.from({ length: closed.columns * closed.rows }, (_, frame) => frame);
+  const kept = all.filter((frame) => !(frame in closed.repeats));
+
+  assert.equal(closed.columns, CHEER_SHEET.columns);
+  assert.equal(closed.rows, CHEER_SHEET.rows);
+  assert.deepEqual(
+    [...CHEER_SHEET.jump, ...CHEER_SHEET.laugh],
+    all.map((frame) => kept.indexOf(closed.repeats[frame] ?? frame)),
+  );
 });
 
 test("Given all code, then his name is written only in MASCOT_NAME, and only features/brand names a picture of him", () => {

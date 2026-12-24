@@ -16,7 +16,7 @@ Name **Servlex** and icon A approved by Edan on 2026-12-22 (Figma page "08 New l
    file name follows
 2. `<title>` in `apps/web/index.html`, and `name` and the permission texts in `apps/mobile/app.json`:
    plain files, a test fails until they match
-3. Icon: edit `app-icon.svg`, then `node scripts/brand-icons.mjs` draws every web and phone file
+3. Icon: edit `app-icon.svg`, then `node scripts/brand-icons.mjs` draws every web and phone file (needs `cwebp`)
 4. Figma: the `Log in logo` component 357:4484 and the sidebar texts on page 08
 
 ## Change the mascot's name or look
@@ -26,7 +26,7 @@ names him or a picture, so a change stays here:
 
 1. `MASCOT_NAME` in `packages/shared/src/constants/product.ts`
 2. Pictures: new files with the same names in `design/v4/bax/poses`, then `node scripts/brand-mascot.mjs`
-   draws the files of the apps, the invite email and the phone notices. `peek.webp` cut at another height: `MASCOT_PEEK` in `constants/mascot.ts`
+   draws the files of the apps, the invite email and the phone notices (needs `cwebp`). `peek.webp` cut at another height: `MASCOT_PEEK` in `constants/mascot.ts`
 3. A pose that is new to an app: add it to `PICTURES` in the script, run it, then to `pictures` in that app's
    `features/brand/Mascot.tsx`. A whole new pose: `MASCOT_POSES` too
 4. His yellow: `bg/mascot` in `packages/tokens`
