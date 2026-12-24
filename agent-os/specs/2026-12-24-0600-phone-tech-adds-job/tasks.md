@@ -9,7 +9,7 @@ after. "Decisions", "No answer, then something changed" and the error words in `
 - [x] 1. Save spec documentation (no contract change, no table)
 - [ ] 2. Merge `origin/pre-develop` once PR 876 (B352) is in it; note the app size before
 - [ ] 3. Red: `own-job.test.ts` (who for, parts, words, body, picking another, the "+" rule), `own-job-send.test.ts` (answers, double press, undo
-     first), `sent-toast.test.ts` (Undo of an added job, Job sent as before), draft lines, `phone-shell.test.ts`, the name on the job and close pages
+      first), `sent-toast.test.ts` (Undo of an added job, Job sent as before), draft lines, `phone-shell.test.ts`, the name on the job and close pages
 - [ ] 4. Green: plain files, then `useWorkBusinesses`, the hook, the rows' smaller props, the screen, the route, the "+"
 - [ ] 5. The bar: Undo, the draft back, reads again
 - [ ] 6. The business's name on the job page and the close form
