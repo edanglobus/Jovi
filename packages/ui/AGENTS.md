@@ -40,6 +40,9 @@ layout only, no `className` (`src/native-props.ts`).
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                                                                  |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `date?` (a small calendar page), `amount?`, `value?` (what a setting is now, gray), `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check) |
 
+`PageSection` (B354): `title`, `children`: gray words over a card. `CardPart` (B354): `title?` (the first one's), `isFirst`,
+`isLast`, `children` (one row): a row of a card as its own item of a `FlatList`, with no gap between them. Use it for a list of pages.
+
 `DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
 `Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
 

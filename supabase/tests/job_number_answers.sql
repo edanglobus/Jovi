@@ -85,7 +85,7 @@ select pg_temp.create('2'), pg_temp.create('3');
 select pg_temp.keep('jobs.edit_job', '1',
   jobs.edit_job(pg_temp.u('b', '1'), pg_temp.u('e', '1'), '{"address": "2 Oak St"}'));
 select pg_temp.keep('dispatch.send_offers', '1',
-  dispatch.send_offers(pg_temp.u('b', '1'), pg_temp.u('e', '1'), array[pg_temp.u('a', '10')]));
+  dispatch.send_offers(pg_temp.u('b', '1'), pg_temp.u('e', '1'), array[pg_temp.u('a', '10')], null));
 select pg_temp.keep('dispatch.assign_job', '2',
   dispatch.assign_job(pg_temp.u('b', '1'), pg_temp.u('e', '2'), pg_temp.u('a', '11'), true));
 select pg_temp.keep('jobs.cancel_job', '3',

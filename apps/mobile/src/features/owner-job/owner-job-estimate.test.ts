@@ -70,7 +70,7 @@ afterEach(async () => {
 it("Given Owner job, then the Estimate card is after its rows, for this job and its status", async () => {
   const page = await open(() => jsx(OwnerJobScreen, { businessId: A, jobId: JOB }));
 
-  const parts = page.parts();
+  const parts = page.all();
   const card = parts.findIndex((one) => one.type === "EstimateCard");
   const techShare = parts.findIndex((one) => one.kids.includes("Tech share"));
 

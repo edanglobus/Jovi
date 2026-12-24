@@ -104,6 +104,16 @@ describe("afterMove", () => {
     expect(afterMove({ ok: false, status: 409, error })).toMatchObject({ job: null, reread: true });
   });
 
+  // Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577)
+  it("Given a direct move, when the API answers 409 `job_tech_changed`, then the job is read again", () => {
+    const error = { code: "job_tech_changed", message: "No" };
+    expect(afterMove({ ok: false, status: 409, error })).toEqual({
+      outcome: { kind: "reload" },
+      job: null,
+      reread: true,
+    });
+  });
+
   it("Given the network failed, when the answer comes back, then nothing is read again", () => {
     const error = { code: "service_unavailable", message: "No connection" };
     expect(afterMove({ ok: false, error })).toMatchObject({ reread: false });

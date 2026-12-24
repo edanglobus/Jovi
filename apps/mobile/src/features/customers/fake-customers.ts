@@ -1,7 +1,7 @@
 // Test support (B507): a fake API with one world of customers and jobs. A test changes the world,
 // or puts its own answer in place of a route's.
 import type { CustomerCard, CustomerListItem, JobListItem } from "@jovi/shared";
-import { seen } from "../../../test/screen.fake";
+import { bad, good, never, seen } from "../../../test/screen.fake";
 
 export const A = "0193b6a0-7c00-7000-8000-00000000000a";
 export const B = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -50,10 +50,7 @@ export const job = (number: number, parts: Partial<JobListItem> = {}): JobListIt
   ...parts,
 });
 
-export const good = (value: unknown) => ({ ok: true, value });
-export const bad = (code: string) => ({ ok: false, error: { code, message: "" } });
-/** An answer that never comes. */
-export const never = () => new Promise<never>(() => undefined);
+export { bad, good, never };
 
 type Input = {
   params?: { customerId?: string; businessId?: string };

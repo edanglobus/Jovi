@@ -40,15 +40,16 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
     enabled: reads,
   });
 
+  const newMove = (to: MovableStatus, location?: StatusPoint) => ({
+    key: randomUUID(),
+    businessId,
+    jobId,
+    body: moveBody(businessId, to, userId ?? null, location),
+  });
   const move = useMutation({
     // The point is read before the move and kept nowhere else (F3, 8.6).
     mutationFn: async ({ to, location }: { to: MovableStatus; location?: StatusPoint }) => {
-      const entry = {
-        key: randomUUID(),
-        businessId,
-        jobId,
-        body: moveBody(businessId, to, location),
-      };
+      const entry = newMove(to, location);
       // A move of this job already waits: this one goes behind it, in order (F15).
       if (queue && pendingMove(queue.items, jobId)) {
         // Not saved (locked keychain): the screen says offline, as with no network.

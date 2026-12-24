@@ -1,5 +1,7 @@
 // Spec: agent-os/specs/2026-12-15-1510-photo-shrink (B171: a job photo is shrunk, kept on the
-// phone and waits in the one action list until B170's routes take it, exactly once)
+// phone and waits in the one action list until B170's routes take it, exactly once) and
+// agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577: the list owner's id;
+// B578: `tidyPhotos(queue, device)` of close-outbox.ts deletes the kept files no entry names).
 import { type ApiResult, type Attachment, isUuidV7, type JobClose } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keptPhotoUri, type PhotoDevice, type PutAnswer } from "../photos";
@@ -14,6 +16,7 @@ import {
   QUEUE_KEY_PREFIX,
   queueSummary,
   type SavedAction,
+  tidyPhotos,
 } from "./close-outbox";
 
 // The app has no @types/node (React Native types only), so type just the hash call we use.
@@ -116,12 +119,17 @@ function memoryStorage(): CloseStorage & { values: Map<string, string> } {
 
 /**
  * A fake phone for one person: files in a map, every call recorded. `folder` is where the
- * person's kept photos are now (iOS moves it on an app update or restore).
+ * person's kept photos are now (iOS moves it on an app update or restore). `files` can be shared
+ * by two people of one phone.
  */
-function fakePhone(userId = ANN, folder = `file:///document/photos/${userId}/`) {
+function fakePhone(
+  userId = ANN,
+  folder = `file:///document/photos/${userId}/`,
+  files = new Map<string, Uint8Array>(),
+) {
   let made = 0;
   const phone = {
-    files: new Map<string, Uint8Array>(),
+    files,
     kept: [] as string[],
     removed: [] as string[],
     puts: [] as { url: string; uri: string; mimeType: string }[],
@@ -153,6 +161,10 @@ function fakePhone(userId = ANN, folder = `file:///document/photos/${userId}/`) 
       phone.files.delete(uri);
     },
     keptUri: (name) => keptPhotoUri(name, folder),
+    keptNames: async () =>
+      [...phone.files.keys()]
+        .filter((uri) => uri.startsWith(folder))
+        .map((uri) => uri.slice(folder.length)),
     exists: async (uri) => phone.files.has(uri),
     sha256: async (bytes) => createHash("sha256").update(bytes).digest("hex"),
     put: async (url, uri, mimeType) => {
@@ -176,6 +188,7 @@ type StartBody = {
   mimeType: string;
   sizeBytes: number;
   sha256: string;
+  techId?: string;
 };
 
 /**
@@ -517,10 +530,9 @@ describe("waits in the action list", () => {
 
     const list = await createActionQueue(storage, ANN).list();
 
-    // Only the list owner's id is new on a close (B572).
-    const close = closeEntry("close-1");
-    const withId = { ...close, body: { ...close.body, techId: ANN }, notSent: null };
-    expect(list).toEqual([move, withId]);
+    // Only the list owner's id is new on them (B572, B577).
+    const withId = saved.map((entry) => ({ ...entry, body: { ...entry.body, techId: ANN } }));
+    expect(list).toEqual(withId);
   });
 
   it("Given a saved photo whose body names another business than its entry, when the list is read, then it is dropped", async () => {
@@ -664,6 +676,8 @@ describe("upload and retry", () => {
         mimeType: "image/jpeg",
         sizeBytes: body.sizeBytes,
         sha256: body.sha256,
+        // The list is Ann's, so it adds her id (B577).
+        techId: ANN,
       },
     ]);
     expect(phone.puts).toEqual([
@@ -1001,5 +1015,164 @@ describe("permissions", () => {
     expect((await annQueue.list()).map((s) => [s.key, s.notSent])).toEqual([[PHOTO, null]]);
     const annAgain = await createActionQueue(storage, ANN).list();
     expect(annAgain.map((s) => [s.key, s.notSent])).toEqual([[PHOTO, null]]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577)
+describe("a saved photo is only for the list owner's own job", () => {
+  const LIST = `${QUEUE_KEY_PREFIX}.${ANN}`;
+
+  it("Given a photo saved with no network, when it is sent later, then its body has the list owner's id as `techId`", async () => {
+    const { queue, phone, files, rounds } = setup();
+    await keptPhoto(queue, phone);
+
+    await rounds.run();
+
+    expect(files.starts.map((body) => body.techId)).toEqual([ANN]);
+  });
+
+  it.each([
+    ["with no `techId` (an older build)", {}, ANN],
+    ["that has a `techId`", { techId: OLIVE }, OLIVE],
+  ])(
+    "Given a saved photo %s, when the phone reads it, then it is sent with the right id",
+    async (_, more, techId) => {
+      const { storage, phone, device, files } = setup();
+      const { body } = await keptPhoto(createActionQueue(storage, ANN), phone);
+      const [entry] = JSON.parse(storage.values.get(LIST) ?? "[]");
+      storage.values.set(LIST, JSON.stringify([{ ...entry, body: { ...body, ...more } }]));
+
+      await createActionRounds(
+        createActionQueue(storage, ANN),
+        closeSenders(files.calls),
+        () => true,
+        { ...files.photo, device },
+      ).run();
+
+      expect(files.starts.map((sent) => sent.techId)).toEqual([techId]);
+    },
+  );
+
+  it("Given a saved photo, when the API answers 409 `job_tech_changed`, then it stays as not sent, its file stays, and nothing is uploaded", async () => {
+    const { queue, phone, files, rounds } = setup({ start: () => fail("job_tech_changed", 409) });
+    const { fileUri } = await keptPhoto(queue, phone);
+
+    await rounds.run();
+    await rounds.run();
+
+    expect(files.starts.map((body) => body.techId)).toEqual([ANN]);
+    expect((await queue.list()).map((saved) => saved.notSent?.code)).toEqual(["job_tech_changed"]);
+    expect(phone.files.has(fileUri)).toBe(true);
+    expect(phone.puts).toEqual([]);
+  });
+
+  // B578: what a refused older close may not hold.
+  it("Given a refused close and a photo and a newer close of the same job, when a round runs, then the photo and the newer close are sent", async () => {
+    const { queue, phone, files, rounds } = setup();
+    await queue.save(closeEntry("older", JOB, 1));
+    await queue.markNotSent("older", { code: "illegal_status_change", message: "no" });
+    await keptPhoto(queue, phone, { savedAt: 2 });
+    await queue.save(closeEntry("newer", JOB, 3));
+
+    await rounds.run();
+
+    expect(files.calls).toEqual([`start:${PHOTO}`, `finish:${PHOTO}`, "close:newer"]);
+    expect((await queue.list()).map((saved) => saved.key)).toEqual(["older"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B578)
+describe("picture files no entry names", () => {
+  const LOST = "0193b6a0-7c00-7000-8000-0000000000d9";
+  const uriOf = (id: string, userId = ANN) => `file:///document/photos/${userId}/${id}.jpg`;
+  const idsLeft = (phone: { files: Map<string, Uint8Array> }) =>
+    [...phone.files.keys()].map((uri) => uri.slice(-40, -4)).sort();
+
+  it("Given two kept files and an entry that names one, when the app starts, then only the other file leaves the phone", async () => {
+    const { storage, queue, phone, device } = setup();
+    await keptPhoto(queue, phone);
+    phone.files.set(uriOf(LOST), plainJpeg());
+
+    await tidyPhotos(createActionQueue(storage, ANN), device);
+
+    expect(phone.removed).toEqual([uriOf(LOST)]);
+    expect(idsLeft(phone)).toEqual([PHOTO]);
+  });
+
+  it("Given a photo kept after the files were listed, when the start tidies, then it stays", async () => {
+    const PHOTO_3 = "0193b6a0-7c00-7000-8000-0000000000d3";
+    const { queue, phone, device } = setup();
+    phone.files.set(uriOf(LOST), plainJpeg());
+    const keptNames = device.keptNames;
+    // One photo is saved just before the files are listed, one just after. Entries read before the
+    // files would miss the first.
+    device.keptNames = async () => {
+      await keptPhoto(queue, phone, { key: PHOTO_2 });
+      const names = await keptNames();
+      phone.files.set(uriOf(PHOTO_3), plainJpeg());
+      return names;
+    };
+
+    await tidyPhotos(queue, device);
+
+    expect(idsLeft(phone)).toEqual([PHOTO_2, PHOTO_3]);
+  });
+
+  it("Given one file that can't be deleted, when the phone tidies, then the others are deleted and nothing is thrown", async () => {
+    const { queue, phone, device } = setup();
+    for (const id of [PHOTO, PHOTO_2, LOST]) phone.files.set(uriOf(id), plainJpeg());
+    const { remove } = device;
+    device.remove = async (uri) => {
+      if (uri === uriOf(PHOTO)) throw new Error("busy");
+      await remove(uri);
+    };
+
+    await tidyPhotos(queue, device);
+
+    expect(idsLeft(phone)).toEqual([PHOTO]);
+  });
+
+  it("Given a build without the shrinker, when the app starts or the person signs out, then nothing is tidied and nothing fails", async () => {
+    const { storage, queue, phone } = setup();
+    await keptPhoto(queue, phone);
+    const before = storage.values.get(`${QUEUE_KEY_PREFIX}.${ANN}`);
+
+    await tidyPhotos(queue, null);
+
+    expect(storage.values.get(`${QUEUE_KEY_PREFIX}.${ANN}`)).toBe(before);
+    expect(phone.removed).toEqual([]);
+  });
+
+  it('Given the warning, when the person taps "Sign out and drop them", then the files of the waiting and broken entries leave the phone and a refused photo\'s file stays', async () => {
+    const { storage, phone, device } = setup();
+    const before = createActionQueue(storage, ANN);
+    await keptPhoto(before, phone, { key: PHOTO, savedAt: 1 });
+    await keptPhoto(before, phone, { key: PHOTO_2, savedAt: 2 });
+    await before.markNotSent(PHOTO_2, { code: "not_found", message: "gone" });
+    phone.files.set(uriOf(LOST), plainJpeg());
+    const list = `${QUEUE_KEY_PREFIX}.${ANN}`;
+    const broken = { kind: "photo", key: LOST, body: { fileName: `${LOST}.jpg` } };
+    const rows = JSON.parse(storage.values.get(list) ?? "[]");
+    storage.values.set(list, JSON.stringify([...rows, broken]));
+    const queue = createActionQueue(storage, ANN);
+
+    // As the sign out does it: drop, then tidy.
+    await dropUnsent(queue, device);
+    await tidyPhotos(queue, device);
+
+    expect(idsLeft(phone)).toEqual([PHOTO_2]);
+  });
+
+  it("Given Ann's kept files on the same phone, when Olive's list tidies, then Ann's files stay", async () => {
+    const storage = memoryStorage();
+    const { phone } = fakePhone(ANN);
+    await keptPhoto(createActionQueue(storage, ANN), phone);
+    phone.files.set(uriOf(LOST), plainJpeg());
+    phone.files.set(uriOf(PHOTO_2, OLIVE), plainJpeg());
+    const olive = fakePhone(OLIVE, undefined, phone.files);
+
+    await tidyPhotos(createActionQueue(storage, OLIVE), olive.device);
+
+    expect([...phone.files.keys()]).toEqual([uriOf(PHOTO), uriOf(LOST)]);
   });
 });

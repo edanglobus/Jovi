@@ -61,8 +61,9 @@ async function main() {
     const token = `local-seed-${Date.now()}`;
     const hash = createHash("sha256").update(token).digest("hex");
     const invite = await asCaller(sql, ownerId, async (tx) => {
-      const [row] = await tx`select identity.create_invite(${demo.business.id}, ${demo.tech.phone},
-        ${demo.tech.name}, null, decode(${hash}, 'hex')) as answer`;
+      const [row] =
+        await tx`select identity.create_invite(${demo.business.id}, null, ${demo.tech.phone},
+        null, ${demo.tech.name}, null, decode(${hash}, 'hex')) as answer`;
       return outcome(row as never);
     });
     if (invite === "created") {

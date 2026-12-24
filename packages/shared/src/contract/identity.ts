@@ -1448,7 +1448,7 @@ export const requestEmailChange = defineRoute({
     {
       status: 429,
       code: "rate_limited",
-      when: "5 email change codes to this address or 20 from this IP in the last hour, or the daily cap for everyone",
+      when: "5 email changes asked for by this person in 24 hours (Retry-After gives the seconds to wait), 5 email change codes to this address or 20 codes from this IP in the last hour, or the daily cap for everyone",
     },
     databaseBusy,
   ],

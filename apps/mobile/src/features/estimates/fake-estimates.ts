@@ -376,7 +376,7 @@ const FIELDS: Record<FieldName, RegExp> = {
   note: /^Note to customer\b/,
 };
 const fields = (page: Page) =>
-  page.parts().filter(({ props }) => typeof props.onChangeText === "function");
+  page.all().filter(({ props }) => typeof props.onChangeText === "function");
 const find = (page: Page, name: FieldName) =>
   fields(page).filter((one) => FIELDS[name].test(spoken(one)));
 
@@ -404,7 +404,7 @@ export async function fillItem(page: Page, text: string, quantity: string, price
 
 const buttons = (page: Page, label: string) =>
   page
-    .parts()
+    .all()
     .filter(
       (one) =>
         typeof one.props.onPress === "function" &&
@@ -419,7 +419,7 @@ export const isOff = (page: Page, label: string): boolean | undefined => {
 /** The words of the open dialog; "" when none is open. */
 export const dialog = (page: Page) =>
   page
-    .parts()
+    .all()
     .filter((one) => one.type === "Dialog")
     .flatMap(wordsOf)
     .join(" ");
@@ -429,7 +429,7 @@ export const asks = (page: Page) => isOff(page, "Confirm") !== undefined;
 type Pick = { value: unknown; label: string };
 /** Picks "By phone" and the like, whether chips or rows. */
 export async function pickWay(page: Page, label: string) {
-  for (const { props } of page.parts()) {
+  for (const { props } of page.all()) {
     // ChoiceChips and Segmented take their choices as a list.
     const choices = (props.choices ?? props.options) as Pick[] | undefined;
     const choice = Array.isArray(choices) && choices.find((one) => one.label === label);
@@ -450,4 +450,4 @@ const isReadOut = ({ type, props }: Part) =>
   (type === "FormNote" && (props.tone === "error" || props.announce === true)) ||
   type === "Dialog";
 /** What a screen reader says by itself when it comes. */
-export const readOut = (page: Page) => page.parts().filter(isReadOut).flatMap(wordsOf).join(" ");
+export const readOut = (page: Page) => page.all().filter(isReadOut).flatMap(wordsOf).join(" ");

@@ -37,6 +37,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
+- Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
+  button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
@@ -67,6 +69,12 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - `my-month.ts`, `my-week.ts` and `compare.ts` ask, word and size; `own-pay.ts` is what they share. Never add two employers' money
 - A refused read is `{ refused: code }`, as in Team. Keys start with `ownPayKey(userId)`, with no `placeholderData`: a month must not
   show another month's numbers
+
+## Me, Account and Notifications (B354)
+
+- `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `EmailedCode.tsx` the emailed code of both flows
+- The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
+  it follows what the API sends, so a new category changes it too
 
 ## Customers (B507, `features/customers`)
 
@@ -159,10 +167,13 @@ npx expo-doctor              # diagnose dependency and config issues
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
   The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A
   close photo is kept at pick and listed only at close (`close-order.ts`), so its close goes after it.
-  A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
+  A file uri read back from storage is PUT or deleted only when it comes from `device.keptUri(name)`
 - Work saved on the phone (`tech-job/close-outbox.ts`) is read entry by entry: one this build can't read is kept aside as it
   was, never sent and never logged, and Today says so (B573). Every change of the list or of that count gives a new
-  `snapshot()`, or screens don't draw again. A close has the signed-in person's id as `techId` (B572)
+  `snapshot()`, or screens don't draw again. Every saved move,
+  photo and close has the list owner's id as `techId`, put in by the list itself, so one of a job that went to someone else is
+  refused (B572, B577). Closes of one job go newest first. `tidyPhotos` deletes kept photos no entry names, at start and
+  sign out (B578)
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
   `require` inside a function, as `photos/expo-photo-device.ts` and
   `tech-job/hooks/phone-location.ts`): an older build has none, and a feature door must stay

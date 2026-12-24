@@ -155,13 +155,13 @@ $$;
 -- Olive sends c1 to Ann and Dan, c2 to Tom, c3, c4 and c8 to Ann, c5 and c6 to Dan; she
 -- assigns c7 straight to Ann. Ann takes c1 and c8; Tom takes c2.
 select pg_temp.as_caller(pg_temp.olive());
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(1), array[pg_temp.ann(), pg_temp.dan()]);
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(2), array[pg_temp.tom()]);
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(3), array[pg_temp.ann()]);
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(4), array[pg_temp.ann()]);
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(5), array[pg_temp.dan()]);
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(6), array[pg_temp.dan()]);
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(8), array[pg_temp.ann()]);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(1), array[pg_temp.ann(), pg_temp.dan()], null);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(2), array[pg_temp.tom()], null);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(3), array[pg_temp.ann()], null);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(4), array[pg_temp.ann()], null);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(5), array[pg_temp.dan()], null);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(6), array[pg_temp.dan()], null);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(8), array[pg_temp.ann()], null);
 select dispatch.assign_job(pg_temp.key_pro(), pg_temp.job(7), pg_temp.ann(), true);
 reset role;
 select pg_temp.accept(pg_temp.ann(), pg_temp.job(1));
@@ -293,7 +293,7 @@ select results_eq(
 select pg_temp.as_caller(pg_temp.ann());
 select dispatch.hand_back(pg_temp.key_pro(), pg_temp.job(1), 'Flat tire');
 select pg_temp.as_caller(pg_temp.olive());
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(1), null);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job(1), null, null);
 reset role;
 select results_eq(
   $$values (pg_temp.accept(pg_temp.dan(), pg_temp.job(1))),

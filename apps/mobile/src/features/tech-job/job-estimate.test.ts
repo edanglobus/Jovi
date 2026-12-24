@@ -55,12 +55,12 @@ it("Given the tech's job page, then the Estimate card is after what to know, for
 
   const page = await open(() => jsx(JobScreen, ids));
   const order = page
-    .parts()
+    .all()
     .map((one) => one.type)
     .filter((type) => ["JobDetails", "EstimateCard", "JobWhere"].includes(type));
 
   expect(order).toEqual(["JobDetails", "EstimateCard", "JobWhere"]);
-  expect(page.parts().find((one) => one.type === "EstimateCard")?.props).toMatchObject({
+  expect(page.all().find((one) => one.type === "EstimateCard")?.props).toMatchObject({
     ...ids,
     status: "accepted",
   });

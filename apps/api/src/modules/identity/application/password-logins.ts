@@ -7,6 +7,7 @@ import { err, ok, PASSWORD_MAX_LENGTH, PRODUCT_NAME, type Result } from "@jovi/s
 import type { EmailCap } from "../../../platform/email-cap";
 import { emailFailReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
+import { retryAfterSeconds } from "../../../platform/rate-limit";
 import { deviceHmacOf } from "./device-hmac";
 import {
   checkNewPassword,
@@ -29,6 +30,8 @@ export const LOGIN_LOCK_TRIES = 5;
 export const LOGIN_LOCK_WINDOW_MS = 15 * 60 * 1000;
 export const LOGIN_FAILURES_PER_IP = 30;
 export const USERNAME_TRIES_PER_MINUTE = 20;
+// Each finished change also emails the old address, and that notice always goes out (B585).
+export const EMAIL_CHANGES_PER_DAY = 5;
 
 export type LoginError = "login_failed" | "rate_limited";
 
@@ -233,6 +236,13 @@ export const setUsername =
     return ok({ email: proof.value.email, username });
   };
 
+/** The person used up their email changes: how long until they can ask again. */
+export interface EmailChangeLimited {
+  ok: false;
+  error: "email_change_per_user";
+  retryAfterSeconds: number;
+}
+
 /**
  * Emails a code to the new address, bound to the caller and the address. An address another
  * person uses gets the same answer after the same time and no code; the request still counts
@@ -245,9 +255,22 @@ export const requestEmailChange =
     input: { newEmail: string; currentPassword: string },
     ip: string,
     scope?: RequestScope,
-  ): Promise<Result<void, LoginError | EmailLimit>> => {
+  ): Promise<Result<void, LoginError | EmailLimit> | EmailChangeLimited> => {
     const proof = await proveCurrent(deps, caller, input.currentPassword, ip);
     if (!proof.ok) return proof;
+    // After the password: a wrong one spends nothing. Before the lookup: a taken address counts too.
+    const full = await deps.rateLimits.take([
+      {
+        name: "email_change_per_user",
+        key: caller.userId,
+        limit: EMAIL_CHANGES_PER_DAY,
+        windowMs: 24 * 60 * 60 * 1000,
+      },
+    ]);
+    if (full) {
+      const wait = retryAfterSeconds(full.waitMs);
+      return { ok: false, error: "email_change_per_user", retryAfterSeconds: wait };
+    }
     const email = normalEmail(input.newEmail);
     const taken = await deps.logins.emailTaken(email);
     return sendInFixedTime(

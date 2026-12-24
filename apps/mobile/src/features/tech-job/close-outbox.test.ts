@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-14-2020-tech-offline (F15: a close with no network is kept and
 // sent once when the network is back). Since B94 closes live in the one action queue
-// (offline-moves.test.ts has the moves).
+// (offline-moves.test.ts has the moves). Two closes of one job: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B578).
 import { type ApiResult, closeJob, type JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { errorMessage } from "../../i18n";
@@ -29,6 +29,7 @@ const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const JOB_2 = "0193b6a0-7c00-7000-8000-0000000000c2";
+const JOB_3 = "0193b6a0-7c00-7000-8000-0000000000c3";
 
 const body: CloseBody = {
   businessId: BUSINESS,
@@ -174,7 +175,8 @@ describe("send rounds", () => {
       return closed;
     });
     const round = await rounds.run();
-    expect(sent.map((s) => [s.key, s.body])).toEqual([["key-1", body]]);
+    // The list is Ann's, so it adds her id (B577).
+    expect(sent.map((s) => [s.key, s.body])).toEqual([["key-1", { ...body, techId: ANN }]]);
     expect(round.closed.map((s) => s.jobId)).toEqual([JOB]);
     expect(await outbox.list()).toEqual([]);
   });
@@ -232,7 +234,8 @@ describe("send rounds", () => {
       const outbox = createActionQueue(memoryStorage(), ANN);
       await outbox.save(entry("key-1"));
       await createSendRounds(outbox, async () => answer).run();
-      expect(await outbox.list()).toEqual([{ ...entry("key-1"), notSent: null }]);
+      const withId = { ...body, techId: ANN };
+      expect(await outbox.list()).toEqual([{ ...entry("key-1"), body: withId, notSent: null }]);
     },
   );
 
@@ -290,7 +293,10 @@ describe("send rounds", () => {
       saved.key === "key-1" ? fail("internal_error", 500) : closed,
     );
     expect((await rounds.run()).closed.map((s) => s.key)).toEqual(["key-2"]);
-    expect(await outbox.list()).toEqual([{ ...entry("key-1", JOB, 1), notSent: null }]);
+    const withId = { ...body, techId: ANN };
+    expect(await outbox.list()).toEqual([
+      { ...entry("key-1", JOB, 1), body: withId, notSent: null },
+    ]);
   });
 
   it("Given a send that throws, when the round runs, then the close stays waiting and the next round can run", async () => {
@@ -542,8 +548,10 @@ describe("a taken close leaves the saved copy", () => {
 // Spec: agent-os/specs/2026-12-23-2045-job-text-and-lock-guard (B552)
 describe("closes saved offline by an older build", () => {
   const part = (name: string) => ({ name, quantity: 1, costCents: 500, paidBy: "tech" as const });
-  const savedAs = (key: string, savedAt: number, itsBody: CloseBody) => ({
-    ...entry(key, JOB, savedAt),
+  // Each close has its own job: closes of one job go newest first (B578).
+  const jobOf: Record<string, string> = { "key-1": JOB, "key-2": JOB_2, "key-3": JOB_3 };
+  const savedAs = (key: string, savedAt: number, itsBody: CloseBody, jobId = jobOf[key]) => ({
+    ...entry(key, jobId, savedAt),
     body: itsBody,
     notSent: null as NotSentReason | null,
   });
@@ -657,17 +665,17 @@ describe("closes saved offline by an older build", () => {
     ["the reason is another", [refusedAs("illegal_status_change", savedAs("key-1", 1, tabbed))]],
     [
       "the job has a newer close saved",
-      [refusedAs("validation_failed", savedAs("key-1", 1, tabbed)), savedAs("key-2", 2, body)],
+      [refusedAs("validation_failed", savedAs("key-1", 1, tabbed)), savedAs("key-2", 2, body, JOB)],
     ],
   ])(
     "Given a refused close, when the updated app reads it and %s, then it stays not sent",
     async (_, saved) => {
       const outbox = createActionQueue(storageWith(QUEUE_KEY_PREFIX, saved), ANN);
 
-      const [first] = await outbox.list();
+      const refused = (await outbox.list()).find((one) => one.key === "key-1");
 
-      expect(first?.key).toBe("key-1");
-      expect(first?.notSent).toEqual(saved[0]?.notSent);
+      expect(refused?.key).toBe("key-1");
+      expect(refused?.notSent).toEqual(saved[0]?.notSent);
     },
   );
 
@@ -795,15 +803,13 @@ describe("a saved close with the caller's own id", () => {
     ]);
   });
 
-  it('Given that refused close, when Today shows its reason, then it says "This job is with another tech now."', async () => {
+  it('Given that refused close, when Today shows its reason, then it says "This job is no longer yours."', async () => {
     const outbox = await twoCloses();
     await roundsOf(outbox, "job_tech_changed").rounds.run();
 
     const [refused] = queueSummary(await outbox.list()).notSent;
 
-    expect(refused?.notSent && errorMessage(refused.notSent)).toBe(
-      "This job is with another tech now.",
-    );
+    expect(refused?.notSent && errorMessage(refused.notSent)).toBe("This job is no longer yours.");
   });
 
   it("Given that refused close, when the job screen asks, then no close waits for the job", async () => {
@@ -829,5 +835,111 @@ describe("a saved close with the caller's own id", () => {
     expect(await outbox.list()).toEqual([]);
     expect(round.closed.map((saved) => saved.key)).toEqual(["key-1", "key-2"]);
     expect(jobsLeft).toEqual([JOB, JOB_2]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B578)
+describe("two closes of one job", () => {
+  const OLDER_CENTS = 10_000;
+  const older = { ...entry("older", JOB, 1), body: { ...body, amountCents: OLDER_CENTS } };
+  const newer = entry("newer", JOB, 3);
+  const moveBetween = {
+    ...entry("move", JOB, 2),
+    kind: "move" as const,
+    body: { businessId: BUSINESS, status: "arrived" as const },
+  };
+  /** The list as the phone wrote it: the older close was broken, so it is behind the good ones. */
+  const savedPair = (...between: object[]) => {
+    const storage = memoryStorage();
+    const rows = [...between, newer, older].map((row) => ({ ...row, notSent: null }));
+    storage.values.set(`${QUEUE_KEY_PREFIX}.${ANN}`, JSON.stringify(rows));
+    return createActionQueue(storage, ANN);
+  };
+  /** Rounds that record each key sent; `answers` says what the API answers a close. */
+  const roundsOver = (outbox: ActionQueue, answers: Record<string, Sent> = {}) => {
+    const sent: string[] = [];
+    const rounds = createActionRounds(outbox, {
+      move: async (saved) => {
+        sent.push(saved.key);
+        return { ok: true, value: {} } as never;
+      },
+      readJob: async () => {
+        throw new Error("no move is refused here");
+      },
+      close: async (saved) => {
+        sent.push(saved.key);
+        return answers[saved.key] ?? closed;
+      },
+    });
+    return { rounds, sent };
+  };
+
+  it("Given a broken close that can be read again and a newer waiting close of the same job, when a round runs, then the newer one is sent first", async () => {
+    const { rounds, sent } = roundsOver(savedPair());
+
+    await rounds.run();
+
+    expect(sent[0]).toBe("newer");
+  });
+
+  it("Given that pair, when the newer one lands and the API refuses the older with `illegal_status_change`, then the older stays as not sent with its amount", async () => {
+    const outbox = savedPair();
+    const { rounds, sent } = roundsOver(outbox, { older: fail("illegal_status_change") });
+
+    await rounds.run();
+    await rounds.run();
+
+    expect(sent).toEqual(["newer", "older"]);
+    const { notSent } = queueSummary(await outbox.list());
+    expect(notSent.map((saved) => [saved.key, saved.notSent?.code])).toEqual([
+      ["older", "illegal_status_change"],
+    ]);
+    expect(notSent[0]?.kind === "close" && savedMoney(notSent[0].body)?.amountCents).toBe(
+      OLDER_CENTS,
+    );
+  });
+
+  it.each([
+    ["waits (`internal_error`)", fail("internal_error", 500), ["newer", "newer"]],
+    ["is refused", fail("parts_above_amount_not_confirmed"), ["newer"]],
+  ])(
+    "Given that pair, when the newer one %s, then the older one is not sent",
+    async (_, answer, sends) => {
+      const outbox = savedPair();
+      const { rounds, sent } = roundsOver(outbox, { newer: answer });
+
+      await rounds.run();
+      await rounds.run();
+
+      expect(sent).toEqual(sends);
+      const kept = await outbox.list();
+      expect(kept.find((saved) => saved.key === "older")?.notSent).toBeNull();
+      expect(kept).toHaveLength(2);
+    },
+  );
+
+  it("Given that pair, when the job screen asks which close waits, then it is the newer one", async () => {
+    const items = await savedPair().list();
+
+    expect(waitingFor(items, JOB)?.key).toBe("newer");
+  });
+
+  it("Given that pair and a move of the job saved between them, when a round runs, then the move goes first, then the newer close", async () => {
+    const { rounds, sent } = roundsOver(savedPair(moveBetween));
+
+    await rounds.run();
+
+    expect(sent.slice(0, 2)).toEqual(["move", "newer"]);
+  });
+
+  it("Given closes of two jobs, when a round runs, then they go oldest first, as today", async () => {
+    const outbox = createActionQueue(memoryStorage(), ANN);
+    await outbox.save(entry("key-2", JOB_2, 2));
+    await outbox.save(entry("key-1", JOB, 1));
+    const { rounds, sent } = roundsOver(outbox);
+
+    await rounds.run();
+
+    expect(sent).toEqual(["key-1", "key-2"]);
   });
 });

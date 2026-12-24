@@ -422,7 +422,7 @@ describe("leaving", () => {
     expect(heldBefore).toBe(true);
     expect(seen.guard.on).toBe(false);
     expect(dialog(page)).toBe("");
-    expect(JSON.stringify(page.parts())).not.toContain("My words");
+    expect(JSON.stringify(page.all())).not.toContain("My words");
   });
 
   it("Given the page was left, when a late answer comes, then nothing shows and nothing is held", async () => {

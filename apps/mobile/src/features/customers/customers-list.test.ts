@@ -25,7 +25,6 @@ vi.mock("../brand", () => ({ Mascot: "Mascot" }));
 vi.mock("../calendar", () => ({ CalendarButton: () => null, calendarRoute: "/calendar" }));
 vi.mock("../business-settings", () => ({ BusinessRows: () => null }));
 vi.mock("../me", () => ({ MeLinks: () => null }));
-vi.mock("../notifications", () => ({ NotificationsLinks: () => null }));
 
 let api: ReturnType<typeof fakeApi>;
 const REFUSED = "You can't see customers here.";
@@ -105,6 +104,24 @@ describe("the list", () => {
     expect(list.rows()).toHaveLength(60);
     expect(list.listItems()).toBe(60);
     expect(list.words().filter((word) => word === "Newest first")).toHaveLength(1);
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354)
+  it("Given Customers and Business settings, then they look and work as before on `CardPart`, `PageSection` and the shared `EditPage` (Customers)", async () => {
+    api.world.customers = [item(), item({ id: TOM, name: "Tom Becker" })];
+
+    const list = await open(ListRoute);
+
+    const parts = list.parts("CardPart").map(({ title, isFirst, isLast }) => ({
+      title,
+      isFirst,
+      isLast,
+    }));
+    expect(parts).toEqual([
+      { title: "Newest first", isFirst: true, isLast: false },
+      { title: undefined, isFirst: false, isLast: true },
+    ]);
+    expect(list.rows().map((row) => row.title)).toEqual(["Maria Lopez", "Tom Becker"]);
   });
 
   it('Given a last job today, yesterday, on Dec 14 and on Dec 14 of last year, then the lines read "Lockout, today", "Lockout, yesterday", "Lockout, Dec 14" and "Lockout, Dec 14, 2025", in the business time zone', async () => {

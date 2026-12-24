@@ -74,7 +74,7 @@ select is((select answer #>> '{invite,phone}' from made), null, 'and no phone');
 select is((select answer ->> 'business_name' from made), 'Key Pro', 'and the business name, for the email');
 select is(pg_temp.ask('whatsapp', '+15550477041', null, 'Wes', 'wes-1') #>> '{invite,channel}',
   'whatsapp', 'WhatsApp takes a phone');
-select is(identity.create_invite('00000000-0000-0000-0000-00000004770a', '+15550477042', 'Old', null,
+select is(identity.create_invite('00000000-0000-0000-0000-00000004770a', null, '+15550477042', null, 'Old', null,
   pg_temp.hash('old-1')) ->> 'outcome', 'created', 'a call with a phone and no channel works as before');
 select throws_ok($$select pg_temp.ask('email', '+15550477043', null, 'Eve', 'eve-1')$$, '23514', null,
   'the email channel needs an email');

@@ -4,6 +4,7 @@
 import { type Attachment, attachmentKinds } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
+import { asCallerOrRefused, Refused } from "../../../../platform/idempotency";
 import {
   MAX_PENDING_PER_JOB,
   MAX_PENDING_PER_USER,
@@ -43,7 +44,13 @@ const toAttachment = (a: AttachmentRow): Attachment => ({
 });
 
 const startAnswer = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("started"), bucket: z.string(), path: z.string() }),
+  z.object({
+    outcome: z.literal("started"),
+    bucket: z.string(),
+    path: z.string(),
+    /** The job's tech now; null when nobody has it. */
+    tech_id: z.uuid().nullable(),
+  }),
   z.object({ outcome: z.enum(["taken", "not_found"]) }),
   z.object({ outcome: z.literal("too_many_pending"), limit: z.enum(["job", "user"]) }),
 ]);
@@ -101,24 +108,32 @@ export function createFilesRepo(db: Db): FilesRepo {
       return schema.parse(row?.answer);
     });
   return {
-    start: (userId, r): Promise<StartAnswer> =>
-      answer(
-        userId,
-        "select files.start_upload($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) as answer",
-        [
-          r.businessId,
-          r.id,
-          r.jobId,
-          r.kind,
-          r.mimeType,
-          r.sizeBytes,
-          r.sha256,
-          MAX_PENDING_PER_JOB,
-          MAX_PENDING_PER_USER,
-          PENDING_COUNT_HOURS,
-        ],
-        startAnswer,
-      ),
+    start: async (userId, r): Promise<StartAnswer> => {
+      const done = await asCallerOrRefused(db, userId, async (query): Promise<StartAnswer> => {
+        const [row] = await query<{ answer: unknown }>(
+          "select files.start_upload($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) as answer",
+          [
+            r.businessId,
+            r.id,
+            r.jobId,
+            r.kind,
+            r.mimeType,
+            r.sizeBytes,
+            r.sha256,
+            MAX_PENDING_PER_JOB,
+            MAX_PENDING_PER_USER,
+            PENDING_COUNT_HOURS,
+          ],
+        );
+        const started = startAnswer.parse(row?.answer);
+        if (started.outcome !== "started") return started;
+        const { tech_id: techId, ...target } = started;
+        // Thrown, so a new pending row is not kept (B577).
+        if (r.techId !== undefined && r.techId !== techId) throw new Refused("job_tech_changed");
+        return target;
+      });
+      return done.ok ? done.value : { outcome: "job_tech_changed" };
+    },
     finish: (userId, businessId, attachmentId) =>
       answer(
         userId,

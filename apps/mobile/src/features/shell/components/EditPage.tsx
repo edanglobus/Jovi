@@ -1,25 +1,24 @@
-// The frame of every edit page under Business settings (B476, from phone-tech-share.png): the way back, a
-// title, the fields, and Save at the bottom, over the keyboard.
-import { Button, FormNote, space, TabPage } from "@jovi/ui";
+// The frame of a page that edits one thing (B476, from phone-tech-share.png; B354): the way back, a title,
+// the fields, and Save at the bottom, over the keyboard.
+import { tokens } from "@jovi/shared";
+import { Button, FormNote, TabPage } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { t } from "../../../i18n";
-import { backToBusiness } from "../../team";
 
 type Props = {
-  businessId: string;
+  back: { label: string; onPress: () => void };
   title: string;
   /** One line under the title. */
   why?: string;
   /** A save that did not work. */
   problem?: string | null;
   /** None: there is nothing to save here. */
-  save?: { isSaving: boolean; onPress: () => void };
+  save?: { label: string; isSaving: boolean; disabled?: boolean; onPress: () => void };
   children: ReactNode;
 };
 
-export function EditPage({ businessId, title, why, problem, save, children }: Props) {
+export function EditPage({ back, title, why, problem, save, children }: Props) {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView
@@ -28,12 +27,7 @@ export function EditPage({ businessId, title, why, problem, save, children }: Pr
       // The home bar's room under Save is under the keyboard then.
       keyboardVerticalOffset={-bottom}
     >
-      <TabPage
-        title={title}
-        {...(why && { subtitle: why })}
-        back={{ label: t("businessSettings.back"), onPress: () => backToBusiness(businessId) }}
-        topInset={top}
-      >
+      <TabPage title={title} {...(why && { subtitle: why })} back={back} topInset={top}>
         <ScrollView
           style={styles.fill}
           contentContainerStyle={styles.content}
@@ -42,10 +36,10 @@ export function EditPage({ businessId, title, why, problem, save, children }: Pr
           {children}
         </ScrollView>
         {save ? (
-          <View style={{ gap: space.sm, paddingBottom: bottom + space.lg }}>
+          <View style={[styles.save, { paddingBottom: bottom + tokens.space[4] }]}>
             {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-            <Button loading={save.isSaving} onPress={save.onPress}>
-              {t("businessSettings.edit.save")}
+            <Button loading={save.isSaving} disabled={save.disabled} onPress={save.onPress}>
+              {save.label}
             </Button>
           </View>
         ) : null}
@@ -56,5 +50,6 @@ export function EditPage({ businessId, title, why, problem, save, children }: Pr
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { gap: space.lg, paddingBottom: space.lg },
+  save: { gap: tokens.space[2] },
+  content: { gap: tokens.space[4], paddingBottom: tokens.space[4] },
 });

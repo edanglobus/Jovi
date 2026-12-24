@@ -103,7 +103,7 @@ create function pg_temp.job(n text) returns uuid language sql as $$
   select ('00000000-0000-0000-0000-0000002970' || n)::uuid
 $$;
 create function pg_temp.send(business uuid, job uuid, techs uuid[]) returns jsonb language sql as $$
-  select pg_temp.try(format('select dispatch.send_offers(%L, %L, %L)', business, job, techs))
+  select pg_temp.try(format('select dispatch.send_offers(%L, %L, %L, null)', business, job, techs))
 $$;
 create function pg_temp.notify(business uuid, job uuid) returns jsonb language sql as $$
   select pg_temp.try(format('select messaging.notify_offers(%L, %L)', business, job))

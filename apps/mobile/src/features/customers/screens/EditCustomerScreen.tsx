@@ -3,11 +3,11 @@
 import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, type CustomerCard } from "@jovi/shared";
 import { Button, FormNote, Input, SheetPage } from "@jovi/ui";
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
+import { backOr } from "../../shell";
 import { CustomersNote } from "../components/CustomersNote";
 import type { EditField } from "../customer-edit";
 import { customersScreenState, mayIn } from "../customers";
@@ -28,7 +28,7 @@ export function EditCustomerScreen({ businessId, customerId }: Ids) {
   return <Opened key={signedIn.userId} businessId={businessId} customerId={customerId} />;
 }
 
-const closeSheet = () => (router.canGoBack() ? router.back() : router.replace(customersRoute));
+const closeSheet = () => backOr(customersRoute);
 
 function Sheet({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
