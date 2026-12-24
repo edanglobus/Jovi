@@ -45,23 +45,23 @@ layout only, no `className` (`src/native-props.ts`).
 
 Form pages (B450, `design/v4/login/phone-*.png`):
 
-| Name            | Props                                                                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                       |
-| `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                 |
-| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                    |
-| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with what each is, green for money that comes to the reader (B353), `quiet` for the parts of a total (B485)                      |
-| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)             |
-| `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543) |
-| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                               |
-| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                    |
-| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                  |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                          |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                |
-| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                  |
-| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                  |
-| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                               |
-| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                        |
+| Name            | Props                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                                |
+| `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                          |
+| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                             |
+| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with their words; `positive` for money to the reader (B353), `quiet` for parts of a total (B485) |
+| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)                      |
+| `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543)          |
+| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                                        |
+| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                             |
+| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                           |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                                   |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                         |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                           |
+| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                           |
+| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                                        |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                                 |
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
@@ -84,11 +84,11 @@ its parent needs 16 of side padding and must not clip.
 
 A page about one thing (B378, `phone-tech-job.png`):
 
-| Name         | Props                                                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls; a field stays over the keyboard), `footer?` (fixed; none, no bar), `insets`                             |
+| Name         | Props                                                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                 |
 | `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
-| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read, no button                                                              |
+| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read, no button                                                                                     |
 
 `useRoomy()` (`src/use-roomy.ts`) is false when large text would cut words side by side: stack them then.
 
