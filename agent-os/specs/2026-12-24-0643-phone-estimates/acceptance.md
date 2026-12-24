@@ -9,7 +9,7 @@ Sources: product spec F16 (light in V0) and 8.6, design `phone-estimate`, and th
 - [ ] Given a business with a rate of 825, when its tech or its owner asks `getBusinessTaxRate`, then the answer is `{ taxBasisPoints: 825 }`; a saved 0 answers 0
 - [ ] Given a business with no rate, when a tech asks, then the answer is `{ taxBasisPoints: null }`
 - [ ] Given a member without `job.close`, when they ask, then they get 403 `permission_denied`; the same when they lost it after the token was issued (checked live)
-- [ ] Given a tech of business B, a disabled member of A or someone in no business, when they ask for A, then they get 404 `not_found`; the same for a removed business
+- [ ] Given a tech of business B or a disabled member of A, when they ask for A, then they get 404 `not_found`; the same for a removed business. Someone in no business gets 403 `no_business` at the API's gate, and `not_found` from the database function
 - [ ] Given no token, when the rate is asked, then the answer is 401
 - [ ] Given `identity.business_tax_rate`, then only `jovi_api` may run it, and it answers nothing else about the business
 - [ ] Given a tech, when they ask `getBusinessDetails`, then it is still 403
@@ -109,7 +109,7 @@ Sources: product spec F16 (light in V0) and 8.6, design `phone-estimate`, and th
 
 - [ ] Real screen (Storybook or the web build, looked at): 390 px and the largest text size, a 200 character item and note; nothing is cut, and the focused field stays over the keyboard
 - [ ] Given a screen reader, then each item's fields and Remove name their item, and a notice is read out when it comes
-- [ ] The bundle grows by at most 35 KB and stays under `bundle-limit.json` (measured, in the PR)
+- [ ] The bundle grows by at most 35 KB and stays under `bundle-limit.json` (measured, in the PR). **Not met: +53 KB**, under the limit; why is in `shape.md`, Size
 
 ## Out of scope
 

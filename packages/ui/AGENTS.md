@@ -50,7 +50,7 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                       |
 | `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                 |
 | `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                    |
-| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with what each is, green for money that comes to the reader (B353)                      |
+| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with what each is, green for money that comes to the reader (B353), `quiet` for the parts of a total (B485)                      |
 | `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)             |
 | `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543) |
 | `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                               |
@@ -86,8 +86,8 @@ A page about one thing (B378, `phone-tech-job.png`):
 
 | Name         | Props                                                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls), `footer?` (fixed; none, no bar), `insets`                             |
-| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `actions?` `{label, icon, onPress}[]` |
+| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls; a field stays over the keyboard), `footer?` (fixed; none, no bar), `insets`                             |
+| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
 | `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read, no button                                                              |
 
 `useRoomy()` (`src/use-roomy.ts`) is false when large text would cut words side by side: stack them then.

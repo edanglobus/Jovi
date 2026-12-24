@@ -11,6 +11,10 @@ import {
 } from "./business-details.routes";
 import { type BusinessPlaceRouteDeps, mountBusinessPlaceRoutes } from "./business-places.routes";
 import {
+  type BusinessTaxRateRouteDeps,
+  mountBusinessTaxRateRoutes,
+} from "./business-tax-rate.routes";
+import {
   type BusinessTimeZoneRouteDeps,
   mountBusinessTimeZoneRoutes,
 } from "./business-time-zone.routes";
@@ -27,6 +31,7 @@ export interface IdentityRouteDeps
   extends AccountRouteDeps,
     BusinessDetailsRouteDeps,
     BusinessPlaceRouteDeps,
+    BusinessTaxRateRouteDeps,
     BusinessTimeZoneRouteDeps,
     EmailCodeRouteDeps,
     InviteRouteDeps,
@@ -60,6 +65,7 @@ export function mountIdentityRoutes(app: Hono<AppEnv>, deps: IdentityRouteDeps) 
 
   mountBusinessDetailsRoutes(app, deps);
   mountBusinessPlaceRoutes(app, deps);
+  mountBusinessTaxRateRoutes(app, deps);
   mountBusinessTimeZoneRoutes(app, deps);
   mountInviteRoutes(app, deps);
   mountMemberRoutes(app, deps);

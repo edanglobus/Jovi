@@ -35,6 +35,7 @@ import { mountIdentityRoutes } from "./adapters/http/identity.routes";
 import { createBusinessPlaceSearch } from "./adapters/maps/business-place-search";
 import {
   getBusinessDetails,
+  getBusinessTaxRate,
   getBusinessTimeZone,
   updateBusinessDetails,
 } from "./application/business-details";
@@ -198,6 +199,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
   return {
     getBusinessDetails: getBusinessDetails(details),
     getBusinessTimeZone: getBusinessTimeZone(details),
+    getBusinessTaxRate: getBusinessTaxRate(details),
     updateBusinessDetails: updateBusinessDetails(details),
     suggestBusinessPlaces: suggestBusinessPlaces({
       places: createBusinessPlaceSearch(deps.maps),

@@ -98,6 +98,15 @@ export interface BusinessTimeZoneRepo {
   timeZone(userId: string, businessId: string): Promise<string | null>;
 }
 
+export type BusinessTaxRateOutcome =
+  /** Null: the business saved none. */
+  { outcome: "found"; taxBasisPoints: number | null } | { outcome: "not_found" };
+
+export interface BusinessTaxRateRepo {
+  /** The saved tax rate for who prices jobs (B597); a member without job.close is refused. */
+  taxRate(userId: string, businessId: string): Promise<BusinessTaxRateOutcome>;
+}
+
 /** The caller's account delete (B323): done, or what blocks it. Nothing changes on a refusal. */
 export type DeleteAccountOutcome =
   | { outcome: "deleted"; deletedAt: string; closedBusinessIds: string[] }

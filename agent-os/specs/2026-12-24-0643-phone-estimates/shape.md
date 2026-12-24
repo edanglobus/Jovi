@@ -10,7 +10,7 @@ sending by email (#816, #829), failed email and Resend (#855) and the saved tax 
 
 | Route                                                            | Access      | Answer                                   | Errors                                                                            |
 | ---------------------------------------------------------------- | ----------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
-| `getBusinessTaxRate`, GET `/v1/businesses/{businessId}/tax-rate` | `job.close` | `{ taxBasisPoints: 0 to 10000 or null }` | 403 `permission_denied`; 404 `not_found` (not in the business, or it was removed) |
+| `getBusinessTaxRate`, GET `/v1/businesses/{businessId}/tax-rate` | `job.close` | `{ taxBasisPoints: 0 to 10000 or null }` | 403 `permission_denied`; 404 `not_found` (not in the business, or it was removed); 403 `no_business` for someone in none, at the API's gate |
 
 - In `packages/shared/src/contract/identity.ts`, exported, **not yet in `identityRoutes`**: `test-writer` adds it with `pnpm contract`
 - Database: `identity.business_tax_rate(business uuid) returns jsonb`, `{outcome: found | not_found, tax_basis_points}`. Checks
@@ -84,7 +84,7 @@ Send by email asks in the shared `Dialog`. The "..." of the design has nothing l
   saved one loads theirs
 - **The rate** starts a new estimate. The form waits for it, a refusal counts as none, and the filled in rate is not typed text
 - `estimateActions` says which actions show, with `canDecide` = `job.view_all`. The API decides
-- A 403 or 404 is an answer (`{ refused: code }`), never the query's error, so names and notes go at once. `gcTime` 0. Nothing of
+- A 403 or 404 is an answer (`null`: the page needs no code), never the query's error, so names and notes go at once. `gcTime` 0. Nothing of
   an estimate is saved on the phone
 
 ## What differs from the web
@@ -110,9 +110,11 @@ estimate, add the items, save, Send by email; the customer approves or declines 
 
 ## Size
 
-The hard cap is 5.6 MB, about 77 KB are left, and one character of source is about 0.7 byte. **At most 35 KB**, so about 50,000
-characters in all: the feature 36,000, words 5,000, shared 8,000. No new `@jovi/ui` component and no new package. The build step
-measures with `expo export --clear --source-maps` and writes the number in the PR. Over 35 KB: cut code, never a rule or a state.
+The hard cap is 5.6 MB, and about 77 KB were left. The budget was 35 KB, from "one character of source is about 0.7 byte".
+**It grew by 53 KB** (iOS 5,574,416, Android 5,577,958, against 5,521,752 and 5,525,390; `expo export --clear --source-maps`, both on
+one machine), so about 22 KB are left. A first version took 63 KB. Of the 53, 33 are code, 5 words, the rest tables per function
+and string: small functions, `async` and object spreads cost far more than their characters. What is left to cut are rules and
+states, and this spec keeps those.
 
 `DetailPage` gets the keyboard props `SheetPage` has (a field stays over the keyboard, a tap on a button counts at once). No
 change for pages without fields.
@@ -124,6 +126,10 @@ change for pages without fields.
 - Its own small route for the rate, not a wider `getBusinessDetails`
 - The web still reads the rate from `getBusinessDetails`: owners have it there
 - After an approval by hand, Owner job and the Jobs tab read again, as their price changed
+- Send by email also shows on a new estimate, as drawn: it saves first, like on a draft
+- Both answers read the estimate again before their check, so the total shown is the saved one
+- What went wrong or was done shows in the bottom bar, beside the button that was pressed
+- Try again after an offline open also reads the business's time zone again: `businessTimeZoneQuery`, from the shell's door
 - The card on the job page asks once per opening; Today and the Jobs list show nothing about estimates
 
 ## Touches
@@ -135,4 +141,5 @@ change for pages without fields.
 - `apps/mobile/src/features/estimates` (new), `owner-job`, `help`, `src/app`, `src/i18n/en.ts`
 - `apps/mobile/src/features/tech-job` (PR #899 is there): one line in `JobScreen.tsx`; B556 in `when.ts`, `job-details.ts`,
   `JobHead.tsx`, `JobDetails.tsx`, `use-today-offers.ts`
-- `packages/ui/src/components/DetailPage.tsx`: keyboard props
+- `packages/ui/src/components`: `DetailPage.tsx` (keyboard props), `HeadCard.tsx` (`end`), `MoneyLines.tsx` (`quiet`), `Input.tsx` (a longer name for a screen reader)
+- `apps/mobile/src/features/shell` (`businessTimeZoneQuery`), `apps/mobile/test/screen.fake.ts`

@@ -55,7 +55,7 @@ export function useTodayOffers(accepts: boolean) {
   });
   const cards = offerCards(shown, {
     now: new Date(read.dataUpdatedAt),
-    timeZone: phoneZone.timeZone,
+    timeZone: phoneZone().timeZone,
     miles: new Map(shown.map(({ jobId }, index) => [jobId, miles[index] ?? null])),
   });
   const errorCode = isRefused(read.data)

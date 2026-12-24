@@ -1,7 +1,12 @@
 // Business details (F18, B113): the name, phone, address and time zone customer messages and
 // receipts show.
 import { type BusinessDetails, err, ok, type Result } from "@jovi/shared";
-import type { BusinessDetailsChange, BusinessDetailsRepo, BusinessTimeZoneRepo } from "./ports";
+import type {
+  BusinessDetailsChange,
+  BusinessDetailsRepo,
+  BusinessTaxRateRepo,
+  BusinessTimeZoneRepo,
+} from "./ports";
 
 export type UpdateBusinessDetailsError =
   | "not_found"
@@ -41,4 +46,17 @@ export const getBusinessTimeZone =
   ): Promise<Result<{ timeZone: string }, "not_found">> => {
     const timeZone = await businesses.timeZone(userId, businessId);
     return timeZone === null ? err("not_found") : ok({ timeZone });
+  };
+
+// B597: who prices jobs reads only the rate; the database checks the action live.
+export const getBusinessTaxRate =
+  ({ businesses }: { businesses: BusinessTaxRateRepo }) =>
+  async (
+    userId: string,
+    businessId: string,
+  ): Promise<Result<{ taxBasisPoints: number | null }, "not_found">> => {
+    const answer = await businesses.taxRate(userId, businessId);
+    return answer.outcome === "found"
+      ? ok({ taxBasisPoints: answer.taxBasisPoints })
+      : err("not_found");
   };

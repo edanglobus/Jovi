@@ -97,6 +97,14 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
 - `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
 
+## Estimates (B485, `features/estimates`)
+
+- `EstimateCard` on Job and Owner job opens the one page. For who has `job.close`; marking the customer's answer needs `job.view_all`
+- The rules and the calls are in `@jovi/shared` (`estimate-rules.ts`, `estimate-writes.ts`), for the web too: change them there
+- `estimate-flow.ts` holds what is typed and runs one action at a time. Amounts are only ever the API's: "—" until it is saved
+- No queue: a price must not go out hours later. Offline, the text stays and Try again sends the same key
+- `usePreventRemove`: to go on, turn it off, then call the event's `repeat()`. `navigation.dispatch(action)` is held up again
+
 ## Commands
 
 ```bash

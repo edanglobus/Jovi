@@ -1,45 +1,33 @@
 // The estimate on the page (B334): what is typed, and every action. One runs at a time. An action
 // that could overwrite someone reads the estimate again first; totals are only ever the API's.
+import type { HeldEstimate } from "@jovi/shared";
 import {
   checkEstimateForm,
   codeOf,
+  countingEstimate,
   type Estimate,
   type EstimateDecision,
   type EstimateForm,
   type EstimateFormBody,
+  emailMark,
   estimateActions,
   estimateForm,
   estimateFormChanged,
   type HandDecisionWay,
+  hasMoved,
   isBlankEstimateLine,
+  markedEstimate,
   pricedAmountsChanged,
+  saveDraftOver,
+  sendSeenDraft,
+  withVersion,
 } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { useActionKeys, useOneAction, useTypedForm } from "../../ui";
-import {
-  createDraft,
-  decideByHand,
-  editDraft,
-  estimateQuery,
-  jobQuery,
-  newVersion,
-  resendEmail,
-  sendDraft,
-} from "../api";
-import {
-  checkProblem,
-  countingEstimate,
-  emailMark,
-  type HeldEstimate,
-  hasMoved,
-  holdsBody,
-  markedEstimate,
-  refusalText,
-  resendProblem,
-  withVersion,
-} from "../estimates";
+import { callsOf, estimateQuery, jobQuery } from "../api";
+import { checkProblem, refusalText, resendProblem } from "../estimates";
 
 /** The page asks for job.close, so whoever is here may decide by hand. */
 const canDecide = true;
@@ -74,6 +62,7 @@ export function useEstimateEditor({
 }) {
   const client = useQueryClient();
   const query = estimateQuery(businessId, jobId);
+  const calls = callsOf(businessId);
   const keys = useActionKeys();
 
   // The rate the form started with. Typed text is compared with that one, never with a later read.
@@ -164,31 +153,14 @@ export function useEstimateEditor({
     text.landed(answer, sent);
   }
 
-  /** Edits the draft the person saw; null when someone else saved it since. */
-  async function editOver(from: Estimate, body: EstimateFormBody): Promise<Estimate | null> {
-    try {
-      return await editDraft(businessId, from, body);
-    } catch (error) {
-      if (codeOf(error) !== "estimate_changed") throw error;
-      // The change may be this same save from before: its answer got lost and it landed late.
-      const now = (await readNow())?.newest ?? null;
-      return holdsBody(now, body) ? now : null;
-    }
-  }
-
   /** Saves over the estimate the typed text started from; null when that one moved. */
   async function saveOver(from: Estimate, sent: EstimateForm, body: EstimateFormBody) {
-    const saved = await readNow();
-    if (!saved) return null;
-    let answer: Estimate | null = null;
-    if (holdsBody(saved.newest, body)) answer = saved.newest;
-    else if (!hasMoved(saved.newest, from)) answer = await editOver(from, body);
-    if (!answer) {
-      setNotice({ kind: "conflict" });
-      return null;
-    }
-    await hold(answer, saved.previous, sent);
-    return answer;
+    const result = await saveDraftOver({ read: readNow, edit: calls.editDraft, from, body });
+    if (result.kind === "changed") setNotice({ kind: "conflict" });
+    if (result.kind !== "saved") return null;
+    const { newest, previous } = result.held;
+    if (newest) await hold(newest, previous, sent);
+    return newest;
   }
 
   /** Saves what is typed; null when it was not saved, and the page says why. */
@@ -199,7 +171,7 @@ export function useEstimateEditor({
     if (!body) return null;
     if (now.base === null) {
       const answer = await keys.withKey(["create", body], (key) =>
-        createDraft(businessId, jobId, body, key),
+        calls.createDraft(jobId, body, key),
       );
       await hold(answer, null, now.form);
       return answer;
@@ -229,20 +201,14 @@ export function useEstimateEditor({
   };
 
   const confirmSend = async ({ estimate }: EstimateCheck) => {
-    // With updatedAt: a send of another saved draft is another action, with its own key.
-    const action = ["send", estimate.id, estimate.updatedAt];
-    const wasTried = keys.has(action);
-    const now = await readNow();
-    if (!now) return;
-    if (hasMoved(now.newest, estimate)) {
+    const send = { read: readNow, send: calls.sendDraft, seen: estimate, keys };
+    const result = await sendSeenDraft(send);
+    if (result.kind === "gone") return;
+    if (result.kind === "changed") {
       setCheck(null);
-      // The try before landed and only its answer got lost: the page already shows it as sent.
-      const isSent = now.newest?.id === estimate.id && now.newest.status === "sent";
-      if (!(wasTried && isSent)) saysChanged();
-      return;
+      return saysChanged();
     }
-    const answer = await keys.withKey(action, (key) => sendDraft(businessId, estimate, key));
-    await hold(answer, null);
+    if (result.held.newest) await hold(result.held.newest, result.held.previous);
     setCheck(null);
     setRefusedEmail(false);
   };
@@ -263,7 +229,7 @@ export function useEstimateEditor({
     const { totalCents, updatedAt } = estimate;
     const body = { decision, how, totalCents, updatedAt };
     const answer = await keys.withKey(["decide", estimate.id, body], (key) =>
-      decideByHand(businessId, estimate.id, body, key),
+      calls.decideByHand(estimate.id, body, key),
     );
     await hold(answer, null);
     setCheck(null);
@@ -272,9 +238,7 @@ export function useEstimateEditor({
   };
 
   const revise = async (from: Estimate) => {
-    const answer = await keys.withKey(["revise", from.id], (key) =>
-      newVersion(businessId, from.id, key),
-    );
+    const answer = await keys.withKey(["revise", from.id], (key) => calls.newVersion(from.id, key));
     await hold(answer, from);
   };
 
@@ -291,7 +255,7 @@ export function useEstimateEditor({
     try {
       // Another mark or address is another email, with its own key.
       answer = await keys.withKey(["resend", from.id, from.emailFailedAt, email], (key) =>
-        resendEmail(businessId, from.id, key),
+        calls.resendEmail(from.id, key),
       );
     } catch (error) {
       return explainResend(error);

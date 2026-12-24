@@ -1610,6 +1610,7 @@ export const identityRoutes = [
   createBusiness,
   getBusinessDetails,
   getBusinessTimeZone,
+  getBusinessTaxRate,
   updateBusinessDetails,
   suggestBusinessPlaces,
   createInvite,

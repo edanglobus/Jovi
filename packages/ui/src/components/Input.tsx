@@ -12,6 +12,7 @@ export type InputProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
   "style" | "editable" | "children" | "placeholderTextColor"
 > & {
+  /** Read aloud too, but for an `accessibilityLabel` that says more ("Price of Smart lock"). */
   label: string;
   /** Keeps the label for screen readers only (a search box with a placeholder). */
   hideLabel?: boolean;
@@ -58,6 +59,7 @@ export function Input({
   multiline = false,
   style,
   accessibilityHint,
+  accessibilityLabel,
   onFocus,
   onBlur,
   ...props
@@ -90,7 +92,7 @@ export function Input({
         <TextInput
           {...props}
           multiline={multiline}
-          aria-label={label}
+          aria-label={accessibilityLabel ?? label}
           aria-disabled={disabled}
           accessibilityHint={spoken || undefined}
           editable={!disabled}

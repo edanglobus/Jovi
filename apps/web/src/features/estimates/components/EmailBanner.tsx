@@ -1,6 +1,6 @@
+import { emailMark } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { Banner } from "../../ui";
-import { emailMark } from "../estimates";
 import type { EstimateEditor } from "../hooks/use-estimate-editor";
 
 /**
