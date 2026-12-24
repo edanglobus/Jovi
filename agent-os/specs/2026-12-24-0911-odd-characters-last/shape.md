@@ -9,14 +9,14 @@ permission or migration.
 
 All are one line: `cleanLine` from `contract/text-inputs.ts`. Trim first; lengths don't change.
 
-| Field                                                  | Routes                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------- |
-| `address.street`, `unit`, `city`, `region`, `postalCode` | `updateBusinessDetails` (`businessAddressInput`)                  |
-| `googlePlace.name`, `googlePlace.address`              | `updateBusinessDetails`: a new `googlePlaceInput`                   |
-| `text`                                                 | `suggestBusinessPlaces`, `suggestAddresses`                         |
-| `name` (login name)                                    | `logInWithPassword`, `requestPasswordReset`, `confirmPasswordReset` |
-| `name` (saved filter)                                  | `saveFilters`                                                       |
-| `fileName`                                             | `startBusinessLogo`                                                 |
+| Field                                                    | Routes                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------- |
+| `address.street`, `unit`, `city`, `region`, `postalCode` | `updateBusinessDetails` (`businessAddressInput`)                    |
+| `googlePlace.name`, `googlePlace.address`                | `updateBusinessDetails`: a new `googlePlaceInput`                   |
+| `text`                                                   | `suggestBusinessPlaces`, `suggestAddresses`                         |
+| `name` (login name)                                      | `logInWithPassword`, `requestPasswordReset`, `confirmPasswordReset` |
+| `name` (saved filter)                                    | `saveFilters`                                                       |
+| `fileName`                                               | `startBusinessLogo`                                                 |
 
 - `googlePlaceSchema` is also an answer (business details, suggestions), so it stays as it is.
   `googlePlaceInput = googlePlaceSchema.extend({ name, address })`, not exported from the package
@@ -28,17 +28,17 @@ All are one line: `cleanLine` from `contract/text-inputs.ts`. Trim first; length
 
 ## Where the apps and the API clean (`oneLine`)
 
-| Text                       | Place                                                                                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Address parts              | shared `business-settings-rules.ts` `addressBody`, `missingAddressFields` (both apps)                                                                   |
-| Business search            | shared `placeSearchText` (both apps)                                                                                                                    |
-| Address search             | phone `new-job/address-search.ts` `type`, `address-suggest.ts` `addressRows`; web `new-job/hooks/use-new-job.ts` `useSuggestText`: use `placeSearchText` |
-| Google place offered       | API `identity/adapters/maps/business-place-search.ts`: its cut to 200 and 300 can halve an emoji. Clean after the cut                                   |
-| Google place picked again  | shared `placeCards`: a place saved before this can be picked again                                                                                      |
-| Login name                 | shared `auth/email-login.ts` `logIn`, `askPasswordReset`, `finishPasswordReset`; web `auth/password-steps.ts` `logIn`                                   |
-| Saved filter name          | phone `search/search.ts` `saveName`: it holds a tech's name, which may be old                                                                           |
-| Logo file name             | web `ui/business-logo.ts` `sendBusinessLogo`                                                                                                            |
-| Business name (B602)       | phone `business-settings/edit.ts` `contactChange`                                                                                                       |
+| Text                      | Place                                                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Address parts             | shared `business-settings-rules.ts` `addressBody`, `missingAddressFields` (both apps)                                                                    |
+| Business search           | shared `placeSearchText` (both apps)                                                                                                                     |
+| Address search            | phone `new-job/address-search.ts` `type`, `address-suggest.ts` `addressRows`; web `new-job/hooks/use-new-job.ts` `useSuggestText`: use `placeSearchText` |
+| Google place offered      | API `identity/adapters/maps/business-place-search.ts`: its cut to 200 and 300 can halve an emoji. Clean after the cut                                    |
+| Google place picked again | shared `placeCards`: a place saved before this can be picked again                                                                                       |
+| Login name                | shared `auth/email-login.ts` `logIn`, `askPasswordReset`, `finishPasswordReset`; web `auth/password-steps.ts` `logIn`                                    |
+| Saved filter name         | phone `search/search.ts` `saveName`: it holds a tech's name, which may be old                                                                            |
+| Logo file name            | web `ui/business-logo.ts` `sendBusinessLogo`                                                                                                             |
+| Business name (B602)      | phone `business-settings/edit.ts` `contactChange`                                                                                                        |
 
 Saved lists on the device: the phone's saved closes and photos hold none of these fields, and the web's kept
 New job draft is cleaned when its body is built. Nothing to change there.
