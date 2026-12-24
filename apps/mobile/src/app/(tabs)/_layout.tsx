@@ -1,9 +1,15 @@
 import { Tabs } from "expo-router/js-tabs";
+import { boardKey } from "../../features/board";
+import { calendarKey } from "../../features/calendar";
+import { scheduleKey } from "../../features/my-schedule";
 import { JobSentToast, useNewJobAction } from "../../features/new-job";
 import { usePushSignUp } from "../../features/notifications";
 import { AboveTabBar, APP_TABS, AppTabBar } from "../../features/shell";
 import { HandBackToast, useOutboxRounds } from "../../features/tech-job";
 import { t } from "../../i18n";
+
+// Where a job just sent shows: read again after Undo.
+const SENT_JOB_READS = [boardKey, calendarKey, () => scheduleKey];
 
 // The same four tabs for owner and tech (standards/mobile/features.md).
 export default function TabsLayout() {
@@ -23,7 +29,7 @@ export default function TabsLayout() {
         ))}
       </Tabs>
       <AboveTabBar>
-        <JobSentToast />
+        <JobSentToast shownIn={SENT_JOB_READS} />
         <HandBackToast />
       </AboveTabBar>
     </>

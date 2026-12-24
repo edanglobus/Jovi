@@ -17,15 +17,21 @@ import { t } from "../../i18n";
 
 type Api = Pick<ApiClient, "call">;
 
-const keyOf = (businessId: string) => ["availability", businessId] as const;
+interface Whose {
+  userId: string;
+  businessId: string;
+}
+
+/** With the person: an answer that comes after sign out must not reach the next one. */
+const keyOf = ({ userId, businessId }: Whose) => ["availability", userId, businessId] as const;
 
 export const availabilityOptions = (
   api: Api,
-  businessId: string,
+  { userId, businessId }: Whose,
   view: { focused: boolean; appActive: boolean },
 ) =>
   queryOptions({
-    queryKey: keyOf(businessId),
+    queryKey: keyOf({ userId, businessId }),
     queryFn: (): Promise<Availability | Refused> =>
       orRefused(
         async () =>
@@ -82,13 +88,13 @@ export type SwitchOutcome =
 export function availabilityFlow({
   api,
   client,
+  userId,
   businessId,
-}: {
+}: Whose & {
   api: Api;
   client: QueryClient;
-  businessId: string;
 }) {
-  const queryKey = keyOf(businessId);
+  const queryKey = keyOf({ userId, businessId });
   let busy = false;
 
   async function hold(answer: Availability | Refused) {

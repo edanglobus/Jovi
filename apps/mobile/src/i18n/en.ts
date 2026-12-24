@@ -754,7 +754,8 @@ export const en = {
   },
   "today.openDay": "{day}, an open day",
   "today.jobs": { one: "{day}, {count} job", other: "{day}, {count} jobs" },
-  "today.noJobs": "{day}, no jobs yet",
+  // Also after the last one closed, so not "no jobs yet".
+  "today.noJobs": "{day}, no open jobs",
   // Read aloud: which card or row the button is about.
   "today.buttonFor": "{button}: {title}",
   "techToday.newOffer": "New offer",
@@ -784,6 +785,7 @@ export const en = {
   "board.caughtUpBody": "Late jobs and money to settle show here",
   "board.more": "{count} more",
   "board.waiting": "Waiting {time}",
+  "board.notSent": "{when}, not sent to anyone yet",
   "board.urgent": "urgent",
   "board.offeredTo": { one: "offered to {count} tech", other: "offered to {count} techs" },
   "board.notClosed": { one: "{count} job not closed", other: "{count} jobs not closed" },
@@ -826,6 +828,7 @@ export const en = {
   "board.actions.title": "{jobType} · {tech}",
   "board.actions.close": "Close job actions",
   "board.actions.open": "Open the job",
+  "board.actions.others": "Other open jobs",
   "board.actions.cancel": "Cancel job",
   "board.actions.cancelHint": "Closes the job. No money moves.",
   "board.cancel.title": "Why was the job canceled?",

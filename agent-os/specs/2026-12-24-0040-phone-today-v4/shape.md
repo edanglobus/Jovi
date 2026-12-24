@@ -25,19 +25,20 @@ One scroll. Each part shows only to who has it. The List / Calendar switch leave
 | 7. My schedule                                      | `job.update_status`, a row that opens it as today                  |
 
 Line under the title: one board "4 jobs, $895 booked", none today "Tue, Dec 22, an open day". A tech "Tue, Dec 22, 3 jobs"
-or "Tue, Dec 22, no jobs yet". Two boards, or not read yet: only the date.
+or "Tue, Dec 22, no open jobs" (also true once the last one closed). Two boards, or not read yet: only the date.
 
 ## Owner
 
 | Reason       | Title, then line                                                         | Button                                                        |
 | ------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
 | `late`       | "James Carter, Rekey", "Mike is 41 min late" (red)                       | Call Mike (`tel:`); no phone, no button                       |
-| `no_tech`    | "Kevin Brooks, Car key", "3:00 PM, no tech yet" (orange)                 | Assign, "Who should take it?" (`whoTakesItRoute`; null: none) |
+| `no_tech`    | "Kevin Brooks, Car key", "3:00 PM, not sent to anyone yet" (orange)      | Assign, "Who should take it?" (`whoTakesItRoute`; null: none) |
 | `not_closed` | "2 jobs not closed", "From yesterday, Mike"                              | Review, the Jobs tab (Needs you is on top there)              |
 | `question`   | "Dani has a question", "Sarah Miller, Lockout"                           | Review, that past job                                         |
 | `balance`    | "Dani owes $310.00" / "You owe Dani $310.00", "6 jobs since Fri, Dec 18" | Settle up, that tech's balance screen (`settlement.manage`)   |
 
-- The `no_tech` line adds "offered to 2 techs" and "urgent". No set time: how long it waits. Another day: its day too
+- Once a no tech job was offered, its line says "3:00 PM, no tech yet, offered to 2 techs". "urgent" is added. No set time: how long it waits. Another day: its day too
+- Jobs shows one business, the first (B41). For any other board, Review of `not_closed` opens Job actions with those jobs
 - More than the 50 rows listed: a last line says how many more
 - **Your techs**: "On the way to Sarah Miller, 10:30 AM", "At ...", "Due at ...", "Free until 1:30 PM", "Free now", "Not taking jobs".
   On a job and off: the line adds "not taking new jobs" (today's B149 mark). A tap opens the job they are on, else
@@ -47,6 +48,8 @@ or "Tue, Dec 22, no jobs yet". Two boards, or not read yet: only the date.
 - **Job actions** (B220) stays: a tap on a late row, a tech on a job or a Later today row opens it. It gets "Open the job"
   over Cancel job; with neither, no tap. The phone's job page can't cancel, so the sheet can't go yet. A no tech row
   opens the job page, a closed done one its past job, both as in Jobs
+- **Other open jobs** (`open-jobs.ts`): a not closed row opens Job actions of the oldest one. Under Cancel job the sheet lists the open jobs
+  with no row of their own: the tech's others and, for the not closed row, the others from before today. A press turns the sheet to that job
 - **Empty**: "You're all caught up" with a check; no jobs today "Nothing booked today, Press + when a customer calls."
   and two outline rows; jobs today but none later: one calm line. No `job.create`: without the "Press +" line
 
@@ -71,7 +74,7 @@ first), Pass and Accept job. A tap on the words opens the offer page, as today.
   network. Once it is taken or saved, directions open. Only On my way does that
 - A job of a later day shows "Tomorrow" or its date, with no main button. Its time passed: "Due now"
 - **Later today**: "1:30 PM, Linda Park", "Smart lock install"; opens the job. The schedule has no name, so each of today's jobs is read
-  once with `getJobWork` (it also saves them for offline). Until then, or with no name: the job type, then the address
+  with `getJobWork` (it also saves them for offline): when Today comes to the front and with the schedule after a change. Until then, or with no name: the job type, then the address
 - **Empty**: "Your next job shows here" and two outline rows
 - Jobs still open from before today: the My schedule row says "2 jobs still open from before today"
 
@@ -103,6 +106,7 @@ for the answer; a failure puts it back and says so. Not read or refused: no row.
 
 - **Commas, not dots**, as Jobs (B505) and the empty states: the same job reads the same on both tabs
 - **"You're all caught up"** replaces "Nothing needs you right now": the later approved picture
+- **"not sent to anyone yet"** where the picture says "no tech yet": the old board told the two apart, and it still fits one line
 - **"10:30 AM"** where the picture says "10:30": one way to write a time
 - **Offers come first for an owner who also takes jobs**, then their own next job: someone waits for that answer
 - **Settle up opens the tech's balance screen**, where its confirm dialog is; nothing is sent from Today

@@ -6,5 +6,5 @@ export { leaveSavedReads, readSavedJobWork } from "./hooks/phone-reads";
 export { useMySchedule } from "./hooks/use-my-schedule";
 export type { Read } from "./saved-reads";
 export { hasScheduleRow, type ScheduleState } from "./schedule";
-export { scheduleKey } from "./schedule-read";
+export { scheduledWorkOptions, scheduleKey } from "./schedule-read";
 export { MyScheduleScreen } from "./screens/MyScheduleScreen";

@@ -11,4 +11,4 @@ export {
   spanWords,
   timeText,
 } from "./job-words";
-export { jobRowRoute, type Me, seesAll } from "./row-route";
+export { jobRowRoute, jobsBusiness, type Me, seesAll } from "./row-route";

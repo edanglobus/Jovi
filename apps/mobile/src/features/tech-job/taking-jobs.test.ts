@@ -1,16 +1,16 @@
 // Spec: agent-os/specs/2026-12-24-0040-phone-today-v4 (B352, "Taking jobs").
 //
 // Assumed door (`./taking-jobs`):
-//   availabilityOptions(api, businessId, { focused, appActive })   query options; data is the Availability,
+//   availabilityOptions(api, { userId, businessId }, { focused, appActive })   query options; data is the Availability,
 //     or `{ refused: code }` after a 403 or 404
 //   takingRows(reads, { hasOffer, hasNextJob })   { businessId, title, on }[]; a read is
 //     { businessId, name, data }, one for each business where the person takes jobs
-//   availabilityFlow({ api, client, businessId }).press(available)   one send; { kind: "saved" | "busy" }
+//   availabilityFlow({ api, client, userId, businessId }).press(available)   one send; { kind: "saved" | "busy" }
 //     or { kind: "failed", line }. The answer goes into the read, so the row follows it
 import type { ApiClient, ApiResult, Availability } from "@jovi/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { A, B } from "./fake-today";
+import { A, ANN, B, DAN } from "./fake-today";
 
 const load = () => import("./taking-jobs");
 const front = { focused: true, appActive: true };
@@ -47,12 +47,15 @@ async function openToday(set: Answer | Promise<Answer>) {
     }) as unknown as ApiClient["call"],
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const optionsOf = (id: string) => availabilityOptions(api, id, front);
+  const optionsOf = (businessId: string, userId = ANN) =>
+    availabilityOptions(api, { userId, businessId }, front);
   await Promise.all([A, B].map((id) => client.fetchQuery({ ...optionsOf(id), gcTime: 60_000 })));
-  const held = (id: string) => client.getQueryData(optionsOf(id).queryKey);
+  const held = (id: string, userId = ANN) => client.getQueryData(optionsOf(id, userId).queryKey);
   return {
-    flow: availabilityFlow({ api, client, businessId: A }),
+    flow: availabilityFlow({ api, client, userId: ANN, businessId: A }),
     sent,
+    held,
+    signOut: () => client.clear(),
     switches: () => takingRows([keyPro(held(A)), bobLocks(held(B))], idle).map((row) => row.on),
   };
 }
@@ -114,6 +117,22 @@ describe("While you wait", () => {
     expect(whileSending).toEqual([true, true]);
     expect(outcome).toEqual({ kind: "saved" });
     expect(today.switches()).toEqual([false, true]);
+  });
+
+  it("Given a press whose answer comes after sign out, then the next person on this phone gets nothing of it", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    const today = await openToday(
+      new Promise<Answer>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    const pressed = today.flow.press(false);
+    today.signOut();
+    answer(saved(false));
+    await pressed;
+
+    expect(today.held(A, DAN)).toBeUndefined();
   });
 
   it.each(["service_unavailable", "internal_error"])(

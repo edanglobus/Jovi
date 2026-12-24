@@ -11,6 +11,7 @@ import { useSignedIn } from "../../auth";
 import type { Me } from "../../job-words";
 import type { BoardRead } from "../hooks/use-board";
 import { type NeedButton, needsYouCard } from "../needs-you";
+import { jobsBehind } from "../open-jobs";
 import { closedCard, laterCard, techsCard } from "../techs";
 import { ClosedToday, LaterToday, NeedsYou, Techs } from "./BoardCards";
 import { BoardJobActions } from "./BoardJobActions";
@@ -38,7 +39,7 @@ export function BusinessBoard({ read, name, jobRoute }: Props) {
 function Cards({ read, jobRoute }: Omit<Props, "name">) {
   const { board, businessId, state, readAt, refetch } = read;
   const signedIn = useSignedIn();
-  const [picked, setPicked] = useState<BoardJob | null>(null);
+  const [picked, setPicked] = useState<BoardJob[]>([]);
   const [callFailed, setCallFailed] = useState(false);
 
   if (state !== "ready" || !board) {
@@ -57,9 +58,11 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
   const view = { now: readAt, businessId, businesses: signedIn?.businesses ?? {}, me };
   const closed = closedCard(board, view);
   const open = (href: Href) => router.push(href);
+  const pick = (job: BoardJob) => setPicked(jobsBehind(job, board));
   const pressButton = (button: NeedButton) => {
     setCallFailed(false);
     if ("href" in button) open(button.href);
+    else if ("job" in button) pick(button.job);
     // No app for the call: say so instead of failing quietly (errors.md).
     else Linking.openURL(button.url).catch(() => setCallFailed(true));
   };
@@ -68,18 +71,19 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
       {callFailed ? <FormNote tone="error">{t("board.callFailed")}</FormNote> : null}
       <NeedsYou
         card={needsYouCard(board, view)}
-        onJob={setPicked}
+        onJob={pick}
         onOpen={open}
         onButton={pressButton}
       />
-      <Techs card={techsCard(board, view)} onJob={setPicked} onOpen={open} />
-      <LaterToday card={laterCard(board, view)} onJob={setPicked} />
+      <Techs card={techsCard(board, view)} onJob={pick} onOpen={open} />
+      <LaterToday card={laterCard(board, view)} onJob={pick} />
       {closed ? <ClosedToday card={closed} onOpen={open} /> : null}
       <BoardJobActions
         businessId={businessId}
         me={me}
         picked={picked}
-        onClose={() => setPicked(null)}
+        onPick={setPicked}
+        onClose={() => setPicked([])}
       />
     </>
   );

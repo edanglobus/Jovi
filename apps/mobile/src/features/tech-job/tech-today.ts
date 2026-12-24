@@ -75,7 +75,7 @@ export const offersProblem = (errorCode: string | null) =>
         action: t("techJob.retry"),
       };
 
-/** One reading per offer while Today is open, never one per refresh: the API allows 10 an hour. */
+/** One reading per offer while Today is open: the API allows 10 an hour, so no refresh reads it again. */
 export const offerMilesOptions = (
   phone: PhoneLocation,
   measureOf: (offer: OfferView) => MeasureMiles,
@@ -84,7 +84,8 @@ export const offerMilesOptions = (
   queryOptions({
     queryKey: ["todayOfferMiles", offer.businessId, offer.jobId],
     queryFn: () => offerMiles(phone, measureOf(offer)),
-    staleTime: Number.POSITIVE_INFINITY,
+    // Unlike Infinity, an invalidate of every query skips it too.
+    staleTime: "static",
     gcTime: 0,
     retry: false,
   });

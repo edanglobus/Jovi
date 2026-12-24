@@ -131,7 +131,7 @@ describe("the line under the title", () => {
     expect(open).toBe("Tue, Dec 22, an open day");
   });
 
-  it('Given a tech, then the line reads "Tue, Dec 22, 3 jobs", "1 job", or "no jobs yet"', async () => {
+  it('Given a tech, then the line reads "Tue, Dec 22, 3 jobs", "1 job", or "no open jobs", also after the last one closed', async () => {
     const today = "2026-12-22";
 
     const lines = await Promise.all(
@@ -143,7 +143,7 @@ describe("the line under the title", () => {
     expect(lines).toEqual([
       "Tue, Dec 22, 3 jobs",
       "Tue, Dec 22, 1 job",
-      "Tue, Dec 22, no jobs yet",
+      "Tue, Dec 22, no open jobs",
     ]);
   });
 

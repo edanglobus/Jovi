@@ -1,12 +1,30 @@
 // This week's schedule, read while a screen with it is in front (B138, B352). Plain TS, so the rule
 // "a refused schedule leaves the screen" is tested without React.
-import { type MySchedule, orRefused } from "@jovi/shared";
+import { type JobWork, type MySchedule, orRefused } from "@jovi/shared";
 import { queryOptions, skipToken } from "@tanstack/react-query";
 import type { Read } from "./saved-reads";
 import { refreshEvery } from "./schedule";
 
 /** Every read of the schedule and of the jobs before it: invalidate with it. */
 export const scheduleKey = ["mySchedule"];
+
+/**
+ * The customer of one job on it. Under the schedule's key, so it is read again with the schedule after a
+ * change, and like it when the screen comes to the front: an edited phone must not stay on Call.
+ */
+export const scheduledWorkOptions = <Work = JobWork>(
+  read: (userId: string, businessId: string, jobId: string) => Promise<Read<Work>>,
+  userId: string,
+  { id, businessId }: { id: string; businessId: string },
+  view: { focused: boolean; appActive: boolean },
+) =>
+  queryOptions({
+    queryKey: [...scheduleKey, "work", userId, businessId, id],
+    queryFn: () => orRefused(() => read(userId, businessId, id)),
+    enabled: view.focused && view.appActive,
+    staleTime: 0,
+    gcTime: 0,
+  });
 
 export const scheduleOptions = (
   read: (userId: string) => Promise<Read<MySchedule>>,

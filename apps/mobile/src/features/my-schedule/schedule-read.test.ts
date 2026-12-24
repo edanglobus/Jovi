@@ -7,6 +7,7 @@
 import { ApiFailure, type MySchedule, type ScheduleJob } from "@jovi/shared";
 import { environmentManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropEarlierRow } from "./earlier-rows";
 import type { Read } from "./saved-reads";
 
 const load = () => import("./schedule-read");
@@ -87,7 +88,7 @@ describe("the schedule's read", () => {
     },
   );
 
-  it.each(["permission_denied", "not_found"])(
+  it.each(["permission_denied", "not_found", "no_business"])(
     "Given the schedule answers 403 or 404 (%s) after it showed, then its addresses leave the screen and don't come back when the next read gets no answer",
     async (code) => {
       const today = await openToday();
@@ -121,6 +122,59 @@ describe("the schedule's read", () => {
     const keys = [ANN, DAN].map((userId) => scheduleOptions(readOf, userId, front).queryKey);
 
     expect(keys[0]).not.toEqual(keys[1]);
+  });
+});
+
+describe("the customer of a job on Today", () => {
+  async function openJob() {
+    const { scheduledWorkOptions } = await load();
+    const world = { phone: "+15125550101" };
+    const asked: string[] = [];
+    const readOf = async (_userId: string, _businessId: string, jobId: string) => {
+      asked.push(jobId);
+      return { value: { phone: world.phone }, saved: false };
+    };
+    const options = (view: typeof front) => scheduledWorkOptions(readOf, ANN, job, view);
+    const observer = new QueryObserver(client, options(front));
+    observer.subscribe(() => undefined);
+    await wait();
+    return {
+      asked,
+      world,
+      held: () => JSON.stringify(observer.getCurrentResult().data ?? null),
+      move: async (change: Partial<typeof front>) => {
+        observer.setOptions(options({ ...front, ...change }));
+        await wait();
+      },
+    };
+  }
+
+  it.each([{ focused: false }, { appActive: false }])(
+    "Given the customer's phone was edited, when Today comes to the front again, then Call has the new phone; while it stays in front nothing is asked (%o)",
+    async (away) => {
+      const today = await openJob();
+      await wait(60_000);
+      const inFront = today.asked.length;
+      today.world.phone = "+15125550199";
+
+      await today.move(away);
+      await today.move(front);
+
+      expect(inFront).toBe(1);
+      expect(today.held()).toContain("+15125550199");
+    },
+  );
+
+  it("Given a job closed or moved, when the schedule is read again, then the other jobs' customers are too, and keep showing meanwhile", async () => {
+    const today = await openJob();
+    today.world.phone = "+15125550199";
+
+    await dropEarlierRow(client, KEY_PRO, "another-job");
+    const meanwhile = today.held();
+    await wait();
+
+    expect(meanwhile).toContain("+15125550101");
+    expect(today.held()).toContain("+15125550199");
   });
 });
 

@@ -5,6 +5,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { Read } from "./saved-reads";
 import { scheduleKey } from "./schedule-read";
 
+/** The schedule's own key is with the person only; longer ones hold rows or one job. */
+const SCHEDULE_PARTS = scheduleKey.length + 1;
 const EARLIER_KEY = [...scheduleKey, "earlier"];
 
 /** One person's read of the rows before `to`. */
@@ -35,7 +37,7 @@ async function changeHeld(
   );
   // Today keeps the schedule in memory under the job and close pages (B352).
   queryClient.setQueriesData<Read<MySchedule> | Refused>(
-    { queryKey: scheduleKey, predicate: ({ queryKey }) => queryKey[1] !== EARLIER_KEY[1] },
+    { queryKey: scheduleKey, predicate: ({ queryKey }) => queryKey.length === SCHEDULE_PARTS },
     (held) =>
       held === undefined || isRefused(held)
         ? held

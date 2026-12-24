@@ -62,6 +62,7 @@ describe("the board's read", () => {
   it.each([
     ["403", "permission_denied", 403],
     ["404", "not_found", 404],
+    ["403", "no_business", 403],
   ] as const)(
     "Given the board answers %s after it showed, then its names leave the screen and don't come back when the next read gets no answer; the board stops asking",
     async (_, code, status) => {

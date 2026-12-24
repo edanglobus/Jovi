@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useRef } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
 import { useSignedIn } from "../../auth";
-import type { Me } from "../../job-words";
+import { jobTitle, type Me } from "../../job-words";
 import { sheetHandoff } from "../../shell";
 import { cancelHint, jobActions } from "../cancel";
 import { useCancelJob } from "../hooks/use-cancel-job";
@@ -16,19 +16,22 @@ import { JobActionsSheet } from "./JobActionsSheet";
 export function BoardJobActions({
   businessId,
   me,
-  picked,
+  picked: jobs,
+  onPick,
   onClose,
 }: {
   businessId: string;
   me: Me;
-  /** The tapped job whose Job actions is open. */
-  picked: BoardJob | null;
+  /** The job whose Job actions is open, then the others it lists; none: closed. */
+  picked: readonly BoardJob[];
+  onPick: (jobs: BoardJob[]) => void;
   onClose: () => void;
 }) {
   const signedIn = useSignedIn();
+  const [picked, ...others] = jobs;
   const cancel = useCancelJob(businessId);
   const handoff = useRef(sheetHandoff<BoardJob>(Platform.OS)).current;
-  const sheet = picked && jobActions(picked, businessId, signedIn?.businesses ?? {}, me);
+  const sheet = picked ? jobActions(picked, businessId, signedIn?.businesses ?? {}, me) : null;
   return (
     <>
       {cancel.line ? (
@@ -38,6 +41,10 @@ export function BoardJobActions({
       ) : null}
       <JobActionsSheet
         sheet={sheet}
+        others={others.map((job) => ({ id: job.id, title: jobTitle(job) }))}
+        onOther={(id) =>
+          onPick([...jobs.filter((job) => job.id === id), ...jobs.filter((job) => job.id !== id)])
+        }
         onOpenJob={() => {
           onClose();
           if (sheet?.open) router.push(sheet.open.href);

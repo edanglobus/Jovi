@@ -5,7 +5,6 @@
 import type { ApiResult, MascotPose } from "@jovi/shared";
 import {
   addDays,
-  type BusinessActions,
   businessClock,
   businessTimeToUtc,
   type Calendar,
@@ -64,10 +63,6 @@ const statusesOf: Record<StatusPick, JobStatus[]> = {
 
 export const noPicks = (): SearchPicks => ({ date: null, status: null, tech: null, payment: null });
 export const resetPicks = (): SearchPicks => noPicks();
-
-/** The business shown until a business picker exists (B41): the first by id, as history. */
-export const jobsBusiness = (businesses: BusinessActions): string | null =>
-  Object.keys(businesses).sort()[0] ?? null;
 
 const previousMonth = (month: string) => {
   const [year, m] = month.split("-").map(Number) as [number, number];

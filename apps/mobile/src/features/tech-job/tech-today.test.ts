@@ -13,7 +13,7 @@
 //   scheduleProblem({ state, hasData })   { title, action } or null; `state` as scheduleState gives it
 import type { BusinessActions, JobWork, ScheduleJob } from "@jovi/shared";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   A,
   at,
@@ -144,6 +144,29 @@ describe("offers", () => {
     });
     expect(notAllowed).toEqual({ did: [], line: "5:15 PM, Round Rock" });
     expect(failed).toEqual({ did: ["read", "measure"], line: "5:15 PM, Round Rock" });
+  });
+
+  it("Given an offer that shows its distance, when another screen reads everything again, then nothing is measured again", async () => {
+    const { offerMilesOptions } = await load();
+    let measures = 0;
+    const phone: PhoneLocation = {
+      status: async () => "granted",
+      ask: async () => "granted",
+      current: async () => ({ lat: 30.5, lng: -97.7 }),
+    };
+    const measureOf = () => async () => {
+      measures += 1;
+      return { ok: true as const, value: { miles: 8 } };
+    };
+    const client = new QueryClient();
+    const observer = new QueryObserver(client, offerMilesOptions(phone, measureOf, offer("c1")));
+    observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe(8));
+
+    await client.invalidateQueries();
+    client.clear();
+
+    expect(measures).toBe(1);
   });
 
   it("Given the words of the card are tapped, then the offer page opens", async () => {

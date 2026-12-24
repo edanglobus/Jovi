@@ -7,7 +7,7 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-0900-u
 - [x] Given an owner, a tech, and an owner who also works jobs, then each sees the parts of `shape.md` in that order, and no other
 - [x] Given an owner who also works jobs in their own business, then their jobs are not listed a second time under Later today; jobs of another employer are
 - [x] Given one board, then the line reads "4 jobs, $895 booked"; with no jobs "Tue, Dec 22, an open day", by the business's own day
-- [x] Given a tech, then the line reads "Tue, Dec 22, 3 jobs", "1 job", or "no jobs yet"
+- [x] Given a tech, then the line reads "Tue, Dec 22, 3 jobs", "1 job", or "no open jobs", also after the last one closed
 - [x] Given two boards, or a read that has not answered, then the line is only the date
 - [x] Given businesses left out, no network, or a saved action the API refused, then each notice shows over the parts as before, and Dismiss works
 - [x] Given a person with none of the parts, then "Coming soon" shows as before
@@ -20,9 +20,10 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-0900-u
 - [x] Given a late job, then the line says "Mike is 41 min late"; on the way before its start, how long on the way and not late
 - [x] Given a late job, when Call Mike is pressed, then the phone's own app opens; with no phone there is no button (P)
 - [x] Given a no tech job of today, then its line has the time; of another day, the day too; with no set time, how long it waits
-- [x] Given a no tech job that is urgent or offered to 2 techs, then its line says so
+- [x] Given a no tech job that is urgent, sent to nobody, offered to 2 techs or passed by all, then its line says so
 - [x] Given a no tech job, when Assign is pressed, then "Who should take it?" opens for it
 - [x] Given 2 jobs not closed since yesterday, all Mike's, then the row reads "2 jobs not closed", "From yesterday, Mike", and Review opens Jobs; from two techs, no name
+- [x] Given two boards, when Review of the business that Jobs does not show is pressed, then Job actions opens there, never the other business's jobs
 - [x] Given a question, when Review is pressed, then that past job opens
 - [x] Given a balance below zero, then "Dani owes $310.00"; above, "You owe Dani $310.00"; the line says "6 jobs since Fri, Dec 18", or "6 jobs" before the first settle-up
 - [x] Given a balance, when Settle up is pressed, then that tech's balance screen opens and nothing is sent
@@ -46,6 +47,8 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-0900-u
 ## Job actions and cancel
 
 - [x] Given a late, on a job or later job, when it is tapped, then Job actions opens with Open the job and Cancel job; each only when the person may
+- [x] Given 2 jobs not closed, or a tech with a second open job, when the row is tapped, then Job actions lists the others too, so each can be canceled
+- [x] Given Undo of a sent job, then only the board, calendar and schedule are read again, and no offer's distance is measured again
 - [x] Given Cancel job, then the reason sheet, its sends, its answers and the "Job canceled." line work as before
 - [x] Given an iPhone, when Cancel job is pressed, then the reason sheet opens only after Job actions is gone
 
@@ -75,6 +78,7 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-0900-u
 - [x] Given the API refuses the move, then directions don't open and the job is read again
 - [x] Given on the way, then the button is "I've arrived"; arrived, "Close the job" opens the close screen; without `job.close`, no button
 - [x] Given Call, then it opens the phone's app; until the job is read there is no Call and the card shows its type, time and address
+- [x] Given the customer's phone was edited, when Today comes to the front or a job changed, then Call has the new phone
 - [x] Given the card's words are tapped, then the job page opens
 - [x] Given two later jobs today, then "1:30 PM, Linda Park", "Smart lock install"; with no name, "1:30 PM, Smart lock install" and the address, in the job's business time zone
 - [x] Given a job that left the schedule or answers 404, then its name, phone and address leave the page
@@ -96,7 +100,7 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-0900-u
 - [x] Given `job.view_all` in business A only, then only A has a board
 - [x] Given no `job.assign`, `settlement.manage` or `job.cancel` in that business, then no Assign, no Settle up and no Cancel job
 - [x] Given the board, offers or schedule answers 403 or 404 after it showed, then its names leave the screen and don't come back when the next read gets no answer; the board stops asking, as before
-- [x] Given the person signs out, then no offer answer or job of theirs is left
+- [x] Given the person signs out, then no offer answer, job or late switch answer of theirs is left
 
 ## Shared words
 

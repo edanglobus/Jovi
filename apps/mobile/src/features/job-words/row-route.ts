@@ -1,7 +1,11 @@
 // Where a tap on a job goes, the same on Jobs and Today. Display only: the API checks again.
-import { activeJobStatuses, type JobListItem } from "@jovi/shared";
+import { activeJobStatuses, type BusinessActions, type JobListItem } from "@jovi/shared";
 import { ownerJobRoute } from "../owner-job";
 import { pastJobRoute } from "../past-job";
+
+/** The business shown until a business picker exists (B41): the first by id, as history. */
+export const jobsBusiness = (businesses: BusinessActions): string | null =>
+  Object.keys(businesses).sort()[0] ?? null;
 
 /** The signed-in person, and the job page's route (the tech-job door loads React Native). */
 export interface Me {

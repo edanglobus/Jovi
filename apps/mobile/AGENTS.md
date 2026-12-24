@@ -45,6 +45,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`
 - Today reads My schedule from memory. A job that closed, moved or left goes through `dropEarlierRow` or `showMovedRow`
   (`features/my-schedule`), or its card stays until the next read
+- Reading every query again must not measure an offer again: its distance has `staleTime: "static"`, as the
+  API allows 10 an hour. Invalidate only the keys a change touches
+- A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
 - An offer answered on Today is never kept to send later
 
 ## My month and My week (B462, `features/insights`)

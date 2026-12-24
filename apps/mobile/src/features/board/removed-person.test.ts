@@ -34,7 +34,7 @@ describe("Removed person on the phone board", () => {
     const line = needsYouCard(board({ needsYou: [noTech] }), viewOf()).rows[0]?.line;
     const actions = jobActions(kevins, A, roles(), me);
 
-    expect(line).toBe("3:00 PM, no tech yet");
+    expect(line).toBe("3:00 PM, not sent to anyone yet");
     expect(actions?.title).toBe("Car key");
   });
 });

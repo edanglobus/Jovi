@@ -13,6 +13,7 @@ import { whoTakesItRoute } from "../who-takes-it";
 import {
   A,
   at,
+  B,
   board,
   CARLOS,
   DANI,
@@ -79,7 +80,7 @@ describe("Needs you", () => {
 
     expect(shown).toEqual([
       ["James Carter, Rekey", "Mike is 41 min late", "error", "Call Mike"],
-      ["Kevin Brooks, Car key", "3:00 PM, no tech yet", "warning", "Assign"],
+      ["Kevin Brooks, Car key", "3:00 PM, not sent to anyone yet", "warning", "Assign"],
       ["2 jobs not closed", "From yesterday, Mike", "neutral", "Review"],
       ["Dani has a question", "Sarah Miller, Lockout", "neutral", "Review"],
       ["Dani owes $310.00", "6 jobs since Fri, Dec 18", "neutral", "Settle up"],
@@ -114,22 +115,24 @@ describe("Needs you", () => {
       await noTechLine({ scheduledAt: null, since: at("09:29") }),
     ];
 
-    expect(lines[0]).toBe("3:00 PM, no tech yet");
-    expect(lines[1]).toBe("Dec 21, 3:00 PM, no tech yet");
-    expect(lines[2]).toMatch(/12 min\b.*no tech yet/);
+    expect(lines[0]).toBe("3:00 PM, not sent to anyone yet");
+    expect(lines[1]).toBe("Dec 21, 3:00 PM, not sent to anyone yet");
+    expect(lines[2]).toMatch(/12 min\b.*not sent to anyone yet/);
   });
 
-  it("Given a no tech job that is urgent or offered to 2 techs, then its line says so", async () => {
+  it("Given a no tech job that is urgent, sent to nobody, offered to 2 techs or passed by all, then its line says so", async () => {
     const lines = [
       await noTechLine({ urgent: true }),
       await noTechLine({ status: "offered", offeredTo: 2 }),
       await noTechLine({ status: "offered", offeredTo: 1 }),
+      await noTechLine({ status: "offered", offeredTo: 0 }),
     ];
 
     expect(lines).toEqual([
-      "3:00 PM, no tech yet, urgent",
+      "3:00 PM, not sent to anyone yet, urgent",
       "3:00 PM, no tech yet, offered to 2 techs",
       "3:00 PM, no tech yet, offered to 1 tech",
+      "3:00 PM, no tech yet",
     ]);
   });
 
@@ -152,6 +155,25 @@ describe("Needs you", () => {
       button: { label: "Review", href: "/jobs" },
     });
     expect(two.line).toBe("From yesterday");
+  });
+
+  it("Given two boards, when Review of the business that Jobs does not show is pressed, then Job actions opens there, never the other business's jobs", async () => {
+    // Jobs shows the first business only.
+    const isSecond = { "0-first": roles()[A], [A]: roles()[A] } as ReturnType<typeof roles>;
+    const mayNothing = { ...isSecond, [A]: ["job.view_all"] } as ReturnType<typeof roles>;
+    const isFirst = { ...roles(), [B]: roles()[A] } as ReturnType<typeof roles>;
+
+    const second = await rowOf(notClosed, isSecond);
+    const nothing = await rowOf(notClosed, mayNothing);
+    const first = await rowOf(notClosed, isFirst);
+
+    expect(second.button).toEqual({
+      label: "Review",
+      name: "Review: 2 jobs not closed",
+      job: notClosed.job,
+    });
+    expect(nothing.button).toBeNull();
+    expect(first.button).toMatchObject({ href: "/jobs" });
   });
 
   it("Given a question, when Review is pressed, then that past job opens", async () => {
@@ -227,11 +249,13 @@ describe("permissions", () => {
 });
 
 describe("a tap on a row", () => {
-  it("Given a late job, when it is tapped, then Job actions opens; a person who may do neither there gets no tap", async () => {
+  it("Given a late job or jobs not closed, when tapped, then Job actions opens; a person who may do neither there gets no tap", async () => {
     const may = await rowOf(late);
+    const old = await rowOf(notClosed);
     const mayNot = await rowOf(late, without("job.cancel", "team.manage"));
 
     expect(may.job).toEqual(james);
+    expect(old.job).toEqual(notClosed.job);
     expect(mayNot.job).toBeNull();
   });
 });

@@ -16,10 +16,13 @@ const acceptsIn = (businesses: BusinessActions): string[] =>
 
 export function useTakingJobs(now: { hasOffer: boolean; hasNextJob: boolean }) {
   const signedIn = useSignedIn();
+  const userId = signedIn?.userId ?? "";
   const view = { focused: useIsFocused(), appActive: useAppActive() };
   const ids = acceptsIn(signedIn?.businesses ?? {});
-  const names = useBusinessNames(signedIn?.userId ?? "", ids.length > 1);
-  const reads = useQueries({ queries: ids.map((id) => availabilityOptions(api, id, view)) });
+  const names = useBusinessNames(userId, ids.length > 1);
+  const reads = useQueries({
+    queries: ids.map((businessId) => availabilityOptions(api, { userId, businessId }, view)),
+  });
   return takingRows(
     ids.map((businessId, index) => ({
       businessId,
@@ -35,7 +38,8 @@ export function useTakingJobs(now: { hasOffer: boolean; hasNextJob: boolean }) {
 /** One row's switch. */
 export function useTakingSwitch(businessId: string) {
   const client = useQueryClient();
-  const [flow] = useState(() => availabilityFlow({ api, client, businessId }));
+  const userId = useSignedIn()?.userId ?? "";
+  const [flow] = useState(() => availabilityFlow({ api, client, userId, businessId }));
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const press = async (available: boolean) => {

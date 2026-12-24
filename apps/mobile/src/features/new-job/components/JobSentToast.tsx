@@ -1,25 +1,29 @@
 // "Job sent · Offered to 3 · waiting" above the tab bar, with Undo on the right (design
 // owner-companion-new-job, Today / Job sent). Undo rules live in ../sent-toast.ts (B233).
 import { colors, radius, space, textStyles } from "@jovi/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { api } from "../../auth";
-import { sentToast } from "../sent-toast";
+import { readAgain, sentToast } from "../sent-toast";
 
 // The Undo text looks small but still takes a 44 pt tap (ui-and-design.md).
 const undoHitSlop = 12;
 
-export function JobSentToast() {
+/** `shownIn`: the reads that list a job. The tabs give them, as those features import this one. */
+export function JobSentToast({
+  shownIn,
+}: {
+  shownIn: readonly ((businessId: string) => QueryKey)[];
+}) {
   const view = useSyncExternalStore(sentToast.listen, sentToast.read);
   const queryClient = useQueryClient();
   if (!view) return null;
   const undo = () =>
     sentToast.undo({
       call: (route, input) => api.call(route, input),
-      // Today, Jobs and the calendar all list the job, so everything on screen reads again.
-      rereads: [() => queryClient.invalidateQueries()],
+      rereads: readAgain(queryClient, shownIn),
     });
   return (
     <View style={styles.toast} accessibilityLiveRegion="polite" accessibilityRole="alert">

@@ -20,6 +20,7 @@ import {
   commas,
   dayText,
   jobRowRoute,
+  jobsBusiness,
   jobTitle,
   lateLine,
   noTechLine,
@@ -32,8 +33,12 @@ import { type BoardView, may, tapJob } from "./view";
 
 type Item<R extends TodayItem["reason"]> = Extract<TodayItem, { reason: R }>;
 
-/** `url` opens the phone's own app, `href` a page. `name` is read aloud: which row it is about. */
-export type NeedButton = { label: string; name: string } & ({ url: string } | { href: Href });
+/** `url` opens the phone's own app, `href` a page, `job` its Job actions. `name` is read aloud. */
+export type NeedButton = { label: string; name: string } & (
+  | { url: string }
+  | { href: Href }
+  | { job: BoardJob }
+);
 
 export interface NeedRow {
   id: string;
@@ -76,10 +81,11 @@ function noTechRow({ job }: Item<"no_tech">, board: Board, view: BoardView) {
   const title = jobTitle(job);
   const label = t("whoTakesIt.assign");
   const assign = whoTakesItRoute(job, businessId, businesses);
+  const when = whenText(job, board, view.now);
   return {
     title,
     line: commas([
-      noTechLine(whenText(job, board, view.now)),
+      job.status === "new" ? t("board.notSent", { when }) : noTechLine(when),
       job.offeredTo > 0 ? t("board.offeredTo", { count: job.offeredTo }) : null,
       job.urgent ? t("board.urgent") : null,
     ]),
@@ -89,17 +95,24 @@ function noTechRow({ job }: Item<"no_tech">, board: Board, view: BoardView) {
   };
 }
 
-function notClosedRow({ jobs, sinceDay, techName }: Item<"not_closed">, board: Board) {
+function notClosedRow(item: Item<"not_closed">, board: Board, view: BoardView) {
+  const { jobs, sinceDay, techName } = item;
+  const job = tapJob(item.job, view);
   const title = t("board.notClosed", { count: jobs });
   const label = t("board.review");
   const since =
     sinceDay === addDays(board.day, -1)
       ? t("board.fromYesterday")
       : t("board.fromDay", { day: formatDay(sinceDay, DEFAULT_LOCALE) });
+  const words = { label, name: nameFor(label, title) };
+  // Jobs shows one business only: for another one, Job actions lists these jobs.
+  const other = job && { ...words, job };
+  const isInJobs = jobsBusiness(view.businesses) === view.businessId;
   return {
     title,
     line: commas([since, techName]),
-    button: { label, name: nameFor(label, title), href: "/jobs" as const },
+    button: isInJobs ? { ...words, href: "/jobs" as const } : other,
+    job,
   };
 }
 
@@ -141,7 +154,7 @@ function wordsOf(item: TodayItem, board: Board, view: BoardView) {
     case "no_tech":
       return noTechRow(item, board, view);
     case "not_closed":
-      return notClosedRow(item, board);
+      return notClosedRow(item, board, view);
     case "question":
       return questionRow(item, view);
     case "balance":
