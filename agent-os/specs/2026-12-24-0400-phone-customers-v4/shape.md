@@ -10,7 +10,7 @@ saves with `editCustomer` (B503). The API decides, counts and sums.
 ## The way in
 
 Me gets a Customers row, for someone with `customer.view` in any business (`showCustomersButton`, as today).
-The button on Jobs goes. PR 881 also edits Me: add only this row.
+The button on Jobs goes (B506's calendar button stays). PR 881 also edits Me: add only this row.
 
 ## The list (`TabPage`, back to Me)
 

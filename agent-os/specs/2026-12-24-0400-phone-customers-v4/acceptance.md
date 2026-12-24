@@ -71,6 +71,7 @@ Only these; every other test must pass unchanged.
 - `customers/customers.test.ts`: `customerRow` (phone and spent leave the row), `cardTotals` (goes), `cardJobRow` and
   "cardJobRow job number" (title and line words), `customersEmptyText` if its words move
 - `customers/removed-person.test.ts`: the line's form; it still names "Removed person"
+- `calendar/calendar-screen.test.ts` (B506, merged meanwhile): the calendar button is no longer "beside Customers"
 - `tech-job/work.test.ts`: `directionsUrl` is imported from `@jovi/shared`
 
 ## Out of scope
