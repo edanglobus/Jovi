@@ -101,7 +101,7 @@ describe("Size and text", () => {
     expect(having(/className=/)).toEqual([]);
   });
 
-  it("Given the app bundle, then this change adds at most 45,000 bytes (measured 43,740; autopilot default, was 25,000) and the cap is not raised", () => {
+  it("Given the app bundle, then this change adds at most 45,000 bytes (measured 44,656; autopilot default, was 25,000) and the cap is not raised", () => {
     const limit = JSON.parse(read("../bundle-limit.json")) as { maxBytes: number };
 
     // Only the cap can be checked here; the added bytes are measured with `expo export`.

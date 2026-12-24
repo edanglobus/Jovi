@@ -96,7 +96,7 @@ Each line becomes one test with the same words. Tests are written before code. S
 ## Size and text
 
 - [ ] Given the new screens, then every word comes from `t()` and every color and space from tokens
-- [ ] Given the app bundle, then this change adds at most 45,000 bytes (measured 43,740; autopilot default, was 25,000) and the cap is not raised
+- [ ] Given the app bundle, then this change adds at most 45,000 bytes (measured 44,656; autopilot default, was 25,000) and the cap is not raised
 
 ## Out of scope
 
