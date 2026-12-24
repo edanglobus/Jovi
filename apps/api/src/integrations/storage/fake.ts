@@ -12,7 +12,14 @@ import {
 
 export type FakeStorageCall =
   | { op: "signUpload"; bucket: string; path: string; accessToken: string }
-  | { op: "signRead"; bucket: string; path: string; accessToken: string; seconds: number }
+  | {
+      op: "signRead";
+      bucket: string;
+      path: string;
+      accessToken: string;
+      seconds: number;
+      downloadName?: string;
+    }
   | { op: "remove"; bucket: string; paths: string[] }
   | { op: "put"; bucket: string; path: string; bytes: Uint8Array; mimeType: string };
 
@@ -39,10 +46,13 @@ export function createFakeFileStorage(): FakeFileStorage {
       failIfSet("sign_upload");
       return link("upload/sign", bucket, path, UPLOAD_LINK_SECONDS);
     },
-    async signRead({ bucket, path, accessToken, seconds }) {
-      storage.calls.push({ op: "signRead", bucket, path, accessToken, seconds });
+    async signRead({ bucket, path, accessToken, seconds, downloadName }) {
+      const named = downloadName === undefined ? {} : { downloadName };
+      storage.calls.push({ op: "signRead", bucket, path, accessToken, seconds, ...named });
       failIfSet("sign_read");
-      return link("sign", bucket, path, seconds);
+      const signed = link("sign", bucket, path, seconds);
+      if (downloadName === undefined) return signed;
+      return { ...signed, url: `${signed.url}&download=${encodeURIComponent(downloadName)}` };
     },
     async remove({ bucket, paths }) {
       storage.calls.push({ op: "remove", bucket, paths: [...paths] });
