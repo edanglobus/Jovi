@@ -10,10 +10,22 @@ Part 6 of `../2026-12-23-0651-calendar-customers/` (approved by Edan 2026-12-23)
 
 - A round calendar button at the end of the Jobs title row (`TabScreen titleAction`). The Customers button stays until B507
 - It shows with `job.view_all` in any business, and opens `/calendar` on the business's today. "‹ Jobs" goes back
-- The business: the first by id with `job.view_all`, as Insights does. No picker (B41)
+- The business at the start: the first by id with `job.view_all`, as Insights does
+
+## More than one business (run lead, 2026-12-24)
+
+Today's calendar shows every business under each other, so an owner of two must not lose one here.
+
+- With `job.view_all` in two or more businesses, a row of `FilterChips` (the tech filter's component), one per business by id, is above
+  the week strip. Its name is from `useBusinessNames`; not read yet, "Business 1". With one business there is no row
+- Picking another reads that business's week and puts the tech filter on Everyone. The day stays; nobody picked a day: that business's today
+- A picked business the person can no longer see all jobs in: the first again
+- The row stays while a week loads, fails or is refused, so the other calendars are always one press away. It has no job, tech or customer
+- This is only for this page. The app's own business picker is still B41
 
 ## The screen, top to bottom
 
+0. **Business chips**, under the title, only with two or more businesses (above)
 1. **Title** "Tuesday", then "December 22, 5 jobs", "1 job" or "no jobs". At its end two quiet arrows: a week back, a week ahead
 2. **Week strip**, Monday to Sunday: "Tue", "22", and the count under it (nothing at 0). The day shown has a white
    box; today's number is blue. A press shows that day. Read aloud: "Tuesday, December 22, today, 5 jobs"
@@ -51,26 +63,26 @@ Part 6 of `../2026-12-23-0651-calendar-customers/` (approved by Edan 2026-12-23)
 | First read, a new week  | Title, strip without counts, "Loading the calendar…"                                                       |
 | Failed or offline       | Title and strip stay, today's words in a `StateCard`, Try again                                            |
 | Failed over a held week | The week stays, with "Couldn't refresh. You're seeing the calendar from before."                           |
-| Refused                 | "No access to the calendar", no strip, chips, names or button                                              |
+| Refused                 | "No access to the calendar", no strip, tech chips, names or button; the business chips stay                |
 | A day with no jobs      | Strip and chips stay; a slim note "Nothing booked yet", "Press a free time to add a job there."; the hours |
 
-- **The hours** are 8 AM to 8 PM, as on the web. A press on one that has not started opens New job (`/new-job`) at that time, with the
+- **The hours** are the 13 full hours from 8 AM to 8 PM. A press on one that has not started opens New job (`/new-job`) at that time, with the
   picked tech when the person has `job.assign` there. Needs `job.create`
 - No `job.create`, or no time left that day: no note and no presses, only the hours. The title says "no jobs"
 - A picked tech with no jobs that day gets the same: that tech's hours are free
 
 ## Where it lives
 
-- `features/calendar`: `calendar.ts` keeps the key, titles and refresh; `day-list.ts` (new, plain: strip, chips, rows, now line,
+- `features/calendar`: `calendar.ts` keeps the key, titles and refresh, and gets the business and what is picked; `day-list.ts` (new, plain: strip, chips, rows, now line,
   hours, empty); `calendar-read.ts` (new: the read, a refusal, the state); `slot.ts` keeps only New job's values; `screens/CalendarScreen.tsx`;
-  `components/` `CalendarButton`, `WeekStrip`, `JobCard`, `NowLine`, `EmptyDay`
+  `components/` `CalendarButton`, `WeekStrip`, `TimeRow`, `JobCard`, `NowLine`, `EmptyDay`
 - `app/calendar.tsx` renders the screen and gives it the way to open a job, as `app/customers/index.tsx` does: `features/calendar` can't
   import `features/search`, which reaches it again through New job (`no-circular`). `features/search` lets `jobRowRoute` out of its door and
   takes only `id`, `status` and `techId`
 - `packages/ui` doesn't change (PR 873 is open there). From it: `TabPage`, `FilterChips`, `Avatar`, `Button`, `IconButton`, `StateCard`, `FormNote`,
-  `Icon`. The strip, card, now line and hours are this feature's own
+  `GroupCard`, `EmptyRow`. The strip, card, now line and hours are this feature's own
 - **Deleted**: `Block`, `BusinessCalendar`, `DayGrid`, `WeekGrid`, `HourGrid`, `SlotSheet`, `looks.ts`, their words and tests
-- **The switch on Today**: `app/(tabs)/today.tsx` is PR 876's. It drops `OwnerCalendars`, `TodaySwitch`, `TodayView` and `todayViews` there. Until
+- **The switch on Today**: PR 876 takes it out of `app/(tabs)/today.tsx` itself (`OwnerCalendars`, `TodaySwitch`, `TodayView`, `todayViews`); this PR never edits that file. Until
   that is on `pre-develop`, the door here keeps the four names, empty (`todayViews` gives `[]`), so Today has no switch whichever merges
   first. Second to merge deletes them
 - App size: 5,600,000 bytes, not raised. Measured before and after; this should make it smaller
@@ -89,4 +101,4 @@ Part 6 of `../2026-12-23-0651-calendar-customers/` (approved by Edan 2026-12-23)
 
 ## Out of scope
 
-A business picker (B41), Customers on Me (B507), my schedule (B354), Today (B352), the new job "+" on this page, month view, drag to move.
+The app's business picker (B41), Customers on Me (B507), my schedule (B354), Today (B352), the new job "+" on this page, month view, drag to move.
