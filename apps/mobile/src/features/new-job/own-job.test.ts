@@ -33,7 +33,7 @@ import {
 import { LOCKOUT } from "./fake-new-job";
 import { emptyDraft } from "./form";
 import { newJobAction } from "./new-job-action";
-import { afterUndo, settledPick, withBusiness } from "./own-job";
+import { afterRefusal, afterUndo, settledPick, withBusiness } from "./own-job";
 
 vi.mock("react", async () => (await import("../../testing/fake-screen")).react);
 vi.mock(
@@ -256,6 +256,19 @@ describe("who is it for", () => {
       expect(screen.isOff(PICK_FIRST)).toBe(true);
     },
   );
+});
+
+describe("no business left", () => {
+  it("Given a list that loaded with no business, then it says so, not that it couldn't load", async () => {
+    fake.only();
+
+    const screen = await openSheet();
+    await screen.press(retry);
+
+    expect(screen.words()).toContain("No business takes jobs from you right now.");
+    expect(screen.words()).not.toContain(en["addJob.businesses.failed"]);
+    expect(fake.workRefetches).toBe(1);
+  });
 });
 
 describe("the form", () => {
@@ -500,6 +513,22 @@ describe("permissions", () => {
     },
   );
 
+  it("Given B refused the tech and only C is left, when the sheet is closed and opened, then C is still not named by itself", async () => {
+    fake.queue("addOwnJob", refused(403, "permission_denied"));
+    const first = await openSheet();
+    await fillJob(first);
+    fake.only(C);
+    await first.press(addButton());
+    await closeSheet(first);
+
+    const second = await openSheet();
+
+    expect(second.value(PHONE_FIELD)).toBe(PHONE);
+    expect(second.isOff(PICK_FIRST)).toBe(true);
+    await second.press(COAST);
+    expect(second.words()).toContain(addButton(COAST));
+  });
+
   it("Given a tech, then nothing in the form or the bar says the business knew the customer", async () => {
     const { sentToast } = await import("./sent-toast");
     const screen = await openSheet();
@@ -564,10 +593,11 @@ describe("the pick by itself", () => {
     const unpicked = withBusiness(timed, null);
 
     const opened = settledPick(unpicked, [coast]);
-    const refusedNow = settledPick(unpicked, [coast], false);
+    const refusedNow = settledPick(afterRefusal(timed), [coast]);
 
     expect(opened.businessId).toBe(C);
     expect(refusedNow.businessId).toBeNull();
+    expect(withBusiness(refusedNow, coast)).toMatchObject({ businessId: C, refused: false });
   });
 });
 

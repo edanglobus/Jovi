@@ -3,12 +3,14 @@
 import { haptic } from "@jovi/ui";
 import { getRandomBytes } from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Keyboard } from "react-native";
 import { errorMessage, t } from "../../../i18n";
 import { api, deviceStorage, refreshSession, useSignedIn } from "../../auth";
 import { leaveSavedReads, useWorkBusinesses } from "../../my-schedule";
 import { createDraftStore, OWN_DRAFT } from "../draft-store";
 import { fillFromPick, type NewJobDraft, startDraft, withStreet } from "../form";
 import {
+  afterRefusal,
   afterUndo,
   jobsCanBeFor,
   renewed,
@@ -30,6 +32,7 @@ const callApi: OwnJobCall = (route, input) => api.call(route, input as never);
 
 /** After Undo: the job leaves the phone's saved copy, and what was typed comes back, unless a new one was started. */
 async function cleanAfterUndo(userId: string, businessId: string, typed: NewJobDraft) {
+  if (!isSignedIn(userId)) return false;
   await leaveSavedReads(userId, businessId, typed.id).catch(() => undefined);
   const store = createDraftStore(deviceStorage, userId, OWN_DRAFT, Date.now, () =>
     isSignedIn(userId),
@@ -45,7 +48,7 @@ async function cleanAfterUndo(userId: string, businessId: string, typed: NewJobD
 }
 
 export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => void }) {
-  const { draft, latest, change, flush, finish, saveFailed } = useDraft({
+  const { draft, latest, change, flush, finish, isFinished, saveFailed } = useDraft({
     userId,
     businessId: OWN_DRAFT,
     open: (saved) => startDraft(saved, getRandomBytes),
@@ -57,10 +60,17 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
     list?.find((one) => one.id === id)?.name ?? t("addJob.theBusiness");
 
   const jobTypes = useJobTypes(business?.id ?? null);
-  const changeTyped = useCallback(
+  /** React draws `sending` too late for a second finger. */
+  const isBusy = useRef(false);
+  const changeRenewed = useCallback(
     (next: (current: NewJobDraft) => NewJobDraft) =>
       change((current) => renewed(current, next(current), getRandomBytes)),
     [change],
+  );
+  /** Locked while it is sent: a change then would not be in the job on its way, and its draft then goes. */
+  const changeTyped = useCallback(
+    (next: (current: NewJobDraft) => NewJobDraft) => (isBusy.current ? null : changeRenewed(next)),
+    [changeRenewed],
   );
   const fields = useFormFields({ draft, change: changeTyped, jobTypes });
   const { edit, refuse, setBanner, setErrors } = fields;
@@ -68,8 +78,6 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
   /** The job of this draft is saved and can't be sent again: this says why, and only Done is left. */
   const [ended, setEnded] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  /** React draws `sending` too late for a second finger. */
-  const isBusy = useRef(false);
   const isOpen = useRef(true);
   useEffect(() => {
     isOpen.current = true;
@@ -78,15 +86,13 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
     };
   }, []);
 
-  // After a refusal nothing is named by itself: what was typed was meant for that business.
-  const wasRefused = useRef(false);
   const isLoaded = draft !== null;
   // A new list is a new array at every draw, so its ids say when it changed.
   const listed = list?.map((one) => one.id).join();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `listed` stands for `list`.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `listed` stands for `list`; `sending`: a list that changed meanwhile waited.
   useEffect(() => {
-    if (isLoaded && list) edit((current) => settledPick(current, list, !wasRefused.current));
-  }, [isLoaded, listed, edit]);
+    if (isLoaded && list) edit((current) => settledPick(current, list));
+  }, [isLoaded, listed, sending, edit]);
 
   const pickBusiness = (next: WorkFor) => {
     edit((current) => withBusiness(current, next));
@@ -154,8 +160,8 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
       case "not_allowed":
         setBanner(t("addJob.notAllowed", { name: to.name }));
         setOpenJob(false);
-        wasRefused.current = true;
-        change((current) => withBusiness(current, null));
+        // It may be saved by an earlier try, so the next one is a new job.
+        changeRenewed(afterRefusal);
         // Not signed in any more, or no network: the list then stays as it is.
         await refreshSession().catch(() => undefined);
         work.refetch();
@@ -165,6 +171,8 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
         return;
       case "failed":
         setBanner(errorMessage(outcome.error));
+        return;
+      case "signed_out":
         return;
     }
   };
@@ -179,11 +187,16 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
     const jobType = fields.check(current);
     if (!jobType) return;
     isBusy.current = true;
+    Keyboard.dismiss();
     setSending(true);
     setBanner(null);
     try {
       const job = { businessId: business.id, jobType, allowOpenJob: openJob };
-      const outcome = await sendOwnJob({ call: callApi, remember }, current, job);
+      const outcome = await sendOwnJob(
+        { call: callApi, remember, isStillSignedIn: () => isSignedIn(userId) },
+        current,
+        job,
+      );
       await land(outcome, current, business);
     } catch {
       // Outside the API call (storage, token): the draft stays, they can try again.
@@ -197,6 +210,7 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
   return {
     ...fields,
     draft,
+    isFinished,
     saveFailed,
     openJob,
     ended,

@@ -20,7 +20,7 @@ points 1 and 2 of "The wrong business picked". Pictures in `design/v4/tech-accou
 
 | Part     | Shows                                                                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Title    | "Add a job", "Draft saved" at its end, as New job                                                                        |
+| Title    | "Add a job", "Draft saved" at its end, as New job, until the draft is gone                                               |
 | Who for  | "Who is this job for?", a card per business (`Avatar`, name). Picked: one card with "Change", which shows them all again |
 | Customer | Phone, Name, Address with suggestions once a business is picked                                                          |
 | Job type | Chips of the picked business and its required fields. Nothing before the pick                                            |
@@ -33,6 +33,7 @@ points 1 and 2 of "The wrong business picked". Pictures in `design/v4/tech-accou
 - **Which businesses**: `job.add_own` without `job.create` in the token, and in the schedule's answer, which is read live
 - **Names and time zones** come from `getMySchedule` (it has `businesses[].name` and `timeZone`), the read Today holds
   already, with its saved copy when offline. Never `getBoard`: a tech can't read it
+- **None left** in a list that loaded: "No business takes jobs from you right now.", not that it couldn't load
 - Later today or Pick a day before the pick: no picker opens, a line says to pick a business first, for its time zone
 
 ## What the tech is never told
@@ -64,14 +65,18 @@ The form never calls `lookupCustomer`, `getBoard` or `getFreeTechs`, and has no 
 ### No answer, then something changed
 
 The job may be saved as first typed, and the same id would answer that old job. So the draft remembers `sent: { jobId, businessId }`
-before each send, and any answer clears it.
+before each send. Only an answer that proves the job is not there clears it: `open_job_exists`, or a 400 to the id's first send (the API checks
+the fields before it looks for the id, so a second try's 400 proves nothing). After a 500, 502, 504, an answer that can't be read, 401, 403, 404
+or 429 the job may still be saved, by this send or an earlier one, so `sent` stays.
 
 1. Nothing changed since: the same id again
 2. Changed (also the business): the draft gets a new id. The next press first sends `undoOwnJob` for the remembered one
-   - 200, 403 or 404: it is gone or never was. The new one is sent
+   - 200 or 404: it is gone or never was. 403: they can't take it back any more, only that business can cancel it. The new one is sent
    - 409 `undo_too_late`: it is saved. "This job was already saved for Bright Home Services, as you first typed it. Open it on Today to check it."
      The draft goes, the button is "Done". No second job
-   - No answer: nothing is sent, as above
+   - No answer, or any other: nothing is sent, as above
+3. The fields are locked while it is sent, also during that undo: what was pressed is what goes
+4. Someone else signed in, or nobody, once the undo answered: the new job is not sent
 
 Left open: the first send reaches the API only after its undo answered 404. For the same phone and business the open job check stops it;
 else the tech sees both jobs on Today and B's owner can cancel one. Too rare for more code.
@@ -84,6 +89,7 @@ else the tech sees both jobs on Today and B's owner can cancel one. Too rare for
   new one was started. The schedule, Jobs and the phone's saved copy of that job are cleaned (`shownIn`, `leaveSavedReads`)
 - 409 `undo_too_late`: "Too late to undo. Ask Bright Home Services to cancel it." The job stays
 - No answer: "No connection. Try again." with Undo, for 10 s more. The API decides if it is still in time
+- The bar, its Undo and what was typed go when the person leaves (`onPersonLeaves`), and what was typed is held only while Undo can be pressed
 - No customer name, phone or address in the bar or in a log
 
 ## The business's name after the save
@@ -96,7 +102,7 @@ else the tech sees both jobs on Today and B's owner can cancel one. Too rare for
 
 One per person, not per business, as the pick can change. Same store as New job (`draft-store.ts`, key part `own`), so it
 is in the secure store, goes after 24 h, at sign out, when someone else signs in and with a deleted account. Same shape, plus
-`businessId`, `sent` and `pickedZone`, the zone the time was picked in: with the pick gone (Undo, turned off), 5:15 PM still stays 5:15 PM
+`businessId`, `sent`, `refused` (a business turned them off, so none is named by itself, also once reopened) and `pickedZone`, the zone the time was picked in: with the pick gone (Undo, turned off), 5:15 PM still stays 5:15 PM
 for the next business (null by default, so old drafts still open). A pick alone is no draft.
 
 ## Where it lives

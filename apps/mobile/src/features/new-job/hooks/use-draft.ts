@@ -26,6 +26,7 @@ export function useDraft(input: {
   const saver = useMemo(() => createDraftSaver(store), [store]);
   const [draft, setDraft] = useState<NewJobDraft | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [isFinished, setFinished] = useState(false);
   /** The draft as it is now, before React draws it; null before it loads and once the job is made. */
   const latest = useRef<NewJobDraft | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,9 +89,10 @@ export function useDraft(input: {
   const finish = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     latest.current = null;
+    setFinished(true);
     // Only shown; it must not hide that the job was created.
     if (!(await saver.finish())) setSaveFailed(true);
   }, [saver]);
 
-  return { draft, latest, change, flush, finish, saveFailed };
+  return { draft, latest, change, flush, finish, isFinished, saveFailed };
 }

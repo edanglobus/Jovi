@@ -1,6 +1,6 @@
 // Add a job (B436, design/v4/tech-accounts/phone-add-job.png): a tech adds a job for a business they work
 // for. The rows are New job's; what differs is in ../own-job.ts.
-import { Button, colors, FormNote, SheetPage } from "@jovi/ui";
+import { Button, colors, FormNote, SheetPage, space } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,16 +30,17 @@ function AddJobSheet({ userId }: { userId: string }) {
   const { bottom } = useSafeAreaInsets();
   const form = useOwnJob({ userId, onAdded: closeSheet });
   const { draft, business } = form;
+  const isKept = draft !== null && !isBlankDraft(draft) && !form.isFinished;
   return (
     <SheetPage
       title={t("addJob.title")}
-      titleEnd={draft && !isBlankDraft(draft) ? draftWords(form.saveFailed).titleEnd : undefined}
+      titleEnd={isKept ? draftWords(form.saveFailed).titleEnd : undefined}
       {...(business && { note: t("addJob.share") })}
       footer={<Footer form={form} />}
       bottomInset={bottom}
     >
       {draft ? (
-        <>
+        <View style={[styles.fields, form.sending && styles.locked]}>
           <ForBusiness form={form} />
           <CustomerRows
             form={form}
@@ -56,7 +57,7 @@ function AddJobSheet({ userId }: { userId: string }) {
           {/* The business has a Change of its own. */}
           <WhenRow form={form} draft={draft} changeLabel="addJob.changeTime" />
           <MorePart form={form} draft={draft} isOwn />
-        </>
+        </View>
       ) : null}
     </SheetPage>
   );
@@ -88,4 +89,9 @@ function Footer({ form }: { form: OwnJobForm }) {
   );
 }
 
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.background } });
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  // The gap between the parts of a SheetPage.
+  fields: { gap: space.lg },
+  locked: { pointerEvents: "none" },
+});

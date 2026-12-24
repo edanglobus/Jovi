@@ -184,6 +184,9 @@ export const timePicker = {
   },
 };
 
+const tellSession = () => {
+  for (const listener of phone.sessionListeners) listener();
+};
 const ok = (value: unknown): ApiResult<unknown> => ({ ok: true, value });
 export const refused = (status: number, code: string, message = code): ApiResult<unknown> => ({
   ok: false,
@@ -230,6 +233,7 @@ export function resetPhone() {
     savedLeft: [],
     ids: 0,
   });
+  tellSession();
 }
 
 /** The fake phone, to read what happened and to change what it holds. */
@@ -248,7 +252,7 @@ export const fake = {
   get workRefetches() {
     return phone.refetches;
   },
-  queue(route: string, ...answers: ApiResult<unknown>[]) {
+  queue(route: string, ...answers: (ApiResult<unknown> | Promise<ApiResult<unknown>>)[]) {
     phone.queued[route] = [...(phone.queued[route] ?? []), ...answers];
   },
   get sent() {
@@ -284,11 +288,12 @@ export const fake = {
   /** As in the app: the session ends first, then the steps run. */
   async signOut() {
     phone.signedIn = null;
+    tellSession();
     for (const step of phone.signOutSteps) await step();
   },
   async signInAs(userId: string) {
     fake.signIn(userId, { [B]: TECH });
-    for (const listener of phone.sessionListeners) listener();
+    tellSession();
   },
   async deleteAccount(userId: string) {
     for (const step of phone.wipeSteps) await step(userId);

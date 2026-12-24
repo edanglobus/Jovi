@@ -24,6 +24,7 @@ Each line becomes one test with the same words. (parent) keeps the words of `../
 - [x] Given no business is picked, when Later today or Pick a day is pressed, then no picker opens and a line says to pick a business first
 - [x] Given the businesses are loading, failed or there is no network, then that part says so with Try again, the other fields still take
       text, and the button is off
+- [x] Given a list that loaded with no business, then it says so, not that it couldn't load
 - [x] Given no network and a saved schedule, then its businesses show
 
 ## The form
@@ -48,6 +49,7 @@ Each line becomes one test with the same words. (parent) keeps the words of `../
 - [x] Given the open job warning, when the phone or the business changes, then it goes and `allowOpenJob` is not sent
 - [x] Given 400 with a field in More, then More opens and the field has the API's words
 - [x] Given 409 `job_id_taken`, then it says the job was saved before, the draft is gone, and no second job is sent
+- [x] Given the job was saved or said to be saved before, then "Draft saved" does not show: the draft is gone
 - [x] Given any other failure, then the draft stays and the words of the error show
 
 ## No answer, then something changed
@@ -58,6 +60,14 @@ Each line becomes one test with the same words. (parent) keeps the words of `../
 - [x] Given that undo answers 409 `undo_too_late`, then nothing more is sent, it says the job was already saved for B, and the draft is gone
 - [x] Given that undo has no answer, then nothing more is sent and the draft stays
 - [x] Given a 400 or `open_job_exists`, when a field changes, then no undo is sent: nothing was saved
+- [x] Given a 500, when a field changes, then the first job is undone before the new one is sent with a new id
+- [x] Given a 500 for B, when nothing changes, then the same id is sent again with no undo
+- [x] Given a 500 for B, when C is picked, then the undo goes to B and the job to C with a new id
+- [x] Given no answer for B, then a 403, when C is picked, then the undo goes to B and the job to C with a new id
+- [x] Given no answer, then a 429 or a 400, when a field changes, then the first job is still undone first
+- [x] Given the undo is on its way, when a field or the business is changed, then nothing changes: what was pressed is sent
+- [x] Given a send that failed, then the fields can be changed again
+- [x] Given the undo is on its way, when the tech signs out or is followed by someone else, then the new job is not sent
 
 ## Undo
 
@@ -68,6 +78,9 @@ Each line becomes one test with the same words. (parent) keeps the words of `../
 - [x] Given a new draft was started before Undo worked, then it stays
 - [x] Given 409 `undo_too_late`, then it says to ask the business to cancel, there is no Undo any more and nothing is read again
 - [x] Given Undo had no answer, then it says so and Undo can be pressed again
+- [x] Given the bar shows, when the tech signs out or is followed by someone else, then it goes and Undo sends nothing
+- [x] Given Undo is on its way, when the tech signs out, then the bar stays gone and nothing typed is kept
+- [x] Given an added job, when its bar hides or the person leaves, then what was typed is held no longer
 - [x] Given an owner's "Job sent" bar, then its words, its 4 seconds and its Undo are as before
 
 ## The draft
@@ -81,6 +94,7 @@ Each line becomes one test with the same words. (parent) keeps the words of `../
 
 - [x] Given a tech B turned off, when they add a job for B with an old token, then it says they can't add jobs for B any more, the draft stays, the
       session and the list are read again and the pick is cleared
+- [x] Given B refused the tech and only C is left, when the sheet is closed and opened, then C is still not named by itself
 - [x] Given a tech, then nothing in the form or the bar says the business knew the customer
 - [x] Given a log line, then it has no name, phone, address or notes
 

@@ -67,6 +67,8 @@ export function createSentToast() {
   };
   const set = (next: SentToastView | null) => {
     view = next;
+    // With no Undo left, what was typed is not held any longer.
+    if (!next?.undo) job = null;
     tell();
   };
   // Never hides while Undo is on its way: its answer decides.
@@ -112,6 +114,11 @@ export function createSentToast() {
               { text: failureText(error), undo: isOffline(error) ? "ready" : null },
       };
       open(shown, t("addJob.added", { name }));
+    },
+    /** The person leaves: nothing of theirs shows or is held for the next one. */
+    clear() {
+      if (timer) clearTimeout(timer);
+      set(null);
     },
     read: (): SentToastView | null => view,
     listen(listener: () => void) {

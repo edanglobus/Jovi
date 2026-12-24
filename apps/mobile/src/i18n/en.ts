@@ -441,6 +441,7 @@ export const en = {
   "addJob.zoneNeedsBusiness": "Pick a business first. The time is in its time zone.",
   "addJob.businesses.loading": "Loading your businesses…",
   "addJob.businesses.failed": "We couldn't load your businesses.",
+  "addJob.businesses.none": "No business takes jobs from you right now.",
   "addJob.businesses.offline": "No connection. Your businesses show when you're back online.",
   "addJob.typesEmpty": "This business has no job types yet.",
   "addJob.more.add": "Add price or notes",

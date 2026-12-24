@@ -69,6 +69,8 @@ export const draftSchema = z
     pickedZone: z.string().nullable().default(null),
     /** The job last sent with no answer yet: it may be saved. */
     sent: z.object({ jobId: z.uuid(), businessId: z.uuid() }).nullable().default(null),
+    /** The picked business turned the tech off: no other one is named by itself, also once reopened. */
+    refused: z.boolean().default(false),
     /** Who gets it (B79). Left out by drafts saved before: filled in below. */
     who: z.enum(whoChoices).optional(),
   })
@@ -116,6 +118,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   businessId: null,
   pickedZone: null,
   sent: null,
+  refused: false,
   who: "all",
 });
 
@@ -129,7 +132,7 @@ const blank = (value: string | boolean | undefined) =>
 
 /** True when nothing was typed: no draft to keep. A picked business alone is not typed. */
 export function isBlankDraft(draft: NewJobDraft): boolean {
-  const typed = { ...draft, businessId: null, pickedZone: null };
+  const typed = { ...draft, businessId: null, pickedZone: null, refused: false };
   return JSON.stringify(typed) === JSON.stringify(emptyDraft(draft.id));
 }
 

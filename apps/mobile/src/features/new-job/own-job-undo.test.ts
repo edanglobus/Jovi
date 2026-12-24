@@ -11,6 +11,7 @@ import {
   DANI,
   fake,
   fillJob,
+  MIKE,
   NOW,
   offline as noAnswer,
   openSheet as openAddJob,
@@ -189,5 +190,43 @@ describe("a job a tech added: Undo", () => {
     expect(shown).toEqual({ text: "No connection. Try again.", undo: "ready" });
     expect(fake.calls("undoOwnJob")).toHaveLength(2);
     expect(rereads).toEqual([B]);
+  });
+
+  it.each([
+    ["signs out", () => fake.signOut()],
+    ["is followed by someone else", () => fake.signInAs(MIKE)],
+  ])(
+    "Given the bar shows, when the tech %s, then it goes and Undo sends nothing",
+    async (_name, leave) => {
+      await added();
+
+      await leave();
+      const shown = sentToast.read();
+      await pressUndo();
+
+      expect(shown).toBeNull();
+      expect(fake.calls("undoOwnJob")).toEqual([]);
+    },
+  );
+
+  it("Given Undo is on its way, when the tech signs out, then the bar stays gone and nothing typed is kept", async () => {
+    await added();
+    let answer = (_result: ReturnType<typeof refused>): void => undefined;
+    fake.queue(
+      "undoOwnJob",
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const undone = pressUndo();
+    await tick();
+
+    await fake.signOut();
+    answer({ ok: true, value: {} });
+    await undone;
+
+    expect(sentToast.read()).toBeNull();
+    expect(fake.draft()).toBeNull();
+    expect(fake.leftSavedReads).toEqual([]);
   });
 });

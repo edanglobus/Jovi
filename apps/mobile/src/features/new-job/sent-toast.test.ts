@@ -240,3 +240,52 @@ describe("Job sent toast: Undo", () => {
     expect(toast.read()).toBeNull();
   });
 });
+
+describe("what was typed", () => {
+  const node = (
+    globalThis as unknown as { process: { getBuiltinModule(id: string): Record<string, unknown> } }
+  ).process;
+  /** Frees what nothing holds any more. */
+  const free = async () => {
+    const v8 = node.getBuiltinModule("node:v8") as { setFlagsFromString(flag: string): void };
+    const vm = node.getBuiltinModule("node:vm") as { runInNewContext(code: string): () => void };
+    v8.setFlagsFromString("--expose-gc");
+    const { setImmediate } = node.getBuiltinModule("node:timers") as {
+      setImmediate(run: () => void): void;
+    };
+    // A WeakRef keeps its target until this turn ends.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    vm.runInNewContext("gc")();
+  };
+  /** Shows an added job whose Undo holds `typed`; only the toast holds it after this. */
+  const showTyped = (toast: ReturnType<typeof createSentToast>) => {
+    const typed = { phone: "(512) 201-4410" };
+    const onUndone = async () => typed.phone !== "";
+    toast.showAdded({ ...sent, name: "Bright Home Services", onUndone });
+    return new WeakRef(typed);
+  };
+
+  it.each([
+    ["hides", () => vi.advanceTimersByTime(10_000)],
+    [
+      "is cleared as the person leaves",
+      (toast: ReturnType<typeof createSentToast>) => toast.clear(),
+    ],
+  ])(
+    "given an added job, when its bar %s, then what was typed is held no longer",
+    async (_name, end) => {
+      const toast = createSentToast();
+      const typed = showTyped(toast);
+      await free();
+      const heldBefore = typed.deref() !== undefined;
+      await free();
+
+      end(toast);
+      await free();
+
+      expect(heldBefore).toBe(true);
+      expect(toast.read()).toBeNull();
+      expect(typed.deref()).toBeUndefined();
+    },
+  );
+});

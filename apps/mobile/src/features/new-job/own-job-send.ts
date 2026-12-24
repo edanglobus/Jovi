@@ -13,7 +13,9 @@ export type OwnJobOutcome =
   /** 409 job_id_taken: saved before, and not theirs any more. */
   | { kind: "id_taken" }
   /** The first send was saved, too long ago to undo: nothing more is sent. */
-  | { kind: "already_saved"; businessId: string };
+  | { kind: "already_saved"; businessId: string }
+  /** The person left meanwhile: the job is not sent as the next one's. */
+  | { kind: "signed_out" };
 
 export type OwnJobCall = (
   route: typeof addOwnJob | typeof undoOwnJob,
@@ -24,6 +26,8 @@ interface Deps {
   call: OwnJobCall;
   /** Keeps `sent` with the draft; it is on the phone before the job leaves it. */
   remember(sent: NewJobDraft["sent"]): Promise<void>;
+  /** The person who typed the job is still the one signed in. */
+  isStillSignedIn(): boolean;
 }
 
 const isRefusal = (result: ApiResult<unknown>): boolean =>
@@ -49,12 +53,19 @@ export async function sendOwnJob(
   const stopped = sent && sent.jobId !== draft.id ? await undoFirst(deps, sent) : null;
   if (stopped) return stopped;
   await deps.remember({ jobId: draft.id, businessId: job.businessId });
+  if (!deps.isStillSignedIn()) return { kind: "signed_out" };
   const result = await deps.call(addOwnJob, { body: toOwnBody(draft, job) });
   const outcome = ownOutcomeOf(result);
-  // Any answer settles it; a saved job takes the whole draft away.
-  if (outcome.kind !== "offline" && outcome.kind !== "created") await deps.remember(null);
+  if (provesNotSaved(outcome, sent?.jobId === draft.id)) await deps.remember(null);
   return outcome;
 }
+
+/**
+ * Only these say the job is not there: a 500, 403 or 429 may follow a save. The open job check comes after
+ * the API looks for this id, but the fields are checked before it, so a second try's 400 says nothing.
+ */
+const provesNotSaved = ({ kind }: OwnJobOutcome, wasSentBefore: boolean): boolean =>
+  kind === "open_job" || (kind === "invalid" && !wasSentBefore);
 
 function ownOutcomeOf(result: ApiResult<unknown>): OwnJobOutcome {
   if (isRefusal(result)) return { kind: "not_allowed" };

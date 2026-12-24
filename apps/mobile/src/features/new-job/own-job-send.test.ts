@@ -13,6 +13,7 @@ import {
   DANI,
   fake,
   fillJob,
+  MIKE,
   NOW,
   offline,
   openSheet as openAddJob,
@@ -54,6 +55,9 @@ const NO_CONNECTION = t("newJob.offline");
 const ids = () => fake.bodies("addOwnJob").map((body) => body.id);
 const routes = () =>
   fake.sent.map((one) => one.route).filter((route) => /^(add|undo)OwnJob$/.test(route));
+
+/** The bar the sheet uses: another one after `vi.resetModules()`. */
+const toastNow = async () => (await import("./sent-toast")).sentToast.read();
 
 async function filled() {
   const screen = await openSheet();
@@ -208,6 +212,22 @@ describe("saving", () => {
     expect(fake.closes).toHaveLength(1);
   });
 
+  it('Given the job was saved or said to be saved before, then "Draft saved" does not show: the draft is gone', async () => {
+    const saved = await filled();
+    const before = saved.words();
+    await saved.press(addButton());
+    const afterSave = saved.words();
+    await closeSheet(saved);
+    fake.queue("addOwnJob", refused(409, "job_id_taken"));
+    const taken = await filled();
+    await taken.press(addButton());
+
+    expect(before).toContain(t("newJob.draftSaved"));
+    expect(afterSave).not.toContain(t("newJob.draftSaved"));
+    expect(taken.words()).toContain("Done");
+    expect(taken.words()).not.toContain(t("newJob.draftSaved"));
+  });
+
   it("Given any other failure, then the draft stays and the words of the error show", async () => {
     fake.queue("addOwnJob", refused(500, "something_new", "The kettle is on fire"));
     const screen = await filled();
@@ -320,6 +340,149 @@ describe("no answer, then something changed", () => {
       await screen.press(button);
 
       expect(routes()).toEqual(["addOwnJob", "addOwnJob"]);
+    },
+  );
+
+  const serverError = refused(500, "internal", "Something went wrong");
+  const pickCoast = async (screen: Screen) => {
+    await screen.press(screen.words().includes("Change") ? "Change" : COAST);
+    if (screen.words().includes(BRIGHT)) await screen.press(COAST);
+    await screen.press("Rekey");
+  };
+
+  it("Given a 500, when a field changes, then the first job is undone before the new one is sent with a new id", async () => {
+    fake.queue("addOwnJob", serverError);
+    const screen = await filled();
+    await screen.press(addButton());
+
+    await changeName(screen);
+    await screen.press(addButton());
+
+    expect(routes()).toEqual(["addOwnJob", "undoOwnJob", "addOwnJob"]);
+    expect(fake.calls("undoOwnJob")[0]?.input.params).toEqual({ jobId: ids()[0] });
+    expect(ids()[1]).not.toBe(ids()[0]);
+    expect(fake.bodies("addOwnJob")[1]).toMatchObject({ customerName: "Sara Miller" });
+  });
+
+  it("Given a 500 for B, when nothing changes, then the same id is sent again with no undo", async () => {
+    fake.queue("addOwnJob", serverError);
+    const screen = await filled();
+
+    await screen.press(addButton());
+    await screen.press(addButton());
+
+    expect(routes()).toEqual(["addOwnJob", "addOwnJob"]);
+    expect(ids()[1]).toBe(ids()[0]);
+  });
+
+  it("Given a 500 for B, when C is picked, then the undo goes to B and the job to C with a new id", async () => {
+    fake.queue("addOwnJob", serverError);
+    const screen = await filled();
+    await screen.press(addButton());
+
+    await pickCoast(screen);
+    await screen.press(addButton(COAST));
+
+    expect(routes()).toEqual(["addOwnJob", "undoOwnJob", "addOwnJob"]);
+    expect(fake.bodies("undoOwnJob")).toEqual([{ businessId: B }]);
+    expect(fake.bodies("addOwnJob")[1]).toMatchObject({ businessId: C });
+    expect(ids()[1]).not.toBe(ids()[0]);
+  });
+
+  it("Given no answer for B, then a 403, when C is picked, then the undo goes to B and the job to C with a new id", async () => {
+    fake.queue("addOwnJob", offline, refused(403, "permission_denied"));
+    const screen = await filled();
+    await screen.press(addButton());
+    await screen.press(addButton());
+
+    await pickCoast(screen);
+    await screen.press(addButton(COAST));
+
+    expect(routes()).toEqual(["addOwnJob", "addOwnJob", "undoOwnJob", "addOwnJob"]);
+    expect(fake.calls("undoOwnJob")[0]?.input).toEqual({
+      params: { jobId: ids()[0] },
+      body: { businessId: B },
+    });
+    expect(fake.bodies("addOwnJob")[2]).toMatchObject({ businessId: C });
+    expect(ids()[2]).not.toBe(ids()[0]);
+  });
+
+  it.each([
+    ["429", refused(429, "rate_limited")],
+    // The job type may have changed since: the API checks the fields before it looks for the id.
+    ["400", refused(400, "validation_failed")],
+  ])(
+    "Given no answer, then a %s, when a field changes, then the first job is still undone first",
+    async (_name, answered) => {
+      fake.queue("addOwnJob", offline, answered);
+      const screen = await filled();
+      await screen.press(addButton());
+      await screen.press(addButton());
+
+      await changeName(screen);
+      await screen.press(addButton());
+
+      expect(routes()).toEqual(["addOwnJob", "addOwnJob", "undoOwnJob", "addOwnJob"]);
+      expect(ids()[2]).not.toBe(ids()[0]);
+    },
+  );
+
+  /** Changed after no answer, and the first job's undo is on its way until the test answers it. */
+  async function undoing() {
+    let answer = (_result: ReturnType<typeof refused>): void => undefined;
+    const screen = await unanswered();
+    await changeName(screen);
+    fake.queue(
+      "undoOwnJob",
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await screen.press(addButton());
+    return { screen, answer: () => answer({ ok: true, value: {} }) };
+  }
+
+  it("Given the undo is on its way, when a field or the business is changed, then nothing changes: what was pressed is sent", async () => {
+    const { screen, answer } = await undoing();
+
+    await screen.type("Name", "Someone Else");
+    await screen.press("Change");
+    await screen.press(COAST);
+    const shown = screen.value("Name");
+    answer();
+    await screen.settle();
+
+    expect(shown).toBe("Sara Miller");
+    expect(routes()).toEqual(["addOwnJob", "undoOwnJob", "addOwnJob"]);
+    expect(fake.bodies("addOwnJob")[1]).toMatchObject({
+      businessId: B,
+      customerName: "Sara Miller",
+    });
+    expect((await toastNow())?.text).toBe(`Added for ${BRIGHT}`);
+  });
+
+  it("Given a send that failed, then the fields can be changed again", async () => {
+    const screen = await unanswered();
+
+    await screen.type("Name", "Someone Else");
+
+    expect(screen.value("Name")).toBe("Someone Else");
+  });
+
+  it.each([
+    ["signs out", () => fake.signOut()],
+    ["is followed by someone else", () => fake.signInAs(MIKE)],
+  ])(
+    "Given the undo is on its way, when the tech %s, then the new job is not sent",
+    async (_name, leave) => {
+      const { screen, answer } = await undoing();
+
+      await leave();
+      answer();
+      await screen.settle();
+
+      expect(routes()).toEqual(["addOwnJob", "undoOwnJob"]);
+      expect(await toastNow()).toBeNull();
     },
   );
 });

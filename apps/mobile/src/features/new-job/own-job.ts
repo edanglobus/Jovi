@@ -38,8 +38,11 @@ export function withBusiness(draft: NewJobDraft, business: WorkFor | null): NewJ
   if (draft.businessId === (business?.id ?? null)) return draft;
   const next = { ...draft, businessId: business?.id ?? null, jobTypeId: null, customFields: {} };
   const { scheduledAt, pickedZone } = draft;
-  // With no business yet, the zone it was picked in still says which clock was meant.
-  if (!business || !scheduledAt || !pickedZone) return next;
+  if (!business) return next;
+  // Picked by hand after a refusal: what was typed is for this one now.
+  next.refused = false;
+  // With no business in between, the zone it was picked in still says which clock was meant.
+  if (!scheduledAt || !pickedZone) return next;
   return {
     ...next,
     scheduledAt: movedTime(scheduledAt, pickedZone, business.timeZone),
@@ -47,17 +50,16 @@ export function withBusiness(draft: NewJobDraft, business: WorkFor | null): NewJ
   };
 }
 
-/**
- * The pick once the list is known: a business the tech left goes, and the only one is named by itself.
- * `namesOnly` false: the tech presses it (their last one was just refused).
- */
-export function settledPick(
-  draft: NewJobDraft,
-  list: readonly WorkFor[],
-  namesOnly = true,
-): NewJobDraft {
+/** The picked business refused the tech: what was typed was meant for it, so no other is named by itself. */
+export const afterRefusal = (draft: NewJobDraft): NewJobDraft => ({
+  ...withBusiness(draft, null),
+  refused: true,
+});
+
+/** The pick once the list is known: a business the tech left goes, and the only one is named by itself. */
+export function settledPick(draft: NewJobDraft, list: readonly WorkFor[]): NewJobDraft {
   if (list.some((one) => one.id === draft.businessId)) return draft;
-  const only = namesOnly && list.length === 1 ? list[0] : undefined;
+  const only = !draft.refused && list.length === 1 ? list[0] : undefined;
   return withBusiness(draft, only ?? null);
 }
 
@@ -106,6 +108,7 @@ export function businessesLine(
 ): TextKey | null {
   if (list && list.length > 0) return null;
   if (state === "loading") return "addJob.businesses.loading";
+  if (state === "ready") return "addJob.businesses.none";
   return state === "offline" ? "addJob.businesses.offline" : "addJob.businesses.failed";
 }
 

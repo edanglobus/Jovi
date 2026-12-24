@@ -17,7 +17,9 @@ export function ForBusiness({ form }: { form: Fields }) {
   if (line) {
     return (
       <Part label={t("addJob.whoFor")}>
-        <FormNote tone={state === "loading" ? "neutral" : "error"}>{t(line)}</FormNote>
+        <FormNote tone={state === "loading" || state === "ready" ? "neutral" : "error"}>
+          {t(line)}
+        </FormNote>
         <Button variant="secondary" size="sm" style={styles.start} onPress={readAgain}>
           {t("newJob.retry")}
         </Button>
