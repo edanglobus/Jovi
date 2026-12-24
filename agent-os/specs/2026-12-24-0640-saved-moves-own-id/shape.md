@@ -28,7 +28,7 @@ No new route. Both take one more optional body field and have one more error, th
   `job-status.repo.ts` compares it with `techId` on `moved` and throws `Refused`, as `job-close.repo.ts` does:
   the transaction rolls back, so no status, no event, no email. Also when the job already has that status
 - Order of the move: 404, `illegal_status_change`, `job_tech_changed`
-- **Photo** (one migration, `20261224170000`): `files.start_upload` also answers `tech_id` on `started`. The files
+- **Photo** (one migration, `20261224191000`): `files.start_upload` also answers `tech_id` on `started`. The files
   module never reads the jobs table, so a small `jobs.file_tech(business, job)` beside `jobs.file_access`
   answers it (no grants, called only from there). Same signature: `create or replace`, the running API ignores the
   new key. The repo compares and rolls back the new row. Nothing is signed
