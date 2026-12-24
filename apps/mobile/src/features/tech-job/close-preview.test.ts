@@ -56,14 +56,14 @@ const fail = (code: string, status = 409) => ({
 describe("Close the job: the split", () => {
   it("Given the amount and method are set, when the tech adds, removes or counts a part or changes paid to, then the app asks for a new preview after the debounce and shows You keep and what the tech gives the business from the answer", () => {
     const form = filledForm();
-    const first = previewBody(businessId, form);
+    const first = previewBody(businessId, form, null);
 
     const changes = [
       { ...form, parts: addPart(form.parts, screw) },
       { ...form, parts: removePart(form.parts, 0) },
       { ...form, parts: changeCount(form.parts, 0, 1) },
       pickPaidTo(form, "business"),
-    ].map((next) => previewBody(businessId, next));
+    ].map((next) => previewBody(businessId, next, null));
     const asked = askPreview(startPreview(), first);
     const shown = previewAnswered(asked.state, asked.ticket ?? -1, answer(preview()));
 
@@ -90,10 +90,10 @@ describe("Close the job: the split", () => {
   });
 
   it("Given two previews were asked and the older answer comes last, when it arrives, then it is dropped and the newest form's answer shows", () => {
-    const older = askPreview(startPreview(), previewBody(businessId, filledForm()));
+    const older = askPreview(startPreview(), previewBody(businessId, filledForm(), null));
     const newer = askPreview(
       older.state,
-      previewBody(businessId, pickPaidTo(filledForm(), "business")),
+      previewBody(businessId, pickPaidTo(filledForm(), "business"), null),
     );
     const newest = preview({ paidTo: "business", balanceChangeCents: 9600 });
 
@@ -109,18 +109,18 @@ describe("Close the job: the split", () => {
     const noAmount = pickMethod(emptyCloseForm(), "cash");
     const noMethod = { ...emptyCloseForm(), amountText: "200" };
 
-    const asked = askPreview(startPreview(), previewBody(businessId, noMethod));
+    const asked = askPreview(startPreview(), previewBody(businessId, noMethod, null));
     const card = splitCard(asked.state.view);
 
-    expect(previewBody(businessId, noAmount)).toBeNull();
-    expect(previewBody(businessId, noMethod)).toBeNull();
+    expect(previewBody(businessId, noAmount, null)).toBeNull();
+    expect(previewBody(businessId, noMethod, null)).toBeNull();
     expect(asked.ticket).toBeNull();
     expect(card.kind).toBe("message");
     expect(card.kind === "message" && t(card.textKey)).toMatch(/split shows after/i);
   });
 
   it('Given the preview is loading, failed or the phone is offline, when the page shows, then the card shows loading, "The split couldn\'t load" with Try again, or "The split shows when you\'re back online", and Close job still works', () => {
-    const asked = askPreview(startPreview(), previewBody(businessId, filledForm()));
+    const asked = askPreview(startPreview(), previewBody(businessId, filledForm(), null));
     const ticket = asked.ticket ?? -1;
 
     const loading = splitCard(asked.state.view);
@@ -183,12 +183,12 @@ describe("You keep and You give (B353)", () => {
   });
 
   it("Given the preview failed or the phone is offline, when the tech taps Close job, then the close is still sent (or queued offline, B28) as before", () => {
-    const asked = askPreview(startPreview(), previewBody(businessId, filledForm()));
+    const asked = askPreview(startPreview(), previewBody(businessId, filledForm(), null));
     const ticket = asked.ticket ?? -1;
     const failed = previewAnswered(asked.state, ticket, fail("internal_error", 500));
     const offline = previewAnswered(asked.state, ticket, fail("service_unavailable", 503));
 
-    const body = closeBody(businessId, { kind: "done", form: filledForm() }, false);
+    const body = closeBody(businessId, { kind: "done", form: filledForm() }, false, null);
 
     expect([failed.view.kind, offline.view.kind]).toEqual(["failed", "offline"]);
     expect(nextAction(filledForm(), noPart())).toBe("send");
@@ -197,7 +197,7 @@ describe("You keep and You give (B353)", () => {
 
   it('Given a 404 or 409 on the preview, when the answer comes back, then "This job changed or is no longer yours" shows and nothing typed is lost', () => {
     const form = filledForm();
-    const asked = askPreview(startPreview(), previewBody(businessId, form));
+    const asked = askPreview(startPreview(), previewBody(businessId, form, null));
     const ticket = asked.ticket ?? -1;
 
     const gone = previewAnswered(asked.state, ticket, fail("not_found", 404));
@@ -209,5 +209,16 @@ describe("You keep and You give (B353)", () => {
       "This job changed or is no longer yours.",
     );
     expect(form).toEqual(filledForm());
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0040-phone-close-own-id (B572)
+describe("own id on the split", () => {
+  it("Given a filled close form, when the split is asked, then the preview body has the caller's id as `techId`", () => {
+    const caller = "0193b6a0-7c00-7000-8000-0000000000a0";
+
+    const body = previewBody(businessId, filledForm(), caller);
+
+    expect(body).toMatchObject({ amountCents: 20000, techId: caller });
   });
 });

@@ -258,6 +258,10 @@ export const en = {
   "me.signOutUnsent.moves": { one: "1 status move", other: "{count} status moves" },
   "me.signOutUnsent.closes": { one: "1 closed job", other: "{count} closed jobs" },
   "me.signOutUnsent.photos": { one: "1 photo", other: "{count} photos" },
+  "me.signOutUnsent.broken": {
+    one: "1 change that can't be read",
+    other: "{count} changes that can't be read",
+  },
   "me.signOutUnsent.join": "{first} and {last}",
   "me.signOutUnsent.stay": "Stay signed in",
   "me.signOutUnsent.drop": "Sign out and drop them",
@@ -269,6 +273,7 @@ export const en = {
   "errors.forbidden": "You don't have access to this.",
   "errors.not_found": "We couldn't find that. It may have been removed.",
   "errors.conflict": "This changed in the meantime. Refresh and try again.",
+  "errors.job_tech_changed": "This job is with another tech now.",
   "errors.rate_limited": "Too many tries. Wait a moment and try again.",
   "errors.service_unavailable": `We can't reach ${PRODUCT_NAME} right now. Try again soon.`,
   "errors.internal_error": "Something went wrong on our side. Try again.",
@@ -462,6 +467,11 @@ export const en = {
   "outbox.notSent": "A saved close ({what}) was not sent: {reason}",
   "outbox.moveNotSent": "A saved status update ({status}) was not sent: {reason}",
   "outbox.photoNotSent": "A saved photo was not sent: {reason}",
+  "outbox.broken": {
+    one: "1 saved change on this phone can't be read, so it was not sent. Check your open jobs.",
+    other:
+      "{count} saved changes on this phone can't be read, so they were not sent. Check your open jobs.",
+  },
   "offline.title": "You're offline",
   "offline.body": "Your updates will send when you're back.",
   "offline.waiting": { one: "1 waiting", other: "{count} waiting" },

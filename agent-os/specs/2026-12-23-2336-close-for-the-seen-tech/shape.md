@@ -48,9 +48,8 @@ No new route. Both routes take one more optional body field and have one more er
 
 - **Web owner close**: yes, close and preview
 - **Phone, a tech without `job.view_all`**: not needed. Once the job is another tech's, the close is a 404
-- **Phone, an owner who works as a tech**: **not covered here**. With `job.view_all` the close passes
-  after the job went to someone else, most likely one saved offline. Needs its own row: the phone sends
-  the caller's own id as `techId`, and the list of unsent closes says why it was refused
+- **Phone, an owner who works as a tech**: not covered here, done in B572
+  (`../2026-12-24-0040-phone-close-own-id`): the phone sends the caller's own id as `techId`, also in saved closes
 - **Phone, owner close of a tech's job**: B522, no screen yet
 
 ## Our defaults

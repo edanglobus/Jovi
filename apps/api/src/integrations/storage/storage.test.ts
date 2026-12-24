@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-15-1030-storage-base (integration `storage`: port, adapter, fake).
+// Spec: agent-os/specs/2026-12-15-1030-storage-base (integration `storage`: port, adapter, fake),
+// 2026-12-24-0040-invoice-pdf-name (the download name of a read link).
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../platform/config";
 import * as storageIntegration from "./index";
@@ -185,6 +186,68 @@ describe("Supabase Storage adapter", () => {
       }
     },
   );
+});
+
+describe("the download name of a read link", () => {
+  const read = { bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN, seconds: 60 };
+  const supabase = () =>
+    adapter({ [`POST /storage/v1/object/sign/${BUCKET}/${PATH}`]: readAnswer });
+
+  it("Given a download name, when Supabase signs a read link, then the url ends in `&download=Invoice%201042.pdf`, and the sign request has the same path and body as without a name", async () => {
+    const { storage, calls } = supabase();
+
+    await storage.signRead(read);
+    const link = await storage.signRead({ ...read, downloadName: "Invoice 1042.pdf" });
+
+    expect(link.url).toBe(
+      `${SUPABASE_URL}/storage/v1/object/sign/${BUCKET}/${PATH}?token=${READ_TOKEN}&download=Invoice%201042.pdf`,
+    );
+    const [without, withName] = calls.map(({ method, path, body }) => ({ method, path, body }));
+    expect(calls).toHaveLength(2);
+    expect(withName).toEqual(without);
+  });
+
+  it("Given a name with a slash, a quote, a line break, `&` and `#`, when a read link is signed, then the url has one `download` value that decodes to that name, and its path and `token` do not change", async () => {
+    const downloadName = 'a/../b "c"\r\nd&token=other&download=e#f.pdf';
+    const { storage } = supabase();
+    const fake = createFakeFileStorage();
+
+    const plain = new URL((await storage.signRead(read)).url);
+    const named = new URL((await storage.signRead({ ...read, downloadName })).url);
+    const plainFake = new URL((await fake.signRead(read)).url);
+    const namedFake = new URL((await fake.signRead({ ...read, downloadName })).url);
+
+    for (const [url, without] of [
+      [named, plain],
+      [namedFake, plainFake],
+    ] as const) {
+      expect(url.searchParams.getAll("download")).toEqual([downloadName]);
+      expect(url.pathname).toBe(without.pathname);
+      expect(url.searchParams.getAll("token")).toHaveLength(1);
+      expect(url.hash).toBe("");
+    }
+    expect(named.searchParams.get("token")).toBe(READ_TOKEN);
+    // The fake makes a new token for each link.
+    expect(namedFake.searchParams.get("token")).toMatch(/^fake-[0-9a-f-]{36}$/);
+  });
+
+  it("Given no download name, when Supabase or the fake signs a read link, then the url has no `download`", async () => {
+    const fake = createFakeFileStorage();
+
+    const links = [await supabase().storage.signRead(read), await fake.signRead(read)];
+
+    for (const link of links) expect(link.url).not.toContain("download");
+    expect(fake.calls).toStrictEqual([{ op: "signRead", ...read }]);
+  });
+
+  it("Given a download name, when the fake signs a read link, then the url has it and the call is kept with it", async () => {
+    const fake = createFakeFileStorage();
+
+    const link = await fake.signRead({ ...read, downloadName: "Invoice 1042.pdf" });
+
+    expect(link.url).toMatch(/&download=Invoice%201042\.pdf$/);
+    expect(fake.calls).toEqual([{ op: "signRead", ...read, downloadName: "Invoice 1042.pdf" }]);
+  });
 });
 
 // Spec: agent-os/specs/2026-12-23-2335-photo-upload-try-again (B500).
