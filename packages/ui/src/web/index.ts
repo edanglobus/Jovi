@@ -140,6 +140,7 @@ export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Sidebar, type SidebarProps } from "./Sidebar";
 export { SidebarCard, type SidebarCardProps } from "./SidebarCard";
 export { SplitBar, type SplitBarProps } from "./SplitBar";
+export { SquareRow, type SquareRowProps } from "./SquareRow";
 export { StatStrip, type StatStripBar, type StatStripItem, type StatStripProps } from "./StatStrip";
 export type { PeriodStep } from "./StepButton";
 export { StepPage, type StepPageBars, type StepPageProps } from "./StepPage";

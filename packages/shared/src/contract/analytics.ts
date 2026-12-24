@@ -1870,6 +1870,7 @@ export const analyticsRoutes = [
   getOwnerInsights,
   getReturningCustomers,
   listCallAgain,
+  getMoneyToActOn,
   getOwnMonth,
   getOwnWeek,
   exportJobs,

@@ -83,6 +83,14 @@ PRs). Functions only; it replaces none, so it can't clash with #877.
   Clear all or a business change leaves the URL as `/jobs`. Any other `view` is dropped, and `view` with a month
   drill is the drill
 
+## Decided at build
+
+- `SquareRow` is a new part: `SplitBar` would stretch three estimates over the whole card
+- Orange is a new token, `chart/late` (`warning/500`), as charts use only `chart/*`
+- "1 of your last 10 became a job", in the singular
+- A month with no job yet still shows both cards under its empty words: the money is from the months before
+- Moving away from Unpaid adds to the browser's history, as leaving a month drill does: Back opens Unpaid again
+
 ## Watch at build
 
 - #870 changes `apps/web/src/features/jobs` too, but not `drill.ts`, `use-jobs.ts` or `jobs-page.tsx`, the files

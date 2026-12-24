@@ -5,13 +5,16 @@ import { compareHref } from "../compare";
 import { BusinessCards } from "../components/BusinessCards";
 import { ExportButton } from "../components/ExportButton";
 import { FirstJobs } from "../components/FirstJobs";
+import { MoneyCards } from "../components/MoneyCards";
 import { MonthCards } from "../components/MonthCards";
 import { MonthPicker } from "../components/MonthPicker";
 import { OwnerStates } from "../components/OwnerStates";
 import { PageLink } from "../components/PageLink";
+import { useMoneyToActOn } from "../hooks/use-money-to-act-on";
 import { type OwnerPage, useOwnerInsights } from "../hooks/use-owner-insights";
 import { useTechPay } from "../hooks/use-tech-pay";
 import { monthBefore, showsInMoney } from "../insights";
+import { canSeeUnpaidJobs } from "../money-to-act-on";
 import { daysLine } from "../owner";
 import { TechPayCards } from "./insights-tech-pay";
 
@@ -51,10 +54,17 @@ export function InsightsPage() {
   const page = useOwnerInsights(null);
   const { businesses, businessId, picked, state, online } = page;
   const pay = useTechPay(businessId, picked, state, online, businesses);
+  const toActOn = useMoneyToActOn(page);
+  const moneyCards = (
+    <MoneyCards
+      {...toActOn}
+      canSeeJobs={businessId !== null && canSeeUnpaidJobs(businesses, businessId)}
+    />
+  );
   const openNewJob = useOpenNewJob();
   const canCreate = businessId !== null && businesses[businessId]?.includes("job.create");
   return (
-    <OwnerStates page={page} header={<Header page={page} />}>
+    <OwnerStates page={page} header={<Header page={page} />} whenEmpty={() => moneyCards}>
       {(insights) => (
         <>
           {insights.firstJobs ? (
@@ -66,6 +76,7 @@ export function InsightsPage() {
           ) : (
             <>
               <MonthCards insights={insights} />
+              {moneyCards}
               <BusinessCards insights={insights} canSettle={showsInMoney(businesses, businessId)} />
             </>
           )}

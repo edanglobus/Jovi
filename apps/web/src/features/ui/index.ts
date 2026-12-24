@@ -102,6 +102,7 @@ export {
   type JobsDrill,
   jobsDrillHref,
   jobsDrillSearch,
+  UNPAID_JOBS_HREF,
 } from "./jobs-drill";
 export { LoadingState } from "./LoadingState";
 export { LogoTile } from "./LogoTile";

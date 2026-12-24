@@ -31,6 +31,7 @@ import {
   mountExportRoutes,
   mountGetStartedRoutes,
   mountInsightsRoutes,
+  mountMoneyToActOnRoutes,
   mountOwnerInsightsRoutes,
   mountOwnPayRoutes,
   mountReturningCustomersRoutes,
@@ -336,6 +337,7 @@ export function createApp(deps: AppDeps) {
   mountOwnerInsightsRoutes(app, analytics);
   mountOwnPayRoutes(app, analytics);
   mountReturningCustomersRoutes(app, analytics);
+  mountMoneyToActOnRoutes(app, analytics);
   mountExportRoutes(app, analytics);
   mountExportQueueRoutes(app, analytics);
   mountArchiveRoutes(app, analytics);
