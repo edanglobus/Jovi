@@ -117,7 +117,7 @@ describe("Job sent toast: Undo", () => {
     expect(rereads).toEqual([`board ${BUSINESS}`, `calendar ${BUSINESS}`]);
   });
 
-  it("given Undo worked, then only the board, the calendar and the schedule are read again: not an offer's distance, which the API measures 10 times an hour", async () => {
+  it("given Undo worked, then only the board, the calendar, the schedule and the Jobs tab's list are read again: not an offer's distance, which the API measures 10 times an hour", async () => {
     const client = new QueryClient();
     const read: string[] = [];
     const show = (...queryKey: string[]) =>
@@ -131,20 +131,22 @@ describe("Job sent toast: Undo", () => {
     show("todayOfferMiles", BUSINESS);
     show("board", BUSINESS);
     show("mySchedule", "ann");
+    show("jobsSearch", "true", "all");
     await vi.advanceTimersByTimeAsync(5);
-    expect(read).toHaveLength(3);
+    expect(read).toHaveLength(4);
     read.length = 0;
 
     const rereads = readAgain(client, [
       (businessId) => ["board", businessId],
       () => ["mySchedule"],
+      () => ["jobsSearch"],
     ]);
     await Promise.all(rereads.map((reread) => reread(BUSINESS)));
     client.clear();
 
-    expect(read).toEqual([`board ${BUSINESS}`, "mySchedule ann"]);
+    expect(read).toEqual([`board ${BUSINESS}`, "mySchedule ann", "jobsSearch true all"]);
     const tabs = fs.readFileSync(new URL("../../app/(tabs)/_layout.tsx", import.meta.url), "utf8");
-    expect(tabs).toMatch(/\[boardKey, calendarKey, \(\) => scheduleKey\]/);
+    expect(tabs).toMatch(/\[boardKey, calendarKey, \(\) => scheduleKey, \(\) => jobsSearchKey\]/);
     expect(tabs).toMatch(/<JobSentToast shownIn=\{/);
   });
 
