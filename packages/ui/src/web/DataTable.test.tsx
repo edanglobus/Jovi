@@ -1319,6 +1319,40 @@ describe("@jovi/ui/web DataTable: an empty later page", () => {
     }
   });
 
+  it('Given page 2 or later with rows and pageCount 1, then the footer stays: "Page 2 of 2", and Previous calls onPageChange with 1', () => {
+    const onPageChange = vi.fn();
+
+    const view = mount(
+      <DataTable
+        {...noRows}
+        rows={jobs.slice(0, 3)}
+        page={2}
+        pageCount={1}
+        empty={empty}
+        onPageChange={onPageChange}
+      />,
+    );
+
+    expect(view.bodyRows()).toHaveLength(3);
+    expect(view.host.textContent).toContain("Page 2 of 2");
+    click(view.button("Previous"));
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+    view.done();
+  });
+
+  it("Given page 3 with no rows and a pageCount that shrank to 1, then Previous calls onPageChange with 1", () => {
+    const onPageChange = vi.fn();
+
+    const view = mount(
+      <DataTable {...noRows} page={3} pageCount={1} empty={empty} onPageChange={onPageChange} />,
+    );
+
+    click(view.button("Previous"));
+
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+    view.done();
+  });
+
   it("Given a window under 900 px, card, page 3 of 3, no rows and empty, then Previous is there and works", () => {
     setWindowWidth(899);
     const onPageChange = vi.fn();

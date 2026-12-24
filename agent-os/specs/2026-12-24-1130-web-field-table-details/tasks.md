@@ -1,9 +1,9 @@
 # Tasks: web placeholder contrast, and the way back from an empty table page (B444, web part)
 
 Status: done
-Spec approved by: Edan (the WCAG AA line of `../2026-12-22-0100-ui-shift-v4/acceptance.md`, lines derived by
-autopilot) on 2026-12-24. The footer lines come from backlog row B444 only: a small fix of a dead end, no new product
-decision. "Decided by autopilot" in `shape.md` is autopilot's choice, not Edan's words
+Spec approved: derived by autopilot from backlog row B444 on 2026-12-24, not Edan's own words. The placeholder
+lines follow the WCAG AA line of `../2026-12-22-0100-ui-shift-v4/acceptance.md`; the footer lines are a small fix of a
+dead end, no new product decision. "Decided by autopilot" in `shape.md` is also autopilot's choice
 
 - [x] 1. Spec (no contract change, no table)
 - [x] 2. Failing tests from `acceptance.md` in `Input.test.tsx`, `Textarea.test.tsx`, `DataTable.test.tsx` (red)

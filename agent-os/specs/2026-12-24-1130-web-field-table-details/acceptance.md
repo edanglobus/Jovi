@@ -16,6 +16,9 @@ That the pair meets 4.5:1 is already tested in `contrast-pairs.test.ts`.
       Next is disabled, and Previous calls onPageChange with 2
 - [x] Given page 2 with no rows and a pageCount that shrank to 1 or 0, then the footer says "Page 2 of 2" and Previous
       calls onPageChange with 1
+- [x] Given page 2 or later with rows and pageCount 1, then the footer stays: "Page 2 of 2", and Previous calls
+      onPageChange with 1
+- [x] Given page 3 with no rows and a pageCount that shrank to 1, then Previous calls onPageChange with 1
 - [x] Given a window under 900 px, card, page 3 of 3, no rows and empty, then Previous is there and works
 - [x] Given page 1 with no rows and empty, then there is no footer, also when pageCount is more than 1
 
