@@ -394,6 +394,11 @@ paths:
                       worksAlone:
                         description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
                         type: boolean
+                      taxBasisPoints:
+                        description: "The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"
+                        type: integer
+                        minimum: 0
+                        maximum: 10000
                     required:
                       - id
                       - name
@@ -461,9 +466,10 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     patch:
       operationId: updateBusinessDetails
-      summary: Change the business's name, phone, address, time zone, Google place, settle-up day or
-        whether the owner works alone. Only the fields sent change; phone or address null clears it,
-        an address is sent whole. Answers the whole business
+      summary:
+        Change the business's name, phone, address, time zone, Google place, settle-up day, tax
+        rate or whether the owner works alone. Only the fields sent change; phone, address or tax
+        rate null clears it, an address is sent whole. Answers the whole business
       tags:
         - identity
       security:
@@ -569,6 +575,16 @@ paths:
                 worksAlone:
                   description: B537; what the owner says in setup. The tech share and invites stay as they are
                   type: boolean
+                taxBasisPoints:
+                  description:
+                    B487; the tax rate a new estimate starts with, 825 is 8.25%. null clears it. Saved
+                    estimates and invoices never change
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 10000
+                      description: "Tax rate in basis points: 825 is 8.25%"
+                    - type: "null"
       responses:
         "200":
           description: Done
@@ -683,6 +699,11 @@ paths:
                       worksAlone:
                         description: "The owner's answer in setup: alone, or with techs (B537); left out: not answered"
                         type: boolean
+                      taxBasisPoints:
+                        description: "The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"
+                        type: integer
+                        minimum: 0
+                        maximum: 10000
                     required:
                       - id
                       - name
