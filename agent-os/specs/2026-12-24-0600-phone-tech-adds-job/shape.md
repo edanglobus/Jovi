@@ -114,7 +114,7 @@ stay testable in node, and the feature's door has screens. A second feature woul
 - `features/my-schedule`: its door gives `useWorkBusinesses()` (id, name, time zone), from the read it has. No import circle: it imports only `auth` and `shell`
 - `features/tech-job`: the business row and the close line. `features/today` does not change
 - `@jovi/ui`: nothing new (PR 873 is open there). `SheetPage`, `GroupCard`, `ListRow` (`avatar`, `end`), `Input`, `ChoiceChips`, `Segmented`, `MoreRow`, `FormNote`, `Button`
-- App size: cap 5,600,000 bytes, about 130 KB left. This adds at most 20 KB; measure before and after
+- App size: cap 5,600,000 bytes, about 130 KB left. Planned: at most 20 KB. Measured: 25.7 KB
 
 ## Decisions (Autopilot default, small and reversible)
 

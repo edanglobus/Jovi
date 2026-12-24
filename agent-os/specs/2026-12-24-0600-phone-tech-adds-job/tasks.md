@@ -14,5 +14,5 @@ after. "Decisions", "No answer, then something changed" and the error words in `
 - [x] 5. The bar: Undo, the draft back, reads again
 - [x] 6. The business's name on the job page and the close form
 - [x] 7. Look at it at 390 and 320 wide, next to the three pictures; long business names; New job unchanged
-- [x] 8. App size after (at most 20 KB more), `apps/mobile/AGENTS.md` lines
+- [x] 8. App size after: 25.7 KB more, not the 20 KB planned (iOS 5,519,632 of 5,600,000), `apps/mobile/AGENTS.md` lines
 - [ ] 9. `pnpm verify` green, retro done, PR ready
