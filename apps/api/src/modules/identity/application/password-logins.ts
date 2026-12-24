@@ -4,6 +4,7 @@
 // Wrong, unknown and locked names answer one `login_failed`, after the same hash compare.
 import { createHmac } from "node:crypto";
 import { err, ok, PASSWORD_MAX_LENGTH, PRODUCT_NAME, type Result } from "@jovi/shared";
+import type { EmailCap } from "../../../platform/email-cap";
 import { emailFailReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import { deviceHmacOf } from "./device-hmac";
@@ -46,6 +47,8 @@ export interface PasswordLoginDeps
     | "errorReporter"
   > {
   attempts: LoginAttemptStore;
+  /** The day's email count (B526): the change notice counts, but always goes out. */
+  emailCap: Pick<EmailCap, "countNotice">;
   sessions: { mint: EmailCodeDeps["sessions"]["mint"] };
   /** The fixed wait before an email change answers (B510). */
   sleep: (ms: number) => Promise<void>;
@@ -290,6 +293,7 @@ export const confirmEmailChange =
     if (!claim) return err("code_invalid");
     const saved = await deps.logins.changeEmail(caller.userId, email, caller.sessionId ?? null);
     if (saved.outcome !== "saved") return err("code_invalid");
+    await deps.emailCap.countNotice();
     try {
       await deps.email.send({
         to: saved.oldEmail,

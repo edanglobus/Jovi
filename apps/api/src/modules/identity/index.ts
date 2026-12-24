@@ -177,6 +177,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
   };
   const passwordLogins = {
     ...emailCodes,
+    emailCap: deps.emailCap,
     sleep,
     reservedHmac: createReservedHmac(deps.reservedNamesHmacSecret),
     // Unknown and locked names are compared against it, so they take as long as a known one.

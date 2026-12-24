@@ -132,18 +132,22 @@ class EmailRefused extends Error {
   }
 }
 
+type EmailDay = Awaited<ReturnType<EmailCap["open"]>>;
+
+/** The 429 for a full check, with the day's alert when it was the day's cap. */
+async function refused(full: RateLimitFull, today: EmailDay) {
+  const held = today.heldBack(full);
+  if (held) await today.tell(held);
+  return rateLimited(full.name, retryAfterSeconds(held ? today.msToMidnight : full.waitMs));
+}
+
 export function createInvitesRepo(db: Db, rateLimits: RateLimits, emailCap: EmailCap): InvitesRepo {
   /**
    * Counts the email of an invite just saved. In its transaction and last, so a refused call
    * counts nothing, and a 429 undoes the invite and leaves the old one. An invite over the day's
    * cap is refused, not kept for later: its token is never stored (B467).
    */
-  const countEmail = async (
-    query: Query,
-    today: ReturnType<EmailCap["open"]>,
-    businessId: string,
-    email: string,
-  ) => {
+  const countEmail = async (query: Query, today: EmailDay, businessId: string, email: string) => {
     const windowMs = EMAIL_WINDOW_MS;
     const full = await rateLimits.take(
       [
@@ -168,14 +172,16 @@ export function createInvitesRepo(db: Db, rateLimits: RateLimits, emailCap: Emai
     to: InviteContact,
     save: (query: Query) => Promise<Saved>,
   ): Promise<Saved> => {
-    const today = emailCap.open({ kind: "invite", businessId });
+    if (to.channel !== "email" || to.email === undefined) return db.asCaller(userId, save);
+    const address = to.email;
+    // Before the transaction, as it reads the owner on a connection of its own (B526).
+    const today = await emailCap.open({ kind: "invite", businessId });
     let counted = false;
     try {
       const answer = await db.asCaller(userId, async (query) => {
         const saved = await save(query);
-        const isSaved = saved.outcome === "created" || saved.outcome === "resent";
-        if (isSaved && to.channel === "email" && to.email !== undefined) {
-          await countEmail(query, today, businessId, to.email);
+        if (saved.outcome === "created" || saved.outcome === "resent") {
+          await countEmail(query, today, businessId, address);
           counted = true;
         }
         return saved;
@@ -185,10 +191,7 @@ export function createInvitesRepo(db: Db, rateLimits: RateLimits, emailCap: Emai
       return answer;
     } catch (error) {
       if (!(error instanceof EmailRefused)) throw error;
-      const { full } = error;
-      const held = today.heldBack(full);
-      if (held) await today.tell(held);
-      throw rateLimited(full.name, retryAfterSeconds(held ? today.msToMidnight : full.waitMs));
+      throw await refused(error.full, today);
     }
   };
 
