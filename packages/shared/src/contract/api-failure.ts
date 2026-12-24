@@ -3,6 +3,9 @@
 import type { ApiResult } from "./client";
 
 export class ApiFailure extends Error {
+  /** Logs show only an error's name, and a small build shortens class names. */
+  override readonly name = "ApiFailure";
+
   constructor(readonly code: string) {
     super(code);
   }

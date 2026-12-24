@@ -9,6 +9,7 @@ import { z } from "zod";
 import { jobContactSchema } from "./customers";
 import { jobSchema } from "./jobs";
 import { defineRoute } from "./route";
+import { linesInput } from "./text-inputs";
 
 const jobParams = z.object({ jobId: z.uuid() });
 const noOffer = {
@@ -414,14 +415,14 @@ export const handBackJob = defineRoute({
   params: jobParams,
   body: z.object({
     businessId: z.uuid(),
-    reason: z.string().trim().min(1).max(MAX_HAND_BACK_REASON),
+    reason: linesInput(MAX_HAND_BACK_REASON).min(1),
   }),
   response: { status: 204 },
   errors: [
     {
       status: 400,
       code: "validation_failed",
-      when: "businessId or jobId is not a UUID, or the reason is empty or longer than 300 characters",
+      when: "businessId or jobId is not a UUID, or the reason is empty, longer than 300 characters, or has a control character other than a tab or line break, or half a surrogate pair",
     },
     {
       status: 404,

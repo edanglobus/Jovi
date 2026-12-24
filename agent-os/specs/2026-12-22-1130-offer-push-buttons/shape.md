@@ -11,6 +11,9 @@ B389. App closed or behind: the push stays as today, a tap with no buttons (#660
 it would take, is under "Android". **iPhone** has the buttons in code and on fakes only: they are
 not proven until a real phone runs them (B326).
 
+**Correction (B389, 2026-12-24)**: with expo-notifications 58.1.12 a push in front does show, with the
+buttons on Android, by the package's own default. See `2026-12-24-0430-push-opens-job`.
+
 Source: backlog B361; product-spec F2 ("Push shows ... Accept / Can't", "Expo Push (APNs, FCM)
 with notification actions", "First to accept wins; others see Job taken"); v0-acceptance F2, F15,
 F17; specs `2026-12-22-1500-real-push` (B73), `2026-12-22-0900-phone-push-signup` (B359),
