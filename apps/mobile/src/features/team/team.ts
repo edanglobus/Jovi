@@ -19,7 +19,7 @@ import {
   type TeamMember,
   valueOrThrow,
 } from "@jovi/shared";
-import { queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
 
 type Call = ApiClient["call"];
@@ -30,6 +30,14 @@ export const canManageTeam = (businessId: string, businesses: BusinessActions): 
 
 /** One key per business: every change of an invite reads it again. */
 export const teamKey = (businessId: string) => ["team", businessId] as const;
+
+const inviteFactsKey = (businessId: string) => ["inviteFacts", businessId] as const;
+
+/** The access is gone: the names and phones held for this business make room for the refusal. */
+export function refuseTeam(client: QueryClient, businessId: string, refused: Refused) {
+  client.setQueriesData({ queryKey: teamKey(businessId) }, refused);
+  client.setQueriesData({ queryKey: inviteFactsKey(businessId) }, refused);
+}
 
 export interface TeamRead {
   members: TeamMember[];
@@ -87,7 +95,7 @@ export const inviteFactsOptions = (options: {
 }) => {
   const { call, businessId, canOpen } = options;
   return queryOptions({
-    queryKey: ["inviteFacts", businessId],
+    queryKey: inviteFactsKey(businessId),
     enabled: canOpen,
     queryFn: () =>
       Promise.all([

@@ -13,7 +13,7 @@ import { useBusiness } from "../hooks/use-business";
 const backToMe = () => (router.canGoBack() ? router.back() : router.replace("/me"));
 
 export function BusinessScreen({ businessId }: { businessId: string }) {
-  const { view, business, isPulled, pull, retry } = useBusiness(businessId);
+  const { view, business, isPulled, pull, refuse, retry } = useBusiness(businessId);
   const [isDayOpen, setIsDayOpen] = useState(false);
   const { top, bottom } = useSafeAreaInsets();
   const back = { label: t("tabs.me"), onPress: backToMe };
@@ -65,8 +65,7 @@ export function BusinessScreen({ businessId }: { businessId: string }) {
           business={business}
           onClose={(done) => {
             setIsDayOpen(false);
-            // No longer allowed: the page asks again and says so.
-            if (done?.kind === "gone") pull();
+            if (done?.kind === "gone") refuse(done.refused);
           }}
         />
       ) : null}

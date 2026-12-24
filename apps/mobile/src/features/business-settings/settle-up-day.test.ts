@@ -10,7 +10,7 @@
 //     only { settleUpWeekday }. forget(queryKey) drops a cached read so it is asked again
 //     -> { kind: "unchanged", closes: true } (nothing sent)
 //      | { kind: "saved", closes: true, row } (row: the new day's name)
-//      | { kind: "gone", closes: true, hideRow: true } (403 or 404)
+//      | { kind: "gone", closes: true, refused: { refused: code } } (403 or 404)
 //      | { kind: "offline" | "failed", closes: false, picked, text }
 import type { ApiResult, BusinessDetails, SettleUpDay } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -158,8 +158,8 @@ describe("Saving the settle-up day", () => {
     const outcomes = [await refused.save(1), await missing.save(1)];
 
     expect(outcomes).toEqual([
-      { kind: "gone", closes: true, hideRow: true },
-      { kind: "gone", closes: true, hideRow: true },
+      { kind: "gone", closes: true, refused: { refused: "permission_denied" } },
+      { kind: "gone", closes: true, refused: { refused: "not_found" } },
     ]);
   });
 });

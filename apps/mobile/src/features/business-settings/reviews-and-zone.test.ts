@@ -78,7 +78,7 @@ const noPlace = () => {
 };
 
 describe("Google reviews", () => {
-  it("Given 3 characters or more, when 300 ms pass, then one search is asked with this opening's session token and up to 5 places show; below 3 characters none is asked and old places go", async () => {
+  it("Given 3 characters or more, when 300 ms pass, then one search is asked with this opening's session token and up to 5 places show, plus the picked one when it is not among them; below 3 characters none is asked and old places go", async () => {
     noPlace();
     const page = await open("reviews");
 
@@ -101,6 +101,11 @@ describe("Google reviews", () => {
     const again = await open("reviews");
     await again.type({ search: "Bright" }, 400);
     expect(searches().at(-1)?.sessionToken).not.toBe(tokens[0]);
+
+    reset();
+    const picked = await open("reviews");
+    await picked.type({ search: "Bright" }, 400);
+    expect(names(picked.ready().cards)).toEqual([PLACE.name, ...found]);
   });
 
   it("Given a slow answer to an older text, then it does not show", async () => {

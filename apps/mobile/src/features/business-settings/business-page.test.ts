@@ -23,6 +23,7 @@ import {
   world,
 } from "./fake-business";
 import { useBusiness } from "./hooks/use-business";
+import { useSettleUpSave } from "./hooks/use-settle-up-day";
 
 vi.mock("react", async () => (await import("../../../testing/fake-react")).react);
 vi.mock("@tanstack/react-query", async (real) =>
@@ -299,22 +300,58 @@ describe("The page", () => {
   });
 
   it("Given a read is refused after it worked, then the page says the owner manages this business and nothing read before shows, also when the next read is offline", async () => {
-    const page = await open();
-    expect(page.value("Tech share")).toBe("35%");
+    // One read at a time: the others still answer, and still show nothing.
+    for (const one of READS) {
+      reset();
+      const page = await open();
+      expect(page.value("Tech share")).toBe("35%");
 
-    for (const id of READS) world.answers[id] = failure(403, "permission_denied");
-    page.current.pull();
-    await page.settle(5000);
-    const refused = JSON.stringify(page.view);
-    for (const id of READS) world.answers[id] = OFFLINE;
-    page.current.pull();
-    await page.settle(5000);
+      world.answers[one] = failure(403, "permission_denied");
+      page.current.pull();
+      await page.settle(5000);
+      const refused = JSON.stringify(page.view);
+      for (const id of READS) world.answers[id] = OFFLINE;
+      page.current.pull();
+      await page.settle(5000);
 
-    for (const shown of [refused, JSON.stringify(page.view)]) {
-      expect(shown).toContain('"kind":"refused"');
-      expect(shown).toContain(REFUSED_WORDS);
-      expect(shown).not.toMatch(/35%|3 techs|Central|Friday|Greenville/);
+      for (const shown of [refused, JSON.stringify(page.view)]) {
+        expect(shown, one).toContain('"kind":"refused"');
+        expect(shown, one).toContain(REFUSED_WORDS);
+        expect(shown, one).not.toMatch(/35%|3 techs|Central|Friday|Greenville/);
+      }
     }
+  });
+
+  it("Given the Settle-up day save is refused while the page is open, then the page says the owner manages this business and nothing read before shows; given the page was closed, then nothing is written", async () => {
+    const refusedDay = async (leave: boolean) => {
+      reset();
+      world.answers.updateBusinessDetails = failure(403, "permission_denied");
+      const screen = await mount(() => ({ page: useBusiness(A), day: useSettleUpSave(A, 5) }));
+      screen.current.day.pick(1);
+      await screen.settle();
+      const done = await screen.current.day.save();
+      if (leave) screen.unmount();
+      if (done?.kind === "gone") screen.current.page.refuse(done.refused);
+      return screen;
+    };
+    const kept = (screen: Awaited<ReturnType<typeof refusedDay>>) =>
+      screen.client.getQueryData(["businessDetails", A]);
+
+    const left = await refusedDay(true);
+    const afterLeaving = kept(left);
+    const open = await refusedDay(false);
+    await open.settle();
+
+    expect(afterLeaving).toEqual(details(A));
+    expect(kept(open)).toEqual({ refused: "permission_denied" });
+    expect(open.current.page.view).toEqual({
+      kind: "refused",
+      text: expect.stringContaining(REFUSED_WORDS),
+    });
+    // The sheet hands its outcome to the page here.
+    expect(read("features/business-settings/screens/BusinessScreen.tsx")).toMatch(
+      /done\?\.kind === "gone"\) refuse\(done\.refused\)/,
+    );
   });
 
   it('Given Team is opened from the page, then Back reads "Business" and goes back to it', async () => {
@@ -326,7 +363,7 @@ describe("The page", () => {
     expect(page.row("Team")?.href).toBe(`/team/${A}`);
     expect(en[key]).toBe("Business");
     expect(router.canGoBack()).toBe(true);
-    expect(read("features/team/hooks/use-invite.ts")).toMatch(/router\.back\(\)/);
+    expect(read("features/team/hooks/use-team.ts")).toMatch(/router\.back\(\)/);
   });
 });
 

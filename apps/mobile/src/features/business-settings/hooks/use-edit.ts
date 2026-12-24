@@ -10,10 +10,9 @@ import {
   updateBusinessDetails,
 } from "@jovi/shared";
 import { type QueryKey, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api, useSignedIn } from "../../auth";
-import { useTeamRead } from "../../team";
+import { backToBusiness, useTeamRead } from "../../team";
 import type { EditPart } from "../business";
 import {
   detailsChange,
@@ -24,15 +23,13 @@ import {
   type Typed,
 } from "../edit";
 import { accessOf, detailsKey, splitKey } from "../read";
+import { useIsOpen } from "./use-is-open";
 import { usePlaceSearch } from "./use-place-search";
-import { useDetailsRead, useSplitRead } from "./use-reads";
+import { refuseBusiness, useDetailsRead, useSplitRead } from "./use-reads";
 
 type Failure = Extract<ApiResult<unknown>, { ok: false }>;
 
 const EMPTY: EditState = { typed: {}, errors: {}, problem: null, locked: false };
-
-export const backToBusiness = (businessId: string) =>
-  router.canGoBack() ? router.back() : router.replace(`/business/${businessId}`);
 
 const only = <T, U>(answer: ApiResult<T>, pick: (value: T) => U): ApiResult<U> =>
   answer.ok ? { ok: true, value: pick(answer.value) } : answer;
@@ -50,15 +47,9 @@ export function useBusinessEdit(businessId: string, part: EditPart) {
   const search = usePlaceSearch(businessId, canOpen ? (typed.search ?? "") : "");
   // Stops a second press before React shows `locked`, and any press once the page goes back.
   const isBusy = useRef(false);
-  const isOpen = useRef(true);
+  const isOpen = useIsOpen();
   /** Fields sent with no clear answer: they may be saved. */
   const unsure = useRef(new Set<string>());
-  useEffect(() => {
-    isOpen.current = true;
-    return () => {
-      isOpen.current = false;
-    };
-  }, []);
 
   const view = editView({
     part,
@@ -124,8 +115,7 @@ export function useBusinessEdit(businessId: string, part: EditPart) {
     isBusy.current = false;
     const refused = answer && refusedOf(answer);
     if (refused) {
-      // Closed: the person may have signed out, so nothing of this business is kept.
-      if (isOpen.current) client.setQueryData(plan.key, refused);
+      if (isOpen.current) refuseBusiness(client, businessId, refused);
       return setState(EMPTY);
     }
     const { errors, problem, isUnsure } = saveFailure(answer);

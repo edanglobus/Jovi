@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { backToBusiness } from "../hooks/use-edit";
+import { backToBusiness } from "../../team";
 
 type Props = {
   businessId: string;

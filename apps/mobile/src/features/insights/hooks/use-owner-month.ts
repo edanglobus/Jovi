@@ -1,7 +1,5 @@
 // The reads of the owner's Insights, one tech and the four parts (B461). Rules in ../insights.ts.
-
-import type { OwnerInsights } from "@jovi/shared";
-import { isRefused, type Refused } from "@jovi/shared";
+import { isRefused, type OwnerInsights, type Refused } from "@jovi/shared";
 import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../auth";
@@ -13,7 +11,6 @@ import {
   readOf,
   techPhoneOptions,
 } from "../insights";
-
 import { useReadAgain } from "./use-read-again";
 
 interface Who {

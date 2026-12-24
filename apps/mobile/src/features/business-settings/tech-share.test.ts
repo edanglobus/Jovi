@@ -8,6 +8,7 @@ import {
   bodies,
   member,
   NOW,
+  OFFLINE,
   ownerMember,
   reset,
   SERVER_ERROR,
@@ -241,5 +242,24 @@ describe("Tech share", () => {
     const rows = view.kind === "ready" ? view.parts.flatMap((part) => part.rows) : [];
     expect(rows.find((one) => one.label === "Tech share")?.value).toBe("45%");
     expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given a save of 45% with no clear answer, when 35% is typed again and Save is pressed, then 35 is sent", async () => {
+    for (const answer of [OFFLINE, SERVER_ERROR]) {
+      reset();
+      world.answers.setBusinessSplit = answer;
+      const page = await open();
+      await page.type("45");
+      await page.save();
+      delete world.answers.setBusinessSplit;
+
+      await page.type("35");
+      await page.save();
+
+      expect(bodies("setBusinessSplit")).toEqual([
+        { defaultTechPercent: 45 },
+        { defaultTechPercent: 35 },
+      ]);
+    }
   });
 });

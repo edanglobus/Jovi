@@ -14,10 +14,6 @@ import { useTeamRead } from "./use-team";
 
 export const backToMe = () => (router.canGoBack() ? router.back() : router.replace("/me"));
 
-/** Team's way back; a link that opened Team has nothing to go back to. */
-export const backToBusiness = (businessId: string) =>
-  router.canGoBack() ? router.back() : router.replace(`/business/${businessId}`);
-
 /** Asked at each step, not at the last render: the session can end while a call is on its way. */
 function isStillOwner(userId: string, businessId: string): boolean {
   const now = sessionStore.state();

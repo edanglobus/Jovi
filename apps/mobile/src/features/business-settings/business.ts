@@ -9,6 +9,7 @@ import {
   US_ZONES,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import { inviteHref } from "../team";
 import type { JobTypesLoad } from "./job-types";
 import { type Access, accessOf, type Businesses, type Read } from "./read";
 import { dayName } from "./settle-up-day";
@@ -140,7 +141,7 @@ function allParts(businessId: string, { details, split, jobTypes, team }: Busine
         {
           label: t("team.invite.title"),
           value: null,
-          href: `/team/invite/${businessId}` as const,
+          href: inviteHref(businessId),
           needs: ["team"],
         },
       ],

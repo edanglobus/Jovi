@@ -7,6 +7,8 @@ import {
   DEFAULT_SETTLE_UP_WEEKDAY,
   formatDay,
   nextSettleUpOn,
+  type Refused,
+  refusedOf,
   type SettleUpDay,
   updateBusinessDetails,
   WEEK_MONDAY_FIRST,
@@ -59,8 +61,8 @@ export function settleUpSheet(input: {
 export type SettleUpSaveOutcome =
   | { kind: "unchanged"; closes: true }
   | { kind: "saved"; closes: true; row: string }
-  /** 403 or 404: no longer allowed; the page asks again and says so. */
-  | { kind: "gone"; closes: true; hideRow: true }
+  /** 403 or 404: no longer allowed; the page keeps `refused` and says so. */
+  | { kind: "gone"; closes: true; refused: Refused }
   | { kind: "offline" | "failed"; closes: false; picked: number; text: string };
 
 /** The read History asks with (features/history use-history-months.ts). */
@@ -86,9 +88,8 @@ export async function saveSettleUpDay(deps: {
     await deps.forget(historyMonthsKey(deps.businessId));
     return { kind: "saved", closes: true, row: dayName(answer.value.business.settleUp.weekday) };
   }
-  if (answer.error.code === "permission_denied" || answer.error.code === "not_found") {
-    return { kind: "gone", closes: true, hideRow: true };
-  }
+  const refused = refusedOf(answer);
+  if (refused) return { kind: "gone", closes: true, refused };
   const away = answer.error.code === "service_unavailable";
   return {
     kind: away ? "offline" : "failed",

@@ -14,7 +14,7 @@ export function SettleUpDaySheet({
   onClose,
 }: {
   business: BusinessDetails;
-  /** The sheet is done: saved, unchanged or no longer allowed (then the row hides). */
+  /** The sheet is done: saved, unchanged or no longer allowed (then the page says so). */
   onClose: (done?: SettleUpSaveOutcome) => void;
 }) {
   const day = useSettleUpSave(business.id, business.settleUp.weekday);

@@ -1,5 +1,6 @@
 // The Business settings page (B476): its four reads, each on its own. Rules in ../business.ts.
-import { isRefused } from "@jovi/shared";
+import { isRefused, type Refused } from "@jovi/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { useSignedIn } from "../../auth";
@@ -7,9 +8,12 @@ import { useBusinessName } from "../../shell";
 import { useTeamRead } from "../../team";
 import { businessPage } from "../business";
 import { accessOf } from "../read";
-import { useDetailsRead, useJobTypesRead, useSplitRead } from "./use-reads";
+import { useIsOpen } from "./use-is-open";
+import { refuseBusiness, useDetailsRead, useJobTypesRead, useSplitRead } from "./use-reads";
 
 export function useBusiness(businessId: string) {
+  const client = useQueryClient();
+  const isOpen = useIsOpen();
   const signedIn = useSignedIn();
   const access = accessOf(businessId, signedIn?.businesses ?? {});
   const canOpen = access.business || access.team;
@@ -53,6 +57,10 @@ export function useBusiness(businessId: string) {
     pull: () => {
       setIsPulled(true);
       void readAll().finally(() => setIsPulled(false));
+    },
+    /** The Settle-up day save was refused, maybe after its sheet closed: nothing read before stays. */
+    refuse: (refused: Refused) => {
+      if (isOpen.current) refuseBusiness(client, businessId, refused);
     },
     /** Only what failed. */
     retry: () => {

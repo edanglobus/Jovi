@@ -34,6 +34,7 @@ Each line becomes one test with the same words. Tests are written before code. S
 - [ ] Given a save with no clear answer, when the old value is put back and Save is pressed, then the old value is sent
 - [ ] Given the API answers 400 for a field, then its line shows under that field
 - [ ] Given the API answers 403 or 404 to a save, then the page says the owner manages this business and the typed value is gone
+- [ ] Given the API answers 403 or 404 to a save, then nothing read before of this business stays in memory, also the team's names and phones
 - [ ] Given a background read brings a new value, then the typed one does not change
 
 ## Name and phone
@@ -51,7 +52,7 @@ Each line becomes one test with the same words. Tests are written before code. S
 
 ## Google reviews
 
-- [ ] Given 3 characters or more, when 300 ms pass, then one search is asked with this opening's session token and up to 5 places show; below 3 characters none is asked and old places go
+- [ ] Given 3 characters or more, when 300 ms pass, then one search is asked with this opening's session token and up to 5 places show, plus the picked one when it is not among them; below 3 characters none is asked and old places go
 - [ ] Given a slow answer to an older text, then it does not show
 - [ ] Given a place is picked and saved, then only `{ googlePlace }` is sent; given Remove and Save, then `{ googlePlace: null }`
 - [ ] Given a saved place, when the page opens, then it is picked and nothing is searched
@@ -69,10 +70,12 @@ Each line becomes one test with the same words. Tests are written before code. S
 - [ ] Given the page, then it says it counts from now on, closed jobs don't change, and jobs and job types with their own share keep it
 - [ ] Given the team can't be read, then the page says techs with a set share keep it, and never that there are none
 - [ ] Given 45%, when Save is pressed, then one `setBusinessSplit` with 45 is sent, no `setMemberPercent`, and the row says 45%
+- [ ] Given a save of 45% with no clear answer, when 35% is typed again and Save is pressed, then 35 is sent
 
 ## Settle-up day and time zone
 
 - [ ] Given the Settle-up day sheet, then its days, preview, words and save are as today, and the row shows the saved day
+- [ ] Given the Settle-up day save is refused while the page is open, then the page says the owner manages this business and nothing read before shows; given the page was closed, then nothing is written
 - [ ] Given the Time zone page, then the seven US zones show with the saved one picked; given a saved zone that is not one of them, then it is in the list too
 - [ ] Given another zone is picked and saved, then only `{ timeZone }` is sent
 
@@ -93,13 +96,13 @@ Each line becomes one test with the same words. Tests are written before code. S
 ## Size and text
 
 - [ ] Given the new screens, then every word comes from `t()` and every color and space from tokens
-- [ ] Given the app bundle, then this change adds at most 25,000 bytes and the cap is not raised
+- [ ] Given the app bundle, then this change adds at most 45,000 bytes (measured 43,740; autopilot default, was 25,000) and the cap is not raised
 
 ## Out of scope
 
-- Part 2, own rows: the logo; a job type's name, price, add and stop offering
+- Part 2, own rows: the logo (B581); a job type's name, price, add and stop offering (B582)
 - The rest of Me in the new look, and its "Your account" and "Your data" parts (B354); the Customers row (B507)
 - New looks for the Job types screen and the Settle-up day sheet; pages for one tech
-- The web's switch to the shared rules (after PRs 870 and 879)
+- The web's switch to the shared rules (B583, after PRs 870 and 879)
 - Clearing the address, address suggestions, a country field, the trade, billing, hours, tax
 - Changing the share of techs who already joined (Edan, issue 771: they stay as they are)

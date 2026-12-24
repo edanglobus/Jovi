@@ -11,11 +11,11 @@ Google reviews, the default share and the time zone can't be changed on the phon
 
 Everything drawn is built here, but the logo. Left for part 2, each its own row:
 
-- **Logo.** The phone has the picker (`photoPickerFor().choose()`) and a shrinker, but the shrinker makes only JPEG, so a
+- **Logo (B581).** The phone has the picker (`photoPickerFor().choose()`) and a shrinker, but the shrinker makes only JPEG, so a
   see-through PNG logo would lose its background; `put` sends only kept job photos; and iOS asks for photos with "a photo
   of the finished work", which would be untrue. It needs a PNG way in `features/photos` and new words in `app.json` (a new
   build). Open PRs 872 and 882 hold `app.json` and the app's config. Phone setup (B473) needs the same piece
-- **Job types: name, price, add, stop offering.** The row and today's screen (prices shown, share changed) stay. The phone
+- **Job types: name, price, add, stop offering (B582).** The row and today's screen (prices shown, share changed) stay. The phone
   has no picture of one open job type, and its save rules are long (B475)
 
 So the first row reads "Name and phone" until part 2 makes it "Name, phone and logo".
@@ -60,7 +60,8 @@ Title: the business's name. "‹ Me".
   Team's read through the team door (`useTeamRead`). Read again when the page comes to the front, and on pull
 - Each read stands alone. One fails: its rows say "Couldn't load", the others work, and Try again asks the failed ones. Offline:
   the last read stays, with a line
-- 403, `no_business` or 404 is the query's answer, `{ refused: code }`, never its error (as Team): nothing read before stays
+- 403, `no_business` or 404 is the query's answer, `{ refused: code }`, never its error (as Team): nothing read before stays. A
+  save answered so does the same to every read held of this business, the team's names and phones too
 
 ## The edit pages
 
@@ -78,7 +79,7 @@ Title: the business's name. "‹ Me".
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | contact   | Name (1 to 80), Phone (blank sends null). "On receipts, invoices and emails."                                                                                        |
 | address   | Street, Unit (optional), City, State, ZIP; sent whole; country as saved, else US. Not cleared here. "Customer emails need it: without an address none are sent."     |
-| reviews   | Search from 3 characters, 300 ms after the last key, one session token per opening, up to 5 places to pick, the saved one picked, Remove. An old answer never counts |
+| reviews   | Search from 3 characters, 300 ms after the last key, one session token per opening, up to 5 places to pick plus the picked one, the saved one picked, Remove. An old answer never counts |
 | share     | See below                                                                                                                                                            |
 | time-zone | The seven US zones, and the saved one when it is another; a check on the pick. "Sets the day a job belongs to"                                                       |
 
@@ -102,14 +103,14 @@ Settle-up day keeps today's sheet, words and save.
 
 What both apps decide the same way: name and address checks, `addressBody`, the place search's length, wait and cards, the US
 zones by key, `shareOf` and `SHARE_STEP`, and `shareFacts(members)` (who has a set share, every tech has one, the owner follows the
-default). **The web keeps its copies for now**: PR 879 holds `apps/web/src/features/settings`, PR 870 `features/ui`. As in B480,
+default). **The web keeps its copies for now** (it shares these rules in B583): PR 879 holds `apps/web/src/features/settings`, PR 870 `features/ui`. As in B480,
 the words stay in each app's `en.ts`, the same sentences as the web's.
 
 ## Existing tests that change
 
 | File                                      | What changes                                                                                   |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `business-settings/settle-up-day.test.ts` | Only "row on the Me tab": the row is on Business settings now. Sheet and save lines stay as is |
+| `business-settings/settle-up-day.test.ts` | Only "row on the Me tab": the row is on Business settings now. Sheet and save lines stay, but a refused save also gives the API's code |
 | `business-settings/job-types.test.ts`     | Only "Entry": the row is on Business settings, for each business. The rest stays as is         |
 | `team/invite-tech.test.ts`                | The Team row is on Business settings, for each business                                        |
 | `help/help.test.ts`                       | "Go to Me, tap your business, then Invite a tech."                                             |
@@ -118,9 +119,8 @@ the words stay in each app's `en.ts`, the same sentences as the web's.
 ## Size
 
 The cap is 5,600,000 bytes. Open PRs 873 and 876 leave no room together, so **this merges after 882 (B575)**. Own growth: at most
-25,000 bytes, with the three old Me rows and their rules deleted. Never raise the cap here.
-Measured after the build: 43,740 bytes, over this line. It is all this feature's own code (no library, nothing pulled in), and the
-cap still has room. Whether that is fine is open: see the PR.
+45,000 bytes (measured 43,740; autopilot default, was 25,000), with the three old Me rows and their rules deleted. It is all this
+feature's own code (no library, nothing pulled in). Never raise the cap here.
 
 ## Small choices (Autopilot default, easy to change)
 

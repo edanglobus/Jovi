@@ -1,12 +1,18 @@
 // Business settings' reads as hooks (B476). Rules in ../read.ts. On while the app is in front, and stale at
 // once: another person may have changed the business.
 import { ApiFailure, codeOf, type Refused } from "@jovi/shared";
-import { queryOptions, type UseQueryResult, useQuery } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  queryOptions,
+  type UseQueryResult,
+  useQuery,
+} from "@tanstack/react-query";
 import { useCallback } from "react";
 import { api } from "../../auth";
 import { useAppActive } from "../../shell";
+import { refuseTeam } from "../../team";
 import { type JobTypesLoad, readJobTypes } from "../job-types";
-import { detailsOptions, type Read, splitOptions } from "../read";
+import { detailsKey, detailsOptions, type Read, splitKey, splitOptions } from "../read";
 
 export const jobTypesKey = (businessId: string) => ["jobTypePercents", businessId] as const;
 
@@ -22,6 +28,17 @@ export const jobTypesOptions = (businessId: string) =>
     },
     retry: false,
   });
+
+/** The access is gone: what is held of this business makes room for the refusal, names and phones too. */
+export function refuseBusiness(client: QueryClient, businessId: string, refused: Refused) {
+  client.setQueriesData({ queryKey: detailsKey(businessId) }, refused);
+  client.setQueriesData({ queryKey: splitKey(businessId) }, refused);
+  const jobTypes = jobTypesKey(businessId);
+  // The share sheet's read is under this key and has the techs in it.
+  client.removeQueries({ queryKey: [...jobTypes, "sheet"] });
+  client.setQueriesData({ queryKey: jobTypes, exact: true }, { status: "refused", ...refused });
+  refuseTeam(client, businessId, refused);
+}
 
 export const errorCodeOf = (error: Error | null): string | null =>
   error ? (codeOf(error) ?? "internal_error") : null;

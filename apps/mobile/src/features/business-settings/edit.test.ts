@@ -9,6 +9,7 @@ import {
   details,
   failure,
   hold,
+  member,
   NAME,
   NOW,
   OFFLINE,
@@ -192,6 +193,34 @@ describe("Every edit page", () => {
       expect(shown).not.toContain("Typed Name");
     }
     expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("Given the API answers 403 or 404 to a save, then nothing read before of this business stays in memory, also the team's names and phones", async () => {
+    for (const part of ["contact", "share"] as const) {
+      reset();
+      world.data.members = [member("Carlos", { phone: "+15125550163" })];
+      const refusal = failure(403, "permission_denied");
+      Object.assign(world.answers, { updateBusinessDetails: refusal, setBusinessSplit: refusal });
+      const screen = await mount(() => ({ page: useBusiness(A), edit: useBusinessEdit(A, part) }));
+      const sheetKey = ["jobTypePercents", A, "sheet"];
+      screen.client.setQueryData(sheetKey, { members: world.data.members });
+      const held = () =>
+        JSON.stringify(
+          screen.client
+            .getQueryCache()
+            .getAll()
+            .map((query) => query.state.data),
+        );
+      expect(held()).toContain("+15125550163");
+
+      screen.current.edit.set({ name: "Typed Name", percent: "45" } as never);
+      await screen.settle();
+      void screen.current.edit.save();
+      await screen.settle();
+
+      expect(held(), part).not.toMatch(/Carlos|5550163|Greenville|Type 1|"defaultTechPercent"/);
+      expect(screen.current.page.view.kind, part).toBe("refused");
+    }
   });
 
   it("Given a background read brings a new value, then the typed one does not change", async () => {

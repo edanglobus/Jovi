@@ -138,6 +138,10 @@ export async function mount<T>(use: () => T) {
       screen.current = use();
       for (const run of pending.splice(0)) run();
     },
+    /** The person went back: every effect is cleaned up. */
+    unmount() {
+      for (const kept of cells) (kept as Partial<Effect> | null | undefined)?.stop?.();
+    },
     async settle(ms = 0) {
       // React draws a change at once, so its effects' timers start before time passes.
       if (isDirty) screen.render();

@@ -6,8 +6,7 @@ import type { ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { backToBusiness } from "../hooks/use-invite";
-import { useTeam } from "../hooks/use-team";
+import { backToBusiness, useTeam } from "../hooks/use-team";
 import type { TeamView, TechRow, WaitingRow } from "../team";
 
 export function TeamScreen({ businessId }: { businessId: string }) {
