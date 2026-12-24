@@ -6,7 +6,7 @@
 // 2026-12-23-0002-undo-invoice-paid, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-1721-invoice-went-out-paid
 import { z } from "zod";
-import { customerNote, estimateLineSchema, linesInput, taxBasisPoints } from "./estimates";
+import { customerNote, estimateLineSchema, pricedLinesInput, taxBasisPoints } from "./estimates";
 import { businessAddressSchema } from "./identity";
 import { paymentMethods } from "./jobs";
 import { defineRoute } from "./route";
@@ -128,7 +128,7 @@ export const createInvoice = defineRoute({
   idempotent: true,
   params: jobParams,
   body: inBusiness.extend({
-    lines: linesInput
+    lines: pricedLinesInput
       .optional()
       .describe("Leave out to copy the approved estimate or the job's price or charged amount"),
     taxBasisPoints: taxBasisPoints
@@ -185,7 +185,7 @@ export const editInvoice = defineRoute({
   access: "job.close",
   params: invoiceParams,
   body: inBusiness.extend({
-    lines: linesInput.optional(),
+    lines: pricedLinesInput.optional(),
     taxBasisPoints: taxBasisPoints.optional(),
     note: customerNote.optional(),
   }),

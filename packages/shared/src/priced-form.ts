@@ -1,13 +1,8 @@
 // The typed form an estimate and an invoice share (B334, B562): items, tax and a note, checked into the
 // request's body. A problem is a code, the words are each app's. No sum of money here: totals are the API's.
 // Spec: agent-os/specs/2026-12-23-2230-web-create-invoice
-import {
-  customerNote,
-  type Estimate,
-  type EstimateLineInput,
-  estimateLimits,
-  estimateLineInputSchema,
-} from "./contract/estimates";
+import { type Estimate, type EstimateLineInput, estimateLimits } from "./contract/estimates";
+import { cleanLines, oneLine } from "./control-characters";
 import { type Cents, centsOfText, formatMoney } from "./money";
 
 export type PricedFormLine = { text: string; quantity: string; price: string };
@@ -76,7 +71,7 @@ export const pricedFormChanged = (form: PricedForm, saved: PricedSaved | null): 
 
 /** A line with every field blank is not an item: it is dropped on save. */
 export const isBlankPricedLine = (line: PricedFormLine): boolean =>
-  `${line.text}${line.quantity}${line.price}`.trim() === "";
+  oneLine(`${line.text}${line.quantity}${line.price}`) === "";
 
 const wholeNumber = (text: string, min: number, max: number): number | undefined => {
   const value = /^\d+$/.test(text.trim()) ? Number(text) : undefined;
@@ -85,12 +80,11 @@ const wholeNumber = (text: string, min: number, max: number): number | undefined
 
 export type ReadField<Value> = { value: Value } | { problem: PricedFormProblem };
 
+// Texts are cleaned, not refused: a saved one may be older than the contract's rule (B571).
 function readText(text: string): ReadField<string> {
-  const value = text.trim();
+  const value = oneLine(text);
   if (value === "") return { problem: "missing" };
-  if (value.length > estimateLimits.lineTextMaxChars) return { problem: "too_long" };
-  const isPlain = estimateLineInputSchema.shape.text.safeParse(value).success;
-  return isPlain ? { value } : { problem: "invalid" };
+  return value.length > estimateLimits.lineTextMaxChars ? { problem: "too_long" } : { value };
 }
 
 /** A whole number from `min` to `max`. */
@@ -113,9 +107,8 @@ function readTax(text: string): ReadField<number> {
 }
 
 function readNote(text: string): ReadField<string> {
-  const value = text.trim();
-  if (value.length > estimateLimits.noteMaxChars) return { problem: "too_long" };
-  return customerNote.safeParse(value).success ? { value } : { problem: "invalid" };
+  const value = cleanLines(text);
+  return value.length > estimateLimits.noteMaxChars ? { problem: "too_long" } : { value };
 }
 
 /** The body to send, or what is wrong by field, in the order the fields show. */

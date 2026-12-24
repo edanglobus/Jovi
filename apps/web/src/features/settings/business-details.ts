@@ -8,6 +8,7 @@ import {
   formatDay,
   type GooglePlace,
   nextSettleUpOn,
+  oneLine,
   toE164,
   WEEK_MONDAY_FIRST,
   weekdayName,
@@ -24,7 +25,7 @@ export type FieldErrors = Partial<Record<string, TextKey>>;
 
 export const NAME_MAX_LENGTH = 80;
 export const checkName = (name: string): FieldErrors =>
-  name.trim() === "" ? { name: "settings.name.wrong" } : {};
+  oneLine(name) === "" ? { name: "settings.name.wrong" } : {};
 
 /** Blank is right: it clears the phone. */
 export const checkPhone = (phone: string): FieldErrors =>
