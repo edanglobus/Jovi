@@ -11,9 +11,10 @@ import {
   viewAllBusiness,
 } from "../ui";
 
-/** Nothing today, nothing waiting and no tech owing: maybe a business with no job at all (B286). */
+/** Nothing today, nothing waiting, no unpaid invoice and no tech owing: maybe a business with no job at all (B286). */
 export const isEmptyDashboard = (board: Board): boolean =>
   board.openNow.length + board.today.length + board.closed.length + board.needsYouCount === 0 &&
+  board.unpaid === null &&
   (board.totals.techsOweCents ?? 0) === 0;
 
 /** "4 min" under an hour, "1 h 5 min" after, never below zero (the browser's clock may be behind). */

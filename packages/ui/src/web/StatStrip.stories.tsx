@@ -41,6 +41,18 @@ const drawn = [
   { label: "Canceled", value: "5", line: "5% of jobs, 7% by Nov 22", bars },
 ];
 
+/** Lines between numbers with no bars (Figma 375:7339). */
+export const Divided: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-6 bg-bg-page p-6 font-sans">
+      <StatStrip items={items} divided />
+      <div className="w-[342px]">
+        <StatStrip items={items} divided />
+      </div>
+    </div>
+  ),
+};
+
 /** With the months behind each number (Figma 375:5730). */
 export const WithBars: StoryObj = {
   render: () => (

@@ -1,7 +1,5 @@
 // The months of the business since it started. Asked again on window focus and on Try again
 // (TanStack Query); no polling. The year lives in the URL search; pressing a chip navigates.
-import { codeOf } from "@jovi/shared";
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useBusinesses } from "../../auth";
 import { useOnline, viewAllBusiness } from "../../ui";
@@ -17,6 +15,7 @@ import {
 } from "../archive";
 import { insightsState, mayExport } from "../insights";
 import { useExport } from "./use-export";
+import { useRead } from "./use-read";
 
 export function useArchive() {
   const businesses = useBusinesses();
@@ -25,21 +24,17 @@ export function useArchive() {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const navigate = useNavigate();
 
-  const query = useQuery({
+  const query = useRead({
     queryKey: ["insights", "history", businessId],
     queryFn: () => readHistoryMonths({ businessId: businessId as string }),
     enabled: businessId !== null,
-    staleTime: 0,
   });
   const state = insightsState(businessId, {
-    isPending: query.isPending,
-    hasData: query.data !== undefined,
+    ...query,
     isEmpty: query.data !== undefined && archiveEmpty(query.data.months),
-    errorCode: query.error ? (codeOf(query.error) ?? "internal") : null,
     online,
   });
-  // Access gone: the held months must not show.
-  const answer = state === "error" ? undefined : query.data;
+  const answer = query.data;
   const years = answer?.years.map((one) => one.year) ?? [];
   const year = archiveYear(search, years);
   // The pressed year's jobs (B211); nothing to ask until the months (and time zone) are held.
@@ -68,8 +63,6 @@ export function useArchive() {
     onOpenMonth: (href: string) => {
       void navigate({ href });
     },
-    onRetry: () => {
-      void query.refetch();
-    },
+    onRetry: query.refetch,
   };
 }

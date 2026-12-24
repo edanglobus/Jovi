@@ -20,6 +20,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
 import type { LinkComponent, LinkProvider } from "../src/features/ui";
 import { finishedValue, moneyValue, novemberOf142 } from "./owner-insights.fake";
+import { callAgainValue, returningValue } from "./returning-customers.fake";
 
 export const A = "0193b6a0-7c00-7000-8000-00000000000a";
 export const B = "0193b6a0-7c00-7000-8000-00000000000b";
@@ -157,6 +158,8 @@ const usual: Answers = {
   getMonthInsights: (input) => ok(monthValue(monthOf(input))),
   getOwnerInsights: (input) => ok(finishedValue(monthOf(input), novemberOf142)),
   getMoneyToActOn: () => ok(moneyValue()),
+  getReturningCustomers: (input) => ok(returningValue(monthOf(input))),
+  listCallAgain: () => ok(callAgainValue()),
   listBalances: () => ok({ balances: [] }),
   listMembers: () => ok({ members: [] }),
   listMyBusinesses: () =>
@@ -242,6 +245,8 @@ export type Pages = {
   compare: Page;
   /** One tech's page (B460); its route's param is `techId`. */
   tech?: Page;
+  /** Customers who come back (B465). */
+  customers?: Page | undefined;
   /** Around every page, where the app's shell is. */
   shell?: (page: ReactNode) => ReactNode;
   LinkProvider: typeof LinkProvider;
@@ -265,6 +270,7 @@ function makeRouter(pages: Pages, url: string) {
       at("/insights/history", pages.history),
       at("/insights/compare", pages.compare),
       ...(pages.tech ? [at("/insights/techs/$techId", pages.tech)] : []),
+      ...(pages.customers ? [at("/insights/customers", pages.customers)] : []),
       at("/jobs", () => <h1>Jobs</h1>),
       at("/money", () => <h1>Money</h1>),
     ]),
@@ -351,6 +357,12 @@ export const url = () => router.state.location.href;
 /** The shown page moves to another URL, as Back or a link in the app does. */
 export async function goTo(next: string) {
   act(() => router.history.push(next));
+  await settle();
+}
+
+/** The browser's Back. */
+export async function goBack() {
+  await act(async () => router.history.back());
   await settle();
 }
 

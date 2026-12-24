@@ -3,15 +3,10 @@ import type { OwnerInsights } from "@jovi/shared";
 import { ChartCard, ChartLegend, ColumnChart, RunningChart, StatStrip } from "@jovi/ui/web";
 import { AppLink } from "../../ui";
 import { keptCard, moneyWent, numberItems } from "../owner";
-import { CardsRow } from "./CardsRow";
+import { CardsRow, TOP_WIDTHS } from "./CardsRow";
 
 /** The charts and lists give it each row's own href. */
 export const rowLink = <AppLink href="">{null}</AppLink>;
-
-const TOP_WIDTHS = [
-  { min: 320, grow: 9 },
-  { min: 460, grow: 22 },
-];
 
 export function MonthCards({ insights }: { insights: OwnerInsights }) {
   const { chart, ...kept } = keptCard(insights);

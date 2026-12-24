@@ -1,36 +1,31 @@
 // The rows of Settings, Business: words and checks, plain so they are tested without a browser.
 // Spec: agent-os/specs/2026-12-23-0013-web-settings-business
 import {
+  type AddressForm,
   type BusinessAddress,
   type BusinessDetails,
   basisPointsOfText,
   DEFAULT_LOCALE,
   DEFAULT_SETTLE_UP_WEEKDAY,
   formatDay,
-  type GooglePlace,
+  isBusinessName,
+  isBusinessPhone,
+  missingAddressFields,
   nextSettleUpOn,
-  oneLine,
-  toE164,
+  US_ZONES,
   WEEK_MONDAY_FIRST,
   weekdayName,
 } from "@jovi/shared";
 import { type TextKey, t } from "../../i18n";
 
-/** The business search asks Google from 3 characters (contract `min(3)`)... */
-export const PLACE_SEARCH_MIN_LENGTH = 3;
-/** ...300 ms after the last key, as the address search does (each call is billed). */
-export const PLACE_SEARCH_WAIT_MS = 300;
-
 /** The line under each wrong field, by field name. */
 export type FieldErrors = Partial<Record<string, TextKey>>;
 
-export const NAME_MAX_LENGTH = 80;
 export const checkName = (name: string): FieldErrors =>
-  oneLine(name) === "" ? { name: "settings.name.wrong" } : {};
+  isBusinessName(name) ? {} : { name: "settings.name.wrong" };
 
-/** Blank is right: it clears the phone. */
 export const checkPhone = (phone: string): FieldErrors =>
-  phone.trim() === "" || toE164(phone).ok ? {} : { phone: "settings.phone.wrong" };
+  isBusinessPhone(phone) ? {} : { phone: "settings.phone.wrong" };
 
 /** "8.25%" -> 825; blank, or only the "%" left, -> null (none); not a rate -> undefined. */
 export const taxRateOf = (typed: string): number | null | undefined =>
@@ -55,8 +50,6 @@ export const ADDRESS_FIELDS = [
   { key: "postalCode", labelKey: "settings.address.zip", maxLength: 20 },
 ] as const satisfies readonly { key: string; labelKey: TextKey; maxLength: number }[];
 
-export type AddressForm = Record<(typeof ADDRESS_FIELDS)[number]["key"], string>;
-
 export const addressForm = (address: BusinessAddress | null): AddressForm => ({
   street: address?.street ?? "",
   unit: address?.unit ?? "",
@@ -75,26 +68,8 @@ const ADDRESS_LINES = {
   postalCode: "settings.address.zipMissing",
 } as const;
 
-export function checkAddress(form: AddressForm): FieldErrors {
-  const errors: FieldErrors = {};
-  for (const key of ["street", "city", "region", "postalCode"] as const) {
-    if (form[key].trim() === "") errors[key] = ADDRESS_LINES[key];
-  }
-  return errors;
-}
-
-/** US pilot: a first address is a US one; a saved country is never changed here. */
-const DEFAULT_COUNTRY = "US";
-
-/** The whole address, as the API wants it: never one part. */
-export const addressBody = (form: AddressForm, saved: BusinessAddress | null) => ({
-  street: form.street.trim(),
-  unit: form.unit.trim() || null,
-  city: form.city.trim(),
-  region: form.region.trim(),
-  postalCode: form.postalCode.trim(),
-  country: saved?.country ?? DEFAULT_COUNTRY,
-});
+export const checkAddress = (form: AddressForm): FieldErrors =>
+  Object.fromEntries(missingAddressFields(form).map((key) => [key, ADDRESS_LINES[key]]));
 
 const API_LINES: FieldErrors = {
   name: "settings.name.wrong",
@@ -115,18 +90,6 @@ export function fieldErrors(details: readonly { path: string }[]): FieldErrors {
     if (line) errors[field] = line;
   }
   return errors;
-}
-
-/** The search text as asked: trimmed, or nothing when too short. */
-export function placeSearchText(text: string): string | undefined {
-  const trimmed = text.trim();
-  return trimmed.length >= PLACE_SEARCH_MIN_LENGTH ? trimmed : undefined;
-}
-
-/** The cards: the picked place first when the search did not find it, then the search's. */
-export function placeCards(picked: GooglePlace | null, found: GooglePlace[]): GooglePlace[] {
-  if (!picked || found.some((place) => place.placeId === picked.placeId)) return found;
-  return [picked, ...found];
 }
 
 /** The line under the search field for a failed search. */
@@ -150,20 +113,13 @@ export function settleUpCloses(business: BusinessDetails, picked: number, now: D
   return formatDay(day, DEFAULT_LOCALE);
 }
 
-/** The time zones of the US pilot, east to west, by the name people use for them. */
-const US_ZONES: Readonly<Record<string, TextKey>> = {
-  "America/New_York": "settings.zone.eastern",
-  "America/Chicago": "settings.zone.central",
-  "America/Denver": "settings.zone.mountain",
-  "America/Phoenix": "settings.zone.arizona",
-  "America/Los_Angeles": "settings.zone.pacific",
-  "America/Anchorage": "settings.zone.alaska",
-  "Pacific/Honolulu": "settings.zone.hawaii",
-};
+type UsZone = (typeof US_ZONES)[keyof typeof US_ZONES];
 
+/** The zones of the US pilot by the name people use for them, any other by its generic name. */
 function zoneName(timeZone: string): string {
-  const key = US_ZONES[timeZone];
-  if (key) return t(key);
+  const zones: Readonly<Record<string, UsZone | undefined>> = US_ZONES;
+  const key = zones[timeZone];
+  if (key) return t(`settings.zone.${key}`);
   const parts = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
     timeZone,
     timeZoneName: "longGeneric",
@@ -177,9 +133,3 @@ export const zoneText = (timeZone: string): string =>
     name: zoneName(timeZone),
     city: (timeZone.split("/").at(-1) ?? timeZone).replaceAll("_", " "),
   });
-
-/** The list: the US zones, and the saved one when it is another. */
-export function zoneOptions(saved: string): string[] {
-  const zones = Object.keys(US_ZONES);
-  return zones.includes(saved) ? zones : [...zones, saved];
-}

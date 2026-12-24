@@ -462,8 +462,8 @@ describe("compare page permissions", () => {
     expect(shown()).toContain("Calculating revenue…");
   });
 
-  it("Given either month answers 403 or 404, when the page shows, then the held numbers no longer show and the error state shows", async () => {
-    for (const code of ["permission_denied", "not_found"]) {
+  it("Given either month answers 403, 404 or no business, then a 500, when the page shows, then the held numbers no longer show and the error state shows", async () => {
+    for (const code of ["permission_denied", "not_found", "no_business"]) {
       client.clear();
       api.month = monthAnswer();
       await open();
@@ -474,6 +474,11 @@ describe("compare page permissions", () => {
 
       expect(shown(), code).not.toContain("$18,420");
       expect(shown(), code).toContain("Reports couldn't load");
+
+      api.month = () => failed("internal");
+      await reload();
+
+      expect(shown(), code).not.toContain("$18,420");
     }
   });
 });

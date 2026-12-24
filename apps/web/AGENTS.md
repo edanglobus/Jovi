@@ -79,7 +79,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Step 4, `/setup/techs` (B472): techs or alone, and the default tech share. Continue sends `setBusinessSplit` (also
     unchanged; never when alone), then `worksAlone` when it is not what is saved (B537: a failure keeps the page),
     then `confirmGetStartedSetup` (B488: 5 s at most, a failure never blocks).
-    The share's field, checks and example are `features/ui`'s (`ShareField`, `ShareStep`, `shareOf`, `exampleShares`)
+    The share's field and example are `features/ui`'s (`ShareField`, `ShareStep`, `exampleShares`), its rules (`shareOf`, `stepShare`) `@jovi/shared`'s
   - Step 5, `/setup/invite` (B290): the shared invite form of `features/ui` (`useInvite`, `InviteBody`, B479) by a
     picture of the message, which never holds the real link. After a send only Continue. A create's 403 or 404
     keeps the form here (no `onLost`). Setup never imports team or settings
@@ -103,7 +103,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
   focus goes in and back; `/settings?edit=share` opens one at once, B472). A row's form is mounted only while open: `useRowForm` (checks, one save at a
   time, problems) inside `RowForm`. Save sends only that row's field, then asks every read on screen again.
-  Words and checks in `business-details.ts`; the logo row acts at once (`use-business-logo.ts`; the send, `LogoTile` and `ReceiptPreview` are `features/ui`'s, shared with setup). Tech
+  Words in `business-details.ts`, the rules in `@jovi/shared` (`business-settings-rules.ts`, the phone's too, B583); the logo row acts at once (`use-business-logo.ts`; the send, `LogoTile` and `ReceiptPreview` are `features/ui`'s, shared with setup). Tech
   share and Team need `team.manage` in the same business (`use-team-rows.ts`, `tech-share.ts`): always say who
   keeps their own share; its example money is `exampleSplit` from `@jovi/shared`. No `business.manage`: no
   Business tab, `/settings` shows My account. The receipt preview is not drawn under 900 px. Looks in
@@ -131,7 +131,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   words; the API orders the rows, never sort them here. Buttons of Needs you: Assign opens the
   calendar's `AssignJob` on Today (`hooks/use-assigning.ts`), Review and Settle up are links
   (`/jobs`, `moneyQuestionsHref`, `moneySettleHref`), Money ones only when Money shows the
-  same business. A failed schedule is said in its card only; a held one that can't reload shows
+  same business. The unpaid invoices row (B590, the board's `unpaid`) is always last and not in "3 more"; its
+  Review opens `UNPAID_JOBS_HREF`. A failed schedule is said in its card only; a held one that can't reload shows
   the page's "Couldn't refresh" banner.
   A day with no jobs keeps the whole page (B559): `EmptyRow`s, and `HourLines` in the schedule. An empty board in the
   drawer's business (first with `job.create`) asks `searchJobs` (`businessId`, `limit` 1) on the same poll (B286): with
@@ -278,7 +279,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   change replaces it with `/insights`, B212; the first id and none then the same id are not a
   change, B216).
   Unpaid and Estimates (B463): their own ask of today's numbers (`use-money-to-act-on.ts`), whatever month shows,
-  not under 10 jobs ever and not on a tech's page. Rows and words in `money-to-act-on.ts`, cards in `MoneyCards`
+  not under 10 jobs ever and not on a tech's page. Rows and words in `money-to-act-on.ts`, cards in `ActOnCards`
+  Customers who come back (B465): the third card of that row (`ComeBackCard`) and its page `/insights/customers`
+  (`useReturningCustomers`, month as Insights' through `use-url-month.ts`). Two reads: `getReturningCustomers` for the
+  shown month, and `listCallAgain`, always as of today and never asked without `customer.view` in the same business
+  (`use-call-again.ts`). Words and rows in `returning-customers.ts`. Under 10 jobs ever the page goes to Insights
+  Every read of this feature goes through `hooks/use-read.ts` (B566): a 403, 404 or `no_business` takes the place of what
+  is held, so a later failure can't bring it back, and drops every other held answer of that business (what is on
+  screen is asked again). The key's third part is the business. Never call `useQuery` for a page's read here
   `/insights/history` (B189): Monthly archive from `/v1/history/months`, years (`Segmented`) from the URL
   search `year` (`archiveYear`), a row per month that opens `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no years or table.
