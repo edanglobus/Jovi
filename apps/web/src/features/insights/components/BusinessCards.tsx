@@ -21,7 +21,7 @@ import {
   paymentsCard,
   techsCard,
 } from "../owner";
-import { CardsRow } from "./CardsRow";
+import { CardsRow, HALVES } from "./CardsRow";
 import { rowLink } from "./MonthCards";
 
 type Props = { insights: OwnerInsights };
@@ -104,7 +104,6 @@ function PaymentsCard({ insights, canSettle }: PaidProps) {
   );
 }
 
-const HALVES = { minWidth: 420 };
 const HOURS_WIDTHS = [
   { min: 480, grow: 13 },
   { min: 280, grow: 3 },

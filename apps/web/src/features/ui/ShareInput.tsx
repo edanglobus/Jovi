@@ -1,9 +1,8 @@
 // The default tech share's field and its − and + (B474), in Settings and setup (B472). Each page sets
 // them in its own line.
+import { shareOf, stepShare } from "@jovi/shared";
 import { Icon } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { stepPercent } from "./percent-step";
-import { SHARE_STEP, shareOf } from "./tech-share";
 import "./share-input.css";
 
 /** Typed text with a % after it, one number to the eye. */
@@ -42,7 +41,7 @@ export function ShareField({
   );
 }
 
-/** − or +, by 5 from what is typed; from `saved` when that is no share. */
+/** − or + from what is typed; from `saved` when that is no share. */
 export function ShareStep({
   way,
   value,
@@ -56,14 +55,14 @@ export function ShareStep({
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
-  const by = way === "lower" ? -SHARE_STEP : SHARE_STEP;
+  const by = way === "lower" ? -1 : 1;
   return (
     <button
       type="button"
       aria-label={t(way === "lower" ? "ui.percent.lower" : "ui.percent.raise")}
       className="share-step"
       disabled={disabled}
-      onClick={() => onChange(String(stepPercent(shareOf(value) ?? saved, by)))}
+      onClick={() => onChange(String(stepShare(shareOf(value) ?? saved, by)))}
     >
       <Icon name={way === "lower" ? "minus" : "plus"} size={18} />
     </button>

@@ -86,7 +86,13 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
   const dayName = (month: string, day: number, form: "long" | "short" = "short") =>
     t("insights.dayOfMonth", { month: monthWord(month, form), day });
   /** "$16,260 by Nov 22" while the month runs, "$20,800 in October" once it is over. */
-  const beforeLine = ({ before, isRunning }: OwnerInsights, value: string | null) =>
+  const beforeLine = (
+    {
+      before,
+      isRunning,
+    }: { before: { month: string; throughDay: number } | null; isRunning: boolean },
+    value: string | null,
+  ) =>
     before === null || value === null
       ? null
       : isRunning
@@ -498,6 +504,8 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
     jobTypeName,
     jobTypesCard,
     nothingToName,
+    dayName,
+    beforeLine,
     techsCard,
     busyCard,
     gotAwayCard,

@@ -68,7 +68,7 @@ export {
   seesOwnOnly,
   settleSide,
 } from "./balances";
-// What Business settings decides on the phone (B476); the web moves to it later.
+// What Business settings decides, the same in both apps (B476, B583).
 export {
   type AddressForm,
   addressBody,
