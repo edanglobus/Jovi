@@ -10,7 +10,7 @@ import { useShellScreen } from "../features/auth";
 import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
 import "../features/new-job";
-import { useOfferPresses } from "../features/notifications";
+import { useOfferPresses, usePushTaps } from "../features/notifications";
 import { lockedSheetOptions, QueryProvider, sheetOptions } from "../features/shell";
 import { useOpenOffer } from "../features/tech-job";
 import { t } from "../i18n";
@@ -20,6 +20,7 @@ import { t } from "../i18n";
 export default function RootLayout() {
   const screen = useShellScreen();
   useOfferPresses(useOpenOffer(screen === "tabs"));
+  usePushTaps(screen === "tabs");
   // The same picture as the start screen in app.json, so nothing jumps while the session loads.
   if (screen === "loading") {
     return (

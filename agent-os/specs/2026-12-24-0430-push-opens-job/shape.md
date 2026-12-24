@@ -46,7 +46,7 @@ does not change. `actions` come from the signed-in person's token, never from th
 `push-tap.ts` (plain TS, beside `offer-press.ts`) reads `data` as untrusted: `notificationId`,
 `businessId` and `userId` must be uuids, `category` a text, `jobId` a uuid or null. A category this
 build does not know is `"unknown"`, as in the inbox (B511): Today. Anything else wrong: nothing opens.
-The two readers get one check for ids, not a copy.
+The two readers share one check of the data (`push-data.ts`), not a copy.
 
 No job (`evening_summary`, `new_device_login`, `export_ready`): the notification center
 opens, where its row is.
@@ -62,9 +62,9 @@ opens, where its row is.
 5. Two taps waiting: only the newest opens
 6. No time limit: opening a screen changes nothing. The 30 s of B361 is for answers
 
-Then the hook `usePushTaps(signedIn)` (root layout, next to `useOfferPresses`) opens it once `index`
-has sent the person to Today (`usePathname()` is not `/`, learning of #658); no longer signed in by
-then: dropped. `openPushTarget(target, shown, router)`: already on top with the same business:
+The hook `usePushTaps(signedIn)` (root layout, next to `useOfferPresses`) tells the reader what
+shows (`shows()`); the tap also waits there until `index` has sent the person to Today
+(`usePathname()` is not `/`, learning of #658); no longer signed in by then: dropped. `openPushTarget(target, shown, router)`: already on top with the same business:
 `replace`, so no second copy; Today or the center already on top: nothing; else `push`, as the
 inbox does, so a half-typed close stays below.
 
@@ -109,5 +109,5 @@ Assign button while Today has. Changing it in `openTarget` changes the inbox and
 ## Touches
 
 `apps/mobile/src/features/notifications`, `apps/mobile/src/app/_layout.tsx`,
-`apps/mobile/AGENTS.md`, `agent-os/specs/2026-12-22-1130-offer-push-buttons` (a correction). No tables.
+`apps/mobile/AGENTS.md`, `packages/shared/src/contract/api-failure.ts` (its name, for the log), `agent-os/specs/2026-12-22-1130-offer-push-buttons` (a correction). No tables.
 Not `tech-job`, `board` or `today` (PR 876), not `packages/ui` (PR 873). PRs 873 and 878 also add lines to `_layout.tsx`.
