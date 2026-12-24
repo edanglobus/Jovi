@@ -53,7 +53,7 @@ Business dates and months play no part. Each has one result:
 
 ## Database
 
-New migration `20261224100000_money_to_act_on.sql` (check at build: later than `origin/pre-develop` and open
+New migration `20261224130000_money_to_act_on.sql` (check at build: later than `origin/pre-develop` and open
 PRs). Functions only; it replaces none, so it can't clash with #877.
 
 - `documents.unpaid_sent(business)`: `sent_at`, `total_cents` of each row of `documents.unpaid_invoices`, joined
