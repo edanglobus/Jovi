@@ -11,8 +11,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { CodeStep } from "../components/CodeStep";
 import { DeleteLines, UnsentWork } from "../components/DeleteAccountParts";
+import { EmailedCode } from "../components/EmailedCode";
 import { useDeleteAccount } from "../hooks/use-delete-account";
 
 /** Design: v4/v0-release/phone-delete-account.png (B324). The code step has no picture: it is the
@@ -60,7 +60,7 @@ export function DeleteAccountScreen() {
             />
           ) : null}
           {view.code ? (
-            <CodeStep
+            <EmailedCode
               {...view.code}
               hasError={view.message !== null}
               isBusy={isBusy}

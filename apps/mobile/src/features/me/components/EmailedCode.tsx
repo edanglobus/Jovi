@@ -17,7 +17,7 @@ type Props = {
   edit?: { label: string; onPress: () => void };
 };
 
-export function CodeStep(props: Props) {
+export function EmailedCode(props: Props) {
   const { digits, sentTo, hasError, isBusy, onChange, resend, onResend, edit } = props;
   return (
     <View style={styles.step}>

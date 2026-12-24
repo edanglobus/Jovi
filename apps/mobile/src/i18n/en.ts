@@ -1214,8 +1214,6 @@ export const en = {
   "notifications.hear.offerLine": "Accept it or pass",
   "notifications.hear.changed": "A job changes",
   "notifications.hear.changedLine": "Or is canceled",
-  "notifications.hear.week": "A week is closed",
-  "notifications.hear.weekLine": "See it in Money",
   "notifications.hear.choose": "Choose what you hear about",
   "notifications.loading": "Loading notifications…",
   "notifications.failed": "We couldn't load your notifications.",

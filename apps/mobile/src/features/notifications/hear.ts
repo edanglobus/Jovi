@@ -9,7 +9,7 @@ export interface HearRow {
   line?: string;
 }
 
-/** What a business sends to who sees every job, then to who takes jobs. Neither: nothing. */
+/** What a business sends to who sees every job, then to who takes jobs. An owner may do both. Neither: nothing. */
 export function hearRows(actions: BusinessActions): HearRow[] {
   const can = (action: PermissionKey) =>
     Object.values(actions).some((list) => list.includes(action));
@@ -33,7 +33,6 @@ export function hearRows(actions: BusinessActions): HearRow[] {
       title: t("notifications.hear.changed"),
       line: t("notifications.hear.changedLine"),
     },
-    { icon: "wallet", title: t("notifications.hear.week"), line: t("notifications.hear.weekLine") },
   ];
   return [...(can("job.view_all") ? owner : []), ...(can("job.accept") ? tech : [])];
 }

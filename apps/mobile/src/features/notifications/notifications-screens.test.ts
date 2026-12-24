@@ -1,6 +1,11 @@
 // Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354), "Notifications" and "Permissions": the
 // inbox, its settings and "Don't miss a job", on the real routes.
-import type { ListedNotification, NotificationSetting, NotificationSwitch } from "@jovi/shared";
+import {
+  type ListedNotification,
+  type NotificationSetting,
+  type NotificationSwitch,
+  permissionKeys,
+} from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bad,
@@ -52,7 +57,8 @@ const EXPORT = "0193b6a0-7c00-7000-8000-0000000000e1";
 const TOM = "0193b6a0-7c00-7000-8000-0000000000d2";
 const NOW = "2026-12-24T18:30:00.000Z";
 const AT = "2026-12-24T18:25:00.000Z";
-const OWNER = ["job.view_all", "balance.view_all"];
+/** The owner role holds every action of the catalog. */
+const OWNER = [...permissionKeys];
 const TECH = ["job.accept"];
 const HEAR = "You hear from us when";
 
@@ -194,18 +200,18 @@ describe("the list", () => {
 describe("nothing yet", () => {
   const rowsAfter = (page: Page, titles: string[]) =>
     page.words().filter((word) => titles.includes(word));
-  const OWNER_ROWS = ["A tech takes a job", "A job is closed", "A tech gives a job back"];
-  const TECH_ROWS = ["You get a job offer", "A job changes", "A week is closed"];
-  const ALL = [...OWNER_ROWS, ...TECH_ROWS];
+  const ALL_JOBS_ROWS = ["A tech takes a job", "A job is closed", "A tech gives a job back"];
+  const TECH_ROWS = ["You get a job offer", "A job changes"];
+  const ALL = [...ALL_JOBS_ROWS, ...TECH_ROWS];
 
-  it('Given an owner with no notifications, then "Nothing new" and "You hear from us when" show with a tech takes a job, a job is closed and a tech gives a job back, and nothing about a week', async () => {
+  it('Given an owner, who holds every permission, with no notifications, then "Nothing new" and "You hear from us when" show with a tech takes a job, a job is closed, a tech gives a job back, you get a job offer and a job changes, and nothing about a week', async () => {
     seen.businesses = { [A]: OWNER };
 
     const inbox = await open(InboxRoute);
 
     expect(inbox.words()).toContain("Nothing new");
     expect(inbox.words()).toContain(HEAR);
-    expect(rowsAfter(inbox, ALL)).toEqual(OWNER_ROWS);
+    expect(rowsAfter(inbox, ALL)).toEqual(ALL);
     expect(inbox.reads("A tech takes a job", "Or nobody does in time, so you can send it on")).toBe(
       true,
     );
@@ -214,13 +220,12 @@ describe("nothing yet", () => {
     expect(inbox.text()).not.toMatch(/week/i);
   });
 
-  it("Given a tech with no notifications, then the card says you get a job offer, a job changes and a week is closed; given someone who is both, then all six", async () => {
+  it("Given a tech with no notifications, then the card says only you get a job offer and a job changes; given an owner of one business who is a tech in another, then all five, each once", async () => {
     const tech = await open(InboxRoute);
     const techRows = rowsAfter(tech, ALL);
     const lines = [
       tech.reads("You get a job offer", "Accept it or pass"),
       tech.reads("A job changes", "Or is canceled"),
-      tech.reads("A week is closed", "See it in Money"),
     ];
     await leave();
     seen.businesses = { [A]: OWNER, [B]: TECH };
@@ -228,16 +233,17 @@ describe("nothing yet", () => {
     const both = await open(InboxRoute);
 
     expect(techRows).toEqual(TECH_ROWS);
-    expect(lines).toEqual([true, true, true]);
+    expect(lines).toEqual([true, true]);
+    expect(tech.text()).not.toMatch(/week/i);
     expect(rowsAfter(both, ALL)).toEqual(ALL);
   });
 
-  it('Given someone with `job.view_all` but not `balance.view_all`, then "A job is closed" says nothing about an amount', async () => {
+  it('Given someone with `job.view_all` but not `balance.view_all` or `job.accept`, then only the first three show, and "A job is closed" says nothing about an amount', async () => {
     seen.businesses = { [A]: ["job.view_all"] };
 
     const inbox = await open(InboxRoute);
 
-    expect(rowsAfter(inbox, ALL)).toEqual(OWNER_ROWS);
+    expect(rowsAfter(inbox, ALL)).toEqual(ALL_JOBS_ROWS);
     expect(inbox.text()).not.toMatch(/amount/i);
   });
 

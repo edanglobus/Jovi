@@ -47,7 +47,7 @@ base** on both. The gain comes from the style sheets, frames and rows deleted be
 | `EditPage`: gets `back` and the words of Save from its caller | `features/shell`               | `business-settings/EditPage` and `me/EditScreen`                      |
 | `ReadNote` (`text`, `line?`, `isError?`, `retry?`)            | `features/shell`               | `StateBox`, `ScheduleStateCard`, `OfflineNote`, Account's `StateCard` |
 
-Deleted too: `Header`, `SwitchRow`, `NotificationRow`, `NotificationsLinks`, `AgendaRow`, `DeleteCode` (one code step for both screens), unused words in `en.ts`.
+Deleted too: `Header`, `SwitchRow`, `NotificationRow`, `NotificationsLinks`, `AgendaRow`, `DeleteCode` (`EmailedCode` for both screens), unused words in `en.ts`.
 
 ## Me
 
@@ -74,7 +74,8 @@ All `GroupCard` and `ListRow`. `me-links.ts` holds the rows; the paths and label
 - **A row**: title; line "Bright Home, 9:41 AM"; not read yet: a `Badge` "New" at its end (a dot and bold words said nothing to a screen reader).
   Read: a chevron, and only when a press opens something. A read row that opens nothing is no button: its press does nothing today
 - **Empty**, from the picture: "Nothing new", a card "You hear from us when", and "Choose what you hear about", which opens the settings.
-  The rows follow what the API really sends each person, so two differ from the picture: "A week is closed" goes to techs, not owners
+  The rows follow what the API really sends, by permission, not by role. The picture's "A week is closed" is out: the category
+  exists, but nothing sends it yet. Add the row with the code that sends it
 
 | Who            | Row                     | Line                                                        |
 | -------------- | ----------------------- | ----------------------------------------------------------- |
@@ -83,9 +84,8 @@ All `GroupCard` and `ListRow`. `me-links.ts` holds the rows; the paths and label
 |                | A tech gives a job back | So you can send it to someone else                          |
 | `job.accept`   | You get a job offer     | Accept it or pass                                           |
 |                | A job changes           | Or is canceled                                              |
-|                | A week is closed        | See it in Money                                             |
 
-Someone with both gets both, owner rows first. With neither: "Nothing new" and no card or link
+An owner holds every permission, so gets all five, the `job.view_all` rows first. With neither: "Nothing new" and no card or link
 
 - **Settings**: the same switches in a `GroupCard`, "Always on" as the line, the business chips as today
 - **Off or not asked yet**: a card row with a bell, the words and a small button that does what it does today
@@ -117,6 +117,7 @@ All others stay as they are (`inbox.ts` still gives title, business and time apa
 
 - Split into five parts: one PR for about 50 files would hide a mistake in a money screen, and two parts are in open PRs
 - The rows that the picture and the API say differently follow the API
+- `EmailedCode` stays apart from log in's `CodeStep`: it says where the code went, can change the email, and its error is the page's
 - Decided while building: "Turn on notifications" is a row that opens the explainer (its button would say the same words twice); the
   settings page is titled "Notification settings", as its row on Me; the rows of "You hear from us when" are `CheckRow`s with an icon in
   a round mark, as in the picture; `backOr(href)` in the shell is the one "back, or there" of these pages; ReadNote's `line` keeps My schedule's second sentence

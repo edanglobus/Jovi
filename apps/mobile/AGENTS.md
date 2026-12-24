@@ -72,7 +72,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Me, Account and Notifications (B354)
 
-- `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `CodeStep.tsx` the emailed code of both flows
+- `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `EmailedCode.tsx` the emailed code of both flows
 - The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
   it follows what the API sends, so a new category changes it too
 

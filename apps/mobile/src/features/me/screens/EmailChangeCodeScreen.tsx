@@ -1,6 +1,6 @@
 import { Redirect, router } from "expo-router";
 import { AccountEditPage } from "../components/AccountEditPage";
-import { CodeStep } from "../components/CodeStep";
+import { EmailedCode } from "../components/EmailedCode";
 import { useEmailChangeCode } from "../hooks/use-email-change-code";
 
 /** The email change code step (B278, D1). */
@@ -11,7 +11,7 @@ export function EmailChangeCodeScreen() {
   const { title, message, button } = view;
   return (
     <AccountEditPage view={{ title, message, button }} disabled={!view.complete} onSubmit={confirm}>
-      <CodeStep
+      <EmailedCode
         digits={view.digits}
         sentTo={view.body}
         edit={{ label: view.edit, onPress: () => router.back() }}

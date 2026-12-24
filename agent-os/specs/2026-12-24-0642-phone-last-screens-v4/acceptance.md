@@ -27,9 +27,9 @@ Each line becomes one test with the same words. Screens run on `apps/mobile/test
 - [x] Given a row, when pressed, then it is marked read and opens the same page as before; given a saved export, then its file
 - [x] Given a read row that opens nothing, then it is no button and has no chevron
 - [x] Given 60 notifications, then each is its own item of the list, in one card, and the end of the list asks for the next page
-- [x] Given an owner with no notifications, then "Nothing new" and "You hear from us when" show with a tech takes a job, a job is closed and a tech gives a job back, and nothing about a week
-- [x] Given a tech with no notifications, then the card says you get a job offer, a job changes and a week is closed; given someone who is both, then all six
-- [x] Given someone with `job.view_all` but not `balance.view_all`, then "A job is closed" says nothing about an amount
+- [x] Given an owner, who holds every permission, with no notifications, then "Nothing new" and "You hear from us when" show with a tech takes a job, a job is closed, a tech gives a job back, you get a job offer and a job changes, and nothing about a week
+- [x] Given a tech with no notifications, then the card says only you get a job offer and a job changes; given an owner of one business who is a tech in another, then all five, each once
+- [x] Given someone with `job.view_all` but not `balance.view_all` or `job.accept`, then only the first three show, and "A job is closed" says nothing about an amount
 - [x] Given no notifications, when "Choose what you hear about" is pressed, then the settings open
 - [x] Given loading, failed or no connection, then its words show, with Try again for the last two, which asks again
 - [x] Given the settings, then each switch shows its state, a locked one is on, can't change and says "Always on", and a change that fails goes back with its line

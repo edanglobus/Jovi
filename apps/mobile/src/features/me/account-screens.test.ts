@@ -258,7 +258,11 @@ describe("Account", () => {
 
   // `PasswordInput` itself hides, shows and hides again (packages/ui): the pages must tell it when.
   it("Given a password field, then it is hidden, Show shows it, and it hides again once sent", async () => {
-    api.routes.changePassword = never;
+    Object.assign(api.routes, {
+      changePassword: never,
+      setUsername: never,
+      requestEmailChange: never,
+    });
     const edit = await open(ChangePasswordRoute);
     await edit.type("Current password", PASSWORD);
     await edit.type("New password", NEW_PASSWORD);
@@ -272,9 +276,22 @@ describe("Account", () => {
       expect(field.sending).toBeFalsy();
     }
     expect(edit.parts("PasswordInput").map(({ sending }) => sending)).toEqual([true, true]);
-    await leave();
-    expect((await open(ChangeUsernameRoute)).parts("PasswordInput")).toHaveLength(1);
-    expect((await open(ChangeEmailRoute)).parts("PasswordInput")).toHaveLength(1);
+    for (const [route, label, value, save] of [
+      [ChangeUsernameRoute, "Username", "dani.fixes", "Save username"],
+      [ChangeEmailRoute, "New email", NEW_EMAIL, "Send code"],
+    ] as const) {
+      await leave();
+      const page = await open(route);
+      await page.type(label, value);
+      await page.type("Password", PASSWORD);
+      const before = page.parts("PasswordInput");
+      await page.press(save);
+
+      expect(before).toHaveLength(1);
+      expect(before[0]).toMatchObject({ showLabel: "Show", hideLabel: "Hide" });
+      expect(before[0]?.sending).toBeFalsy();
+      expect(page.parts("PasswordInput").map(({ sending }) => sending)).toEqual([true]);
+    }
   });
 
   it("Given the code page with no change in memory, then Change email opens; given a wrong code, then its line shows; given the wait is over, then a new code can be asked", async () => {
