@@ -2,20 +2,10 @@
 // type, Date, Start time and Length, the push line, Cancel and Save changes, and Tech busy.
 // What shows and what is sent: ../edit.ts and ../hooks/use-edit-job.ts.
 import { businessClock } from "@jovi/shared";
-import { Button as PanelButton } from "@jovi/ui/web";
+import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { Card, inputStyle, LengthChips, labelText, Problem } from "../../new-job";
-import {
-  Banner,
-  Button,
-  buttonStyle,
-  Dialog,
-  Icon,
-  muted,
-  OverPanel,
-  offStyle,
-  text,
-} from "../../ui";
+import { Banner, PanelCheck } from "../../ui";
 import {
   dateOptions,
   type EditOption,
@@ -135,12 +125,12 @@ export function EditJobForm({
 export function EditJobFooter({ edit, timeZone }: { edit: EditJobView; timeZone: string }) {
   return (
     <>
-      <PanelButton variant="secondary" size="sm" onClick={edit.onCancel}>
+      <Button variant="secondary" size="sm" onClick={edit.onCancel}>
         {t("jobs.edit.cancel")}
-      </PanelButton>
-      <PanelButton size="sm" onClick={() => edit.onSave(timeZone)} disabled={edit.sending}>
+      </Button>
+      <Button size="sm" onClick={() => edit.onSave(timeZone)} disabled={edit.sending}>
         {t("jobs.edit.save")}
-      </PanelButton>
+      </Button>
     </>
   );
 }
@@ -150,30 +140,17 @@ export function EditBusyCheck({ edit, timeZone }: { edit: EditJobView; timeZone:
   const { busy } = edit;
   if (!busy) return null;
   return (
-    <OverPanel>
-      <Dialog
-        title={busy.title}
-        role="dialog"
-        onClose={edit.onChangeTime}
-        icon={<Icon name="warning" />}
-      >
-        <p style={{ ...text("body"), ...muted, margin: 0 }}>{busy.words}</p>
-        <Button onPress={edit.onChangeTime}>{t("jobs.edit.changeTime")}</Button>
-        <button
-          type="button"
-          onClick={() => edit.onSaveAnyway(timeZone)}
-          disabled={edit.sending}
-          style={{
-            ...buttonStyle("ghost"),
-            border: "none",
-            background: "transparent",
-            color: "var(--color-accent)",
-            ...(edit.sending && offStyle),
-          }}
-        >
-          {t("jobs.edit.saveAnyway")}
-        </button>
-      </Dialog>
-    </OverPanel>
+    <PanelCheck
+      icon="warning"
+      title={busy.title}
+      description={busy.words}
+      main="stay"
+      stay={{ label: t("jobs.edit.changeTime"), onPress: edit.onChangeTime }}
+      go={{
+        label: t("jobs.edit.saveAnyway"),
+        onPress: () => edit.onSaveAnyway(timeZone),
+        disabled: edit.sending,
+      }}
+    />
   );
 }

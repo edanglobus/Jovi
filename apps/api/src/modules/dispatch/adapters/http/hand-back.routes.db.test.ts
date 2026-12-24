@@ -349,6 +349,23 @@ describe("POST /v1/jobs/{jobId}/hand-back against the real database", () => {
     expect(await handedBackNotices(jobId)).toHaveLength(1);
   }, 60_000);
 
+  // Spec: agent-os/specs/2026-12-24-0040-clean-after-deploy
+  it("given a refused hand back, when it answers 409 `illegal_status_change`, then its Idempotency-Key is not kept", async () => {
+    const s = await shop(1);
+    const [ann] = s.techs as [Person];
+    const jobId = await acceptedJob(s, [ann]);
+    await move(s, ann, jobId, "on_the_way");
+    await move(s, ann, jobId, "arrived");
+    const key = randomUUID();
+
+    const response = await handBack(ann, s.businessId, jobId, "Flat tire", key);
+
+    expect([response.status, await codeOf(response)]).toEqual([409, "illegal_status_change"]);
+    expect(
+      await db.admin`select key from platform.idempotency_keys where key = ${key}`,
+    ).toHaveLength(0);
+  }, 60_000);
+
   it("given a tech who handed a job back, when they ask for the job's work, then they get 404 (the address and customer are gone)", async () => {
     const s = await shop(1);
     const [ann] = s.techs as [Person];

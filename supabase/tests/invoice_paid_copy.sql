@@ -5,7 +5,7 @@
 -- invoice-files.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(4);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000452' || tag)::uuid
@@ -32,7 +32,7 @@ insert into customers.customers (id, business_id, phone, name, email, last_addre
   (pg_temp.id('d01'), pg_temp.a(), '+15551452001', 'Carla', 'carla@example.com', '1 Main St', 1);
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
   select pg_temp.job(n), pg_temp.a(), pg_temp.id('d01'), pg_temp.id('e00'), '1 Main St', pg_temp.ann()
-    from generate_series(1, 8) n;
+    from generate_series(1, 7) n;
 
 -- A draft with one line (2 x 4500, tax 825).
 create function pg_temp.draft(n int) returns void language plpgsql as $$
@@ -79,12 +79,11 @@ update documents.invoices
  where id = pg_temp.inv(6);
 select pg_temp.mark_paid(6, 'check', '2026-12-26 02:00:00+00');
 
--- 7 went out paid before issued_on existed. 8 is as 1.
-select pg_temp.sent(7, 'cash'), pg_temp.sent(8, null);
+-- 7 went out paid before issued_on existed.
+select pg_temp.sent(7, 'cash');
 set local session_replication_role = replica;
 update documents.invoices set issued_on = null where id = pg_temp.inv(7);
 set local session_replication_role = origin;
-select pg_temp.mark_paid(8, 'check', '2026-12-25 02:00:00+00');
 
 grant usage on schema extensions to jovi_api;
 -- As the API for Ann: the outcome, or the SQLSTATE, so each line fails on its own.
@@ -125,16 +124,6 @@ create function pg_temp.expected(n int, mark jsonb) returns jsonb language sql a
     jsonb_build_object('invoiceId', pg_temp.inv(n), 'emailId', true, 'paid', mark is not null, 'logoId', null)
     || case when mark is null then '{}' else jsonb_build_object('paidMark', mark) end)
 $$;
-
--- The API version before B452 does not say that it reads paidMark.
-create temp table asked_by_old on commit drop as select pg_temp.resend(8) as outcome;
-select is(
-  jsonb_build_array((select outcome from asked_by_old), pg_temp.item(8)),
-  jsonb_build_array('resent', jsonb_set(pg_temp.expected(8, null), '{0,paid}', 'true')),
-  'Given the API version from before this shipped, when it resends a paid invoice, then the queue item has no paidMark, so that version can still run it'
-);
--- From here on as the API of now, which sets this in each send and resend.
-set local documents.paid_mark = 'on';
 
 create temp table asked on commit drop as
   select array[pg_temp.resend(1), pg_temp.resend(2), pg_temp.send(4, 'zelle'), pg_temp.send(5, null)] as outcomes;

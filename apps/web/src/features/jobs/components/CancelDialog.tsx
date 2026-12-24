@@ -1,113 +1,64 @@
 // Cancel this job? (B227, design jobs-cancel-job-reason 212:10356): the line under the title,
 // four reasons (Other opens a short text field), then Keep job (the safe choice) and Cancel job.
-import type { CSSProperties } from "react";
+import { Button, DrawerPicks, FormNote, Input } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Button, Dialog, muted, OverPanel, text } from "../../ui";
-import { CANCEL_OTHER_MAX, cancelChoices } from "../cancel";
+import { PanelCheck } from "../../ui";
+import { CANCEL_OTHER_MAX, type CancelChoice, cancelChoices } from "../cancel";
 import type { CancelView } from "../hooks/use-cancel";
-
-const row = (picked: boolean): CSSProperties => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-xs)",
-  padding: "var(--space-md)",
-  borderRadius: "var(--radius-md)",
-  border: `1px solid ${picked ? "var(--color-accent)" : "transparent"}`,
-  background: picked ? "var(--color-accent-soft)" : "var(--color-soft)",
-});
-
-const field: CSSProperties = {
-  ...text("body"),
-  padding: "var(--space-sm)",
-  borderRadius: "var(--radius-sm)",
-  border: "1px solid var(--color-separator)",
-  background: "var(--color-surface)",
-  color: "var(--color-ink)",
-};
 
 export function CancelDialog({ cancel, line }: { cancel: CancelView; line: string }) {
   if (!cancel.open) return null;
   const { failure } = cancel;
   return (
-    <OverPanel>
-      <Dialog title={t("jobs.cancel.title")} role="dialog" onClose={cancel.onClose}>
+    <PanelCheck
+      title={t("jobs.cancel.title")}
+      description={line}
+      stay={{ label: t("jobs.cancel.keep"), onPress: cancel.onClose }}
+      go={{
+        label: t("jobs.cancel.send"),
+        onPress: cancel.onSend,
+        disabled: !cancel.sendable || cancel.sending,
+        destructive: true,
+      }}
+    >
+      <DrawerPicks
+        label={t("jobs.cancel.reasons")}
+        items={cancelChoices().map(({ value, label }) => ({ id: value, name: label }))}
+        picked={cancel.choice}
+        onPick={(id) => cancel.onChoice(id as CancelChoice)}
+      />
+      {cancel.choice === "other" ? (
+        <Input
+          label={t("jobs.cancel.otherHint")}
+          hideLabel
+          placeholder={t("jobs.cancel.otherHint")}
+          maxLength={CANCEL_OTHER_MAX}
+          value={cancel.other}
+          onChange={(event) => cancel.onOther(event.target.value)}
+        />
+      ) : null}
+      {failure ? (
         <div
           style={{
-            alignSelf: "stretch",
             display: "flex",
-            flexDirection: "column",
+            flexWrap: "wrap",
+            alignItems: "center",
             gap: "var(--space-sm)",
-            textAlign: "start",
           }}
         >
-          <p style={{ ...text("body"), ...muted, margin: 0 }}>{line}</p>
-          {cancelChoices().map(({ value, label }) => {
-            const picked = cancel.choice === value;
-            return (
-              <div key={value} style={row(picked)}>
-                <label
-                  style={{
-                    ...text("headline"),
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "var(--space-sm)",
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="cancel-reason"
-                    checked={picked}
-                    onChange={() => cancel.onChoice(value)}
-                  />
-                  {label}
-                </label>
-                {value !== "other" ? null : picked ? (
-                  <input
-                    type="text"
-                    aria-label={t("jobs.cancel.otherHint")}
-                    placeholder={t("jobs.cancel.otherHint")}
-                    maxLength={CANCEL_OTHER_MAX}
-                    value={cancel.other}
-                    onChange={(event) => cancel.onOther(event.target.value)}
-                    style={field}
-                  />
-                ) : (
-                  <span style={{ ...text("footnote"), ...muted }}>
-                    {t("jobs.cancel.otherHint")}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-          {failure ? (
-            <div
-              role="alert"
-              style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}
-            >
-              <p style={{ ...text("subhead"), margin: 0, color: "var(--color-danger)" }}>
-                {failure.message}
-              </p>
-              {failure.tryAgain ? (
-                <Button variant="ghost" onPress={cancel.onRetry} disabled={cancel.sending}>
-                  {t("jobs.cancel.tryAgain")}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-sm)" }}>
-            <Button variant="ghost" onPress={cancel.onClose}>
-              {t("jobs.cancel.keep")}
-            </Button>
+          <FormNote tone="error">{failure.message}</FormNote>
+          {failure.tryAgain ? (
             <Button
-              variant="danger"
-              onPress={cancel.onSend}
-              disabled={!cancel.sendable || cancel.sending}
+              variant="secondary"
+              size="sm"
+              onClick={cancel.onRetry}
+              disabled={cancel.sending}
             >
-              {t("jobs.cancel.send")}
+              {t("jobs.cancel.tryAgain")}
             </Button>
-          </div>
+          ) : null}
         </div>
-      </Dialog>
-    </OverPanel>
+      ) : null}
+    </PanelCheck>
   );
 }
