@@ -63,8 +63,8 @@ The web `ui` folder has a style also named `oneLine`: import the text helper fro
 - An estimate or invoice text with such a character is cleaned on save, no longer refused as "invalid"
 - Feedback puts a space where a control character was, as every other text does; it used to close the gap. Two
   tests (`help.test.ts`, `help-page.dom.test.tsx`) expect "second" and now expect "sec ond"
-- An installed phone app that sends a tab in an invite or sign up name gets a 400 until it updates: rare, and the
-  form stays filled
+- An installed phone app that sends a tab in an invite or sign up name, or a control character in a hand-back reason
+  or a fix request note, gets a 400 until it updates: rare, and the form stays filled
 
 ## Other open PRs
 

@@ -8,4 +8,4 @@ Spec approved by: Edan (backlog row, same rule as B552, derived by autopilot) on
 - [x] 3. Contract: `dispatch`, `jobs`, `ledger`, `estimates`, `invoices`, `support`, `identity`; `pnpm contract`
 - [x] 4. Shared: `priced-form.ts`, `feedback-steps.ts`, `help.ts`, `auth/email-login.ts`
 - [x] 5. Apps: clean where `shape.md` says
-- [ ] 6. `pnpm verify` green, reviewers (code, security), retro
+- [x] 6. `pnpm verify` green, reviewers (code, security), retro
