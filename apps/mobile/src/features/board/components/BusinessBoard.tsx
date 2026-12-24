@@ -58,7 +58,7 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
   const view = { now: readAt, businessId, businesses: signedIn?.businesses ?? {}, me };
   const closed = closedCard(board, view);
   const open = (href: Href) => router.push(href);
-  const pick = (job: BoardJob) => setPicked(jobsBehind(job, board));
+  const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
   const pressButton = (button: NeedButton) => {
     setCallFailed(false);
     if ("href" in button) open(button.href);

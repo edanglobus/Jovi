@@ -48,6 +48,7 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-0900-u
 
 - [x] Given a late, on a job or later job, when it is tapped, then Job actions opens with Open the job and Cancel job; each only when the person may
 - [x] Given 2 jobs not closed, or a tech with a second open job, when the row is tapped, then Job actions lists the others too, so each can be canceled
+- [x] Given another open job the person may neither open nor cancel, when Job actions opens, then it is not listed
 - [x] Given Undo of a sent job, then only the board, calendar, schedule and Jobs list are read again, and no offer's distance is measured again
 - [x] Given Cancel job, then the reason sheet, its sends, its answers and the "Job canceled." line work as before
 - [x] Given an iPhone, when Cancel job is pressed, then the reason sheet opens only after Job actions is gone
