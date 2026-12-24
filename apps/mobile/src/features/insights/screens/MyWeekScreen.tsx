@@ -32,9 +32,11 @@ function MyWeek(props: MyWeekScreenProps & { userId: string; canOpen: boolean })
     <OwnPayPage
       title={t("myWeek.title")}
       back={{ label: t("myMonth.title"), onPress: () => router.dismissTo("/my-month") }}
-      steps={week}
-      words={{ back: t("myWeek.back"), forward: t("myWeek.forward") }}
-      onStep={step}
+      stepper={{
+        steps: week,
+        words: { back: t("myWeek.back"), forward: t("myWeek.forward") },
+        onStep: step,
+      }}
     >
       {body.kind === "week" ? (
         <WeekCards body={body} />

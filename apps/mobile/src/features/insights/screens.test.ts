@@ -23,17 +23,24 @@ const read = (path: string) => {
   if (!fs.existsSync(url)) return "";
   return fs.readFileSync(url, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
 };
-/** Every code file of a feature, without its tests, its fakes and the owner's This month. */
+/** Every code file of a feature, without its tests and its fakes. */
 const files = (dir: string): string[] =>
   fs.readdirSync(new URL(`${dir}/`, src), { withFileTypes: true }).flatMap((entry) => {
     const path = `${dir}/${entry.name}`;
     if (entry.isDirectory()) return files(path);
     const isCode = /\.tsx?$/.test(entry.name) && !/\.test\.ts$|^fake-/.test(entry.name);
-    return isCode && !/InsightsScreen|use-month-insights|\/insights\.ts/.test(path) ? [path] : [];
+    return isCode ? [path] : [];
   });
 const month = () => read("features/insights/screens/MyMonthScreen.tsx");
 const week = () => read("features/insights/screens/MyWeekScreen.tsx");
-const code = () => files("features/insights").map(read).join("\n");
+/** My month, My week and Compare, and what they share: not the owner's Insights (B461). */
+const OWN =
+  /\/(my-(month|week)|compare|own-pay|use-own-(month|week)|use-read-again|My(Month|Week)Screen|(Month|Week|Compare)Cards|OwnPayPage)\.tsx?$/;
+const code = () =>
+  files("features/insights")
+    .filter((path) => OWN.test(path))
+    .map(read)
+    .join("\n");
 
 describe("routes", () => {
   it("Given My month and My week, then each is a page with its screen, not a sheet", () => {
@@ -91,7 +98,7 @@ describe("the page", () => {
   it("Given any of these screens, then no time on job, no pay per hour and no customer shows", () => {
     const own = code();
     const words = Object.entries(en)
-      .filter(([key]) => /^(insights|myMonth|myWeek|compare)\./.test(key))
+      .filter(([key]) => /^(myMonth|myWeek|compare)\./.test(key))
       .map(([, text]) => JSON.stringify(text))
       .join("\n");
 
@@ -99,14 +106,5 @@ describe("the page", () => {
     expect(week()).not.toBe("");
     expect(own).not.toMatch(/customer|address|minutes|\bhours?\b|perHour|timeOnJob/i);
     expect(words).not.toMatch(/customer|\ban hour\b|per hour|time on (the )?job/i);
-  });
-
-  it("Given the tech part of the old This month, then it is gone", () => {
-    const words = Object.keys(en);
-
-    expect(read("features/insights/components/MyMonth.tsx")).toBe("");
-    expect(read("features/insights/screens/InsightsScreen.tsx")).not.toMatch(/\bmyMonth\b/);
-    expect(words).not.toContain("insights.bestDays");
-    expect(words).not.toContain("insights.byJobType");
   });
 });

@@ -36,7 +36,7 @@ layout only, no `className` (`src/native-props.ts`).
 | `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic      |
 | `Card`        | `View` props; radius 24, padding 20                                                                                                                                                      |
 | `GroupCard`   | `title?`, `count?` or `amount?` (at the end of the band), `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                               |
-| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                               |
+| `ProgressBar` | `label` (read aloud), `value`, `max`, `steps?` (one piece each); shows no text (B330)                                                                                                    |
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                          |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `date?` (a small calendar page), `amount?`, `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check) |
 
@@ -65,10 +65,10 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
-| Name      | Props                                                                                                                                        |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset` |
-| `TabPage` | `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `start?` (logo), `end?` (a button), `topInset`, `children`               |
+| Name      | Props                                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                           |
+| `TabPage` | `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `start?` (logo), `end?` (a button), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
 
 `SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?` (a short state), `action?` `{label, onPress, disabled?}`
 (blue words across from the title), `subtitle?`, `lead?` (a sentence), `children`, `note?`, `footer?` (stays under what
@@ -99,17 +99,19 @@ VoiceOver reads a radio as one thing).
 Insights (B462, `design/v4/insights/phone-*.png`), the web's names where it has one. A `size` is 0 to 1, a `title` is the
 value in words, read aloud. The app words and sizes everything:
 
-| Name            | Props                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| `ChartCard`     | `title`, `topic?`, `line?`, `tint?` (the page's one blue card), `amount?` (false: its title is a sentence) |
-| `RunningChart`  | `days`, `lines` `{id, label, look, points}[]`, `marks?`: along the bottom of the tinted card               |
-| `BarList`       | `rows` `{id, label, value, line?, size?, isGray?}[]`, `top?` (the full blue one)                           |
-| `ColumnChart`   | `columns` `{id, label, title, top, value?, bars}[]`, `legend?`; large text: a list                         |
-| `StatStrip`     | `items` `{label, value, line?}[]`, two by two                                                              |
-| `DateStepper`   | `title`, `back`, `forward` `{label, onPress?}` (none: the arrow is off)                                    |
-| `MonthGrid`     | `weekdays`, `startsOn`, `days` `{day, amount, title, size, isToday?, onPress?}[]`, `top?`; narrow: a list  |
-| `CompareTable`  | `columns`, `rows` `{id, label, line, cells}[]`; three names, long names or narrow: a list under each row   |
-| `NumberColumns` | `columns` `{id, name, tone?, amount, lines}[]`: a big number per name; never a total                       |
+| Name            | Props                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `ChartCard`     | `title`, `topic?`, `line?`, `tint?` (the page's one blue card), `amount?` (false: its title is a sentence)         |
+| `RunningChart`  | `days`, `lines` `{id, label, look, points}[]`, `marks?`: along the bottom of the tinted card                       |
+| `BarList`       | `rows` `{id, label, value, line?, size?, isGray?, count?, lineEnd?, mark?}[]`, `top?` (the full blue one, or some) |
+| `ColumnChart`   | `columns` `{id, label, title, top, value?, bars}[]`, `legend?`, `isStacked?`; large text: a list                   |
+| `HeatGrid`      | `columns`, `rows` `{label, cells: {size, title}[]}[]`: one stop per row read aloud; `HeatLegend` `from`, `to`      |
+| `OutlineChart`  | `look` bars, line: what a card will hold; hidden from screen readers                                               |
+| `StatStrip`     | `items` `{label, value, line?}[]`, two by two                                                                      |
+| `DateStepper`   | `title`, `back`, `forward` `{label, onPress?}` (none: the arrow is off)                                            |
+| `MonthGrid`     | `weekdays`, `startsOn`, `days` `{day, amount, title, size, isToday?, onPress?}[]`, `top?`; narrow: a list          |
+| `CompareTable`  | `columns`, `rows` `{id, label, line, cells}[]`; three names, long names or narrow: a list under each row           |
+| `NumberColumns` | `columns` `{id, name, tone?, amount, lines}[]`: a big number per name; never a total                               |
 
 `useWide()` (`src/use-wide.ts`) asks more room than `useRoomy()`: false at 320 wide too.
 

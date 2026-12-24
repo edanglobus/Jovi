@@ -27,6 +27,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
   Limit: a key must come from code in `src/` that ran (then its word is there, whoever shows it), never from storage, the API or a package
+  (`packages/shared/src/insights/owner-insights.ts` is read too: its words load with Insights)
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
@@ -245,8 +246,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
-  API picks what each card says (`title.kind`) and every number; `owner.ts` turns an answer into
-  words and drawing sizes, `components/*Cards.tsx` draw it. Rows and "See the 5 jobs" (What got
+  API picks what each card says (`title.kind`) and every number; `ownerInsightWords` in `@jovi/shared`
+  (B461, the phone uses it too) turns an answer into words and sizes, `owner.ts` adds links, tips and tables, `components/*Cards.tsx` draw it. Rows and "See the 5 jobs" (What got
   away, B523) open `/jobs` by `jobsDrillHref`. Under 10 jobs ever: `FirstJobs` in place
   of the charts; payroll, the exports and the month picker stay. Settle up shows only when Money shows the business
   (`showsInMoney`). The
