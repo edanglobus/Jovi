@@ -10,6 +10,7 @@ import {
   api,
   arrow,
   B,
+  banner,
   button,
   changeBusinesses,
   endPage,
@@ -493,6 +494,24 @@ describe("one tech: permissions", () => {
     expect(held).toContain(PHONE);
     expect(shown()).not.toContain("$4,047");
     expect(document.body.innerHTML).not.toContain(PHONE);
+  });
+
+  it("Given a tech who is not found, then the months of Insights and of another tech stay held", async () => {
+    const pages = ["/insights", `/insights/techs/${DANI}?month=2026-11`];
+    await open("/insights");
+    await goTo(pages[1] as string);
+    await goTo(`/insights/techs/${MIKE}`);
+    const missing = title();
+    api.answers.getOwnerInsights = () => failed("internal");
+    const stale: boolean[] = [];
+
+    for (const at of pages) {
+      await goTo(at);
+      stale.push(banner("Couldn't refresh") !== undefined && keptCard() !== undefined);
+    }
+
+    expect(missing).not.toBe("Dani");
+    expect(stale).toEqual([true, true]);
   });
 
   it("Given no `export.run`, then no export button on both pages", async () => {

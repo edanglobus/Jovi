@@ -69,6 +69,9 @@ under that parent, (states) the parent's "go with the system standards": `design
 - [x] Given a read answers 403, 404 or no business after its names showed, then those names leave the screen (states)
 - [x] Given the refusal is followed by a 500, then the names and phones stay away, on every page of Insights (B566)
 - [x] Given one month is refused, then another month seen before does not show its held names (B566)
+- [x] Given the current month is refused and the shown month fails in the same reload, then the shown month's names and numbers leave, and each is asked once (B566)
+- [x] Given Insights is refused after this page was seen, then back here a 500 does not show its held names (B566)
+- [x] Given a tech who is not found, then the months of Insights and of another tech stay held (B566)
 
 ## States
 

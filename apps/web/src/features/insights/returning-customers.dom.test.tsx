@@ -854,6 +854,44 @@ describe("customers who come back: permissions", () => {
     expect(shown()).not.toContain("Hill Country Rentals");
     expect(shown()).toContain("Reports couldn't load");
   });
+
+  it("Given the current month is refused and the shown month fails in the same reload, then the shown month's names and numbers leave, and each is asked once", async () => {
+    const pages = [
+      { at: PAGE, id: "getReturningCustomers", held: "Hill Country Rentals" },
+      { at: "/insights", id: "getOwnerInsights", held: "Where the money went" },
+    ];
+    for (const code of ["permission_denied", "no_business"]) {
+      for (const { at, id, held } of pages) {
+        freshPage();
+        api.answers = {};
+        await open(`${at}?month=2026-11`);
+        const before = shown();
+        const asked = sentTo(id).length;
+        api.answers[id] = (input) => failed(input.query?.month === undefined ? code : "internal");
+
+        await reload();
+
+        expect(before, `${code} ${at}`).toContain(held);
+        expect(shown(), `${code} ${at}`).not.toContain(held);
+        expect(shown(), `${code} ${at}`).toContain("Reports couldn't load");
+        expect(sentTo(id).length - asked, `${code} ${at}`).toBe(2);
+      }
+    }
+  });
+
+  it("Given Insights is refused after this page was seen, then back here a 500 does not show its held names", async () => {
+    await open(PAGE);
+    const before = shown();
+    api.answers.getOwnerInsights = () => failed("permission_denied");
+    api.answers.getReturningCustomers = () => failed("internal");
+    await goTo("/insights");
+
+    await goTo(PAGE);
+
+    expect(before).toContain("Hill Country Rentals");
+    expect(shown()).not.toContain("Hill Country Rentals");
+    expect(shown()).toContain("Reports couldn't load");
+  });
 });
 
 describe("customers who come back: states", () => {

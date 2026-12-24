@@ -12,11 +12,32 @@ export interface Read<T> {
   enabled: boolean;
 }
 
+/** The reads that need `analytics.view_all`. The others have their own permission, or none. */
+const VIEW_ALL_READS = [
+  "owner",
+  "month",
+  "money-to-act-on",
+  "returning-customers",
+  "tech-pay",
+  "history",
+];
+
+/** The held reads a refusal is also about: all of the business's, or one tech's months when no such tech. */
+function alsoRefused([root, name, businessId, techId]: ReadKey, code: string) {
+  if (name === "owner" && techId && code === "not_found") {
+    return [[root, name, businessId, techId]];
+  }
+  return VIEW_ALL_READS.includes(name) ? VIEW_ALL_READS.map((one) => [root, one, businessId]) : [];
+}
+
 async function readOrDrop<T>(client: QueryClient, { queryKey, queryFn }: Read<T>) {
   const answer = await orRefused(queryFn);
-  // Refused for one month: what is held of the others is no longer theirs to see either.
   if (isRefused(answer)) {
-    client.removeQueries({ queryKey: queryKey.slice(0, 3), type: "inactive" });
+    for (const held of alsoRefused(queryKey, answer.refused)) {
+      client.removeQueries({ queryKey: held, type: "inactive" });
+      // On screen: the refusal takes the answer's place, as a removed one would be asked again and again.
+      client.setQueriesData({ queryKey: held, type: "active" }, (was: unknown) => was && answer);
+    }
   }
   return answer;
 }
