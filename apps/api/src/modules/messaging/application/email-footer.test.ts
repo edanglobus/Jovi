@@ -69,7 +69,7 @@ function setup(links = { secret: SECRET, publicApiUrl: PUBLIC_API_URL }) {
         business: { name: "Bright Home", address, logoId: null },
         number: 7,
         totalCents: toCents(120),
-        paid: "no",
+        paid: false,
         pdf: new Uint8Array([1]),
       });
       const message = sent.at(-1);

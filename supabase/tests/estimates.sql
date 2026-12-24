@@ -14,9 +14,11 @@ insert into auth.users (id, phone, phone_confirmed_at) values
 insert into identity.users (id, phone, name) values
   ('00000000-0000-0000-0000-0000000332a1', '+15550033201', 'Ann'),
   ('00000000-0000-0000-0000-0000000332b1', '+15550033202', 'Bob');
-insert into identity.businesses (id, name, time_zone) values
-  ('00000000-0000-0000-0000-00000033200a', 'Key Pro', 'America/New_York'),
-  ('00000000-0000-0000-0000-00000033200b', 'Bob Locks', 'America/Chicago');
+-- With a postal address: a send needs it (B333).
+insert into identity.businesses (id, name, time_zone, address_street, address_city, address_region,
+                                 address_postal_code, address_country) values
+  ('00000000-0000-0000-0000-00000033200a', 'Key Pro', 'America/New_York', '1 Broadway', 'New York', 'NY', '10004', 'US'),
+  ('00000000-0000-0000-0000-00000033200b', 'Bob Locks', 'America/Chicago', '1 Elm St', 'Dallas', 'TX', '75001', 'US');
 insert into identity.roles (id, business_id, key, name) values
   ('00000000-0000-0000-0000-0000000332ad', '00000000-0000-0000-0000-00000033200a', 'owner', 'Owner'),
   ('00000000-0000-0000-0000-0000000332bd', '00000000-0000-0000-0000-00000033200b', 'owner', 'Owner');
