@@ -1,6 +1,6 @@
 // Jobs tab (design/v4/calendar-customers/phone-jobs.png, B505): the search box, the chips, then the
 // groups of the owner's jobs or a tech's own list. What it says and asks is in jobs-tab.ts and search.ts.
-// Rendered as TabScreen children, so the tab title and Customers link stay the shell's.
+// Rendered as TabScreen children, so the tab title stays the shell's.
 import type { BusinessActions } from "@jovi/shared";
 import { colors, FilterChips, FormNote, space, textStyles } from "@jovi/ui";
 import { useRouter } from "expo-router";

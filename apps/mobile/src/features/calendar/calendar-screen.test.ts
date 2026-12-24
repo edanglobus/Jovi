@@ -30,13 +30,12 @@ const places = (code: string, parts: string[]) => parts.map((one) => code.indexO
 const sorted = (list: number[]) => [...list].sort((a, b) => a - b);
 
 describe("way in", () => {
-  it("Given Jobs, when the calendar button is pressed, then the calendar opens; the button is at the end of the title, beside Customers", () => {
+  it("Given Jobs, when the calendar button is pressed, then the calendar opens; the button is at the end of the title", () => {
     const button = part("CalendarButton");
     const layout = read("app/_layout.tsx");
     const line = layout.split("<Stack.Screen").find((one) => one.includes('name="calendar"')) ?? "";
 
     expect(jobsTab()).toMatch(/titleAction=\{\s*<CalendarButton\b/);
-    expect(jobsTab()).toMatch(/<CustomersLink\b/);
     expect(button).toContain("canOpenCalendar(");
     expect(button).toMatch(/<IconButton\b[\s\S]*icon="calendar"/);
     expect(jobsTab() + button).toMatch(/\.push\((?:"\/calendar"|calendarRoute)\)/);

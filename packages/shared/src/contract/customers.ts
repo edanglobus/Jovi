@@ -207,15 +207,19 @@ export const getCustomer = defineRoute({
   ],
 });
 
+/** The longest name and address an edit takes; the phone's fields stop there too. */
+export const CUSTOMER_NAME_MAX = 80;
+export const CUSTOMER_ADDRESS_MAX = 300;
+
 /** What an edit may change. A field left out stays as it is. */
 const customerEditFields = z.object({
-  name: cleanLine(z.string().trim().max(80))
+  name: cleanLine(z.string().trim().max(CUSTOMER_NAME_MAX))
     .nullable()
     .optional()
     .describe("null or blank clears it"),
   phone: phoneSchema.optional().describe("Typed any way; saved as E.164. It can't be cleared"),
   email: customerEmailSchema.nullable().optional().describe("Saved lower case; null clears it"),
-  lastAddress: cleanLine(z.string().trim().max(300))
+  lastAddress: cleanLine(z.string().trim().max(CUSTOMER_ADDRESS_MAX))
     .nullable()
     .optional()
     .describe("null or blank clears it. Saved jobs keep their own address"),
