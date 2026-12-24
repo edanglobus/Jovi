@@ -5,7 +5,6 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { buttonNamed, expand, fire, html } from "../../../test/react-tree";
 import { buttonStyle, EmptyState, ErrorState, LoadingState, OfflineBanner, PageHeader } from ".";
-import { drawerKeyDown, tabTarget } from "./drawer";
 
 describe("PageHeader", () => {
   it("Given a PageHeader with title, subtitle and an action, when it renders, then the title is the page's heading and the action sits at the inline end", () => {
@@ -32,40 +31,6 @@ describe("Button", () => {
       background: "var(--color-accent-fill)",
       color: "var(--color-accent-fill-ink)",
     });
-  });
-});
-
-// The keys of the old Dialog and the photo, until they are a `@jovi/ui/web` Dialog.
-describe("dialog keys", () => {
-  it("Given an open dialog, when Escape is pressed, then onClose runs; another key does nothing", () => {
-    const onClose = vi.fn();
-
-    drawerKeyDown({ key: "Enter" }, onClose);
-    expect(onClose).not.toHaveBeenCalled();
-    drawerKeyDown({ key: "Escape" }, onClose);
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("Given an open dialog, when Tab is pressed on its last control or Shift+Tab on its first, then focus wraps inside it", () => {
-    const [close, field, save] = ["close", "field", "save"];
-    const controls = [close, field, save];
-    const preventDefault = vi.fn();
-
-    expect(tabTarget({ key: "Tab", target: save, preventDefault }, controls)).toBe(close);
-    expect(tabTarget({ key: "Tab", shiftKey: true, target: close, preventDefault }, controls)).toBe(
-      save,
-    );
-    expect(tabTarget({ key: "Tab", target: "panel", preventDefault }, controls)).toBe(close);
-    expect(preventDefault).toHaveBeenCalledTimes(3);
-    expect(tabTarget({ key: "Tab", target: field, preventDefault }, controls)).toBeUndefined();
-    expect(tabTarget({ key: "Escape", target: save, preventDefault }, controls)).toBeUndefined();
-    expect(preventDefault).toHaveBeenCalledTimes(3);
-
-    const first = { focus: vi.fn() };
-    const last = { focus: vi.fn() };
-    drawerKeyDown({ key: "Tab", target: last, preventDefault }, vi.fn(), () => [first, last]);
-    expect(first.focus).toHaveBeenCalledTimes(1);
-    expect(last.focus).not.toHaveBeenCalled();
   });
 });
 

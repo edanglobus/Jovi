@@ -41,11 +41,8 @@ export {
   saveCorrection,
 } from "./correction";
 export { customerEmailQuery } from "./customer-email";
-// Calendar assign (B147): the Tech busy check.
-export { Dialog } from "./Dialog";
 // My account downloads a file too (B324): moved down from insights. Signed links: from notifications (B336).
 export { downloadFile, downloadLink } from "./download";
-export { drawerKeyDown, FOCUSABLE } from "./drawer";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 // Today's greeting (B483): moved down from the join page.
@@ -119,11 +116,11 @@ export {
   type NewJobSlot,
   useOpenNewJob,
 } from "./new-job-opener";
-// The job panel (B374): what still opens over it.
-export { OverPanel } from "./OverPanel";
 export { listenOnline, useOnline } from "./online";
 export { PageHeader } from "./PageHeader";
 export { PageSearch } from "./PageSearch";
+// The checks over the job and Assign panels (B549), and where the focus goes after one.
+export { PanelCheck, type PanelCheckProps } from "./PanelCheck";
 // Job drawer tech share (B260): the stepper moved down from team.
 export { PercentStepper } from "./PercentStepper";
 export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
@@ -168,6 +165,7 @@ export { type InviteView, useInvite } from "./use-invite";
 export { useLeaveCheck } from "./use-leave-check";
 export { msToNextMinute, useNow } from "./use-now";
 export { useOneAction } from "./use-one-action";
+export { useOpenerFocus } from "./use-opener-focus";
 // Customers and Team (B469): back to the row after a job in the same panel.
 export { useReturnFocus } from "./use-return-focus";
 // The correction preview's debounce, moved down from jobs (B241).

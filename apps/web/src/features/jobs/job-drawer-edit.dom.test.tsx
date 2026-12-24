@@ -8,7 +8,7 @@
 // (name jobTypeId, date, startTime) whose picked option reads "AC service call", "Today, Dec 20",
 // "4:30 PM"; Length chips are `<button aria-pressed>` inside [data-field="durationMinutes"];
 // a field's problem is `[data-error="<path>"]` inside that field's wrapper. The Tech busy dialog
-// is a second role="dialog" with "Change time" and "Save anyway".
+// is the shared Dialog over it (role="alertdialog", B549) with "Change time" and "Save anyway".
 import type { JobDetail, JobListItem, JobType } from "@jovi/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
@@ -191,7 +191,9 @@ const inDrawer = (name: string) => {
 };
 /** The check over the panel, by its title: the panel's push line says "is busy then" too. */
 const busyDialog = () =>
-  dialogs().find((one) => words(one.querySelector("h2")).includes("is busy then"));
+  [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find((one) =>
+    words(one.querySelector("h2")).includes("is busy then"),
+  );
 const field = (name: string) => drawer()?.querySelector<HTMLElement>(`[data-field="${name}"]`);
 const select = (name: string) =>
   drawer()?.querySelector<HTMLSelectElement>(`select[name="${name}"]`);

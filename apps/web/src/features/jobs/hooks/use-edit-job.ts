@@ -1,19 +1,21 @@
 // Edit job in the job drawer (B273): the draft, one editJob call at a time, Tech busy, then every
 // ["jobs"] query reads again. What is sent and shown comes from ../edit.ts.
+// A save refused after its form went is said on the job, or on the page (`late`, B550).
 // Spec: agent-os/specs/2026-12-20-2250-owner-job-edit
 import { businessClock, type JobDetail } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { t } from "../../../i18n";
 import { editTheJob, jobTypesQuery, readCalendarDay } from "../api";
 import {
   canEditJob,
-  type EditAnswer,
   type EditBody,
   type EditDraft,
   type EditPlace,
   editAnswer,
   editBody,
   editBusyText,
+  lateEditReason,
   shownLength,
   shownTime,
   startEdit,
@@ -21,8 +23,11 @@ import {
   withLength,
   withStart,
 } from "../edit";
+import { jobTitle } from "../jobs";
 import type { JobDetailView } from "./use-job-detail";
+import { type LateSend, useLateSaves } from "./use-late-saves";
 
+type EditResult = Awaited<ReturnType<typeof editTheJob>>;
 type Problems = Partial<Record<EditPlace, string>>;
 
 export function useEditJob(
@@ -41,6 +46,10 @@ export function useEditJob(
   const inFlight = useRef(false);
   // An answer can come after the form closed, or opened again: it acts only on its own visit.
   const visit = useRef(0);
+  const older = useLateSaves<LateSend & { reason: string }>(businessId, jobId, (send) => ({
+    title: t("jobs.edit.lateFailed", { job: send.jobTitle }),
+    reason: send.reason,
+  }));
   const job = detail.state === "ready" ? detail.job : null;
   const open = openFor !== null && openFor === jobId && job !== null && draft !== null;
   const types = useQuery({
@@ -81,7 +90,17 @@ export function useEditJob(
     });
   }
 
-  async function land(job: JobDetail, body: EditBody, answer: EditAnswer, timeZone: string) {
+  /** Its form went: the jobs read again, a newer form stays as it is. */
+  function landLate(job: JobDetail, result: EditResult) {
+    void client.invalidateQueries({ queryKey: ["jobs"] });
+    if (result.ok) return;
+    const send = { businessId: job.businessId, jobId: job.id, jobTitle: jobTitle(job) };
+    older.fail({ ...send, reason: lateEditReason(result) }, result.error.code);
+  }
+
+  /** What the answer does to its own form. */
+  async function land(job: JobDetail, body: EditBody, result: EditResult, timeZone: string) {
+    const answer = editAnswer(result);
     switch (answer.kind) {
       case "edited":
         close();
@@ -91,6 +110,7 @@ export function useEditJob(
         const askedIn = visit.current;
         const words = await busyWords(job, body, answer.busyJobIds, timeZone);
         if (visit.current === askedIn) setBusy({ body, title: words.title, words: words.body });
+        else landLate(job, result);
         return;
       }
       case "invalid":
@@ -111,16 +131,16 @@ export function useEditJob(
     if (!job || inFlight.current) return;
     inFlight.current = true;
     setSending(true);
+    older.forget();
     const sentIn = visit.current;
     try {
-      const answer = editAnswer(await editTheJob(job.id, body));
+      const result = await editTheJob(job.id, body);
       if (visit.current !== sentIn) {
-        // Its form is gone: the jobs read again, a newer form stays as it is.
-        void client.invalidateQueries({ queryKey: ["jobs"] });
+        landLate(job, result);
         return;
       }
       setBusy(null);
-      await land(job, body, answer, timeZone);
+      await land(job, body, result, timeZone);
     } finally {
       inFlight.current = false;
       setSending(false);
@@ -136,6 +156,10 @@ export function useEditJob(
     banner,
     busy,
     sending,
+    /** The open job's older save, refused after its form went. */
+    notice: older.notice,
+    /** The same for other jobs: for the page's banners. */
+    late: older.late,
     /** Edit job shows in the footer (display only; the API checks every call). */
     shown: (status: JobDetail["status"]) => job !== null && canEditJob(status, actions),
     onOpen: () => {
