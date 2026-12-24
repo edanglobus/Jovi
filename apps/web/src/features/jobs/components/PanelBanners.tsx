@@ -45,6 +45,7 @@ export function PanelBanners({
   cancel,
   closeNotice,
   correctionNotice,
+  editNotice,
   share,
   choose,
   sendFree,
@@ -58,6 +59,8 @@ export function PanelBanners({
   closeNotice: CloseNotice | null | undefined;
   /** An older correction that failed after its form went (B469). */
   correctionNotice: { title: string; body: string } | null;
+  /** An older edit refused after its form went (B550). */
+  editNotice: { title: string; body: string } | null;
   share: ShareView | undefined;
   choose: ChooseTechView | undefined;
   sendFree: SendFreeView | undefined;
@@ -87,6 +90,7 @@ export function PanelBanners({
         }
       : null,
     correctionNotice ? { key: "correct", type: "error", ...correctionNotice } : null,
+    editNotice ? { key: "edit", type: "error", ...editNotice } : null,
     share?.outcome ? { key: "share", type: "warning", title: share.outcome, body: "" } : null,
     ...failures(choose, sendFree),
     given ? { key: "given", type: "info", ...given } : null,
