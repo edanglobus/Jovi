@@ -11,17 +11,14 @@ import {
   searchJobs,
 } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
+import { jobRowRoute, jobsBusiness, type Me, moneyText } from "../job-words";
 import { noFilters } from "./jobs-tab";
 import {
   dateBounds,
   filtersChip,
-  jobRowRoute,
-  jobsBusiness,
   jobsLine,
   jobsListState,
   jobsQuery,
-  type Me,
-  moneyText,
   nextJobsCursor,
   noPicks,
   pickChips,

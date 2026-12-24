@@ -36,10 +36,22 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   keeps old data under an error, so names would come back when the next read gets no answer
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
-  can't import `features/search` (circular through New job), so `app/calendar.tsx` gives it `jobRowRoute`
+  can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
+
+## Today (B352, `features/today`)
+
+- `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
+- `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
+- A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`
+- Today reads My schedule from memory. A job that closed, moved or left goes through `dropEarlierRow` or `showMovedRow`
+  (`features/my-schedule`), or its card stays until the next read
+- Reading every query again must not measure an offer again: its distance has `staleTime: "static"`, as the
+  API allows 10 an hour. Invalidate only the keys a change touches
+- A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
+- An offer answered on Today is never kept to send later
 
 ## Insights (B461, `features/insights`)
 

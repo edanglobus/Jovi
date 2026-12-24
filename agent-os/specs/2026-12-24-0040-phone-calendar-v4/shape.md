@@ -76,15 +76,12 @@ Today's calendar shows every business under each other, so an owner of two must 
 - `features/calendar`: `calendar.ts` keeps the key, titles and refresh, and gets the business and what is picked; `day-list.ts` (new, plain: strip, chips, rows, now line,
   hours, empty); `calendar-read.ts` (new: the read, a refusal, the state); `slot.ts` keeps only New job's values; `screens/CalendarScreen.tsx`;
   `components/` `CalendarButton`, `WeekStrip`, `TimeRow`, `JobCard`, `NowLine`, `EmptyDay`
-- `app/calendar.tsx` renders the screen and gives it the way to open a job, as `app/customers/index.tsx` does: `features/calendar` can't
-  import `features/search`, which reaches it again through New job (`no-circular`). `features/search` lets `jobRowRoute` out of its door and
-  takes only `id`, `status` and `techId`
+- `app/calendar.tsx` renders the screen and gives it the way to open a job (`jobRowRoute` from `features/job-words`), as
+  `app/customers/index.tsx` does: `features/calendar` can't import that itself, as it reaches the calendar again through Owner job (`no-circular`)
 - `packages/ui` doesn't change (PR 873 is open there). From it: `TabPage`, `FilterChips`, `Avatar`, `Button`, `IconButton`, `StateCard`, `FormNote`,
   `GroupCard`, `EmptyRow`. The strip, card, now line and hours are this feature's own
 - **Deleted**: `Block`, `BusinessCalendar`, `DayGrid`, `WeekGrid`, `HourGrid`, `SlotSheet`, `looks.ts`, their words and tests
-- **The switch on Today**: PR 876 takes it out of `app/(tabs)/today.tsx` itself (`OwnerCalendars`, `TodaySwitch`, `TodayView`, `todayViews`); this PR never edits that file. Until
-  that is on `pre-develop`, the door here keeps the four names, empty (`todayViews` gives `[]`), so Today has no switch whichever merges
-  first. Second to merge deletes them
+- **The switch on Today** and its names here (`OwnerCalendars`, `TodaySwitch`, `TodayView`, `todayViews`) are gone with PR 876
 - App size: 5,600,000 bytes, not raised. Measured before and after; this should make it smaller
 
 ## Decisions (Autopilot default, small and reversible)

@@ -27,3 +27,24 @@ export const codeOf = (error: unknown): string | null =>
  */
 export const isGoneCode = (code: string | null): boolean =>
   code === "not_found" || code === "permission_denied" || code === "no_business";
+
+export interface Refused {
+  refused: string;
+}
+
+/**
+ * A read whose refusal is an answer, not an error: TanStack Query keeps the last good data under an
+ * error, so names and addresses would come back when the next read gets no answer.
+ */
+export async function orRefused<T>(read: () => Promise<T>): Promise<T | Refused> {
+  try {
+    return await read();
+  } catch (error) {
+    const code = codeOf(error);
+    if (code !== null && isGoneCode(code)) return { refused: code };
+    throw error;
+  }
+}
+
+export const isRefused = (data: object | undefined): data is Refused =>
+  data !== undefined && "refused" in data;

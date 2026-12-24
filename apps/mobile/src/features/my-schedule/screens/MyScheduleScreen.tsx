@@ -9,7 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { AgendaRow } from "../components/AgendaRow";
 import { OfflineNote, ScheduleStateCard } from "../components/ScheduleStateCard";
-import { useMySchedule } from "../hooks/use-my-schedule";
+import { useMySchedule, useReminderSettings } from "../hooks/use-my-schedule";
 import {
   agendaGroups,
   businessChips,
@@ -27,9 +27,10 @@ export function MyScheduleScreen({
 }: {
   onOpenJob: (businessId: string, jobId: string) => void;
 }) {
-  const { schedule, earlier, settings, state } = useMySchedule();
+  const { schedule, earlier, state } = useMySchedule();
   const [businessId, setBusinessId] = useState<string | null>(null);
   const data = schedule.data;
+  const settings = useReminderSettings(data?.businesses.map((business) => business.id) ?? []);
   const groups = data ? agendaGroups(data, businessId, earlier) : [];
   const chips: Choice<string>[] = data
     ? businessChips(data).map((chip) => ({ value: chip.id ?? ALL, label: chip.label }))

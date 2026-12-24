@@ -2,8 +2,14 @@
 // and agent-os/specs/2026-12-18-2100-undo-toast-fixes (B252, B250).
 // The Job sent toast store with a fake call and fake timers.
 import type { ApiResult } from "@jovi/shared";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSentToast, type UndoCall, type UndoDeps } from "./sent-toast";
+import { createSentToast, readAgain, type UndoCall, type UndoDeps } from "./sent-toast";
+
+// The app has no @types/node, so type just the fs call we use.
+const fs = (
+  globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+).process.getBuiltinModule("node:fs") as { readFileSync(path: URL, encoding: "utf8"): string };
 
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -109,6 +115,39 @@ describe("Job sent toast: Undo", () => {
 
     expect(toast.read()).toBeNull();
     expect(rereads).toEqual([`board ${BUSINESS}`, `calendar ${BUSINESS}`]);
+  });
+
+  it("given Undo worked, then only the board, the calendar, the schedule and the Jobs tab's list are read again: not an offer's distance, which the API measures 10 times an hour", async () => {
+    const client = new QueryClient();
+    const read: string[] = [];
+    const show = (...queryKey: string[]) =>
+      new QueryObserver(client, {
+        queryKey,
+        queryFn: async () => {
+          read.push(queryKey.join(" "));
+          return true;
+        },
+      }).subscribe(() => undefined);
+    show("todayOfferMiles", BUSINESS);
+    show("board", BUSINESS);
+    show("mySchedule", "ann");
+    show("jobsSearch", "true", "all");
+    await vi.advanceTimersByTimeAsync(5);
+    expect(read).toHaveLength(4);
+    read.length = 0;
+
+    const rereads = readAgain(client, [
+      (businessId) => ["board", businessId],
+      () => ["mySchedule"],
+      () => ["jobsSearch"],
+    ]);
+    await Promise.all(rereads.map((reread) => reread(BUSINESS)));
+    client.clear();
+
+    expect(read).toEqual([`board ${BUSINESS}`, "mySchedule ann", "jobsSearch true all"]);
+    const tabs = fs.readFileSync(new URL("../../app/(tabs)/_layout.tsx", import.meta.url), "utf8");
+    expect(tabs).toMatch(/\[boardKey, calendarKey, \(\) => scheduleKey, \(\) => jobsSearchKey\]/);
+    expect(tabs).toMatch(/<JobSentToast shownIn=\{/);
   });
 
   it("given `pullBackJob` answers 200, when reading the board again fails, then the toast still goes away and the calendar is still read again", async () => {

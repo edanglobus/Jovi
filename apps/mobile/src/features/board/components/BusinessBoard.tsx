@@ -1,121 +1,95 @@
-// One business's board (design Today & Dispatch / Today): needs you, with a tech, later today,
-// closed today with the day's revenue. Empty, loading, failed and offline states included.
-// With a tech and Later today jobs open Job actions, then the cancel reason sheet (B220).
-import { type BoardJob, type Cents, formatMoney } from "@jovi/shared";
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
-import { router } from "expo-router";
+// One business's board on Today (design/v4/ux-review/phone-owner-today.png): needs you, techs, later
+// today and closed today. Loading, offline and failed too. A tap on a tech's job opens Job actions,
+// then the cancel reason sheet (B220).
+import type { BoardJob } from "@jovi/shared";
+import { colors, FormNote, StateCard, space, textStyles } from "@jovi/ui";
+import { type Href, router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { whoTakesItRoute } from "../../who-takes-it";
-import { boardSections, isEmptyBoard, type RowKind } from "../board";
-import { opensJobActions } from "../cancel";
-import { useBoard } from "../hooks/use-board";
+import type { Me } from "../../job-words";
+import type { BoardRead } from "../hooks/use-board";
+import { type NeedButton, needsYouCard } from "../needs-you";
+import { jobsBehind } from "../open-jobs";
+import { closedCard, laterCard, techsCard } from "../techs";
+import { ClosedToday, LaterToday, NeedsYou, Techs } from "./BoardCards";
 import { BoardJobActions } from "./BoardJobActions";
-import { BoardJobRow } from "./BoardJobRow";
 
-const sections: {
-  kind: RowKind;
-  title: "board.needsYou" | "board.inProgress" | "board.later" | "board.closed";
-  hint?: "board.needsYouHint" | "board.inProgressHint";
-}[] = [
-  { kind: "needsYou", title: "board.needsYou", hint: "board.needsYouHint" },
-  { kind: "inProgress", title: "board.inProgress", hint: "board.inProgressHint" },
-  { kind: "later", title: "board.later" },
-  { kind: "closed", title: "board.closed" },
-];
+interface Props {
+  read: BoardRead;
+  /** The business's name, over its cards when Today has two boards or more. */
+  name: string | null;
+  jobRoute: Me["jobRoute"];
+}
 
-export function BusinessBoard({ businessId }: { businessId: string }) {
-  const { board, state, unavailableIds } = useBoard(businessId);
-  const businesses = useSignedIn()?.businesses ?? {};
-  const [picked, setPicked] = useState<BoardJob | null>(null);
-
-  if (state !== "ready" || !board.data) {
-    return (
-      <View style={styles.card}>
-        <Text style={styles.muted}>
-          {state === "loading"
-            ? t("board.loading")
-            : state === "offline"
-              ? t("board.offline")
-              : t("board.failed")}
-        </Text>
-        {state === "loading" ? null : (
-          <Button variant="tinted" label={t("board.retry")} onPress={() => void board.refetch()} />
-        )}
-      </View>
-    );
-  }
-
-  const data = board.data;
-  if (isEmptyBoard(data)) {
-    return (
-      <View style={styles.card}>
-        <Text style={styles.headline}>{t("board.empty")}</Text>
-        <Text style={styles.muted}>{t("board.emptyBody")}</Text>
-        <Button
-          variant="accent"
-          label={t("board.createJob")}
-          onPress={() => router.push("/new-job")}
-        />
-      </View>
-    );
-  }
-
-  // Minutes count from the last read, so they move with each refresh.
-  const now = new Date(board.dataUpdatedAt);
-  const lists = boardSections(data);
-  const assignPress = (job: BoardJob) => {
-    const route = whoTakesItRoute(job, businessId, businesses);
-    return route ? () => router.push(route) : undefined;
-  };
+export function BusinessBoard({ read, name, jobRoute }: Props) {
   return (
     <View style={styles.box}>
-      {sections.map(({ kind, title, hint }) =>
-        lists[kind].length === 0 ? null : (
-          <View key={kind} style={styles.section}>
-            <Text accessibilityRole="header" style={styles.headline}>
-              {t(title)}
-            </Text>
-            {kind === "closed" ? (
-              <Text style={styles.muted}>
-                {t("board.revenue", { amount: formatMoney(data.revenueCents as Cents) })}
-              </Text>
-            ) : hint ? (
-              <Text style={styles.muted}>{t(hint)}</Text>
-            ) : null}
-            {lists[kind].map((job) => (
-              <BoardJobRow
-                key={job.id}
-                job={job}
-                kind={kind}
-                now={now}
-                timeZone={data.timeZone}
-                unavailableIds={unavailableIds}
-                onPress={opensJobActions(kind) ? () => setPicked(job) : undefined}
-                onAssign={assignPress(job)}
-              />
-            ))}
-          </View>
-        ),
-      )}
-      <BoardJobActions businessId={businessId} picked={picked} onClose={() => setPicked(null)} />
+      {name ? (
+        <Text accessibilityRole="header" style={styles.name}>
+          {name}
+        </Text>
+      ) : null}
+      <Cards read={read} jobRoute={jobRoute} />
     </View>
   );
 }
 
+function Cards({ read, jobRoute }: Omit<Props, "name">) {
+  const { board, businessId, state, readAt, refetch } = read;
+  const signedIn = useSignedIn();
+  const [picked, setPicked] = useState<BoardJob[]>([]);
+  const [callFailed, setCallFailed] = useState(false);
+
+  if (state !== "ready" || !board) {
+    const title = state === "ready" ? "loading" : state;
+    return (
+      <StateCard
+        inline
+        tone="neutral"
+        title={t(`board.${title}`)}
+        action={title === "loading" ? null : { label: t("board.retry"), onPress: refetch }}
+      />
+    );
+  }
+
+  const me = { userId: signedIn?.userId ?? "", jobRoute };
+  const view = { now: readAt, businessId, businesses: signedIn?.businesses ?? {}, me };
+  const closed = closedCard(board, view);
+  const open = (href: Href) => router.push(href);
+  const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
+  const pressButton = (button: NeedButton) => {
+    setCallFailed(false);
+    if ("href" in button) open(button.href);
+    else if ("job" in button) pick(button.job);
+    // No app for the call: say so instead of failing quietly (errors.md).
+    else Linking.openURL(button.url).catch(() => setCallFailed(true));
+  };
+  return (
+    <>
+      {callFailed ? <FormNote tone="error">{t("board.callFailed")}</FormNote> : null}
+      <NeedsYou
+        card={needsYouCard(board, view)}
+        onJob={pick}
+        onOpen={open}
+        onButton={pressButton}
+      />
+      <Techs card={techsCard(board, view)} onJob={pick} onOpen={open} />
+      <LaterToday card={laterCard(board, view)} onJob={pick} />
+      {closed ? <ClosedToday card={closed} onOpen={open} /> : null}
+      <BoardJobActions
+        businessId={businessId}
+        me={me}
+        picked={picked}
+        onPick={setPicked}
+        onClose={() => setPicked([])}
+      />
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  box: { gap: space.xxl },
-  section: { gap: space.sm },
-  card: {
-    gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
-  },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
+  box: { gap: space.lg },
+  name: { ...textStyles.title2, color: colors.ink, paddingHorizontal: space.xs },
 });

@@ -2,6 +2,7 @@
 // (B233) pulls the offers back with `pullBackJob`; the API decides what that means.
 // Specs: agent-os/specs/2026-12-18-1600-undo-job-sent, 2026-12-18-2100-undo-toast-fixes
 import { type ApiResult, pullBackJob } from "@jovi/shared";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { errorMessage, t } from "../../i18n";
 import { sentToastText } from "./dispatch-flow";
 
@@ -22,9 +23,16 @@ export type UndoCall = (
 
 export interface UndoDeps {
   call: UndoCall;
-  /** Read Today's views (board, calendar) again, so the job shows under Needs a tech (B250). */
+  /** Read the views that show the job again, so the job shows under Needs a tech (B250). */
   rereads: readonly ((businessId: string) => Promise<unknown>)[];
 }
+
+/** Only these keys: reading every query again would measure an offer's distance again too. */
+export const readAgain = (
+  client: Pick<QueryClient, "invalidateQueries">,
+  keys: readonly ((businessId: string) => QueryKey)[],
+): UndoDeps["rereads"] =>
+  keys.map((keyOf) => (businessId) => client.invalidateQueries({ queryKey: keyOf(businessId) }));
 
 export function createSentToast() {
   let view: SentToastView | null = null;
