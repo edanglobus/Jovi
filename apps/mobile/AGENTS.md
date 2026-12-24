@@ -145,6 +145,9 @@ npx expo-doctor              # diagnose dependency and config issues
   person the push was for (`notifications/offer-press.ts`, B361). A 403 to an answer, also from the
   screen's buttons, or to the offer's own read, refreshes the session and sends it once more, by
   the same rules (B395). So does a 404 when the token lists other businesses but not the offer's (B513)
+- A tapped push opens what its inbox row opens (`openTarget` in `notifications/inbox.ts`: add a new
+  category there once). It waits until its person is signed in, the app is in front and `index` has
+  sent them to Today. `showInFront` hides another person's push while the app is open (B389)
 - Files leave the phone through `shareDeviceNow()` from `features/shell`: `writeFile` for a base64
   answer, `downloadFile` for a signed link (never logged, stored or put in a route). Month detail
   exports up to `EXPORT_INSTANT_MAX_JOBS` listed jobs at once and queues more (B302).

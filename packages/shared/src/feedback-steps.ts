@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-22-2308-help-screens
 import type { ApiClient, ApiResult } from "./contract/client";
 import { feedbackLimits, sendFeedback } from "./contract/support";
+import { cleanLines } from "./control-characters";
 import { cleanDevice } from "./help";
 
 export interface FeedbackState {
@@ -27,14 +28,6 @@ export interface FeedbackDeps {
   /** False once someone else, or no one, is signed in: then nothing of the answer shows. */
   isSamePerson?: () => boolean;
 }
-
-/** As the contract takes it: a paste may bring `\r\n` and control characters. */
-const cleanText = (text: string): string =>
-  text
-    .replace(/\r\n?/g, "\n")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: the contract refuses them
-    .replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, "")
-    .trim();
 
 function failureStep(answer: Extract<ApiResult<unknown>, { ok: false }>): FeedbackState["step"] {
   if (answer.error.code === "rate_limited") return "limited";
@@ -84,7 +77,7 @@ export function createFeedbackSteps(deps: FeedbackDeps) {
 
   return {
     state(): FeedbackState {
-      const clean = cleanText(text);
+      const clean = cleanLines(text);
       return {
         text,
         step,
@@ -104,7 +97,7 @@ export function createFeedbackSteps(deps: FeedbackDeps) {
     },
     /** One at a time. Nothing waits to be sent later: the person presses Send again. */
     async send(businessId: string): Promise<void> {
-      const clean = cleanText(text);
+      const clean = cleanLines(text);
       if (step === "busy" || clean === "" || !isSamePerson()) return;
       if (clean.length > feedbackLimits.textMaxChars) return set("too_long");
       set("busy");

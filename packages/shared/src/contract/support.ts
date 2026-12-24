@@ -2,8 +2,8 @@
 // the API saves it and emails it to SUPPORT_EMAIL through the email port.
 // Spec: agent-os/specs/2026-12-22-0500-feedback
 import { z } from "zod";
-import { anyControl, controlExceptLines } from "../control-characters";
 import { defineRoute } from "./route";
+import { cleanLine, linesInput } from "./text-inputs";
 
 /** Lengths the help screens check too, so the person sees the rule before sending. */
 export const feedbackLimits = {
@@ -15,22 +15,10 @@ export const feedbackLimits = {
 
 // Control characters would break the email's lines or hide text. The feedback text may hold new
 // lines and tabs; the short fields hold none.
-const shortField = (max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .refine((value) => !anyControl.test(value), "No control characters");
+const shortField = (max: number) => cleanLine(z.string().trim().min(1).max(max));
 
 export const feedbackInputSchema = z.object({
-  text: z
-    .string()
-    .trim()
-    .min(1)
-    .max(feedbackLimits.textMaxChars)
-    .refine((value) => !controlExceptLines.test(value), "No control characters")
-    .describe("What the person wrote"),
+  text: linesInput(feedbackLimits.textMaxChars).min(1).describe("What the person wrote"),
   screen: shortField(feedbackLimits.screenMaxChars).describe(
     "The screen the person sent it from, e.g. me/help or settings/help",
   ),

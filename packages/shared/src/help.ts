@@ -2,6 +2,7 @@
 // feedback.
 // Spec: agent-os/specs/2026-12-22-2308-help-screens
 import { feedbackLimits } from "./contract/support";
+import { oneLine } from "./control-characters";
 import type { BusinessActions, PermissionKey } from "./permissions";
 
 export type HelpQuestion = "invite" | "split" | "settle" | "estimate" | "export" | "offline";
@@ -36,9 +37,6 @@ export const versionToSend = (version: string, build: string | null): string =>
 
 /** The phone or browser on one line, no longer than the contract takes. */
 export const cleanDevice = (device: string): string =>
-  device
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: the contract refuses them
-    .replace(/[\s\u0000-\u001F\u007F-\u009F]+/g, " ")
-    .trim()
-    .slice(0, feedbackLimits.deviceMaxChars)
-    .trim() || "unknown";
+  // Cleaned after the cut too: it can halve an emoji.
+  oneLine(oneLine(device).replace(/\s+/g, " ").slice(0, feedbackLimits.deviceMaxChars)) ||
+  "unknown";
