@@ -3,7 +3,8 @@
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0002-undo-invoice-paid,
 // 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap,
-// 2026-12-23-1721-invoice-went-out-paid, 2026-12-24-0040-clean-after-deploy
+// 2026-12-23-1721-invoice-went-out-paid, 2026-12-24-0040-clean-after-deploy,
+// 2026-12-24-0040-invoice-pdf-name
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -1752,10 +1753,19 @@ describe("invoice download", () => {
     return (await response.json()) as { url: string; expiresAt: string };
   };
 
-  it("Given a sent invoice with its PDF saved, when its link is asked for, then it answers a url signed with the caller's own token that ends in 60 seconds", async () => {
+  /** A sent invoice with this number, its PDF saved. */
+  async function mailedAs(s: Shop, number: number) {
+    const { invoice } = await draft(s);
+    await db.admin`update documents.invoices set number = ${number} where id = ${invoice.id}`;
+    await answer(await send(s, s.owner, invoice.id));
+    await runQueue(s.world);
+    return invoice;
+  }
+
+  it('Given sent invoice 1042 with its PDF saved, when its link is asked for, then the link is signed with the download name "Invoice 1042.pdf", the caller\'s own token and 60 seconds', async () => {
     const world = makeWorld();
     const s = await shop(world);
-    const { invoice } = await mailed(s);
+    const invoice = await mailedAs(s, 1042);
 
     const got = await url(await link(s, s.owner, invoice.id));
 
@@ -1766,27 +1776,30 @@ describe("invoice download", () => {
         path: pathOf(s, invoice.id),
         accessToken: s.owner.bearer,
         seconds: 60,
+        downloadName: "Invoice 1042.pdf",
       },
     ]);
     expect(got.url).toContain(pathOf(s, invoice.id));
+    expect(new URL(got.url).searchParams.getAll("download")).toEqual(["Invoice 1042.pdf"]);
     const seconds = (Date.parse(got.expiresAt) - Date.now()) / 1000;
     expect(seconds).toBeGreaterThan(50);
     expect(seconds).toBeLessThanOrEqual(61);
   });
 
-  it("Given a replaced version with its PDF saved, when its link is asked for, then it works", async () => {
+  it("Given a replaced version with its PDF saved, when its link is asked for, then its name has the invoice's number too", async () => {
     const world = makeWorld();
     const s = await shop(world);
-    const { invoice: first } = await mailed(s);
+    const first = await mailedAs(s, 1042);
     const second = await revise(s, first.id);
     await answer(await send(s, s.owner, second.id));
 
     const got = await url(await link(s, s.owner, first.id));
 
     expect(got.url).toContain(pathOf(s, first.id));
+    expect(new URL(got.url).searchParams.getAll("download")).toEqual(["Invoice 1042.pdf"]);
   });
 
-  it("Given a draft, when its link is asked for, then it answers 409 invoice_draft; a sent one with no file yet answers 409 pdf_not_ready", async () => {
+  it("Given a draft, when its link is asked for, then it answers 409 invoice_draft; a sent one with no file yet answers 409 pdf_not_ready, and nothing is signed", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const drafted = (await draft(s)).invoice;
@@ -2280,7 +2293,7 @@ describe("invoice PDF: permissions", () => {
     expect(resent).toMatchObject({ billTo: null, note: null, sentTo: null });
   });
 
-  it("Given a tech not assigned to the job, or an owner of business A with business B's invoice, when they resend or ask for the link, then they get 404, and the Storage policy refuses the file", async () => {
+  it("Given a tech not assigned to the job, or an owner of business A with business B's invoice, when they resend or ask for the link, then they get 404 and nothing is signed, and the Storage policy refuses the file", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const other = await shop(world);
@@ -2288,6 +2301,7 @@ describe("invoice PDF: permissions", () => {
     const path = pathOf(s, invoice.id);
     await expectStatus(await link(s, s.owner, invoice.id), 200);
     const queued = (await items(s)).length;
+    world.storage.calls.length = 0;
 
     for (const [who, businessId] of [
       [s.ann, s.businessId],
@@ -2301,6 +2315,7 @@ describe("invoice PDF: permissions", () => {
       expect(await policyShows(who.userId, path)).toBe(0);
     }
     expect(await items(s)).toHaveLength(queued);
+    expect(world.storage.calls).toEqual([]);
   });
 
   it("Given a person whose role lacks job.close, when they call either route, then they get 403 permission_denied, and the Storage policy answers false without an error", async () => {

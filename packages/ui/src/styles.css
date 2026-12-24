@@ -6,6 +6,19 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "uniwind";
 
+/* React Native takes one font family, not the web's list. Same names as phone-font.ts and
+   phone-font.ios.ts in @jovi/tokens (B365). */
+@layer theme {
+  :root {
+    @variant ios {
+      --font-sans: system-ui;
+    }
+    @variant android {
+      --font-sans: Inter;
+    }
+  }
+}
+
 /* Only this package's phone files make classes: never the app (lint refuses `className` there),
    and never the web door, which has its own stylesheet. */
 @source "./";

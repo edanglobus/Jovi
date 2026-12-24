@@ -322,13 +322,19 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
       ),
     pdf: (userId, { businessId, invoiceId }) =>
       db.asCaller(userId, async (query) => {
-        const [row] = await query<{ answer: unknown }>(
-          "select documents.invoice_pdf($1, $2) as answer",
+        // invoice_pdf decides who gets the file; invoice only adds the number.
+        const [row] = await query<{ answer: unknown; number: unknown }>(
+          `select documents.invoice_pdf($1, $2) as answer,
+                  documents.invoice($1, $2) -> 'invoice' -> 'number' as number`,
           [businessId, invoiceId],
         );
         const answer = pdfAnswer.parse(row?.answer);
         return "path" in answer
-          ? ok({ bucket: INVOICES_BUCKET, path: answer.path })
+          ? ok({
+              bucket: INVOICES_BUCKET,
+              path: answer.path,
+              number: z.int().parse(row?.number),
+            })
           : err(answer.outcome);
       }),
     toEmail: ({ businessId, invoiceId }) =>

@@ -69,9 +69,9 @@ npx expo-doctor              # diagnose dependency and config issues
 ## Rules
 
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
-- Inter is embedded by the `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`,
-  one per weight of `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new
-  file on iOS and Android and a new build
+- The iPhone shows its system font, with no font file (B365). On Android Inter is embedded by the
+  `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`, one per weight of
+  `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new Android file and build
 - `metro.config.js` wraps Expo's Metro in Uniwind (B349); `_layout.tsx` imports `@jovi/ui/styles.css`
   first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
   No `babel.config.js`: Expo's preset adds the worklets plugin
@@ -109,6 +109,9 @@ npx expo-doctor              # diagnose dependency and config issues
   The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A
   close photo is kept at pick and listed only at close (`close-order.ts`), so its close goes after it.
   A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
+- Work saved on the phone (`tech-job/close-outbox.ts`) is read entry by entry: one this build can't read is kept aside as it
+  was, never sent and never logged, and Today says so (B573). Every change of the list or of that count gives a new
+  `snapshot()`, or screens don't draw again. A close has the signed-in person's id as `techId` (B572)
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
   `require` inside a function, as `photos/expo-photo-device.ts` and
   `tech-job/hooks/phone-location.ts`): an older build has none, and a feature door must stay

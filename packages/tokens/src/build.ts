@@ -1,10 +1,10 @@
 // Turns the DTCG JSON into the two committed files: theme.css (Tailwind v4, web and phone) and
 // tokens.ts (plain data for code). Pure; scripts/write-tokens.ts writes the files.
 import { flattenTokens, resolve, resolveColors, type Token } from "./dtcg";
+import { phoneFont } from "./phone-font";
 
 type Dimension = { value: number; unit: "px" | "em" };
 type Typography = {
-  fontFamily: string;
   fontSize: Dimension;
   fontWeight: number;
   lineHeight: number;
@@ -33,10 +33,24 @@ function groupOf(tokens: Map<string, Token>, group: string): [string, unknown][]
     .map(([path, token]) => [path.slice(group.length + 1), resolve(tokens, token.value)]);
 }
 
+// Names CSS or the browser gives a meaning to. In quotes they would be a plain font name.
+const cssFontNames = new Set([
+  "-apple-system",
+  "BlinkMacSystemFont",
+  "ui-sans-serif",
+  "system-ui",
+  "sans-serif",
+]);
+
+/** ["system-ui", "Inter"] -> `system-ui, "Inter"`, a CSS font-family value. */
+function fontStack(families: string[]): string {
+  return families.map((name) => (cssFontNames.has(name) ? name : `"${name}"`)).join(", ");
+}
+
 function textStyle(style: Typography): TextStyle {
   const size = style.fontSize.value;
   return {
-    fontFamily: style.fontFamily,
+    fontFamily: phoneFont,
     fontSize: size,
     lineHeight: Math.round(size * style.lineHeight),
     fontWeight: String(style.fontWeight),
@@ -71,7 +85,7 @@ export function toTokens(files: unknown[]) {
       groupOf(tokens, "text").map(([name, style]) => [camel(name), textStyle(style as Typography)]),
     ),
     font: Object.fromEntries(
-      groupOf(tokens, "font").map(([name, family]) => [camel(name), family]),
+      groupOf(tokens, "font").map(([name, family]) => [camel(name), fontStack(family as string[])]),
     ),
   };
 }
@@ -81,7 +95,9 @@ export function toThemeCss(files: unknown[]): string {
   const colors = resolveColors(files);
   const spacing = resolve(tokens, tokens.get("spacing")?.value) as Dimension;
   const lines = ["--*: initial;", `--spacing: ${spacing.value}${spacing.unit};`];
-  for (const [name, family] of groupOf(tokens, "font")) lines.push(`--font-${name}: ${family};`);
+  for (const [name, families] of groupOf(tokens, "font")) {
+    lines.push(`--font-${name}: ${fontStack(families as string[])};`);
+  }
   for (const [name, hex] of [
     ...Object.entries(colors.primitive),
     ...Object.entries(colors.semantic),
@@ -105,6 +121,10 @@ export function toThemeCss(files: unknown[]): string {
 }
 
 export function toTokensTs(files: unknown[]): string {
-  const data = JSON.stringify(toTokens(files), null, 2);
-  return `// ${header}\nexport const tokens = ${data} as const;\n`;
+  // The styles name the imported `phoneFont`, not its value: an iPhone has another one.
+  const data = JSON.stringify(toTokens(files), null, 2).replaceAll(
+    `"fontFamily": ${JSON.stringify(phoneFont)}`,
+    `"fontFamily": phoneFont`,
+  );
+  return `// ${header}\nimport { phoneFont } from "./phone-font";\n\nexport const tokens = ${data} as const;\n`;
 }

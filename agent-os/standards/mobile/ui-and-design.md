@@ -14,9 +14,9 @@
 - Every screen explains itself: clear title, one-line subtitle, obvious main action
 - App UI text is US English, always through i18n keys (`global/constants-and-text.md`)
 - Text uses `textStyles.<name>` (Figma "Jovi/<Name>"), never a bare fontSize
-- Font: Inter, embedded at build time by the `expo-font` plugin in `app.json` (B339). Use
-  `fontFamily: "Inter"` plus `fontWeight`: Android has one XML family "Inter", never the file
-  names. Money uses `textStyles.numberXl`/`numberL` or `fontVariant: ["tabular-nums"]`
+- Font: the system font on iPhone, Inter on Android (B365), embedded at build time by the `expo-font`
+  plugin in `app.json`. The family comes with `textStyles`, `tokens.text` or the class `font-sans`:
+  never write a `fontFamily` yourself, only a `fontWeight`. Money uses `textStyles.numberXl`/`numberL` or `fontVariant: ["tabular-nums"]`
 - Before building, look at the screen in `design/` and read its Figma node
 - Every `@jovi/ui` component has a Storybook story; its screenshot is a visual test baseline
 - Figma: https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk
