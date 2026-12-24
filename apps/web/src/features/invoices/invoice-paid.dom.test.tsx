@@ -249,7 +249,9 @@ describe("went out paid", () => {
     expect(words(check())).toMatch(/can.t be changed/i);
     expect(invoiceWrites()).toEqual([]);
     await press(inCheck("Confirm"));
-    expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([{ businessId: A }]);
+    expect(sentTo("sendInvoice").map((one) => one.body)).toEqual([
+      { businessId: A, updatedAt: expect.any(String) },
+    ]);
     expect(keysOf("sendInvoice")[0]).toBeTruthy();
     expect(check()).toBeNull();
     expect(badge()).toBe("Unpaid");
@@ -263,7 +265,9 @@ describe("went out paid", () => {
 
     await press(inCheck("Confirm"));
 
-    expect(sentTo("sendInvoice")).toEqual([]);
+    // B570: the send is refused and the saved invoice stays.
+    expect(sentTo("sendInvoice")).toHaveLength(1);
+    expect(last()).toMatchObject({ status: "draft", note: "Changed by another person" });
     expect(check()).toBeNull();
     expect(badge()).toBe("Draft");
     expect(shown()).toContain("$500.00");

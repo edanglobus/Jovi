@@ -1,8 +1,10 @@
 -- B335 acceptance: invoices in the database. Spec: agent-os/specs/2026-12-22-1802-invoice-api
 -- The route lines are in apps/api/src/modules/documents/adapters/http/invoices.routes.db.test.ts.
+-- B570 (an edit and a send check what the person saw) is last.
+-- Spec: agent-os/specs/2026-12-24-0600-invoice-seen-version
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 -- Fixtures, written as the database owner. Ann owns business A.
 insert into auth.users (id, phone, phone_confirmed_at) values
@@ -325,6 +327,96 @@ select is(
   array['business_address changed', 'business_name changed', 'business_phone changed',
         'customer_name changed', 'job_address changed', 'note changed', 'sent_to changed', 'text changed'],
   'Given an invoice change, when it is saved, then audit.log has the row with the note, line text, customer name, job address, sent to and the business''s name, phone and address logged as "changed"'
+);
+
+-- Edited and sent as the person saw it (B570) -----------------------------------------------------
+
+-- A send needs the business's address. Jobs 40-44 are Carla's, each with a draft.
+update identity.businesses
+   set address_street = '9 Oak St', address_city = 'Austin', address_region = 'TX',
+       address_postal_code = '78701', address_country = 'US'
+ where id = pg_temp.a();
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
+  select pg_temp.job(n), pg_temp.a(), '00000000-0000-0000-0000-0000000335f1',
+         '00000000-0000-0000-0000-0000000335e1', '1 Main St', '00000000-0000-0000-0000-0000000335a1'
+    from generate_series(40, 44) n;
+select pg_temp.seed(n) from generate_series(40, 44) n;
+
+-- The trigger sets updated_at on every write, so it is off while the time is set.
+set local session_replication_role = replica;
+update documents.invoices set updated_at = '2026-12-22T10:00:00.123456Z'
+ where id in (pg_temp.inv(40), pg_temp.inv(41), pg_temp.inv(42));
+set local session_replication_role = origin;
+
+-- Ann's call as the API makes it: the outcome, or the SQLSTATE.
+create function pg_temp.as_ann(stmt text) returns text language plpgsql as $$
+declare
+  result text;
+begin
+  perform set_config('request.jwt.claims',
+    '{"sub": "00000000-0000-0000-0000-0000000335a1", "role": "authenticated"}', true);
+  set local role jovi_api;
+  execute stmt into result;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  return result::jsonb ->> 'outcome';
+exception when others then
+  reset role;
+  return sqlstate;
+end
+$$;
+create function pg_temp.edit_seen(n int, seen_at text) returns text language sql as $$
+  select pg_temp.as_ann(format(
+    'select documents.edit_invoice(%L, %L, ''{"note": "Edited"}'', %L::timestamptz)::text',
+    pg_temp.a(), pg_temp.inv(n), seen_at))
+$$;
+create function pg_temp.send_seen(n int, seen_at text) returns text language sql as $$
+  select pg_temp.as_ann(format(
+    'select documents.send_invoice(%L, %L, null::text, %L::timestamptz)::text',
+    pg_temp.a(), pg_temp.inv(n), seen_at))
+$$;
+create function pg_temp.status_and_note(n int) returns text language sql as $$
+  select pg_temp.q(format(
+    'select concat_ws('' '', status, note) from documents.invoices where id = %L', pg_temp.inv(n)))
+$$;
+
+select pg_temp.edit_seen(40, '2026-12-22T10:00:00.123Z') as edit_40 \gset
+select pg_temp.send_seen(41, '2026-12-22T10:00:00.123Z') as send_41 \gset
+select pg_temp.edit_seen(42, '2026-12-22T10:00:00.122Z') as edit_older \gset
+select pg_temp.edit_seen(42, '2026-12-22T10:00:00.124Z') as edit_later \gset
+select pg_temp.send_seen(42, '2026-12-22T10:00:00.122Z') as send_older \gset
+select pg_temp.send_seen(42, '2026-12-22T10:00:00.124Z') as send_later \gset
+select is(
+  array[:'edit_40', pg_temp.status_and_note(40), :'send_41', pg_temp.status_and_note(41),
+        :'edit_older', :'edit_later', :'send_older', :'send_later', pg_temp.status_and_note(42)],
+  array['edited', 'draft Edited', 'sent', 'sent Side door',
+        'invoice_changed', 'invoice_changed', 'invoice_changed', 'invoice_changed', 'draft Side door'],
+  'Given an invoice saved at 10:00:00.123456, when it is edited or sent with updatedAt 10:00:00.123Z, then it is saved; with 10:00:00.122Z or 10:00:00.124Z the database answers invoice_changed'
+);
+
+select is(
+  (select array_agg(concat_ws(' ', p.proname, p.proargtypes::regtype[]::text,
+                              has_function_privilege('jovi_api', p.oid, 'execute'),
+                              has_function_privilege('authenticated', p.oid, 'execute'),
+                              has_function_privilege('anon', p.oid, 'execute'),
+                              has_function_privilege('service_role', p.oid, 'execute'))
+                    order by p.proname, p.pronargs)
+     from pg_proc p
+    where p.pronamespace = 'documents'::regnamespace
+      and p.proname in ('edit_invoice', 'send_invoice')),
+  array['edit_invoice [0:3]={uuid,uuid,jsonb,"timestamp with time zone"} t f f f',
+        'send_invoice [0:3]={uuid,uuid,text,"timestamp with time zone"} t f f f'],
+  'Given roles authenticated, anon and service_role, when they call the new documents.edit_invoice or documents.send_invoice, then they are refused; only jovi_api may call them, and only one version of each exists'
+);
+
+select pg_temp.as_ann(format('select documents.edit_invoice(%L, %L, ''{"note": "Edited"}'')::text',
+                             pg_temp.a(), pg_temp.inv(43))) as edit_43 \gset
+select pg_temp.as_ann(format('select documents.send_invoice(%L, %L, null::text)::text',
+                             pg_temp.a(), pg_temp.inv(44))) as send_44 \gset
+select is(
+  array[:'edit_43', pg_temp.status_and_note(43), :'send_44', pg_temp.status_and_note(44)],
+  array['edited', 'draft Edited', 'sent', 'sent Side door'],
+  'Given the API version from before this change, when it calls documents.edit_invoice or documents.send_invoice with three arguments, then it saves as before'
 );
 
 select * from finish();

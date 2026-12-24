@@ -19,7 +19,6 @@ import {
   checkProblem,
   type HeldInvoice,
   type InvoiceAction,
-  isSentAs,
   type LineNotice,
   paidNotice,
   refusalText,
@@ -225,12 +224,8 @@ export function useInvoiceActions({
     setCheck({ kind: "send", invoice });
   };
 
-  /** Whether the open check still asks the right thing; else it says why, and nothing is sent. */
-  const canStillSend = async (invoice: Invoice, now: Invoice, how: SendWay): Promise<boolean> => {
-    if (now.updatedAt !== invoice.updatedAt) {
-      await showChanged(now);
-      return false;
-    }
+  /** The API can't check how the customer paid, so the job is read right before; else says why not. */
+  const jobIsSame = async (how: SendWay): Promise<boolean> => {
     const jobIs = await jobNow(how);
     if (!isAlive()) return false;
     if (jobIs === "changed") {
@@ -240,16 +235,10 @@ export function useInvoiceActions({
     return jobIs === "same";
   };
 
-  /** `sendInvoice` can't check what the person saw, so the draft and the job are read right before it. */
   const confirmSend = async (invoice: Invoice, how: SendWay) => {
+    if (!(await jobIsSame(how))) return;
     const action = actionOver("send", invoice, how);
-    const wasTried = keys.has(action);
-    const now = await readVersion(businessId, invoice.id);
-    if (!isAlive()) return;
-    // The try before landed and only its answer got lost.
-    const isSent = wasTried && isSentAs(now, how);
-    if (!isSent && !(await canStillSend(invoice, now, how))) return;
-    const answer = isSent ? now : await write(action, invoice, (parts) => sendDraft(parts, how));
+    const answer = await write(action, invoice, (parts) => sendDraft(parts, invoice, how));
     const line = answer.status === "paid" ? "invoices.sentPaid" : "invoices.sent";
     await finish(answer, done(t(line, { email: answer.sentTo ?? "" })));
   };

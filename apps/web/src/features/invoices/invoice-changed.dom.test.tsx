@@ -75,14 +75,16 @@ describe("changed meanwhile, offline, leaving", () => {
 
       await press(button(action));
 
-      expect(invoiceWrites()).toEqual([]);
+      // B570: the save is refused and the saved invoice stays.
+      expect(invoiceWrites().map((one) => one.id)).toEqual(["editInvoice"]);
+      expect(last().note).toBe("Their words");
       expect(check()).toBeNull();
       expect(news()).toMatch(/changed since you opened it/i);
       expect(values("note")).toEqual(["My words"]);
       await press(button("Show the saved one"));
       expect(values("note")).toEqual(["Their words"]);
       expect(isOff("Save draft")).toBe(true);
-      expect(invoiceWrites()).toEqual([]);
+      expect(invoiceWrites()).toHaveLength(1);
     }
   });
 
