@@ -2,6 +2,7 @@
 import {
   getBusinessDetails,
   getBusinessSplit,
+  isInviteExpired,
   listInvites,
   listJobTypes,
   valueOrThrow,
@@ -11,7 +12,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getApi } from "../../../api";
 import { loadNewJob } from "../../new-job";
-import { isExpired, myLoginQuery } from "../../ui";
+import { myLoginQuery } from "../../ui";
 import { dropKept } from "../kept";
 
 async function readSetup(businessId: string) {
@@ -36,7 +37,9 @@ async function readSetup(businessId: string) {
     jobTypes: valueOrThrow(jobTypes).jobTypes,
     percent: split && valueOrThrow(split).split.defaultTechPercent,
     invited: invites
-      ? valueOrThrow(invites).invites.flatMap((one) => (isExpired(one, now) ? [] : [one.name]))
+      ? valueOrThrow(invites).invites.flatMap((one) =>
+          isInviteExpired(one, now) ? [] : [one.name],
+        )
       : [],
   };
 }

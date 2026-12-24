@@ -6,13 +6,15 @@ import {
   type BusinessActions,
   type Cents,
   formatMoney,
+  inviteDaysLeft,
+  isInviteExpired,
   type PastMember,
   type PendingInvite,
   type TeamMember,
 } from "@jovi/shared";
 import type { DataTableTextProps } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { isExpired, isRefused, type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
+import { isRefused, type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
 
 /** The business the page shows: the first by id with team.manage. Display only, the API decides. */
 export const teamBusiness = (businesses: BusinessActions): string | null =>
@@ -76,24 +78,19 @@ const WAYS = {
   whatsapp: "team.way.whatsapp",
   email: "team.way.email",
 } as const;
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** `useNow` moves once a minute: an invite made since then is not "8 days left". */
-const NOW_STEP_MS = 60 * 1000;
 
 /** The invites nobody used yet, in API order (newest first). */
 export const waitingRows = (invites: PendingInvite[], now: Date): WaitingRow[] =>
   invites.map((invite) => {
     // An installed phone app says no channel: its owner shared the link.
     const way = t(invite.channel === null ? "team.way.link" : WAYS[invite.channel]);
-    const expired = isExpired(invite, now);
-    const left = Date.parse(invite.expiresAt) - now.getTime() - NOW_STEP_MS;
-    const count = Math.max(1, Math.ceil(left / DAY_MS));
+    const expired = isInviteExpired(invite, now);
     return {
       invite,
       contact: invite.email ?? phoneText(invite.phone),
       share: percentText(invite.techPercent),
       sentBy: expired ? t("team.waiting.expired", { way }) : way,
-      daysLeft: expired ? null : t("team.waiting.days", { count }),
+      daysLeft: expired ? null : t("team.waiting.days", { count: inviteDaysLeft(invite, now) }),
     };
   });
 
