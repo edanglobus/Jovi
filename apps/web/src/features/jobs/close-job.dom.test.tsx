@@ -247,22 +247,20 @@ describe("amount, method and who has the money", () => {
     expect(radio("Dani has it")).toBeUndefined();
   });
 
-  it("Given cash, check, Zelle or Venmo, then the money starts on the tech; card starts on the business", async () => {
-    const seen: Record<string, string | undefined> = {};
-    for (const method of ["Cash", "Check", "Zelle", "Venmo", "Card"]) {
-      await openForm();
-      if (method === "Check" || method === "Venmo") await pick("Other");
-      await pick(method);
-      seen[method] = picked().find((name) => name.endsWith("has it"));
-    }
+  // One test per method: each draws the whole page (B516).
+  it.each([
+    ["Cash", "the tech", "Dani has it"],
+    ["Check", "the tech", "Dani has it"],
+    ["Zelle", "the tech", "Dani has it"],
+    ["Venmo", "the tech", "Dani has it"],
+    ["Card", "the business", "Bright Home has it"],
+  ])("Given %s, then the money starts on %s", async (method, _who, has) => {
+    await openForm();
+    if (method === "Check" || method === "Venmo") await pick("Other");
 
-    expect(seen).toEqual({
-      Cash: "Dani has it",
-      Check: "Dani has it",
-      Zelle: "Dani has it",
-      Venmo: "Dani has it",
-      Card: "Bright Home has it",
-    });
+    await pick(method);
+
+    expect(picked().find((name) => name.endsWith("has it"))).toBe(has);
   });
 
   it("Given who has the money was picked by hand, when the method changes, then the pick stays", async () => {

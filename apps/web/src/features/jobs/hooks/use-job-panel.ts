@@ -78,8 +78,8 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     /** Holds `customer.view`: a job with no customer is then an erased one. */
     canSeeCustomer: actions.includes("customer.view"),
     userId,
-    /** Assigns, sends, closes and corrections that failed after their panel closed: for `LateAssigns`. */
-    late: [...choose.late, ...sendFree.late, ...close.late, ...correction.late],
+    /** Assigns, sends, closes, corrections and edits that failed after their panel closed: for `LateAssigns`. */
+    late: [...choose.late, ...sendFree.late, ...close.late, ...correction.late, ...edit.late],
   };
 }
 

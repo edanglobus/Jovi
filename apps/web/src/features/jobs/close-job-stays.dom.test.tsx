@@ -230,15 +230,18 @@ describe("a last try that may have closed it", () => {
     }
   });
 
-  it("Given such a try, when the panel is closed or another job is opened and the next try finds the job changed, then it says the last try may have closed it", async () => {
-    const leave = {
-      closed: () => press(inPanel("Close")),
-      another: async () => {
+  it.each([
+    ["the panel is closed", () => press(inPanel("Close"))],
+    [
+      "another job is opened",
+      async () => {
         await press(backLink());
         await press(openButton(rowOf("Linda Park")));
       },
-    };
-    for (const [name, go] of Object.entries(leave)) {
+    ],
+  ])(
+    "Given such a try, when %s and the next try finds the job changed, then it says the last try may have closed it",
+    async (_name, go) => {
       api.answers.closeJob = () => failed("internal_error");
       await filled(linda());
       await press(closeButton());
@@ -249,10 +252,10 @@ describe("a last try that may have closed it", () => {
       await pick("Cash");
       await press(closeButton());
 
-      expect(panel(), name).toContain(MAYBE);
-      expect(panel(), name).not.toContain(CHANGED);
-    }
-  });
+      expect(panel()).toContain(MAYBE);
+      expect(panel()).not.toContain(CHANGED);
+    },
+  );
 
   it("Given a try that failed after its panel closed, when the next one finds the job changed, then it says so too, and another job does not", async () => {
     const answer = holdClose();
@@ -308,15 +311,15 @@ describe("a last try that may have closed it", () => {
     expect(panel()).not.toContain(MAYBE);
   });
 
-  it("Given a close that failed after its panel closed, then the page says why in words", async () => {
-    const why = {
-      service_unavailable: "No answer came back. Open the job to see if it closed.",
-      internal_error: "Something went wrong. Open the job to see if it closed.",
-      rate_limited: "Something went wrong. Open the job to close it again.",
-      permission_denied: "You can't close this job.",
-      illegal_status_change: CHANGED,
-    };
-    for (const [code, reason] of Object.entries(why)) {
+  it.each([
+    ["service_unavailable", "No answer came back. Open the job to see if it closed."],
+    ["internal_error", "Something went wrong. Open the job to see if it closed."],
+    ["rate_limited", "Something went wrong. Open the job to close it again."],
+    ["permission_denied", "You can't close this job."],
+    ["illegal_status_change", CHANGED],
+  ])(
+    "Given a close that failed after its panel closed (%s), then the page says why in words",
+    async (code, reason) => {
       const answer = holdClose();
       const row = await filled();
       await press(closeButton());
@@ -325,10 +328,10 @@ describe("a last try that may have closed it", () => {
       await answer(failed(code));
 
       const title = `Couldn't close ${row.jobType.name} · #${row.number}`;
-      expect(pageBanner(), code).toContain(title);
-      expect(pageBanner(), code).toContain(reason);
-    }
-  });
+      expect(pageBanner()).toContain(title);
+      expect(pageBanner()).toContain(reason);
+    },
+  );
 
   it("Given a business B job after A's lost try, then B's words are its own, and A's come back with A", async () => {
     api.answers.closeJob = () => failed("service_unavailable");
