@@ -1,0 +1,73 @@
+// What the invoice email says when it is paid and when it is not, through messaging's door.
+// Spec: agent-os/specs/2026-12-24-0040-clean-after-deploy
+import { toCents } from "@jovi/shared";
+import { describe, expect, it } from "vitest";
+import { createFakeDb } from "../../../platform/db";
+import { createLogger } from "../../../platform/logger";
+import { createFakeErrorReporter } from "../../../platform/monitoring";
+import { createTestEmailCap } from "../../../platform/testing";
+import { createMessagingModule } from "../index";
+
+/** The text and html of the one email that goes out for an invoice of $97.43. */
+async function bodiesOf(paid: boolean) {
+  const sent: { text: string; html?: string | undefined }[] = [];
+  const messaging = createMessagingModule({
+    emailCap: createTestEmailCap(),
+    db: createFakeDb(() => []),
+    push: { send: async () => undefined },
+    pushReceipts: { read: async () => new Map() },
+    email: {
+      send: async (message) => {
+        sent.push(message);
+      },
+    },
+    logger: createLogger("fatal"),
+    errorReporter: createFakeErrorReporter(),
+    emailLinks: { secret: "test-email-link-secret-0123456789abcdef", publicApiUrl: "https://x" },
+  });
+  await messaging.sendInvoiceEmail({
+    businessId: "0193b6a0-7c00-7000-8000-00000000000a",
+    emailId: "0193b6a0-7c00-7000-8000-0000000000e1",
+    to: "carla@example.com",
+    business: {
+      name: "Lone Star Locks",
+      address: {
+        street: "100 Congress Ave",
+        unit: null,
+        city: "Austin",
+        region: "TX",
+        postal_code: "78701",
+        country: "US",
+      },
+      logoId: null,
+    },
+    number: 1042,
+    totalCents: toCents(97.43),
+    paid,
+    pdf: new Uint8Array([1]),
+  });
+  expect(sent).toHaveLength(1);
+  return [sent[0]?.text, sent[0]?.html];
+}
+
+describe("the invoice email", () => {
+  it('Given a paid invoice, when its email is written, then it says "$97.43 paid. Thank you." and "The PDF is attached."', async () => {
+    const bodies = await bodiesOf(true);
+
+    for (const body of bodies) {
+      expect(body).toContain("$97.43 paid. Thank you.");
+      expect(body).toContain("The PDF is attached.");
+      expect(body).not.toContain("due on receipt");
+    }
+  });
+
+  it('Given an unpaid invoice, when its email is written, then it says "Total $97.43, due on receipt." and "The PDF is attached."', async () => {
+    const bodies = await bodiesOf(false);
+
+    for (const body of bodies) {
+      expect(body).toContain("Total $97.43, due on receipt.");
+      expect(body).toContain("The PDF is attached.");
+      expect(body).not.toContain("Thank you");
+    }
+  });
+});

@@ -70,6 +70,25 @@ describe("shared calendar time", () => {
     ]);
   });
 
+  // Moved from the phone's calendar.test.ts with its old grid (B506).
+  it("given two jobs of one day that overlap, when the week draws, then they sit side by side; a later one gets the full width", () => {
+    const found = lanes(
+      [
+        job("c1", { start: "2026-12-14T15:00:00.000Z", minutes: 60 }),
+        job("c2", { start: "2026-12-14T15:30:00.000Z", minutes: 30 }),
+        job("c3", { start: "2026-12-14T17:00:00.000Z", minutes: 30 }),
+      ],
+      "2026-12-14",
+      "America/New_York",
+    );
+
+    expect([...found.entries()].map(([id, place]) => [id.slice(-2), place])).toEqual([
+      ["c1", { lane: 0, of: 2 }],
+      ["c2", { lane: 1, of: 2 }],
+      ["c3", { lane: 0, of: 1 }],
+    ]);
+  });
+
   it("Given the shared package door, when the calendar time code is imported from `@jovi/shared`, then it is exported there", async () => {
     const shared = await import("../index");
 

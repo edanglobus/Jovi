@@ -254,8 +254,6 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
   ): InvoiceResult => {
     const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
       work: async (query) => {
-        // Says this version reads paidMark in the queue item (B452); an older one would refuse it.
-        if (emails) await query("select set_config('documents.paid_mark', 'on', true)");
         const invoice = await run(query, sql, params);
         if (emails) await countEmail(query, userId, invoice);
         return { invoice };

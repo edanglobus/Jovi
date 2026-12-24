@@ -12,8 +12,7 @@ const emailInvoicePayload = z
     paid: z.boolean(),
     // As it was when the email was asked for, so a retry has the same body under the same key.
     logoId: z.uuid().nullable(),
-    // When and how it was paid, frozen for the same reason (B452). Not there when it is unpaid, or
-    // when an API version before B452 asked for the email.
+    // When and how it was paid, frozen for the same reason (B452). Not there when it is unpaid.
     paidMark: z
       .object({ on: z.iso.date(), with: z.enum(paymentMethods) })
       .strict()
