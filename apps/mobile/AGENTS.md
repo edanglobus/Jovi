@@ -38,6 +38,15 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
 
+## Today (B352, `features/today`)
+
+- `today.ts` says which parts show and in which order. The owner's cards are in `features/board`, the tech's in `features/tech-job`
+- `features/job-words` has what Jobs and Today both say about a job (title, late line, money, which page a row opens): plain `.ts`
+- A 403 or 404 to a read that has names is data, not an error: `orRefused` and `isRefused` from `@jovi/shared`
+- Today reads My schedule from memory. A job that closed, moved or left goes through `dropEarlierRow` or `showMovedRow`
+  (`features/my-schedule`), or its card stays until the next read
+- An offer answered on Today is never kept to send later
+
 ## My month and My week (B462, `features/insights`)
 
 - An employer is a business where the person sees only their own balance (`balanceBusinesses` in `@jovi/shared`). It has My month;

@@ -255,7 +255,15 @@ export {
   WEEKDAYS,
   XLSX_MIME_TYPE,
 } from "./contract/analytics";
-export { ApiFailure, codeOf, isGoneCode, valueOrThrow } from "./contract/api-failure";
+export {
+  ApiFailure,
+  codeOf,
+  isGoneCode,
+  isRefused,
+  orRefused,
+  type Refused,
+  valueOrThrow,
+} from "./contract/api-failure";
 export {
   type ApiClient,
   type ApiClientOptions,

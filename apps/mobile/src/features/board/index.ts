@@ -1,5 +1,6 @@
-// Door of the board feature (B20): the owner's board on Today.
+// Door of the board feature (B20, B352): the owner's parts of Today, a board and a get started card
+// per business.
 export { boardBusinesses } from "./board";
-export { OwnerBoards } from "./components/OwnerBoards";
-// The board's query key: another feature that changes a job reads the board again (B233).
-export { boardKey } from "./hooks/use-board";
+export { BusinessBoard } from "./components/BusinessBoard";
+export { GetStartedCard } from "./components/GetStartedCard";
+export { useBoards } from "./hooks/use-board";

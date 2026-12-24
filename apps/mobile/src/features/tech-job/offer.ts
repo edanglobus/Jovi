@@ -2,7 +2,6 @@
 import {
   type ApiResult,
   type BusinessActions,
-  type ClientNotification,
   type DateFormat,
   formatDate,
   isGoneCode,
@@ -148,25 +147,6 @@ export function declineOutcome(result: ApiResult<unknown>): DeclineOutcome {
   return { kind: "failed", error: { code, message } };
 }
 
-export interface OfferRow {
-  jobId: string;
-  businessId: string;
-  sentAt: string;
-}
-
-/** The tech's job offers from their notifications: one row per job, newest first. */
-export function offerRows(notifications: readonly ClientNotification[]): OfferRow[] {
-  const seen = new Set<string>();
-  const rows: OfferRow[] = [];
-  const newestFirst = [...notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  for (const note of newestFirst) {
-    if (note.category !== "job_offer" || note.jobId === null || seen.has(note.jobId)) continue;
-    seen.add(note.jobId);
-    rows.push({ jobId: note.jobId, businessId: note.businessId, sentAt: note.createdAt });
-  }
-  return rows;
-}
-
 export interface AcceptStep {
   outcome: AcceptOutcome;
   /** What the job screen shows at once. Null: it loads its own data. */
@@ -201,6 +181,6 @@ export function afterDecline(result: ApiResult<unknown>): DeclineStep {
   return { outcome, goBack: outcome.kind === "done" };
 }
 
-/** Only people who accept jobs get offers (Today shows them the list); the API checks again. */
+/** Only people who accept jobs get offers (Today shows them); the API checks again. */
 export const acceptsJobs = (businesses: BusinessActions): boolean =>
   Object.values(businesses).some((actions) => actions.includes("job.accept"));

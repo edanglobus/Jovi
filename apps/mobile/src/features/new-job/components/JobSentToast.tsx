@@ -6,8 +6,6 @@ import { useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { api } from "../../auth";
-import { boardKey } from "../../board";
-import { calendarKey } from "../../calendar";
 import { sentToast } from "../sent-toast";
 
 // The Undo text looks small but still takes a 44 pt tap (ui-and-design.md).
@@ -20,10 +18,8 @@ export function JobSentToast() {
   const undo = () =>
     sentToast.undo({
       call: (route, input) => api.call(route, input),
-      rereads: [
-        (businessId) => queryClient.invalidateQueries({ queryKey: boardKey(businessId) }),
-        (businessId) => queryClient.invalidateQueries({ queryKey: calendarKey(businessId) }),
-      ],
+      // Today, Jobs and the calendar all list the job, so everything on screen reads again.
+      rereads: [() => queryClient.invalidateQueries()],
     });
   return (
     <View style={styles.toast} accessibilityLiveRegion="polite" accessibilityRole="alert">

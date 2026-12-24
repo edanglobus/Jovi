@@ -10,7 +10,8 @@ half in B346 (`../2026-12-22-2001-web-today-v4/`).
 
 ## The page, top to bottom
 
-One scroll. Each part shows only to who has it; Calendar (`TodaySwitch`) stays as it is until B506.
+One scroll. Each part shows only to who has it. The List / Calendar switch leaves Today: the calendar opens from Jobs (B506, PR 878).
+`today.tsx` imports nothing from `features/calendar`. That folder is not edited here: PR 878 cleans it.
 
 | Part                                                | Who                                                                |
 | --------------------------------------------------- | ------------------------------------------------------------------ |
@@ -110,10 +111,10 @@ for the answer; a failure puts it back and says so. Not read or refused: no row.
 
 ## Out of scope
 
-Bax over an offer (B542), a tech adds a job (B436), the calendar (B506, PR 878: if it merges first, `TodaySwitch` is gone and
-stays gone), closing a job for a tech, answering a question on the phone, an availability switch in Me.
+Bax over an offer (B542), a tech adds a job (B436), the calendar and its code (B506, PR 878), closing a job for a tech, answering a question on the phone, an availability switch in Me.
 
 ## Touches
 
 `apps/mobile/src/features/{today,job-words,board,tech-job,my-schedule,search,shell}`, `apps/mobile/src/app/(tabs)/today.tsx`,
-`apps/mobile/src/i18n/en.ts`, `apps/mobile/AGENTS.md`. Tables: none.
+`apps/mobile/src/features/new-job` (the sent toast), `apps/mobile/src/i18n/en.ts`, `apps/mobile/AGENTS.md`,
+`packages/shared/src/contract/api-failure.ts` (`orRefused`), `packages/ui/src/index.ts` (exports `useRoomy`). Tables: none.

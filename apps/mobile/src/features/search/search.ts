@@ -4,17 +4,13 @@
 
 import type { ApiResult, MascotPose } from "@jovi/shared";
 import {
-  activeJobStatuses,
   addDays,
   type BusinessActions,
   businessClock,
   businessTimeToUtc,
   type Calendar,
-  type Cents,
-  formatMoney,
   isGoneCode,
   type JobFilters,
-  type JobListItem,
   type JobSearchPage,
   type JobStatus,
   MAX_SAVED_FILTERS,
@@ -27,9 +23,7 @@ import {
   weekStart,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { ownerJobRoute } from "../owner-job";
-import { pastJobRoute } from "../past-job";
-import type { jobRoute } from "../tech-job";
+import { moneyText, seesAll } from "../job-words";
 import { MIN_QUERY_CHARS } from "./search-box";
 
 // One locale for money and dates until the app picks one per user (as history).
@@ -128,10 +122,6 @@ export const nextJobsCursor = (page: JobSearchPage): string | undefined =>
 const totalsOf = (totals: JobSearchPage["totals"], businessId: string) =>
   totals.find((line) => line.businessId === businessId) ?? { jobs: 0, amountCents: 0 };
 
-/** "$185", with the cents when there are any: money is never rounded away. */
-export const moneyText = (cents: number) =>
-  formatMoney(cents as Cents, LOCALE, "USD", { trimZeroCents: true });
-
 /** "23 jobs" and "$2,980 total" of the shown business. */
 export function jobsLine(totals: JobSearchPage["totals"], businessId: string) {
   const line = totalsOf(totals, businessId);
@@ -143,38 +133,6 @@ export function jobsLine(totals: JobSearchPage["totals"], businessId: string) {
 
 export const showButtonLabel = (totals: JobSearchPage["totals"], businessId: string): string =>
   t("search.showJobs", { count: totalsOf(totals, businessId).jobs });
-
-/** The signed-in person, and the job page's route (the tech-job door loads React Native). */
-export interface Me {
-  userId: string;
-  jobRoute: typeof jobRoute;
-}
-
-/**
- * Where a tap on a row goes, or null. An open job opens Owner job (B187) for someone who sees
- * every job and manages the team; a done job opens Past job (B316) for anyone who sees every
- * job. A tech's own active job opens the job page (B368), by the rule of its read, getJobWork.
- * The rest opens nothing. Routes come from their features' doors.
- */
-export function jobRowRoute(
-  item: JobListItem,
-  actions: readonly string[],
-  businessId: string,
-  me: Me,
-) {
-  const canSeeAll = seesAll(actions);
-  if (canSeeAll && item.status === "done") return pastJobRoute(item.id, businessId);
-  const isOpen = statusesOf.open.includes(item.status);
-  if (canSeeAll && isOpen && actions.includes("team.manage")) {
-    return ownerJobRoute(item.id, businessId);
-  }
-  const isActive = activeJobStatuses.some((status) => status === item.status);
-  const isMine = item.techId === me.userId && actions.includes("job.update_status");
-  return isActive && isMine ? me.jobRoute(businessId, item.id) : null;
-}
-
-/** Sees every job of the business; anyone else only their own. */
-export const seesAll = (actions: readonly string[]) => actions.includes("job.view_all");
 
 /** The owner's Technician group reads today's calendar; a tech sees only own jobs, so none. */
 export const techCalendarQuery = (ctx: SearchContext, actions: readonly string[]) =>

@@ -24,6 +24,8 @@ const TABS = ["today", "jobs", "money", "me"];
 const tabRoute = (tab: string) => read(`app/(tabs)/${tab}.tsx`);
 const tabsLayout = () => read("app/(tabs)/_layout.tsx");
 const rootLayout = () => read("app/_layout.tsx");
+/** Today's route renders only its screen (B352). */
+const todayScreen = () => read("features/today/screens/TodayScreen.tsx");
 const tabScreen = () => read("features/shell/screens/TabScreen.tsx");
 /** The opening tag of `<name ...>`, up to its last prop. */
 const tagOf = (code: string, name: string) => code.split(`<${name}`)[1]?.split(/>\s*\n/)[0] ?? "";
@@ -68,7 +70,6 @@ describe("new job button", () => {
 
 describe("content and the bar", () => {
   it.each([
-    ["the board", "features/board/components/OwnerBoards.tsx"],
     ["the calendar", "features/calendar/components/OwnerCalendars.tsx"],
     ["the jobs list", "features/search/screens/JobsList.tsx"],
   ])("Given %s, then its end has the bar's room under it", (_name, path) => {
@@ -114,11 +115,10 @@ describe("content and the bar", () => {
     expect(afterScroll).not.toContain("<SignOutButton");
   });
 
-  it("Given a tech with only offers on Today, then the page scrolls", () => {
-    const tag = tagOf(tabRoute("today"), "TabScreen");
-
-    // The board and the calendar scroll by themselves, so only a Today without them scrolls here.
-    expect(tag).toContain("scroll={hasContent && boards.length === 0}");
+  it("Given an owner or a tech on Today, then the page is one scroll, with the bar's room under it (`TabScreen scroll`)", () => {
+    // With no part at all it does not scroll, so "Coming soon" shows.
+    expect(tagOf(todayScreen(), "TabScreen")).toContain("scroll={parts.length > 0}");
+    expect(todayScreen()).not.toContain("<ScrollView");
   });
 
   it("Given Today, Jobs, Money or Me, when the phone is offline, then the offline bar shows under the title with the count of waiting updates, as before", () => {
@@ -127,10 +127,14 @@ describe("content and the bar", () => {
 
     const order = ["<TabPage", "<OfflineBar", "{children"].map((part) => screen.indexOf(part));
 
-    // Money's route renders only its screen (B381).
-    const pageOf = (tab: string) =>
-      tab === "money" ? read("features/money/screens/MoneyScreen.tsx") : tabRoute(tab);
+    // Money's and Today's routes render only their screen (B381, B352).
+    const screens: Record<string, string> = {
+      today: todayScreen(),
+      money: read("features/money/screens/MoneyScreen.tsx"),
+    };
+    const pageOf = (tab: string) => screens[tab] ?? tabRoute(tab);
     expect(tabRoute("money")).toContain("<MoneyScreen />");
+    expect(tabRoute("today")).toContain("<TodayScreen />");
     expect(TABS.filter((tab) => !pageOf(tab).includes(`<TabScreen`))).toEqual([]);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -142,7 +146,7 @@ describe("content and the bar", () => {
     const start = tagOf(screen, "TabPage").split("start=")[1] ?? "";
 
     expect(start).toMatch(/^\{\s*tab === "today" \? \(?\s*<AppLogo collapsed/);
-    expect(tabRoute("today")).toContain("notice={<BusinessesLeftOutNotice />}");
+    expect(todayScreen()).toContain("notice={<BusinessesLeftOutNotice />}");
     expect(screen.indexOf("{notice}")).toBeGreaterThan(-1);
     expect(screen.indexOf("{notice}")).toBeLessThan(screen.indexOf("<OfflineBar"));
   });

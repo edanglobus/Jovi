@@ -4,7 +4,6 @@
 import {
   type BusinessActions,
   callUrl,
-  formatTime,
   type JobListItem,
   type JobStatus,
   type JobsGroupKind,
@@ -13,33 +12,36 @@ import {
   jobsDayText,
   jobsGroupKind,
   jobsGroupRows,
-  lateNote,
-  minutesSince,
-  spanOf,
   statusWord,
 } from "@jovi/shared";
 import type { FilterChip, ListRowTone } from "@jovi/ui";
 import { personName, type TextKey, t } from "../../i18n";
+import {
+  commas,
+  dayText,
+  jobRowRoute,
+  jobTitle,
+  lateLine,
+  type Me,
+  moneyText,
+  noTechLine,
+  seesAll,
+  timeText,
+} from "../job-words";
 import { whoTakesItRoute } from "../who-takes-it";
 import {
   filtersChip,
   type JobsListState,
-  jobRowRoute,
   jobsLine,
   jobsQuery,
-  type Me,
-  moneyText,
   noPicks,
   pickChips,
   type SearchContext,
   type SearchPicks,
   type StateWords,
-  seesAll,
   stateCard,
   statusLabel,
 } from "./search";
-
-const LOCALE = "en-US";
 
 /** What narrows the list. The Canceled chip is the sheet's own Canceled, so it is in `picks`. */
 export interface TabFilters {
@@ -167,23 +169,7 @@ interface View {
   me: Me;
 }
 
-const commas = (parts: (string | null)[]) => parts.filter((part) => part !== null).join(", ");
-const dayText = (at: string, timeZone: string) =>
-  new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(
-    new Date(at),
-  );
-const timeText = (at: string, timeZone: string) => formatTime(at, { locale: LOCALE, timeZone });
 const statusText = (status: JobStatus) => t(`status.${statusWord(status)}`);
-
-const titleOf = ({ customerName, jobType, number }: JobListItem) =>
-  customerName
-    ? t("search.rowTitleNamed", { customer: customerName, type: jobType.name })
-    : t("search.rowTitle", { type: jobType.name, number });
-
-function spanText(since: string, now: Date): string {
-  const { unit, values } = spanOf(minutesSince(since, now));
-  return t(`search.span.${unit}`, values);
-}
 
 /** What a job that needs you says, or null for any other. */
 function needsYouLine(
@@ -196,18 +182,13 @@ function needsYouLine(
   if (needsYou === "no_tech") {
     const day = job.day === today ? null : dayText(start, timeZone);
     const when = commas([day, timeText(start, timeZone)]);
-    return { line: t("search.line.noTech", { when }), tone: "warning" };
+    return { line: noTechLine(when), tone: "warning" };
   }
   if (needsYou === "not_closed") {
     const day = dayText(start, timeZone);
     return { line: t("search.line.notClosed", { day, tech }), tone: "warning" };
   }
-  const note = needsYou === "late" ? lateNote(job, now) : null;
-  if (!note) return null;
-  const time = spanText(note.since, now);
-  return note.kind === "late"
-    ? { line: t("search.line.late", { tech, time }), tone: "error" }
-    : { line: t("search.line.onTheWay", { tech, time }), tone: "warning" };
+  return needsYou === "late" ? lateLine({ ...job, tech }, now) : null;
 }
 
 function buttonOf(job: JobsTableRow, title: string, view: View): RowButton | null {
@@ -240,7 +221,7 @@ const opensOf = (job: JobListItem, { businessId, businesses, me }: View) =>
   jobRowRoute(job, actionsIn(businesses, businessId), businessId, me);
 
 function tableRow(job: JobsTableRow, page: JobsTablePage, view: View): JobRow {
-  const title = titleOf(job);
+  const title = jobTitle(job);
   const tech = job.techId ? personName(job.techName) : null;
   const calm = {
     line: commas([timeText(job.start, page.timeZone), tech, statusText(job.status)]),
@@ -286,7 +267,7 @@ export const ownRows = (
 ): JobRow[] =>
   items.map((job) => ({
     id: job.id,
-    title: titleOf(job),
+    title: jobTitle(job),
     line: commas([
       dayText(job.start, view.timeZone),
       timeText(job.start, view.timeZone),

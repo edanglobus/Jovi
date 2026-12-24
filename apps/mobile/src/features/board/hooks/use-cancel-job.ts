@@ -6,8 +6,8 @@ import type { BoardJob } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "../../auth";
+import { boardKey } from "../board-read";
 import { type CancelChoice, type CancelOutcome, cancelFlow } from "../cancel";
-import { boardKey } from "./use-board";
 
 /** What the reason sheet shows instead of its form: done, refused, offline or failed. */
 export type CancelCard = Extract<CancelOutcome, { text: string }>;
