@@ -155,7 +155,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - A press on a job opens the jobs panel. Assign tech and Move (only with `job.assign`) open `AssignDrawer`
     (B147) in its place, one panel at a time: techs from `/v1/jobs/{id}/free-techs` (an erased one is named in
     `readFreeTechs`, B466), a dashed preview in the Day grid, `assignJob` or `takeBackJob`, a 409 `tech_busy` opens
-    the Tech busy `Dialog` (anyway sends `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error
+    the Tech busy check (`PanelCheck`; anyway sends `allowOverlap`). Logic in `assign.ts` (rows, button, busy words and error
     reasons from `features/ui/assign.ts`, B263), state in `hooks/use-assign.ts`. `AssignJob` (door, B346) is the same
     panel for one job outside the calendar: it reads the job's own day, or says it couldn't open.
     Beside the page like a job (B470, looking: a dimmed page would hide the preview, which scrolls into view)
@@ -175,7 +175,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `ClosePhotoCard`, the Estimate and Invoice cards, `JobHistory`; `footer.ts` says which buttons a status has. A done
   job starts with its Money. All from `GET /v1/jobs/{id}` (B157, `getJobDetail`, `gcTime` 0); until it
   answers only the row's head shows, with no footer. Who can take it (`new` / `offered`, `job.assign`):
-  the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy `Dialog`, B255),
+  the free techs, Assign on each (`hooks/use-choose-tech.ts`, `assignJob`, the Tech busy check, B255),
   and Send to N free techs (`hooks/use-send-free.ts`, `sendOffers`; a 400 takes the refused tech out).
   Close the job (B321, `job.close`: on `arrived` the main button; on accepted and on the way a second one,
   only with `job.view_all`, B521; `closeShown` in `close.ts` is the one place, also for the open form) opens
@@ -185,8 +185,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   send the tech the form opened for as `techId`: a 409 `job_tech_changed` closes nothing and the form names the new tech (B535). `finished-photo.ts`
   draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
-  An assign, a send or a close that fails after the panel closed shows a banner on the page that names the job
-  (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). An offered job has Resend, the Resend to list (B297, `resend.ts`,
+  An assign, a send, a close, a correction or an edit that fails after the panel closed shows a banner on the page that names the job
+  (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). With its job open, the panel says it (`useLateSaves`: corrections and edits, B550). An offered job has Resend, the Resend to list (B297, `resend.ts`,
   `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
   opens the form in the same panel, dimmed (B240, `hooks/use-correction.ts`): the split for the typed
@@ -198,8 +198,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   a close or a correction also the customers and the balances, when it lands (`read-again.ts`).
   Edit job, Resend, Correct the amount and Close open in the job's place, dimmed (`openForm` in `JobDrawer`):
   one `Drawer` element whose `subject` changes, so it still knows what opened it. Filters is a typing panel over the
-  page. The small dialogs and the photo are still `features/ui` ones, inside `OverPanel`, which puts them over the
-  panel and keeps their Escape.
+  page. The checks over it are `PanelCheck` (B549); the photo is a `Dialog` sized in `jobs.css`.
   `JobsPanel` is the page without hooks (not in the door)
   Another page opens a job in its own panel through the door (B469): `useJobPanel` (call it always, nulls
   when none is open; `listed` is the row found in the page's list at each render, never a copy, `listedAt`
@@ -346,7 +345,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Only the owner, no invite out (B560): the table's `next` row invites the first tech.
 - `src/features/brand/`: `AppLogo`, icon and name (`collapsed`: the icon alone). Every logo on the web is
   this one; its own feature, so auth can use it with no cycle through `ui`
-- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `OverPanel` (puts a `Dialog` over the `@jovi/ui/web` side panel, B374; a side panel is always that `Drawer`, B470), `Dialog` (centered check, `alertdialog`, or `role="dialog"` for a form), `TextField`, `Pill`, states, banners,
+- `src/features/ui/`: web components (`Button` accent, ghost or danger, `PageHeader`, `PanelCheck` (a check over a side panel: the `@jovi/ui/web` `Dialog` with `stay`, the way back, `go`, the way on, and `main`, which of them is the main button, B549; its focus is `useOpenerFocus`: back to the opener, or the panel when that is off or gone), `TextField`, `Pill`, states, banners,
   `PageSearch` (a page's search box), `ShareChoices` (default or own percent)), the invite form
   (B479: `useInvite` holds the steps form, again, ready and ended, `InviteBody` draws them, `invite.ts` the checks, words and calls; the join link stays in the hook's state, never in a cache), `pageState`, `phoneText`, `firstNameOf`, `myLoginQuery` / `myBusinessesQuery` (one read each, shared by key), `useOnline`, `useVisible`, `useNow`,
   `ShareChoice` / `percentBody` (B296; team uses it too, B308), `useDebouncedSearch`, `ContactLinks` (Call, Text and Map of a panel, B469), `useReturnFocus` (a panel a Cancel button takes away gives the focus back only through it), `NewJobOpener` / `useOpenNewJob` (the shell's New job drawer, null outside it, B286; with a `NewJobCustomer` it opens filled in for them, B380; with a `NewJobSlot` second, at its time and tech, B536), `centsOfText` (typed money to cents, from `@jovi/shared`), `drawerCard` / `drawerCardTitle` (a card in a drawer), `priceRangeText` ("$95 to $185", B310), `useBusinessDay` (time zone from one calendar day) and

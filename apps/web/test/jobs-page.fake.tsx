@@ -395,6 +395,24 @@ export const checkOf = (title: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find((one) =>
     words(one.querySelector("h2")).includes(title),
   );
+/** Is this the one shared check (`@jovi/ui/web` Dialog)? */
+export const isSharedCheck = (check: Element | null | undefined) =>
+  check?.classList.contains("rounded-sheet") ?? false;
+/** Presses here as a mouse does. A real press sends all of these; a click alone closes nothing. */
+export async function pressAt(target: Element | null | undefined) {
+  if (!target) throw new Error("Nothing to press at");
+  const init = { bubbles: true, cancelable: true, button: 0 };
+  act(() => {
+    target.dispatchEvent(new PointerEvent("pointerdown", { ...init, pointerType: "mouse" }));
+    target.dispatchEvent(new MouseEvent("mousedown", init));
+    target.dispatchEvent(new PointerEvent("pointerup", { ...init, pointerType: "mouse" }));
+    target.dispatchEvent(new MouseEvent("mouseup", init));
+    target.dispatchEvent(new MouseEvent("click", init));
+  });
+  await settle();
+}
+/** Presses the dimmed page beside a check: what is around its card lies over everything. */
+export const pressBeside = (check: Element | undefined) => pressAt(check?.parentElement);
 export async function escapeIn(target: HTMLElement | undefined) {
   if (!target) throw new Error("Nothing to press Escape in");
   act(() => {

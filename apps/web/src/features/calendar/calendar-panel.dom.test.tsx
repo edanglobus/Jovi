@@ -34,6 +34,7 @@ import {
   freeTechs,
   host,
   inDialog,
+  later,
   MIKE,
   never,
   OWNER,
@@ -48,6 +49,7 @@ import {
   wait,
   words,
 } from "../../../test/jobs-page.fake";
+import { couldntChange, refused, saveNewTime } from "../../../test/late-edit.fake";
 import { NewJobOpener } from "../ui";
 import { CalendarPage } from ".";
 
@@ -171,6 +173,23 @@ describe("calendar side panel", () => {
 
     expect(dialog()).toBeNull();
     expect(words(host)).toContain(`#${day.kevin.row.number}`);
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0140-web-panel-checks (B550).
+  it("Given a job opened from Calendar, when its edit is refused after the panel closed, then that page shows the line", async () => {
+    const save = later();
+    api.answers.editJob = () => save.promise;
+    await openCalendar(<CalendarPage />);
+    await openJob(day.omar);
+    await saveNewTime();
+    await press(inDialog("Close"));
+
+    save.answer(refused(409, "tech_busy"));
+    await settle();
+
+    expect(dialog()).toBeNull();
+    expect(words(host)).toContain(couldntChange(day.omar.row));
+    expect(words(host)).toContain("The tech has another job then.");
   });
 
   it("Given the panel is open, when the shown business changes, then it closes", async () => {

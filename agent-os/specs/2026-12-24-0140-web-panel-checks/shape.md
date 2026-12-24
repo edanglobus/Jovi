@@ -61,18 +61,29 @@ Timed alone on a free machine, twice. The slowest are loops that draw the whole 
 Each case becomes its own test (`it.each`), with every check it has now. The row says two; the third is as
 slow, so it goes along. No timeout is raised.
 
+After: the five late words 0.5 to 0.6 s each, the five methods 0.3 to 0.4 s, all under half. The loop of two
+does not get there: 0.7 to 1.1 s each, next to 1.6 to 2.1 s for its loop on the same busy machine. Two
+cases can't both be under half of what they took together.
+
 ## Decisions (Autopilot default, Edan can change)
 
 - **All five checks are `alertdialog`**: a press on the dimmed page does nothing, as today. The `dialog` role
   closes on it, and would lose a typed cancel reason. The photo is a `dialog`: a press beside it closes it
 - **Tech busy keeps its safe button as the main one**: Pick another tech, Change time
 - **The photo is a wide card** on the dimmed page, no longer a black page. Same title, caption and Close
-- **Cancel reasons are the panel's own pick rows** (`DrawerPicks`), and Other opens an `Input`
+- **Cancel reasons are the panel's own pick rows** (`DrawerPicks`), and Other opens an `Input`. Its hint
+  "Type a short reason" shows in that field, no longer under Other before it is picked
+- **The main button is last** (the v4 order), so Tech busy reads Assign anyway, Pick another tech. Two old test
+  lines had it the other way and are replaced: `jobs-page.dom.test.tsx` ("Pick another tech" first) and
+  `use-assign.dom.test.tsx` ("Assign to Removed person anyway" last)
+- **One part for the five checks**: `PanelCheck` in `features/ui`. Leaving it gives the focus back to its opener;
+  the way on gives it to the panel, as a canceled job has no Cancel job
+- **A save refused as busy whose panel closes while the busy words are read** is late too, and says so
 
 ## Keep in mind
 
 - These checks sit beside the `Drawer` in React, not inside it. A press or Escape in a check must not
   reach a looking panel under 1200 px, which closes on a press outside. Test it at both widths
-- The button that opened a check can be off or gone when it closes: `returnTo={openDrawer}` then
+- The button that opened a check can be off or gone when it closes: the panel takes the focus then (`useOpenerFocus`)
 - An open Edit form stays as it is when an older answer comes (B470): the line waits for the job behind it
 - First load budget: the checks load with the Jobs page, not at the start

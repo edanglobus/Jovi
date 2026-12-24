@@ -16,7 +16,7 @@ import {
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { type LengthChip, lengthChipsFor } from "../new-job";
-import { busyText, timeLabel } from "../ui";
+import { busyText, isNetworkFailure, timeLabel } from "../ui";
 
 /** Statuses a job can still be edited in (the API refuses the rest). */
 const OPEN: readonly JobStatus[] = ["new", "offered", "accepted", "on_the_way", "arrived"];
@@ -262,4 +262,18 @@ export function editAnswer(result: ApiResult<unknown>): EditAnswer {
     return { kind: "gone", message: t("jobs.edit.gone") };
   }
   return { kind: "failed", message: t("jobs.edit.failed") };
+}
+
+type Refusal = Extract<ApiResult<unknown>, { ok: false }>;
+
+/** Why a save failed, said after its form went (B550). One that may have saved says to look. */
+export function lateEditReason({ status = 0, error }: Refusal): string {
+  const { code, details = [] } = error;
+  if (code === "tech_busy") return t("jobs.assign.lateBusy");
+  if (code === "validation_failed" && details[0]) return details[0].message;
+  if (status === 404 || status === 403 || code === "illegal_status_change") {
+    return t("jobs.edit.gone");
+  }
+  if (isNetworkFailure(code)) return t("jobs.edit.lateNoAnswer");
+  return t(status >= 500 ? "jobs.edit.lateMaybe" : "jobs.edit.lateOther");
 }

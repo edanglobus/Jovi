@@ -696,7 +696,13 @@ export const en = {
   "jobs.edit.saveAnyway": "Save anyway",
   "jobs.edit.gone": "This job can't be edited anymore.",
   "jobs.edit.failed": "Couldn't save the changes. Try again.",
+  // An edit refused after its form went (B550).
+  "jobs.edit.lateFailed": "Couldn't change {job}",
+  "jobs.edit.lateNoAnswer": "No answer came back. Open the job to see if it changed.",
+  "jobs.edit.lateMaybe": "Something went wrong. Open the job to see if it changed.",
+  "jobs.edit.lateOther": "Something went wrong. Open the job to change it again.",
   "jobs.cancel.title": "Cancel this job?",
+  "jobs.cancel.reasons": "Why it is canceled",
   "jobs.cancel.line": "No money moves. The customer gets no message.",
   "jobs.cancel.lineTech":
     "{name} is on this job and gets a notice with the reason. No money moves. The customer gets no message.",
