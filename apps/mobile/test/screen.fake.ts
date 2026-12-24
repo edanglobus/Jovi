@@ -1,0 +1,549 @@
+// Test support (B507). React Native can't render in vitest, so a small stand-in runs the real routes,
+// screens and hooks: React's hooks and the native parts are stand-ins, TanStack Query is the real one.
+// Elements come from the real JSX runtime; a page is read as its words and pressed by them.
+import { colors, radius, space, textStyles, typography } from "@jovi/shared";
+import { vi } from "vitest";
+
+type Props = Record<string, unknown>;
+export type Node = string | { type: string; props: Props; kids: Node[] };
+type Cell = { value?: unknown; deps?: unknown[] | undefined; cleanup?: unknown };
+type Instance = { cells: Cell[]; next: number };
+type Root = {
+  element: () => unknown;
+  instances: Map<string, Instance>;
+  nodes: Node[];
+};
+
+/** What the app around the screen says: a test sets it, the stand-ins read it. */
+export const seen = {
+  focused: true,
+  signedIn: true,
+  params: {} as Record<string, string>,
+  businesses: {} as Record<string, string[]>,
+  appListeners: new Set<(state: string) => void>(),
+  appState: "active",
+  api: (_id: string, _input: unknown): unknown => undefined,
+  openUrl: vi.fn(async (_url: string) => undefined),
+  router: {
+    push: vi.fn(),
+    navigate: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+    dismiss: vi.fn(),
+    canGoBack: () => true,
+  },
+  storage: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), remove: vi.fn() },
+  client: undefined as unknown,
+};
+
+let current: Instance | undefined;
+let effects: (() => void)[] = [];
+let roots: Root[] = [];
+
+function cell(): { at: Cell; fresh: boolean } {
+  const instance = current as Instance;
+  const index = instance.next++;
+  const fresh = !instance.cells[index];
+  if (fresh) instance.cells[index] = {};
+  return { at: instance.cells[index] as Cell, fresh };
+}
+
+const changed = (last: unknown[] | undefined, deps: unknown[] | undefined) =>
+  !last || !deps || deps.length !== last.length || deps.some((one, i) => !Object.is(one, last[i]));
+
+function useState(first: unknown) {
+  const { at, fresh } = cell();
+  if (fresh) at.value = typeof first === "function" ? (first as () => unknown)() : first;
+  const set = (to: unknown) => {
+    at.value = typeof to === "function" ? (to as (old: unknown) => unknown)(at.value) : to;
+  };
+  return [at.value, set] as const;
+}
+
+const useRef = (first?: unknown) => useState({ current: first })[0];
+
+function useMemo(make: () => unknown, deps?: unknown[]) {
+  const { at, fresh } = cell();
+  if (fresh || changed(at.deps, deps)) {
+    at.value = make();
+    at.deps = deps;
+  }
+  return at.value;
+}
+
+function useEffect(run: () => unknown, deps?: unknown[]) {
+  const { at, fresh } = cell();
+  if (!fresh && !changed(at.deps, deps)) return;
+  at.deps = deps;
+  effects.push(() => {
+    if (typeof at.cleanup === "function") at.cleanup();
+    at.cleanup = run();
+  });
+}
+
+export async function react() {
+  const actual = await vi.importActual<Record<string, unknown>>("react");
+  const stand = {
+    ...actual,
+    useState,
+    useRef,
+    useMemo,
+    useCallback: (run: unknown, deps: unknown[]) => useMemo(() => run, deps),
+    useEffect,
+    useLayoutEffect: useEffect,
+    useReducer: (reduce: (s: unknown, a: unknown) => unknown, first: unknown) => {
+      const [state, set] = useState(first);
+      return [state, (action: unknown) => set((old: unknown) => reduce(old, action))];
+    },
+    useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+    useId: () => useState(`id-${Math.random()}`)[0],
+    memo: (component: unknown) => component,
+  };
+  return { ...stand, default: stand };
+}
+
+// --- TanStack Query: the real observers, held in a stand-in cell. ---
+
+type Observer = {
+  setOptions(options: unknown): void;
+  subscribe(listener: () => void): () => void;
+  getOptimisticResult(options: unknown): unknown;
+  getCurrentResult(): unknown;
+  mutate(input: unknown, options?: unknown): Promise<unknown>;
+  reset(): void;
+};
+type Query = typeof import("@tanstack/react-query");
+
+const client = () => seen.client as InstanceType<Query["QueryClient"]>;
+
+function useObserver(make: () => unknown) {
+  const [observer] = useState(make) as unknown as [Observer];
+  useEffect(() => observer.subscribe(() => undefined), [observer]);
+  return observer;
+}
+
+function useBase(Kind: unknown, options: unknown) {
+  const defaulted = client().defaultQueryOptions(options as never);
+  const Made = Kind as new (c: unknown, o: unknown) => Observer;
+  const observer = useObserver(() => new Made(client(), defaulted));
+  observer.setOptions(defaulted);
+  return observer.getOptimisticResult(defaulted);
+}
+
+export async function reactQuery() {
+  const actual = await vi.importActual<Query>("@tanstack/react-query");
+  return {
+    ...actual,
+    useQueryClient: () => client(),
+    useQuery: (options: unknown) => useBase(actual.QueryObserver, options),
+    useInfiniteQuery: (options: unknown) => useBase(actual.InfiniteQueryObserver, options),
+    useQueries: ({
+      queries,
+      combine,
+    }: {
+      queries: unknown[];
+      combine?: (r: unknown) => unknown;
+    }) => {
+      const all = queries.map((one) => client().defaultQueryOptions(one as never));
+      const observer = useObserver(
+        () => new actual.QueriesObserver(client(), all as never),
+      ) as unknown as InstanceType<Query["QueriesObserver"]>;
+      observer.setQueries(all as never);
+      const results = observer.getOptimisticResult(all as never, undefined)[0];
+      return combine ? combine(results) : results;
+    },
+    useMutation: (options: unknown) => {
+      const observer = useObserver(() => new actual.MutationObserver(client(), options as never));
+      observer.setOptions(options);
+      const mutateAsync = (input: unknown, more?: unknown) => observer.mutate(input, more);
+      return {
+        ...(observer.getCurrentResult() as object),
+        mutateAsync,
+        mutate: (input: unknown, more?: unknown) =>
+          void mutateAsync(input, more).catch(() => undefined),
+        reset: () => observer.reset(),
+      };
+    },
+  };
+}
+
+// --- The native parts, the router and the doors around the feature. ---
+
+export const reactNative = () => ({
+  View: "View",
+  Text: "Text",
+  TextInput: "TextInput",
+  Pressable: "Pressable",
+  TouchableOpacity: "Pressable",
+  ScrollView: "ScrollView",
+  KeyboardAvoidingView: "View",
+  ActivityIndicator: "ActivityIndicator",
+  RefreshControl: "RefreshControl",
+  Modal: "Modal",
+  Image: "Image",
+  FlatList: (props: Props) => list(props, (props.data as unknown[] | undefined) ?? []),
+  SectionList: (props: Props) => {
+    const sections = (props.sections ?? []) as { data: unknown[] }[];
+    const header = props.renderSectionHeader as ((o: unknown) => unknown) | undefined;
+    const item = props.renderItem as (o: unknown) => unknown;
+    return host("FlatList", props, [
+      props.ListHeaderComponent,
+      sections.map((section) => [
+        header?.({ section }),
+        section.data.map((one, index) => item({ item: one, index, section })),
+      ]),
+      sections.length === 0 ? props.ListEmptyComponent : null,
+      props.ListFooterComponent,
+    ]);
+  },
+  StyleSheet: { create: <T>(styles: T) => styles, flatten: (s: unknown) => s, hairlineWidth: 1 },
+  Platform: { OS: "ios", select: (o: Props) => o.ios ?? o.default },
+  Linking: {
+    openURL: (url: string) => seen.openUrl(url),
+    canOpenURL: async () => true,
+    openSettings: async () => undefined,
+  },
+  Keyboard: { dismiss: () => undefined },
+  AccessibilityInfo: { announceForAccessibility: () => undefined },
+  useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1, scale: 3 }),
+  AppState: {
+    get currentState() {
+      return seen.appState;
+    },
+    addEventListener: (_: string, listener: (state: string) => void) => {
+      seen.appListeners.add(listener);
+      return { remove: () => seen.appListeners.delete(listener) };
+    },
+  },
+});
+
+// A string as a type gives a host element, as the native parts above do.
+const host = (type: string, props: Props, children: unknown) => ({
+  $$typeof: Symbol.for("react.transitional.element"),
+  type,
+  key: null,
+  props: { ...props, data: undefined, renderItem: undefined, children },
+});
+
+function list(props: Props, data: unknown[]) {
+  const item = props.renderItem as (o: unknown) => unknown;
+  const empty = props.ListEmptyComponent;
+  const { onEndReached, onScroll } = props;
+  return host("FlatList", { onEndReached, onScroll, itemCount: data.length }, [
+    part(props.ListHeaderComponent),
+    data.map((one, index) => item({ item: one, index })),
+    data.length === 0 ? part(empty) : null,
+    part(props.ListFooterComponent),
+  ]);
+}
+
+const part = (value: unknown) => (typeof value === "function" ? (value as () => unknown)() : value);
+
+const UI_PARTS = (
+  "AmountInput Avatar Badge BarList Button Card ChartCard Checkbox ChoiceChips CodeBoxes ColumnChart " +
+  "CompareTable CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
+  "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
+  "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows " +
+  "PasswordInput PeekOver ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
+  "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
+).split(" ");
+
+export const ui = () => ({
+  ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
+  colors,
+  radius,
+  space,
+  textStyles,
+  typography,
+  haptic: () => undefined,
+  tabBarRoom: () => 0,
+});
+
+export const expoRouter = () => ({
+  useRouter: () => seen.router,
+  router: seen.router,
+  useLocalSearchParams: () => seen.params,
+  useIsFocused: () => seen.focused,
+  useFocusEffect: (run: () => unknown) =>
+    useEffect(() => (seen.focused ? run() : undefined), [run, seen.focused]),
+  Stack: { Screen: () => null },
+});
+
+export const expoLinking = () => ({ openURL: (url: string) => seen.openUrl(url) });
+
+export const safeArea = () => ({
+  SafeAreaView: "View",
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
+});
+
+export async function auth() {
+  const errors = await vi.importActual<object>("../src/features/auth/api-error");
+  return {
+    ...errors,
+    api: { call: async (route: { id: string }, input: unknown) => seen.api(route.id, input) },
+    useSignedIn: () =>
+      seen.signedIn
+        ? {
+            userId: "0193b6a0-7c00-7000-8000-0000000000a9",
+            businesses: seen.businesses,
+            businessesTruncated: false,
+          }
+        : null,
+    deviceStorage: seen.storage,
+  };
+}
+
+export async function shell() {
+  const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
+  const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
+  return {
+    ...zone,
+    ...active,
+    useTabBarRoom: () => 0,
+    TabScreen: (props: Props) => host("TabScreen", {}, [props.action, props.children]),
+  };
+}
+
+export async function search() {
+  return {
+    ...(await vi.importActual<object>("../src/features/search/search-box")),
+    ...(await vi.importActual<object>("../src/features/search/components/SearchBox")),
+    JobsList: () => null,
+  };
+}
+
+export async function newJob() {
+  return {
+    ...(await vi.importActual<object>("../src/features/new-job/routes")),
+    ...(await vi.importActual<object>("../src/features/new-job/hooks/use-new-job-action")),
+  };
+}
+
+// --- The stand-in renderer. ---
+
+const ids = new WeakMap<object, number>();
+let nextId = 0;
+const idOf = (type: object) => {
+  if (!ids.has(type)) ids.set(type, nextId++);
+  return ids.get(type);
+};
+
+// Props that are words on screen, in the order they are read; `note` is under the content.
+const WORDS = "title titleEnd subtitle lead line body count label value amount error hint words";
+const SLOTS = ["start", "end", "action", "labelEnd", "footer", "picture", "children"];
+
+function walk(root: Root, value: unknown, path: string, used: Set<string>): Node[] {
+  if (value === null || value === undefined || typeof value === "boolean") return [];
+  if (typeof value === "string" || typeof value === "number") return [String(value)];
+  if (Array.isArray(value)) {
+    return value.flatMap((one, i) =>
+      walk(root, one, `${path}.${(one as { key?: string } | null)?.key ?? i}`, used),
+    );
+  }
+  const { type, props } = value as { type: unknown; props: Props };
+  if (typeof type === "function") return walkComponent(root, type, props, path, used);
+  if (typeof type !== "string") return walk(root, props.children, `${path}>f`, used);
+  if ((type === "Modal" || type === "Dialog") && props.visible === false) return [];
+
+  const kids = [
+    ...actions(type, props),
+    ...ownWords(props),
+    ...slotsOf(type).flatMap((name) => {
+      const slot = typeof props[name] === "function" ? part(props[name]) : props[name];
+      return walk(root, slot, `${path}>${type}.${name}`, used);
+    }),
+    ...(typeof props.note === "string" ? [props.note] : []),
+  ];
+  const joined = type === "Text" && kids.every((kid) => typeof kid === "string");
+  return [{ type, props, kids: joined ? [kids.join("")] : kids }];
+}
+
+/** A component of our own: run it with its cells, then walk what it gave. */
+function walkComponent(
+  root: Root,
+  type: object,
+  props: Props,
+  path: string,
+  used: Set<string>,
+): Node[] {
+  const at = `${path}>${idOf(type)}`;
+  const instance = root.instances.get(at) ?? { cells: [], next: 0 };
+  root.instances.set(at, instance);
+  used.add(at);
+  instance.next = 0;
+  current = instance;
+  const out = (type as (p: Props) => unknown)(props);
+  current = undefined;
+  return walk(root, out, at, used);
+}
+
+// A sheet's `action` is words with a press, not an element.
+const slotsOf = (type: string) =>
+  type === "SheetPage" ? SLOTS.filter((name) => name !== "action") : SLOTS;
+
+/** Words with a press that a page or a dialog takes as an object. */
+function actions(type: string, props: Props): Node[] {
+  const all = [props.back, type === "SheetPage" ? props.action : null, props.main, props.second];
+  return (all as ({ label?: string; onPress?: unknown } | null | undefined)[]).flatMap((one) =>
+    one?.label && one.onPress ? [{ type: "Action", props: { ...one }, kids: [one.label] }] : [],
+  );
+}
+
+/** The words a part of the design system takes as props. */
+function ownWords(props: Props): string[] {
+  const own = WORDS.split(" ")
+    .map((name) => props[name])
+    .filter((word) => typeof word === "string" || typeof word === "number")
+    .map(String);
+  const many = [props.items, props.columns].flatMap((list) =>
+    Array.isArray(list) ? (list as Props[]).flatMap((one) => [one.label, one.value]) : [],
+  );
+  return [...own, ...many.filter((word): word is string => typeof word === "string")];
+}
+
+function renderRoot(root: Root) {
+  const used = new Set<string>();
+  root.nodes = walk(root, root.element(), "r", used);
+  for (const [at, instance] of root.instances) {
+    if (used.has(at)) continue;
+    for (const one of instance.cells) if (typeof one.cleanup === "function") one.cleanup();
+    root.instances.delete(at);
+  }
+  for (const run of effects.splice(0)) run();
+}
+
+/** Renders until answers, timers of 0 ms and effects have nothing left to change. */
+export async function settle(ms = 0) {
+  await vi.advanceTimersByTimeAsync(ms);
+  for (let turn = 0; turn < 12; turn++) {
+    for (const root of roots) renderRoot(root);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+  for (const root of roots) renderRoot(root);
+}
+
+const flat = (nodes: Node[]): Exclude<Node, string>[] =>
+  nodes.flatMap((node) => (typeof node === "string" ? [] : [...flat(node.kids), node]));
+const wordsOf = (nodes: Node[]): string[] =>
+  nodes.flatMap((node) => (typeof node === "string" ? [node] : wordsOf(node.kids)));
+
+export type Page = ReturnType<typeof page>;
+
+function page(root: Root) {
+  const all = () => flat(root.nodes);
+  const pressables = (label: string) =>
+    all().filter(
+      ({ props, kids }) =>
+        typeof props.onPress === "function" &&
+        (props.accessibilityLabel === label || wordsOf(kids).includes(label)),
+    );
+  const field = (label: string) =>
+    all().find((node) => node.type === "Input" && node.props.label === label);
+  return {
+    words: () => wordsOf(root.nodes),
+    text: () => wordsOf(root.nodes).join(" | "),
+    /** True when `value` is read right after `label`. */
+    reads: (label: string, value: string) =>
+      wordsOf(root.nodes).some((word, i, list) => word === label && list[i + 1] === value),
+    /** How many items the list was given: only these are drawn one by one as it scrolls. */
+    listItems: () => all().find((node) => node.type === "FlatList")?.props.itemCount,
+    has: (type: string) => all().some((node) => node.type === type),
+    canPress: (label: string) => pressables(label).length > 0,
+    async press(label: string) {
+      const target = pressables(label)[0];
+      if (!target) throw new Error(`nothing to press says "${label}": ${this.text()}`);
+      if (!target.props.disabled && !target.props.loading) (target.props.onPress as () => void)();
+      await settle();
+    },
+    rows: () =>
+      all()
+        .filter((node) => node.type === "ListRow")
+        .map(({ props, kids }) => ({
+          title: props.title as string,
+          line: props.line as string | undefined,
+          end:
+            (props.amount as string | undefined) ??
+            (wordsOf(kids.filter((kid) => typeof kid !== "string")).join(" ") || undefined),
+        })),
+    field: (label: string) => field(label)?.props,
+    async type(label: string, text: string) {
+      const input = field(label);
+      if (!input) throw new Error(`no field "${label}": ${this.text()}`);
+      (input.props.onChangeText as (t: string) => void)(text);
+      await settle();
+    },
+    /** To the end of whatever scrolls. Does not wait, so a second scroll can come first. */
+    scrollToEnd() {
+      const event = {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 10_000 },
+          layoutMeasurement: { width: 390, height: 800 },
+          contentSize: { width: 390, height: 10_800 },
+        },
+      };
+      for (const { props } of all()) {
+        (props.onEndReached as (() => void) | undefined)?.();
+        for (const name of ["onScroll", "onScrollEndDrag", "onMomentumScrollEnd"]) {
+          (props[name] as ((e: unknown) => void) | undefined)?.(event);
+        }
+      }
+      for (const one of roots) renderRoot(one);
+    },
+  };
+}
+
+/** Opens a route (or any component) beside the ones already open; they share one query client. */
+export async function open(component: unknown, params: Record<string, string> = {}) {
+  const root: Root = {
+    element: () => {
+      seen.params = params;
+      return { type: component, props: {}, key: null };
+    },
+    instances: new Map(),
+    nodes: [],
+  };
+  roots.push(root);
+  await settle();
+  return page(root);
+}
+
+/** The person leaves every screen. */
+export async function leave() {
+  for (const root of roots) {
+    for (const instance of root.instances.values()) {
+      for (const one of instance.cells) if (typeof one.cleanup === "function") one.cleanup();
+    }
+  }
+  roots = [];
+  await settle(1);
+}
+
+/** The screen goes behind another one, or the app to the back, and comes to the front again. */
+export async function backToFront(what: "screen" | "app") {
+  for (const front of [false, true]) {
+    if (what === "screen") seen.focused = front;
+    else {
+      seen.appState = front ? "active" : "background";
+      for (const listener of seen.appListeners) listener(seen.appState);
+    }
+    await settle();
+  }
+}
+
+export async function start(now: string) {
+  const { QueryClient } = await vi.importActual<Query>("@tanstack/react-query");
+  vi.useFakeTimers({ now: new Date(now) });
+  roots = [];
+  effects = [];
+  seen.focused = true;
+  seen.signedIn = true;
+  seen.appState = "active";
+  seen.appListeners.clear();
+  seen.openUrl.mockReset().mockImplementation(async () => undefined);
+  for (const spy of [...Object.values(seen.router), ...Object.values(seen.storage)]) {
+    if (vi.isMockFunction(spy)) spy.mockReset();
+  }
+  seen.client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+}

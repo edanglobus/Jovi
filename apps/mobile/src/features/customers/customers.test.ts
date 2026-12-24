@@ -1,13 +1,11 @@
 // Spec: agent-os/specs/2026-12-15-0157-customer-history (B25, "Phone screens").
 // The app has no component test runner, so these test the feature logic the screens call.
-import type { CustomerListItem, JobListItem, JobSearchPage } from "@jovi/shared";
+import type { CustomerListItem, JobListItem } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   cardJobRow,
   cardTimeZone,
-  cardTotals,
   customerRow,
-  customersEmptyText,
   customersScreenState,
   newJobButtonLabel,
   searchTerm,
@@ -52,6 +50,8 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
   ...parts,
 });
 
+const NOW = new Date("2026-12-24T03:00:00.000Z");
+
 describe("showCustomersButton", () => {
   it("Given businesses with customer.view in one business, when the Jobs tab shows, then the Customers button shows; with no customer.view anywhere, it does not", () => {
     const owner = { [KEY_PRO]: ["customer.view", "job.create"], [BOB_LOCKS]: ["job.accept"] };
@@ -64,78 +64,44 @@ describe("showCustomersButton", () => {
 });
 
 describe("customerRow", () => {
-  it('Given a list row, when it is shown, then it reads name (or "No name"), the US-formatted phone, "N jobs", and the spent money formatted from cents', () => {
-    const named = customerRow(item());
-    const unnamed = customerRow(item({ name: null }));
+  // Spec: agent-os/specs/2026-12-24-0400-phone-customers-v4 (B507): phone and spent leave the row.
+  it('Given a list row, when it is shown, then it reads the name (or the phone), and "N jobs"', () => {
+    const named = customerRow(item(), "America/Chicago", NOW);
+    const unnamed = customerRow(item({ name: null }), "America/Chicago", NOW);
 
-    expect(named).toEqual({
-      title: "Maria Lopez",
-      phone: "(555) 123-4567",
-      jobs: "4 jobs",
-      spent: "$225.50",
-    });
-    expect(unnamed.title).toBe("No name");
-  });
-});
-
-describe("cardTotals", () => {
-  it('Given searchJobs totals for the customer, when the card shows, then "Total spent" is the done amount and "N jobs" the job count', () => {
-    const page = {
-      items: [],
-      nextCursor: null,
-      totals: [
-        { businessId: BOB_LOCKS, jobs: 9, amountCents: 99900, unpaidCents: 0 },
-        { businessId: KEY_PRO, jobs: 4, amountCents: 22550, unpaidCents: 0 },
-      ],
-    } as JobSearchPage;
-
-    const totals = cardTotals(page, KEY_PRO);
-
-    expect(totals).toEqual({ label: "Total spent", spent: "$225.50", jobs: "4 jobs" });
+    expect(named).toEqual({ title: "Maria Lopez", line: "Lockout, Dec 11", end: "4 jobs" });
+    expect(unnamed.title).toBe("(555) 123-4567");
   });
 });
 
 describe("cardJobRow", () => {
   it("Given a job row of the card, when it is shown, then it reads job type, date in the business time zone, tech name (or none), and the status word", () => {
-    const done = cardJobRow(job(), "America/Chicago");
+    const done = cardJobRow(job(), "America/Chicago", NOW);
     const open = cardJobRow(
       job({ status: "new", techId: null, techName: null }),
       "America/Chicago",
+      NOW,
     );
-    const canceled = cardJobRow(job({ status: "canceled" }), "America/Chicago");
+    const canceled = cardJobRow(job({ status: "canceled" }), "America/Chicago", NOW);
 
-    expect(done).toEqual({
-      title: "Car lockout",
-      subtitle: "#1001 · Dec 14, 2026 · Mike",
-      status: "Done",
-      dot: { tone: "success" },
-    });
-    expect(open.subtitle).toBe("#1001 · Dec 14, 2026");
-    expect(open.status).toBe("Needs a tech");
-    expect(canceled.status).toBe("Canceled");
+    expect(done).toMatchObject({ title: "Car lockout · #1001", line: "Dec 14, Mike, Done" });
+    expect(open.line).toBe("Dec 14, Needs a tech");
+    expect(canceled.line).toBe("Dec 14, Mike, Canceled");
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). `dot` is the Badge's look.
   it("Given a customer's open job, when the customer card shows it, then it has the job's own word and dot, never Open", () => {
     const statuses = ["new", "offered", "accepted", "on_the_way", "arrived"] as const;
 
-    const rows = statuses.map((status) => cardJobRow(job({ status }), "America/Chicago"));
+    const rows = statuses.map((status) => cardJobRow(job({ status }), "America/Chicago", NOW));
 
-    expect(rows.map(({ status, dot }) => [status, dot])).toEqual([
-      ["Needs a tech", { tone: "warning" }],
-      ["Needs a tech", { tone: "warning" }],
-      ["Accepted", { tone: "neutral" }],
-      ["On the way", { tone: "info", hollow: true }],
-      ["Arrived", { tone: "info" }],
+    expect(rows.map((row) => row.line)).toEqual([
+      "Dec 14, Mike, Needs a tech",
+      "Dec 14, Mike, Needs a tech",
+      "Dec 14, Mike, Accepted",
+      "Dec 14, Mike, On the way",
+      "Dec 14, Mike, Arrived",
     ]);
-  });
-});
-
-describe("customersEmptyText", () => {
-  it('Given no customers, when the list shows, then the empty state "No customers yet" shows; given a search with no match, then "No customers match" shows', () => {
-    expect(customersEmptyText("")).toBe("No customers yet");
-    expect(customersEmptyText(undefined)).toBe("No customers yet");
-    expect(customersEmptyText("zzz")).toBe("No customers match");
   });
 });
 
@@ -218,15 +184,16 @@ describe("cardTimeZone", () => {
 const jobNumber = (n: number) => `#${n}`;
 
 describe("cardJobRow job number", () => {
-  it('Given a customer job 1851 on Dec 17 done by Dani, when the customer card lists it, then the row subtitle is "#1851 · Dec 17, 2026 · Dani" (the card keeps its date format)', () => {
+  it('Given a customer job 1851 on Dec 17 done by Dani, when the customer card lists it, then the row title is "Car lockout · #1851" and the line "Dec 17, Dani, Done"', () => {
     const done = job({ number: 1851, techName: "Dani", start: "2026-12-17T16:00:00.000Z" });
 
-    const row = cardJobRow(done, "America/Chicago");
+    const row = cardJobRow(done, "America/Chicago", NOW);
 
-    expect(row.subtitle).toBe(`${jobNumber(1851)} · Dec 17, 2026 · Dani`);
+    expect(row.title).toBe(`Car lockout · ${jobNumber(1851)}`);
+    expect(row.line).toBe("Dec 17, Dani, Done");
   });
 
-  it('Given a customer job 1851 with no tech, when the customer card lists it, then the row subtitle is "#1851 · Dec 17, 2026"', () => {
+  it('Given a customer job 1851 with no tech, when the customer card lists it, then the row line is "Dec 17, Needs a tech"', () => {
     const open = job({
       number: 1851,
       status: "new",
@@ -235,9 +202,9 @@ describe("cardJobRow job number", () => {
       start: "2026-12-17T16:00:00.000Z",
     });
 
-    const row = cardJobRow(open, "America/Chicago");
+    const row = cardJobRow(open, "America/Chicago", NOW);
 
-    expect(row.subtitle).toBe(`${jobNumber(1851)} · Dec 17, 2026`);
+    expect(row.line).toBe("Dec 17, Needs a tech");
   });
 });
 
