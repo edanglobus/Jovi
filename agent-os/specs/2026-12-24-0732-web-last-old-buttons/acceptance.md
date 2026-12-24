@@ -10,6 +10,8 @@ variant, size `sm`. Table and sources: `shape.md`.
 - [x] Given several questions, then each has a v4 secondary Accept and pay, and a press opens that question's answer
 - [x] Given more questions than one page, then Show more is a v4 tertiary button, and a press asks for the next ones once
 - [x] Given the confirm step over a tech's lines, then Cancel is v4 secondary and Mark as received (or Mark as paid) is v4 primary, in that order, and it is the panel's only primary button
+- [x] Given a tech's lines can't be read, then Try again is v4 secondary beside Close week and in the confirm step, whose button stays the panel's only primary one, and a press reads the lines again
+- [x] Given a tech's lines can't be read and there is nothing to settle, then Try again stays v4 primary
 - [x] Given the settle-up failed, then the v4 primary button reads Try again and a press sends it again
 - [x] Given the page is offline or the settle-up is on its way, then the confirm button is `disabled` and a press sends nothing, and Cancel still works
 

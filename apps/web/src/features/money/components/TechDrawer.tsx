@@ -8,10 +8,25 @@ import { amountText, techLabel } from "../money";
 import { LineList } from "./LineList";
 import { SettleConfirm } from "./SettleConfirm";
 
-function Lines({ lines, timeZone }: { lines: LinesView; timeZone: string }) {
+function Lines({
+  lines,
+  timeZone,
+  hasPrimary,
+}: {
+  lines: LinesView;
+  timeZone: string;
+  /** Close week or the confirm step shows its primary button. */
+  hasPrimary: boolean;
+}) {
   if (lines.state === "loading") return <LoadingState label={t("money.lines.loading")} />;
   if (lines.state === "error") {
-    return <ErrorState title={t("money.lines.error")} onRetry={lines.onRetry} />;
+    return (
+      <ErrorState
+        title={t("money.lines.error")}
+        onRetry={lines.onRetry}
+        retryVariant={hasPrimary ? "secondary" : "primary"}
+      />
+    );
   }
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
@@ -100,7 +115,11 @@ export function TechDrawer({
         {words && canSettle ? (
           <SettleConfirm words={words} settle={settle} canSend={canSend} />
         ) : null}
-        <Lines lines={lines} timeZone={timeZone} />
+        <Lines
+          lines={lines}
+          timeZone={timeZone}
+          hasPrimary={showClose || (canSettle && words !== null)}
+        />
       </div>
     </Drawer>
   );

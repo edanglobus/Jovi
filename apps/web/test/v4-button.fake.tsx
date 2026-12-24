@@ -5,11 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const VARIANTS = ["primary", "secondary", "tertiary", "destructive"] as const;
 
-const classesOf = (variant: ButtonProps["variant"]) =>
+const classesOf = (variant: ButtonProps["variant"], size: ButtonProps["size"]) =>
   (
     /class="([^"]*)"/.exec(
       renderToStaticMarkup(
-        <Button variant={variant} size="sm">
+        <Button variant={variant} size={size}>
           x
         </Button>,
       ),
@@ -18,13 +18,13 @@ const classesOf = (variant: ButtonProps["variant"]) =>
     .replaceAll("&amp;", "&")
     .split(" ");
 
-/** The variant of a small v4 button; "old" for any other look, "missing" for no button. */
-export function variantOf(button: Element | null | undefined) {
+/** The variant of a v4 button of this size; "old" for any other look, "missing" for no button. */
+export function variantOf(button: Element | null | undefined, size: ButtonProps["size"] = "sm") {
   if (!button) return "missing";
   if (button.hasAttribute("style")) return "old";
   return (
     VARIANTS.find((variant) =>
-      classesOf(variant).every((name) => button.classList.contains(name)),
+      classesOf(variant, size).every((name) => button.classList.contains(name)),
     ) ?? "old"
   );
 }

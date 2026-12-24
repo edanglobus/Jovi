@@ -39,7 +39,8 @@ All become `Button` of `@jovi/ui/web`, size `sm` (36 px, as every button in the 
 - **Accept and pay in the list is secondary**: it repeats per question and only opens the answer. The answer's own
   footer keeps the one primary
 - **A Try again beside a line is secondary**: the primary one in `web-job-not-loaded.png` is for a whole panel that
-  failed, which is `ErrorState`
+  failed, which is `ErrorState`. In a tech's panel `ErrorState` stands beside Close week or the confirm step, which
+  hold the one primary: its Try again is secondary there (`retryVariant`), and primary when it is alone
 - **Show more keeps its own width at the start**: today it is as wide as the panel, which blue text with a soft
   blue hover shouldn't be
 
@@ -59,4 +60,4 @@ B355 already deletes the old kit, `EmptyState` with it. `features/ui/index.ts` i
 ## Touches
 
 `apps/web/src/features/money`, `apps/web/src/features/notifications`, `apps/web/src/features/calendar`,
-`apps/web/src/features/ui/people-parts.test.ts` (the import guard, test only). No DB tables.
+`apps/web/src/features/ui/ErrorState.tsx`, `apps/web/src/features/ui/people-parts.test.ts` (the import guard, test only). No DB tables.

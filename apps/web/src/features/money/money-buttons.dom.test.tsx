@@ -147,7 +147,7 @@ describe("the last old buttons of Money", () => {
   it("Given several questions, then each has a v4 secondary Accept and pay, and a press opens that question's answer", async () => {
     await openQuestions();
     const all = buttonsNamed("Accept and pay");
-    const looks = all.map(variantOf);
+    const looks = all.map((one) => variantOf(one));
 
     await press(all[1]);
 
@@ -189,6 +189,35 @@ describe("the last old buttons of Money", () => {
       expect(all.filter((one) => variantOf(one) === "primary").map(words)).toEqual([confirm]);
     },
   );
+
+  it("Given a tech's lines can't be read, then Try again is v4 secondary beside Close week and in the confirm step, whose button stays the panel's only primary one, and a press reads the lines again", async () => {
+    api.answers.listLedgerEntries = () => failed("internal");
+    const primaries = () =>
+      [...(dialog()?.querySelectorAll("button") ?? [])]
+        .filter((one) => [variantOf(one), variantOf(one, "md")].includes("primary"))
+        .map(words);
+    await openTech("Dani");
+    const beside = { retry: variantOf(inDialog("Try again"), "md"), primaries: primaries() };
+    await press(inDialog("Close week"));
+    const confirming = { retry: variantOf(inDialog("Try again"), "md"), primaries: primaries() };
+    const asked = sentTo("listLedgerEntries").length;
+
+    await press(inDialog("Try again"));
+
+    expect(sentTo("listLedgerEntries")).toHaveLength(asked + 1);
+    expect(beside).toEqual({ retry: "secondary", primaries: ["Close week"] });
+    expect(confirming).toEqual({ retry: "secondary", primaries: ["Mark as received"] });
+  });
+
+  // Green before the change too: alone, it is the view's one primary.
+  it("Given a tech's lines can't be read and there is nothing to settle, then Try again stays v4 primary", async () => {
+    auth.businesses = { [A]: VIEWER };
+    api.answers.listLedgerEntries = () => failed("internal");
+
+    await openTech("Dani");
+
+    expect(variantOf(inDialog("Try again"), "md")).toBe("primary");
+  });
 
   it("Given the settle-up failed, then the v4 primary button reads Try again and a press sends it again", async () => {
     await openConfirm("Dani");
