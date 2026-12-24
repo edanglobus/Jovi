@@ -195,7 +195,7 @@ describe("Every edit page", () => {
     expect(router.back).not.toHaveBeenCalled();
   });
 
-  it("Given the API answers 403 or 404 to a save, then nothing read before of this business stays in memory, also the team's names and phones", async () => {
+  it("Given the API answers 403 or 404 to a save, then nothing this page and Team read before of this business stays in memory, also the team's names and phones", async () => {
     for (const part of ["contact", "share"] as const) {
       reset();
       world.data.members = [member("Carlos", { phone: "+15125550163" })];
@@ -221,6 +221,70 @@ describe("Every edit page", () => {
       expect(held(), part).not.toMatch(/Carlos|5550163|Greenville|Type 1|"defaultTechPercent"/);
       expect(screen.current.page.view.kind, part).toBe("refused");
     }
+  });
+
+  it("Given reads on their way when a save is refused, then their late answers don't bring anything back", async () => {
+    world.data.members = [member("Carlos", { phone: "+15125550163" })];
+    const screen = await mount(() => ({
+      page: useBusiness(A),
+      edit: useBusinessEdit(A, "contact"),
+    }));
+    world.answers.updateBusinessDetails = failure(403, "permission_denied");
+    const late = ["getBusinessDetails", "getBusinessSplit", "listJobTypes", "listMembers"].map(
+      hold,
+    );
+    screen.current.page.pull();
+    await screen.settle();
+
+    screen.current.edit.set({ name: "Typed Name" } as never);
+    await screen.settle();
+    void screen.current.edit.save();
+    await screen.settle();
+    const kindBefore = screen.current.page.view.kind;
+    for (const release of late) release();
+    await screen.settle();
+
+    const held = JSON.stringify(
+      screen.client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data),
+    );
+    expect(held).not.toMatch(/Carlos|5550163|Greenville|Type 1|"defaultTechPercent"/);
+    expect([kindBefore, screen.current.page.view.kind]).toEqual(["refused", "refused"]);
+  });
+
+  it("Given a save, then only the reads it changes are asked again: the names, the share's pay, all for a time zone", async () => {
+    const change = {
+      contact: { name: "Bright Homes" },
+      share: { percent: "45" },
+      "time-zone": { timeZone: "America/Denver" },
+    } as const;
+    const others = {
+      names: ["myBusinesses", "user-marcus"],
+      pay: ["ownPay", "user-marcus", "month", A, null],
+      job: ["ownerJob", A, "job-1", "share"],
+      balances: ["balances", A],
+    };
+    const again: Record<string, string[]> = {};
+    for (const part of ["contact", "share", "time-zone"] as const) {
+      reset();
+      const page = await open(part);
+      for (const key of Object.values(others)) page.client.setQueryData(key, {});
+
+      await page.type(change[part]);
+      await page.save();
+
+      again[part] = Object.entries(others)
+        .filter(([, key]) => page.client.getQueryState(key)?.isInvalidated)
+        .map(([name]) => name);
+    }
+
+    expect(again).toEqual({
+      contact: ["names"],
+      share: ["pay", "job"],
+      "time-zone": ["names", "pay", "job", "balances"],
+    });
   });
 
   it("Given a background read brings a new value, then the typed one does not change", async () => {

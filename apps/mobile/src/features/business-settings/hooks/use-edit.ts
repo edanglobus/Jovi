@@ -25,7 +25,7 @@ import {
 import { accessOf, detailsKey, splitKey } from "../read";
 import { useIsOpen } from "./use-is-open";
 import { usePlaceSearch } from "./use-place-search";
-import { refuseBusiness, useDetailsRead, useSplitRead } from "./use-reads";
+import { readSavedAgain, refuseBusiness, useDetailsRead, useSplitRead } from "./use-reads";
 
 type Failure = Extract<ApiResult<unknown>, { ok: false }>;
 
@@ -111,11 +111,11 @@ export function useBusinessEdit(businessId: string, part: EditPart) {
   };
 
   /** The page stays: with a line and what was typed, or refused with nothing. */
-  function stay(answer: Failure | null, plan: { key: QueryKey; body: object }) {
-    isBusy.current = false;
+  async function stay(answer: Failure | null, plan: { key: QueryKey; body: object }) {
     const refused = answer && refusedOf(answer);
+    if (refused && isOpen.current) await refuseBusiness(client, businessId, refused);
+    isBusy.current = false;
     if (refused) {
-      if (isOpen.current) refuseBusiness(client, businessId, refused);
       return setState(EMPTY);
     }
     const { errors, problem, isUnsure } = saveFailure(answer);
@@ -138,7 +138,7 @@ export function useBusinessEdit(businessId: string, part: EditPart) {
     const answer = await plan.send().catch(() => null);
     if (!answer?.ok) return stay(answer, plan);
     if (isOpen.current) client.setQueryData(plan.key, answer.value);
-    void client.invalidateQueries();
+    void readSavedAgain(client, businessId, part);
     leave();
   };
 

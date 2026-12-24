@@ -28,13 +28,15 @@ Each line becomes one test with the same words. Tests are written before code. S
 ## Every edit page
 
 - [ ] Given a changed value, when Save is pressed, then one call sends only that field, every read is asked again and the page goes back
+- [ ] Given a save, then only the reads it changes are asked again: the names, the share's pay, all for a time zone
 - [ ] Given nothing changed, when Save is pressed, then nothing is sent and the page goes back
 - [ ] Given a save on its way, when Save is pressed again, then only one is sent, and the fields are read-only
 - [ ] Given no connection or another failure, then the page stays with the typed value and says so
 - [ ] Given a save with no clear answer, when the old value is put back and Save is pressed, then the old value is sent
 - [ ] Given the API answers 400 for a field, then its line shows under that field
 - [ ] Given the API answers 403 or 404 to a save, then the page says the owner manages this business and the typed value is gone
-- [ ] Given the API answers 403 or 404 to a save, then nothing read before of this business stays in memory, also the team's names and phones
+- [ ] Given the API answers 403 or 404 to a save, then nothing this page and Team read before of this business stays in memory, also the team's names and phones
+- [ ] Given reads on their way when a save is refused, then their late answers don't bring anything back
 - [ ] Given a background read brings a new value, then the typed one does not change
 
 ## Name and phone
@@ -101,7 +103,8 @@ Each line becomes one test with the same words. Tests are written before code. S
 ## Out of scope
 
 - Part 2, own rows: the logo (B581); a job type's name, price, add and stop offering (B582)
-- The rest of Me in the new look, and its "Your account" and "Your data" parts (B354); the Customers row (B507)
+- The rest of Me in the new look, and its "Your account" and "Your data" parts (B354)
+- What other features hold of the business after a refused save (customers, jobs, money): each of their reads has its own refusal
 - New looks for the Job types screen and the Settle-up day sheet; pages for one tech
 - The web's switch to the shared rules (B583, after PRs 870 and 879)
 - Clearing the address, address suggestions, a country field, the trade, billing, hours, tax

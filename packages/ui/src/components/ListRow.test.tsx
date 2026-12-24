@@ -71,6 +71,17 @@ describe("@jovi/ui ListRow", () => {
     view.done();
   });
 
+  it("Given large text, an empty amount and a value, then the words keep their room before the value", () => {
+    text.fontScale = 2;
+    const view = mount(<ListRow title="Address" amount="" value="Not set" />);
+    text.fontScale = 1;
+
+    const words = view.host.querySelector<HTMLElement>('[data-class*="basis-"]');
+
+    expect(words?.style.flexBasis).not.toBe("");
+    view.done();
+  });
+
   // B480, spec 2026-12-23-1434-phone-team-invites ("every way is off").
   it("Given a disabled ListRow, then a press does nothing and a screen reader hears that it is off", () => {
     const onPress = vi.fn();

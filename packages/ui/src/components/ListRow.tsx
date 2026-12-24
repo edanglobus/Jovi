@@ -164,7 +164,7 @@ export function ListRow({
   const isWide = Boolean(avatar) && hasEnd;
   // Large text needs more room, so the end moves before a name breaks.
   const { fontScale } = useWindowDimensions();
-  const isTight = fontScale > 1 && (hasEnd || Boolean(amount ?? value));
+  const isTight = fontScale > 1 && (hasEnd || Boolean(amount || value));
   const room = (isWide ? WORDS_WITH_AVATAR : WORDS) * fontScale;
   // Said in full, else the avatar's name would be read too.
   const spoken = (parts: (string | undefined)[]) => parts.filter(Boolean).join(", ");

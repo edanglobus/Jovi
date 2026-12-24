@@ -71,7 +71,9 @@ Title: the business's name. "‹ Me".
 - One save at a time; fields are read-only while it is on its way. It fails: the page stays with what was typed and says so
 - **After a save with no clear answer** (no answer, one that can't be read, a 5xx) it may have been saved, so the next Save
   sends the value also when it is the old one again. The share is money: saying "nothing changed" would be wrong
-- After a save every read is asked again (`invalidateQueries()`, as on the web), so names, dates and History are right
+- After a save this page's and Team's reads are asked again, plus what the save changes elsewhere: a name the businesses' names,
+  a share My month and the owner's job, a time zone every read (it moves days and months)
+- A refused save stops the reads on their way before it drops what is held, else a late answer would bring it back
 - 403 or 404 to a save: the page says who manages the business and the typed values go
 - A 400 puts its line under its field. A background read never changes what is typed. Back drops it without asking
 
@@ -134,5 +136,5 @@ feature's own code (no library, nothing pulled in). Never raise the cap here.
 
 ## Order with open PRs
 
-PR 880 adds a Customers row to `app/(tabs)/me.tsx`: keep both. 873, 876, 878 and 880 also change `en.ts`, `_layout.tsx` or
+PR 880's Customers row on Me stays, last. 873, 876, 878 and 880 also change `en.ts`, `_layout.tsx` or
 `apps/mobile/AGENTS.md`: add lines next to this feature's own, keep both sides in a merge.

@@ -3,6 +3,7 @@
 import { ApiFailure, codeOf, type Refused } from "@jovi/shared";
 import {
   type QueryClient,
+  type QueryKey,
   queryOptions,
   type UseQueryResult,
   useQuery,
@@ -10,7 +11,8 @@ import {
 import { useCallback } from "react";
 import { api } from "../../auth";
 import { useAppActive } from "../../shell";
-import { refuseTeam } from "../../team";
+import { teamKeys } from "../../team";
+import type { EditPart } from "../business";
 import { type JobTypesLoad, readJobTypes } from "../job-types";
 import { detailsKey, detailsOptions, type Read, splitKey, splitOptions } from "../read";
 
@@ -30,14 +32,31 @@ export const jobTypesOptions = (businessId: string) =>
   });
 
 /** The access is gone: what is held of this business makes room for the refusal, names and phones too. */
-export function refuseBusiness(client: QueryClient, businessId: string, refused: Refused) {
-  client.setQueriesData({ queryKey: detailsKey(businessId) }, refused);
-  client.setQueriesData({ queryKey: splitKey(businessId) }, refused);
+export async function refuseBusiness(client: QueryClient, businessId: string, refused: Refused) {
   const jobTypes = jobTypesKey(businessId);
+  const keys = [detailsKey(businessId), splitKey(businessId), ...teamKeys(businessId)];
+  // A read on its way would write over the refusal. Its cancel puts the last answer back, so wait.
+  await Promise.all([...keys, jobTypes].map((queryKey) => client.cancelQueries({ queryKey })));
+  for (const queryKey of keys) client.setQueriesData({ queryKey }, refused);
   // The share sheet's read is under this key and has the techs in it.
   client.removeQueries({ queryKey: [...jobTypes, "sheet"] });
   client.setQueriesData({ queryKey: jobTypes, exact: true }, { status: "refused", ...refused });
-  refuseTeam(client, businessId, refused);
+}
+
+/** After a save: only the reads it changes are asked again. */
+export function readSavedAgain(client: QueryClient, businessId: string, part: EditPart) {
+  // Another zone moves the days and months of every read.
+  if (part === "time-zone") return client.invalidateQueries();
+  const changed: QueryKey[] = [
+    detailsKey(businessId),
+    splitKey(businessId),
+    jobTypesKey(businessId),
+    ...teamKeys(businessId),
+  ];
+  // Keys of the shell, insights and owner-job features.
+  if (part === "contact") changed.push(["myBusinesses"]);
+  if (part === "share") changed.push(["ownPay"], ["ownerJob", businessId]);
+  return Promise.all(changed.map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 
 export const errorCodeOf = (error: Error | null): string | null =>

@@ -19,7 +19,7 @@ import {
   type TeamMember,
   valueOrThrow,
 } from "@jovi/shared";
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
 
 type Call = ApiClient["call"];
@@ -33,11 +33,9 @@ export const teamKey = (businessId: string) => ["team", businessId] as const;
 
 const inviteFactsKey = (businessId: string) => ["inviteFacts", businessId] as const;
 
-/** The access is gone: the names and phones held for this business make room for the refusal. */
-export function refuseTeam(client: QueryClient, businessId: string, refused: Refused) {
-  client.setQueriesData({ queryKey: teamKey(businessId) }, refused);
-  client.setQueriesData({ queryKey: inviteFactsKey(businessId) }, refused);
-}
+/** Every read Team holds of a business: Business settings refuses them or asks them again. */
+export const teamKeys = (businessId: string) =>
+  [teamKey(businessId), inviteFactsKey(businessId)] as const;
 
 export interface TeamRead {
   members: TeamMember[];

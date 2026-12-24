@@ -60,7 +60,7 @@ export function useBusiness(businessId: string) {
     },
     /** The Settle-up day save was refused, maybe after its sheet closed: nothing read before stays. */
     refuse: (refused: Refused) => {
-      if (isOpen.current) refuseBusiness(client, businessId, refused);
+      if (isOpen.current) void refuseBusiness(client, businessId, refused);
     },
     /** Only what failed. */
     retry: () => {
