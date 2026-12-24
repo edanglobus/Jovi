@@ -8,14 +8,25 @@ import type { NewJobForm } from "../hooks/use-new-job";
 import { CustomFields } from "./CustomFields";
 import { LengthChips } from "./LengthChips";
 
-export function MorePart({ form, draft }: { form: NewJobForm; draft: NewJobDraft }) {
+type Fields = Pick<NewJobForm, "errors" | "jobType" | "more" | "setCustomField" | "update">;
+
+/** `isOwn`: a tech's Add a job (B436), with no length, source or urgent: those are the owner's to set. */
+export function MorePart({
+  form,
+  draft,
+  isOwn = false,
+}: {
+  form: Fields;
+  draft: NewJobDraft;
+  isOwn?: boolean;
+}) {
   const { errors, jobType, more } = form;
   return (
     <MoreRow
       open={more.isOpen}
       onOpenChange={more.setOpen}
-      label={moreLabel(draft, jobType)}
-      title={t("newJob.more.title")}
+      label={moreLabel(draft, jobType, isOwn)}
+      title={t(isOwn ? "addJob.more.title" : "newJob.more.title")}
       hideLabel={t("newJob.more.hide")}
     >
       <CustomFields form={form} draft={draft} fields={optionalFields(jobType)} />
@@ -28,7 +39,7 @@ export function MorePart({ form, draft }: { form: NewJobForm; draft: NewJobDraft
         keyboardType="decimal-pad"
         ltr
       />
-      {jobType ? (
+      {jobType && !isOwn ? (
         // A new job type starts again, so a box left open for the old one closes.
         <LengthChips
           key={jobType.id}
@@ -66,12 +77,20 @@ export function MorePart({ form, draft }: { form: NewJobForm; draft: NewJobDraft
         error={errors.notes}
         multiline
       />
+      {isOwn ? null : <OwnerRows form={form} draft={draft} />}
+    </MoreRow>
+  );
+}
+
+function OwnerRows({ form, draft }: { form: Fields; draft: NewJobDraft }) {
+  return (
+    <>
       <ChoiceChips
         label={t("newJob.source")}
         choices={leadSources.map((value) => ({ value, label: t(`newJob.source.${value}`) }))}
         picked={draft.leadSource}
         onPick={(value) => form.update("leadSource", value)}
-        error={errors.leadSource}
+        error={form.errors.leadSource}
       />
       <View>
         <Checkbox
@@ -82,6 +101,6 @@ export function MorePart({ form, draft }: { form: NewJobForm; draft: NewJobDraft
         />
         <FormNote>{t("newJob.urgent.hint")}</FormNote>
       </View>
-    </MoreRow>
+    </>
   );
 }

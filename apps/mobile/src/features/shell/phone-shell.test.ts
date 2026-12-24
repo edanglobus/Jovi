@@ -183,6 +183,18 @@ describe("sheet and links", () => {
     expect(invite).toContain("options={sheetOptions()}");
   });
 
+  // B436, agent-os/specs/2026-12-24-0600-phone-tech-adds-job.
+  it("Given the root layout, then `add-job` is a sheet, only for someone signed in", () => {
+    const layout = rootLayout();
+    const signedIn = layout.indexOf('guard={screen === "tabs"}');
+    const at = layout.indexOf('name="add-job"');
+
+    expect(routeLine("add-job")).toContain("options={sheetOptions()}");
+    expect(at).toBeGreaterThan(signedIn);
+    expect(at).toBeLessThan(layout.indexOf("</Stack.Protected>", signedIn));
+    expect(read("app/add-job.tsx")).toContain("<AddJobScreen />");
+  });
+
   it("Given New job opened from a calendar slot or a customer card, then the route still passes the same values", () => {
     const route = read("app/new-job.tsx");
 

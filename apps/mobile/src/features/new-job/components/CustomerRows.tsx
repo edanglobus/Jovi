@@ -1,15 +1,28 @@
-// Phone, Name and Address of New job. A known number fills the other two, and its line takes the name.
+// Phone, Name and Address of New job and Add a job. A known number fills the other two, and its line takes the name.
 import { isLastAddress } from "@jovi/shared";
 import { Input, TextLink } from "@jovi/ui";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { t } from "../../../i18n";
 import { customerChipText, showsName } from "../customer-chip";
 import type { NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { AddressSuggestions } from "./AddressSuggestions";
-import { OpenJobWarning } from "./OpenJobWarning";
 
-export function CustomerRows({ form, draft }: { form: NewJobForm; draft: NewJobDraft }) {
+type Fields = Pick<
+  NewJobForm,
+  "errors" | "customer" | "addresses" | "typePhone" | "typeStreet" | "update"
+>;
+
+export function CustomerRows({
+  form,
+  draft,
+  warning,
+}: {
+  form: Fields;
+  draft: NewJobDraft;
+  /** Under Phone: what the API said about this number. */
+  warning: ReactNode;
+}) {
   const { errors, customer, addresses } = form;
   const [isNameKept, setNameKept] = useState(false);
   const keepName = () => setNameKept(true);
@@ -31,7 +44,7 @@ export function CustomerRows({ form, draft }: { form: NewJobForm; draft: NewJobD
         textContentType="telephoneNumber"
         ltr
       />
-      {form.openJob ? <OpenJobWarning name={customer?.name ?? null} /> : null}
+      {warning}
       {isNameShown ? (
         <Input
           label={t("newJob.name")}

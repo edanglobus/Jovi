@@ -119,10 +119,6 @@ export function versionOnPage(
 /** How a sent invoice goes out: unpaid, or as paid with a method (B335). */
 export type SendWay = PaymentMethod | "not_paid";
 
-/** A send that was tried did land: only its answer got lost. */
-export const isSentAs = ({ status, paymentMethod }: Invoice, way: SendWay): boolean =>
-  way === "not_paid" ? status === "sent" : status === "paid" && paymentMethod === way;
-
 /** The saved draft already holds what a save would send: that save landed, its answer got lost. */
 export function holdsBody(invoice: Invoice, body: PricedFormBody): boolean {
   const saved = checkPricedForm(pricedForm(invoice));
@@ -232,6 +228,7 @@ const REFUSALS: Record<string, TextKey> = {
   invoice_replaced: "invoices.refused.replaced",
   invoice_not_paid: "invoices.refused.notPaid",
   invoice_frozen: "invoices.refused.frozen",
+  invoice_changed: "invoices.refused.changed",
   invoice_draft: "invoices.refused.draft",
   not_newest: "invoices.refused.notNewest",
   job_canceled: "invoices.refused.jobCanceled",

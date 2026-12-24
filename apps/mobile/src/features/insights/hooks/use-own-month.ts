@@ -1,6 +1,6 @@
 // My month's reads (B462): a month per employer, what is not settled there and when it will be. Rules in
 // ../my-month.ts and ../compare.ts.
-import { type BusinessActions, codeOf, listHistoryMonths } from "@jovi/shared";
+import { type BusinessActions, codeOf, isRefused, listHistoryMonths } from "@jovi/shared";
 import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, valueOrThrow } from "../../auth";
@@ -13,7 +13,7 @@ import {
   ownBalanceOptions,
   ownMonthOptions,
 } from "../my-month";
-import { isRefused, SETTLE_UP_DAYS } from "../own-pay";
+import { SETTLE_UP_DAYS } from "../own-pay";
 import { useReadAgain } from "./use-read-again";
 
 const errorOf = (error: Error | null) => (error ? (codeOf(error) ?? "internal_error") : null);

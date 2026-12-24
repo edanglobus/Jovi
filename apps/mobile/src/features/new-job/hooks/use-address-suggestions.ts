@@ -11,7 +11,8 @@ import { createAddressSearch } from "../address-search";
 import { type AddressRow, addressRows } from "../address-suggest";
 
 export function useAddressSuggestions(input: {
-  businessId: string;
+  /** null: no business is picked yet, so nothing is asked. */
+  businessId: string | null;
   lastAddress: string | null;
   /** Fills the street field with a picked row; placeId null for the past address. */
   onPick: (pick: { street: string; placeId: string | null }) => void;
@@ -26,17 +27,29 @@ export function useAddressSuggestions(input: {
     () =>
       createAddressSearch({
         suggest: async (body) =>
-          valueOrThrow(await api.call(suggestAddressesRoute, { body: { businessId, ...body } }))
-            .suggestions,
+          businessId
+            ? valueOrThrow(await api.call(suggestAddressesRoute, { body: { businessId, ...body } }))
+                .suggestions
+            : [],
         resolve: async (body) =>
-          valueOrThrow(await api.call(resolveAddressRoute, { body: { businessId, ...body } }))
-            .address,
+          valueOrThrow(
+            await api.call(resolveAddressRoute, {
+              body: { businessId: businessId ?? "", ...body },
+            }),
+          ).address,
         newSessionToken: randomUUID,
         onSuggestions: setSuggestions,
       }),
     [businessId],
   );
-  useEffect(() => () => search.stop(), [search]);
+  useEffect(
+    () => () => {
+      search.stop();
+      // Another business: its search starts with the next letter.
+      setSuggestions([]);
+    },
+    [search],
+  );
 
   const rows = open ? addressRows({ typed, lastAddress: input.lastAddress, suggestions }) : [];
   return {

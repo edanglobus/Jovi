@@ -15,19 +15,24 @@ import { SplitCard } from "./SplitCard";
 export function CloseForm({
   page,
   mode,
+  businessName,
   onBack,
 }: {
   page: ClosePage;
   mode: CloseMode;
+  /** For a business the person works for (B436); null: only the number shows. */
+  businessName: string | null;
   onBack: () => void;
 }) {
   const insets = useLockedSheetInsets();
   const isCanceled = mode === "canceled";
+  const { number } = page;
+  const which = [`#${number}`, businessName].filter(Boolean).join(", ");
   return (
     <>
       <SheetPage
         title={t(isCanceled ? "close.canceledTitle" : "close.title")}
-        {...(page.number !== null && { subtitle: `#${page.number}` })}
+        {...(number !== null && { subtitle: which })}
         action={{ label: t("close.cancel"), onPress: onBack, disabled: page.sending }}
         footer={<Footer page={page} isCanceled={isCanceled} onBack={onBack} />}
         {...insets}

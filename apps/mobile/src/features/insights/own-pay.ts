@@ -9,6 +9,8 @@ import {
   formatMoney,
   insightHead,
   type OwnJobPay,
+  type Refused,
+  refusedOf,
   valueOrThrow,
 } from "@jovi/shared";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
@@ -43,19 +45,6 @@ export const readPayAgain = (client: QueryClient, userId: string, also?: QueryKe
 /** Money leaves memory with the page; what is read again replaces what is shown. */
 export const ownPayLife = { retry: 1, staleTime: 0, gcTime: 0 };
 
-/**
- * The access is gone, or the business is. An answer, not an error: a query keeps its last answer
- * through errors, and no number may come back.
- */
-export interface Refused {
-  refused: string;
-}
-
-export const refusedOf = (answer: ApiResult<unknown>): Refused | null =>
-  !answer.ok && (answer.status === 403 || answer.status === 404)
-    ? { refused: answer.error.code }
-    : null;
-
 /** Asks; when the API says `path` is not there yet in this business (400), asks for its current one. */
 export async function askOwn<T>(
   ask: (when: string | null) => Promise<ApiResult<T>>,
@@ -77,9 +66,6 @@ export interface Read<T> {
   errorCode: string | null;
   isPending: boolean;
 }
-
-export const isRefused = (data: unknown): data is Refused =>
-  typeof data === "object" && data !== null && "refused" in data;
 
 export const refusedBody = () => ({ kind: "refused" as const, text: t("myMonth.refused") });
 export const loadingBody = () => ({ kind: "loading" as const, text: t("myMonth.loading") });
