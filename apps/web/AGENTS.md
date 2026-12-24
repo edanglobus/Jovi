@@ -79,7 +79,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   - Step 4, `/setup/techs` (B472): techs or alone, and the default tech share. Continue sends `setBusinessSplit` (also
     unchanged; never when alone), then `worksAlone` when it is not what is saved (B537: a failure keeps the page),
     then `confirmGetStartedSetup` (B488: 5 s at most, a failure never blocks).
-    The share's field, checks and example are `features/ui`'s (`ShareField`, `ShareStep`, `shareOf`, `exampleShares`)
+    The share's field and example are `features/ui`'s (`ShareField`, `ShareStep`, `exampleShares`), its rules (`shareOf`, `stepShare`) `@jovi/shared`'s
   - Step 5, `/setup/invite` (B290): the shared invite form of `features/ui` (`useInvite`, `InviteBody`, B479) by a
     picture of the message, which never holds the real link. After a send only Continue. A create's 403 or 404
     keeps the form here (no `onLost`). Setup never imports team or settings
@@ -103,7 +103,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   cards, edited in place one at a time (`hooks/use-open-row.ts`: another Edit never drops typed text;
   focus goes in and back; `/settings?edit=share` opens one at once, B472). A row's form is mounted only while open: `useRowForm` (checks, one save at a
   time, problems) inside `RowForm`. Save sends only that row's field, then asks every read on screen again.
-  Words and checks in `business-details.ts`; the logo row acts at once (`use-business-logo.ts`; the send, `LogoTile` and `ReceiptPreview` are `features/ui`'s, shared with setup). Tech
+  Words in `business-details.ts`, the rules in `@jovi/shared` (`business-settings-rules.ts`, the phone's too, B583); the logo row acts at once (`use-business-logo.ts`; the send, `LogoTile` and `ReceiptPreview` are `features/ui`'s, shared with setup). Tech
   share and Team need `team.manage` in the same business (`use-team-rows.ts`, `tech-share.ts`): always say who
   keeps their own share; its example money is `exampleSplit` from `@jovi/shared`. No `business.manage`: no
   Business tab, `/settings` shows My account. The receipt preview is not drawn under 900 px. Looks in

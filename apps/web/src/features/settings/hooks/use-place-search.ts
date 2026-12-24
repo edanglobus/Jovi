@@ -1,10 +1,16 @@
 // The Google business search of the Google row (B295): asked 300 ms after the last key from 3
 // characters, one session token per opening (Places bills a search and its pick together).
-import { type GooglePlace, suggestBusinessPlaces, uuidv7 } from "@jovi/shared";
+import {
+  type GooglePlace,
+  PLACE_SEARCH_WAIT_MS,
+  placeSearchText,
+  suggestBusinessPlaces,
+  uuidv7,
+} from "@jovi/shared";
 import { useEffect, useState } from "react";
 import { getApi } from "../../../api";
 import type { TextKey } from "../../../i18n";
-import { PLACE_SEARCH_WAIT_MS, placeSearchText, searchErrorText } from "../business-details";
+import { searchErrorText } from "../business-details";
 
 export type PlaceSearch =
   | { kind: "idle" }
