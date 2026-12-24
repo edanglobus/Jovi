@@ -4,29 +4,29 @@ Each line becomes one test with the same words. "Pin" is green before and after;
 
 ## Pins (behavior stays)
 
-- [ ] Given a blank, a US or an international phone, then `checkPhone` has no line; given "12", then "Enter a valid phone number."
-- [ ] Given a US zone, then `zoneText` says its name and city ("Central Time, Chicago"), for all seven; given "America/Halifax", then "Atlantic Time, Halifax"
-- [ ] Given setup's step 2 with a blank phone or one outside the US, then `checkBusiness` still says "Enter the business's 10-digit US phone."
-- [ ] Given setup's step 2, then a blank name says "Enter the business name.", 81 letters say "Use at most 80 characters.", and 80 letters or 80 emoji have no line
+- [x] Given a blank, a US or an international phone, then `checkPhone` has no line; given "12", then "Enter a valid phone number."
+- [x] Given a US zone, then `zoneText` says its name and city ("Central Time, Chicago"), for all seven; given "America/Halifax", then "Atlantic Time, Halifax"
+- [x] Given setup's step 2 with a blank phone or one outside the US, then `checkBusiness` still says "Enter the business's 10-digit US phone."
+- [x] Given setup's step 2, then a blank name says "Enter the business name.", 81 letters say "Use at most 80 characters.", and 80 letters or 80 emoji have no line
 
 ## Red (the name: one rule, the API's)
 
-- [ ] Given a name of control characters only, then `isBusinessName` is false
-- [ ] Given a name of 41 or 80 emoji, or 80 letters and half an emoji, then `isBusinessName` is true; given 81 letters or 81 emoji, then false
-- [ ] Given each of these names, then `isBusinessName` answers what the contract of `updateBusinessDetails` answers for the name once `oneLine` cleaned it
-- [ ] Given a name of 81 letters in Settings, when Save is pressed, then "Use 1 to 80 characters." shows under the field and nothing is sent
+- [x] Given a name of control characters only, then `isBusinessName` is false
+- [x] Given a name of 41 or 80 emoji, or 80 letters and half an emoji, then `isBusinessName` is true; given 81 letters or 81 emoji, then false
+- [x] Given each of these names, then `isBusinessName` answers what the contract of `updateBusinessDetails` answers for the name once `oneLine` cleaned it
+- [x] Given a name of 81 letters in Settings, when Save is pressed, then "Use 1 to 80 characters." shows under the field and nothing is sent
 
 ## Red (one rule for both apps)
 
-- [ ] Given the shared `isBusinessName` refuses a name, then Settings' `checkName` has its line and setup's `checkBusiness` says "Use at most 80 characters."
-- [ ] Given the shared `BUSINESS_NAME_MAX_LENGTH` is another number, then the Name field of Settings takes that many characters
-- [ ] Given the shared `isBusinessPhone` and `missingAddressFields` answer something else, then `checkPhone` and `checkAddress` follow them
-- [ ] Given the shared `addressBody` answers something else, when an address is saved, then that is sent
-- [ ] Given the shared `placeSearchText`, `PLACE_SEARCH_WAIT_MS` and `placeCards` answer something else, then the Google row asks for that text after that wait and shows those cards
-- [ ] Given the shared `zoneOptions` and `US_ZONES` hold something else, then the Time zone list shows those zones by those names
-- [ ] Given the shared `shareFacts` answers something else, then the closed and the open Tech share row name those techs and say who the default counts for
-- [ ] Given the shared `shareOf` reads a typed share another way, then Settings and setup's step 4 each send that percent
-- [ ] Given the shared `stepShare` answers something else, when − or + is pressed, then the share field shows that percent
+- [x] Given the shared `isBusinessName` refuses a name, then Settings' `checkName` has its line and setup's `checkBusiness` says "Use at most 80 characters."
+- [x] Given the shared `BUSINESS_NAME_MAX_LENGTH` is another number, then the Name field of Settings takes that many characters
+- [x] Given the shared `isBusinessPhone` and `missingAddressFields` answer something else, then `checkPhone` and `checkAddress` follow them
+- [x] Given the shared `addressBody` answers something else, when an address is saved, then that is sent
+- [x] Given the shared `placeSearchText`, `PLACE_SEARCH_WAIT_MS` and `placeCards` answer something else, then the Google row asks for that text after that wait and shows those cards
+- [x] Given the shared `zoneOptions` and `US_ZONES` hold something else, then the Time zone list shows those zones by those names
+- [x] Given the shared `shareFacts` answers something else, then the closed and the open Tech share row name those techs and say who the default counts for
+- [x] Given the shared `shareOf` reads a typed share another way, then Settings and setup's step 4 each send that percent
+- [x] Given the shared `stepShare` answers something else, when − or + is pressed, then the share field shows that percent
 
 ## Permissions
 

@@ -6,6 +6,7 @@ import {
   type BusinessDetails,
   createBusiness,
   DEFAULT_TECH_PERCENT,
+  isBusinessName,
   isTimeZone,
   type JobType,
   oneLine,
@@ -21,7 +22,6 @@ import { sendBusinessLogo } from "../ui";
 
 type Api = Pick<ApiClient, "call">;
 
-const NAME_MAX = 80;
 /** A logo never holds the step longer than this. */
 const LOGO_LIMIT_MS = 20 * 1000;
 
@@ -36,9 +36,8 @@ export type BusinessLines = Partial<Record<keyof BusinessForm, TextKey>>;
 /** Every field line at once. Empty means send. */
 export function checkBusiness(form: BusinessForm): BusinessLines {
   const lines: BusinessLines = {};
-  const name = oneLine(form.name);
-  if (name === "") lines.name = "setUp.nameMissing";
-  else if ([...name].length > NAME_MAX) lines.name = "setUp.nameTooLong";
+  if (oneLine(form.name) === "") lines.name = "setUp.nameMissing";
+  else if (!isBusinessName(form.name)) lines.name = "setUp.nameTooLong";
   if (!toUsPhone(form.phone)) lines.phone = "setUp.phoneInvalid";
   return lines;
 }
