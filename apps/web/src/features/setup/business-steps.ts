@@ -8,6 +8,7 @@ import {
   DEFAULT_TECH_PERCENT,
   isTimeZone,
   type JobType,
+  oneLine,
   type TradePackKey,
   toUsPhone,
   tradePackKeys,
@@ -35,7 +36,7 @@ export type BusinessLines = Partial<Record<keyof BusinessForm, TextKey>>;
 /** Every field line at once. Empty means send. */
 export function checkBusiness(form: BusinessForm): BusinessLines {
   const lines: BusinessLines = {};
-  const name = form.name.trim();
+  const name = oneLine(form.name);
   if (name === "") lines.name = "setUp.nameMissing";
   else if ([...name].length > NAME_MAX) lines.name = "setUp.nameTooLong";
   if (!toUsPhone(form.phone)) lines.phone = "setUp.phoneInvalid";
@@ -80,7 +81,7 @@ export async function saveNewBusiness(
   refresher: SessionRefresher,
   input: { form: BusinessForm; id: string; trade: TradePackKey; timeZone: string | null },
 ): Promise<NewBusinessResult> {
-  const name = input.form.name.trim();
+  const name = oneLine(input.form.name);
   const phone = toUsPhone(input.form.phone);
   if (input.timeZone === null || phone === null) return failed(false);
   const created = await api.call(createBusiness, {
@@ -122,7 +123,7 @@ export async function saveBusinessChanges(
   form: BusinessForm,
   isUnsure: boolean,
 ): Promise<boolean> {
-  const name = form.name.trim();
+  const name = oneLine(form.name);
   const phone = toUsPhone(form.phone);
   const changes = {
     ...((isUnsure || name !== saved.name) && { name }),

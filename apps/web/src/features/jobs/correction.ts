@@ -1,7 +1,13 @@
 // The job drawer's correction (B240, Edan in issue 237): who sees it, the Money card's lines, the typed
 // amount and the new split in words. The split itself comes from the API's preview; the API
 // checks and saves the correction. Spec: agent-os/specs/2026-12-18-2300-web-owner-correction
-import { type Cents, type CorrectionPreview, formatMoney, type JobListItem } from "@jovi/shared";
+import {
+  type Cents,
+  type CorrectionPreview,
+  cleanLines,
+  formatMoney,
+  type JobListItem,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import { changeText, correctionCents, correctionErrorText } from "../ui";
 import { mayHaveSaved } from "./close";
@@ -132,7 +138,7 @@ export function correctionToSave(
   preview: CorrectionPreview | undefined,
   reason: string,
 ): { cents: number; techPercent: number | null } | null {
-  if (preview === undefined || reason.trim() === "") return null;
+  if (preview === undefined || cleanLines(reason) === "") return null;
   const blank = text.trim() === "";
   const cents = blank ? preview.now.amountCents : correctionCents(text);
   if (cents === null) return null;

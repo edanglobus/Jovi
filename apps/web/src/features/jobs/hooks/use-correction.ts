@@ -4,7 +4,7 @@
 // never corrects twice. A save reads the jobs and the money it changed again (../read-again.ts),
 // also when its answer was lost; one that failed after its form went is kept in `late` for the page
 // (B469). Below the parts cost the API asks first (B267): the popup's Save anyway resends the same key with the flag.
-import { type CorrectionPreview, codeOf, type JobListItem } from "@jovi/shared";
+import { type CorrectionPreview, cleanLines, codeOf, type JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { stepPercent, useSettled } from "../../ui";
@@ -232,12 +232,12 @@ export function useCorrection(
     onSave: () => {
       if (!canSave || toSave === null) return;
       older.forget();
-      const trimmed = reason.trim();
+      const clean = cleanLines(reason);
       const last = sent.current;
       if (
         last?.cents !== toSave.cents ||
         last.techPercent !== toSave.techPercent ||
-        last.reason !== trimmed
+        last.reason !== clean
       ) {
         sent.current = {
           ...toSave,
@@ -245,7 +245,7 @@ export function useCorrection(
           jobId: jobId as string,
           jobTitle: jobTitle(job),
           visit: older.visitNow(),
-          reason: trimmed,
+          reason: clean,
           key: crypto.randomUUID(),
           confirmed: false,
         };
