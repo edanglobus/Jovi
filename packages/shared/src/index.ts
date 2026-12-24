@@ -450,6 +450,7 @@ export {
   getAccountDeletion,
   getBusinessDetails,
   getBusinessSplit,
+  getBusinessTaxRate,
   getBusinessTimeZone,
   getMyLogin,
   googlePlaceSchema,
