@@ -41,7 +41,7 @@ describe("phone uses the shared codeOf", () => {
   it("given the phone source, when it is searched, then board, calendar and settle-ups import codeOf from @jovi/shared", () => {
     const hooks = [
       "src/features/board/hooks/use-board.ts",
-      "src/features/calendar/hooks/use-calendar.ts",
+      "src/features/calendar/calendar-read.ts",
       "src/features/settle-ups/hooks/use-settle-up.ts",
     ];
 
