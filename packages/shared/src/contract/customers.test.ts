@@ -108,8 +108,9 @@ describe("searchCustomers contract (B105)", () => {
       "/v1/customers/search",
       "signed_in",
     ]);
+    // B580 adds `order`, optional: left out, the list is as before.
     expect(Object.keys(searchCustomers.body.shape).sort()).toEqual(
-      ["businessId", "cursor", "limit", "q"].sort(),
+      ["businessId", "cursor", "limit", "order", "q"].sort(),
     );
     expect(searchCustomers.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
       "400 validation_failed",
