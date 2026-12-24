@@ -10,7 +10,6 @@ import {
   host,
   inDialog,
   named,
-  ok,
   press,
   sentTo,
   setUp,
@@ -20,9 +19,11 @@ import {
 import { refused } from "../../../test/late-edit.fake";
 import {
   calls,
+  closePanel,
   EDITOR,
   isPicked,
   onItsWay,
+  openRow,
   pageLine,
   pickTech,
   refusalOf,
@@ -38,6 +39,7 @@ vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fa
 const { resend } = calls;
 const { reason: TAKEN } = resend.refusal;
 const GONE = "This job is no longer there.";
+const SENT = "Offer sent again";
 const OTHER = "Something went wrong. Open the job to resend it.";
 
 beforeEach(() => {
@@ -128,9 +130,51 @@ it("Given a Resend on its way and its panel closed, when it works, then no line 
   await press(inDialog("Close"));
   const reads = api.asked.length;
 
-  await answer(ok({ job: {}, offers: [] }));
+  await answer(resend.works());
 
   expect(pageLine()).toBe("");
   expect(words(host)).not.toContain(line);
   expect(api.asked.length).toBeGreaterThan(reads);
+});
+
+it("Given Resend to is open again on that job when the old Resend works, then the list closes and the panel says it was sent", async () => {
+  const { answer } = await onItsWay(<JobsPage />, resend);
+  await resend.leave();
+  await press(inDialog("Resend"));
+  await pickTech("Mike");
+
+  await answer(resend.works());
+
+  expect(title()).toBe("Kevin Brooks");
+  expect(words(dialog())).not.toContain("Resend to");
+  expect(words(dialog())).toContain(SENT);
+});
+
+it("Given Cancel went back to the job while it was sent, when the Resend works, then the panel says it was sent, until Resend is pressed", async () => {
+  const { answer } = await onItsWay(<JobsPage />, resend);
+  await resend.leave();
+
+  await answer(resend.works());
+  expect(words(dialog())).toContain(SENT);
+  await press(inDialog("Resend"));
+  await press(inDialog("Cancel"));
+
+  expect(title()).toBe("Kevin Brooks");
+  expect(words(dialog())).not.toContain(SENT);
+});
+
+// A guard: it holds before too.
+it("Given Resend to is open on another job when the first job's Resend works, then that list and its picks stay", async () => {
+  const { other, answer } = await onItsWay(<JobsPage />, resend);
+  await closePanel(resend);
+  await openRow(other);
+  await press(inDialog("Resend"));
+  await pickTech("Mike");
+  const fresh = words(dialog());
+
+  await answer(resend.works());
+
+  expect(fresh).toContain("Resend to");
+  expect(words(dialog())).toBe(fresh);
+  expect(isPicked("Mike")).toBe(true);
 });

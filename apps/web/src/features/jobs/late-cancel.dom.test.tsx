@@ -10,7 +10,6 @@ import {
   host,
   inDialog,
   named,
-  ok,
   press,
   sentTo,
   setUp,
@@ -40,7 +39,6 @@ vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fa
 const { cancel } = calls;
 const { reason: DONE } = cancel.refusal;
 const NO_ACCESS = "You can't cancel jobs in this business.";
-const canceled = () => ok({ job: {}, techNotified: false });
 
 beforeEach(() => {
   setUp();
@@ -120,7 +118,7 @@ it("Given Cancel this job? is open again on that job when the old refusal comes,
 
 it.each([
   ["is refused", refusalOf(cancel)],
-  ["works", canceled()],
+  ["works", cancel.works()],
 ])(
   "Given Cancel this job? is open on another job with a typed reason, when the first job's cancel %s, then that check and its reason stay",
   async (_how, result) => {
@@ -146,9 +144,47 @@ it("Given a cancel on its way and its panel closed, when it works, then no line 
   await closePanel(cancel);
   const reads = api.asked.length;
 
-  await answer(canceled());
+  await answer(cancel.works());
 
   expect(pageLine()).toBe("");
   expect(words(host)).not.toContain(line);
   expect(api.asked.length).toBeGreaterThan(reads);
+});
+
+it('Given Cancel this job? is open again on that job when the old cancel works, then the check closes and the panel says "Job canceled."', async () => {
+  const { answer } = await onItsWay(<JobsPage />, cancel);
+  await cancel.leave();
+  await press(inDialog("Cancel job"));
+  await typeReason("Moved away");
+
+  await answer(cancel.works());
+
+  expect(cancelCheck()).toBeFalsy();
+  expect(title()).toBe("Omar Haddad");
+  expect(words(dialog())).toContain("Job canceled.");
+});
+
+// A guard: it holds before too.
+it('Given Keep job was pressed while it was sent, when the cancel works, then the job\'s panel says "Job canceled."', async () => {
+  const { answer } = await onItsWay(<JobsPage />, cancel);
+  await cancel.leave();
+
+  await answer(cancel.works());
+
+  expect(title()).toBe("Omar Haddad");
+  expect(words(dialog())).toContain("Job canceled.");
+});
+
+it("Given another job's panel says \"Job canceled.\", when the first job's cancel works, then it still says so", async () => {
+  const { other, answer } = await onItsWay(<JobsPage />, cancel);
+  await closePanel(cancel);
+  await openRow(other);
+  api.answers.cancelJob = cancel.works;
+  await cancel.send();
+  expect(words(dialog())).toContain("Job canceled.");
+
+  await answer(cancel.works());
+
+  expect(title()).toBe("Kevin Brooks");
+  expect(words(dialog())).toContain("Job canceled.");
 });

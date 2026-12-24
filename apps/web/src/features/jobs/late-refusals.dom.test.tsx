@@ -9,9 +9,12 @@ import {
   B,
   dialog,
   host,
+  inDialog,
   job,
   page,
+  press,
   renderAgain,
+  sentTo,
   setUp,
   shown,
   tearDown,
@@ -61,6 +64,45 @@ describe.each(bothCalls)("a %s refused late", (_name, call) => {
     expect(title()).toBe(other.customerName);
     expect(words(dialog())).not.toContain(call.failed);
     expect(words(dialog())).not.toContain(call.refusal.reason);
+  });
+
+  it("Given the panel closed straight from its check or list, when the refusal comes, then the page names the job and says why", async () => {
+    const { line, answer } = await onItsWay(<JobsPage />, call);
+    await press(inDialog("Close"));
+    expect(dialog()).toBeNull();
+
+    await answer(refusalOf(call));
+
+    expect(pageLine()).toContain(line);
+    expect(pageLine()).toContain(call.refusal.reason);
+  });
+
+  it("Given one on its way with no answer, when it is sent for another job, then that one is sent and lands too, and the first one's refusal still names its job", async () => {
+    const { other, line, answer } = await onItsWay(<JobsPage />, call);
+    await closePanel(call);
+    await openRow(other);
+    api.answers[call.route] = call.works;
+
+    await call.send();
+    const sent = sentTo(call.route).length;
+    const left = call.sendButton();
+    await answer(refusalOf(call));
+
+    expect(sent).toBe(2);
+    expect(left).toBeUndefined();
+    expect(title()).toBe(other.customerName);
+    expect(pageLine()).toContain(line);
+  });
+
+  // A guard: it holds before too.
+  it("Given one on its way and its check or list open again on that job, then it can't be sent twice", async () => {
+    await onItsWay(<JobsPage />, call);
+    await call.leave();
+
+    await call.send();
+
+    expect(call.sendButton()?.hasAttribute("disabled")).toBe(true);
+    expect(sentTo(call.route)).toHaveLength(1);
   });
 
   it("Given a late refusal on the page, when that job is opened, then the line is gone", async () => {

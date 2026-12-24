@@ -28,8 +28,8 @@ function cancels(cancel: CancelView | undefined): (Shown | null)[] {
   ];
 }
 
-/** A failed assign or send, with Try again only when no answer came, and an older Resend refused late. */
-function failures(
+/** A failed assign or send, with Try again only when no answer came, and an older Resend that landed late. */
+function sends(
   choose: ChooseTechView | undefined,
   sendFree: SendFreeView | undefined,
   resend: ResendView | undefined,
@@ -48,6 +48,9 @@ function failures(
       : null,
     send
       ? { key: "send", type: "error", title: send.message, body: "", ...tryAgain(send.onRetry) }
+      : null,
+    resend?.sentLate
+      ? { key: "sent late", type: "success", title: t("jobs.resend.lateSent"), body: "" }
       : null,
     resend?.notice ? { key: "late resend", type: "error", ...resend.notice } : null,
   ];
@@ -97,7 +100,7 @@ export function PanelBanners({
     correctionNotice ? { key: "correct", type: "error", ...correctionNotice } : null,
     editNotice ? { key: "edit", type: "error", ...editNotice } : null,
     share?.outcome ? { key: "share", type: "warning", title: share.outcome, body: "" } : null,
-    ...failures(choose, sendFree, resend),
+    ...sends(choose, sendFree, resend),
     given ? { key: "given", type: "info", ...given } : null,
     offer
       ? {

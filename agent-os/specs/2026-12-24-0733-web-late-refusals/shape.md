@@ -36,6 +36,8 @@ Titles: "Couldn't cancel AC service call · #1042" and "Couldn't resend AC servi
 | `internal_error`                                | Something went wrong. Open the job to see if it was sent.           |
 | anything else                                   | Something went wrong. Open the job to resend it.                    |
 
+A late Resend that worked says "Offer sent again" (`jobs.resend.lateSent`) when its job is open.
+
 New words: `jobs.cancel.lateFailed`, `lateNoAnswer`, `lateMaybe`, `lateOther`; `jobs.resend.lateFailed`, `lateTech`,
 `lateNoAnswer`, `lateMaybe`, `lateOther`. The rest are the keys of today.
 
@@ -86,13 +88,16 @@ job's details, "the new tech has no name"). They are not in this spec.
 - **The new words** in the tables. A try that may have worked says to look first: a second Resend is a second push
 - **A late Resend has no Try again on the page**, as an edit has none: opening the job shows who was asked
 - **A late cancel that worked says nothing on the page**, as an edit. With its job open the panel says "Job canceled."
+- **A late one that worked closes a check or list open again on the same job**: left open, a second press would push the
+  offer twice. Another job's stays
+- **One call per job at a time**, as a send and a close: one with no answer must not turn off another job's button
 - **The Mark paid line goes at the first key** of a search, not when the list answers
 
 ## Keep in mind
 
 - A cancel answered while its own check is open does what it does today. So does a Resend in its own list
 - The same check opened again is a new one: count the openings, as `useEditJob`'s `visit` does; the job's id is not enough
-- The calls stay one at a time, as now
+- The calls are one per job at a time (`useOnePerJob`)
 - PR #897 changes `features/calendar`, #895 `features/customers`: tests of those pages go in `features/jobs`, as
   `late-edit-people.dom.test.tsx` does
 

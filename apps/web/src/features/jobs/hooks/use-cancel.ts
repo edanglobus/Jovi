@@ -1,11 +1,11 @@
-// Cancel job from the drawer (B227): the reason dialog, one cancelJob call at a time, then every
+// Cancel job from the drawer (B227): the reason dialog, one cancelJob call per job at a time, then every
 // ["jobs"] query reads again. Words and answer meanings come from cancel.ts. The reason stays in
 // memory only while the dialog is open; it is never logged.
-// An answer acts only on the dialog it was sent from. A refusal after that one went is said on the job,
-// or on the page (`late`, B587).
+// A refusal acts only on the dialog it was sent from; one that worked closes any dialog of
+// its job. A refusal after that one went is said on the job, or on the page (`late`, B587).
 import { codeOf, type JobListItem } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { cancelTheJob } from "../api";
 import {
   type CancelChoice,
@@ -20,6 +20,7 @@ import {
 import { jobTitle } from "../jobs";
 import type { LateFailure } from "./use-late-failures";
 import { type LateSend, useLateSaves } from "./use-late-saves";
+import { useOnePerJob } from "./use-one-per-job";
 import { useVisit } from "./use-visit";
 
 export interface CancelView {
@@ -79,20 +80,20 @@ export function useCancel(
   };
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
 
-  // Set at once, before React shows the call as pending: two quick presses send one call.
-  const inFlight = useRef(false);
+  const calls = useOnePerJob();
   const cancel = useMutation({
     mutationFn: (send: Sent) => cancelTheJob(send.businessId, send.jobId, send.reason),
-    onSettled: () => {
-      inFlight.current = false;
-    },
+    onSettled: (_answer, _error, send) => calls.end(send.jobId),
     onSuccess: (answer, send) => {
-      if (send.visit === visit.now()) close();
-      setBanner({
+      // A dialog opened again since asks about a job that is canceled now.
+      if (older.isOpen(send.jobId)) close();
+      const done = {
         jobId: send.jobId,
         text: cancelDoneBanner(answer.techNotified, send.techName),
         done: true,
-      });
+      };
+      // The open job keeps its own banner when another job's answer comes.
+      setBanner((now) => (now && now.jobId !== send.jobId && older.isOpen(now.jobId) ? now : done));
       readAgain();
     },
     onError: (error, { visit: sentIn, ...send }) => {
@@ -114,8 +115,7 @@ export function useCancel(
   });
 
   const fire = (send: Send) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (!calls.start(send.jobId)) return;
     setFailure(null);
     older.forget();
     cancel.mutate({ ...send, visit: visit.now() });
@@ -126,7 +126,7 @@ export function useCancel(
     choice: form.choice,
     other: form.other,
     sendable: cancelSendable(form.choice, form.other),
-    sending: cancel.isPending,
+    sending: calls.isWaiting(jobId),
     failure: open ? (failure?.outcome ?? null) : null,
     banner: banner !== null && banner.jobId === jobId ? banner : null,
     notice: older.notice,

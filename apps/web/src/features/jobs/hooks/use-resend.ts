@@ -1,13 +1,13 @@
 // Resend to (B297): the banner's Resend opens the tech list in the drawer; the owner picks
-// techs, then sendOffers with those techIds, one call at a time. Sent: back to the job and every
+// techs, then sendOffers with those techIds, one call per job at a time. Sent: back to the job and every
 // ["jobs"] query reads again. A 400 marks the refused rows; no answer shows Try again in the
 // list; other failures go back to the job with the banner's words (offers.ts).
-// An answer acts only on the list it was sent from. A refusal after that one went is said on the job, or
-// on the page (`late`, B587).
+// A refusal acts only on the list it was sent from; one that worked closes any list of its job.
+// A refusal after that one went is said on the job, or on the page (`late`, B587).
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs
 import type { ApiResult, JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { readFreeTechs, resendTo } from "../api";
 import { jobTitle } from "../jobs";
 import { lateResend, type ResendOutcome, resendOutcome } from "../offers";
@@ -15,6 +15,7 @@ import { refusedTechIds } from "../resend";
 import type { TechList } from "./use-choose-tech";
 import type { LateFailure } from "./use-late-failures";
 import { type LateSend, useLateSaves } from "./use-late-saves";
+import { useOnePerJob } from "./use-one-per-job";
 import { useVisit } from "./use-visit";
 
 export interface ResendView {
@@ -29,6 +30,8 @@ export interface ResendView {
   sending: boolean;
   /** The banner's words after a failure that closed the list, for the open job only. */
   outcome: ResendOutcome | null;
+  /** The open job's older Resend worked after its list went. */
+  sentLate: boolean;
   /** The open job's older Resend, refused after its list went. */
   notice: { title: string; body: string } | null;
   /** The same for other jobs: for the page's banners. */
@@ -63,6 +66,7 @@ export function useResend(
   const [closedWith, setClosedWith] = useState<{ jobId: string; outcome: ResendOutcome } | null>(
     null,
   );
+  const [sentLateFor, setSentLateFor] = useState<string | null>(null);
   const open = openFor !== null && openFor === jobId && businessId !== null;
 
   const free = useQuery({
@@ -87,16 +91,23 @@ export function useResend(
   };
   // Set during render, so the same job opened again shows the job and not its old list.
   if (openFor !== null && openFor !== jobId) clear();
+  if (sentLateFor !== null && sentLateFor !== jobId) setSentLateFor(null);
   const close = () => {
     visit.next();
     clear();
   };
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
 
-  /** Its list went: the jobs read again, a newer list stays as it is. */
+  /** Its list went. A refusal leaves a newer list as it is; one that worked closes it, or a second
+   * press would push the offer twice. */
   const landLate = (result: ApiResult<unknown>, { techIds, ...send }: Send) => {
     readAgain();
-    if (result.ok) return;
+    if (result.ok) {
+      if (!older.isOpen(send.jobId)) return;
+      close();
+      setSentLateFor(send.jobId);
+      return;
+    }
     older.fail(
       { ...send, namesTech: refusedIn(result.error, techIds).length > 0 },
       result.error.code,
@@ -125,20 +136,16 @@ export function useResend(
     }
   };
 
-  // Set at once, before React shows the call as pending: two quick presses send one call.
-  const inFlight = useRef(false);
+  const calls = useOnePerJob();
   const resend = useMutation({
     mutationFn: (send: Sent) => resendTo(send.businessId, send.jobId, send.techIds),
-    onSettled: () => {
-      inFlight.current = false;
-    },
+    onSettled: (_result, _error, send) => calls.end(send.jobId),
     onSuccess: (result, { visit: sentIn, ...send }) =>
       sentIn === visit.now() ? land(result, send) : landLate(result, send),
   });
 
   const fire = (send: Send) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (!calls.start(send.jobId)) return;
     setNoAnswer(null);
     older.forget();
     resend.mutate({ ...send, visit: visit.now() });
@@ -158,14 +165,16 @@ export function useResend(
     failure: noAnswer
       ? { message: resendOutcome(null).message, onRetry: () => fire(noAnswer) }
       : null,
-    sending: resend.isPending,
+    sending: calls.isWaiting(jobId),
     outcome: closedWith !== null && closedWith.jobId === jobId ? closedWith.outcome : null,
+    sentLate: sentLateFor !== null && sentLateFor === jobId,
     notice: older.notice,
     late: older.late,
     onOpen: () => {
       if (jobId === null) return;
       close();
       setClosedWith(null);
+      setSentLateFor(null);
       setOpenFor(jobId);
     },
     onCancel: close,

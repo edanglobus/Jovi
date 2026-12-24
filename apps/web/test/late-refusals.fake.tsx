@@ -18,6 +18,7 @@ import {
   later,
   named,
   OWNER,
+  ok,
   open,
   openButton,
   page,
@@ -87,6 +88,10 @@ export type LateCall = {
   /** The job it is sent for, and another one in the list. */
   row: () => JobsTableRow;
   other: () => JobsTableRow;
+  /** What the API answers when it works. */
+  works: () => unknown;
+  /** The button that sends it, in its open check or list. */
+  sendButton: () => HTMLElement | undefined;
   /** The start of every title it has. */
   failed: string;
   line: (row: Named) => string;
@@ -101,6 +106,8 @@ const cancel: LateCall = {
   route: "cancelJob",
   row: () => job(),
   other: () => kevin(),
+  works: () => ok({ job: {}, techNotified: false }),
+  sendButton: () => inCheck("Cancel job"),
   failed: "Couldn't cancel",
   line: (row) => `Couldn't cancel ${nameOf(row)}`,
   refusal: {
@@ -116,7 +123,9 @@ const cancel: LateCall = {
 const resend: LateCall = {
   route: "sendOffers",
   row: () => kevin({ status: "offered" }),
-  other: () => job(),
+  other: () => job({ status: "offered" }),
+  works: () => ok({ job: {}, offers: [] }),
+  sendButton: () => inDialog("Resend to 1"),
   failed: "Couldn't resend",
   line: (row) => `Couldn't resend ${nameOf(row)}`,
   refusal: { code: "job_not_open", reason: "This job was already taken" },

@@ -643,7 +643,8 @@ export const en = {
   "jobs.resend.declined": "Declined",
   "jobs.resend.send": "Resend to {count}",
   "jobs.resend.cancel": "Cancel",
-  // A Resend refused after its list went (B587).
+  // A Resend that landed after its list went (B587).
+  "jobs.resend.lateSent": "Offer sent again",
   "jobs.resend.lateFailed": "Couldn't resend {job}",
   "jobs.resend.lateTech": "A tech you picked can't get offers now. Open the job to pick again.",
   "jobs.resend.lateNoAnswer": "No answer came back. Open the job to see if it was sent.",

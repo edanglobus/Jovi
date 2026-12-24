@@ -27,9 +27,12 @@ export function useLateSaves<S extends LateSend>(
   useEffect(() => {
     openJob.current = jobId;
   }, [jobId]);
+  /** That job is the open one now, whichever opening the call was sent from. */
+  const isOpen = (id: string) => openJob.current === id;
   return {
+    isOpen,
     fail: (send: S, code: string | null) => {
-      if (openJob.current === send.jobId) setEarlier(wordsOf(send, code));
+      if (isOpen(send.jobId)) setEarlier(wordsOf(send, code));
       else add({ code, send });
     },
     forget: () => setEarlier(null),
