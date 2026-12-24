@@ -9,6 +9,8 @@ export interface UnsentChanges {
   moves: number;
   closes: number;
   photos: number;
+  /** Saved entries this phone can't read (B573); left out when there are none. */
+  broken?: number;
 }
 
 /** Everything of the person that is only on this phone (B324): it all goes with the account. */
@@ -16,14 +18,14 @@ export interface AllUnsent {
   waiting: UnsentChanges;
   /** The API said no; still listed for the person to see. */
   refused: UnsentChanges;
-  /** The saved list was read but is not a list we know: nobody can say what it holds. */
+  /** Part of the saved list can't be read: nobody can say what it holds. */
   broken: boolean;
 }
 
 /** Handed over by the feature that owns the queue, so the shell never imports it. */
 export interface UnsentSource {
   read(): Promise<UnsentChanges>;
-  /** Removes the waiting changes of the person signed in. */
+  /** Removes the waiting changes, and the ones that can't be read, of the person signed in. */
   drop(): Promise<void>;
   /** Throws when the list can't be read: "nothing waits" must be true before a delete (B324). */
   readAll(): Promise<AllUnsent>;
@@ -38,7 +40,7 @@ export interface SignOutWarning {
 
 /** The dialog's words, or null when nothing waits. */
 export function signOutWarning(unsent: UnsentChanges): SignOutWarning | null {
-  const count = unsent.moves + unsent.closes + unsent.photos;
+  const count = unsent.moves + unsent.closes + unsent.photos + (unsent.broken ?? 0);
   if (count === 0) return null;
   return {
     title: t("me.signOutUnsent.title", { count }),

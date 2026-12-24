@@ -69,6 +69,35 @@ describe("sign-out warning", () => {
     expect(warning?.body).toMatch(/^2 status moves, 1 closed job and 1 photo are still/);
   });
 
+  // Spec: agent-os/specs/2026-12-24-0040-phone-close-own-id (B573)
+  it('Given 1 close waiting and 1 broken entry, when the person taps Sign out, then the warning says "2 changes not sent yet" and "1 closed job and 1 change that can\'t be read are still on this phone. If you sign out now, they are dropped."', async () => {
+    const { flow, seen } = fakePhone({ ...none, closes: 1, broken: 1 });
+
+    const warning = await flow.start();
+
+    expect(warning?.title).toBe("2 changes not sent yet");
+    expect(warning?.body).toBe(
+      "1 closed job and 1 change that can't be read are still on this phone. If you sign out now, they are dropped.",
+    );
+    expect(seen).toEqual([]);
+  });
+
+  it.each([
+    [1, "1 change not sent yet", /^1 change that can't be read is still on this phone\./],
+    [3, "3 changes not sent yet", /^3 changes that can't be read are still on this phone\./],
+  ])(
+    "Given only broken entries (%i), when the person taps Sign out, then the warning shows",
+    async (broken, title, body) => {
+      const { flow, seen } = fakePhone({ ...none, broken });
+
+      const warning = await flow.start();
+
+      expect(warning?.title).toBe(title);
+      expect(warning?.body).toMatch(body);
+      expect(seen).toEqual([]);
+    },
+  );
+
   it("Given nothing waiting, when the person taps Sign out, then they are signed out with no warning", async () => {
     const { flow, seen } = fakePhone(none);
 
