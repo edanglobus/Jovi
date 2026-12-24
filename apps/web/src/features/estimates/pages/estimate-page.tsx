@@ -32,6 +32,7 @@ export function EstimatePage() {
       businessId={businessId}
       jobId={jobId}
       canSeeCustomer={actions.includes("customer.view")}
+      canReadRate={actions.includes("business.manage")}
     />
   );
 }
@@ -52,13 +53,14 @@ function NotReady({ state, onRetry }: { state: NotReadyState; onRetry: () => voi
 function JobEstimate({
   businessId,
   jobId,
-  canSeeCustomer,
+  ...can
 }: {
   businessId: string;
   jobId: string;
   canSeeCustomer: boolean;
+  canReadRate: boolean;
 }) {
-  const { online, view, readAgain } = useJobEstimate(businessId, jobId, canSeeCustomer);
+  const { online, view, readAgain } = useJobEstimate(businessId, jobId, can);
   if (view.state !== "ready") return <NotReady state={view.state} onRetry={readAgain} />;
   return (
     <>
@@ -76,6 +78,7 @@ function JobEstimate({
         job={view.job}
         held={view.held}
         timeZone={view.timeZone}
+        startRate={view.startRate}
         email={view.email}
         online={online}
       />

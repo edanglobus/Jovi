@@ -15,6 +15,7 @@ export function EstimateScreen({
   job,
   held,
   timeZone,
+  startRate,
   email,
   online,
 }: {
@@ -22,12 +23,15 @@ export function EstimateScreen({
   job: JobDetail;
   held: HeldEstimate;
   timeZone: string;
+  /** The tax rate a new estimate starts with, in basis points; undefined: none. */
+  startRate: number | undefined;
   /** null: the customer has none; undefined: not known (loading, or not theirs to see). */
   email: string | null | undefined;
   online: boolean;
 }) {
   const jobOpen = isJobOpen(job.status);
-  const editor = useEstimateEditor({ businessId, jobId: job.id, jobOpen, held, email, online });
+  const jobId = job.id;
+  const editor = useEstimateEditor({ businessId, jobId, jobOpen, held, startRate, email, online });
   const leave = useLeaveCheck(editor.changed);
   const { shown, isEditing, actions, check } = editor;
   const hasNoEmail = email === null;

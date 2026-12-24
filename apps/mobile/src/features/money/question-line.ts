@@ -5,6 +5,7 @@
 import {
   type ApiResult,
   type Cents,
+  cleanLines,
   createFixRequest,
   type FixReason,
   type FixRequest,
@@ -134,7 +135,7 @@ export function askFixFlow(options: {
     async send(form: QuestionForm): Promise<AskFixOutcome> {
       if (form.reason === null) return { kind: "failed", text: t("money.question.pickReason") };
       key ??= newKey();
-      const note = form.note.trim();
+      const note = cleanLines(form.note);
       let answer: Awaited<ReturnType<typeof call>>;
       try {
         answer = await call(createFixRequest, {

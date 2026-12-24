@@ -130,7 +130,7 @@ async function expectRefusedToMidnight(response: Response) {
 describe("an email invite over the daily cap", () => {
   it.each([
     ["total", "email_total", 30],
-    ["business", "email_per_business", 20],
+    ["business", "email_per_owner", 20],
   ])(
     "Given a full %s for invites, when an email invite is made, then it answers 429 with `Retry-After` until UTC midnight, and no invite is saved",
     async (_, counter, cap) => {
@@ -189,7 +189,7 @@ describe("an email invite over the daily cap", () => {
     await expectStatus(refused, 409);
     expect(((await refused.json()) as ApiError).error.code).toBe("already_member");
     expect(await hits("email_total")).toEqual([1]);
-    expect(await hits("email_per_business")).toEqual([1]);
+    expect(await hits("email_per_owner")).toEqual([1]);
   });
 
   it("Given an invite that filled or met the cap, when it is answered, then the alerts are the same", async () => {
@@ -206,7 +206,7 @@ describe("an email invite over the daily cap", () => {
     await expectStatus(await s.inviteByEmail(), 429);
     const full = world.alerts().slice(near.length);
     await setHits(["email_total"], 5);
-    await setHits(["email_per_business"], 20);
+    await setHits(["email_per_owner"], 20);
     await expectStatus(await s.inviteByEmail(), 429);
     await expectStatus(await s.inviteByEmail(), 429);
     const business = world.alerts().slice(near.length + full.length);
@@ -236,7 +236,74 @@ describe("an email invite over the daily cap", () => {
 
     expect([byTech.status, byOther.status, byOwner.status]).toEqual([403, 404, 429]);
     expect(await hits("email_total")).toEqual([30]);
-    expect(await hits("email_per_business")).toEqual([1]);
+    expect(await hits("email_per_owner")).toEqual([1]);
+  });
+});
+
+// B526. Spec: agent-os/specs/2026-12-24-0430-email-cap-fair
+describe("an email invite for an owner at their cap", () => {
+  /** A second business of the same owner, with its own invite calls. */
+  async function secondBusiness(world: World, ownerId: string) {
+    const businessId = randomUUID();
+    const body = { id: businessId, name: "Lock Pros", timeZone: "America/New_York" };
+    const { bearer: first } = await db.tokenFor(ownerId);
+    await expectStatus(
+      await world.post("/v1/businesses", { ...body, tradePack: "locksmith" }, first),
+      201,
+    );
+    const { bearer } = await db.tokenFor(ownerId);
+    const inviteByEmail = () =>
+      world.post(
+        "/v1/invites",
+        { businessId, name: "Ann", channel: "email", email: newAddress() },
+        bearer,
+      );
+    const invites = async () => {
+      const [row] = await db.admin`
+        select count(*)::int as n from identity.invites where business_id = ${businessId}`;
+      return row?.n as number;
+    };
+    return { bearer, inviteByEmail, invites };
+  }
+
+  it("Given an owner of two businesses at 20 today, when they make an email invite in either, then it answers 429 with `Retry-After` until UTC midnight, and no invite is saved", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const two = await secondBusiness(world, s.ownerId);
+    await expectStatus(await s.inviteByEmail(newAddress(), two.bearer), 201);
+    await expectStatus(await two.inviteByEmail(), 201);
+    // Both invites are on one count.
+    expect(await hits("email_per_owner")).toEqual([2]);
+    await setHits(["email_per_owner"], 20);
+
+    const refused = [await s.inviteByEmail(newAddress(), two.bearer), await two.inviteByEmail()];
+
+    for (const response of refused) await expectRefusedToMidnight(response);
+    expect([await s.invites(), await two.invites()]).toEqual([1, 1]);
+    expect(world.sent).toHaveLength(2);
+  });
+
+  it("Given a tech, or an owner of another business, when they ask for an email invite for an owner at their cap, then they are refused as today and count nothing", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const other = await shop(world);
+    const phone = nextPhone();
+    const techId = await db.signUp(phone);
+    const invited = await expectStatus(await s.invite({ phone }), 201);
+    const { token } = (await invited.json()) as { token: string };
+    const joining = (await db.tokenFor(techId)).bearer;
+    await expectStatus(await world.post("/v1/invites/join", { token }, joining), 200);
+    const { bearer: tech } = await db.tokenFor(techId);
+    await firstInvite(s);
+    await setHits(["email_per_owner"], 20);
+
+    const byTech = await s.inviteByEmail(newAddress(), tech);
+    const byOther = await s.inviteByEmail(newAddress(), other.owner);
+    const byOwner = await s.inviteByEmail();
+
+    expect([byTech.status, byOther.status, byOwner.status]).toEqual([403, 404, 429]);
+    expect(await hits("email_total")).toEqual([1]);
+    expect(await hits("email_per_owner")).toEqual([20]);
   });
 });
 
@@ -280,7 +347,7 @@ describe("codes and the daily cap", () => {
     const s = await shop(world);
     await firstInvite(s);
     await setHits(["email_total"], 40);
-    await setHits(["email_per_business"], 30);
+    await setHits(["email_per_owner"], 30);
     await expectStatus(await s.inviteByEmail(), 429);
 
     const { statuses, codes, addresses } = await askForCodes(world);

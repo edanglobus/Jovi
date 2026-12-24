@@ -7,6 +7,7 @@ import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
+import { TryLater } from "../../../platform/try-later";
 import {
   composeCustomerEmail,
   type LogoUrl,
@@ -88,6 +89,11 @@ export const sendOnTheWay =
     try {
       await email.send(prepared.message);
     } catch (error) {
+      // The provider's own quota is used up (B526): as useless tomorrow as over our cap.
+      if (error instanceof TryLater) {
+        log.info("on the way email skipped", { reason: "daily_cap" });
+        return;
+      }
       const reason = notRetriedReason(error);
       if (reason === undefined) throw error;
       log.error("on the way email failed", { error, reason });

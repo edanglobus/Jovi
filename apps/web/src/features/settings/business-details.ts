@@ -3,11 +3,13 @@
 import {
   type BusinessAddress,
   type BusinessDetails,
+  basisPointsOfText,
   DEFAULT_LOCALE,
   DEFAULT_SETTLE_UP_WEEKDAY,
   formatDay,
   type GooglePlace,
   nextSettleUpOn,
+  oneLine,
   toE164,
   WEEK_MONDAY_FIRST,
   weekdayName,
@@ -24,11 +26,19 @@ export type FieldErrors = Partial<Record<string, TextKey>>;
 
 export const NAME_MAX_LENGTH = 80;
 export const checkName = (name: string): FieldErrors =>
-  name.trim() === "" ? { name: "settings.name.wrong" } : {};
+  oneLine(name) === "" ? { name: "settings.name.wrong" } : {};
 
 /** Blank is right: it clears the phone. */
 export const checkPhone = (phone: string): FieldErrors =>
   phone.trim() === "" || toE164(phone).ok ? {} : { phone: "settings.phone.wrong" };
+
+/** "8.25%" -> 825; blank, or only the "%" left, -> null (none); not a rate -> undefined. */
+export const taxRateOf = (typed: string): number | null | undefined =>
+  /^\s*%?\s*$/.test(typed) ? null : basisPointsOfText(typed);
+
+/** Blank is right: it clears the rate. */
+export const checkTaxRate = (typed: string): FieldErrors =>
+  taxRateOf(typed) === undefined ? { taxBasisPoints: "priced.problem.tax" } : {};
 
 /** "1910 Greenville Ave, Dallas, TX 75206": the saved address on one line. */
 export function addressLine(address: BusinessAddress): string {
@@ -90,6 +100,7 @@ const API_LINES: FieldErrors = {
   name: "settings.name.wrong",
   phone: "settings.phone.wrong",
   googlePlace: "settings.google.invalid",
+  taxBasisPoints: "priced.problem.tax",
   unit: "settings.address.unitWrong",
   ...ADDRESS_LINES,
 };

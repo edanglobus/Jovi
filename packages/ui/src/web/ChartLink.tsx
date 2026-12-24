@@ -56,12 +56,27 @@ export const barPercent = (size: number) => `${Math.round(size * 100)}%`;
 /** The full blue for the one bar that matters, a light one for the rest. */
 export const barTone = (top: boolean) => (top ? "bg-chart-kept" : "bg-chart-light");
 
-/** How a part of an amount is drawn: money kept, techs' pay, parts. Never by color alone. */
-export type ChartTone = "solid" | "striped" | "gray";
+/**
+ * How a part of an amount is drawn: money kept, techs' pay, parts; light and late for money that
+ * waits a short or too long time. Never by color alone.
+ */
+export type ChartTone = "solid" | "striped" | "gray" | "light" | "late";
 
 export const CHART_TONES: Record<ChartTone, string> = {
   solid: "bg-chart-kept",
   striped:
     "bg-chart-card-tint [background-image:repeating-linear-gradient(135deg,var(--color-chart-stripe)_0_2px,transparent_2px_5px)]",
   gray: "bg-chart-parts",
+  light: "bg-chart-light",
+  late: "bg-chart-late",
 };
+
+/** The small square that ties words to a part of a chart; the words say the rest. */
+export function ToneSquare({ tone }: { tone: ChartTone }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("inline-block size-3.5 shrink-0 rounded-[4px]", CHART_TONES[tone])}
+    />
+  );
+}

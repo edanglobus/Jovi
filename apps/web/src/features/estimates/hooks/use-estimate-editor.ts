@@ -58,6 +58,7 @@ export function useEstimateEditor({
   jobId,
   jobOpen,
   held,
+  startRate,
   email,
   online,
 }: {
@@ -65,6 +66,8 @@ export function useEstimateEditor({
   jobId: string;
   jobOpen: boolean;
   held: HeldEstimate;
+  /** The tax rate a new estimate starts with, in basis points; undefined: none (B487). */
+  startRate: number | undefined;
   /** null: the customer has none; undefined: not known. */
   email: string | null | undefined;
   online: boolean;
@@ -73,12 +76,16 @@ export function useEstimateEditor({
   const query = estimateQuery(businessId, jobId);
   const keys = useActionKeys();
 
+  // The rate the form started with. Typed text is compared with that one, never with a later read.
+  const [rate, setRate] = useState(startRate);
   const text = useTypedForm({
     saved: held.newest,
-    formOf: estimateForm,
-    isChanged: estimateFormChanged,
+    formOf: (saved: Estimate | null) => estimateForm(saved, rate),
+    isChanged: (form: EstimateForm, saved: Estimate | null) =>
+      estimateFormChanged(form, saved, rate),
     check: checkEstimateForm,
   });
+  if (!text.changed && rate !== startRate) setRate(startRate);
   const [notice, setNotice] = useState<EstimateNotice | null>(null);
   const [refusedEmail, setRefusedEmail] = useState(false);
   const [check, setCheck] = useState<EstimateCheck | null>(null);
@@ -319,7 +326,7 @@ export function useEstimateEditor({
     /** Unsaved text. */
     changed,
     /** The held amounts don't fit the form. */
-    amountsStale: changed && pricedAmountsChanged(form, base),
+    amountsStale: changed && pricedAmountsChanged(form, base, rate),
     onSave: () =>
       run(async () => {
         await save();

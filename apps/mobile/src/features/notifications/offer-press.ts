@@ -2,12 +2,12 @@
 // Never from the background, never late, never as another person. The API decides who wins.
 // Spec: agent-os/specs/2026-12-22-1130-offer-push-buttons
 import {
-  isUuid,
   type OfferPushAction,
   offerPushActions,
   offerPushCategory,
   type SessionStore,
 } from "@jovi/shared";
+import { type PushData, readPushData } from "./push-data";
 import type { PushDevice, PushResponse } from "./push-device";
 import { warn } from "./push-sign-up";
 
@@ -32,25 +32,18 @@ export interface OfferPressDeps {
   open: (offer: PressedOffer) => void;
 }
 
-interface Press {
-  notificationId: string;
-  businessId: string;
+interface Press extends PushData {
   jobId: string;
-  /** Who the push was sent to. */
-  userId: string;
   answer: OfferPushAction;
 }
-
-const isId = (value: unknown): value is string => typeof value === "string" && isUuid(value);
 
 /** Null: a normal tap, another category, or data we did not send. */
 function readPress({ action, data }: PushResponse): Press | null {
   const answer = Object.values(offerPushActions).find((known) => known === action);
-  if (answer === undefined || typeof data !== "object" || data === null) return null;
-  const { category, notificationId, businessId, jobId, userId } = data as Record<string, unknown>;
-  if (category !== offerPushCategory) return null;
-  if (!isId(notificationId) || !isId(businessId) || !isId(jobId) || !isId(userId)) return null;
-  return { notificationId, businessId, jobId, userId, answer };
+  const push = readPushData(data);
+  if (answer === undefined || push === null || push.jobId === null) return null;
+  if (push.category !== offerPushCategory) return null;
+  return { ...push, jobId: push.jobId, answer };
 }
 
 export function createOfferPresses({ device, session, front, now, open }: OfferPressDeps) {

@@ -19,6 +19,7 @@ import { JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
 import { NoJobsYet } from "../components/NoJobsYet";
 import { StateBanner } from "../components/StateBanner";
+import { linkedView } from "../drill";
 import { filterChips } from "../filter-chips";
 import type { JobPanelView } from "../hooks/use-job-panel";
 import { useJobs } from "../hooks/use-jobs";
@@ -29,6 +30,7 @@ import {
   isOnlyUnpaid,
   type JobFilters,
   type JobsPageState,
+  type QuickView,
 } from "../jobs";
 import { shownText } from "../table";
 
@@ -183,15 +185,17 @@ export function JobsPanel(props: PanelProps) {
   );
 }
 
-/** The page with its hooks; `drill` from the URL, `onDropDrill` goes back to the plain list. */
-function JobsWithDrill({
+/** The page with its hooks; `drill` and `linked` from the URL, `onLeaveUrl` goes to the plain list. */
+function JobsFromUrl({
   drill,
-  onDropDrill,
+  linked,
+  onLeaveUrl,
 }: {
   drill: JobsDrill | null;
-  onDropDrill: () => void;
+  linked: QuickView | null;
+  onLeaveUrl: () => void;
 }) {
-  const jobs = useJobs(drill, onDropDrill);
+  const jobs = useJobs(drill, linked, onLeaveUrl);
   // Another business starts over: a check or an answer of the one before shows nothing here.
   return <JobsOfBusiness key={jobs.businessId} jobs={jobs} />;
 }
@@ -220,22 +224,28 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
   );
 }
 
-const noDrop = () => undefined;
+const stay = () => undefined;
 
-/** Under the router: the drill is the URL search (B266), read again here as a test route has no
- * validateSearch. */
+/** Under the router: the drill (B266) or the linked view (B463) is the URL search, read again here as a
+ * test route has no validateSearch. */
 function RoutedJobs() {
-  const drill = jobsDrillSearch(useSearch({ strict: false }) as Record<string, unknown>);
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
   const navigate = useNavigate();
-  const dropDrill = useCallback(() => {
+  const leaveUrl = useCallback(() => {
     void navigate({ to: "/jobs", search: {} });
   }, [navigate]);
-  return <JobsWithDrill drill={drill} onDropDrill={dropDrill} />;
+  return (
+    <JobsFromUrl
+      drill={jobsDrillSearch(search)}
+      linked={linkedView(search)}
+      onLeaveUrl={leaveUrl}
+    />
+  );
 }
 
 /** `/jobs`: every job of the business, searched and filtered on the server (F10). Outside a
- * router (page tests) there is no URL, so no drill. */
+ * router (page tests) there is no URL, so no drill and no linked view. */
 export function JobsPage() {
   const router = useRouter({ warn: false });
-  return router ? <RoutedJobs /> : <JobsWithDrill drill={null} onDropDrill={noDrop} />;
+  return router ? <RoutedJobs /> : <JobsFromUrl drill={null} linked={null} onLeaveUrl={stay} />;
 }

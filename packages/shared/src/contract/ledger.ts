@@ -4,6 +4,7 @@ import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
 import { jobTechChanged, moneyParties, partLineInput, paymentMethods, seenTechId } from "./jobs";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
+import { linesInput } from "./text-inputs";
 
 /** job: the move written on close. correction: the owner changed a closed job's amount. */
 export const ledgerEntryKinds = ["job", "correction"] as const;
@@ -309,10 +310,7 @@ export const createFixRequest = defineRoute({
   body: z.object({
     businessId: z.uuid(),
     reason: z.enum(fixReasons),
-    note: z
-      .string()
-      .trim()
-      .max(MAX_FIX_NOTE_CHARS)
+    note: linesInput(MAX_FIX_NOTE_CHARS)
       .nullable()
       .default(null)
       .describe("What's wrong; empty counts as none"),

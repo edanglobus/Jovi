@@ -9,7 +9,7 @@ import { z } from "zod";
 import {
   customerNote,
   estimateLineSchema,
-  linesInput,
+  pricedLinesInput,
   seenUpdatedAt,
   taxBasisPoints,
 } from "./estimates";
@@ -145,7 +145,7 @@ export const createInvoice = defineRoute({
   idempotent: true,
   params: jobParams,
   body: inBusiness.extend({
-    lines: linesInput
+    lines: pricedLinesInput
       .optional()
       .describe("Leave out to copy the approved estimate or the job's price or charged amount"),
     taxBasisPoints: taxBasisPoints
@@ -202,7 +202,7 @@ export const editInvoice = defineRoute({
   access: "job.close",
   params: invoiceParams,
   body: inBusiness.extend({
-    lines: linesInput.optional(),
+    lines: pricedLinesInput.optional(),
     taxBasisPoints: taxBasisPoints.optional(),
     note: customerNote.optional(),
     updatedAt: draftUpdatedAt,

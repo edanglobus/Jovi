@@ -600,7 +600,7 @@ describe("the owner's customer", () => {
     });
   });
 
-  it("Given a tech closes a job they added with a customer email, then it is saved only when the customer has none; on a job the owner sent it is saved as today", async () => {
+  it("Given a tech closes a job they added with a customer email, then it is saved only when the customer has none; the same on a job the owner sent (B496)", async () => {
     const s = await shop();
     const atClose = { customerEmail: "at.close@example.com" };
     const phone = await knownPhone(s);
@@ -617,7 +617,7 @@ describe("the owner's customer", () => {
 
     expect((await customerOf(s, phone))?.email).toBe(SAVED.customerEmail);
     expect((await customerOf(s, fresh.phone))?.email).toBe(atClose.customerEmail);
-    expect((await customerOf(s, sent.phone))?.email).toBe(atClose.customerEmail);
+    expect((await customerOf(s, sent.phone))?.email).toBe(SAVED.customerEmail);
     // And the close says nothing about which it was.
     expect(answers[0]).toBe(answers[1]);
   });

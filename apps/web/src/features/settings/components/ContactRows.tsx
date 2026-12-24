@@ -1,5 +1,5 @@
 // The Name, Phone and Address rows (B474).
-import type { BusinessDetails } from "@jovi/shared";
+import { type BusinessDetails, oneLine } from "@jovi/shared";
 import { Input } from "@jovi/ui/web";
 import { useEffect } from "react";
 import { t } from "../../../i18n";
@@ -93,7 +93,7 @@ export function NameRow({ rows, business, save, onTyped }: TextRowProps) {
           start={business.name}
           maxLength={NAME_MAX_LENGTH}
           check={checkName}
-          send={(name) => save({ name: name.trim() })}
+          send={(name) => save({ name: oneLine(name) })}
           onTyped={onTyped}
         />
       )}

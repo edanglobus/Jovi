@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { jobsBusiness } from "../../job-words";
 import { sheetHandoff, useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
 import { FilterSheet } from "../components/FilterSheet";
@@ -34,7 +35,6 @@ import {
   tableTotals,
 } from "../jobs-tab";
 import {
-  jobsBusiness,
   jobsLine,
   pickSet,
   pressSaveCurrent,

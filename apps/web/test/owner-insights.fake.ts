@@ -2,8 +2,10 @@
 // fake can't drift from the API. The example is December 22, 2026 of design/v4/insights.
 // Spec: agent-os/specs/2026-12-23-0012-web-insights. Never shipped.
 import {
+  getMoneyToActOn,
   getOwnerInsights,
   type InsightNumbers,
+  type MoneyToActOn,
   monthChoices,
   type OwnerInsights,
 } from "@jovi/shared";
@@ -409,3 +411,28 @@ export const noJobYet: FirstJobs = {
   mostKeptJobId: null,
   jobs: [],
 };
+
+/** Money to act on as in the design (B463): $1,240 unpaid, 6 of the last 10 estimates approved. */
+export const moneyValue = (parts: Partial<MoneyToActOn> = {}): MoneyToActOn =>
+  getMoneyToActOn.response.schema.parse({
+    timeZone: "America/Chicago",
+    unpaid: {
+      title: { kind: "waiting", totalCents: 124_000, olderCents: 42_000 },
+      invoices: 4,
+      totalCents: 124_000,
+      ages: [
+        { age: "week", invoices: 2, totalCents: 42_500 },
+        { age: "month", invoices: 1, totalCents: 39_500 },
+        { age: "older", invoices: 1, totalCents: 42_000 },
+      ],
+    },
+    estimates: {
+      title: { kind: "became_jobs", becameJobs: 6, counted: 10 },
+      results: [
+        { result: "became_job", estimates: 6, totalCents: 218_000 },
+        { result: "waiting", estimates: 2, totalCents: 86_000 },
+        { result: "declined", estimates: 2, totalCents: 64_000 },
+      ],
+    },
+    ...parts,
+  });

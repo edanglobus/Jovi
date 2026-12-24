@@ -21,6 +21,7 @@ import type {
   TechPay,
 } from "@jovi/shared";
 import type { FirstJobs } from "../domain/came-back";
+import type { SentEstimate, UnpaidDay } from "../domain/money-to-act-on";
 import type { Sums } from "../domain/numbers";
 import type { OwnDay, OwnSums, PayType } from "../domain/own-pay";
 import type { BusyBlock } from "../domain/titles";
@@ -145,6 +146,20 @@ export interface ReturningCustomersRepo {
   ): Promise<Result<ReturningSums, "not_found" | "future_month">>;
   /** not_found: not a member. No customer.view or no analytics.view_all, live: 42501. */
   callAgain(userId: string, businessId: string): Promise<Result<CallAgain, "not_found">>;
+}
+
+/** The raw sums of analytics.money_to_act_on, as of today. */
+export interface MoneySums {
+  timeZone: string;
+  /** One per day of age, any order. */
+  unpaidDays: UnpaidDay[];
+  /** The last sent ones, one per job, at most MAX_ESTIMATES_COUNTED. */
+  estimates: SentEstimate[];
+}
+
+export interface MoneyToActOnRepo {
+  /** not_found: not a member. No analytics.view_all, live: 42501. */
+  read(userId: string, businessId: string): Promise<Result<MoneySums, "not_found">>;
 }
 
 /** The raw sums of a tech's own month (analytics.own_month). Any order. */

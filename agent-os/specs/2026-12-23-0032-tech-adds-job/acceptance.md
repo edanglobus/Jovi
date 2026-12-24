@@ -37,7 +37,7 @@ Each line becomes one test with the same words. Lines marked (parent) keep the w
       and the job keeps the typed address
 - [x] Given that customer has no name or no email, then the typed one fills it
 - [x] Given a tech closes a job they added with a customer email, then it is saved only when the customer has none;
-      on a job the owner sent it is saved as today
+      the same on a job the owner sent (B496)
 
 ## Nothing tells the tech the customer was known
 
