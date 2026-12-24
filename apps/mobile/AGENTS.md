@@ -41,10 +41,17 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
 
+## Insights (B461, `features/insights`)
+
+- `/insights`, one tech and the four parts are for `analytics.view_all`, the first such business by id (`insightsAccess`).
+  All read `getOwnerInsights` through `use-owner-month.ts`; the parts use Insights' own key, so they ask nothing new
+- The API decides numbers, order and titles. Words, rows and sizes come from `ownerInsightWords` in `@jovi/shared`, which the
+  web uses too: change a sentence there. Words only the phone says are in `en.ts`
+
 ## My month and My week (B462, `features/insights`)
 
 - An employer is a business where the person sees only their own balance (`balanceBusinesses` in `@jovi/shared`). It has My month;
-  This month (`insights.ts`) is for the other businesses
+  Insights (`insights.ts`) is for the businesses they run
 - `my-month.ts`, `my-week.ts` and `compare.ts` ask, word and size; `own-pay.ts` is what they share. Never add two employers' money
 - A refused read is `{ refused: code }`, as in Team. Keys start with `ownPayKey(userId)`, with no `placeholderData`: a month must not
   show another month's numbers
@@ -72,13 +79,15 @@ npx expo-doctor              # diagnose dependency and config issues
 ## Rules
 
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
-- Inter is embedded by the `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`,
-  one per weight of `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new
-  file on iOS and Android and a new build
+- The iPhone shows its system font, with no font file (B365). On Android Inter is embedded by the
+  `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`, one per weight of
+  `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new Android file and build
 - `metro.config.js` wraps Expo's Metro in Uniwind (B349); `_layout.tsx` imports `@jovi/ui/styles.css`
   first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
   No `babel.config.js`: Expo's preset adds the worklets plugin
-- `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515)
+- `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
+  `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
+  (`uniwind-colors.js`, B575)
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:

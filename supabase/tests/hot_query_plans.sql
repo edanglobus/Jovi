@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(12);
+select plan(13);
 
 create schema hot_test;
 
@@ -72,6 +72,18 @@ insert into ledger.entries (business_id, tech_id, job_id, kind, cents, created_a
   select p.business_id, p.tech_id, md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid, 'job',
          n * 100, now() - (n || ' days')::interval
     from seed_people p, generate_series(1, 100) n;
+
+-- B564: one invoice per job, most of them paid or replaced; 4 of a tech's 100 are still unpaid.
+insert into documents.invoices (business_id, job_id, number, version, status, tax_basis_points,
+                                subtotal_cents, tax_cents, total_cents, created_by, sent_at,
+                                business_name, paid_at, paid_by, payment_method)
+  select p.business_id, md5('job ' || p.b || ' ' || p.t || ' ' || n)::uuid,
+         1000 + (p.t - 1) * 100 + n, 1, s.status, 0, n * 100, 0, n * 100, p.tech_id, now(),
+         'Business ' || p.b, case when s.status = 'paid' then now() end,
+         case when s.status = 'paid' then p.tech_id end, case when s.status = 'paid' then 'cash' end
+    from seed_people p, generate_series(1, 100) n,
+         lateral (select case when n % 25 = 0 then 'sent' when n % 10 = 1 then 'replaced'
+                              else 'paid' end) s(status);
 
 -- B375: the older four in five are settled, for the read of ledger.open_balances.
 insert into ledger.settlement_entries (business_id, settlement_id, entry_id)
@@ -158,6 +170,7 @@ end
 $$;
 analyze jobs.jobs;
 analyze ledger.entries;
+analyze documents.invoices;
 analyze ledger.settlement_entries;
 analyze messaging.notifications;
 analyze ledger.fix_requests;
@@ -320,6 +333,16 @@ select is(
   '{log_business_table}'::text[],
   'Given seeded audit log rows, when the `job_types_saved` probe of `jobs.get_started_signals` is planned, then it reads `audit.log` only through `log_business_table`'
 );
+
+-- B564: the body of documents.unpaid_invoices, for one business and for all of a caller's. Keep the same.
+select is(
+  hot_test.reads(format(q, array[md5('business 7')::uuid]), 'documents', 'invoices')
+  || hot_test.reads(format(q, array[md5('business 7')::uuid, md5('business 8')::uuid]), 'documents', 'invoices'),
+  '{invoices_one_unpaid,invoices_one_unpaid}'::text[],
+  'Given 20 businesses with 500 jobs each and mostly paid invoices, when the unpaid read is planned, then `documents.invoices` is read only through `invoices_one_unpaid`'
+) from (values (
+    $q$select i.business_id, i.job_id, i.id, i.number, i.total_cents from documents.invoices i
+        where i.business_id = any (%L::uuid[]) and i.status = 'sent' and i.deleted_at is null$q$)) x(q);
 
 select * from finish();
 rollback;

@@ -3,6 +3,7 @@ import { DRAWER_ROOM, FilterChips } from "@jovi/ui/web";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
+import { type MarkPaid, MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import {
   EmptyState,
   ErrorState,
@@ -22,7 +23,13 @@ import { filterChips } from "../filter-chips";
 import type { JobPanelView } from "../hooks/use-job-panel";
 import { useJobs } from "../hooks/use-jobs";
 import type { JobsPages } from "../hooks/use-jobs-pages";
-import { type DateFilter, filtersOn, type JobFilters, type JobsPageState } from "../jobs";
+import {
+  type DateFilter,
+  filtersOn,
+  isOnlyUnpaid,
+  type JobFilters,
+  type JobsPageState,
+} from "../jobs";
 import { shownText } from "../table";
 
 type PanelProps = JobPanelView & {
@@ -51,6 +58,7 @@ type PanelProps = JobPanelView & {
   onCloseJob: () => void;
   /** Assign tech in a row: opens the job's panel. */
   onAssign: (id: string) => void;
+  markPaid: MarkPaid;
   older: JobsPages["older"];
   onRetry: () => void;
   onClearFilters: () => void;
@@ -75,10 +83,14 @@ function Body(props: PanelProps) {
           timeZone={props.timeZone}
           date={props.shownDate}
           selectedId={props.selectedId}
-          canAssign={props.canAssign}
+          rowActs={{
+            canAssign: props.canAssign,
+            onAssign: props.onAssign,
+            onMarkPaid: props.markPaid.onAsk,
+          }}
           onSelect={props.onSelect}
-          onAssign={props.onAssign}
           older={props.older}
+          onlyUnpaid={props.drillChip === null && isOnlyUnpaid(props.filters, props.search)}
           onClearFilters={canClear ? props.onClearFilters : null}
         />
       ) : null}
@@ -120,7 +132,11 @@ export function JobsPanel(props: PanelProps) {
   return (
     <>
       {/* Its own layer, so the banners stay under an open drawer. An open job keeps its room free. */}
-      <div className={openJob && DRAWER_ROOM} style={{ isolation: "isolate" }}>
+      <div
+        ref={props.markPaid.root}
+        className={openJob && DRAWER_ROOM}
+        style={{ isolation: "isolate" }}
+      >
         <LateAssigns late={props.late} />
         {header}
         <div
@@ -149,8 +165,10 @@ export function JobsPanel(props: PanelProps) {
             }
           />
         </div>
+        {props.markPaid.notice ? <NoticeLine notice={props.markPaid.notice} /> : null}
         <Body {...props} />
       </div>
+      <MarkPaidCheck check={props.markPaid.check} />
       <FilterDrawer
         open={props.filtersOpen}
         filters={props.filters}
@@ -173,11 +191,28 @@ function JobsWithDrill({
   drill: JobsDrill | null;
   onDropDrill: () => void;
 }) {
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const jobs = useJobs(drill, onDropDrill);
+  // Another business starts over: a check or an answer of the one before shows nothing here.
+  return <JobsOfBusiness key={jobs.businessId} jobs={jobs} />;
+}
+
+function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const markPaid = useMarkPaid(jobs.businessId);
+  /** Another list: what was said about the one before goes. */
+  const forgetThen =
+    <Args extends unknown[]>(change: (...args: Args) => void) =>
+    (...args: Args) => {
+      markPaid.onForget();
+      change(...args);
+    };
   return (
     <JobsPanel
       {...jobs}
+      markPaid={markPaid}
+      onFilters={forgetThen(jobs.onFilters)}
+      onReset={forgetThen(jobs.onReset)}
+      onClearFilters={forgetThen(jobs.onClearFilters)}
       filtersOpen={filtersOpen}
       onOpenFilters={() => setFiltersOpen(true)}
       onCloseFilters={() => setFiltersOpen(false)}

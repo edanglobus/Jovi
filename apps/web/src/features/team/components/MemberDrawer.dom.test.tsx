@@ -102,6 +102,7 @@ const job = (number: number, type: string, start: string): JobListItem => ({
   closedAt: null,
   amountCents: null,
   paymentMethod: null,
+  unpaidInvoice: null,
 });
 
 const failed = (code: string, status?: number): Result => ({

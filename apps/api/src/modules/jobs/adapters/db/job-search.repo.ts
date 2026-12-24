@@ -1,7 +1,13 @@
 // Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000, number 20261215062200,
 // drill-down filters 20261219090000, shared filter 20261222183000,
-// cancel reason 20261223232000).
-import { type JobListItem, jobNumberSchema, jobStatuses, paymentMethods } from "@jovi/shared";
+// cancel reason 20261223232000, unpaid 20261224090100).
+import {
+  type JobListItem,
+  jobNumberSchema,
+  jobStatuses,
+  paymentMethods,
+  type UnpaidInvoice,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobSearchRepo, JobSearchRows } from "../../application/ports";
@@ -23,6 +29,10 @@ export const listRow = z.object({
   closed_at: utc.nullable(),
   amount_cents: z.int().nullable(),
   payment_method: z.enum(paymentMethods).nullable(),
+  unpaid_invoice: z
+    .object({ id: z.uuid(), number: z.int(), total_cents: z.int() })
+    .transform((i): UnpaidInvoice => ({ id: i.id, number: i.number, totalCents: i.total_cents }))
+    .nullable(),
 });
 
 export const listItem = (r: z.infer<typeof listRow>): JobListItem => ({
@@ -41,6 +51,7 @@ export const listItem = (r: z.infer<typeof listRow>): JobListItem => ({
   closedAt: r.closed_at,
   amountCents: r.amount_cents,
   paymentMethod: r.payment_method,
+  unpaidInvoice: r.unpaid_invoice,
 });
 
 const itemRow = listRow.transform((r) => ({
@@ -52,7 +63,14 @@ const itemRow = listRow.transform((r) => ({
 const searchAnswer = z
   .object({
     items: z.array(itemRow),
-    totals: z.array(z.object({ business_id: z.uuid(), jobs: z.int(), amount_cents: z.int() })),
+    totals: z.array(
+      z.object({
+        business_id: z.uuid(),
+        jobs: z.int(),
+        amount_cents: z.int(),
+        unpaid_cents: z.int(),
+      }),
+    ),
   })
   .transform(
     (a): JobSearchRows => ({
@@ -61,6 +79,7 @@ const searchAnswer = z
         businessId: t.business_id,
         jobs: t.jobs,
         amountCents: t.amount_cents,
+        unpaidCents: t.unpaid_cents,
       })),
     }),
   );
@@ -71,7 +90,7 @@ export function createJobSearchRepo(db: Db): JobSearchRepo {
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
           `select jobs.search_jobs($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                                  $15, $16, $17, $18, $19, $20, $21, $22) as answer`,
+                                  $15, $16, $17, $18, $19, $20, $21, $22, $23) as answer`,
           [
             r.businessId,
             r.term,
@@ -95,6 +114,7 @@ export function createJobSearchRepo(db: Db): JobSearchRepo {
             r.cancelKinds,
             r.canceledFrom,
             r.canceledTo,
+            r.unpaid,
           ],
         );
         return searchAnswer.parse(row?.answer);

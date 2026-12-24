@@ -20,6 +20,7 @@ const danisJob: JobListItem = {
   closedAt: "2026-12-17T18:30:00.000Z",
   amountCents: 97150,
   paymentMethod: "cash",
+  unpaidInvoice: null,
 };
 
 describe("Removed person in the web customer drawer", () => {

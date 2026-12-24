@@ -4,8 +4,10 @@ import { contrastRatio, legacy, tokens as v4Tokens } from "@jovi/tokens";
 import { describe, expect, it } from "vitest";
 import { colors, radius, space, textStyles, tokens, typography } from "./index";
 
-// B339: every style says Inter (was "Geist", never shipped); money numbers are tabular.
+// Every style says Inter here; an iPhone gets "system-ui" (B365). Money numbers are tabular.
 const font = "Inter";
+const fontStack =
+  '-apple-system, BlinkMacSystemFont, "Inter", ui-sans-serif, system-ui, sans-serif';
 const tabular = ["tabular-nums"];
 
 describe("shared design tokens", () => {
@@ -64,8 +66,13 @@ describe("shared design tokens", () => {
         numberXl: { fontFamily: font, fontSize: 40, fontWeight: "600", fontVariant: tabular },
         numberL: { fontFamily: font, fontSize: 24, fontWeight: "600", fontVariant: tabular },
       },
-      typography: { fontFamily: "Inter", minSize: 12 },
+      typography: { fontFamily: fontStack, minSize: 12 },
     });
+  });
+
+  it("Given typography, then it is { fontFamily: <the font stack>, minSize: 12 }", () => {
+    expect(typography).toEqual({ fontFamily: fontStack, minSize: 12 });
+    expect(typography.fontFamily).toBe(tokens.font.sans);
   });
 
   // @jovi/ui pulls in React Native, which vitest in Node can't load, so its tokens file is read

@@ -86,24 +86,24 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe("web Jobs v4 totals and groups", () => {
-  it('Given totals, then the strip shows Jobs, Total, Paid (success) and Still to do, with no Unpaid; under 900 px one line "8 jobs · $930 paid"', async () => {
-    const totals = { jobs: 8, totalCents: 153_000, paidCents: 93_000, stillToDoCents: 60_000 };
-    api.table = () => page(designJobs(), { totals });
+  it('Given the strip, then it is Jobs, Total, Paid, Unpaid, Still to do, with Paid green; given a window under 900 px, then the line is "8 jobs · $835 paid · $95 unpaid"', async () => {
+    api.table = () => page(designJobs());
     await open(<JobsPage />);
 
     const strip = [...host.querySelectorAll("dl > div")].map(lines);
-    const paid = [...host.querySelectorAll("dd")].find((one) => words(one) === "$930.00");
+    const paid = [...host.querySelectorAll("dd")].find((one) => words(one) === "$835.00");
     setWindowWidth(899);
     const small = lines(host);
 
     expect(strip).toEqual([
       ["Jobs", "8"],
       ["Total", "$1,530.00"],
-      ["Paid", "$930.00"],
+      ["Paid", "$835.00"],
+      ["Unpaid", "$95.00"],
       ["Still to do", "$600.00"],
     ]);
     expect(paid?.className).toContain("text-money-positive");
-    expect(small).toContain("8 jobs · $930 paid");
+    expect(small).toContain("8 jobs · $835 paid · $95 unpaid");
     expect(host.querySelector("dl")).toBeNull();
   });
 
@@ -425,14 +425,13 @@ describe("web Jobs v4 row buttons", () => {
     }
   });
 
-  it("Given a job with `needsYou` null, then the row has no button; no row has Mark paid", async () => {
+  it("Given a job with `needsYou` null and no unpaid invoice, then the row has no button; an unpaid done job has Mark paid", async () => {
     api.table = () => page(designJobs());
     await open(<JobsPage />);
 
     const actions = rows().map((row) => words(actionOf(row)));
 
-    expect(actions).toEqual(["Assign tech", "Call Carlos", "Call Carlos", "", "", "", "", ""]);
-    expect(shown()).not.toContain("Mark paid");
+    expect(actions).toEqual(["Assign tech", "Call Carlos", "Mark paid", "", "", "", "", ""]);
   });
 });
 
