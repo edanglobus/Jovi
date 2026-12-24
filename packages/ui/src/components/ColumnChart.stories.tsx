@@ -53,3 +53,29 @@ export const TwoEmployers: StoryObj = {
     </ChartCard>
   ),
 };
+
+export const Stacked: StoryObj = {
+  render: () => (
+    <ChartCard topic="Where the money went" title="You keep $55 of every $100 you charge">
+      <ColumnChart
+        isStacked
+        columns={MONTHS.map((label, index) => ({
+          id: label,
+          label,
+          title: label,
+          top: label === "Dec",
+          bars: [
+            { id: "kept", tone: "solid", size: 0.55 * (BRIGHT[index] ?? 0) },
+            { id: "pay", tone: "striped", size: 0.32 * (BRIGHT[index] ?? 0) },
+            { id: "parts", tone: "gray", size: 0.1 * (BRIGHT[index] ?? 0) },
+          ],
+        }))}
+        legend={[
+          { label: "You kept", tone: "solid" },
+          { label: "Techs' pay", tone: "striped" },
+          { label: "Parts", tone: "gray" },
+        ]}
+      />
+    </ChartCard>
+  ),
+};

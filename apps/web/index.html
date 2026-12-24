@@ -7,16 +7,13 @@
     <meta name="format-detection" content="telephone=no, email=no, address=no" />
     <title>Servlex</title>
     <link rel="icon" type="image/svg+xml" href="/app-mark.svg" />
-    <link
-      rel="preload"
-      href="/fonts/inter-latin-wght-normal.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The hidden word makes the browser ask for the web font before the script runs. An Apple
+         device has its own font and asks for nothing. React clears it on its first render. -->
+    <div id="root">
+      <span aria-hidden="true" style="visibility: hidden; font-family: var(--font-family)">Servlex</span>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

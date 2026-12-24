@@ -13,8 +13,13 @@ type Group = JobsTablePage["groups"][number];
 type RowParts = JobListItem & Partial<JobsTableRow>;
 
 const isOpen = (row: JobsTableRow) => row.status !== "done" && row.status !== "canceled";
-const paidOf = (row: JobsTableRow) => (row.status === "done" ? (row.amountCents ?? 0) : 0);
-const quotedOf = (row: JobsTableRow) => (isOpen(row) ? (row.quotedPriceCents ?? 0) : 0);
+// Each job counts once: its unpaid invoice, else what it was paid, else its quote (B564).
+const unpaidOf = (row: JobsTableRow) => row.unpaidInvoice?.totalCents ?? 0;
+const paidOf = (row: JobsTableRow) =>
+  !row.unpaidInvoice && row.status === "done" ? (row.amountCents ?? 0) : 0;
+const quotedOf = (row: JobsTableRow) =>
+  !row.unpaidInvoice && isOpen(row) ? (row.quotedPriceCents ?? 0) : 0;
+const moneyOf = (row: JobsTableRow) => paidOf(row) + unpaidOf(row) + quotedOf(row);
 const sum = (rows: JobsTableRow[], of: (row: JobsTableRow) => number) =>
   rows.reduce((all, row) => all + of(row), 0);
 
@@ -32,7 +37,7 @@ function groupsOf(rows: JobsTableRow[]): Group[] {
   const days = [...new Set(rows.map((row) => (row.needsYou ? null : row.day)))];
   return days.map((day) => {
     const held = rows.filter((row) => (row.needsYou ? null : row.day) === day);
-    return { day, jobs: held.length, totalCents: sum(held, paidOf) + sum(held, quotedOf) };
+    return { day, jobs: held.length, totalCents: sum(held, moneyOf) };
   });
 }
 
@@ -46,6 +51,7 @@ export function tablePage(
   const timeZone = parts.timeZone ?? CHICAGO;
   const rows = items.map((item) => tableRow(item, timeZone));
   const paidCents = sum(rows, paidOf);
+  const unpaidCents = sum(rows, unpaidOf);
   const stillToDoCents = sum(rows, quotedOf);
   const { totals, ...rest } = parts;
   const jobs = totals?.jobs ?? rows.length;
@@ -59,6 +65,13 @@ export function tablePage(
     // A business with a job, unless the test says it has none.
     allJobs: Math.max(jobs, 1),
     ...rest,
-    totals: { jobs, totalCents: paidCents + stillToDoCents, paidCents, stillToDoCents, ...totals },
+    totals: {
+      jobs,
+      totalCents: sum(rows, moneyOf),
+      paidCents,
+      unpaidCents,
+      stillToDoCents,
+      ...totals,
+    },
   };
 }

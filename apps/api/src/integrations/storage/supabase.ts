@@ -101,7 +101,7 @@ export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileSt
       );
       return { url: absolute(answer.url), expiresAt: endsIn(UPLOAD_LINK_SECONDS) };
     },
-    async signRead({ bucket, path, accessToken, seconds }): Promise<SignedLink> {
+    async signRead({ bucket, path, accessToken, seconds, downloadName }): Promise<SignedLink> {
       const answer = await sign(
         "sign_read",
         `/object/sign/${objectPath(bucket, path)}`,
@@ -109,7 +109,13 @@ export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileSt
         { expiresIn: seconds },
         readBody,
       );
-      return { url: absolute(answer.signedURL), expiresAt: endsIn(seconds) };
+      const url = absolute(answer.signedURL);
+      return {
+        // Added after signing, as storage-js does: Storage does not sign the name.
+        url:
+          downloadName === undefined ? url : `${url}&download=${encodeURIComponent(downloadName)}`,
+        expiresAt: endsIn(seconds),
+      };
     },
   };
 }

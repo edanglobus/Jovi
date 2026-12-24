@@ -2,7 +2,14 @@
   "font": {
     "sans": {
       "$type": "fontFamily",
-      "$value": "Inter"
+      "$value": [
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "Inter",
+        "ui-sans-serif",
+        "system-ui",
+        "sans-serif"
+      ]
     }
   },
   "text": {

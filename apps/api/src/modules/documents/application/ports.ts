@@ -74,8 +74,11 @@ export interface InvoicesRepo {
   undoPaid(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
   /** Queues one more email of a sent or paid invoice (B410). */
   resend(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
-  /** Where the saved PDF is, older versions too. */
-  pdf(userId: string, input: OneInvoice): Promise<Result<InvoiceFile, InvoiceRefusal>>;
+  /** Where the saved PDF is, older versions too, and the invoice's number for its name. */
+  pdf(
+    userId: string,
+    input: OneInvoice,
+  ): Promise<Result<InvoiceFile & { number: number }, InvoiceRefusal>>;
   /** For the queue handler, with no caller. */
   toEmail(input: OneInvoice): Promise<InvoiceToEmailAnswer>;
   /** For the queue handlers, with no caller: how this email ended (B451). A failed newest email marks
@@ -156,7 +159,7 @@ export interface SignFailure {
 /** Signs a read link with the caller's own token (Storage RLS: documents.may_read_invoice). */
 export interface InvoiceLinkSigner {
   read(
-    file: InvoiceFile,
+    file: InvoiceFile & { downloadName: string },
     accessToken: string,
     seconds: number,
   ): Promise<{ ok: true; link: SignedLink } | { ok: false; failure: SignFailure }>;

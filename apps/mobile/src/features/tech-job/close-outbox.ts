@@ -1,7 +1,7 @@
 // Status moves and closes kept on the phone while there is no network (F15), in one list, sent
 // later in order with the same body and key: a job's moves and photos go before its close.
 // Specs: agent-os/specs/2026-12-14-2020-tech-offline, agent-os/specs/2026-12-15-0715-offline-moves,
-// agent-os/specs/2026-12-15-1510-photo-shrink
+// agent-os/specs/2026-12-15-1510-photo-shrink, agent-os/specs/2026-12-24-0040-phone-close-own-id
 import {
   type ApiResult,
   cleanLines,
@@ -114,8 +114,8 @@ const entryShape = {
   notSent: errorSchema.nullable(),
 };
 const bodyOf = (schema: z.ZodType) => z.unknown().refine((body) => schema.safeParse(body).success);
-// A build before B552 could save a text the contract now refuses, and one bad entry loses the whole
-// list, which is money. So the texts are cleaned, and one with nothing left gets a plain word.
+// A build before B552 could save a text the contract now refuses, and a close not sent is money. So
+// the texts are cleaned, and one with nothing left gets a plain word.
 const cleanTexts = (body: unknown) => {
   const old = body as { parts?: unknown; cancelReason?: unknown } | null;
   if (typeof old?.cancelReason === "string") {
@@ -130,61 +130,74 @@ const cleanTexts = (body: unknown) => {
   return { ...old, parts };
 };
 type RawEntry = { kind?: unknown; jobId?: unknown; body?: unknown; notSent?: unknown } | null;
-// B28 saved closes with no kind.
-const isClose = (raw: RawEntry) => raw?.kind === undefined || raw.kind === "close";
 /**
- * Cleans the saved closes. One the API refused for such a text is sent once more, with its key: a
+ * Cleans a saved close. One the API refused for such a text is sent once more, with its key: a
  * refusal writes the clean body, so the next read changes nothing. Not when the job has another
  * close saved: the older amount could land first.
  */
-const cleanCloses = (list: unknown) => {
-  if (!Array.isArray(list)) return list;
-  const closes = list.filter(isClose) as RawEntry[];
-  return list.map((raw: RawEntry) => {
-    if (!raw || !isClose(raw)) return raw;
-    const body = cleanTexts(raw.body);
-    const wasRefused = (raw.notSent as NotSentReason | null)?.code === "validation_failed";
-    const isChanged = JSON.stringify(body) !== JSON.stringify(raw.body);
-    const isOnly = closes.filter((other) => other?.jobId === raw.jobId).length === 1;
-    return { ...raw, body, ...(wasRefused && isChanged && isOnly && { notSent: null }) };
-  });
+const cleanClose = (raw: RawEntry, list: readonly RawEntry[]) => {
+  if (raw?.kind !== "close") return raw;
+  const body = cleanTexts(raw.body);
+  const wasRefused = (raw.notSent as NotSentReason | null)?.code === "validation_failed";
+  const isChanged = JSON.stringify(body) !== JSON.stringify(raw.body);
+  const isOnly = list.filter((s) => s?.kind === "close" && s.jobId === raw.jobId).length === 1;
+  return { ...raw, body, ...(wasRefused && isChanged && isOnly && { notSent: null }) };
 };
-// An entry whose body names another business is not sent.
-const sameBusiness = (s: { body: unknown; businessId: string }) =>
-  (s.body as { businessId?: unknown }).businessId === s.businessId;
-const savedList = z.array(
-  z
-    .discriminatedUnion("kind", [
-      z.object({ ...entryShape, kind: z.literal("move"), body: bodyOf(moveJobStatus.body) }),
-      z.object({ ...entryShape, kind: z.literal("close"), body: bodyOf(closeJob.body) }),
-      z.object({
-        ...entryShape,
-        kind: z.literal("photo"),
-        body: z.preprocess(fromOldUri, photoBodySchema),
-        waits: z.int().min(0).optional(),
-      }),
-    ])
-    .refine(sameBusiness),
-);
-const savedSchema = z.preprocess(cleanCloses, savedList);
-const oldSchema = z.preprocess(
-  cleanCloses,
-  z.array(z.object({ ...entryShape, body: bodyOf(closeJob.body) }).refine(sameBusiness)),
-);
+const entrySchema = z
+  .discriminatedUnion("kind", [
+    z.object({ ...entryShape, kind: z.literal("move"), body: bodyOf(moveJobStatus.body) }),
+    z.object({ ...entryShape, kind: z.literal("close"), body: bodyOf(closeJob.body) }),
+    z.object({
+      ...entryShape,
+      kind: z.literal("photo"),
+      body: z.preprocess(fromOldUri, photoBodySchema),
+      waits: z.int().min(0).optional(),
+    }),
+  ])
+  // An entry whose body names another business is not sent. Also asked when the body is no object.
+  .refine((s) => (s.body as { businessId?: unknown } | null)?.businessId === s.businessId);
+
+/** Entries kept aside at most: the app makes none itself, so this is only a stop. */
+export const MAX_BROKEN = 50;
 
 // secure-store keys allow only letters, digits, ".", "-" and "_".
 const keyPart = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "");
 
-/** Parsed saved text; null when it is broken (a write cut short). Missing is an empty list. */
-function parseList<T>(saved: string | null, schema: z.ZodType<T[]>): T[] | null {
+/** The entries of a saved text, not checked yet. A text cut short or that is no list is one entry. */
+function entriesOf(saved: string | null): unknown[] {
   if (saved === null) return [];
   try {
-    const parsed = schema.safeParse(JSON.parse(saved));
-    return parsed.success ? parsed.data : null;
+    const parsed: unknown = JSON.parse(saved);
+    if (Array.isArray(parsed)) return parsed;
   } catch {
-    return null;
+    // Cut short: kept as its text.
   }
+  return [saved];
 }
+
+/** The good entries, and the ones this build can't read exactly as they were saved (B573). */
+function readEntries(entries: unknown[], userId: string) {
+  const items: SavedAction[] = [];
+  const broken: unknown[] = [];
+  for (const raw of entries) {
+    const parsed = entrySchema.safeParse(cleanClose(raw as RawEntry, entries as RawEntry[]));
+    if (!parsed.success) {
+      broken.push(raw);
+      continue;
+    }
+    const saved = parsed.data as SavedAction;
+    // An older build saved no `techId`: the list is this person's, so the close is too (B572). Only
+    // now, as the id is no cleaned text that sends a refused close again.
+    items.push(
+      saved.kind === "close" ? { ...saved, body: { techId: userId, ...saved.body } } : saved,
+    );
+  }
+  return { items, broken };
+}
+
+// B28 saved closes with no kind.
+const asClose = (raw: unknown) =>
+  typeof raw === "object" && raw !== null ? { ...raw, kind: "close" } : raw;
 
 /** Both saved lists of one person, today's and B28's. */
 async function removeLists(storage: CloseStorage, userId: string): Promise<void> {
@@ -208,7 +221,7 @@ export function createActionQueue(
   let items: SavedAction[] = [];
   let loaded: Promise<void> | null = null;
   let ready = false;
-  let broken = false;
+  let broken: unknown[] = [];
   let chain: Promise<unknown> = Promise.resolve();
   const listeners = new Set<(items: SavedAction[]) => void>();
 
@@ -216,34 +229,37 @@ export function createActionQueue(
     for (const listener of listeners) listener(items);
   };
 
-  const write = async (list: SavedAction[]) => {
-    if (list.length === 0) await storage.removeItem(storageKey);
-    else await storage.setItem(storageKey, JSON.stringify(list));
+  // Broken entries go in the same write, after the good ones: one write can't lose one half.
+  const write = async (list: SavedAction[], aside: unknown[]) => {
+    if (list.length + aside.length === 0) await storage.removeItem(storageKey);
+    else await storage.setItem(storageKey, JSON.stringify([...list, ...aside]));
   };
 
   // B28 closes move into the one list once: written there first, then the old list goes.
-  const readOld = async (current: SavedAction[]): Promise<SavedAction[]> => {
-    const old = await storage.getItem(oldKey);
-    if (old === null) return current;
-    const known = new Set(current.map((s) => s.key));
-    const saved = parseList(old, oldSchema);
-    if (saved === null) broken = true;
-    const closes = (saved ?? [])
-      .filter((s) => !known.has(s.key))
-      .map((s) => ({ ...s, kind: "close" as const, body: s.body as CloseBody }));
-    const merged = [...current, ...closes].sort(byAge);
-    if (closes.length > 0) await write(merged);
-    await storage.removeItem(oldKey);
-    return merged;
+  const readBoth = async () => {
+    const current = readEntries(entriesOf(await storage.getItem(storageKey)), userId);
+    const oldText = await storage.getItem(oldKey);
+    const old = readEntries(entriesOf(oldText).map(asClose), userId);
+    // The app may have been killed between the two: what moved already is not added again.
+    const known = new Set<unknown>(current.items.map((s) => s.key));
+    const knownBroken = new Set(current.broken.map((raw) => JSON.stringify(raw)));
+    const closes = old.items.filter((s) => !known.has(s.key));
+    const aside = old.broken.filter((raw) => !knownBroken.has(JSON.stringify(raw)));
+    const both = {
+      items: [...current.items, ...closes].sort(byAge),
+      // The oldest leave first.
+      broken: [...aside, ...current.broken].slice(-MAX_BROKEN),
+    };
+    if (closes.length + aside.length > 0) await write(both.items, both.broken);
+    if (oldText !== null) await storage.removeItem(oldKey);
+    return both;
   };
 
   // A read that fails (locked keychain) throws and is tried again next time: writing over a list
-  // that could not be read would lose closes. A read that works but holds no list is empty.
+  // that could not be read would lose closes.
   const load = () => {
     loaded ??= (async () => {
-      const current = parseList(await storage.getItem(storageKey), savedSchema);
-      if (current === null) broken = true;
-      items = await readOld((current ?? []) as SavedAction[]);
+      ({ items, broken } = await readBoth());
       ready = true;
       tell();
     })().catch((error: unknown) => {
@@ -253,14 +269,22 @@ export function createActionQueue(
     return loaded;
   };
 
-  /** Changes the list and writes it. When the write fails it throws and the list stays as it was. */
-  const change = (next: (items: SavedAction[]) => SavedAction[]): Promise<void> => {
+  /**
+   * Changes the list and writes it. When the write fails it throws and the list stays as it was.
+   * `items` is always a new list: screens look at the broken count again only then.
+   */
+  const change = (
+    next: (items: SavedAction[]) => SavedAction[],
+    { dropBroken = false } = {},
+  ): Promise<void> => {
     const run = chain.then(async () => {
       await load();
-      const after = next(items).sort(byAge);
+      const after = [...next(items)].sort(byAge);
+      const aside = dropBroken ? [] : broken;
       // A failed write throws here, before `items` changes: the list stays as it was.
-      await write(after);
+      await write(after, aside);
       items = after;
+      broken = aside;
       tell();
     });
     chain = run.catch(() => undefined);
@@ -277,8 +301,11 @@ export function createActionQueue(
     snapshot: (): SavedAction[] => items,
     /** False until the saved list was read once: screens wait before offering a close. */
     isReady: (): boolean => ready,
-    /** True when saved text was read but is no list we know: it counts as empty (B324 says so). */
-    isBroken: (): boolean => broken,
+    /** How many saved entries this build can't read: kept as they are, never sent (B573). */
+    brokenCount: (): number => broken.length,
+    isBroken: (): boolean => broken.length > 0,
+    /** Dismiss: the entries that can't be read leave the phone, the others stay. */
+    dropBroken: () => change((list) => list, { dropBroken: true }),
     /** Saves an action to send later; the same key again replaces it. */
     save: (entry: NewAction) =>
       change((list) => [
@@ -293,13 +320,19 @@ export function createActionQueue(
           s.key === key && s.kind === "photo" ? { ...s, waits: (s.waits ?? 0) + 1 } : s,
         ),
       ),
-    /** Sign out and drop them (B243): the waiting entries leave; refused rows stay. Answers them. */
+    /**
+     * Sign out and drop them (B243): the waiting and broken entries leave; refused rows
+     * stay. Answers the waiting ones.
+     */
     async dropWaiting(): Promise<SavedAction[]> {
       let dropped: SavedAction[] = [];
-      await change((list) => {
-        dropped = list.filter((s) => s.notSent === null);
-        return list.filter((s) => s.notSent !== null);
-      });
+      await change(
+        (list) => {
+          dropped = list.filter((s) => s.notSent === null);
+          return list.filter((s) => s.notSent !== null);
+        },
+        { dropBroken: true },
+      );
       return dropped;
     },
     /**
@@ -312,7 +345,7 @@ export function createActionQueue(
         await loaded?.catch(() => undefined);
         await removeLists(storage, userId);
         items = [];
-        broken = false;
+        broken = [];
         ready = true;
         loaded = Promise.resolve();
         tell();
@@ -508,6 +541,11 @@ export function createActionRounds(
     if (saved.kind === "move" && result.error.code === "illegal_status_change") {
       return afterIllegal(saved, result.error, round);
     }
+    // A close's key is made for it alone and a refusal keeps no key: it landed before, its answer
+    // was lost, and the read has since changed its body (B572).
+    if (saved.kind === "close" && result.error.code === "idempotency_key_reused") {
+      return sent(saved, round);
+    }
     return refused(saved, result.error);
   };
 
@@ -624,10 +662,11 @@ export const unsentChanges = (items: readonly SavedAction[]): UnsentChanges =>
 
 /** Reads the saved list first; a read that fails (locked keychain) counts the list as last loaded. */
 export async function readUnsent(
-  queue: Pick<ActionQueue, "list" | "snapshot">,
+  queue: Pick<ActionQueue, "list" | "snapshot" | "brokenCount">,
 ): Promise<UnsentChanges> {
   const items = await queue.list().catch(() => queue.snapshot());
-  return unsentChanges(items);
+  const broken = queue.brokenCount();
+  return { ...unsentChanges(items), ...(broken > 0 && { broken }) };
 }
 
 /** All that is only on this phone, for the delete screen (B324). Throws when it can't be read. */
@@ -662,7 +701,7 @@ export async function wipeActions(
   if (failed) throw failed.reason;
 }
 
-/** "Sign out and drop them": the waiting entries leave the phone, a photo's kept file too. */
+/** "Sign out and drop them": the waiting and broken entries leave the phone, a photo's kept file too. */
 export async function dropUnsent(
   queue: Pick<ActionQueue, "dropWaiting">,
   device: FileRemover | null,

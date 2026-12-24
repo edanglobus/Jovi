@@ -40,6 +40,12 @@ export {
   type HeadCardProps,
   type HeadCardSteps,
 } from "./components/HeadCard";
+export {
+  HeatGrid,
+  type HeatGridProps,
+  HeatLegend,
+  type HeatLegendProps,
+} from "./components/HeatGrid";
 export { Icon, type IconName, type IconProps } from "./components/Icon";
 export {
   IconButton,
@@ -68,6 +74,7 @@ export {
   NumberColumns,
   type NumberColumnsProps,
 } from "./components/NumberColumns";
+export { OutlineChart, type OutlineChartProps } from "./components/OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { PeekOver, type PeekOverProps } from "./components/PeekOver";
