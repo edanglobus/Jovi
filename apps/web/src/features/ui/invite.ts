@@ -1,16 +1,16 @@
 // Invite a tech by text, WhatsApp or email (B103, B290, B479): the form's checks, the message, the
 // words of a failure and the calls. Team and setup share it. The API decides.
 import {
+  checkInviteContact,
   createInvite,
-  customerEmailSchema,
   DEFAULT_LOCALE,
   getBusinessSplit,
   type InviteChannel,
+  type InviteContact,
   oneLine,
-  type PendingInvite,
   PRODUCT_NAME,
+  resendEnd,
   resendInvite,
-  toE164,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -33,9 +33,6 @@ export const EMPTY_INVITE: InviteForm = {
   share: { kind: "default" },
 };
 
-export type InviteContact =
-  | { channel: "text" | "whatsapp"; phone: string }
-  | { channel: "email"; email: string };
 export type NewInvite = InviteContact & { name: string; techPercent?: number };
 export type InviteErrors = { name?: string; phone?: string; email?: string };
 export type InviteCheck = { ok: true; invite: NewInvite } | { ok: false; errors: InviteErrors };
@@ -44,17 +41,16 @@ export type ContactCheck =
   | { ok: false; errors: InviteErrors };
 
 /** The contact of the picked way as the API takes it, or its line. */
-export function checkContact({ channel, phone, email }: InviteForm): ContactCheck {
-  if (channel === "email") {
-    const checked = customerEmailSchema.safeParse(email);
-    return checked.success
-      ? { ok: true, contact: { channel, email: checked.data } }
-      : { ok: false, errors: { email: t("team.invite.emailInvalid") } };
-  }
-  const checked = toE164(phone);
-  return checked.ok
-    ? { ok: true, contact: { channel, phone: checked.value } }
-    : { ok: false, errors: { phone: t("team.invite.phoneInvalid") } };
+export function checkContact(form: InviteForm): ContactCheck {
+  const checked = checkInviteContact(form);
+  if (checked.ok) return { ok: true, contact: checked.value };
+  return {
+    ok: false,
+    errors:
+      checked.error === "email_invalid"
+        ? { email: t("team.invite.emailInvalid") }
+        : { phone: t("team.invite.phoneInvalid") },
+  };
 }
 
 /** The invite's body, or every wrong field's line. Business default sends no percent. */
@@ -109,22 +105,20 @@ export const inviteErrorText = (code: string): string =>
 
 /** The reason for a refused resend or cancel when the invite itself is gone, else null. */
 export function inviteGoneText(code: string, name: string): string | null {
-  if (code === "invite_used") return t("team.invite.used", { name });
-  return code === "not_found" ? t("team.invite.gone") : null;
+  const end = resendEnd(code);
+  if (end === "used") return t("team.invite.used", { name });
+  return end === "gone" ? t("team.invite.gone") : null;
 }
 
-// Access is gone (every 403): nothing read before may stay on screen.
-const REFUSED = new Set(["forbidden", "permission_denied", "no_business"]);
-export const isRefused = (code: string): boolean => REFUSED.has(code);
+/** Access is gone (every 403): nothing read before may stay on screen. */
+export const isRefused = (code: string): boolean => resendEnd(code) === "refused";
 
-// The API said no before it changed anything: the old link still works.
-const UNCHANGED = new Set(["already_member", "rate_limited", "validation_failed"]);
 /**
  * Why a failed resend ends the form, or null when the old link still works. With no clear answer the
  * new invite may be there and the old link and id dead: only the waiting list knows.
  */
 export function resendEndText(code: string, name: string): string | null {
-  if (UNCHANGED.has(code)) return null;
+  if (resendEnd(code) === null) return null;
   if (isRefused(code)) return t("team.noAccess");
   return inviteGoneText(code, name) ?? t("team.again.unsure");
 }
@@ -132,12 +126,6 @@ export function resendEndText(code: string, name: string): string | null {
 /** "Dec 29" in the browser's zone (these pages read no business time zone). */
 export const inviteDay = (at: string): string =>
   new Intl.DateTimeFormat(DEFAULT_LOCALE, { month: "short", day: "numeric" }).format(new Date(at));
-
-/** The API's word, or the clock's: a link can run out while the page is open. */
-export const isExpired = (
-  invite: Pick<PendingInvite, "expired" | "expiresAt">,
-  now: Date,
-): boolean => invite.expired || Date.parse(invite.expiresAt) <= now.getTime();
 
 /** `POST /v1/invites`. The link comes back once, here; it is never asked again. */
 export const sendInvite = async (businessId: string, invite: NewInvite) =>
