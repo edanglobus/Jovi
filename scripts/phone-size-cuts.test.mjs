@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const mobile = join(root, "apps/mobile");
@@ -138,6 +138,144 @@ describe("zod's languages on the phone", () => {
   });
 });
 
+describe("the parts of zod the phone never calls (B575)", () => {
+  const LEFT_OUT = ["./compile.js", "./from-json-schema.js"];
+
+  it("Given zod's own doors, when they ask for the two parts, then the phone gets nothing, and zod still has both under these names", () => {
+    const doors = { "./compile.js": "v4/core", "./from-json-schema.js": "v4/classic" };
+    for (const [name, folderOfDoor] of Object.entries(doors)) {
+      const asker = join(zod, folderOfDoor, name === "./compile.js" ? "index.js" : "external.js");
+      assert.ok(readFileSync(asker, "utf8").includes(`"${name}"`), `${asker} asks for ${name}`);
+      for (const platform of PLATFORMS) {
+        assert.deepEqual(phoneResolve(asker, name, platform), { type: "empty" });
+      }
+    }
+  });
+
+  it("Given another package with a file of the same name, when it asks for it, then it gets its own", () => {
+    const main = otherPackage("maker");
+    for (const name of LEFT_OUT) {
+      writeFileSync(join(dirname(main), name), "");
+      assert.deepEqual(
+        phoneResolve(main, name, "ios"),
+        plainResolve({ originModulePath: main }, name),
+      );
+    }
+  });
+
+  it("Given zod's files that stay, when their imports are read, then only its doors ask for the two parts, and the phone never uses the door `zod/compile`", () => {
+    const askers = readdirSync(zod, { recursive: true })
+      .filter((path) => path.endsWith(".js"))
+      .filter((path) =>
+        /from\s*["'][^"']*\/(compile|from-json-schema)\.js["']/.test(
+          readFileSync(join(zod, path), "utf8"),
+        ),
+      );
+
+    assert.deepEqual(askers.sort(), ["compile.js", "v4/classic/external.js", "v4/core/index.js"]);
+  });
+
+  it("Given the code of the phone app, `@jovi/ui` and `@jovi/shared`, when it is scanned, then nothing uses them", () => {
+    const uses =
+      /\bfromJSONSchema\b|\bz\s*\.\s*compile\b|["']zod\/compile|\bcompile\b[^{}]*\}\s*from\s*["']zod/;
+
+    const found = phoneCode().filter((path) => uses.test(readFileSync(join(root, path), "utf8")));
+
+    assert.deepEqual(found, []);
+    for (const code of [
+      "z.compile(job)",
+      "z.fromJSONSchema({})",
+      'import { compile } from "zod";',
+    ]) {
+      assert.ok(uses.test(code), code);
+    }
+  });
+});
+
+describe("Uniwind's colors on the phone (B575)", () => {
+  const uniwind = dirname(realpathSync(fromMobile.resolve("uniwind/package.json")));
+  const nativeUtils = join(uniwind, "src/core/native/native-utils.ts");
+  const culori = dirname(createRequire(nativeUtils).resolve("culori/package.json"));
+  const ours = join(mobile, "uniwind-colors.js");
+  const oursCode = readFileSync(ours, "utf8");
+  const load = (path) => import(pathToFileURL(path));
+
+  /** What our small file gives, loaded from the files Metro gives it. */
+  async function small() {
+    const lines = [...oursCode.matchAll(/^(?:import|export \{([^}]*)\} from) "([^"]+)";$/gm)];
+    const given = {};
+    for (const [, names, name] of lines) {
+      const { filePath } = phoneResolve(ours, name, "ios");
+      const file = await load(filePath);
+      for (const part of names?.split(",") ?? []) {
+        const [from, to = from] = part.trim().split(/\s+as\s+/);
+        given[to] = file[from];
+      }
+    }
+    return given;
+  }
+
+  it("Given Uniwind asks for `culori`, then the phone gets our small file, and any other package gets culori's own", () => {
+    for (const platform of PLATFORMS) {
+      assert.deepEqual(phoneResolve(nativeUtils, "culori", platform), {
+        type: "sourceFile",
+        filePath: ours,
+      });
+    }
+    const other = join(culori, "src/index.js");
+    const asked = { originModulePath: other, resolveRequest: () => "as before" };
+    const { resolver } = fromMobile(join(mobile, "metro.config.js")).default;
+    assert.equal(resolver.resolveRequest(asked, "culori", "ios"), "as before");
+  });
+
+  it("Given Uniwind's phone code, when its imports from culori are read, then our small file has every one", async () => {
+    const native = readdirSync(join(uniwind, "src"), { recursive: true })
+      .filter((path) => /\.tsx?$/.test(path) && !/(^|[\\/])(web|bundler)[\\/]/.test(path))
+      .map((path) => readFileSync(join(uniwind, "src", path), "utf8"));
+    const asked = native.flatMap((code) =>
+      [...code.matchAll(/^import \{([^}]*)\} from ["']culori["']/gm)].flatMap(([, names]) =>
+        names.split(",").map((name) => name.trim()),
+      ),
+    );
+    const given = await small();
+
+    assert.ok(asked.length > 0, "Uniwind's use of culori was not found: read how it works now");
+    for (const name of asked) assert.equal(typeof given[name], "function", name);
+  });
+
+  it("Given colors in every CSS way of writing, when our small file and the whole of culori read, write and mix them, then the answers are the same", async () => {
+    const tokens = readFileSync(join(root, "packages/tokens/src/theme.css"), "utf8");
+    const ofTokens = [...tokens.matchAll(/--color-[\w-]+:\s*([^;]+);/g)].map(([, color]) => color);
+    const colors = [
+      ...ofTokens,
+      ...["#fff", "#12345678", "red", "transparent", "rgb(1, 2, 3)", "rgba(1, 2, 3, 0.5)"],
+      ...["rgb(10% 20% 30% / 40%)", "hsl(210, 50%, 40%)", "hsl(210 50% 40% / 0.2)"],
+      ...["hwb(120 10% 20%)", "lab(50% 20 -30)", "lch(50% 30 200)", "oklab(0.6 0.1 -0.1)"],
+      ...["oklch(62% 0.2 250 / 0.5)", "color(display-p3 0.2 0.4 0.9)", "color(srgb 1 0 0)"],
+      ...["color(rec2020 0.2 0.4 0.9)", "color(xyz 0.2 0.4 0.5)", "16px", "not a color", ""],
+    ];
+    // Another copy, so the two do not share their list of color spaces.
+    const whole = createRequire(nativeUtils)("culori");
+    const cut = await small();
+
+    assert.ok(ofTokens.length > 10);
+    for (const color of colors) {
+      const [mine, theirs] = [cut.parse(color), whole.parse(color)];
+      assert.deepEqual(mine, theirs, color);
+      assert.equal(cut.formatHex(mine), whole.formatHex(theirs), color);
+      assert.equal(cut.formatHex8(mine), whole.formatHex8(theirs), color);
+      if (!mine) continue;
+      for (const weight of [0, 0.3, 1]) {
+        assert.equal(
+          cut.formatHex(cut.interpolate(["#ffffff", color])(weight)),
+          whole.formatHex(whole.interpolate(["#ffffff", color])(weight)),
+          color,
+        );
+      }
+    }
+  });
+});
+
 describe("only Supabase's auth client on the phone", () => {
   /** The Supabase packages a file loads: `from`, a bare `import`, `import()` or `require()`. */
   const supabasePackages = (code) => [
@@ -185,7 +323,7 @@ describe("only Supabase's auth client on the phone", () => {
 // B541: the mascot took the place of the picture of the app. Six poses now, still
 // less than that one picture was (266 KB).
 describe("the mascot's pictures", () => {
-  it("Given the pictures the app holds, when they are read, then each is a WebP and all of them stay under 240 KB", () => {
+  it("Given the pictures the app holds, when they are read, then each is a WebP and all of them stay under 205 KB", () => {
     const door = join(mobile, "src/features/brand/Mascot.tsx");
     const paths = [...readFileSync(door, "utf8").matchAll(/require\("([^"]+)"\)/g)].map(
       (m) => m[1],
@@ -197,15 +335,15 @@ describe("the mascot's pictures", () => {
       assert.match(path, /\.webp$/);
       bytes += readFileSync(join(dirname(door), path)).length;
     }
-    assert.ok(bytes < 240_000, `${bytes} bytes`);
+    assert.ok(bytes < 205_000, `${bytes} bytes`);
   });
 
-  it("Given the moving mascot, when its pictures are read, then they stay under 370 KB", () => {
+  it("Given the moving mascot, when its pictures are read, then they stay under 315 KB", () => {
     const door = join(mobile, "src/features/brand/MascotCheer.tsx");
     const bytes = [...readFileSync(door, "utf8").matchAll(/require\("([^"]+)"\)/g)]
       .map((m) => readFileSync(join(dirname(door), m[1])).length)
       .reduce((sum, size) => sum + size, 0);
 
-    assert.ok(bytes > 0 && bytes < 370_000, `${bytes} bytes`);
+    assert.ok(bytes > 0 && bytes < 315_000, `${bytes} bytes`);
   });
 });
