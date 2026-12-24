@@ -8,8 +8,8 @@ sending by email (#816, #829), failed email and Resend (#855) and the saved tax 
 
 ## Contract: one new route (B597)
 
-| Route                                                         | Access      | Answer                                   | Errors                                                                             |
-| ------------------------------------------------------------- | ----------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| Route                                                            | Access      | Answer                                   | Errors                                                                            |
+| ---------------------------------------------------------------- | ----------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
 | `getBusinessTaxRate`, GET `/v1/businesses/{businessId}/tax-rate` | `job.close` | `{ taxBasisPoints: 0 to 10000 or null }` | 403 `permission_denied`; 404 `not_found` (not in the business, or it was removed) |
 
 - In `packages/shared/src/contract/identity.ts`, exported, **not yet in `identityRoutes`**: `test-writer` adds it with `pnpm contract`
@@ -24,11 +24,11 @@ All estimate routes exist already and are used as they are.
 
 ## Shared (`packages/shared`), moved down from `apps/web/src/features/estimates` and `features/ui`
 
-| File                 | Holds                                                                                                                                                                                                                                   |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `estimate-rules.ts`  | `HeldEstimate`, `countingEstimate`, `emailMark`, `markedEstimate`, `withVersion`, `hasMoved`, `holdsBody`, `estimateNumberText`, and `estimateRefusal(code)`: a refusal's short name ("frozen"), or null. Words stay in each app          |
-| `estimate-writes.ts` | `estimateCalls(api, businessId)`: the reads and writes of web `api.ts`. `saveDraftOver` and `sendSeenDraft`: read again first, know a lost answer, never write over someone else (now inside `use-estimate-editor.ts`)                     |
-| `action-keys.ts`     | `actionKeys(newKey)`: one Idempotency-Key per action and body. The web's `useActionKeys` becomes a thin hook over it                                                                                                                      |
+| File                 | Holds                                                                                                                                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `estimate-rules.ts`  | `HeldEstimate`, `countingEstimate`, `emailMark`, `markedEstimate`, `withVersion`, `hasMoved`, `holdsBody`, `estimateNumberText`, and `estimateRefusal(code)`: a refusal's short name ("frozen"), or null. Words stay in each app |
+| `estimate-writes.ts` | `estimateCalls(api, businessId)`: the reads and writes of web `api.ts`. `saveDraftOver` and `sendSeenDraft`: read again first, know a lost answer, never write over someone else (now inside `use-estimate-editor.ts`)           |
+| `action-keys.ts`     | `actionKeys(newKey)`: one Idempotency-Key per action and body. The web's `useActionKeys` becomes a thin hook over it                                                                                                             |
 
 - The web imports them and drops its copies. **Its tests stay as they are and pass**: that is the proof of the move
 - Not moved: `use-typed-form.ts`, `use-one-action.ts` and the editor hook, as `packages/shared` has no React
@@ -48,13 +48,13 @@ All estimate routes exist already and are used as they are.
 A `GroupCard` "Estimate" with one row that opens the page. Mounted with **one line** in `tech-job/screens/JobScreen.tsx` (after
 `JobDetails`) and one in `owner-job/screens/OwnerJobScreen.tsx` (after the rows).
 
-| Estimate                 | Row                                                                                                  |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| none, open job           | "Create estimate"                                                                                    |
+| Estimate                 | Row                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| none, open job           | "Create estimate"                                                                                       |
 | any                      | "E-1007", its status, the API's total. Under it "The email didn't go out" or "Customer's email changed" |
-| none, closed job         | no card                                                                                              |
-| no `job.close`, or 403/404 on the job | no card, and with no `job.close` nothing is asked                                       |
-| can't be read (offline)  | "Couldn't load the estimate", pressing it reads again. The rest of the job page works                |
+| none, closed job         | no card                                                                                                 |
+| no `job.close`, or a 403 | no card, and with no `job.close` nothing is asked                                                       |
+| can't be read (offline)  | "Couldn't load the estimate", pressing it reads again. The rest of the job page works                   |
 
 `getJobEstimate` answers 404 both for no estimate and for a job that isn't theirs, so a 404 on an open job shows Create
 estimate; the job page itself already shows such a job as gone.
