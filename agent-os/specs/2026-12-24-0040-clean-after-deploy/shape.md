@@ -10,14 +10,14 @@ A deploy migrates first, then starts the new API, and keeps the old one when tha
 `origin/develop` at 0fd99d0a (PR 852, Deploy run green on 2026-12-23). Read there with
 `git grep` and `git show`:
 
-| Thing                                                          | What develop does                                                                                                              | Verdict |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `jobs.stored_job_number(uuid, uuid)`, a function, not a column | No API code and no SQL function calls it, only its own pgTAP tests                                                              | Drop    |
-| `identity.email_send_counts` with 4 arguments                  | `email-codes.repo.ts` calls the 5-argument one (with `purpose`); no SQL function calls either                                   | Drop    |
-| `identity.email_add_code` with 6 arguments                     | `email-codes.repo.ts` calls the 7-argument one (with the person); no SQL function calls either                                  | Drop    |
-| Setting `documents.paid_mark`                                  | Sets it `on` in every invoice send and resend, the only two that queue the email, and reads `paidMark`                          | Drop    |
-| Setting `jobs.emails_estimates`                                | Sets it `on` in every estimate send and decision (by hand and by link), and knows the two notices and `no_business_address`     | Drop    |
-| Email text `later`                                             | Only for a queue item with `paid` and no `paidMark`, which only a version before B452 made                                      | Drop    |
+| Thing                                                          | What develop does                                                                                                           | Verdict |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `jobs.stored_job_number(uuid, uuid)`, a function, not a column | No API code and no SQL function calls it, only its own pgTAP tests                                                          | Drop    |
+| `identity.email_send_counts` with 4 arguments                  | `email-codes.repo.ts` calls the 5-argument one (with `purpose`); no SQL function calls either                               | Drop    |
+| `identity.email_add_code` with 6 arguments                     | `email-codes.repo.ts` calls the 7-argument one (with the person); no SQL function calls either                              | Drop    |
+| Setting `documents.paid_mark`                                  | Sets it `on` in every invoice send and resend, the only two that queue the email, and reads `paidMark`                      | Drop    |
+| Setting `jobs.emails_estimates`                                | Sets it `on` in every estimate send and decision (by hand and by link), and knows the two notices and `no_business_address` | Drop    |
+| Email text `later`                                             | Only for a queue item with `paid` and no `paidMark`, which only a version before B452 made                                  | Drop    |
 
 - **Develop still sets both settings.** That is fine: a setting is not an object in the database.
   Setting one that nothing reads does nothing. Only the reads in SQL go, and they were always `on`

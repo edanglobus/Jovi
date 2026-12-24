@@ -7,7 +7,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-24
 - [x] 1. Spec
 - [ ] 2. Red, pgTAP: new `supabase/tests/clean_after_deploy.sql` for the new database lines
 - [ ] 3. Red, API: the paid lines in the invoice email tests and the "queued before" test in
-     `invoice-files.db.test.ts`; no settings set
+      `invoice-files.db.test.ts`; no settings set
 - [ ] 4. Update the tests of what goes:
   - delete `supabase/tests/stored_job_number.sql`
   - `login_without_sms.sql`: the last test (counts without a purpose), and lower its plan
@@ -16,7 +16,7 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-24
   - the `set local` of both settings in `estimate_approve_page.sql`, `estimate_email_failed.sql`,
     `estimate_link_email.sql` and `invoice_paid_copy.sql`
   - `business_isolation.sql`: the three dropped functions
-  - `estimates.sql` sends without the setting: if its business has no postal address, give it one
+  - `estimates.sql` sends without the setting and its businesses have no postal address: give them one
 - [ ] 5. Green: the migration, copying each function's newest body
 - [ ] 6. Green: the API changes and the three `Refused` copies (look at PR 871's files first)
 - [ ] 7. `supabase/AGENTS.md`
