@@ -2,17 +2,10 @@
 // Idempotency-Key claimed in the same transaction.
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
-import { onceOnly } from "../../../../platform/idempotency";
+import { onceOnly, Refused } from "../../../../platform/idempotency";
 import type { HandBackOutcome, HandBackRepo } from "../../application/ports";
 
 const handBackAnswer = z.object({ outcome: z.enum(["handed_back", "illegal", "not_found"]) });
-
-/** Thrown inside the transaction to roll it back (the key claim too) with an outcome. */
-class Refused extends Error {
-  constructor(readonly outcome: "not_found" | "illegal") {
-    super(outcome);
-  }
-}
 
 export function createHandBackRepo(db: Db): HandBackRepo {
   return {
@@ -37,7 +30,7 @@ export function createHandBackRepo(db: Db): HandBackRepo {
         if (once.outcome === "first") return "handed_back";
         return once.outcome;
       } catch (error) {
-        if (error instanceof Refused) return error.outcome;
+        if (error instanceof Refused) return error.code as "not_found" | "illegal";
         throw error;
       }
     },

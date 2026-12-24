@@ -1,7 +1,6 @@
 // Turns the shared design tokens into CSS variables (ADR 0016). The output is committed as
 // tokens.css (pnpm --filter @jovi/web tokens) and a test fails when the two differ.
 import type { colors, radius, space, TextStyle, textStyles, typography } from "@jovi/shared";
-import { fontStack } from "./fonts";
 
 export type Tokens = {
   colors: typeof colors;
@@ -36,7 +35,7 @@ export function toCssVariables(tokens: Tokens): string {
       ([name, value]) => `--radius-${kebab(name)}: ${px(value)};`,
     ),
     ...Object.entries(tokens.textStyles).flatMap(([name, style]) => textLines(name, style)),
-    `--font-family: ${fontStack(tokens.typography.fontFamily)};`,
+    `--font-family: ${tokens.typography.fontFamily};`,
   ];
   return [
     "/* Written by pnpm --filter @jovi/web tokens from @jovi/shared. Do not edit. */",

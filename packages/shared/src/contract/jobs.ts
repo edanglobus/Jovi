@@ -1659,6 +1659,16 @@ export const WEEKDAYS = 7;
 /** Hours in a day: 0 to 23 (B192 byHour, B266 search). */
 export const DAY_HOURS = 24;
 
+// Spec: agent-os/specs/2026-12-24-0141-unpaid-in-job-lists (B564)
+/** A job's sent invoice that is not marked paid: what Mark paid needs. */
+export const unpaidInvoiceSchema = z.object({
+  id: z.uuid().describe("The sent version: payInvoice takes it"),
+  number: z.int(),
+  totalCents: z.int().describe("What the customer owes, tax too"),
+});
+
+export type UnpaidInvoice = z.infer<typeof unpaidInvoiceSchema>;
+
 /**
  * One row of the job list and search (F10). customerName and address are null when the caller
  * may not see them: no customer.view, and not their own job from taken to close (8.6).
@@ -1681,6 +1691,9 @@ export const jobListItemSchema = z.object({
   closedAt: z.iso.datetime().nullable(),
   amountCents: z.int().nullable().describe("Done jobs only"),
   paymentMethod: z.enum(paymentMethods).nullable().describe("Done jobs only"),
+  unpaidInvoice: unpaidInvoiceSchema
+    .nullable()
+    .describe("Null when nothing is owed, and without job.close in the business"),
 });
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;
@@ -1756,6 +1769,7 @@ export const jobFiltersSchema = z.object({
     .describe("Canceled jobs with one of these reasons"),
   canceledFrom: z.iso.datetime().optional().describe("UTC; canceled jobs closed at or after it"),
   canceledTo: z.iso.datetime().optional().describe("UTC; canceled jobs closed before it"),
+  unpaid: z.literal(true).optional().describe("Only jobs with a sent invoice not marked paid"),
 });
 
 export type JobFilters = z.infer<typeof jobFiltersSchema>;
@@ -1814,6 +1828,7 @@ export const searchJobs = defineRoute({
             businessId: z.uuid(),
             jobs: z.int().min(0).describe("Jobs matching the filters, every page"),
             amountCents: z.int().describe("Sum of amounts of the matching done jobs"),
+            unpaidCents: z.int().describe("Sum of the unpaid invoices of the matching jobs"),
           }),
         )
         .describe("One per business with a match; money is never added across businesses"),
@@ -1837,11 +1852,14 @@ export const searchJobs = defineRoute({
 export type JobSearchPage = z.infer<typeof searchJobs.response.schema>;
 
 // Spec: agent-os/specs/2026-12-22-1800-jobs-table-api (B371)
+/** Why a row is under Needs you in the Jobs table: Today's reasons, and unpaid. */
+export const tableReasons = [...needsYouReasons, "unpaid"] as const;
+
 /** One row of the Jobs table: the job list row, plus what the owner sees and acts on. */
 export const jobsTableRowSchema = jobListItemSchema.extend({
   day: z.iso.date().describe("The day it starts, in the business time zone"),
   quotedPriceCents: z.int().nullable().describe("Open jobs only; null when not set"),
-  needsYou: z.enum(needsYouReasons).nullable().describe("Null when it can wait"),
+  needsYou: z.enum(tableReasons).nullable().describe("Null when it can wait"),
   ...jobLateSchema.shape,
 });
 
@@ -1851,6 +1869,12 @@ const jobsTableSearchSchema = checkJobFilters(
   pageQuerySchema.extend(jobFiltersSchema.shape).extend({
     businessId: z.uuid(),
     needsYou: z.literal(true).optional().describe("Only jobs that need you"),
+    withUnpaid: z
+      .literal(true)
+      .optional()
+      .describe(
+        "This app knows unpaid: unpaid done jobs come under Needs you with the reason unpaid, and their money is in unpaidCents. Left out, the reasons, groups and money are as before",
+      ),
   }),
 );
 
@@ -1884,8 +1908,9 @@ export const searchJobsTable = defineRoute({
         ),
       totals: z.object({
         jobs: z.int().min(0).describe("Jobs matching the filters"),
-        totalCents: z.int().describe("paidCents plus stillToDoCents"),
-        paidCents: z.int().describe("Amounts of done jobs; a done job counts as paid for now"),
+        totalCents: z.int().describe("paidCents plus unpaidCents plus stillToDoCents"),
+        paidCents: z.int().describe("Amounts of done jobs, but with withUnpaid the unpaid ones"),
+        unpaidCents: z.int().describe("Unpaid invoices; 0 without withUnpaid"),
         stillToDoCents: z.int().describe("Quoted prices of open jobs"),
       }),
       needsYouJobs: z

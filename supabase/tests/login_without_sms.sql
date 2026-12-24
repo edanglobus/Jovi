@@ -1,9 +1,9 @@
 -- B132 acceptance: contact phone only, create business without a verified phone, and the email
 -- code and login tables only for jovi_api. Spec: agent-os/specs/2026-12-15-0510-login-without-sms
--- The last three are B411 (code limits per purpose): agent-os/specs/2026-12-22-2104-email-code-caps
+-- The last two are B411 (code limits per purpose): agent-os/specs/2026-12-22-2104-email-code-caps
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(7);
 
 -- People who signed up by email: Supabase users with a placeholder email and no phone. Each test
 -- has its own ids (see learnings: shared transaction in the red step).
@@ -183,14 +183,6 @@ select is(
      from (values ('anon'), ('authenticated'), ('jovi_api'), ('service_role')) r(who)),
   array['anon false', 'authenticated false', 'jovi_api true', 'service_role false'],
   'Given email_send_counts with a purpose, when anon, authenticated or service_role runs it, then it is refused, and jovi_api may run it'
-);
-
-select is(
-  pg_temp.api_answer($$select concat_ws(' ', by_ip, by_address, today)
-    from identity.email_send_counts(repeat('a', 64), repeat('1', 64),
-                                    now() - interval '1 hour', now() - interval '2 hours')$$),
-  '4 4 6',
-  'Given the email_send_counts without a purpose, when jovi_api runs it, then it still answers, for the version that runs during a deploy'
 );
 
 select * from finish();

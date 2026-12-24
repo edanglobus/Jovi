@@ -7,11 +7,14 @@ describe("the movement after a job is closed", () => {
     const { jump, laugh, columns, rows, framesPerSecond } = CHEER_SHEET;
     const seconds = CHEER_ORDER.length / framesPerSecond;
 
-    expect(CHEER_ORDER.slice(0, jump)).toEqual([...Array(jump).keys()]);
-    expect(CHEER_ORDER.filter((frame) => frame === 10)).toHaveLength(1);
-    expect(new Set(CHEER_ORDER).size).toBe(jump + laugh);
+    expect(CHEER_ORDER).toHaveLength(22 + 3 * 8 * 2 + 1);
+    expect(CHEER_ORDER.slice(0, jump.length)).toEqual(jump);
+    expect(jump).toEqual([...jump].sort((a, b) => a - b));
+    // The highest point of the jump comes once.
+    expect(CHEER_ORDER.filter((frame) => frame === 9)).toHaveLength(1);
+    expect([...new Set(CHEER_ORDER)].sort((a, b) => a - b)).toEqual([...Array(27).keys()]);
     expect(Math.max(...CHEER_ORDER)).toBeLessThan(columns * rows);
-    expect(CHEER_ORDER.at(-1)).toBe(jump);
+    expect(CHEER_ORDER.at(-1)).toBe(laugh[0]);
     expect(seconds).toBeLessThan(5);
   });
 });

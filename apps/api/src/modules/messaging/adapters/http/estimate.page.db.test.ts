@@ -20,6 +20,7 @@ import {
   expectNoCrash,
   inOrderAtJobRow,
   inOrderAtRow,
+  recordQueries,
   startTestDb,
   type TestDb,
   untilWaiting,
@@ -49,13 +50,13 @@ beforeEach(async () => {
   await db.admin`delete from platform.rate_limit_counters`;
 });
 
-function makeWorld() {
+function makeWorld(database = pool) {
   const email = createFakeEmailSender();
   const push = createFakePushSender();
   const lines: string[] = [];
   const provider = { down: false, refuses: false };
   const app = db.app({
-    db: pool,
+    db: database,
     email: {
       send: async (message: EmailMessage) => {
         if (provider.down) throw new EmailSendFailed("unavailable", 503);
@@ -1577,5 +1578,25 @@ describe("resend of a failed or outdated estimate email (B532)", () => {
       expect(log).not.toContain(email);
       expect(log).not.toContain(createHash("sha256").update(email).digest("hex"));
     }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0040-clean-after-deploy
+describe("what the API tells the database (B538)", () => {
+  it("Given the API, when it sends an estimate, or saves a decision by hand or by the link, then no query it runs sets `jobs.emails_estimates`", async () => {
+    const queries: string[] = [];
+    const world = makeWorld(recordQueries(pool, queries));
+    const s = await shop(world);
+
+    const linked = await sent(s);
+    const pressed = await press(world, linked.path, "approved");
+    const { estimate } = await sent(s);
+    await expectStatus(await byHand(s, estimate.id, "declined"), 200);
+
+    expect(pressed.status).toBeLessThan(400);
+    for (const call of ["send_estimate(", "decide_estimate(", "decide_estimate_by_hand("]) {
+      expect(queries.some((query) => query.includes(`jobs.${call}`))).toBe(true);
+    }
+    expect(queries.filter((query) => query.includes("emails_estimates"))).toEqual([]);
   });
 });

@@ -131,6 +131,8 @@ queue item 60 minutes after the move on the way; the handler runs `messaging.ale
 A job a tech adds (B435): `jobs.add_own_job` plans a `messaging.job_added` queue item {jobId} for 20
 seconds later, when the undo ends; the handler runs `messaging.tell_job_added` (job_added to each
 `job.view_all` holder but the adder; skipped when undone).
+Unpaid in the job lists (B564): `jobs` reads `documents` only through the door `documents.unpaid_invoices`
+(granted to no one), once per list, for the businesses where the caller holds `job.close`.
 A failed invoice email (B451): a trigger on `platform.queue` plans a `documents.invoice_email_failed`
 item {invoiceId, emailId} when a `documents.email_invoice` item is parked; it and a refused email run
 `documents.settle_invoice_email`, which marks the invoice and tells each `job.view_all` holder once

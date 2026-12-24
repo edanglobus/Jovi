@@ -254,8 +254,6 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
   ): InvoiceResult => {
     const done = await onceAsCaller<{ invoice: Invoice }, InvoiceRefusal>(db, userId, scope, {
       work: async (query) => {
-        // Says this version reads paidMark in the queue item (B452); an older one would refuse it.
-        if (emails) await query("select set_config('documents.paid_mark', 'on', true)");
         const invoice = await run(query, sql, params);
         if (emails) await countEmail(query, userId, invoice);
         return { invoice };
@@ -324,13 +322,19 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
       ),
     pdf: (userId, { businessId, invoiceId }) =>
       db.asCaller(userId, async (query) => {
-        const [row] = await query<{ answer: unknown }>(
-          "select documents.invoice_pdf($1, $2) as answer",
+        // invoice_pdf decides who gets the file; invoice only adds the number.
+        const [row] = await query<{ answer: unknown; number: unknown }>(
+          `select documents.invoice_pdf($1, $2) as answer,
+                  documents.invoice($1, $2) -> 'invoice' -> 'number' as number`,
           [businessId, invoiceId],
         );
         const answer = pdfAnswer.parse(row?.answer);
         return "path" in answer
-          ? ok({ bucket: INVOICES_BUCKET, path: answer.path })
+          ? ok({
+              bucket: INVOICES_BUCKET,
+              path: answer.path,
+              number: z.int().parse(row?.number),
+            })
           : err(answer.outcome);
       }),
     toEmail: ({ businessId, invoiceId }) =>

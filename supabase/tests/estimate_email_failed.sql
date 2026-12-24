@@ -6,7 +6,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
-set local jobs.emails_estimates = 'on';
 
 -- Fixtures
 

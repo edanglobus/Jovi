@@ -46,7 +46,7 @@ describe("toCssVariables", () => {
     expect(lines).toContain("--radius-full: 999px;");
   });
 
-  it("Given a text style, when toCssVariables runs, then it gives --text-<name>-font-size, -font-weight, and -line-height and -letter-spacing only when the style has them; --font-family is Inter then the system fallback, and there is no --font-mono", () => {
+  it("Given a text style, when toCssVariables runs, then it gives --text-<name>-font-size, -font-weight, and -line-height and -letter-spacing only when the style has them; there is no --font-mono", () => {
     const lines = rootLines(toCssVariables(tokens));
 
     expect(lines).toContain("--text-large-title-font-size: 34px;");
@@ -60,8 +60,19 @@ describe("toCssVariables", () => {
     expect(lines).toContain("--text-subhead-line-height: 18px;");
     expect(lines.some((line) => line.startsWith("--text-subhead-letter-spacing"))).toBe(false);
     expect(lines).toContain("--text-number-xl-font-size: 40px;");
-    expect(lines).toContain('--font-family: "Inter", ui-sans-serif, system-ui, sans-serif;');
     expect(lines.some((line) => line.startsWith("--font-mono"))).toBe(false);
+  });
+
+  it("Given the tokens, when toCssVariables runs, then --font-family is the font stack, the same value as --font-sans", () => {
+    const lines = rootLines(toCssVariables(tokens));
+    const theme = variables(read("../../../../packages/tokens/src/theme.css"));
+
+    const family = lines.find((line) => line.startsWith("--font-family:"));
+
+    expect(family).toBe(
+      '--font-family: -apple-system, BlinkMacSystemFont, "Inter", ui-sans-serif, system-ui, sans-serif;',
+    );
+    expect(family).toBe(`--font-family: ${theme.get("--font-sans")};`);
   });
 
   it("Given the committed apps/web/src/styles/tokens.css, then it equals toCssVariables of the shared tokens exactly (run pnpm --filter @jovi/web tokens after a token change)", () => {
