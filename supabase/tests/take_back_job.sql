@@ -442,7 +442,7 @@ select is(
 
 select pg_temp.as_caller(pg_temp.olive());
 create temp table c1_sent as
-  select coalesce(dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c1'), null) ->> 'outcome', 'null') as outcome;
+  select coalesce(dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c1'), null, null) ->> 'outcome', 'null') as outcome;
 reset role;
 select results_eq(
   $$values (pg_temp.answer('c1') ->> 'outcome' || ' ' || (select outcome from c1_sent)), (pg_temp.offer_answer('c1', pg_temp.ann()))$$,

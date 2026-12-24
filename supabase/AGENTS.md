@@ -61,8 +61,7 @@
   `jobs.estimate_email_state`, never by a tech who added the job. The three columns alone do not move `updated_at`
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
-  no offers is named only with `job.view_all`. The 3-argument one calls it with null: drop it once no
-  older version runs
+  no offers is named only with `job.view_all`
 - `dispatch.techs_free_at(business, starts, minutes)` (B499, `jovi_api`, live `job.assign`): who is free before
   a job exists. It gives `jobs.tech_busy_job_ids_at` the all-zero UUID: a null job makes everyone look free
 - A new business table needs fixture rows of business A and B in `tests/business_isolation.sql`;
@@ -289,9 +288,8 @@
 - Team list (B114): `identity.team_members` reads open jobs through the door
   `jobs.open_job_counts` (granted to no one). Resend and cancel mark the old invite `deleted_at`,
   the same mark as replaced, so `join_invite` answers `expired` for both
-- Invites by email (B477): an invite has one contact, `phone` or `email`. The five argument
-  `create_invite` and three argument `resend_invite` only call the newer ones, for older versions:
-  drop them once none runs. What closes or clears an invite by phone does it by login email too
+- Invites by email (B477): an invite has one contact, `phone` or `email`. What closes or
+  clears an invite by phone does it by login email too
 - Past members (B305): `identity.past_members` (`jovi_api`, `team.erase` live) lists people whose
   newest membership ended by leaving: an erase of a live membership ends it at its own
   `erased_at`, so that equality marks it erased-not-left. Jobs through the door
