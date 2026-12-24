@@ -28,9 +28,21 @@ export const codeOf = (error: unknown): string | null =>
 export const isGoneCode = (code: string | null): boolean =>
   code === "not_found" || code === "permission_denied" || code === "no_business";
 
+/**
+ * A read's answer when the access is gone, or the business is. An answer, not an error: a query keeps
+ * its last answer through errors, and nothing that was read may come back.
+ */
 export interface Refused {
   refused: string;
 }
+
+export const refusedOf = (answer: ApiResult<unknown>): Refused | null =>
+  !answer.ok && (answer.status === 403 || answer.status === 404)
+    ? { refused: answer.error.code }
+    : null;
+
+export const isRefused = (data: unknown): data is Refused =>
+  typeof data === "object" && data !== null && "refused" in data;
 
 /**
  * A read whose refusal is an answer, not an error: TanStack Query keeps the last good data under an
@@ -45,6 +57,3 @@ export async function orRefused<T>(read: () => Promise<T>): Promise<T | Refused>
     throw error;
   }
 }
-
-export const isRefused = (data: object | undefined): data is Refused =>
-  data !== undefined && "refused" in data;

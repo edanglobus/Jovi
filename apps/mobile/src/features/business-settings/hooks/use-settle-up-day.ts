@@ -1,46 +1,21 @@
-// Settle-up day (B195): the Me row's read of the business, the sheet's pick and its save. Rules
-// in ../settle-up-day.ts. The pick lives only while the sheet is open.
-import { getBusinessDetails } from "@jovi/shared";
+// Settle-up day (B195): the day Money shows, the sheet's pick and its save. Rules in
+// ../settle-up-day.ts. The pick lives only while the sheet is open.
+import { isRefused } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { api, useSignedIn, valueOrThrow } from "../../auth";
-import {
-  type SettleUpSaveOutcome,
-  saveSettleUpDay,
-  settleUpBusiness,
-  settleUpRow,
-} from "../settle-up-day";
-
-const detailsKey = (businessId: string | null) => ["businessDetails", businessId] as const;
+import { api } from "../../auth";
+import { detailsKey, detailsOptions } from "../read";
+import { type SettleUpSaveOutcome, saveSettleUpDay } from "../settle-up-day";
 
 const call: typeof api.call = (route, input) => api.call(route, input);
 
-/** One business's details. One key, so a day saved in the sheet shows wherever it is read. */
-const useDetails = (businessId: string | null) =>
-  useQuery({
-    queryKey: detailsKey(businessId),
-    enabled: businessId !== null,
-    queryFn: async () =>
-      valueOrThrow(await api.call(getBusinessDetails, { params: { businessId: businessId ?? "" } }))
-        .business,
-  });
-
 /** A business's settle-up weekday for another feature (Money, B381); undefined until it is read. */
-export const useSettleUpWeekday = (businessId: string | null): number | undefined =>
-  useDetails(businessId).data?.settleUp.weekday;
-
-/** The Me row: the business with business.manage, its details, and a hide after 403 or 404. */
-export function useSettleUpRow() {
-  const signedIn = useSignedIn();
-  const businesses = signedIn?.businesses ?? {};
-  const businessId = settleUpBusiness(businesses);
-  const [hidden, setHidden] = useState(false);
-  const details = useDetails(businessId);
-  return {
-    row: hidden ? null : settleUpRow(businesses, details.data),
-    business: details.data,
-    hide: () => setHidden(true),
-  };
+export function useSettleUpWeekday(businessId: string | null): number | undefined {
+  const { data } = useQuery({
+    ...detailsOptions(api.call, businessId ?? ""),
+    enabled: businessId !== null,
+  });
+  return data && !isRefused(data) ? data.settleUp.weekday : undefined;
 }
 
 export function useSettleUpSave(businessId: string, saved: number) {
