@@ -27,7 +27,7 @@ Screens don't load in node: rules are tested in plain `.ts`, wiring by reading t
 - [ ] Given a customer, then Spent, Jobs and Last job come from `getCustomer`; with no job, Last job reads "None yet"
 - [ ] Given an email or an address, then it has its row; without one there is no row
 - [ ] Given a customer with more jobs than one page, when the list is scrolled, then the rest load (P), and a job on both pages shows once
-- [ ] Given a done, open and canceled job, then the rows read "Lockout · #1042" over "Today, Dani, Done" with "$185", "Quote $130", and nothing at the end
+- [ ] Given a done, open and canceled job, then the rows read "Lockout · #1042" over "Today, Dani, Done" with "$185" at the end of the done one and nothing at the end of the others
 - [ ] Given a job with no tech, then the line reads "Dec 14, Needs a tech"; given an erased tech, then it names "Removed person"
 - [ ] Given the jobs fail to load, then the customer still shows and the Jobs card has Try again, which asks only for the jobs
 
@@ -75,4 +75,4 @@ Only these; every other test must pass unchanged.
 
 ## Out of scope
 
-See `shape.md`: "Lately" order, Paid, erase, opening a job from here, a business name on the list.
+See `shape.md`: "Lately" order, the quote of an open job, Paid, erase, opening a job from here, a business name on the list.

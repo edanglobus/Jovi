@@ -39,11 +39,11 @@ is sent), as today. A row opens, edits and makes a job in its own business.
    then Phone, Email and Address, each only when there is one
 5. **Jobs**, "Newest first": every job, 25 at a time, the rest as the page is scrolled
 
-| Job row | Says                                                                                                 |
-| ------- | ---------------------------------------------------------------------------------------------------- |
-| Title   | "Lockout · #1042"                                                                                    |
-| Line    | "Today, Dani, Done"; no tech: "Dec 14, Needs a tech"; an erased tech is "Removed person"             |
-| End     | as on the Jobs tab: "Quote $130" when open, "$185" when done, nothing when canceled or with no price |
+| Job row | Says                                                                                     |
+| ------- | ---------------------------------------------------------------------------------------- |
+| Title   | "Lockout · #1042"                                                                        |
+| Line    | "Today, Dani, Done"; no tech: "Dec 14, Needs a tech"; an erased tech is "Removed person" |
+| End     | "$185" when done, nothing for an open or canceled one                                    |
 
 Rows don't open anything, as today. The time zone falls back as today (`cardTimeZone`).
 
@@ -89,18 +89,23 @@ Shows only with `customer.edit` in this business. Name, Phone, Email, Address, S
 
 - **"Newest first", not "Lately"**: `searchCustomers` orders by when a customer was first saved, and the phone can't sort
   pages it has not read. "Lately" with last served first needs the API: follow-up row below
-- **No "Paid"** on job rows: the API can't say it for jobs yet (B373, B564)
+- **No "Quote $130"** on an open job: `searchJobs` does not answer the quote, and `searchJobsTable` needs
+  `job.view_all`, which someone who sees customers may not have. Follow-up row below
+- **No "Paid"** on job rows: not part of this item (B373, B564 gave the API the unpaid invoice)
 - Phone and spent leave the list row, as in the picture; both are on the customer page
 - Email shows on the page, or a saved email could not be seen after Edit
 - The job number stays (it moves to the title, as on Jobs for a job without a name)
 - The status word keeps its capital letter: one word everywhere (B481)
 - Spent and Jobs come from `getCustomer`, as the list, not from the job search's totals
 - Edit has no picture: it is built from `SheetPage` and `Input`, like the invite sheet
+- "4 jobs" is the `amount` of `ListRow`, so it is a little darker than in the picture
+- Edit sits on the title's row, as a page's button does on Team, not on the row of the back link
 - No tab bar on these pages, as on Team, which also opens from Me
 - The Me row uses `GroupCard` and `ListRow`; the rest of Me moves with B354
 
 ## Follow-up rows to add
 
+- API: `searchJobs` answers an open job's quote, then the job rows here and on a tech's Jobs tab show "Quote $130"
 - API: `searchCustomers` can order by last served (cursor on it), then the phone's card reads "Lately". Until then the
   parent's "who was served lately first" is not met
 

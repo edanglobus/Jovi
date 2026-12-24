@@ -1,18 +1,10 @@
 // Spec: agent-os/specs/2026-12-14-1520-tech-job-screens (status buttons, 3 taps, links)
 
-import type { Job } from "@jovi/shared";
+import { directionsUrl, type Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { afterAccept, offerRows } from "./offer";
 import { closeRoute, handBackRoute, jobRoute, offerRoute } from "./routes";
-import {
-  afterMove,
-  canCloseAsCanceled,
-  directionsUrl,
-  jobButtons,
-  mayClose,
-  moveOutcome,
-  nextStep,
-} from "./work";
+import { afterMove, canCloseAsCanceled, jobButtons, mayClose, moveOutcome, nextStep } from "./work";
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
