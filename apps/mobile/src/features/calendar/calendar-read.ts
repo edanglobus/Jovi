@@ -51,6 +51,10 @@ export function weekQuery(
   });
 }
 
+/** Is `day` in this week? Days of two weeks must not mix on the page. */
+export const holdsDay = (week: Calendar, day: string): boolean =>
+  calendarRequest("week", day).from === week.from;
+
 export type CalendarState = "loading" | "failed" | "offline" | "refused" | "stale" | "ready";
 
 export function calendarState(read: {

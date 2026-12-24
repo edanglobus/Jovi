@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../auth";
 import { useAppActive } from "../../shell";
 import { refreshEvery, shownBusiness, shownDay, startPicks } from "../calendar";
-import { calendarState, type WeekAnswer, weekQuery } from "../calendar-read";
+import { calendarState, holdsDay, type WeekAnswer, weekQuery } from "../calendar-read";
 
 const errorOf = (error: Error | null) => (error ? (codeOf(error) ?? "internal_error") : null);
 const goneOr = (answer: WeekAnswer | undefined, error: Error | null) =>
@@ -29,9 +29,8 @@ export function useCalendar(businesses: BusinessActions) {
       refreshEvery({ appActive, focused, errorCode: goneOr(state.data, state.error) }),
   });
   const { data: answer, dataUpdatedAt, errorUpdatedAt, refetch } = read;
-  const week = answer?.kind === "week" ? answer.week : undefined;
-  const timeZone = week?.timeZone ?? heldZone;
-  const readZone = week?.timeZone;
+  const readZone = answer?.kind === "week" ? answer.week.timeZone : undefined;
+  const timeZone = readZone ?? heldZone;
   useEffect(() => {
     if (businessId && readZone) setZones((held) => ({ ...held, [businessId]: readZone }));
   }, [businessId, readZone]);
@@ -46,10 +45,14 @@ export function useCalendar(businesses: BusinessActions) {
 
   // The now line moves with each read, also one that failed.
   const now = new Date(Math.max(dataUpdatedAt, errorUpdatedAt) || Date.now());
+  const day = shownDay(picks, now, timeZone);
+  // The first read asks for the phone's week; the business can still be in another one.
+  const isOtherWeek = answer?.kind === "week" && !holdsDay(answer.week, day);
+  const shownAnswer = isOtherWeek ? undefined : answer;
   const state = calendarState({
     isAllowed: businessId !== null,
-    isPending: read.isPending,
-    answer,
+    isPending: read.isPending || isOtherWeek,
+    answer: shownAnswer,
     errorCode: errorOf(read.error),
   });
   return {
@@ -57,6 +60,12 @@ export function useCalendar(businesses: BusinessActions) {
     setPicks,
     state,
     readAgain: () => void refetch(),
-    shown: { week, timeZone, day: shownDay(picks, now, timeZone), now, businessId },
+    shown: {
+      week: shownAnswer?.kind === "week" ? shownAnswer.week : undefined,
+      timeZone,
+      day,
+      now,
+      businessId,
+    },
   };
 }

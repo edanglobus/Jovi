@@ -60,6 +60,7 @@ Each line becomes one test with the same words. (P) = from `../2026-12-23-0651-c
 - [x] Given a held week, when a reload fails, then it stays with a line that it is from before
 - [x] Given a read that is refused (403, 404 or `no_business`), then no customer, tech or count stays on screen, also after a next read with no answer, and it stops asking
 - [x] Given the screen or the app comes to the front, then the week is read again; in front every 15 s, in the back not at all
+- [x] Given the phone is in another week than the business, when the first answer is the phone's week, then the page is still loading, not an empty day
 
 ## Permissions
 
@@ -70,4 +71,6 @@ Each line becomes one test with the same words. (P) = from `../2026-12-23-0651-c
 
 ## Out of scope
 
-- The app's own business picker (B41), Customers on Me (B507), Today (B352), free times on a day with jobs, month view
+- The app's own business picker (B41), Customers on Me (B507), Today (B352), month view
+- A job's length and end time: a card shows only its start, so "right time and length" (v0-acceptance) is met here for the time only
+- Empty hours between jobs on a day that has jobs: a follow-up backlog row

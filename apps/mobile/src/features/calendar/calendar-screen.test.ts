@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-24-0040-phone-calendar-v4 (B506): how the page is wired. Screens, hooks and route
 // files don't load in node, so they are read from disk. What the page says and asks: day-list.test.ts,
-// calendar-read.test.ts and calendar.test.ts.
+// calendar-read.test.ts and calendar.test.ts. When it reads again: hooks/use-calendar.test.ts.
 import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/en";
 
@@ -104,19 +104,6 @@ describe("the page", () => {
 
   it("Given another person signs in, then the page starts new", () => {
     expect(screen()).toMatch(/key=\{[^}]*\buserId\b/);
-  });
-});
-
-describe("read again", () => {
-  it("Given the screen or the app comes to the front, then the week is read again; in front every 15 s, in the back not at all", () => {
-    const code = hook();
-
-    expect(code).toContain("weekQuery(");
-    expect(code).toMatch(/refetchInterval:[\s\S]*refreshEvery\(\{/);
-    expect(code).toContain("useAppActive()");
-    expect(code).toMatch(/useIsFocused\(\)|useFocusEffect\(/);
-    // An interval alone waits 15 s first: coming to the front must read at once.
-    expect(code).toMatch(/\.refetch\(\)|refetch\(\)|again\.current\(\)/);
   });
 });
 
