@@ -2,7 +2,7 @@
 @theme {
   --*: initial;
   --spacing: 4px;
-  --font-sans: Inter;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-brand-25: #F5F8FF;
   --color-brand-50: #EFF4FF;
   --color-brand-100: #D1E0FF;

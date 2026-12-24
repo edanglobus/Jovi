@@ -1,6 +1,6 @@
-// Spec: agent-os/specs/2026-12-22-0400-inter-font (B339). Inter is embedded at build time by
-// the expo-font config plugin: no runtime load. Android gets one XML family "Inter" with a
-// weight per file, so `fontFamily: "Inter"` plus `fontWeight` works on both platforms.
+// Specs: agent-os/specs/2026-12-22-0400-inter-font (B339) and 2026-12-24-0142-system-font (B365).
+// The iPhone shows its own system font, so its build has no font file. Android gets Inter at build
+// time from the expo-font config plugin: one XML family "Inter" with a weight per file.
 import { tokens } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 
@@ -19,6 +19,7 @@ const readJson = (path: string) => JSON.parse(fs.readFileSync(new URL(path, mobi
 
 type FontDefinition = { path: string; weight: number };
 type FontsProps = {
+  fonts?: string[];
   ios?: { fonts?: string[] };
   android?: { fonts?: { fontFamily: string; fontDefinitions: FontDefinition[] }[] };
 };
@@ -35,24 +36,21 @@ const interFile =
   /^\.\/node_modules\/@expo-google-fonts\/inter\/(\d{3})[A-Za-z]+\/Inter_\1[A-Za-z]+\.ttf$/;
 
 describe("Inter on the phone", () => {
-  it('Given apps/mobile/app.json, then the expo-font plugin lists for iOS, and for Android as family "Inter", one @expo-google-fonts/inter file per weight of the v4 type scale (tokens.text), each Android file with its own weight, and every listed file exists', () => {
+  it('Given apps/mobile/app.json, then the expo-font plugin lists no font for iOS, and for Android family "Inter" with one file per weight of the v4 type scale, and every listed file exists', () => {
     const props = fontsPlugin();
-    const ios = props?.ios?.fonts ?? [];
+    // `fonts` at the top is for both platforms.
+    const ios = [...(props?.fonts ?? []), ...(props?.ios?.fonts ?? [])];
     const families = props?.android?.fonts ?? [];
     const android = families[0]?.fontDefinitions ?? [];
 
     expect(v4Weights).toEqual(expect.arrayContaining([400, 500, 600, 700]));
-    expect(ios.map((path) => Number(path.match(interFile)?.[1])).sort()).toEqual(
-      [...v4Weights].sort(),
-    );
+    expect(ios).toEqual([]);
     expect(families.map((family) => family.fontFamily)).toEqual(["Inter"]);
     expect(android.map((font) => font.weight).sort()).toEqual([...v4Weights].sort());
     for (const font of android) {
       expect(font.path).toMatch(interFile);
       expect(Number(font.path.match(interFile)?.[1])).toBe(font.weight);
-    }
-    for (const path of [...ios, ...android.map((font) => font.path)]) {
-      expect(fs.existsSync(new URL(path, mobileRoot)), path).toBe(true);
+      expect(fs.existsSync(new URL(font.path, mobileRoot)), font.path).toBe(true);
     }
   });
 

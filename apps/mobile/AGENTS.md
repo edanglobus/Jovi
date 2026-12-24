@@ -69,9 +69,9 @@ npx expo-doctor              # diagnose dependency and config issues
 ## Rules
 
 - `ios/` and `android/` are generated. Never edit them. Configure in `app.json` or config plugins
-- Inter is embedded by the `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`,
-  one per weight of `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new
-  file on iOS and Android and a new build
+- The iPhone shows its system font, with no font file (B365). On Android Inter is embedded by the
+  `expo-font` plugin (`app.json`, files from `@expo-google-fonts/inter`, one per weight of
+  `tokens.text`; `src/features/shell/fonts.test.ts`). A new weight needs a new Android file and build
 - `metro.config.js` wraps Expo's Metro in Uniwind (B349); `_layout.tsx` imports `@jovi/ui/styles.css`
   first. Uniwind patches Metro, so it must get Expo's copy: never add `metro` to a `package.json`.
   No `babel.config.js`: Expo's preset adds the worklets plugin
