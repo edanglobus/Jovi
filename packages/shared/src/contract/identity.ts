@@ -10,6 +10,7 @@ import { customerEmailSchema } from "./customers";
 import { taxBasisPoints } from "./estimates";
 import { jobTypeSchema, WEEKDAYS } from "./jobs";
 import { defineRoute } from "./route";
+import { cleanLine } from "./text-inputs";
 
 /** True for an IANA time zone name the runtime knows ("America/New_York"). */
 export function isTimeZone(name: string): boolean {
@@ -42,7 +43,7 @@ export const createBusiness = defineRoute({
   noBusinessCheck: "The caller has no business yet: this call makes one and its owner",
   body: z.object({
     id: z.uuid().describe("Made on the device (UUIDv7)"),
-    name: z.string().trim().min(1).max(80),
+    name: cleanLine(z.string().trim().min(1).max(80)),
     timeZone: z.string().refine(isTimeZone, "Unknown time zone").describe("IANA name"),
     tradePack: z.enum(tradePackKeys).describe("The first one stays (B537), unless it was other"),
     defaultTechPercent: z.int().min(0).max(100).default(DEFAULT_TECH_PERCENT),
@@ -222,7 +223,7 @@ export const updateBusinessDetails = defineRoute({
   params: businessParams,
   body: z
     .object({
-      name: z.string().trim().min(1).max(80).optional(),
+      name: cleanLine(z.string().trim().min(1).max(80)).optional(),
       phone: phoneSchema.nullable().optional().describe("Typed any way; saved as E.164"),
       address: businessAddressInput.nullable().optional(),
       timeZone: z.string().refine(isTimeZone, "Unknown time zone").optional().describe("IANA name"),
@@ -377,7 +378,7 @@ export const createInvite = defineRoute({
     .object({
       businessId: z.uuid(),
       ...inviteContactFields,
-      name: z.string().trim().min(1).max(INVITE_NAME_MAX),
+      name: cleanLine(z.string().trim().min(1).max(INVITE_NAME_MAX)),
       techPercent: z.int().min(0).max(100).optional().describe("Default: the business's percent"),
     })
     .refine(contactFits, contactProblem),
@@ -1042,7 +1043,7 @@ export const signUp = defineRoute({
     email: loginEmailSchema,
     code: emailCodeSchema,
     password: newPasswordSchema,
-    name: z.string().trim().min(1).max(80),
+    name: cleanLine(z.string().trim().min(1).max(80)),
     phone: phoneSchema
       .optional()
       .describe("Contact only, never a login. Typed any way; saved as E.164"),

@@ -11,6 +11,7 @@ import {
   type InviteChannel,
   type InviteContact,
   inviteAppUrl,
+  oneLine,
   type PendingInvite,
   type ResendEnd,
   resendEnd,
@@ -228,7 +229,7 @@ export function createInviteFlow(options: InviteFlowOptions) {
 
   /** The main button of the form, and of `again` for the invite it is about. */
   function pressSend(invite: { id: string; name: string } | null): Promise<unknown> | undefined {
-    const name = state.name.trim();
+    const name = oneLine(state.name);
     const contact = checkInviteContact(state);
     const errors = {
       name: invite === null && name === "" ? t("team.invite.nameMissing") : undefined,

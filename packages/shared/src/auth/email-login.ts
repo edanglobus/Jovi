@@ -12,6 +12,7 @@ import {
   sendSignUpCode,
   signUp,
 } from "../contract/identity";
+import { oneLine } from "../control-characters";
 import type { PhoneE164 } from "../phone";
 import { toUsPhone } from "./login";
 
@@ -46,7 +47,7 @@ export function passwordProblem(password: string): SignUpFieldProblem | null {
 /** Every field problem at once, so the screen marks them all. Empty means send. */
 export function checkSignUpForm(form: SignUpForm): SignUpProblems {
   const problems: SignUpProblems = {};
-  if (form.name.trim() === "") problems.name = "required";
+  if (oneLine(form.name) === "") problems.name = "required";
   if (form.email.trim() === "") problems.email = "required";
   else if (!loginEmailSchema.safeParse(form.email).success) problems.email = "invalid";
   if (form.phone.trim() !== "" && !toUsPhone(form.phone)) problems.phone = "invalid";
@@ -108,7 +109,7 @@ export async function askSignUpCode(
 
 /** The details the code screen needs, from a form `checkSignUpForm` passed. */
 export const signUpDetails = (form: SignUpForm): SignUpDetails => ({
-  name: form.name.trim(),
+  name: oneLine(form.name),
   email: form.email.trim().toLowerCase(),
   phone: form.phone.trim() === "" ? null : toUsPhone(form.phone),
   password: form.password,

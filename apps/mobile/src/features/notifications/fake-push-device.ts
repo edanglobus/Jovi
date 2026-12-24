@@ -1,7 +1,9 @@
 // Test fake of the PushDevice port (B359): no native code. Records every call; tests set the
 // permission, whether it is a real phone, and the token or the error token() throws.
 // B361: keeps the buttons set, and tests press them with press() or `kept`.
-// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-22-1130-offer-push-buttons
+// B389: arrive() is a push that comes while the app is in front.
+// Spec: agent-os/specs/2026-12-22-0900-phone-push-signup, 2026-12-22-1130-offer-push-buttons,
+// 2026-12-24-0430-push-opens-job
 import type { PushChannel } from "@jovi/shared";
 import type { PermissionStatus } from "./permission";
 import type { PushButton, PushDevice, PushResponse } from "./push-device";
@@ -30,12 +32,16 @@ export interface FakePushDevice extends PushDevice {
   cleared: number;
   /** A press reaches the listeners while the app runs. */
   press(response: PushResponse): void;
+  /** A push arrives with the app in front. Answers whether it shows. */
+  arrive(data: unknown): boolean;
 }
 
 export const fakeToken = "ExponentPushToken[abcdefghij0123456789]";
 
 export function fakePushDevice(start: Partial<FakePushDevice> = {}): FakePushDevice {
   const listeners = new Set<(response: PushResponse) => void>();
+  // With no rule set the package shows every push.
+  let shows: (data: unknown) => boolean = () => true;
   const fake: FakePushDevice = {
     permission: "granted",
     answer: "granted",
@@ -100,6 +106,10 @@ export function fakePushDevice(start: Partial<FakePushDevice> = {}): FakePushDev
     async dismiss(id) {
       fake.dismissed.push(id);
     },
+    showInFront(decide) {
+      shows = decide;
+    },
+    arrive: (data) => shows(data),
     press(response) {
       for (const listener of [...listeners]) listener(response);
     },

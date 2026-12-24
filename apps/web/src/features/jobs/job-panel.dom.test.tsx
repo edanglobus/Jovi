@@ -421,8 +421,8 @@ describe("kept from today's drawer", () => {
     await openJob(kevin());
     const more = inDialog("More");
     const check = () =>
-      [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((one) =>
-        words(one.querySelector("h2")).includes("Cancel this job?"),
+      [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].find(
+        (one) => words(one.querySelector("h2")).includes("Cancel this job?"),
       );
     more?.focus();
     await press(more);
