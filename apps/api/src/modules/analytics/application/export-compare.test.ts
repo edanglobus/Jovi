@@ -78,6 +78,7 @@ const job = (n: number, more: Partial<JobListItem> = {}): JobListItem => ({
   closedAt: "2026-11-20T19:00:00.000Z",
   amountCents: 5000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
   ...more,
 });
 
@@ -111,15 +112,15 @@ const matchingJobs = (jobs: JobListItem[], input: JobSearch) =>
 
 /** One line per business: every matching job and the done amount; `claimed` overrides the count. */
 function totalsOf(matching: JobListItem[], businessId: string | undefined, claimed?: number) {
-  const byBusiness = new Map<string, { jobs: number; amountCents: number }>();
+  const byBusiness = new Map<string, { jobs: number; amountCents: number; unpaidCents: number }>();
   for (const one of matching) {
-    const line = byBusiness.get(one.businessId) ?? { jobs: 0, amountCents: 0 };
+    const line = byBusiness.get(one.businessId) ?? { jobs: 0, amountCents: 0, unpaidCents: 0 };
     line.jobs += 1;
     if (one.status === "done") line.amountCents += one.amountCents ?? 0;
     byBusiness.set(one.businessId, line);
   }
   if (claimed !== undefined && businessId !== undefined) {
-    const line = byBusiness.get(businessId) ?? { jobs: 0, amountCents: 0 };
+    const line = byBusiness.get(businessId) ?? { jobs: 0, amountCents: 0, unpaidCents: 0 };
     byBusiness.set(businessId, { ...line, jobs: claimed });
   }
   return [...byBusiness].map(([id, line]) => ({ businessId: id, ...line }));

@@ -2,6 +2,7 @@ import { t } from "../../../i18n";
 import { Banner, ConflictBanner } from "../../ui";
 import type { InvoiceActions } from "../hooks/use-invoice-actions";
 import { fixedBy, type HeldInvoice, pdfSaysPaid } from "../invoices";
+import { NoticeLine } from "./NoticeLine";
 
 /** What the person must know before the paper: how an action went, a failed email, an older version. */
 export function InvoiceNotices({ view, held }: { view: InvoiceActions; held: HeldInvoice }) {
@@ -25,7 +26,7 @@ export function InvoiceNotices({ view, held }: { view: InvoiceActions; held: Hel
         />
       ) : null}
       {notice?.kind === "done" || notice?.kind === "refused" ? (
-        <Banner type={notice.kind === "done" ? "success" : "warning"} title={notice.line} body="" />
+        <NoticeLine notice={notice} />
       ) : null}
       {shown.emailFailedAt ? <EmailFailed view={view} /> : null}
       {fixed?.emailFailedAt ? (

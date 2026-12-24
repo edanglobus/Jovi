@@ -33,6 +33,7 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
   closedAt: null,
   amountCents: null,
   paymentMethod: null,
+  unpaidInvoice: null,
   ...parts,
 });
 const customer = { name: "Kevin Brooks" } as JobDetail["customer"];

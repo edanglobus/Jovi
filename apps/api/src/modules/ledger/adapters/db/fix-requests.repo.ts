@@ -3,7 +3,7 @@
 import { type FixRequest, fixReasons, fixRequestSchema, type JobLine } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
-import { onceOnly } from "../../../../platform/idempotency";
+import { onceOnly, Refused } from "../../../../platform/idempotency";
 import type { AskFixOutcome, FixRequestsRepo } from "../../application/ports";
 
 const fixRequestRow = z
@@ -79,13 +79,6 @@ const pageAnswer = z.object({ outcome: z.literal("ok"), fix_requests: z.array(fi
 /** A stored answer is already in the API's shape (keys live 24 hours). */
 const storedAnswer = z.object({ fixRequest: fixRequestSchema });
 
-/** Thrown inside the transaction to roll it back, the key claim too. */
-class Refused extends Error {
-  constructor(readonly outcome: "fix_already_asked" | "not_found" | "illegal") {
-    super(outcome);
-  }
-}
-
 export function createFixRequestsRepo(db: Db): FixRequestsRepo {
   return {
     jobLine: (userId, businessId, jobId) =>
@@ -122,7 +115,7 @@ export function createFixRequestsRepo(db: Db): FixRequestsRepo {
             return { outcome: "reused" };
         }
       } catch (error) {
-        if (error instanceof Refused) return { outcome: error.outcome };
+        if (error instanceof Refused) return { outcome: error.code } as AskFixOutcome;
         throw error;
       }
     },

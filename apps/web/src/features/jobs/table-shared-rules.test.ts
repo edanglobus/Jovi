@@ -25,7 +25,7 @@ const page: JobsTablePage = {
     { day: "2026-12-23", jobs: 1, totalCents: 0 },
     { day: "2026-12-26", jobs: 2, totalCents: 0 },
   ],
-  totals: { jobs: 3, totalCents: 0, paidCents: 0, stillToDoCents: 0 },
+  totals: { jobs: 3, totalCents: 0, paidCents: 0, unpaidCents: 0, stillToDoCents: 0 },
   needsYouJobs: 0,
   allJobs: 3,
 };

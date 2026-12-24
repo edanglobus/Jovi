@@ -115,6 +115,7 @@ export const sarahJob = (parts: Partial<JobsTableRow> = {}) =>
     closedAt: "2026-12-22T17:30:00.000Z",
     amountCents: 18_500,
     paymentMethod: "cash",
+    unpaidInvoice: null,
     quotedPriceCents: null,
     ...parts,
   });
@@ -128,6 +129,7 @@ export const openSarahJob = (parts: Partial<JobsTableRow> = {}) =>
     closedAt: null,
     amountCents: null,
     paymentMethod: null,
+    unpaidInvoice: null,
     quotedPriceCents: 13_000,
     ...parts,
   });
@@ -280,7 +282,14 @@ function searchJobs({ body = {} }: Input) {
     nextCursor: end < all.length ? String(end) : null,
     totals:
       all.length > 0
-        ? [{ businessId: body.businessId, jobs: all.length, amountCents: paid(all) }]
+        ? [
+            {
+              businessId: body.businessId,
+              jobs: all.length,
+              amountCents: paid(all),
+              unpaidCents: 0,
+            },
+          ]
         : [],
   });
 }

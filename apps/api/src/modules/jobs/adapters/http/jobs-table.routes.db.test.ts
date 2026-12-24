@@ -482,7 +482,7 @@ describe("Jobs table: groups and order", () => {
       items: [],
       groups: [],
       nextCursor: null,
-      totals: { jobs: 0, totalCents: 0, paidCents: 0, stillToDoCents: 0 },
+      totals: { jobs: 0, totalCents: 0, paidCents: 0, unpaidCents: 0, stillToDoCents: 0 },
       needsYouJobs: 0,
       allJobs: 1,
     });
@@ -494,6 +494,7 @@ describe("Jobs table: totals over the whole filter", () => {
     jobs: 8,
     totalCents: 153_000,
     paidCents: 93_000,
+    unpaidCents: 0,
     stillToDoCents: 60_000,
   };
 
@@ -553,7 +554,13 @@ describe("Jobs table: totals over the whole filter", () => {
 
     const page = await readTable(shop);
 
-    expect(page.totals).toEqual({ jobs: 1, totalCents: 0, paidCents: 0, stillToDoCents: 0 });
+    expect(page.totals).toEqual({
+      jobs: 1,
+      totalCents: 0,
+      paidCents: 0,
+      unpaidCents: 0,
+      stillToDoCents: 0,
+    });
     expect(page.groups).toEqual([{ day: date(-1), jobs: 1, totalCents: 0 }]);
     expect(rowOf(page, id).quotedPriceCents).toBeNull();
   });
@@ -569,6 +576,7 @@ describe("Jobs table: totals over the whole filter", () => {
       jobs: 2,
       totalCents: 5000,
       paidCents: 0,
+      unpaidCents: 0,
       stillToDoCents: 5000,
     });
   });
@@ -641,7 +649,8 @@ describe("Jobs table: filters and pages", () => {
     }, 60_000);
 
     // One line per filter: a filter added to the job search does not compile until it is here.
-    const filters: Record<Exclude<keyof JobFilters, "businessId">, () => JobFilters> = {
+    // `unpaid` needs invoices: adapters/db/jobs-table.repo.db.test.ts checks it on both lists.
+    const filters: Record<Exclude<keyof JobFilters, "businessId" | "unpaid">, () => JobFilters> = {
       q: () => ({ q: "ross" }),
       statuses: () => ({ statuses: ["done"] }),
       techIds: () => ({ techIds: [match.tech] }),
@@ -693,6 +702,7 @@ describe("Jobs table: filters and pages", () => {
       jobs: 1,
       totalCents: 5000,
       paidCents: 0,
+      unpaidCents: 0,
       stillToDoCents: 5000,
     });
   });
