@@ -164,8 +164,8 @@ export { type InviteView, useInvite } from "./use-invite";
 export { useLeaveCheck } from "./use-leave-check";
 export { msToNextMinute, useNow } from "./use-now";
 export { useOneAction } from "./use-one-action";
-// Customers and Team (B469): back to the row after a job in the same panel.
 export { useOpenerFocus } from "./use-opener-focus";
+// Customers and Team (B469): back to the row after a job in the same panel.
 export { useReturnFocus } from "./use-return-focus";
 // The correction preview's debounce, moved down from jobs (B241).
 export { useSettled } from "./use-settled";
