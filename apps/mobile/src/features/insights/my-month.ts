@@ -7,17 +7,19 @@ import {
   DEFAULT_LOCALE,
   formatDate,
   getOwnMonth,
+  lastDayOf,
   listBalances,
-  monthBounds,
-  monthChoices,
   type OwnMonth,
+  runningChart,
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
 import { compareBody, type EmployerMonth } from "./compare";
+import { monthSteps } from "./insights";
 import {
   askOwn,
+  dayAmount,
   dayOfMonth,
   dollars,
   exact,
@@ -125,9 +127,6 @@ export interface MyMonthInput {
   settleUpOn: Readonly<Record<string, string | null>>;
 }
 
-const lastDay = (month: string): number =>
-  new Date(Date.parse(monthBounds(month, "UTC").to) - 1).getUTCDate();
-
 const earnedTopic = (month: string, isRunning: boolean) =>
   isRunning ? t("myMonth.earnedNow") : t("myMonth.earnedIn", { month: longMonth(month) });
 
@@ -138,7 +137,7 @@ function expectedLines({ expected, month }: OwnMonth): string[] {
   const about = t("myMonth.expected", {
     count: jobsAdded,
     amount: dollars(earningsCents),
-    day: longDay(dayOfMonth(month, lastDay(month))),
+    day: longDay(dayOfMonth(month, lastDayOf(month))),
   });
   const noPrice = t(jobsAdded > 0 ? "myMonth.morePrice" : "myMonth.noPrice", {
     count: jobsWithoutPrice,
@@ -151,58 +150,20 @@ function earnedChart(data: OwnMonth) {
   const { month, before, throughDay, isRunning, expected, earningsByDay, numbers } = data;
   const hasBooked = (expected?.jobsAdded ?? 0) > 0;
   if (numbers.jobsDone === 0 && !before && !hasBooked) return null;
-  const cents = Object.values(earningsByDay).flatMap((days) =>
-    days.map(({ earningsCents }) => earningsCents),
-  );
-  // A loss takes the line below 0, so 0 is not always the bottom.
-  const low = Math.min(0, ...cents);
-  const high = Math.max(0, ...cents);
-  const points = (days: OwnMonth["earningsByDay"]["month"], of: string) =>
-    days.map(({ day, earningsCents }) => ({
-      day,
-      size: high > low ? (earningsCents - low) / (high - low) : 0,
-      title: t("myMonth.point", {
-        day: longDay(dayOfMonth(of, day)),
-        amount: dollars(earningsCents),
-      }),
-    }));
-  const last = lastDay(month);
-  return {
-    days: last,
-    lines: [
-      {
-        id: "month",
-        label: longMonth(month),
-        look: "solid" as const,
-        points: points(earningsByDay.month, month),
-      },
-      ...(hasBooked
-        ? [
-            {
-              id: "booked",
-              label: t("myMonth.booked"),
-              look: "dotted" as const,
-              points: points(earningsByDay.booked, month),
-            },
-          ]
-        : []),
-      ...(before
-        ? [
-            {
-              id: "before",
-              label: longMonth(before.month),
-              look: "thin" as const,
-              points: points(earningsByDay.before, before.month),
-            },
-          ]
-        : []),
-    ],
-    marks: [
-      { day: 1, label: shortDay(dayOfMonth(month, 1)) },
-      ...(isRunning ? [{ day: throughDay, label: t("myMonth.today"), strong: true }] : []),
-      { day: last, label: shortDay(dayOfMonth(month, last)) },
-    ],
-  };
+  return runningChart({
+    month,
+    monthBefore: before?.month ?? null,
+    isRunning,
+    throughDay,
+    days: { ...earningsByDay, booked: hasBooked ? earningsByDay.booked : [] },
+    centsOf: ({ earningsCents }) => earningsCents,
+    pointTitle: (cents, of, day) => dayAmount(dayOfMonth(of, day), dollars(cents)),
+    words: {
+      booked: t("myMonth.booked"),
+      today: t("myMonth.today"),
+      dayOfMonth: (of, day) => shortDay(dayOfMonth(of, day)),
+    },
+  });
 }
 
 function earnedCard(data: OwnMonth) {
@@ -240,7 +201,7 @@ const SUNDAY_FIRST = ["01", "02", "03", "04", "05", "06", "07"].map((day) => `20
 function daysCard({ id, data }: EmployerMonth) {
   const { month, isRunning, throughDay, days } = data;
   const biggest = Math.max(0, ...days.rows.map(({ earningsCents }) => earningsCents));
-  const cells = Array.from({ length: lastDay(month) }, (_, index) => {
+  const cells = Array.from({ length: lastDayOf(month) }, (_, index) => {
     const day = index + 1;
     const date = dayOfMonth(month, day);
     const isToday = isRunning && day === throughDay;
@@ -407,17 +368,6 @@ function monthBody(employer: EmployerMonth, stale: string | null) {
 }
 
 export type MonthBody = ReturnType<typeof monthBody>;
-
-/** The month between its arrows: back stops 11 months before the running one. */
-function monthSteps(shown: string | null, running: string | null) {
-  const choices = running === null ? [] : monthChoices(running);
-  const at = shown === null ? -1 : choices.indexOf(shown);
-  return {
-    label: shown === null ? t("myMonth.thisMonth") : longMonth(shown),
-    previous: at < 0 ? null : (choices[at + 1] ?? null),
-    next: at < 0 ? null : (choices[at - 1] ?? null),
-  };
-}
 
 type Shown = Omit<EmployerMonth, "data"> & { read: MonthRead | undefined };
 

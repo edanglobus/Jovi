@@ -24,6 +24,7 @@ const hiddenCustomerJob: JobsTableRow = {
   closedAt: "2026-12-10T19:00:00.000Z",
   amountCents: 18000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
   day: "2026-12-10",
   quotedPriceCents: null,
   needsYou: null,
@@ -39,7 +40,7 @@ describe("Removed person on phone search rows", () => {
       timeZone: "America/Chicago",
       today: "2026-12-10",
       groups: [{ day: "2026-12-10", jobs: 1, totalCents: 18000 }],
-      totals: { jobs: 1, totalCents: 18000, paidCents: 18000, stillToDoCents: 0 },
+      totals: { jobs: 1, totalCents: 18000, paidCents: 18000, unpaidCents: 0, stillToDoCents: 0 },
       needsYouJobs: 0,
       allJobs: 1,
     };

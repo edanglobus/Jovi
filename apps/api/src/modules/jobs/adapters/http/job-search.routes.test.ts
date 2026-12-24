@@ -57,6 +57,7 @@ const row = (n: number, more: Record<string, unknown> = {}) => ({
   closed_at: null,
   amount_cents: null,
   payment_method: null,
+  unpaid_invoice: null,
   ...more,
 });
 
@@ -152,14 +153,16 @@ describe("POST /v1/jobs/search", () => {
   it("given matching jobs on two pages, when the first page is read, then `totals` counts every matching job and sums the done amounts of every page", async () => {
     const { search } = setup(
       [row(1), row(2), row(3)],
-      [{ business_id: BUSINESS, jobs: 23, amount_cents: 298000 }],
+      [{ business_id: BUSINESS, jobs: 23, amount_cents: 298000, unpaid_cents: 0 }],
     );
 
     const response = await search({ limit: 2 });
 
     const page = (await response.json()) as JobSearchPage;
     expect(page.items).toHaveLength(2);
-    expect(page.totals).toEqual([{ businessId: BUSINESS, jobs: 23, amountCents: 298000 }]);
+    expect(page.totals).toEqual([
+      { businessId: BUSINESS, jobs: 23, amountCents: 298000, unpaidCents: 0 },
+    ]);
   });
 
   it("given a search and filters together, when they run, then only jobs matching the search and every filter come back (all given to the database)", async () => {
@@ -200,8 +203,8 @@ describe("POST /v1/jobs/search", () => {
     const { search, db } = setup(
       [row(1), row(2, { business_id: SECOND_BUSINESS })],
       [
-        { business_id: BUSINESS, jobs: 1, amount_cents: 100 },
-        { business_id: SECOND_BUSINESS, jobs: 1, amount_cents: 200 },
+        { business_id: BUSINESS, jobs: 1, amount_cents: 100, unpaid_cents: 0 },
+        { business_id: SECOND_BUSINESS, jobs: 1, amount_cents: 200, unpaid_cents: 0 },
       ],
     );
 
@@ -341,7 +344,7 @@ describe("POST /v1/jobs/search", () => {
 
 // Spec: agent-os/specs/2026-12-18-2201-month-drilldown (B266). Database door grows to 19 args:
 // $15 lead_sources text[], $16 weekdays int[], $17 hours int[], $18 done_from ts, $19 done_to ts.
-// B497 adds $20 cancel_kinds text[], $21 canceled_from ts, $22 canceled_to ts.
+// B497 adds $20 cancel_kinds text[], $21 canceled_from ts, $22 canceled_to ts. B564 adds $23 only_unpaid.
 describe("POST /v1/jobs/search drill-down filters (B266)", () => {
   it("[R1] given doneFrom after doneTo, when POST /v1/jobs/search, then 400 validation_failed", async () => {
     const { search, db } = setup();
@@ -371,14 +374,14 @@ describe("POST /v1/jobs/search drill-down filters (B266)", () => {
     await search({});
 
     const p = db.calls[0]?.params ?? [];
-    expect(p).toHaveLength(22);
+    expect(p).toHaveLength(23);
     expect(p[14]).toEqual(["google"]);
     expect(p[15]).toEqual([6]);
     expect(p[16]).toEqual([9]);
     expect(new Date(String(p[17])).toISOString()).toBe("2026-11-01T05:00:00.000Z");
     expect(new Date(String(p[18])).toISOString()).toBe("2026-12-01T06:00:00.000Z");
-    expect(db.calls[1]?.params.slice(14)).toEqual(Array(8).fill(null));
-    expect(db.calls[0]?.text).toContain("$22");
+    expect(db.calls[1]?.params.slice(14)).toEqual(Array(9).fill(null));
+    expect(db.calls[0]?.text).toContain("$23");
   });
 
   it("[P2] given an owner of A only, when they search with the new filters and businessId B, then 404 not_found", async () => {

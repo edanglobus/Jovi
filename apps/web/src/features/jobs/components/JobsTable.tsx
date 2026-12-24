@@ -20,6 +20,7 @@ import {
   customerText,
   heldText,
   openLabel,
+  type RowActs,
   rowButton,
   statusText,
   techText,
@@ -105,10 +106,10 @@ export function JobsTable({
   timeZone,
   date,
   selectedId,
-  canAssign,
+  rowActs,
   onSelect,
-  onAssign,
   older,
+  onlyUnpaid,
   onClearFilters,
 }: {
   page: JobsTablePage;
@@ -116,11 +117,12 @@ export function JobsTable({
   /** The date filter these rows were asked with, for the words of the note. */
   date: DateFilter | null;
   selectedId: string | null;
-  canAssign: boolean;
+  rowActs: RowActs;
   onSelect: (id: string) => void;
-  onAssign: (id: string) => void;
   /** Show older jobs; null when there are none. */
   older: Omit<DataTableLoadMore, "label"> | null;
+  /** The Unpaid view alone: when it is empty, nobody owes anything. */
+  onlyUnpaid: boolean;
   /** Null when there is nothing to clear. */
   onClearFilters: (() => void) | null;
 }) {
@@ -143,11 +145,14 @@ export function JobsTable({
       }}
       rowAction={{
         columnLabel: t("jobs.column.button"),
-        forRow: (job) => rowButton(job, canAssign, onAssign),
+        forRow: (job) => rowButton(job, rowActs),
       }}
       card={(job) => cardOf(job, timeZone, now)}
       empty={
-        <EmptyState title={t("jobs.empty")} body={t("jobs.emptyBody")}>
+        <EmptyState
+          title={t(onlyUnpaid ? "jobs.emptyUnpaid" : "jobs.empty")}
+          body={t(onlyUnpaid ? "jobs.emptyUnpaidBody" : "jobs.emptyBody")}
+        >
           {onClearFilters ? (
             <Button variant="secondary" onClick={onClearFilters}>
               {t("jobs.clearFilters")}

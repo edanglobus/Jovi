@@ -1,8 +1,12 @@
 // node scripts/brand-mascot.mjs: draws every app's mascot pictures again from design/v4/bax/poses.
 // Run it after a picture changes or an app needs a new pose. Needs Chromium
-// (PLAYWRIGHT_CHROMIUM_PATH, or Playwright's own). Steps: design/brand/README.md.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// (PLAYWRIGHT_CHROMIUM_PATH, or Playwright's own) and `cwebp` (apt or brew: `webp`), which saves the
+// phone's pictures a fifth smaller than a browser can. Steps: design/brand/README.md.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -24,11 +28,18 @@ export const PICTURES = [
       wave: 900,
       "with-app": 1200,
     },
-    // All frames of a movement in one picture, from `moving/`: 6 by 5, each 360.
-    // The source has this size already, so it is copied: a browser can't save a soft edge this small.
-    moving: { closed: 2160 },
+    // All frames of a movement in one picture, from `moving/`: 6 by 5, each 360. `repeats`: a
+    // source frame that shows the same as an earlier one is left out, and the rest close up.
+    moving: { closed: { columns: 6, rows: 5, side: 360, repeats: { 5: 4, 15: 14, 26: 22 } } },
+    small: true,
   },
 ];
+
+/**
+ * How `cwebp` saves the phone's pictures (B575), by its color quality. The see-through part stays
+ * exact: a lower `-alpha_q` saves more, but shows rings in his soft shadow.
+ */
+const QUALITY = { pose: "82", moving: "75" };
 
 /** The phone's own start screen (app.json) takes only PNG. */
 const START_SCREEN = { file: "apps/mobile/assets/splash-mascot.png", pose: "wave", size: 900 };
@@ -71,23 +82,64 @@ async function resize({ source, size, type, width = size, height, color }) {
   return canvas.toDataURL(type, 0.86);
 }
 
+/** Runs in the browser: the same frames without the ones that repeat, as a PNG data address. */
+async function closeUp({ source, columns, rows, side, repeats }) {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = columns * side;
+  canvas.height = rows * side;
+  const context = canvas.getContext("2d");
+  const at = (frame) => [(frame % columns) * side, Math.floor(frame / columns) * side];
+  Array.from({ length: columns * rows }, (_, frame) => frame)
+    .filter((frame) => !(frame in repeats))
+    .forEach((frame, place) => {
+      context.drawImage(image, ...at(frame), side, side, ...at(place), side, side);
+    });
+  return canvas.toDataURL("image/png");
+}
+
+const bytesOf = (address) => Buffer.from(address.slice(address.indexOf(",") + 1), "base64");
+
+/** Saves a PNG as a small WebP. */
+function saveSmall(file, png, quality) {
+  const folder = mkdtempSync(join(tmpdir(), "jovi-mascot-"));
+  try {
+    const drawn = join(folder, "drawn.png");
+    writeFileSync(drawn, png);
+    const exactEdge = ["-alpha_q", "100", "-alpha_filter", "best"];
+    const args = ["-quiet", "-m", "6", "-q", quality, ...exactEdge, drawn, "-o", file];
+    execFileSync("cwebp", args, { stdio: "inherit" });
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   const { chromium } = createRequire(`${root}packages/ui/package.json`)("@playwright/test");
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH });
   const page = await browser.newPage();
-  const draw = async ({ file, pose, from = "poses", type = "image/webp", ...look }) => {
-    const bytes = readFileSync(`${root}design/v4/bax/${from}/${pose}.webp`).toString("base64");
-    const source = `data:image/webp;base64,${bytes}`;
-    const drawn = await page.evaluate(resize, { source, type, ...look });
-    writeFileSync(`${root}${file}`, Buffer.from(drawn.slice(drawn.indexOf(",") + 1), "base64"));
+  const sourceOf = (path) =>
+    `data:image/webp;base64,${readFileSync(`${root}design/v4/bax/${path}.webp`).toString("base64")}`;
+  const draw = async ({ file, pose, small = false, type = "image/webp", ...look }) => {
+    const source = sourceOf(`poses/${pose}`);
+    const drawn = await page.evaluate(resize, {
+      source,
+      type: small ? "image/png" : type,
+      ...look,
+    });
+    if (small) saveSmall(`${root}${file}`, bytesOf(drawn), QUALITY.pose);
+    else writeFileSync(`${root}${file}`, bytesOf(drawn));
   };
-  for (const { folder, poses, moving = {} } of PICTURES) {
+  for (const { folder, poses, moving = {}, small } of PICTURES) {
     mkdirSync(`${root}${folder}`, { recursive: true });
     for (const [pose, size] of Object.entries(poses)) {
-      await draw({ file: `${folder}/mascot-${pose}.webp`, pose, size });
+      await draw({ file: `${folder}/mascot-${pose}.webp`, pose, size, small });
     }
-    for (const [pose, size] of Object.entries(moving)) {
-      await draw({ file: `${folder}/mascot-${pose}.webp`, from: "moving", pose, size });
+    for (const [name, frames] of Object.entries(moving)) {
+      const drawn = await page.evaluate(closeUp, { source: sourceOf(`moving/${name}`), ...frames });
+      saveSmall(`${root}${folder}/mascot-${name}.webp`, bytesOf(drawn), QUALITY.moving);
     }
   }
   await draw({ ...START_SCREEN, type: "image/png" });

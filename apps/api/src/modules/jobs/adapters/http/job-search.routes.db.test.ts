@@ -130,7 +130,9 @@ describe("POST /v1/jobs/search against the real database", () => {
     expect(ownerHeld.totals.map((t) => t.businessId)).toEqual([a.businessId]);
     const ownerAll = (await asOwnerAll.json()) as JobSearchPage;
     expect(ownerAll.items).toHaveLength(3);
-    expect(ownerAll.totals).toEqual([{ businessId: a.businessId, jobs: 3, amountCents: 0 }]);
+    expect(ownerAll.totals).toEqual([
+      { businessId: a.businessId, jobs: 3, amountCents: 0, unpaidCents: 0 },
+    ]);
   });
 
   it("given a user of business A, when they search with businessId of business B, then 404 not_found and nothing of B shows", async () => {
@@ -331,7 +333,9 @@ async function expectBoth(shop: Shop, filters: object, jobs: string[], userId = 
   expect(lists.search).toEqual(wanted);
   expect(lists.table).toEqual(wanted);
   expect(lists.searchTotals).toEqual(
-    wanted.length ? [{ businessId: shop.businessId, jobs: wanted.length, amountCents: 0 }] : [],
+    wanted.length
+      ? [{ businessId: shop.businessId, jobs: wanted.length, amountCents: 0, unpaidCents: 0 }]
+      : [],
   );
   expect(lists.tableTotals).toMatchObject({ jobs: wanted.length });
 }

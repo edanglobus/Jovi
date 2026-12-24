@@ -204,6 +204,11 @@
   `jobs.needs_you` (they take the moment; reuse them, B375); the 60 minutes on the way also stand in
   `jobs.stuck_since`, `jobs_table.sql` keeps them equal. All granted to no one, like
   `identity.member_phone`, which keeps the erase and rejoin rule of `identity.member_name`
+- Unpaid (B564): what it is stands only in the door `documents.unpaid_invoices` (a sent version not marked paid,
+  at most one per job by `invoices_one_unpaid`). Who may know is `jobs.my_unpaid_invoices` (`job.close` live).
+  Both granted to no one; a list calls it once, in a materialized CTE, never per job. `with_unpaid` false
+  (an older app) keeps the reasons, groups and money as before. Unpaid is place 2 with `days_ago` 1:
+  never renumber the places, a cursor may cross a deploy
 - A tech's own pay (B459): `analytics.own_month` and `analytics.own_week` (`jovi_api`,
   `balance.view_own` live through `analytics.may_read_own_pay`, the tech is always `auth.uid()`). Sums
   from `own_month_on` and `own_week_on`, which take `today` for the tests. They read

@@ -43,7 +43,7 @@ const statusesSent = (filters: typeof NO_FILTERS) =>
   }).statuses;
 
 describe("searchBody", () => {
-  it("Given no filters, when the body is made, then it has only businessId and limit 25", () => {
+  it("Given no filters, when the body is made, then it has only businessId, limit 25 and withUnpaid", () => {
     const body = searchBody({
       businessId: A,
       filters: NO_FILTERS,
@@ -53,7 +53,7 @@ describe("searchBody", () => {
       timeZone: CHICAGO,
     });
 
-    expect(body).toEqual({ businessId: A, limit: 25 });
+    expect(body).toEqual({ businessId: A, limit: 25, withUnpaid: true });
   });
 
   it("Given a Status choice, tech, payment, date, search and cursor, when the body is made, then every part is in it", () => {
@@ -74,6 +74,7 @@ describe("searchBody", () => {
     expect(body).toEqual({
       businessId: A,
       limit: 25,
+      withUnpaid: true,
       cursor: "c2",
       q: "Belmont",
       statuses: ["new", "offered", "accepted", "on_the_way", "arrived"],

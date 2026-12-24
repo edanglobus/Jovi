@@ -44,7 +44,7 @@ import { JobsPage } from ".";
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
-const PLAIN = { businessId: A, limit: 25 };
+const PLAIN = { businessId: A, limit: 25, withUnpaid: true };
 /** The midnight that ends Dec 22 in Chicago. */
 const TODAY_END = "2026-12-23T06:00:00.000Z";
 const older = () => button("Show older jobs");
@@ -361,7 +361,7 @@ describe("web Jobs v4 business change", () => {
       rows: 40,
       open: true,
     });
-    expect(api.asked).toEqual([{ businessId: B, limit: 25 }]);
+    expect(api.asked).toEqual([{ ...PLAIN, businessId: B }]);
     expect(rows()).toEqual([]);
     expect(bands()).toEqual([]);
     expect(button("Remove Carlos Mendez")).toBeUndefined();
