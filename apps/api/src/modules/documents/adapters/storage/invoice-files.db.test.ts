@@ -3,7 +3,7 @@
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0002-undo-invoice-paid,
 // 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap,
-// 2026-12-23-1721-invoice-went-out-paid
+// 2026-12-23-1721-invoice-went-out-paid, 2026-12-24-0040-clean-after-deploy
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -16,7 +16,12 @@ import { createFakeFileStorage, createFakeLogoReader } from "../../../../integra
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
-import { startTestDb, type TestDb, untilWaiting } from "../../../../platform/testing";
+import {
+  recordQueries,
+  startTestDb,
+  type TestDb,
+  untilWaiting,
+} from "../../../../platform/testing";
 import { createStorageCleanup } from "../../../files";
 import { createDocumentsModule, documentsQueueHandlers } from "../../index";
 
@@ -43,7 +48,7 @@ beforeEach(async () => {
 });
 
 /** One app with its own fakes: every person of a test calls through it, and its queue runs. */
-function makeWorld() {
+function makeWorld(database = pool) {
   const documents: unknown[] = [];
   const order: string[] = [];
   const lines: string[] = [];
@@ -80,7 +85,7 @@ function makeWorld() {
   };
   const logger = createLogger("debug", {}, (line) => lines.push(line));
   const deps = {
-    db: pool,
+    db: database,
     pdf,
     email: mail,
     storage,
@@ -2149,7 +2154,7 @@ describe("the paid copy of an invoice", () => {
     },
   );
 
-  it('Given an item queued before this shipped with paid true and no paidMark, when it runs, then the PDF is as it was sent and the email says "The invoice as sent is attached. It is marked paid. Thank you."', async () => {
+  it('Given an item queued before B452 with paid true and no paidMark, when it runs, then one email goes out that says "$97.43 paid. Thank you." and the PDF is as it was sent', async () => {
     const world = makeWorld();
     const s = await shop(world);
     const { invoice } = await mailed(s);
@@ -2164,11 +2169,25 @@ describe("the paid copy of an invoice", () => {
     expect(world.invoiceMails()).toHaveLength(2);
     const [first, again] = world.invoiceMails();
     for (const body of [again?.text, again?.html]) {
-      expect(body).toContain("The invoice as sent is attached. It is marked paid. Thank you.");
+      expect(body).toContain("$97.43 paid. Thank you.");
+      expect(body).toContain("The PDF is attached.");
       expect(body).not.toContain("due on receipt");
-      expect(body).not.toContain("$97.43 paid");
     }
     expect(again?.attachments).toEqual(first?.attachments);
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0040-clean-after-deploy
+  it("Given the API, when it sends or resends an invoice, then no query it runs sets `documents.paid_mark`", async () => {
+    const queries: string[] = [];
+    const s = await shop(makeWorld(recordQueries(pool, queries)));
+
+    const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+    await answer(await resend(s, s.owner, invoice.id));
+
+    for (const call of ["documents.send_invoice(", "documents.resend_invoice("]) {
+      expect(queries.some((query) => query.includes(call))).toBe(true);
+    }
+    expect(queries.filter((query) => query.includes("paid_mark"))).toEqual([]);
   });
 
   it("Given a tech who may resend their job's paid invoice, when they do, then the paid copy goes only to the address it was sent to, sentTo in the answer is null, and the PDF they can open is the one as it was sent", async () => {
