@@ -87,6 +87,16 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   answer through errors, so names and phones would come back
 - After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
+## Business settings (B476, `features/business-settings`)
+
+- Me has one row per business the person manages (`business.ts`); the page's rows, values and permissions are there too. Edit pages:
+  `edit.ts` says what a field starts with and what Save sends, `use-edit.ts` keeps only what is typed
+- One key per read (`read.ts`): Money's settle-up day, the page and the edit pages share `detailsKey`. A 403 or 404 is `Refused`
+  (`refusedOf` in `@jovi/shared`), an answer and never an error
+- A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
+- A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
+- `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
+
 ## Commands
 
 ```bash
