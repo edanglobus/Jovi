@@ -8,10 +8,10 @@ Sources: backlog B487; V0 acceptance F16; the B334 spec (`../2026-12-22-2307-est
 The number is the one estimates and invoices hold: `taxBasisPoints`, a whole number from 0 to 10000 (825 is 8.25%),
 with the same zod schema.
 
-| Route                                                  | Access            | Change                                                                          |
-| ------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------- |
-| `getBusinessDetails`, GET `/v1/businesses/{businessId}` | `business.manage` | `business.taxBasisPoints`, optional: left out when none is saved                 |
-| `updateBusinessDetails`, PATCH, same path              | `business.manage` | body `taxBasisPoints`: a number saves it, null clears it, left out keeps it      |
+| Route                                                   | Access            | Change                                                                      |
+| ------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
+| `getBusinessDetails`, GET `/v1/businesses/{businessId}` | `business.manage` | `business.taxBasisPoints`, optional: left out when none is saved            |
+| `updateBusinessDetails`, PATCH, same path               | `business.manage` | body `taxBasisPoints`: a number saves it, null clears it, left out keeps it |
 
 Errors as today: 400 `validation_failed` (path `taxBasisPoints`), 403 `permission_denied`, 404 `not_found`.
 
