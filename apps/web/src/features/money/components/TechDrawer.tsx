@@ -1,7 +1,7 @@
 import type { Balance } from "@jovi/shared";
-import { Drawer, DrawerAmount, Button as PanelButton } from "@jovi/ui/web";
+import { Button, Drawer, DrawerAmount } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
-import { Button, ErrorState, LoadingState, muted, text } from "../../ui";
+import { ErrorState, LoadingState, muted, text } from "../../ui";
 import type { LinesView } from "../hooks/use-money";
 import type { SettleView } from "../hooks/use-settle";
 import { amountText, techLabel } from "../money";
@@ -26,14 +26,16 @@ function Lines({ lines, timeZone }: { lines: LinesView; timeZone: string }) {
           <span role="alert" style={muted}>
             {t("money.lines.moreError")}
           </span>
-          <Button variant="ghost" onPress={lines.onMore}>
+          <Button variant="secondary" size="sm" onClick={() => lines.onMore()}>
             {t("ui.error.retry")}
           </Button>
         </div>
       ) : lines.hasMore ? (
-        <Button variant="ghost" onPress={lines.onMore}>
-          {t("money.lines.more")}
-        </Button>
+        <div>
+          <Button variant="tertiary" size="sm" onClick={() => lines.onMore()}>
+            {t("money.lines.more")}
+          </Button>
+        </div>
       ) : null}
     </section>
   );
@@ -77,9 +79,9 @@ export function TechDrawer({
       }}
       footer={
         showClose ? (
-          <PanelButton size="sm" onClick={() => settle.open(tech)}>
+          <Button size="sm" onClick={() => settle.open(tech)}>
             {t("money.closeWeek")}
-          </PanelButton>
+          </Button>
         ) : undefined
       }
     >
