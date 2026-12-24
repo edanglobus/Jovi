@@ -210,6 +210,13 @@ export function needText(item: TodayItem, board: Board, now: Date): NeedText {
   }
 }
 
+/** The row of invoices that wait to be paid: the API sends it beside its own rows. */
+export const unpaidText = ({ invoices, totalCents }: NonNullable<Board["unpaid"]>): NeedText => ({
+  title: t("dashboard.needsYou.unpaid", { count: invoices }),
+  line: joined([money(totalCents), t("dashboard.needsYou.unpaidLine")]),
+  urgent: false,
+});
+
 /** The business day the calendar has this job on: its time, else when it was made. */
 export const jobDay = (job: BoardJob, timeZone: string): string =>
   dayOf(job.scheduledAt ?? job.since, timeZone);

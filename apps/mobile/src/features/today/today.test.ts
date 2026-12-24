@@ -30,6 +30,7 @@ const board = (jobs: number, bookedCents: number, day = "2026-12-22"): Board => 
   revenueCents: 0,
   needsYou: [],
   needsYouCount: 0,
+  unpaid: null,
   techs: [],
   totals: { jobs, done: 0, inProgress: 0, bookedCents, techsOweCents: null },
   settleUpOn: "2026-12-25",

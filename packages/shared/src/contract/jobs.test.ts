@@ -8,6 +8,7 @@ import {
   cancelJob,
   closeJob,
   correctJobAmount,
+  createApiClient,
   createJob,
   defaultPaidTo,
   editJob,
@@ -666,6 +667,7 @@ describe("getBoard contract", () => {
       revenueCents: 18000,
       needsYou: [],
       needsYouCount: 0,
+      unpaid: null,
       techs: [],
       totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
       settleUpOn: "2026-12-18",
@@ -1198,6 +1200,64 @@ describe("unpaid in the job lists: input", () => {
   it("Given the reasons, then the table adds unpaid last and Today's reasons do not have it", () => {
     expect(tableReasons).toEqual(["late", "no_tech", "not_closed", "unpaid"]);
     expect(todayReasons).not.toContain("unpaid");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0935-unpaid-needs-you (B590)
+describe("unpaid beside Needs you on the board", () => {
+  const answer = {
+    timeZone: "America/New_York",
+    day: "2026-12-14",
+    openNow: [],
+    today: [],
+    closed: [],
+    revenueCents: 0,
+    needsYou: [],
+    needsYouCount: 0,
+    unpaid: { invoices: 2, totalCents: 19784 },
+    techs: [],
+    totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+    settleUpOn: "2026-12-18",
+  };
+
+  it("Given a board answer, when it is parsed, then `unpaid` is null or at least 1 invoice with a total of 0 or more, and never left out", () => {
+    const { schema } = getBoard.response;
+    const { unpaid: _left, ...without } = answer;
+    const passes = (unpaid: unknown) => schema.safeParse({ ...answer, unpaid }).success;
+
+    expect(schema.parse(answer).unpaid).toEqual({ invoices: 2, totalCents: 19784 });
+    expect([null, { invoices: 1, totalCents: 0 }].map(passes)).toEqual([true, true]);
+    expect(passes({ invoices: 0, totalCents: 0 })).toBe(false);
+    expect(schema.safeParse(without).success).toBe(false);
+  });
+
+  it("Given a board answer with `unpaid`, when it is read with the contract of the version before, then it parses and the field is left out", async () => {
+    const { unpaid: _left, ...before } = answer;
+    // The installed phone app: the same client, with a contract that does not know the field.
+    const oldRoute = {
+      ...getBoard,
+      response: { ...getBoard.response, schema: getBoard.response.schema.omit({ unpaid: true }) },
+    };
+    const phone = createApiClient({
+      baseUrl: "https://api.test",
+      fetch: async () => new Response(JSON.stringify(answer), { status: 200 }),
+      getAccessToken: async () => "token-1",
+      onUnauthorized: () => undefined,
+      newId: () => JOB,
+    });
+
+    const read = await phone.call(oldRoute, { query: { businessId: BUSINESS } });
+
+    expect(read).toEqual({ ok: true, value: before });
+  });
+
+  it('Given the reasons of Today, then "unpaid" is not one of them', () => {
+    const row = { reason: "unpaid", invoices: 2, totalCents: 19784 };
+
+    const parsed = getBoard.response.schema.safeParse({ ...answer, needsYou: [row] });
+
+    expect(todayReasons).toEqual(["late", "no_tech", "not_closed", "question", "balance"]);
+    expect(parsed.success).toBe(false);
   });
 });
 

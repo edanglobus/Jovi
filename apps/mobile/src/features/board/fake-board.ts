@@ -106,6 +106,7 @@ export const board = (parts: Partial<Board> = {}): Board => ({
   revenueCents: 0,
   needsYou: [],
   needsYouCount: parts.needsYou?.length ?? 0,
+  unpaid: null,
   techs: [],
   totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
   settleUpOn: "2026-12-25",

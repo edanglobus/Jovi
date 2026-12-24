@@ -57,6 +57,8 @@ export const contrastPairs: readonly ContrastPair[] = [
   ...text("status/danger", ["bg/selected"]),
   // B545: the headline over the mascot.
   ...text("text/primary", ["bg/mascot"]),
+  // B465: the counts inside a column's parts, with chart/kept above.
+  ...text("text/primary", ["chart/parts"]),
   // The dark words over a column.
   ...text("text/on-action", ["text/primary"]),
 ];

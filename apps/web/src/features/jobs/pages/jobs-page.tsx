@@ -214,6 +214,8 @@ function JobsOfBusiness({ jobs }: { jobs: ReturnType<typeof useJobs> }) {
     <JobsPanel
       {...jobs}
       markPaid={markPaid}
+      onSearch={forgetThen(jobs.onSearch)}
+      onDropDrill={forgetThen(jobs.onDropDrill)}
       onFilters={forgetThen(jobs.onFilters)}
       onReset={forgetThen(jobs.onReset)}
       onClearFilters={forgetThen(jobs.onClearFilters)}

@@ -177,6 +177,25 @@ describe("router monthly archive", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-24-0730-web-customers-come-back (Month and business).
+describe("router customers who come back (B465)", () => {
+  it("Given `/insights/customers`, when it opens, then its page shows inside the shell with Insights marked, and a wrong month or anything else in the URL is dropped", async () => {
+    const insights = (await import("./features/insights")) as Record<string, unknown>;
+    const { activeSection } = await import("./features/shell");
+
+    const route = byPath["/insights/customers"];
+    const search = route?.options.validateSearch as (raw: unknown) => unknown;
+
+    expect(route).toBeDefined();
+    expect(route?.parentRoute).toBe(byPath["/insights"]?.parentRoute);
+    expect(insights.ReturningCustomersPage).toBeTypeOf("function");
+    expect(await pageOf(route)).toBe(insights.ReturningCustomersPage);
+    expect(activeSection("/insights/customers")).toBe("insights");
+    expect(search({ month: "2026-11", customer: "x" })).toEqual({ month: "2026-11" });
+    expect(search({ month: "soon" })).toEqual({});
+  });
+});
+
 // Spec: agent-os/specs/2026-12-18-2201-month-drilldown (J8, B266). The /jobs route reads the drill
 // from the URL search: a good drill is kept as it is, a wrong one is dropped whole.
 describe("router /jobs search (B266)", () => {
@@ -379,6 +398,7 @@ describe("router split by section (B484)", () => {
     ["/insights/compare", "ComparePage", () => import("./features/insights")],
     ["/insights/history", "ArchivePage", () => import("./features/insights")],
     ["/insights/techs/$techId", "TechPage", () => import("./features/insights")],
+    ["/insights/customers", "ReturningCustomersPage", () => import("./features/insights")],
     ["/team", "TeamPage", () => import("./features/team")],
     ["/settings", "SettingsPage", () => import("./features/settings")],
     ["/settings/account", "AccountPage", () => import("./features/settings")],

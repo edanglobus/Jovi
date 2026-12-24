@@ -57,7 +57,6 @@ export {
   inviteErrorText,
   inviteGoneText,
   inviteMessage,
-  isExpired,
   isRefused,
   messageText,
   readSplit,
@@ -157,7 +156,7 @@ export {
 } from "./styles";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
-export { EXAMPLE_WORDS, exampleShares, shareOf } from "./tech-share";
+export { EXAMPLE_WORDS, exampleShares } from "./tech-share";
 export { ConflictBanner, LeaveCheck } from "./Unsaved";
 export { useActionKeys } from "./use-action-keys";
 export { useDebouncedSearch } from "./use-debounced-search";

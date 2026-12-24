@@ -11,6 +11,13 @@ import {
 import { cn } from "./cn";
 import { FLOAT_SHADOW } from "./layer";
 
+export type ColumnChartPart = {
+  tone: ChartTone;
+  size: number;
+  /** What the part counts, drawn inside it; a part too low for it has none. `title` says it aloud. */
+  number?: string;
+};
+
 export type ColumnChartColumn = {
   id: string;
   /** Under the bar, as "Sat". */
@@ -20,7 +27,7 @@ export type ColumnChartColumn = {
   /** The one with the strong label: the month shown. */
   top: boolean;
   /** The bar's pieces, the first at the bottom; sizes 0 to 1 of the scale. */
-  parts: readonly { tone: ChartTone; size: number }[];
+  parts: readonly ColumnChartPart[];
   /** The words of `title` as a small table, shown on hover and focus; the keyboard reaches it. */
   tip?: { title: string; rows: readonly { label: string; value: string }[] };
   /** Makes the column a link; `name` is read aloud, then `title`. */
@@ -30,12 +37,14 @@ export type ColumnChartColumn = {
 
 export type ColumnChartProps = {
   columns: readonly ColumnChartColumn[];
-  /** Lines behind the bars, each named at the start, as "$24K" at 1. */
+  /** Lines behind the bars, each named at the start, as "$24K" at 1; [] for none. */
   scale: readonly { label: string; size: number }[];
   render?: ChartLinkRender;
 };
 
 const PLOT = "h-[180px] @min-[520px]:h-[230px]";
+/** The lowest part a line of words fits in, on the lower plot. */
+const NUMBER_SIZE = 0.12;
 
 export function ColumnChart({ columns, scale, render }: ColumnChartProps) {
   const chartId = useId();
@@ -43,17 +52,19 @@ export function ColumnChart({ columns, scale, render }: ColumnChartProps) {
     <div className="@container mt-auto font-sans">
       <div className="flex gap-2 pt-2">
         {/* The columns say their own numbers. */}
-        <div aria-hidden="true" className={cn("relative w-9 shrink-0", PLOT)}>
-          {scale.map((line) => (
-            <span
-              key={line.label}
-              className="absolute start-0 translate-y-1/2 text-caption font-[400] text-text-tertiary"
-              style={{ bottom: barPercent(line.size) }}
-            >
-              {line.label}
-            </span>
-          ))}
-        </div>
+        {scale.length > 0 ? (
+          <div aria-hidden="true" className={cn("relative w-9 shrink-0", PLOT)}>
+            {scale.map((line) => (
+              <span
+                key={line.label}
+                className="absolute start-0 translate-y-1/2 text-caption font-[400] text-text-tertiary"
+                style={{ bottom: barPercent(line.size) }}
+              >
+                {line.label}
+              </span>
+            ))}
+          </div>
+        ) : null}
         <div className="relative min-w-0 flex-1">
           <div aria-hidden="true" className={cn("absolute inset-x-0 top-0", PLOT)}>
             {scale.map((line) => (
@@ -122,7 +133,16 @@ function Column({
                   CHART_TONES[part.tone],
                 )}
                 style={{ height: `${(part.size * 100).toFixed(2)}%` }}
-              />
+              >
+                {part.number !== undefined && part.size >= NUMBER_SIZE ? (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-full items-center justify-center text-caption font-[600] text-text-primary tabular-nums"
+                  >
+                    {part.number}
+                  </span>
+                ) : null}
+              </div>
             ) : null,
           )}
         </div>

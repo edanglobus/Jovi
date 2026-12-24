@@ -1387,6 +1387,16 @@ export const getBoard = defineRoute({
           "Late, no tech, not closed, question, balance; the oldest first, balances by tech name",
         ),
       needsYouCount: z.int().min(0).describe("Every row under Needs you, past the listed ones too"),
+      /** Invoices that wait to be paid. Beside `needsYou`: an app fails on a reason it doesn't know. */
+      unpaid: z
+        .object({
+          invoices: z.int().min(1),
+          totalCents: z.int().min(0).describe("What the customers owe, tax too"),
+        })
+        .nullable()
+        .describe(
+          "Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or without job.close. Not in needsYou or needsYouCount",
+        ),
       techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
       totals: z
         .object({

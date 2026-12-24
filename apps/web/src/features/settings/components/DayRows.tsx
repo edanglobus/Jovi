@@ -1,6 +1,7 @@
 // The Settle-up day (B195) and Time zone rows (B474).
+import { zoneOptions } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { settleUpCloses, settleUpDays, zoneOptions, zoneText } from "../business-details";
+import { settleUpCloses, settleUpDays, zoneText } from "../business-details";
 import { useRowForm } from "../hooks/use-row-form";
 import type { DetailsRowProps } from "./ContactRows";
 import { EditableRow, RowForm } from "./SettingRow";

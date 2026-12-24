@@ -1,13 +1,15 @@
 // What both apps' Business settings decide the same way (B476, the web's rules of B474). No words here:
-// each app has its own. The web keeps its copies until its open PRs are in.
-// Spec: agent-os/specs/2026-12-24-0400-phone-business-settings
+// each app has its own.
+// Specs: agent-os/specs/2026-12-24-0400-phone-business-settings, 2026-12-24-1015-web-settings-rules
 import type { BusinessAddress, GooglePlace, TeamMember } from "./contract/identity";
+import { oneLine } from "./control-characters";
 import { toE164 } from "./phone";
 
 export const BUSINESS_NAME_MAX_LENGTH = 80;
 
+/** As the API counts: cleaned first, and an emoji is one character. */
 export function isBusinessName(name: string): boolean {
-  const { length } = name.trim();
+  const { length } = [...oneLine(name)];
   return length > 0 && length <= BUSINESS_NAME_MAX_LENGTH;
 }
 

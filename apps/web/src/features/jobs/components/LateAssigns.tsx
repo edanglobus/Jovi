@@ -1,5 +1,5 @@
-// The page's banners for assigns (B443), sends (B374), closes (B321), corrections (B469)
-// and edits (B550) that failed after their panel closed.
+// The page's banners for assigns (B443), sends (B374), closes (B321), corrections (B469),
+// edits (B550), cancels and Resends (B587) that failed after their panel closed.
 import { t } from "../../../i18n";
 import { Banner } from "../../ui";
 import type { LateFailure } from "../hooks/use-late-failures";
