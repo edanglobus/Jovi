@@ -119,11 +119,21 @@ function same(style, pattern) {
   return values[0][1];
 }
 
-// Node cannot import the .ts file here, and it is one plain object, so read it as text.
+// Node cannot import the .ts file here, and it is one plain object, so read it as text. Its
+// styles name `phoneFont`, which it imports from phone-font.ts.
 function v4Tokens() {
   const code = readFileSync(join(root, "packages/tokens/src/tokens.ts"), "utf8");
-  const body = code.slice(code.indexOf("{"), code.lastIndexOf("}") + 1);
-  return vm.runInNewContext(`(${body})`);
+  const start = code.indexOf("{", code.indexOf("export const tokens"));
+  const body = code.slice(start, code.lastIndexOf("}") + 1);
+  return vm.runInNewContext(`(${body})`, { phoneFont: "Inter" });
+}
+
+/** The one family phone-font.ts, or phone-font.ios.ts on an iPhone, gives the style objects. */
+function phoneFont(platform) {
+  const name = platform === "ios" ? "phone-font.ios.ts" : "phone-font.ts";
+  const path = join(root, "packages/tokens/src", name);
+  assert.ok(existsSync(path), `packages/tokens/src/${name} is missing`);
+  return readFileSync(path, "utf8").match(/export const phoneFont = "([^"]+)"/)?.[1];
 }
 
 const PLATFORMS = ["ios", "android"];
@@ -167,6 +177,31 @@ describe("phone styles from Metro", () => {
       [largeTitle.fontSize, largeTitle.lineHeight, largeTitle.fontWeight, largeTitle.letterSpacing],
       [34, 41, "700", -0.68],
     );
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0142-system-font (B365).
+  it("given the phone styles.css turned into native styles, then font-sans is the one family system-ui on iOS and Inter on Android, the same names as phone-font.ios.ts and phone-font.ts", async () => {
+    const families = {};
+    for (const platform of PLATFORMS) {
+      const { style } = await nativeStyles(platform, ["font-sans"]);
+      families[platform] = style("font-sans").fontFamily;
+    }
+
+    assert.deepEqual(families, { ios: "system-ui", android: "Inter" });
+    assert.deepEqual(families, { ios: phoneFont("ios"), android: phoneFont("android") });
+  });
+
+  it("given the same output, then text-title has weight 600 and font-[500] weight 500 on both, with no family of their own, so weights come from fontWeight", async () => {
+    for (const platform of PLATFORMS) {
+      const { style } = await nativeStyles(platform, ["text-title", "font-[500]"]);
+
+      const title = style("text-title");
+      const medium = style("font-[500]");
+      assert.equal(String(title.fontWeight), "600", platform);
+      assert.equal(String(medium.fontWeight), "500", platform);
+      assert.equal("fontFamily" in title, false, platform);
+      assert.equal("fontFamily" in medium, false, platform);
+    }
   });
 });
 

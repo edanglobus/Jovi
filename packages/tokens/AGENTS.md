@@ -9,6 +9,8 @@ no React, no Node API outside `scripts/` and tests (`pnpm boundaries`).
   value here, then `pnpm --filter @jovi/tokens tokens`
 - `src/theme.css` and `src/tokens.ts` are written by that command. Never edit them; a test fails
   while they are stale. Both are left out of Biome
+- `src/phone-font.ts` and `phone-font.ios.ts`: the one family the phone's style objects name (B365).
+  `src/styles.css` in `@jovi/ui` says the same two names for classes; a test keeps them equal
 - `src/contrast-pairs.ts`: every text/background pair the design uses. Add a pair before a screen
   uses it; `pnpm test` fails a pair under WCAG AA (4.5:1 text, 3:1 non-text)
 - `legacy` is the v3 set screens still use through `@jovi/shared` until B355 deletes it. No new value unless Edan
