@@ -1,22 +1,24 @@
-// My schedule (design Today / My schedule / Agenda and states-today): the tech's own taken jobs
-// for the week across their businesses, by day, with business chips when there are two or more.
-// Still-open jobs from before today show above today (B88); a row opens the job.
-import { type Choice, ChoiceChips, colors, radius, space, textStyles } from "@jovi/ui";
-import { useRouter } from "expo-router";
+// My schedule (B138): the tech's own taken jobs for the week across their businesses, by day, with
+// business chips when there are two or more. Still-open jobs from before today show above today (B88);
+// a row opens the job.
+import { type ScheduleJob, tokens } from "@jovi/shared";
+import { Badge, ChoiceChips, EmptyRow, GroupCard, ListRow, TabPage } from "@jovi/ui";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { AgendaRow } from "../components/AgendaRow";
-import { OfflineNote, ScheduleStateCard } from "../components/ScheduleStateCard";
+import { backOr, ReadNote } from "../../shell";
 import { useMySchedule, useReminderSettings } from "../hooks/use-my-schedule";
 import {
   agendaGroups,
   businessChips,
+  reminderLine,
   rowBusiness,
   rowOpen,
   scheduleView,
+  statusPill,
   subtitle,
+  timeLabel,
 } from "../schedule";
 
 // ChoiceChips takes strings; this stands for "All businesses".
@@ -27,12 +29,13 @@ export function MyScheduleScreen({
 }: {
   onOpenJob: (businessId: string, jobId: string) => void;
 }) {
+  const { top, bottom } = useSafeAreaInsets();
   const { schedule, earlier, state } = useMySchedule();
   const [businessId, setBusinessId] = useState<string | null>(null);
   const data = schedule.data;
   const settings = useReminderSettings(data?.businesses.map((business) => business.id) ?? []);
   const groups = data ? agendaGroups(data, businessId, earlier) : [];
-  const chips: Choice<string>[] = data
+  const chips = data
     ? businessChips(data).map((chip) => ({ value: chip.id ?? ALL, label: chip.label }))
     : [];
   const view = scheduleView({
@@ -41,22 +44,38 @@ export function MyScheduleScreen({
     groups: groups.length,
     chips: chips.length,
   });
-  const retry = () => void schedule.refetch();
+  const note = view.offlineNote ? "offline" : view.card;
 
-  if (view.card && !view.chips && !view.offlineNote) {
+  const row = (job: ScheduleJob) => {
+    const { name, timeZone } = data ? rowBusiness(data, job) : { name: "", timeZone: "UTC" };
+    const { label, ...dot } = statusPill(job.status);
+    const facts = [timeLabel(job, timeZone), name, job.address].filter(Boolean).join(", ");
+    const reminder = reminderLine(job, timeZone, settings);
+    const open = rowOpen(job);
     return (
-      <SafeAreaView style={styles.screen}>
-        <Header subtitle={data ? subtitle(data.businesses.length) : null} />
-        <ScheduleStateCard state={view.card} onRetry={retry} />
-      </SafeAreaView>
+      <ListRow
+        key={job.id}
+        title={job.jobType.name}
+        line={reminder ? `${facts}\n${reminder}` : facts}
+        end={<Badge {...dot}>{label}</Badge>}
+        onPress={() => onOpenJob(open.businessId, open.jobId)}
+      />
     );
-  }
+  };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <Header subtitle={data ? subtitle(data.businesses.length) : null} />
-      <ScrollView contentContainerStyle={styles.content}>
-        {view.offlineNote ? <OfflineNote onRetry={retry} /> : null}
+    <TabPage
+      title={t("mySchedule.title")}
+      {...(data && { subtitle: subtitle(data.businesses.length) })}
+      back={{ label: t("mySchedule.back"), onPress: () => backOr("/today") }}
+      topInset={top}
+    >
+      <ScrollView
+        contentContainerStyle={{ gap: tokens.space[4], paddingBottom: bottom + tokens.space[6] }}
+      >
+        {note && note !== "empty" ? (
+          <ScheduleNote state={note} onRetry={() => void schedule.refetch()} />
+        ) : null}
         {view.chips ? (
           <ChoiceChips
             label={t("mySchedule.pickBusiness")}
@@ -65,62 +84,43 @@ export function MyScheduleScreen({
             onPick={(value) => setBusinessId(value === ALL ? null : value)}
           />
         ) : null}
-        {view.card ? <ScheduleStateCard inline state={view.card} onRetry={retry} /> : null}
-        {groups.map((group) => (
-          <View key={group.title} style={styles.group}>
-            <Text accessibilityRole="header" style={styles.day}>
-              {group.title}
-            </Text>
-            <View style={styles.card}>
-              {group.jobs.map((job) => (
-                <AgendaRow
-                  key={job.id}
-                  job={job}
-                  business={data ? rowBusiness(data, job) : { name: "", timeZone: "UTC" }}
-                  settings={settings}
-                  onOpen={() => {
-                    const target = rowOpen(job);
-                    onOpenJob(target.businessId, target.jobId);
-                  }}
-                />
-              ))}
-            </View>
-          </View>
+        {view.card === "empty" ? (
+          <GroupCard>
+            <EmptyRow
+              icon="calendar"
+              title={t("mySchedule.empty")}
+              body={t("mySchedule.emptyBody")}
+            />
+          </GroupCard>
+        ) : null}
+        {groups.map(({ title, jobs }) => (
+          <GroupCard key={title} title={title} count={t("mySchedule.jobs", { count: jobs.length })}>
+            {jobs.map(row)}
+          </GroupCard>
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </TabPage>
   );
 }
 
-function Header({ subtitle: line }: { subtitle: string | null }) {
-  const router = useRouter();
+function ScheduleNote({
+  state,
+  onRetry,
+}: {
+  state: "loading" | "failed" | "offline";
+  onRetry: () => void;
+}) {
+  if (state === "loading") return <ReadNote text={t("mySchedule.loading")} />;
+  const isError = state === "failed";
   return (
-    <View style={styles.header}>
-      <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={space.md}>
-        <Text style={styles.muted}>{`‹ ${t("mySchedule.back")}`}</Text>
-      </Pressable>
-      <Text accessibilityRole="header" style={styles.title}>
-        {t("mySchedule.title")}
-      </Text>
-      {line ? <Text style={styles.muted}>{line}</Text> : null}
-    </View>
+    <ReadNote
+      isError={isError}
+      text={t(`mySchedule.${state}`)}
+      line={t(`mySchedule.${state}Body`)}
+      retry={{
+        label: t(isError ? "mySchedule.retry" : "mySchedule.checkConnection"),
+        onPress: onRetry,
+      }}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  content: { gap: space.xl, padding: space.lg },
-  group: { gap: space.md },
-  day: { ...textStyles.headline, color: colors.ink },
-  card: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
-  },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});

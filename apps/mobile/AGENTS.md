@@ -37,6 +37,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
+- Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
+  button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
@@ -67,6 +69,12 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - `my-month.ts`, `my-week.ts` and `compare.ts` ask, word and size; `own-pay.ts` is what they share. Never add two employers' money
 - A refused read is `{ refused: code }`, as in Team. Keys start with `ownPayKey(userId)`, with no `placeholderData`: a month must not
   show another month's numbers
+
+## Me, Account and Notifications (B354)
+
+- `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `CodeStep.tsx` the emailed code of both flows
+- The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
+  it follows what the API sends, so a new category changes it too
 
 ## Customers (B507, `features/customers`)
 

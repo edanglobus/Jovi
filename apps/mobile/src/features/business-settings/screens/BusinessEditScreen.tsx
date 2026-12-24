@@ -1,9 +1,10 @@
 // One edit page under Business settings (B476). ../edit.ts says what shows; the part's fields draw it.
-import { Button, FormNote } from "@jovi/ui";
 import { Redirect } from "expo-router";
+import { t } from "../../../i18n";
+import { EditPage, ReadNote } from "../../shell";
+import { backToBusiness } from "../../team";
 import { type EditPart, isEditPart } from "../business";
 import { AddressFields, ContactFields, ReviewsFields, ZoneFields } from "../components/EditFields";
-import { EditPage } from "../components/EditPage";
 import { ShareFields } from "../components/ShareFields";
 import { editTitle, type ReadyView, type Typed } from "../edit";
 import { useBusinessEdit } from "../hooks/use-edit";
@@ -15,16 +16,15 @@ export function BusinessEditScreen({ businessId, part }: { businessId: string; p
 
 function PartPage({ businessId, part }: { businessId: string; part: EditPart }) {
   const { view, set, step, save, readAgain } = useBusinessEdit(businessId, part);
-  const frame = { businessId, title: editTitle(part) };
+  const back = { label: t("businessSettings.back"), onPress: () => backToBusiness(businessId) };
+  const frame = { back, title: editTitle(part) };
   if (view.kind !== "ready") {
     return (
       <EditPage {...frame}>
-        <FormNote announce>{view.text}</FormNote>
-        {view.kind === "failed" ? (
-          <Button variant="secondary" onPress={readAgain}>
-            {view.retry}
-          </Button>
-        ) : null}
+        <ReadNote
+          text={view.text}
+          retry={view.kind === "failed" ? { label: view.retry, onPress: readAgain } : undefined}
+        />
       </EditPage>
     );
   }
@@ -33,7 +33,11 @@ function PartPage({ businessId, part }: { businessId: string; part: EditPart }) 
       {...frame}
       why={view.why}
       problem={view.problem}
-      save={{ isSaving: view.locked, onPress: () => void save() }}
+      save={{
+        label: t("businessSettings.edit.save"),
+        isSaving: view.locked,
+        onPress: () => void save(),
+      }}
     >
       <Fields view={view} onChange={set} onStep={step} />
     </EditPage>

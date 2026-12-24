@@ -1,6 +1,7 @@
-import { LegacyButton as Button, colors, Dialog, space, TabPage, textStyles } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, Dialog, EmptyRow, GroupCard, TabPage } from "@jovi/ui";
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { AppLogo } from "../../brand";
@@ -45,23 +46,20 @@ export function TabScreen({
       {notice}
       <OfflineBar />
       {scroll || tab === "me" ? (
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: room + space.xxl }]}>
+        <ScrollView
+          contentContainerStyle={{ gap: tokens.space[4], paddingBottom: room + tokens.space[6] }}
+        >
           {children}
           {tab === "me" ? <SignOutButton /> : null}
         </ScrollView>
       ) : (
-        (children ?? <ComingSoon room={room} />)
+        (children ?? (
+          <GroupCard>
+            <EmptyRow icon="clock" title={t("tabs.soon")} body={t("tabs.soonBody")} />
+          </GroupCard>
+        ))
       )}
     </TabPage>
-  );
-}
-
-function ComingSoon({ room }: { room: number }) {
-  return (
-    <View style={[styles.empty, { paddingBottom: room }]}>
-      <Text style={styles.emptyTitle}>{t("tabs.soon")}</Text>
-      <Text style={styles.emptyBody}>{t("tabs.soonBody")}</Text>
-    </View>
   );
 }
 
@@ -69,7 +67,9 @@ function SignOutButton() {
   const { warning, busy, signOut, stay, drop } = useSignOut();
   return (
     <>
-      <Button variant="destructive" label={t("me.signOut")} loading={busy} onPress={signOut} />
+      <Button variant="secondary" loading={busy} onPress={signOut}>
+        {t("me.signOut")}
+      </Button>
       {/* Staying is the main button, dropping is red text (design me-sign-out-unsent-changes). */}
       <Dialog
         visible={warning !== null}
@@ -82,10 +82,3 @@ function SignOutButton() {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { gap: space.lg },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.sm },
-  emptyTitle: { ...textStyles.headline, color: colors.ink },
-  emptyBody: { ...textStyles.callout, color: colors.inkMuted },
-});

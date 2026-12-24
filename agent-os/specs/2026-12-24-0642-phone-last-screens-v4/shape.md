@@ -31,7 +31,7 @@ old kit) must wait for parts 2 to 5.
 | `Notice`       | 5         | 3                    | tech job page, History, Job types                    |
 
 `IconButton` and `Dialog` are used by v4 screens and stay. No component of `@jovi/ui` is unused today; only the constant
-`typography` is, and it goes here. Metro ships every export of a door, used or not, so a component costs its bytes until it is deleted.
+`typography` is. It stays until B355: `packages/shared/src/tokens.test.ts` guards it, and that test is not in the list below. Metro ships every export of a door, used or not, so a component costs its bytes until it is deleted.
 
 ## Size
 
@@ -45,7 +45,7 @@ base** on both. The gain comes from the style sheets, frames and rows deleted be
 | `PageSection` (`title`, `children`): gray words over a card   | `@jovi/ui`                     | `BusinessScreen`'s own; Me and Account use it                         |
 | `CardPart` (`title?`, `isFirst`, `isLast`, `children`)        | `@jovi/ui`, beside `GroupCard` | the inside of `CustomerPart`; the inbox uses it, one row a list item  |
 | `EditPage`: gets `back` and the words of Save from its caller | `features/shell`               | `business-settings/EditPage` and `me/EditScreen`                      |
-| `ReadNote` (`text`, `isError?`, `retry?` `{label, onPress}`)  | `features/shell`               | `StateBox`, `ScheduleStateCard`, `OfflineNote`, Account's `StateCard` |
+| `ReadNote` (`text`, `line?`, `isError?`, `retry?`)            | `features/shell`               | `StateBox`, `ScheduleStateCard`, `OfflineNote`, Account's `StateCard` |
 
 Deleted too: `Header`, `SwitchRow`, `NotificationRow`, `NotificationsLinks`, `AgendaRow`, `DeleteCode` (one code step for both screens), unused words in `en.ts`.
 
@@ -117,6 +117,9 @@ All others stay as they are (`inbox.ts` still gives title, business and time apa
 
 - Split into five parts: one PR for about 50 files would hide a mistake in a money screen, and two parts are in open PRs
 - The rows that the picture and the API say differently follow the API
+- Decided while building: "Turn on notifications" is a row that opens the explainer (its button would say the same words twice); the
+  settings page is titled "Notification settings", as its row on Me; the rows of "You hear from us when" are `CheckRow`s with an icon in
+  a round mark, as in the picture; `backOr(href)` in the shell is the one "back, or there" of these pages; ReadNote's `line` keeps My schedule's second sentence
 - `ReadNote` instead of `EmptyState` with Bax for no internet: Bax there is approved for Jobs only
 
 ## Not here

@@ -1,7 +1,7 @@
 // Tech share (B476, design/v4/onboarding/phone-tech-share.png): the percent, big, between − and +, and what
 // it means on one example job. Words and money come from ../tech-share.ts.
 import { SHARE_STEP, tokens } from "@jovi/shared";
-import { Card, colors, FormNote, Icon, radius, space, textStyles } from "@jovi/ui";
+import { Card, FormNote, Icon, PageSection, radius, space, textStyles } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { t } from "../../../i18n";
 import type { ShareExample, SharePartKey } from "../tech-share";
@@ -87,10 +87,7 @@ function Step({
 
 function Example({ title, bar, lines }: ShareExample) {
   return (
-    <View style={styles.example}>
-      <Text accessibilityRole="header" style={styles.exampleTitle}>
-        {title}
-      </Text>
+    <PageSection title={title}>
       <Card>
         <View style={styles.lines}>
           {/* The lines under it say the same in words. */}
@@ -108,7 +105,7 @@ function Example({ title, bar, lines }: ShareExample) {
           ))}
         </View>
       </Card>
-    </View>
+    </PageSection>
   );
 }
 
@@ -145,8 +142,6 @@ const styles = StyleSheet.create({
     borderColor: border.strong,
   },
   pressed: { backgroundColor: tokens.color.semantic.bg.selected },
-  example: { gap: space.sm },
-  exampleTitle: { ...textStyles.subhead, color: colors.inkMuted, paddingHorizontal: space.xs },
   lines: { gap: space.lg },
   bar: { flexDirection: "row", gap: space.xs, height: 28 },
   barPart: { flexBasis: 0, borderRadius: tokens.radius.badge },

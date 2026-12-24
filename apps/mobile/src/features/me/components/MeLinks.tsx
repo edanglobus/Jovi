@@ -1,38 +1,26 @@
-// The Me tab's Account (B44) and Help (B328) rows, same card as the notification rows.
-import { colors, radius, space, textStyles } from "@jovi/ui";
-import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+// The Me tab's "Your account" and Help (design/v4/onboarding/phone-me.png).
+import { GroupCard, ListRow, PageSection } from "@jovi/ui";
+import { router } from "expo-router";
+import { t } from "../../../i18n";
 import { meLinks } from "../me-links";
 
 export function MeLinks() {
-  const router = useRouter();
   return (
-    <View style={styles.card}>
-      {meLinks.map((link, i) => (
-        <Pressable
-          key={link.href}
-          accessibilityRole="button"
-          onPress={() => router.push(link.href)}
-          style={[styles.row, i > 0 && styles.line]}
-        >
-          <Text style={styles.label}>{link.label}</Text>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
-      ))}
-    </View>
+    <>
+      <PageSection title={t("me.account")}>
+        <LinksCard isAccount />
+      </PageSection>
+      <LinksCard isAccount={false} />
+    </>
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
-    overflow: "hidden",
-  },
-  row: { flexDirection: "row", alignItems: "center", minHeight: 52, paddingHorizontal: space.lg },
-  line: { borderTopWidth: 1, borderTopColor: colors.separator },
-  label: { ...textStyles.body, color: colors.ink, flex: 1 },
-  chevron: { ...textStyles.body, color: colors.inkFaint },
-});
+const LinksCard = ({ isAccount }: { isAccount: boolean }) => (
+  <GroupCard>
+    {meLinks
+      .filter((link) => link.isAccount === isAccount)
+      .map(({ label, href }) => (
+        <ListRow key={label} title={label} onPress={() => router.push(href)} />
+      ))}
+  </GroupCard>
+);
