@@ -76,6 +76,7 @@ const job = (parts: Partial<JobsTableRow> = {}): JobsTableRow => ({
   closedAt: null,
   amountCents: null,
   paymentMethod: null,
+  unpaidInvoice: null,
   day: TODAY,
   quotedPriceCents: null,
   needsYou: null,
@@ -128,7 +129,13 @@ const page = (items: JobsTableRow[], parts: Partial<JobsTablePage> = {}): JobsTa
       jobs: items.filter((item) => (item.needsYou ? null : item.day) === day).length,
       totalCents: 0,
     })),
-    totals: { jobs: 23, totalCents: 400000, paidCents: 298000, stillToDoCents: 102000 },
+    totals: {
+      jobs: 23,
+      totalCents: 400000,
+      paidCents: 298000,
+      unpaidCents: 0,
+      stillToDoCents: 102000,
+    },
     needsYouJobs: 0,
     allJobs: 128,
     ...parts,
@@ -491,6 +498,7 @@ describe("permissions", () => {
     closedAt: null,
     amountCents: null,
     paymentMethod: null,
+    unpaidInvoice: null,
   };
 
   it("Given a tech, when Jobs opens, then `searchJobs` is asked and never `searchJobsTable`, and there is no Needs you chip", () => {

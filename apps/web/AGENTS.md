@@ -27,6 +27,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
   Limit: a key must come from code in `src/` that ran (then its word is there, whoever shows it), never from storage, the API or a package
+  (`packages/shared/src/insights/owner-insights.ts` is read too: its words load with Insights)
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
@@ -167,7 +168,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `hooks/use-jobs-pages.ts`: 25 a page, Show older jobs adds the next page by cursor; past Last 7
   days it drops only the filter's start (`up_to_today`, as days ahead come before earlier ones) and
   asks page one with the rows held plus 25 (100 at most). A row's
-  button: Assign tech opens the panel on that job, Call is a `tel:` link. `/v1/calendar`
+  button: Assign tech opens the panel on that job, Call is a `tel:` link, else Mark paid
+  when the row has an `unpaidInvoice` (B373): `useMarkPaid` and `MarkPaidCheck` of the invoices door, keyed by
+  business in `jobs-page.tsx`. Every ask sends `withUnpaid`. `/v1/calendar`
   (`days` 1) once for time zone and tech names.
   Filters are page state. The job opens in the `@jovi/ui/web` `Drawer` (design/v4/side-panel): beside
   the list from 1200 px (`DRAWER_ROOM` on the page), over it below. `JobDrawer` puts the parts together:
@@ -221,13 +224,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   per action and body. Amounts are the last saved answer, else "—". Shared with invoices from `features/ui` (B562): `useTypedForm`, `useOneAction`,
   `PricedItems`, `TaxAndNote`, `CustomerCard`, `ConflictBanner`, `priced.*` words. `useLeaveCheck` asks before unsaved
   text is left, except for a REPLACE (the gate at the end of a session). "Send by email" emails the customer a link to approve or decline (B333)
-- `src/features/invoices/` (B336, B562): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
+- `src/features/invoices/` (B336, B562, B373): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
   (Create invoice until there is one, none on a canceled job; `JobPanel` passes it in with the Estimate card). Both need `job.close` and
   share `invoiceQuery`: the current version, the one a draft fixes, and each version already seen, all read
   again together. `invoiceActions` (`invoices.ts`) is the table of what a version offers.
   `hooks/use-invoice-actions.ts`: one action at a time; the page stays on the version the API answered, then
   reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A send
   reads the draft first and stops if `updatedAt` moved. `use-focus-back.ts`: the focus after a check.
+  `use-mark-paid.ts`: the same check from a list, which holds only id, number and total.
   Looking makes nothing: `CreateInvoice` sends `createInvoice` on a press and the API picks the lines. A draft is a form
   (`use-invoice-draft.ts`); `editInvoice` has no `updatedAt`, so a save reads right before it. `versionOnPage`: typed text
   keeps its draft on the page. `use-paid-way.ts`: a send asks how it was paid, a done job's method is picked
@@ -244,8 +248,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
-  API picks what each card says (`title.kind`) and every number; `owner.ts` turns an answer into
-  words and drawing sizes, `components/*Cards.tsx` draw it. Rows and "See the 5 jobs" (What got
+  API picks what each card says (`title.kind`) and every number; `ownerInsightWords` in `@jovi/shared`
+  (B461, the phone uses it too) turns an answer into words and sizes, `owner.ts` adds links, tips and tables, `components/*Cards.tsx` draw it. Rows and "See the 5 jobs" (What got
   away, B523) open `/jobs` by `jobsDrillHref`. Under 10 jobs ever: `FirstJobs` in place
   of the charts; payroll, the exports and the month picker stay. Settle up shows only when Money shows the business
   (`showsInMoney`). The

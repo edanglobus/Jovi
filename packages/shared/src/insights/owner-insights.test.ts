@@ -1,0 +1,242 @@
+// Spec: agent-os/specs/2026-12-24-0143-phone-insights (B461), "Shared": the words and rules both apps need for Insights.
+// Assumed door, through @jovi/shared:
+//   insightTexts: the `insights.*` words both apps spread into their en.ts
+//   ownerInsightWords({ t, money, personName, sourceName, methodName, reasonName }): each app's own translator, whole
+//     dollars and names. Gives the web's functions of `owner.ts` by their names: keptCard(insights), numberItems,
+//     moneyWent, jobTypesCard, techsCard, busyCard, gotAwayCard, areasCard, leadSourcesCard, paymentsCard, and
+//     firstJobsCards(first, timeZone, now). No link and no app's own part in what they give
+import { describe, expect, it } from "vitest";
+import * as shared from "../index";
+import { createTranslator, monthChoices, type OwnerInsights, ownerInsightsSchema } from "../index";
+
+// A phone's Intl, as in apps/mobile/vitest.setup.ts: only this file's own copy changes.
+const ON_PHONES = new Set(["DateTimeFormat", "NumberFormat", "Collator", "getCanonicalLocales"]);
+for (const name of Object.getOwnPropertyNames(Intl)) {
+  if (!ON_PHONES.has(name)) Reflect.deleteProperty(Intl, name);
+}
+Reflect.deleteProperty(Intl.NumberFormat.prototype, "formatToParts");
+
+const id = (end: string) => `0193b6a0-7c00-7000-8000-0000000000${end}`;
+const [DANI, LOCKOUT, SAFE] = [id("a3"), id("e2"), id("e5")];
+
+const numbers = (chargedCents: number, keptCents: number, techPayCents: number) => ({
+  chargedCents,
+  keptCents,
+  techPayCents,
+  partsCents: chargedCents - keptCents - techPayCents,
+  jobsDone: 10,
+  jobsCanceled: 1,
+  averageCents: Math.round(chargedCents / 10),
+  cancelRateBasisPoints: 909,
+});
+const NOW = numbers(200000, 110000, 60000);
+const type = (jobTypeId: string, name: string, keptCents: number, isBestPerJob: boolean) => ({
+  jobTypeId,
+  name,
+  jobsDone: 5,
+  keptCents,
+  keptPerJobCents: keptCents / 5,
+  isBestPerJob,
+});
+
+/** A small December 22, 2026; throws when it is not an answer the API could send. */
+const answer = (parts: Partial<OwnerInsights> = {}): OwnerInsights =>
+  ownerInsightsSchema.parse({
+    timeZone: "America/Chicago",
+    month: "2026-12",
+    isRunning: true,
+    throughDay: 22,
+    tech: null,
+    numbers: NOW,
+    before: { month: "2026-11", throughDay: 22, numbers: numbers(180000, 90000, 60000) },
+    expected: { keptCents: 130000, jobsAdded: 2, jobsWithoutPrice: 1 },
+    keptByDay: {
+      month: [
+        { day: 1, keptCents: 0 },
+        { day: 22, keptCents: 110000 },
+      ],
+      booked: [
+        { day: 22, keptCents: 110000 },
+        { day: 31, keptCents: 130000 },
+      ],
+      before: [{ day: 30, keptCents: 65000 }],
+    },
+    whereMoneyWent: {
+      title: { kind: "kept_share", keptBasisPoints: 5500 },
+      months: monthChoices("2026-12")
+        .slice(0, 6)
+        .reverse()
+        .map((month) => ({ month, ...NOW })),
+      bestMonth: "2026-12",
+    },
+    jobTypes: {
+      title: {
+        kind: "most_kept_and_best_per_job",
+        mostKeptId: LOCKOUT,
+        bestPerJobId: SAFE,
+        timesTenths: 28,
+      },
+      mostDoneIds: [LOCKOUT],
+      rows: [type(LOCKOUT, "Lockout", 60000, false), type(SAFE, "Safe opening", 50000, true)],
+    },
+    techs: {
+      title: { kind: "one_tech", techId: DANI },
+      rows: [{ techId: DANI, name: null, ...NOW, best: [] }],
+    },
+    nextToTechs: null,
+    busyHours: {
+      fromMonth: "2026-10",
+      title: { kind: "busiest", weekday: 5, fromHour: 20, toHour: 24, jobs: 9, jobsInMonth: 3 },
+      blocks: Array.from({ length: 84 }, (_, index) => ({
+        weekday: Math.floor(index / 12),
+        startHour: (index % 12) * 2,
+        jobs: 0,
+      })),
+    },
+    gotAway: {
+      jobs: 1,
+      quotedCents: 9000,
+      jobsWithoutPrice: 0,
+      byReason: [{ reason: "price_too_high", jobs: 1, quotedCents: 9000, jobsWithoutPrice: 0 }],
+    },
+    areas: {
+      title: null,
+      rows: [
+        {
+          area: null,
+          jobsDone: 10,
+          chargedCents: 200000,
+          keptCents: 110000,
+          keptPerJobCents: 11000,
+        },
+      ],
+    },
+    leadSources: {
+      title: { kind: "most_jobs", leadSource: "google", jobs: 10 },
+      rows: [{ leadSource: "google", jobsDone: 10, chargedCents: 200000 }],
+    },
+    payments: {
+      paidToTechsCents: 80000,
+      paidToBusinessCents: 120000,
+      rows: [{ method: "cash", jobsDone: 10, chargedCents: 200000 }],
+    },
+    firstJobs: null,
+    ...parts,
+  });
+
+const dollars = (cents: number) => `${cents < 0 ? "-" : ""}$${Math.abs(cents) / 100}`;
+/** The words as an app makes them, with names that can be told from the shared ones. */
+const wordsOf = () =>
+  shared.ownerInsightWords({
+    t: createTranslator({ locale: "en-US", texts: shared.insightTexts }),
+    money: dollars,
+    personName: (name: string | null) => name ?? "App's removed person",
+    sourceName: (source: string) => `App's ${source}`,
+    methodName: (method: string) => `App's ${method}`,
+    reasonName: (reason: string) => `App's ${reason}`,
+  });
+/** Every text of a card, without the names of its fields. */
+const text = (one: unknown): string => {
+  if (typeof one === "string") return one;
+  return one && typeof one === "object" ? Object.values(one).map(text).join("\n") : "";
+};
+
+describe("the shared words and rules of Insights", () => {
+  it("Given `insightTexts` in `@jovi/shared`, then it has the `insights.*` words both apps say", () => {
+    const texts: Record<string, unknown> = shared.insightTexts;
+
+    expect(Object.keys(texts).every((key) => key.startsWith("insights."))).toBe(true);
+    expect(texts).toMatchObject({
+      "insights.keptThisMonth": "You kept this month",
+      "insights.keepOfHundred": "You keep {amount} of every $100 you charge",
+      "insights.gotAway": "What got away",
+    });
+  });
+
+  it("Given `ownerInsightWords`, then a title is picked by its `kind`, with the app's own money and names", () => {
+    const words = wordsOf();
+    const insights = answer();
+
+    expect(words.keptCard(insights)).toMatchObject({
+      topic: "You kept this month",
+      title: "$1100",
+      line: expect.stringMatching(/^About \$1300 by December 31, with the 2 jobs already booked/),
+    });
+    expect(text(words.moneyWent(insights))).toContain("You keep $55 of every $100 you charge");
+    expect(text(words.jobTypesCard(insights))).toMatch(/Safe opening keeps you 2\.8 times more/);
+    expect(text(words.busyCard(insights))).toContain("Friday, 8 PM to 12 AM, is your busiest time");
+    expect(text(words.techsCard(insights))).toContain("App's removed person");
+    expect(text(words.leadSourcesCard(insights))).toContain("App's google");
+    expect(text(words.paymentsCard(insights))).toContain("App's cash");
+    expect(text(words.gotAwayCard(insights))).toContain("App's price_too_high");
+    expect(text(words.areasCard(insights))).toMatch(/What you kept, by area.*No area/s);
+  });
+
+  it("Given a loss, then the kept line goes below 0, on one scale with the lines beside it", () => {
+    const keptByDay = {
+      month: [
+        { day: 1, keptCents: 0 },
+        { day: 22, keptCents: -20000 },
+      ],
+      booked: [],
+      before: [{ day: 30, keptCents: 60000 }],
+    };
+
+    const { chart } = wordsOf().keptCard(answer({ keptByDay }));
+
+    const sizes = chart.lines.map(({ id: line, points }) => [line, points.map(({ size }) => size)]);
+    expect(sizes).toEqual([
+      ["month", [0.25, 0]],
+      ["before", [1]],
+    ]);
+  });
+
+  it("Given what the shared rules give, then it has no link: each app adds its own", () => {
+    const words = wordsOf();
+    const insights = answer();
+
+    const all = [
+      words.jobTypesCard(insights),
+      words.techsCard(insights),
+      words.leadSourcesCard(insights),
+      words.paymentsCard(insights),
+      words.gotAwayCard(insights),
+      words.moneyWent(insights),
+    ];
+
+    expect(JSON.stringify(all)).not.toMatch(/"href"|\/jobs\?|\/insights/);
+  });
+
+  it("Given the shared rules, then they run with only the `Intl` a phone has", () => {
+    const words = wordsOf();
+    const first = {
+      jobsDone: 1,
+      jobsToGo: 9,
+      chargedCents: 20000,
+      keptCents: 13000,
+      mostKeptJobId: null,
+      jobs: [
+        {
+          jobId: id("f1"),
+          jobTypeName: "Rekey",
+          techId: DANI,
+          techName: "Dani",
+          // 9 PM on Monday in Chicago: the 22nd in UTC.
+          closedAt: "2026-12-22T03:00:00.000Z",
+          keptCents: 13000,
+        },
+      ],
+    };
+
+    const cards = words.firstJobsCards(
+      first,
+      "America/Chicago",
+      new Date("2026-12-22T18:00:00.000Z"),
+    );
+
+    expect("PluralRules" in Intl).toBe(false);
+    expect(text(words.numberItems(answer()))).toMatch(/\$2000.*\$1800 by Nov 22/s);
+    expect(text(cards)).toContain("Dani, Monday");
+    expect(text(cards)).toContain("9 more jobs and this page can compare");
+  });
+});

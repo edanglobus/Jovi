@@ -1,5 +1,6 @@
-// Postgres side of JobsTableRepo: jobs.jobs_table (migration 20261222183000, cancel reason 20261223232000).
-import { needsYouReasons } from "@jovi/shared";
+// Postgres side of JobsTableRepo: jobs.jobs_table (migration 20261222183000, cancel reason 20261223232000,
+// unpaid 20261224090100).
+import { tableReasons } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobsTableRepo, JobsTableRows } from "../../application/ports";
@@ -8,7 +9,7 @@ import { listItem, listRow } from "./job-search.repo";
 const tableRow = listRow
   .extend({
     day: z.iso.date(),
-    needs_you: z.enum(needsYouReasons).nullable(),
+    needs_you: z.enum(tableReasons).nullable(),
     place: z.int(),
     days_ago: z.int(),
     late_since: utc.nullable(),
@@ -36,7 +37,12 @@ const tableAnswer = z
     groups: z.array(
       z.object({ day: z.iso.date().nullable(), jobs: z.int(), total_cents: z.int() }),
     ),
-    totals: z.object({ jobs: z.int(), paid_cents: z.int(), still_to_do_cents: z.int() }),
+    totals: z.object({
+      jobs: z.int(),
+      paid_cents: z.int(),
+      unpaid_cents: z.int(),
+      still_to_do_cents: z.int(),
+    }),
     needs_you_jobs: z.int(),
     all_jobs: z.int(),
   })
@@ -49,8 +55,9 @@ const tableAnswer = z
       groups: a.groups.map((g) => ({ day: g.day, jobs: g.jobs, totalCents: g.total_cents })),
       totals: {
         jobs: a.totals.jobs,
-        totalCents: a.totals.paid_cents + a.totals.still_to_do_cents,
+        totalCents: a.totals.paid_cents + a.totals.unpaid_cents + a.totals.still_to_do_cents,
         paidCents: a.totals.paid_cents,
+        unpaidCents: a.totals.unpaid_cents,
         stillToDoCents: a.totals.still_to_do_cents,
       },
       needsYouJobs: a.needs_you_jobs,
@@ -65,7 +72,7 @@ export function createJobsTableRepo(db: Db): JobsTableRepo {
         const [row] = await query<{ answer: unknown }>(
           `select jobs.jobs_table($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                                   $15, $16, $17, $18, $19, $20, $21, $22, $23,
-                                  $24, $25, $26) as answer`,
+                                  $24, $25, $26, $27, $28) as answer`,
           [
             r.businessId,
             r.term,
@@ -93,6 +100,8 @@ export function createJobsTableRepo(db: Db): JobsTableRepo {
             r.cancelKinds,
             r.canceledFrom,
             r.canceledTo,
+            r.unpaid,
+            r.withUnpaid,
           ],
         );
         return tableAnswer.parse(row?.answer);

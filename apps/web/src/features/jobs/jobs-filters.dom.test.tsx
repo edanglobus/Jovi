@@ -48,7 +48,7 @@ vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).
 vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fakeAuth);
 
 const FILTER_PARTS = ["statuses", "techIds", "paymentMethods", "from", "to", "q", "needsYou"];
-const PLAIN = { businessId: A, limit: 25 };
+const PLAIN = { businessId: A, limit: 25, withUnpaid: true };
 
 beforeEach(setUp);
 afterEach(tearDown);
@@ -63,17 +63,23 @@ describe("web Jobs v4 header, views and search", () => {
     expect(words(title?.nextElementSibling)).toBe("What needs you first, then day by day.");
   });
 
-  it("Given the page opens, then it asks `searchJobsTable` with `businessId` and `limit` 25, no status, no date and no `needsYou`, and All jobs is picked", async () => {
+  it("Given the page opens, then it asks `searchJobsTable` with `businessId` and `limit` 25, `withUnpaid: true`, no status, no date and no `needsYou`, and All jobs is picked", async () => {
     await open(<JobsPage />);
 
     expect(api.asked).toEqual([PLAIN]);
     expect(pickedView()).toEqual(["All jobs"]);
   });
 
-  it("Given the views, then they are All jobs, Needs you, In progress and Canceled, with no Unpaid", async () => {
+  it("Given the views, then they are All jobs, Needs you, In progress, Unpaid and Canceled, in that order", async () => {
     await open(<JobsPage />);
 
-    expect(views().map(words)).toEqual(["All jobs", "Needs you", "In progress", "Canceled"]);
+    expect(views().map(words)).toEqual([
+      "All jobs",
+      "Needs you",
+      "In progress",
+      "Unpaid",
+      "Canceled",
+    ]);
   });
 
   it('Given `needsYouJobs` is 3, then the view reads "Needs you 3"; given 0 or no answer yet, then "Needs you"', async () => {

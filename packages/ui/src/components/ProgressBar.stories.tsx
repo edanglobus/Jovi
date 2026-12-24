@@ -24,3 +24,11 @@ export const Values: StoryObj = {
     </Card>
   ),
 };
+
+export const Steps: StoryObj = {
+  render: () => (
+    <Card>
+      <ProgressBar steps label="7 more jobs" value={3} max={10} />
+    </Card>
+  ),
+};

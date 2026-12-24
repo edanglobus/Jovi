@@ -24,6 +24,7 @@ const row = (id: string): JobListItem => ({
   closedAt: null,
   amountCents: null,
   paymentMethod: null,
+  unpaidInvoice: null,
 });
 
 it("Given a still-open job from before today, when its close or hand back is taken and the network is lost, then its row leaves My schedule, a read on its way does not bring it back, and other rows stay", async () => {

@@ -22,6 +22,7 @@ const danisJob: JobListItem = {
   closedAt: null,
   amountCents: 18000,
   paymentMethod: "cash",
+  unpaidInvoice: null,
 };
 
 describe("Removed person on the phone customer card", () => {
