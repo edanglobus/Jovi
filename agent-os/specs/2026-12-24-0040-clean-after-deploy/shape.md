@@ -28,7 +28,7 @@ A deploy migrates first, then starts the new API, and keeps the old one when tha
 
 ## What changes
 
-**One migration**, `supabase/migrations/20261224090000_clean_after_deploy.sql` (a later number if
+**One migration**, `supabase/migrations/20261224100000_clean_after_deploy.sql` (a later number if
 `pre-develop` moved past it). No table, column or row changes. Three plain `drop function`, with the
 full argument types, no `cascade`. Three `create or replace` from their newest body, only the
 condition gone, so grants and arguments stay:
