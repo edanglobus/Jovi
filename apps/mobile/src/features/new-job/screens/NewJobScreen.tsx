@@ -3,7 +3,6 @@
 // Business row and sheet (B80): design/mobile/new-new-job-extras-sign-out-and-notices N.1 and N.2; logic
 // in ../hooks/use-business-choice.ts. Pick techs (B79): owner-companion-new-job, Pick technicians.
 import { colors } from "@jovi/ui";
-import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,12 +12,11 @@ import { BusinessPickerSheet } from "../components/BusinessPickerSheet";
 import { BusinessRow } from "../components/BusinessRow";
 import { NewJobForm } from "../components/NewJobForm";
 import { PickTechs } from "../components/PickTechs";
+import { closeSheet } from "../hooks/close-sheet";
 import { useBusinessChoice } from "../hooks/use-business-choice";
 import { useNewJob } from "../hooks/use-new-job";
 import type { LastBusinessStore } from "../last-business-store";
 import { pickStepView } from "../pick-techs";
-
-const close = () => (router.canGoBack() ? router.back() : router.replace("/today"));
 
 /** Route params from a calendar slot; all empty from the tab bar's "+". */
 type SlotRoute = Partial<Record<keyof SlotParams, string>>;
@@ -108,7 +106,7 @@ function NewJobSheet(props: {
   businessRow: ReactNode;
 }) {
   const { businessRow, ...options } = props;
-  const form = useNewJob({ ...options, onCreated: close });
+  const form = useNewJob({ ...options, onCreated: closeSheet });
   if (form.pick) {
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
@@ -125,7 +123,7 @@ function NewJobSheet(props: {
       </SafeAreaView>
     );
   }
-  return <NewJobForm form={form} businessRow={businessRow} onClose={close} />;
+  return <NewJobForm form={form} businessRow={businessRow} onClose={closeSheet} />;
 }
 
 const styles = StyleSheet.create({

@@ -78,8 +78,14 @@ export function withPick(
 }
 
 /** The line under When while there is no zone to pick a time in; Now still works. */
-export function whenNote(zone: { timeZone: string | undefined; failed: boolean }): string | null {
+export function whenNote(zone: {
+  timeZone: string | undefined;
+  failed: boolean;
+  /** No business is picked yet (Add a job). */
+  needsBusiness?: boolean;
+}): string | null {
   if (zone.timeZone !== undefined) return null;
+  if (zone.needsBusiness) return t("addJob.zoneNeedsBusiness");
   return t(zone.failed ? "newJob.zoneFailed" : "newJob.zoneLoading");
 }
 
