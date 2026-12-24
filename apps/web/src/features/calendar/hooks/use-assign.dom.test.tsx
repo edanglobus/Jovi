@@ -1225,7 +1225,7 @@ describe("calendar assign an erased tech", () => {
     expect(clean(preview())).toContain("Removed person · 5:00 PM · preview");
   });
 
-  it('Given a busy tech whose name the API answers as "", when the assign answers 409 `tech_busy`, then the check reads "Removed person is busy then", its text names them and the last button is "Assign to Removed person anyway"', async () => {
+  it('Given a busy tech whose name the API answers as "", when the assign answers 409 `tech_busy`, then the check reads "Removed person is busy then", its text names them and the button before the safe one is "Assign to Removed person anyway" (B549, before: the last)', async () => {
     erase(MIKE);
     world.assign = busyAnswer;
     await open();
@@ -1236,7 +1236,7 @@ describe("calendar assign an erased tech", () => {
 
     expect(clean(busy())).toContain("Removed person is busy then");
     expect(clean(busy())).toContain("Removed person has Outlet repair 4:30–5:30 PM");
-    expect(clean([...(busy()?.querySelectorAll("button") ?? [])].at(-1))).toBe(
+    expect(clean([...(busy()?.querySelectorAll("button") ?? [])].at(-2))).toBe(
       "Assign to Removed person anyway",
     );
   });

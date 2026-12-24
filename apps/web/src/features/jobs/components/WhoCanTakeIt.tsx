@@ -2,17 +2,7 @@
 // and the Tech busy check over the panel (B255).
 import { Button, DrawerNote, DrawerPeople, DrawerPerson, DrawerSection } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import {
-  buttonStyle,
-  Dialog,
-  Icon,
-  muted,
-  Button as OldButton,
-  OverPanel,
-  offStyle,
-  text,
-  timeText,
-} from "../../ui";
+import { PanelCheck, timeText } from "../../ui";
 import { busyButtons, busyText, type PanelTech } from "../assign";
 import type { ChooseTechView } from "../hooks/use-choose-tech";
 
@@ -87,25 +77,13 @@ export function TechBusyCheck({ choose }: { choose: ChooseTechView }) {
   const words = busyText(busy, list.free);
   const buttons = busyButtons();
   return (
-    <OverPanel>
-      <Dialog title={words.title} onClose={choose.onPickAnother} icon={<Icon name="warning" />}>
-        <p style={{ ...text("body"), ...muted, margin: 0 }}>{words.body}</p>
-        <OldButton onPress={choose.onPickAnother}>{buttons.main}</OldButton>
-        <button
-          type="button"
-          onClick={choose.onAssignAnyway}
-          disabled={choose.sending}
-          style={{
-            ...buttonStyle("ghost"),
-            border: "none",
-            background: "transparent",
-            color: "var(--color-accent)",
-            ...(choose.sending && offStyle),
-          }}
-        >
-          {buttons.anyway}
-        </button>
-      </Dialog>
-    </OverPanel>
+    <PanelCheck
+      icon="warning"
+      title={words.title}
+      description={words.body}
+      main="stay"
+      stay={{ label: buttons.main, onPress: choose.onPickAnother }}
+      go={{ label: buttons.anyway, onPress: choose.onAssignAnyway, disabled: choose.sending }}
+    />
   );
 }

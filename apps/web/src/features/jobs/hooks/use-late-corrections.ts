@@ -1,44 +1,24 @@
-// Corrections whose answer comes after their form went (B469): the panel closed, moved to another job,
-// or the same job was opened again. A failure is said on the page, or in the panel when its job is open.
-import { useEffect, useRef, useState } from "react";
+// Corrections whose answer comes after their form went (B469): `useLateSaves` with the correction's words
+// and the opening of the panel each was sent from.
+import { useEffect, useRef } from "react";
 import { lateCorrection } from "../correction";
-import { useLateFailures } from "./use-late-failures";
+import { type LateSend, useLateSaves } from "./use-late-saves";
 
-type Sent = {
-  businessId: string;
-  jobId: string;
-  /** Kept with the call: the job may leave the page before its answer. */
-  jobTitle: string;
-  /** The opening of the panel it was sent from: the same job opened again is another form. */
-  visit: number;
-};
+/** `visit`: the opening of the panel it was sent from. The same job opened again is another form. */
+type Sent = LateSend & { visit: number };
 
 export function useLateCorrections(businessId: string | null, jobId: string | null) {
-  const { late, add, drop } = useLateFailures<Sent>(businessId, jobId);
-  const [earlier, setEarlier] = useState<ReturnType<typeof lateCorrection> | null>(null);
+  const saves = useLateSaves<Sent>(businessId, jobId, ({ jobTitle }, code) =>
+    lateCorrection(jobTitle, code),
+  );
   const visit = useRef(0);
-  const openJob = useRef(jobId);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another job, or none, is open
   useEffect(() => {
-    openJob.current = jobId;
     visit.current += 1;
   }, [jobId]);
   return {
+    ...saves,
     visitNow: () => visit.current,
     isHere: (sent: Sent) => sent.visit === visit.current,
-    fail: (sent: Sent, code: string | null) => {
-      if (openJob.current === sent.jobId) setEarlier(lateCorrection(sent.jobTitle, code));
-      else add({ code, send: sent });
-    },
-    forget: () => setEarlier(null),
-    /** The open job's older try, for its panel. */
-    notice: earlier && { title: earlier.title, body: earlier.reason },
-    /** The same in one line, for its form. */
-    line: earlier && `${earlier.title}. ${earlier.reason}`,
-    /** For the page's banners. */
-    late: late.map(({ code, send }) => ({
-      jobId: send.jobId,
-      ...lateCorrection(send.jobTitle, code),
-      onClose: () => drop(send.jobId),
-    })),
   };
 }

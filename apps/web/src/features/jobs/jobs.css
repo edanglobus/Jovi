@@ -1,0 +1,14 @@
+/* The full size photo (B549): the card is as wide as its photo, and a tall one fits the window. */
+.photo-dialog {
+  inline-size: fit-content;
+  min-inline-size: min(440px, 100%);
+  max-inline-size: min(960px, 100%);
+}
+
+.photo-full {
+  align-self: center;
+  max-inline-size: 100%;
+  max-block-size: max(160px, calc(100dvh - 240px));
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}

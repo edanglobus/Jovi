@@ -1,11 +1,12 @@
-// Full size close photo over the page (B314, design 269:13899): title, Close, the photo and the
-// caption. Esc or Close goes back to the drawer; focus returns to the photo. No zoom on web.
+// Full size close photo over the panel (B314, B549): the job's title, the photo, its caption and Close.
+// Its size: ../jobs.css. No zoom on web.
 import type { JobListItem } from "@jovi/shared";
-import { useEffect, useId, useRef } from "react";
+import { Button, Dialog } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { drawerKeyDown, FOCUSABLE, Icon, muted, OverPanel, text } from "../../ui";
+import { muted, text, useOpenerFocus } from "../../ui";
 import { photoOverlay } from "../close-photo";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
+import "../jobs.css";
 
 export function PhotoOverlay({
   job,
@@ -18,12 +19,10 @@ export function PhotoOverlay({
 }) {
   if (!closePhoto?.overlayOpen || !closePhoto.photo) return null;
   return (
-    <OverPanel>
-      <OpenOverlay
-        view={photoOverlay(job, closePhoto.photo, timeZone)}
-        onClose={closePhoto.onCloseOverlay}
-      />
-    </OverPanel>
+    <OpenOverlay
+      view={photoOverlay(job, closePhoto.photo, timeZone)}
+      onClose={closePhoto.onCloseOverlay}
+    />
   );
 }
 
@@ -34,64 +33,24 @@ function OpenOverlay({
   view: ReturnType<typeof photoOverlay>;
   onClose: () => void;
 }) {
-  const titleId = useId();
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
-    return () => before?.focus();
-  }, []);
+  const returnTo = useOpenerFocus();
   return (
-    <div
-      ref={panel}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      tabIndex={-1}
-      onKeyDown={(event) =>
-        drawerKeyDown(event, onClose, () => [
-          ...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE),
-        ])
-      }
-      style={{
-        position: "fixed",
-        inset: 0,
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-lg)",
-        padding: "var(--space-xl)",
-        background: "var(--color-ink)",
-        outline: "none",
+    <Dialog
+      open
+      returnTo={returnTo}
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
-    >
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 id={titleId} style={{ ...text("title2"), margin: 0, color: "var(--color-surface)" }}>
-          {view.title}
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            ...text("headline"),
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-xs)",
-            border: "none",
-            background: "none",
-            color: "var(--color-surface)",
-            cursor: "pointer",
-          }}
-        >
-          <Icon name="x" size={16} />
+      title={view.title}
+      className="photo-dialog"
+      footer={
+        <Button size="sm" variant="secondary" onClick={onClose}>
           {t("jobs.closePhoto.close")}
-        </button>
-      </header>
-      <img
-        src={view.url}
-        alt={t("jobs.closePhoto.title")}
-        style={{ flex: 1, minBlockSize: 0, objectFit: "contain" }}
-      />
-      <p style={{ ...text("caption"), ...muted, margin: 0, textAlign: "center" }}>{view.caption}</p>
-    </div>
+        </Button>
+      }
+    >
+      <img src={view.url} alt={t("jobs.closePhoto.title")} className="photo-full" />
+      <p style={{ ...text("caption"), ...muted, margin: 0 }}>{view.caption}</p>
+    </Dialog>
   );
 }

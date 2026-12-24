@@ -289,6 +289,7 @@ function Body({
   sendFree,
   resend,
   close,
+  edit,
   closePhoto,
   documents,
   timeZone,
@@ -315,6 +316,7 @@ function Body({
         job={detail.job}
         closeNotice={close?.notice}
         correctionNotice={correction.shown ? correction.notice : null}
+        editNotice={edit?.notice ?? null}
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
       {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}
