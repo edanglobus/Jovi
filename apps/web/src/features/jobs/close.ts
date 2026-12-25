@@ -213,9 +213,10 @@ export function splitWords(
   name: string,
 ): { lines: DrawerLine[]; note: string } {
   if (hasNoSplit(preview)) {
+    // The whole amount, parts and all: not what is left after them.
     const value = money(preview.businessShareCents);
     return {
-      lines: [{ key: "you", label: t("jobs.money.youKeep"), value, look: "positive" }],
+      lines: [{ key: "you", label: t("jobs.close.toYourBusiness"), value, look: "positive" }],
       note: t("jobs.close.noteNoSplit"),
     };
   }

@@ -90,7 +90,7 @@ describe("Close the job: the split", () => {
   });
 
   // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
-  it("Given an owner's own job, then the business keeps it all; a tech whose share is 0 but who holds the money still gives it", () => {
+  it("Given an owner's own job, then it all goes to the business; a tech whose share is 0 but who holds the money still gives it", () => {
     const none = { techPercent: 0, techPartsCents: 0, techCutCents: 0, techShareCents: 0 };
     const own = preview({
       ...none,
@@ -105,7 +105,7 @@ describe("Close the job: the split", () => {
     expect(cards[0]).toEqual({
       kind: "split",
       lines: [
-        { key: "business", label: "The business keeps", amount: "$200.00", look: "positive" },
+        { key: "business", label: "Goes to the business", amount: "$200.00", look: "positive" },
       ],
       note: "No split: all of it goes to the business.",
     });

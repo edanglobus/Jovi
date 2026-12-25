@@ -224,9 +224,9 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000090a0');
 select is(
   array[pg_temp.preview('d3'), jobs.close_view('00000000-0000-0000-0000-00000000900a', pg_temp.job('d3'), 'done')],
   array_fill(jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a0',
-                                'tech_percent', 0, 'business_percent', 40, 'tech_owns', true,
+                                'tech_percent', 25, 'business_percent', 40, 'tech_owns', true,
                                 'job_percent', null, 'job_type_percent', null), array[2]),
-  'Given the owner on the job, when they preview or close it, then the answer says the tech owns the business, at 0%'
+  'Given the owner on the job, when they preview or close it, then the answer says the tech owns the business'
 );
 select pg_temp.as_owner();
 insert into identity.memberships (business_id, user_id, role_id, tech_percent) values

@@ -443,7 +443,7 @@ describe("the split", () => {
   });
 
   // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
-  it("Given an owner's own job, then one line says You keep it all, and no line is between them and the business", async () => {
+  it("Given an owner's own job, then one line says it all goes to the business, and no line is between them and the business", async () => {
     api.answers.previewJobClose = () =>
       ok(
         split({
@@ -461,9 +461,9 @@ describe("the split", () => {
     await pick("Cash");
     await wait(400);
 
-    expect(panel()).toMatch(/You keep\s?\$140\.00/);
+    expect(panel()).toMatch(/Goes to your business\s?\$140\.00/);
     expect(panel()).toContain("No split: all of it goes to the business.");
-    expect(panel()).not.toMatch(/You give Dani|Dani (keeps|gives|gets)/);
+    expect(panel()).not.toMatch(/You (give|keep)|Dani (keeps|gives|gets)/);
   });
 
   it('Given the business has the money and paid for a part, then the last line is "Your share with your parts back", not "You keep"', async () => {

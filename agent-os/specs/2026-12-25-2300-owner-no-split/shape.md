@@ -17,10 +17,21 @@ Insights counts the same way.
 
 ## Words
 
-Phone: "Customer paid" and "The business keeps", title "Job closed". Web: one line "You keep". Both know it from the
+Phone: "Customer paid" and "Goes to the business", title "Job closed". Web: "Goes to your business". It is the whole
+amount, parts and all, so it does not say "keeps". Both know it from the
 answer: a percent, a share and a move of 0. So a tech at 0% sees the same, which is as true. No contract change.
 
+## Deploy
+
+The database goes first: an API from before splits as it did, and this API needs `tech_owns`. Staging and prod have no
+migration job yet, so there the migration is applied by hand before the API.
+
 ## Out of scope
+
+- The screens that show or set a tech's percent (the job's tech share, Team, the business default's text, Insights of one
+  tech) still show a percent for an owner that no close uses: B642
+- A corrected amount of such a job moves no balance, so, like every correction with no difference, it writes no ledger
+  line: the reason is not kept, the audit log has the change
 
 - Jobs closed before stay as they are: the ledger is append-only. The owner can clear the balance with a settle-up
 - The form still asks who has the money and who paid parts; the answer changes nothing for an owner

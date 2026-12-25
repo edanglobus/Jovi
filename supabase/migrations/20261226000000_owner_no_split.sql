@@ -1,11 +1,12 @@
 -- An owner who does the job has no split (B641): all goes to the business.
 -- Spec: agent-os/specs/2026-12-25-2300-owner-no-split
--- Jobs closed before keep their split. Same arguments and answers, one key more.
+-- Jobs closed before keep their split. Same arguments and answers, one key more: the
+-- percent stays as set, so an API from before this one splits as it did.
 
 create or replace function identity.split_percents(business uuid, tech uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-           'tech_percent', case when r.key = 'owner' then 0 else m.tech_percent end,
+           'tech_percent', m.tech_percent,
            'business_percent', b.default_tech_percent,
            'tech_owns', coalesce(r.key = 'owner', false))
     from identity.businesses b
@@ -26,7 +27,7 @@ language sql stable set search_path = '' as $$
          (s.percents ->> 'tech_percent')::smallint,
          j.customer_id
     from jobs.jobs j
-    cross join lateral (select identity.split_percents(j.business_id, j.tech_id) as percents) s
+    cross join lateral (select identity.split_percents(j.business_id, j.tech_id) as percents offset 0) s
    where j.business_id = booked_in.business and j.deleted_at is null
      and j.status not in ('done', 'canceled')
      and jobs.job_start(j.scheduled_at, j.created_at) >= booked_in.from_at

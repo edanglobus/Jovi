@@ -50,10 +50,10 @@ export function splitLines(keepCents: number, move: BalanceMove): MoneyLine[] {
   ];
 }
 
-/** An owner did the job: one line, nothing goes between them and the business (B641). */
+/** An owner did the job: one line with the whole amount, parts and all; nothing goes between them and the business (B641). */
 export const noSplitLine = (amountCents: number): MoneyLine => ({
   key: "business",
-  label: t("close.businessKeeps"),
+  label: t("close.toBusiness"),
   amount: formatMoney(amountCents as Cents),
   look: "positive",
 });

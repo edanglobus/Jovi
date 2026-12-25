@@ -667,7 +667,7 @@ export const en = {
   "close.doneNoSplit": "Job closed",
   "close.nextJob": "Next job",
   "close.youKeep": "You keep",
-  "close.businessKeeps": "The business keeps",
+  "close.toBusiness": "Goes to the business",
   "close.youPayOnTop": "You pay on top",
   "close.move.owed_to_you": "The business gives you",
   "close.move.you_owe": "You give the business",

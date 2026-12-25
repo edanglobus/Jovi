@@ -67,7 +67,7 @@ describe("Close the job on one page", () => {
   });
 
   // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
-  it("Given an owner closed their own job, then the business keeps it all, no line is between them, and the title says no split", () => {
+  it("Given an owner closed their own job, then it all goes to the business, no line is between them, and the title says no split", () => {
     const summary = closedSummary({
       result: "done",
       money: { amountCents: 14000, techPercent: 0, techShareCents: 0, balanceChangeCents: 0 },
@@ -77,7 +77,7 @@ describe("Close the job on one page", () => {
 
     expect(lines.map(({ label, amount }) => `${label} ${amount}`)).toEqual([
       "Customer paid $140.00",
-      "The business keeps $140.00",
+      "Goes to the business $140.00",
     ]);
     expect(t("close.doneNoSplit")).toBe("Job closed");
     expect(read("./components/CloseEnd.tsx")).toContain(

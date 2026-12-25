@@ -1,8 +1,8 @@
 # Tasks
 
-Status: in progress
+Status: done
 
-- [ ] pgTAP and unit tests, red
-- [ ] Migration: `tech_owns`, booked work
-- [ ] API: `splitClose`, `pickSplitPercent`
-- [ ] Phone and web words
+- [x] pgTAP and unit tests, red
+- [x] Migration: `tech_owns`, booked work
+- [x] API: `splitClose`, `pickSplitPercent`
+- [x] Phone and web words
