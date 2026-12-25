@@ -10,6 +10,18 @@
 - [ ] Given a feature with no line in the plan, when it is asked, then the answer is `not_in_plan`
 - [ ] Given a folder in `integrations/` that is not listed as free or paid, when the tests run, then they fail
 
+## Not in the app
+
+- [ ] Given a feature the business doesn't have, when the owner or a tech uses any working screen, phone or web, then nothing there shows or names it
+- [ ] Given the same feature, when its route is called by hand, then the answer is 403 `feature_off` and no vendor is called
+- [ ] Given a route that also does something free, when the feature is off, then the free part still works
+- [ ] Given any member, when they read their businesses, then each has the keys that are on, with no plan, number or price
+- [ ] Given a key that is missing in that list, when a screen asks, then the feature is hidden
+- [ ] Given a feature turned off while the app is open, when it is used, then the server refuses and the next read hides it
+- [ ] Given something made with a feature, when the feature is turned off, then it can still be read
+- [ ] Given a business with no address search, when an address is typed, then there are no suggestions and no notice, and the job saves
+- [ ] Given a feature that is on but at its limit or paused, when its screen opens, then it is still there and says what to do
+
 ## Counting
 
 - [ ] Given 499 of 500 used, when two requests ask at once, then one is `taken`, one is `limit_reached` and 500 are used

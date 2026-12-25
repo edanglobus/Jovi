@@ -1,8 +1,8 @@
 # Shape: paid features per business
 
 Asked by Edan on 2026-12-25: "i want that every feature that cost us money will have a flag then we can manage it per user and
-add to him if he pay to us". Status: **draft, waits for Edan** on the screens (`design/v4/paid-features`) and on who may open
-the admin page (ADR 0025, proposed). The numbers here are Claude's defaults. They are data, easy to change.
+add to him if he pay to us". Status: **approved by Edan on 2026-12-25**, with the screens (`design/v4/paid-features`),
+except who may open the admin page (ADR 0025, proposed): that part still waits for his answer. The numbers here are Claude's defaults. They are data, easy to change.
 
 Builds on: "Plans are data, not config" (`global/config.md`), B86, the shared rate limits (B178), the daily email cap (B467),
 the maps port (ADR 0019).
@@ -37,12 +37,28 @@ So the first thing this protects is address search, not texts.
 - Solo, Team and Pro exist as hidden plans with no price and no numbers. Prices stay Edan's decision (B86)
 - A new paid feature is off for everyone until a plan or a change turns it on
 
+**A feature the business doesn't have is not in the app** (Edan, 2026-12-25)
+
+One rule for every feature with a flag, today's and later ones:
+
+- Not in the plan, or turned off for this business: its buttons, fields, menu rows, settings and notices are **gone** from every
+  working screen, for the owner and the techs, phone and web. Not gray, not locked, no "upgrade" there
+- The only place that names it is the owner's Plan page, and only while a visible plan has it (see "What people see")
+- **The server refuses it too.** A route that is only for a paid feature answers 403 `feature_off`. A route that also does something
+  free leaves the paid part out and still works. So an old app, or a call made by hand, gets nothing
+- The apps learn it from one list, the keys that are on for this business, sent to every member next to their permissions. No plan, number or
+  price is in it. A missing key counts as off. One shared helper reads it, no screen has its own rule
+- Turned on or off while the app is open: the screen follows on its next read, and the server already refuses
+- What was made with it before stays readable: turning a feature off never hides or deletes a job's photos, messages or files
+- **Limit reached and paused are not this.** The business has the feature, so it stays and says what to do instead
+- Address search: the field stays, because every job needs an address. Only the suggestions are gone, with no word about it
+
 **One check**
 
 - `take(business, feature, key, units)` in module `billing` is the only place that says yes. It answers `taken`,
   `not_in_plan`, `limit_reached` or `paused`. No other code reads a plan, compares a number or asks for a plan's name
 - It runs before the vendor call, in its own short transaction, never around the call
-- The apps only show what the API answers. Hiding a button is comfort, not the lock
+- The apps only show what the API answers. Hiding a feature is comfort, `take` is the lock
 - A test lists every folder of `integrations/` as free or with its feature. A new folder with no line fails, so a new cost can't
   come in without a decision
 
@@ -88,7 +104,7 @@ So the first thing this protects is address search, not texts.
 
 - Each feature has a switch for everyone, read live on every `take`, so it works on the next call. It needs a reason
 - Nobody watches at night, so each feature also has a **number a day for all businesses together**: 2,000 address searches, 1,000 texts. When it is
-  reached the feature pauses by itself until midnight UTC and the admins get an email. At most about $80 and $13 a day
+  reached the feature pauses by itself until midnight UTC and the admins get an email (`SUPPORT_EMAIL` until the first admin exists, B680). At most about $80 and $13 a day
 - Pausing emails holds them, it does not drop them. Login codes and "your email was changed" are never paused
 
 ## The admin page
@@ -145,7 +161,7 @@ field says so), and it never goes to a log. `platform.admins` holds ids only.
 | GET `/v1/admin/changes`                                   | admin             | page                                                | the changes                                                    |                                     |
 
 `second_step_needed` is answered only to a person in `platform.admins`; everyone else gets 404. `suggestAddresses` answers a new code,
-503 `address_search_off`, for limit and pause alike. Older apps already treat any failure there as "keep typing".
+503 `address_search_off`, for not in the plan, limit and pause alike. Older apps already treat any failure there as "keep typing".
 
 ## Out of scope
 

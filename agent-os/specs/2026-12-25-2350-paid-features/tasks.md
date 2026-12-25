@@ -1,11 +1,11 @@
 # Tasks: paid features per business
 
-Status: draft
-Spec approved by: waits for Edan (screens, and ADR 0025)
+Status: approved, 4 to 7 wait for ADR 0025
+Spec approved by: Edan, 2026-12-25 (screens and rules). Who may open the admin page (ADR 0025) still waits for Edan
 
-1. **B677** Module `billing`: tables, the plans, everyone on Early access, `take` and `giveBack`, the list of free and paid integrations, the commit scope `billing`. db-reviewer
+1. **B677** Module `billing`: tables, the plans, everyone on Early access, `take` and `giveBack`, the list of free and paid integrations, the keys that are on for every member with the shared helper, `feature_off`, the commit scope `billing`. db-reviewer
 2. **B678** Address search asks the check, and the hint when it is off, phone and web (after 1). The only real cost today
-3. **B679** The switch and the number a day for everyone, with the email to admins (after 1)
+3. **B679** The switch and the number a day for everyone, with the email to `SUPPORT_EMAIL`, then to admins once 4 is done (after 1)
 4. **B680** The 2-step code: a spike on a hosted project first (does a session made by the API, ADR 0015, reach `aal2` and keep it on refresh?),
    then the admin door in the API and the database. Security review
 5. **B681** Admin API: businesses, plans, switches, changes (after 3, 4). Security review

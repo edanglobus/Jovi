@@ -1,6 +1,6 @@
-# Paid features and the admin page (Ledger v4.4, proposal 2026-12-25)
+# Paid features and the admin page (Ledger v4.4, approved 2026-12-25)
 
-**Waits for Edan's approval.** Figma page "08 New look · v4", section 444:6589, file
+**Approved by Edan 2026-12-25.** `web-7-two-step-code` depends on ADR 0025, which still waits for his answer. Figma page "08 New look · v4", section 444:6589, file
 https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/2026-12-25-2350-paid-features`.
 
 | Picture                       | Figma    | Row  | Shows                                                |
@@ -20,5 +20,7 @@ https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/202
 | `phone-4-limit-reached`       | 443:8452 | B685 | Owner: the month's texts are used                    |
 | `phone-5-tech-tells-customer` | 443:8543 | B686 | Nothing was sent: Text or Call from the tech's phone |
 | `phone-6-type-the-address`    | 443:8610 | B678 | No suggestions: type the address                     |
+
+A feature the business doesn't have is gone from every working screen. Only the owner's Plan page names it.
 
 The names, numbers and the plan "Pro" are made up.
