@@ -14,5 +14,11 @@ Spec approved by: waiting for Edan (screens and rules)
 9. **B659** Fixed amount in the split, on the send form and the page (after 6). Until then the form has only a percent
 10. **B660** Ask for an invite, and jobs and balance move on joining (after 6)
 11. **B661** A business passes the job to its own tech with a commission. Its own spec, later
+12. **B663** Open link, API and page: ask, pick, own link to the typed number (after 5). Security review
+13. **B664** Open link, phone and web: Anyone with the link, who wants it, Give job (after 7, 8, 12)
+14. **B665** Agree later, API and page: close with no split, set pay, Insights note (after 6). db-reviewer
+15. **B666** Agree later, phone and web: the choice, Pay to set, the Set pay panel (after 7, 8, 14)
+16. **B667** An SMS code to the phone instead of the 4 digits. With SMS in V1
+17. **B668** The door: preview and its picture, the invitations, `/send-jobs`, sign-up source (after 6). Ship with the page, before the pilot sends links
 
 Nothing shows in the apps before 1 to 6 are done: a sent link must be able to finish.

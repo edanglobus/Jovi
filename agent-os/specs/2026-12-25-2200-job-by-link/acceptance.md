@@ -25,6 +25,34 @@
 - [ ] Given an accepted job, when its start time passes, then the page still works
 - [ ] Given the last open offer ends with its link, when the owner looks, then the job needs a tech again
 
+## Open link
+
+- [ ] Given a job with no tech, when an open link is made, then no phone is asked and the message names no person
+- [ ] Given an open link, when it opens, then it asks for a name and phone, has no Accept, and shows no customer, address, notes or price
+- [ ] Given I want this job, when it is pressed, then the owner gets a notice and sees the name and number, and the job still needs a tech
+- [ ] Given the owner gives the job to one of them, when it is saved, then the job is theirs, their own link comes back once, and the others see "Someone else took this job"
+- [ ] Given a person typed another one's number, when they get the job, then their page shows no customer detail, and only the link sent to that number opens it
+- [ ] Given the personal link was not used yet, when the owner looks, then it says "Not opened yet"
+- [ ] Given a new, a saved, a member's and a repeated number, when each asks, then the page answers the same
+- [ ] Given a saved person's name typed with another phone, when the owner looks, then it says "New number"
+- [ ] Given a withdrawn ask, when the 20 are counted, then it counts; and 5 asks in a minute make one notice
+- [ ] Given `job.assign` without `team.manage`, when reading asks or giving the job, then the answer is 403
+- [ ] Given a stopped open link, when the owner gives the job to one who asked, then it works
+- [ ] Given a tech accepts in the app while people wait, when the owner presses Give job, then the answer is 409 and nothing changes
+- [ ] Given the number of an active member, when the owner gives the job, then it is assigned in the app and no link is made
+- [ ] Given 20 asks, or a second ask from the same browser or phone, when it is sent, then no new person is added
+- [ ] Given a typed name with HTML or a link, when any screen, notice or message shows it, then it is plain text
+- [ ] Given 7 days after the job was taken, when the clean-up runs, then names and phones not picked are gone
+
+## The door for new customers
+
+- [ ] Given a link in a chat, when the preview is made, then it shows the business, job type, time and area, and never a customer, address, note, price or share
+- [ ] Given an ended or taken link, when a preview is made, then it shows no job facts
+- [ ] Given an open offer, a wrong number, an open job or a job taken back, when the page shows, then there is no invitation
+- [ ] Given a closed job, or a link that ended or was taken, when "Run your own business?" is pressed, then `/send-jobs` opens and holds nothing about that job or business
+- [ ] Given Start your business account, when an account is made, then its source is `job-link` and no job or business is saved with it
+- [ ] Given a phone 320 px wide, or a computer, when any link page opens, then nothing is cut and the main button is in reach
+
 ## Keeping the customer private
 
 - [ ] Given an accepted link, when another browser opens it, then it shows no job and no customer detail
@@ -53,6 +81,21 @@
 - [ ] Given a closed job, when the owner settles up or corrects it, then it works as with any tech, and the page shows the corrected amounts
 - [ ] Given a fixed $90.00 and $12.00 of own parts, when the customer paid $150.00, $50.00 or nothing, then the tech keeps $102.00 (B659)
 - [ ] Given a fixed amount, when the job is canceled, then no line is written (B659)
+
+## Pay agreed later
+
+- [ ] Given a job sent with Agree later, when any page of the tech shows it, then it says the pay is not agreed yet, never a default percent
+- [ ] Given it is closed with $150.00 in cash with the tech and $12.00 of own parts, when balances are read, then nothing changed and Money shows it under Pay to set
+- [ ] Given the owner then sets 50%, when it is saved, then there is one ledger line, the tech owes $69.00 and the page shows they keep $81.00
+- [ ] Given the owner sets the pay before the close, when it is closed, then it is a normal job
+- [ ] Given Set pay twice at once, with the same or another percent, when both arrive, then there is one ledger line
+- [ ] Given a person whose job waits for pay, when they are deleted, then the answer is 409; when they join, the line goes to the joined account
+- [ ] Given the amount was corrected first, when the pay is set, then the split uses the new amount
+- [ ] Given a set pay not yet settled, when it is set again, then a correction line has the difference; after settle up it is refused
+- [ ] Given a settle up while a job waits for pay, when it is saved, then that job is not in it and the screen says so
+- [ ] Given Insights, when a job waits for pay, then its income counts and profit leaves it out, with a note
+- [ ] Given the job is taken back, when an app tech takes it, then their usual share applies
+- [ ] Given an older app reads Today or Jobs, when a job waits for pay, then the lists still load
 
 ## Joining the app
 
