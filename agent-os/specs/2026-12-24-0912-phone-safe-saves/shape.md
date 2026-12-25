@@ -1,4 +1,4 @@
-# Shape: safe saves on the phone, and Jobs keeps its rows (new row, B557)
+# Shape: safe saves on the phone, and Jobs keeps its rows (B651, B557)
 
 Sources: the reviews of #899 (saved list) and #827 (Jobs); V0 F15 (work done offline is not lost);
 `../2026-12-14-2020-tech-offline`, `../2026-12-23-1646-phone-jobs-v4`. Phone only: no API, contract, table
@@ -55,7 +55,7 @@ While rows are kept:
 
 Then the answer decides, as today: rows, the empty card, the failed card on 403 or 404, or offline.
 
-The rule is a plain function in `jobs-read.ts` (tested with the real `InfiniteQueryObserver`);
+The rule is a plain function in `jobs-read.ts` (tested with the whole screen, on the real `InfiniteQueryObserver`);
 `use-jobs-list.ts` uses it and gives `isHeld`; `JobsList.tsx` only hides the line.
 
 ## Decisions (autopilot, easy to change)

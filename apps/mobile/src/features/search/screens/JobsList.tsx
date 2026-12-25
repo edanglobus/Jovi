@@ -192,7 +192,8 @@ function Jobs({
                   }
                 />
               ) : null}
-              <UnderChips callFailed={callFailed} line={line} />
+              {/* Kept rows are of the old filters, and so are their count and total. */}
+              <UnderChips callFailed={callFailed} line={jobs.isHeld ? null : line} />
             </View>
           )
         }

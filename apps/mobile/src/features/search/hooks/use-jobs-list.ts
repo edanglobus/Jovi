@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { api, isOffline, valueOrThrow } from "../../auth";
 import { seesAll } from "../../job-words";
 import { useAppActive } from "../../shell";
-import { jobsPaging, jobsRead, jobsSearchKey, readJobsPage } from "../jobs-read";
+import { jobsPaging, jobsRead, jobsSearchKey, keepRows, readJobsPage } from "../jobs-read";
 import { jobsAsk, type TabFilters } from "../jobs-tab";
 import { businessToday, jobsListState, type SearchContext } from "../search";
 
@@ -22,15 +22,20 @@ export function useJobsList(businessId: string, businesses: BusinessActions, fil
     ? { businessId, timeZone, today: businessToday(new Date(), timeZone) }
     : null;
 
+  const allJobs = seesAll(businesses[businessId] ?? []);
   const list = useInfiniteQuery({
-    queryKey: [...jobsSearchKey, seesAll(businesses[businessId] ?? []), ctx, filters],
+    queryKey: [...jobsSearchKey, allJobs, ctx, filters],
     enabled: ctx !== null,
     queryFn: ({ pageParam }) =>
       readJobsPage(api, jobsAsk(ctx as SearchContext, businesses, filters, pageParam)),
     ...jobsPaging,
+    placeholderData: keepRows([...jobsSearchKey, allJobs, ctx]),
     // Names leave memory with the filters that showed them, so a refusal leaves no old list behind.
     gcTime: 0,
   });
+  // Kept rows say 0, which would make their jobs late since 1970.
+  const readAt = useRef(0);
+  if (list.dataUpdatedAt > 0) readAt.current = list.dataUpdatedAt;
 
   const refetch = () => {
     void numbers.refetch();
@@ -56,5 +61,14 @@ export function useJobsList(businessId: string, businesses: BusinessActions, fil
     offline: isOffline(failed),
     errorCode: read.refused ?? codeOf(failed),
   });
-  return { ctx, ...read, readAt: new Date(list.dataUpdatedAt), state, list, refetch };
+  return {
+    ctx,
+    ...read,
+    readAt: new Date(readAt.current),
+    /** The rows are of the filters before; the answer for these is still on its way. */
+    isHeld: list.isPlaceholderData,
+    state,
+    list,
+    refetch,
+  };
 }
