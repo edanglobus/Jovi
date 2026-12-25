@@ -46,8 +46,18 @@ export function DayField({
   day,
   timeZone,
   onPick,
+  min,
+  disabled = false,
+  errorPath = "scheduledAt",
   ...field
-}: FieldProps & { day: string; onPick: (day: string) => void }) {
+}: FieldProps & {
+  day: string;
+  /** The first day that can be picked; left out: today. */
+  min?: string | undefined;
+  disabled?: boolean;
+  errorPath?: string;
+  onPick: (day: string) => void;
+}) {
   const today = businessClock(new Date(), timeZone ?? "UTC").day;
   return (
     <DatePicker
@@ -56,14 +66,14 @@ export function DayField({
       onValueChange={onPick}
       placeholder={t("time.pickDay")}
       today={today}
-      min={today}
-      disabled={timeZone === null}
+      min={min ?? today}
+      disabled={disabled || timeZone === null}
       words={{
         earlier: t("time.earlierMonth"),
         later: t("time.laterMonth"),
         today: t("time.today"),
       }}
-      errorPath="scheduledAt"
+      errorPath={errorPath}
     />
   );
 }

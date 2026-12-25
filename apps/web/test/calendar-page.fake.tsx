@@ -206,6 +206,7 @@ export function setUpCalendar() {
     getJobDetail: (input) => detailsOf(world.jobs.map((one) => one.row))(input),
     previewJobPercent: sharePreview,
     listEstimates: () => failed("not_found"),
+    listTimeOff: () => ok({ timeOff: [] }),
   };
   return day;
 }

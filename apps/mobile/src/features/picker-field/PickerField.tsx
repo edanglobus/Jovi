@@ -1,10 +1,10 @@
-// Edit job's Date and Start time fields (design E.1): a box that opens the phone's own picker.
+// A day or time field (Edit job, B273; a tech's days off, B624): a box that opens the phone's own picker.
 // Its Date carries the business's wall time (features/job-time), never the phone's zone.
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { Button, colors, radius, space, textStyles } from "@jovi/ui";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { t } from "../../../i18n";
+import { t } from "../../i18n";
 
 export function PickerField(props: {
   label: string;
@@ -13,9 +13,11 @@ export function PickerField(props: {
   /** The shown time as a picker Date. */
   value: Date;
   error: string | null;
+  /** The first one that can be picked; left out: any. */
+  minimum?: Date;
   onPick: (picked: Date) => void;
 }) {
-  const { label, text, mode, value, error, onPick } = props;
+  const { label, text, mode, value, error, minimum, onPick } = props;
   const [iosValue, setIosValue] = useState<Date | null>(null);
 
   const open = () => {
@@ -23,7 +25,12 @@ export function PickerField(props: {
       setIosValue(value);
       return;
     }
-    DateTimePickerAndroid.open({ value, mode, onValueChange: (_event, picked) => onPick(picked) });
+    DateTimePickerAndroid.open({
+      value,
+      mode,
+      ...(minimum && { minimumDate: minimum }),
+      onValueChange: (_event, picked) => onPick(picked),
+    });
   };
 
   return (
@@ -50,22 +57,21 @@ export function PickerField(props: {
               mode={mode}
               display={mode === "date" ? "inline" : "spinner"}
               minuteInterval={15}
+              {...(minimum && { minimumDate: minimum })}
               onValueChange={(_event, picked) => setIosValue(picked)}
             />
             <View style={styles.actions}>
+              <Button variant="tertiary" onPress={() => setIosValue(null)}>
+                {t("newJob.cancel")}
+              </Button>
               <Button
-                variant="tinted"
-                label={t("newJob.cancel")}
-                onPress={() => setIosValue(null)}
-              />
-              <Button
-                variant="accent"
-                label={t("newJob.done")}
                 onPress={() => {
                   onPick(iosValue);
                   setIosValue(null);
                 }}
-              />
+              >
+                {t("newJob.done")}
+              </Button>
             </View>
           </View>
         </Modal>

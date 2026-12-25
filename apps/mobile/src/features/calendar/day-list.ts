@@ -14,8 +14,11 @@ import {
   lateNote,
   minutesSince,
   nowLine,
+  offDayText,
+  offOn,
   spanOf,
   statusWord,
+  type TimeOff,
   weekDays,
   weekStart,
 } from "@jovi/shared";
@@ -34,6 +37,8 @@ export interface DayView {
   /** The day shown, `yyyy-mm-dd`. */
   day: string;
   techId: string | null;
+  /** The team's days off (B624); undefined while not known. */
+  timeOff?: readonly TimeOff[] | undefined;
   now: Date;
   businessId: string;
   businesses: BusinessActions;
@@ -110,11 +115,18 @@ function shownJobs(view: DayView, day = view.day): CalendarJob[] | null {
   return tech ? jobs.filter((job) => job.techId === tech.id) : jobs;
 }
 
+/** The picked tech is off on the day shown: until when. */
+function offText(view: DayView): string | null {
+  const tech = pickedTech(view);
+  const off = tech ? offOn(view.timeOff ?? [], tech.id, view.day) : null;
+  return off && t("calendar.offThrough", { day: offDayText(off.lastDay) });
+}
+
 export function dayTitle(view: DayView): { title: string; line: string } {
   const jobs = shownJobs(view);
   return {
     title: weekdayText(view.day),
-    line: commas([monthDay(view.day), jobs && jobsText(jobs.length)]),
+    line: commas([monthDay(view.day), jobs && jobsText(jobs.length), offText(view)]),
   };
 }
 
@@ -149,9 +161,12 @@ export function techChips(view: DayView): FilterChip[] {
   const techs = (view.week?.techs ?? []).map((tech) => {
     const count = jobs.filter((job) => job.techId === tech.id).length;
     const name = nameOf(tech.name);
+    const withCount = count === 0 ? name : t("calendar.techCount", { name, count });
     return {
       id: tech.id,
-      label: count === 0 ? name : t("calendar.techCount", { name, count }),
+      label: offOn(view.timeOff ?? [], tech.id, view.day)
+        ? t("calendar.techOff", { name: withCount })
+        : withCount,
       on: tech === picked,
     };
   });

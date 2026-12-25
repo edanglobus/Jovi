@@ -92,6 +92,8 @@ const MAY_GROW = new Set([
 const MAY_SHRINK = new Set([
   "identity.user_logins",
   "identity.email_codes",
+  "identity.member_notes",
+  "identity.time_off",
   "jobs.saved_filters",
   "jobs.picked_places",
   "messaging.settings",

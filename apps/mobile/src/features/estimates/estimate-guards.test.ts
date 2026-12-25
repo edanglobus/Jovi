@@ -294,7 +294,7 @@ describe("offline", () => {
     ],
   ];
   it.each(cases)(
-    "Given no network, when a %s is pressed, then a line says nothing was saved, and Try again sends the same Idempotency-Key",
+    "Given no network, when a %s is pressed, then a line says no change was confirmed, and Try again sends the same Idempotency-Key",
     async (_, route, given, act) => {
       given();
       const page = await openEstimate();
@@ -306,7 +306,7 @@ describe("offline", () => {
       await tryAgain(page);
 
       const [first, again, ...more] = api.keysOf(route);
-      expect(words).toContain("No internet. Nothing was saved");
+      expect(words).toContain("No internet. No change was confirmed");
       expect(first).toBeTruthy();
       expect(again).toBe(first);
       expect(more).toEqual([]);
@@ -315,7 +315,7 @@ describe("offline", () => {
   );
 
   it.each(["Save draft", "Send by email", "Mark approved", "Mark declined", "Resend"])(
-    "Given no network and typed text, when %s is pressed, then a line says nothing was saved and the typed text stays",
+    "Given no network and typed text, when %s is pressed, then a line says no change was confirmed and the typed text stays",
     async (action) => {
       api.world.estimates = twoVersions({ status: "sent", emailFailedAt: FAILED_AT });
       const page = await openEstimate();
@@ -324,7 +324,7 @@ describe("offline", () => {
 
       await page.press(action);
 
-      expect(page.text()).toContain("No internet. Nothing was saved");
+      expect(page.text()).toContain("No internet. No change was confirmed");
       expect(asks(page)).toBe(false);
       expect(valuesOf(page, "note")).toEqual(["My words"]);
     },
