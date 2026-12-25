@@ -55,7 +55,6 @@ export {
   checkInvite,
   EMPTY_INVITE,
   type InviteForm,
-  inviteDay,
   inviteErrorText,
   inviteGoneText,
   inviteMessage,

@@ -6,6 +6,8 @@ import { type AddressRow, MIN_ADDRESS_CHARS, suggestionText } from "./address-su
 
 export const ADDRESS_TYPING_WAIT_MS = 300;
 
+export type AddressPick = { street: string; placeId: string | null };
+
 export interface AddressSearchDeps {
   suggest(input: { text: string; sessionToken: string }): Promise<AddressSuggestion[]>;
   resolve(input: { placeId: string; sessionToken: string }): Promise<{ text: string }>;
@@ -57,25 +59,27 @@ export function createAddressSearch(deps: AddressSearchDeps) {
       timer = setTimeout(() => void ask(trimmed), ADDRESS_TYPING_WAIT_MS);
     },
     /**
-     * The street text to fill in and its placeId (null for a saved address). A failed resolve keeps
-     * the placeId: the API tries again on create. A pick ends the search: the next one gets a new token.
+     * Fills in the picked row at once, with its placeId (null for a saved address), so a Save right after
+     * never sends the half-typed text. The full address follows, unless the person typed or picked
+     * since. A failed resolve keeps the first text: the API reads the place again when it saves. A pick
+     * ends the search: the next one gets a new token.
      */
-    async pick(row: AddressRow): Promise<{ street: string; placeId: string | null }> {
+    async pick(row: AddressRow, fill: (pick: AddressPick) => void): Promise<void> {
       stop();
-      let street: string;
-      if (row.kind !== "suggestion") {
-        street = row.text;
-      } else {
-        try {
-          street = (await deps.resolve({ placeId: row.placeId, sessionToken: token() })).text;
-        } catch {
-          street = suggestionText(row);
-        }
-      }
-      sessionToken = null;
-      typed = street;
+      const mine = latest;
+      const isSuggestion = row.kind === "suggestion";
+      const placeId = isSuggestion ? row.placeId : null;
+      const show = (street: string) => {
+        typed = street;
+        fill({ street, placeId });
+      };
+      show(isSuggestion ? suggestionText(row) : row.text);
       deps.onSuggestions([]);
-      return { street, placeId: row.kind === "suggestion" ? row.placeId : null };
+      const endedToken = token();
+      sessionToken = null;
+      if (placeId === null) return;
+      const full = await deps.resolve({ placeId, sessionToken: endedToken }).catch(() => null);
+      if (full && mine === latest) show(full.text);
     },
     /** Stops a waiting ask, e.g. when the screen closes. */
     stop,
