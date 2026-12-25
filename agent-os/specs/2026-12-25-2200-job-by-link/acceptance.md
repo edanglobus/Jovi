@@ -15,6 +15,8 @@
 
 - [ ] Given a live link, when it opens, then it shows job type, area, time, length and share, and no customer, address, notes or price
 - [ ] Given a link preview robot, when it reads the page, then nothing changes
+- [ ] Given a preview robot or another browser opened the link first, when the tech opens it and presses Accept, then the job is theirs
+- [ ] Given the page sets its cookie, when it is read, then it is `HttpOnly`, `Secure`, `SameSite=Lax`, on `/j`, and the database holds only its hash, from Accept on
 - [ ] Given the right 4 digits, when Accept is pressed, then the job is accepted by that person with that share and the owner gets "job taken"
 - [ ] Given wrong digits, when Accept is pressed, then the page says how many tries are left; after 5 the link stops
 - [ ] Given Accept was saved and its answer got lost, when it is pressed again in the same browser, then the job page shows
@@ -37,6 +39,8 @@
 - [ ] Given a saved person's name typed with another phone, when the owner looks, then it says "New number"
 - [ ] Given a withdrawn ask, when the 20 are counted, then it counts; and 5 asks in a minute make one notice
 - [ ] Given `job.assign` without `team.manage`, when reading asks or giving the job, then the answer is 403
+- [ ] Given a job was given and its link not opened for 2 hours, or the job's start came, when the timer runs, then the owner gets `job_stuck`, once
+- [ ] Given too many asks from one IP on one link, when one more comes, then it is refused and nobody is added
 - [ ] Given a stopped open link, when the owner gives the job to one who asked, then it works
 - [ ] Given a tech accepts in the app while people wait, when the owner presses Give job, then the answer is 409 and nothing changes
 - [ ] Given the number of an active member, when the owner gives the job, then it is assigned in the app and no link is made
@@ -88,6 +92,8 @@
 - [ ] Given it is closed with $150.00 in cash with the tech and $12.00 of own parts, when balances are read, then nothing changed and Jobs to settle shows it under Pay to set
 - [ ] Given the owner then sets 50%, when it is saved, then there is one ledger line, the tech owes $69.00 and the page shows they keep $81.00
 - [ ] Given the owner sets the pay before the close, when it is closed, then it is a normal job
+- [ ] Given a caller without `team.manage`, when they read Money, Today or the job, then Pay to set and `pay_later` are not in the answer
+- [ ] Given the owner changes the share after Accept, when the page loads, then it shows the new share and "Changed by {business}"
 - [ ] Given Set pay twice at once, with the same or another percent, when both arrive, then there is one ledger line
 - [ ] Given a person whose job waits for pay, when they are deleted, then the answer is 409; when they join, the line goes to the joined account
 - [ ] Given the amount was corrected first, when the pay is set, then the split uses the new amount

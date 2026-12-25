@@ -31,7 +31,8 @@ Builds on: offers and first accept wins (F2), `2026-12-22-2345-invite-channels` 
   forwards it can pass them on. 5 wrong tries, counted under the link's row lock, then the link stops
 - **The real lock is the browser**: opening the page sets a random secret in a cookie, and Accept ties the job
   to it. From then on the link alone opens nothing: another phone or browser sees "This job is open somewhere else"
-- The cookie is set on the first open, before Accept, so a lost answer on bad signal can be pressed again.
+- The cookie is set on the first open, before Accept, so a lost answer on bad signal can be pressed again. **Opening saves nothing**: the
+  link takes a cookie's hash only at Accept. So a chat app's preview robot, or a second browser, never locks the tech out before that
   A browser that keeps no cookie can't accept and is told to open the link in Safari or Chrome
 - Lost phone or cleared browser: the owner presses **New link**. The old link and the old browser stop at once.
   On a taken job the new link shows no job and no customer until the 4 digits are typed. That press ties the new

@@ -19,6 +19,18 @@ name and a phone, and may never make an account.
 - Joining the app makes a normal account. `outside_techs.joined_as` names it, reads show the past jobs through it, and the open
   balance moves with two ledger lines (kind `moved`) that sum to zero. Old lines never change
 
+## The migration (B652, db-reviewer)
+
+A generated column reads only its own row, so the row says it itself:
+
+1. `has_login boolean not null default true`: every row of today has an account, so no backfill
+2. `login_id uuid generated always as (case when has_login then id end) stored`, unique
+3. A new foreign key from `login_id` to `auth.users (id) on delete restrict`, added `not valid`, then validated
+4. Only then drop today's key from `id` to `auth.users`. The primary key and every key to `identity.users (id)` stay
+5. `has_login` never changes after insert (trigger): joining makes a new account, it doesn't turn this row into one
+
+A pgTAP test shows that a row with a login still needs its `auth.users` row, and that deleting that row is still refused.
+
 ## Options not taken
 
 - **A made-up login per outside tech**: a real account nobody asked for, with a fake email, that could be logged in to
