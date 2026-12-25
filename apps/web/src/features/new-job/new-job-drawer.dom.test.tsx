@@ -86,6 +86,8 @@ const maria: CustomerLookup = {
   pastJobCount: 3,
   lastAddress: "412 7th Ave, Brooklyn 11215 · Apt 4B",
   email: null,
+  company: null,
+  properties: [],
   lastJobAmountCents: 18000,
 };
 

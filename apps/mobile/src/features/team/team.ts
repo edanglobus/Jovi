@@ -5,7 +5,6 @@ import {
   type ApiClient,
   type ApiResult,
   type BusinessActions,
-  formatUsPhone,
   getBusinessSplit,
   inviteDaysLeft,
   isInviteExpired,
@@ -13,10 +12,10 @@ import {
   listMembers,
   listMyBusinesses,
   type PendingInvite,
-  type PhoneE164,
   type Refused,
   refusedOf,
   type TeamMember,
+  usPhoneText,
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
@@ -112,7 +111,7 @@ export const inviteFactsOptions = (options: {
 
 /** "512-555-0163": no +1. */
 export const phoneText = (phone: string | null): string =>
-  phone === null ? "" : formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
+  phone === null ? "" : usPhoneText(phone);
 
 export const inviteHref = (businessId: string, inviteId?: string) => {
   const form = `/team/invite/${businessId}` as const;

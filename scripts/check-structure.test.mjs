@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 
+// A git hook in a worktree sets GIT_DIR, and these repos would then write into this one.
+for (const key of Object.keys(process.env)) if (key.startsWith("GIT_")) delete process.env[key];
+
 const SCRIPT = resolve(import.meta.dirname, "check-structure.mjs");
 
 // Small git repo with the given files; runs `pnpm structure`'s script inside it.

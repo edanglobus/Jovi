@@ -17,6 +17,12 @@ const square = rounded.replaceAll(' rx="9"', "");
 const without = (id) => square.replace(new RegExp(`<g id="${id}">[\\s\\S]*?</g>`), "");
 // Android shows the middle two thirds of its layers, so the mark sits in a bigger empty square.
 const padded = (svg) => svg.replace('viewBox="0 0 36 36"', 'viewBox="-9 -9 54 54"');
+// The test app (apps/mobile/app.config.ts): the same mark, dark with a yellow dot.
+const DEV_COLORS = { "#4A74FF": "#3A4657", "#2F5BEA": "#1C2430", "#1A36B8": "#0E131B" };
+const forDev = (svg) =>
+  Object.entries(DEV_COLORS)
+    .reduce((drawn, [from, to]) => drawn.replaceAll(from, to), svg)
+    .replace(/(<circle [^>]*fill=")#fff"/, '$1#FFC833"');
 
 const pictures = [
   { path: `${root}design/brand/app-icon-1024.png`, svg: square, size: 1024 },
@@ -25,6 +31,13 @@ const pictures = [
   { path: `${assets}/android-icon-background.png`, svg: without("mark"), size: 512 },
   { path: `${assets}/android-icon-foreground.png`, svg: padded(without("back")), size: 512 },
   { path: `${assets}/android-icon-monochrome.png`, svg: padded(without("back")), size: 432 },
+  { path: `${assets}/icon-dev.png`, svg: forDev(square), size: 1024 },
+  { path: `${assets}/android-icon-background-dev.png`, svg: forDev(without("mark")), size: 512 },
+  {
+    path: `${assets}/android-icon-foreground-dev.png`,
+    svg: forDev(padded(without("back"))),
+    size: 512,
+  },
 ];
 
 copyFileSync(source, `${root}apps/web/public/app-mark.svg`);

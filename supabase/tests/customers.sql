@@ -128,7 +128,8 @@ select is(
     - 'id' - 'business_id',
   jsonb_build_object('outcome', 'found', 'phone', '+15551234567', 'name', 'Carla',
                      'last_address', '9 Oak Ave, Austin', 'job_count', 2,
-                     'last_job_amount_cents', null, 'email', null),
+                     'last_job_amount_cents', null, 'email', null,
+                     'company', null, 'properties', '[]'::jsonb),
   'Given an owner, when they look up a saved phone, then they get the name, last address and past job count'
 );
 select is(

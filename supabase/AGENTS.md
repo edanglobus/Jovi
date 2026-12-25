@@ -212,6 +212,9 @@
   Both granted to no one; a list calls it once, in a materialized CTE, never per job. `with_unpaid` false
   (an older app) keeps the reasons, groups and money as before. Unpaid is place 2 with `days_ago` 1:
   never renumber the places, a cursor may cross a deploy
+- Estimate waiting (B594): `jobs.jobs_table` with `waiting_of_last` lists the jobs `jobs.last_estimates` (granted to
+  no one, shared with Insights) calls waiting, only with `job.close` live. Null must read no estimate: a null
+  `limit` reads them all
 - A tech's own pay (B459): `analytics.own_month` and `analytics.own_week` (`jovi_api`,
   `balance.view_own` live through `analytics.may_read_own_pay`, the tech is always `auth.uid()`). Sums
   from `own_month_on` and `own_week_on`, which take `today` for the tests. They read

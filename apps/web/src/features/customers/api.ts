@@ -1,10 +1,12 @@
 // The customers page's API calls through the web's typed client. A failure throws its error code.
 import {
   type CustomerSearch,
+  type EditCustomer,
   getCustomer,
   type JobSearch,
   searchCustomers,
   searchJobs,
+  sendCustomerEdit,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -21,3 +23,6 @@ export const readCustomerJobs = async (body: JobSearch) =>
 export const readCustomer = async (businessId: string, customerId: string) =>
   valueOrThrow(await getApi().call(getCustomer, { params: { customerId }, query: { businessId } }))
     .customer;
+
+export const saveCustomer = async (customerId: string, body: EditCustomer) =>
+  sendCustomerEdit(getApi().call, customerId, body);

@@ -24,7 +24,7 @@ type Reads = { listed: JobListItem; listedAt: number; status: JobStatus; readAt:
 function Probe({ listed, listedAt, status, readAt }: Reads) {
   const detail = { ...(detailOf(row as never) as unknown as JobDetail), status };
   const view = { state: "ready", job: detail, readAt } as const;
-  shown = useOpenJob(row.businessId, row.id, listed, listedAt, view)?.status;
+  shown = useOpenJob(row.businessId, row.id, listed, listedAt, view, "America/Chicago")?.status;
   return null;
 }
 
@@ -51,4 +51,33 @@ it("Given more jobs were read but the row is the same one, then it is no newer t
   const afterMore = statusOf(row, 300, "canceled", 200);
 
   expect([first, afterMore]).toEqual(["canceled", "canceled"]);
+});
+
+// Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B627)
+const planned = "2027-01-05T16:00:00.000Z";
+const closedAt = "2026-12-24T22:00:00.000Z";
+const listed = { ...row, start: planned };
+const closedDetail = {
+  ...(detailOf(row as never) as unknown as JobDetail),
+  status: "done",
+  scheduledAt: planned,
+  timeline: [{ fromStatus: "arrived", toStatus: "done", byName: "Dani", at: closedAt }],
+} as JobDetail;
+let open: JobListItem | undefined;
+function Closed() {
+  const view = { state: "ready", job: closedDetail, readAt: 200 } as const;
+  open = useOpenJob(null, row.id, listed, 100, view, "America/Chicago");
+  return null;
+}
+
+it("Given the job was just closed in its panel, before its planned day, then it stands at its close", () => {
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <Closed />
+      </QueryClientProvider>,
+    ),
+  );
+
+  expect(open).toMatchObject({ start: closedAt, plannedStart: planned, closedAt });
 });

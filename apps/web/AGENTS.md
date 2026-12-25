@@ -225,6 +225,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `made_by_mistake` and `canceledFrom`/`canceledTo` in place of the done range
   `/jobs?view=unpaid` (B463, `UNPAID_JOBS_HREF` in `ui/`, read by `linkedView`) opens the Unpaid view; any move
   to another view goes back to `/jobs` (`useLinkedView`).
+  `/jobs?estimates=waiting` (B594, `ESTIMATES_WAITING_HREF`, the Estimates card's "Follow up on 2") is a drill with no
+  month (`PageDrill`): it asks `estimateWaiting`, and its rows show the estimate's total
 - `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
   card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
@@ -287,7 +289,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   change replaces it with `/insights`, B212; the first id and none then the same id are not a
   change, B216).
   Unpaid and Estimates (B463): their own ask of today's numbers (`use-money-to-act-on.ts`), whatever month shows,
-  not under 10 jobs ever and not on a tech's page. Rows and words in `money-to-act-on.ts`, cards in `ActOnCards`
+  not under 10 jobs ever and not on a tech's page. Rows and words in `money-to-act-on.ts`, cards in `ActOnCards`;
+  both cards' buttons to Jobs show by `canSeeMoneyJobs`
   Customers who come back (B465): the third card of that row (`ComeBackCard`) and its page `/insights/customers`
   (`useReturningCustomers`, month as Insights' through `use-url-month.ts`). Two reads: `getReturningCustomers` for the
   shown month, and `listCallAgain`, always as of today and never asked without `customer.view` in the same business

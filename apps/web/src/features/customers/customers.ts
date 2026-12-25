@@ -9,6 +9,7 @@ import {
   type CustomerListItem,
   type CustomerSearch,
   type CustomerSearchPage,
+  customerListName,
   DEFAULT_LOCALE,
   formatMoney,
   isUuid,
@@ -18,6 +19,7 @@ import {
 } from "@jovi/shared";
 import type { DataTableTextProps, DrawerStat } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
+import { originalText } from "../jobs";
 import {
   firstBusinessWith,
   heldState,
@@ -63,8 +65,8 @@ export const jobsBody = (ask: {
   ...(ask.cursor && { cursor: ask.cursor }),
 });
 
-export const nameText = (customer: Pick<CustomerListItem, "name">): string =>
-  customer.name ?? t("customers.noName");
+export const nameText = ({ name, company }: Pick<CustomerListItem, "name" | "company">): string =>
+  name ?? company ?? t("customers.noName");
 
 /** "Dec 15" in the business time zone, whatever the browser's. */
 export const shortDate = (at: string, timeZone: string): string =>
@@ -80,9 +82,9 @@ const dayText = (at: string, timeZone: string, now: Date): string =>
     ? t("customers.today")
     : shortDate(at, timeZone);
 
-/** Name over address. No name: the phone, as nothing else in the row has it. */
+/** Name and company over address. Neither: the phone, as nothing else in the row has it. */
 export const customerText = (customer: CustomerListItem): DataTableTextProps => ({
-  top: customer.name ?? phoneText(customer.phone),
+  top: customerListName(customer) ?? phoneText(customer.phone),
   ...(customer.lastAddress && { bottom: customer.lastAddress }),
 });
 
@@ -141,8 +143,11 @@ export function jobTotals(
 }
 
 /** "New job for Sarah" */
-export const newJobText = ({ name }: Pick<CustomerListItem, "name">): string => {
-  const first = name?.trim().split(/\s+/)[0];
+export const newJobText = ({
+  name,
+  company,
+}: Pick<CustomerListItem, "name" | "company">): string => {
+  const first = name?.trim().split(/\s+/)[0] || company;
   return first ? t("customers.drawer.newJob", { name: first }) : t("customers.drawer.newJobNoName");
 };
 
@@ -177,7 +182,9 @@ export function statsOf(
 export const jobLine = (job: JobListItem, timeZone: string): string =>
   t("customers.drawer.jobLine", {
     number: job.number,
-    date: shortDate(job.start, timeZone),
+    date: [shortDate(job.start, timeZone), originalText(job, timeZone)]
+      .filter((part) => part !== null)
+      .join(" · "),
     tech: job.techId ? personName(job.techName) : t("customers.drawer.noTech"),
   });
 
@@ -203,7 +210,7 @@ export function customersState(query: QueryView, zone: ZoneState): CustomersPage
 /** What the drawer needs of a customer: a list row, or getCustomer's answer (Open from a job). */
 export type DrawerCustomer = Pick<
   CustomerListItem,
-  "id" | "businessId" | "name" | "phone" | "lastAddress"
+  "id" | "businessId" | "name" | "company" | "phone" | "lastAddress"
 >;
 
 /** The page's URL search: `customer`, the customer whose drawer opens (the job drawer's Open). */

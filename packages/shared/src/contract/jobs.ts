@@ -1449,6 +1449,19 @@ export const jobLateSchema = z.object({
 
 // Spec: agent-os/specs/2026-12-14-2030-calendar, 2026-12-23-0651-calendar-customers (B502)
 /** One job block on the owner's calendar (F11). Canceled jobs show only when asked for. */
+// Where a job stands in the lists and the calendar (B627).
+const shownStartSchema = z.iso
+  .datetime()
+  .describe(
+    "UTC. The scheduled time, or when the job was made for a now job. A job done on an earlier business day than planned: when it was closed",
+  );
+const plannedStartSchema = z.iso
+  .datetime()
+  .optional()
+  .describe(
+    "UTC. Only on a job that was done on an earlier business day: the time it was planned for",
+  );
+
 export const calendarJobSchema = z.object({
   id: z.uuid(),
   status: z.enum(jobStatuses),
@@ -1461,8 +1474,8 @@ export const calendarJobSchema = z.object({
     .describe(
       "Empty text without customer.view, unless it is the caller's own open job, as in the Jobs table",
     ),
-  /** UTC. The scheduled time, or when the job was made for a "now" job. */
-  start: z.iso.datetime(),
+  start: shownStartSchema,
+  plannedStart: plannedStartSchema,
   /** Length from the job type. */
   minutes: z.int().min(1),
   ...calendarJobPriceSchema.shape,
@@ -1701,9 +1714,8 @@ export const jobListItemSchema = z.object({
   address: z.string().nullable(),
   techId: z.uuid().nullable(),
   techName: z.string().nullable(),
-  start: z.iso
-    .datetime()
-    .describe("UTC. The scheduled time, or when the job was made for a now job"),
+  start: shownStartSchema,
+  plannedStart: plannedStartSchema,
   closedAt: z.iso.datetime().nullable(),
   amountCents: z.int().nullable().describe("Done jobs only"),
   paymentMethod: z.enum(paymentMethods).nullable().describe("Done jobs only"),
@@ -1876,6 +1888,11 @@ export const jobsTableRowSchema = jobListItemSchema.extend({
   day: z.iso.date().describe("The day it starts, in the business time zone"),
   quotedPriceCents: z.int().nullable().describe("Open jobs only; null when not set"),
   needsYou: z.enum(tableReasons).nullable().describe("Null when it can wait"),
+  // Optional, so other lists and older apps stay as they are.
+  waitingEstimateCents: z
+    .int()
+    .optional()
+    .describe("The estimate's total, tax too. Only with estimateWaiting"),
   ...jobLateSchema.shape,
 });
 
@@ -1885,6 +1902,12 @@ const jobsTableSearchSchema = checkJobFilters(
   pageQuerySchema.extend(jobFiltersSchema.shape).extend({
     businessId: z.uuid(),
     needsYou: z.literal(true).optional().describe("Only jobs that need you"),
+    estimateWaiting: z
+      .literal(true)
+      .optional()
+      .describe(
+        "Only jobs whose estimate waits for an answer, of the last 10 sent: the Waiting row of getMoneyToActOn. A job's money is then its estimate's total",
+      ),
     withUnpaid: z
       .literal(true)
       .optional()
@@ -1927,7 +1950,9 @@ export const searchJobsTable = defineRoute({
         totalCents: z.int().describe("paidCents plus unpaidCents plus stillToDoCents"),
         paidCents: z.int().describe("Amounts of done jobs, but with withUnpaid the unpaid ones"),
         unpaidCents: z.int().describe("Unpaid invoices; 0 without withUnpaid"),
-        stillToDoCents: z.int().describe("Quoted prices of open jobs"),
+        stillToDoCents: z
+          .int()
+          .describe("Quoted prices of open jobs; with estimateWaiting their estimates' totals"),
       }),
       needsYouJobs: z
         .int()

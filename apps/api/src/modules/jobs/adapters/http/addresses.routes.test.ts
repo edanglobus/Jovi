@@ -66,6 +66,20 @@ const downProvider = (reason: "unavailable" | "not_allowed") => {
 };
 
 describe("address routes", () => {
+  // Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B626)
+  it("Given a business that works in Austin, when 'ave' is typed, then Austin's address comes before Brooklyn's", async () => {
+    const db = createFakeDb((sql) =>
+      sql.includes("usual_area")
+        ? [{ area: { lat: 30.27, lng: -97.74, text: null } }]
+        : [{ check_job_create: null }],
+    );
+    const { suggest } = setup(createFakeMapsProvider(), db);
+
+    const found = (await (await suggest("ave")).json()) as { suggestions: { placeId: string }[] };
+
+    expect(found.suggestions[0]?.placeId).toBe("fake-9-oak-ave");
+  });
+
   it('Given an owner of business A, when they POST /v1/addresses/suggest with "412 7th", then they get 200 with the provider\'s suggestions (at most 5)', async () => {
     const { suggest, maps } = setup();
     const expected = await maps.suggest({ text: "7th", sessionToken: TOKEN });

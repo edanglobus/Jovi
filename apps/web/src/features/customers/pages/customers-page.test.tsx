@@ -29,6 +29,7 @@ const customer = (parts: Partial<CustomerListItem> = {}): CustomerListItem => {
     id: `0193b6a0-7c00-7000-8000-${String(next).padStart(12, "0")}`,
     businessId: BUSINESS,
     name: "Maria Gonzalez-Whitfield",
+    company: null,
     phone: "+17185550142",
     pastJobCount: 6,
     spentCents: 124_000,

@@ -86,3 +86,7 @@ export function formatUsPhone(phone: PhoneE164): string {
   const match = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(phone);
   return match ? `+1 ${match[1]}-${match[2]}-${match[3]}` : phone;
 }
+
+/** "555-214-0198" everywhere else: US phones show without the +1. */
+export const usPhoneText = (phone: string): string =>
+  formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");

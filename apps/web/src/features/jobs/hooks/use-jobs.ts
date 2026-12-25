@@ -3,29 +3,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { useBusinesses } from "../../auth";
-import {
-  type JobsDrill,
-  jobsDrillHref,
-  useBusinessDay,
-  useDebouncedSearch,
-  viewAllBusiness,
-} from "../../ui";
+import { useBusinessDay, useDebouncedSearch, viewAllBusiness } from "../../ui";
 import { jobTypesQuery } from "../api";
-import { drillChip } from "../drill";
+import { drillChip, type PageDrill, pageDrillHref } from "../drill";
 import { type JobFilters, NO_FILTERS, type QuickView, withView } from "../jobs";
 import { useJobPanel } from "./use-job-panel";
 import { useJobsPages } from "./use-jobs-pages";
 
-/** The chip of a This month drill (B266): its words, from the page's techs and job types. */
+/** The chip of a drill from Insights (B266, B594): its words, from the page's techs and job types. */
 function useDrillChip(
   businessId: string | null,
-  drill: JobsDrill | null,
+  drill: PageDrill | null,
   techs: { id: string; name: string }[],
 ): string | null {
   // Job type names only when the drill names a job type.
   const types = useQuery({
     ...jobTypesQuery(businessId as string),
-    enabled: businessId !== null && drill?.jobType !== undefined,
+    enabled: businessId !== null && drill !== null && "jobType" in drill,
   });
   return drill === null ? null : drillChip(drill, { techs, jobTypes: types.data ?? [] });
 }
@@ -36,17 +30,17 @@ function useDrillChip(
  */
 function useAskedDrill(
   businessId: string | null,
-  drill: JobsDrill | null,
+  drill: PageDrill | null,
   onDropDrill: () => void,
   toPageOne: () => void,
-): JobsDrill | null {
+): PageDrill | null {
   const [drillBusiness, setDrillBusiness] = useState(businessId);
   const [dropDrill, setDropDrill] = useState(false);
   if (drillBusiness !== businessId) {
     setDrillBusiness(businessId);
     if (drill !== null) setDropDrill(true);
   }
-  const drillHref = drill === null ? null : jobsDrillHref(drill);
+  const drillHref = drill === null ? null : pageDrillHref(drill);
   const [shownDrill, setShownDrill] = useState(drillHref);
   if (shownDrill !== drillHref) {
     setShownDrill(drillHref);
@@ -87,7 +81,7 @@ function useLinkedView(
  * the plain /jobs, on ×, Clear filters or a business change.
  */
 export function useJobs(
-  drill: JobsDrill | null = null,
+  drill: PageDrill | null = null,
   linked: QuickView | null = null,
   onLeaveUrl: () => void = () => undefined,
 ) {

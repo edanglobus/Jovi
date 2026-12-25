@@ -1,9 +1,15 @@
 // The list under the New job address field (B82, design new-job-new-job-phone-first.png): the
-// customer's last address first, then suggestions.
+// customer's last address and properties first, then suggestions.
 import { colors, radius, space, textStyles } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { type AddressRow, suggestionText } from "../address-suggest";
+
+const noteOf = (row: AddressRow): string => {
+  if (row.kind === "past") return t("newJob.address.lastUsed");
+  if (row.kind === "property") return row.label ?? t("newJob.address.property");
+  return t("newJob.address.suggestion");
+};
 
 export function AddressSuggestions(props: {
   rows: AddressRow[];
@@ -13,13 +19,11 @@ export function AddressSuggestions(props: {
   return (
     <View style={styles.list}>
       {props.rows.map((row) => {
-        const text = row.kind === "past" ? row.text : suggestionText(row);
-        const note = t(
-          row.kind === "past" ? "newJob.address.lastUsed" : "newJob.address.suggestion",
-        );
+        const text = row.kind === "suggestion" ? suggestionText(row) : row.text;
+        const note = noteOf(row);
         return (
           <Pressable
-            key={row.kind === "past" ? "past" : row.placeId}
+            key={row.kind === "suggestion" ? row.placeId : `${row.kind} ${noteOf(row)} ${row.text}`}
             accessibilityRole="button"
             accessibilityLabel={`${text}, ${note}`}
             onPress={() => props.onPick(row)}

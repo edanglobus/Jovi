@@ -213,6 +213,14 @@ describe("the day as a list", () => {
     expect(otherDay.map((row) => row.kind)).toEqual(["job"]);
   });
 
+  it("Given a job done before its planned day, then its card says that day too (B627)", () => {
+    const early = kevin;
+
+    const shown = card({ ...early, status: "done", plannedStart: "2026-12-27T18:00:00.000Z" });
+
+    expect(shown.line).toMatch(/Done, Originally Dec 27$/);
+  });
+
   it("Given today with every job past, or none yet started, then the now line is last, or first", () => {
     const allPast = order(ofJobs(james, sarah));
     const noneStarted = order(ofJobs(kevin, omar));

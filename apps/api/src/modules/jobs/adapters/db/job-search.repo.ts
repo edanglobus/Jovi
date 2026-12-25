@@ -1,6 +1,6 @@
 // Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000, number 20261215062200,
 // drill-down filters 20261219090000, shared filter 20261222183000,
-// cancel reason 20261223232000, unpaid 20261224090100).
+// cancel reason 20261223232000, unpaid 20261224090100, closed early 20261225210000).
 import {
   type JobListItem,
   jobNumberSchema,
@@ -26,6 +26,7 @@ export const listRow = z.object({
   tech_id: z.uuid().nullable(),
   tech_name: z.string().nullable(),
   start: z.string(),
+  planned_start: utc.nullish(),
   closed_at: utc.nullable(),
   amount_cents: z.int().nullable(),
   payment_method: z.enum(paymentMethods).nullable(),
@@ -48,6 +49,7 @@ export const listItem = (r: z.infer<typeof listRow>): JobListItem => ({
   techId: r.tech_id,
   techName: r.tech_name,
   start: utc.parse(r.start),
+  ...(r.planned_start && { plannedStart: r.planned_start }),
   closedAt: r.closed_at,
   amountCents: r.amount_cents,
   paymentMethod: r.payment_method,

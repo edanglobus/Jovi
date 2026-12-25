@@ -1,11 +1,11 @@
 // The first rows of New job: phone and name side by side, then the address with its suggestions.
-import { isOddPhone, lacksStreetNumber } from "@jovi/shared";
+import { isOddPhone, lacksStreetNumber, propertyChoices } from "@jovi/shared";
 import { DrawerPair, Input, PhoneInput } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { foundLine, isLastAddress } from "../form";
+import { AddressField } from "../../ui";
+import { foundLine, isKnownAddress, isLastAddress } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { suggestion, suggestionList } from "./looks";
 
 export function PhoneAndName({ form }: { form: NewJobForm }) {
   const { draft, errors, customer } = form;
@@ -40,17 +40,20 @@ export function PhoneAndName({ form }: { form: NewJobForm }) {
 }
 
 export function Address({ form }: { form: NewJobForm }) {
-  const { draft, errors, customer, suggestions } = form;
+  const { businessId, draft, errors, customer } = form;
   const [isLeft, setLeft] = useState(true);
   const isTown = (isLeft || draft.picked !== null) && lacksStreetNumber(draft.address);
   return (
     <div data-field="address">
-      <Input
+      <AddressField
         name="address"
-        autoComplete="off"
         label={t("newJob.address")}
+        businessId={businessId}
         value={draft.address}
-        onChange={(event) => form.setAddress(event.target.value)}
+        isKnown={isKnownAddress(draft, customer)}
+        properties={propertyChoices(draft.address, customer)}
+        onType={form.setAddress}
+        onPick={form.pick}
         onFocus={() => setLeft(false)}
         onBlur={() => setLeft(true)}
         {...(isTown && { hint: t("newJob.address.noNumber") })}
@@ -58,27 +61,6 @@ export function Address({ form }: { form: NewJobForm }) {
         error={errors.address}
         errorPath="address"
       />
-      {suggestions.length > 0 ? (
-        <ul aria-label={t("newJob.address.suggestions")} style={suggestionList}>
-          {suggestions.map((one) => {
-            const full = one.secondaryText ? `${one.mainText}, ${one.secondaryText}` : one.mainText;
-            return (
-              <li key={one.placeId}>
-                <button
-                  type="button"
-                  data-place={one.placeId}
-                  // Keeps the field: a hint that shows when it is left would move the list under the press.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => form.pick({ text: full, placeId: one.placeId })}
-                  style={suggestion}
-                >
-                  {full}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
     </div>
   );
 }
