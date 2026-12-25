@@ -21,6 +21,23 @@ export const customerEmailSchema = z
   )
   .describe("The customer's email; saved lower case");
 
+/** The longest name and address an edit takes; the phone's fields stop there too. */
+export const CUSTOMER_NAME_MAX = 80;
+export const CUSTOMER_ADDRESS_MAX = 300;
+/** How many properties one client can have (B620); the database refuses more too. */
+export const CUSTOMER_PROPERTIES_MAX = 100;
+
+// Spec: agent-os/specs/2026-12-25-2300-clients-companies-properties (B620)
+/** A place of the client, e.g. one building of a property management company. */
+export const customerPropertySchema = z.object({
+  label: cleanLine(z.string().trim().max(CUSTOMER_NAME_MAX))
+    .nullable()
+    .describe("What the business calls it, like Building A; null when none"),
+  address: cleanLine(z.string().trim().min(1).max(CUSTOMER_ADDRESS_MAX)),
+});
+
+export type CustomerProperty = z.infer<typeof customerPropertySchema>;
+
 export const customerSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
@@ -29,6 +46,10 @@ export const customerSchema = z.object({
   pastJobCount: z.int().min(0),
   lastAddress: z.string().nullable(),
   email: z.string().nullable().describe("null when the customer gave none"),
+  company: z.string().nullable().describe("The company they are or work for"),
+  properties: z
+    .array(customerPropertySchema)
+    .describe("Their places, in the order they were saved"),
 });
 
 export type Customer = z.infer<typeof customerSchema>;
@@ -124,6 +145,7 @@ export const customerListItemSchema = z.object({
   id: z.uuid(),
   businessId: z.uuid(),
   name: z.string().nullable(),
+  company: z.string().nullable(),
   phone: z.string().describe("E.164"),
   pastJobCount: z.int().min(0),
   spentCents: z.int().min(0).describe("Sum of the customer's done jobs in this business"),
@@ -146,13 +168,15 @@ export const searchCustomers = defineRoute({
   path: "/v1/customers/search",
   tag: "customers",
   summary:
-    "The customers list, newest first, across your businesses where you see customers, or one. Search by part of the name, the last address, or 4 or more phone digits",
+    "The customers list, newest first, across your businesses where you see customers, or one. Search by part of the name, the company, an address, or 4 or more phone digits",
   access: "signed_in",
   noBusinessCheck:
     "Reads across the caller's businesses; a businessId filter is checked, and the database keeps only businesses where the caller has customer.view, live",
   body: pageQuerySchema.extend({
     businessId: z.uuid().optional().describe("Leave out for every business you are in (ADR 0010)"),
-    q: searchInput.optional().describe("Part of the name, the last address, or phone digits"),
+    q: searchInput
+      .optional()
+      .describe("Part of the name, the company, an address, or phone digits"),
   }),
   response: {
     status: 200,
@@ -207,10 +231,6 @@ export const getCustomer = defineRoute({
   ],
 });
 
-/** The longest name and address an edit takes; the phone's fields stop there too. */
-export const CUSTOMER_NAME_MAX = 80;
-export const CUSTOMER_ADDRESS_MAX = 300;
-
 /** What an edit may change. A field left out stays as it is. */
 const customerEditFields = z.object({
   name: cleanLine(z.string().trim().max(CUSTOMER_NAME_MAX))
@@ -223,6 +243,15 @@ const customerEditFields = z.object({
     .nullable()
     .optional()
     .describe("null or blank clears it. Saved jobs keep their own address"),
+  company: cleanLine(z.string().trim().max(CUSTOMER_NAME_MAX))
+    .nullable()
+    .optional()
+    .describe("null or blank clears it"),
+  properties: z
+    .array(customerPropertySchema)
+    .max(CUSTOMER_PROPERTIES_MAX)
+    .optional()
+    .describe("The whole list: one left out is removed"),
 });
 
 export const editCustomer = defineRoute({
@@ -231,7 +260,7 @@ export const editCustomer = defineRoute({
   path: "/v1/customers/{customerId}",
   tag: "customers",
   summary:
-    "Change a customer's name, phone, email or address; only the fields sent change. Saved jobs and sent invoices keep what they have. Needs customer.view too (the answer is the whole customer)",
+    "Change a customer's name, company, phone, email, address or properties; only the fields sent change. Saved jobs and sent invoices keep what they have. Needs customer.view too (the answer is the whole customer)",
   access: "customer.edit",
   params: z.object({ customerId: z.uuid() }),
   body: z

@@ -3,6 +3,7 @@
 // reads every question and answer with its route's contract schema, so it can't drift. No app imports:
 // `vi.mock` loads this file. Never shipped.
 import {
+  type CustomerCard,
   type CustomerListItem,
   type JobsTableRow,
   type ListedBalance,
@@ -39,12 +40,23 @@ export const SARAH_PHONE = "+15122014410";
 export const SARAH_ADDRESS = "12 Oak St, Austin, TX 78701";
 export const DANI_PHONE = "+15125550142";
 /** The owner: every action but `team.erase`. */
-export const EVERY = [...CLOSER, "balance.view_own", "balance.view_all", "settlement.manage"];
+export const EVERY = [
+  ...CLOSER,
+  "customer.edit",
+  "balance.view_own",
+  "balance.view_all",
+  "settlement.manage",
+];
 export const without = (...actions: string[]) => EVERY.filter((one) => !actions.includes(one));
 
 type Input = Record<string, Record<string, unknown>>;
 type Answer = { ok: true; value: unknown } | { ok: false; error: { code: string } };
-export type Person = Pick<CustomerListItem, "id" | "businessId" | "name" | "phone" | "lastAddress">;
+export type Person = Pick<
+  CustomerListItem,
+  "id" | "businessId" | "name" | "company" | "phone" | "lastAddress"
+> &
+  /** Only on the whole card. */
+  Partial<Pick<CustomerCard, "email" | "properties">>;
 
 export const world = {
   customers: [] as Person[],
@@ -61,6 +73,7 @@ export const customer = (parts: Partial<Person> = {}): Person => ({
   id: SARAH,
   businessId: A,
   name: "Sarah Miller",
+  company: null,
   phone: SARAH_PHONE,
   lastAddress: SARAH_ADDRESS,
   ...parts,
@@ -294,6 +307,20 @@ function searchJobs({ body = {} }: Input) {
   });
 }
 
+/** The whole customer, as getCustomer and editCustomer answer it. */
+const cardOf = (one: Person) =>
+  ok({
+    customer: {
+      email: null,
+      properties: [],
+      ...one,
+      pastJobCount: 0,
+      spentCents: 0,
+      lastJob: null,
+      createdAt: "2026-03-10T16:00:00.000Z",
+    },
+  });
+
 function searchCustomers({ body = {} }: Input) {
   const items = world.customers
     .filter((one) => one.businessId === body.businessId)
@@ -415,7 +442,11 @@ export function fillWorld() {
       const one = world.customers.find(
         (each) => each.id === params?.customerId && each.businessId === query?.businessId,
       );
-      return one ? ok({ customer: { ...one, pastJobCount: 0, email: null } }) : failed("not_found");
+      return one ? cardOf(one) : failed("not_found");
+    },
+    editCustomer: ({ params, body }: Input) => {
+      const one = world.customers.find((each) => each.id === params?.customerId);
+      return one ? cardOf(Object.assign(one, body)) : failed("not_found");
     },
     searchJobs,
     getJobDetail,

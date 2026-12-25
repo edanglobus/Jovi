@@ -6,7 +6,7 @@
 // Specs: agent-os/specs/2026-12-23-1332-estimate-approve-page, 2026-12-23-2155-estimate-email-failed,
 // 2026-12-25-1901-email-waits-for-tomorrow
 import { createHash } from "node:crypto";
-import { formatMoney } from "@jovi/shared";
+import { formatMoney, usPhoneText } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
@@ -19,7 +19,6 @@ import {
   notRetriedReason,
   type WebAddress,
 } from "./customer-email";
-import { phoneText } from "./phone-text";
 import type { EmailPort, EstimateEmailFacts, EstimateRepo } from "./ports";
 import { receiptDate } from "./receipt";
 
@@ -72,7 +71,7 @@ function bodyOf(facts: Extract<EstimateEmailFacts, { outcome: "send" }>, link: s
   const total = formatMoney(facts.totalCents);
   const validUntil = `Valid until ${receiptDate(facts.validUntil, facts.timeZone)}`;
   const button = "View and approve";
-  const questions = facts.phone ? `Questions? Call ${phoneText(facts.phone)}.` : null;
+  const questions = facts.phone ? `Questions? Call ${usPhoneText(facts.phone)}.` : null;
   return {
     text: [
       hello,

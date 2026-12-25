@@ -25,6 +25,7 @@ import {
   type Me,
   moneyText,
   noTechLine,
+  originalText,
   seesAll,
   timeText,
 } from "../job-words";
@@ -224,7 +225,12 @@ function tableRow(job: JobsTableRow, page: JobsTablePage, view: View): JobRow {
   const title = jobTitle(job);
   const tech = job.techId ? personName(job.techName) : null;
   const calm = {
-    line: commas([timeText(job.start, page.timeZone), tech, statusText(job.status)]),
+    line: commas([
+      timeText(job.start, page.timeZone),
+      tech,
+      statusText(job.status),
+      originalText(job, page.timeZone),
+    ]),
     tone: "neutral",
   } as const;
   return {
@@ -272,6 +278,7 @@ export const ownRows = (
       dayText(job.start, view.timeZone),
       timeText(job.start, view.timeZone),
       statusText(job.status),
+      originalText(job, view.timeZone),
     ]),
     tone: "neutral",
     amount: paidText(job),

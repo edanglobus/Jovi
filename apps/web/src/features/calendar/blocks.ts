@@ -19,7 +19,7 @@ import {
   isShortCalendarBlock,
 } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { callTech, headStatus, spanSince, spanText } from "../jobs";
+import { callTech, headStatus, originalText, spanSince, spanText } from "../jobs";
 import { timeText } from "../ui";
 import { drawerKind, type PreviewBlock } from "./assign";
 import {
@@ -60,6 +60,10 @@ export const jobName = (job: Pick<CalendarJob, "customerName" | "jobType">): str
 /** "Rekey, 2 locks, 5 Hill Dr", without what the title already says or the person may not see. */
 const jobLine = (job: CalendarJob): string =>
   [job.customerName ? job.jobType.name : "", job.address].filter((part) => part !== "").join(", ");
+
+/** Its line, after "Originally Dec 27" when it was done early (B627): the end of a line is cut. */
+const fullLine = (job: CalendarJob, timeZone: string): string =>
+  [originalText(job, timeZone), jobLine(job)].filter(Boolean).join(" · ");
 
 const isLate = (job: CalendarJob, now: Date) => lateNote(job, now)?.kind === "late";
 
@@ -136,7 +140,7 @@ function blockOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarBlo
     id: job.id,
     ...placeBlock(job, calendar.from, calendar.timeZone),
     title: jobName(job),
-    line: jobLine(job),
+    line: fullLine(job, calendar.timeZone),
     status: { ...headStatus(job), words: dayStatus(job, seen) },
     look: dayLook(job),
     late: lateText(job, seen),
@@ -240,7 +244,9 @@ function cardOf(job: CalendarJob, { calendar, now }: Seen, actions: JobActions):
   return {
     id: job.id,
     title: jobName(job),
-    time: timeText(new Date(job.start), calendar.timeZone),
+    time: [timeText(new Date(job.start), calendar.timeZone), originalText(job, calendar.timeZone)]
+      .filter((part) => part !== null)
+      .join(" · "),
     status: headStatus(job),
     look: look === "active" ? "taken" : look,
     late: isLate(job, now) ? t("calendar.job.late") : undefined,

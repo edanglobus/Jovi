@@ -52,6 +52,7 @@ export {
   type TypeCodeResult,
   toUsPhone,
   typeCode,
+  usPhoneText,
   type WelcomeWay,
   welcomeWays,
 } from "./login";

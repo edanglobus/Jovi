@@ -66,6 +66,18 @@ describe("panel head", () => {
     expect(facts).toBe(`Car key · Today, 3:00 PM · ${length}`);
   });
 
+  it("Given a job done before its planned day, then the facts say both days (B627)", () => {
+    const early = job({
+      status: "done",
+      start: "2026-12-24T22:00:00.000Z",
+      plannedStart: "2026-12-27T16:00:00.000Z",
+    });
+
+    expect(panelFacts(early, null, CHICAGO, NOW)).toBe(
+      "Car key · Closed on Dec 24 · Originally scheduled for Dec 27",
+    );
+  });
+
   it("Given a done job or no details yet, then the facts have no length", () => {
     const done = job({ status: "done", techId: DANI, techName: "Dani Reyes" });
 

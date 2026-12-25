@@ -630,6 +630,23 @@ describe("money page settle up answers late", () => {
     expect(banner("Couldn't complete settlement")).toBeUndefined();
   });
 
+  // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+  it("Given Dani's step was closed while it sent, when no answer comes, then the banner says we can't tell and the balances are read again; at $0.00 it goes", async () => {
+    await open();
+    const answerDani = await leaveDaniSending();
+    const before = callsTo(listBalances).length;
+
+    await answerDani(failed("service_unavailable"));
+
+    const unsure = "We can't tell if the settlement went through";
+    expect(words(banner(unsure) ?? document.createElement("div"))).toContain("Dani owes you");
+    expect(banner("Couldn't complete settlement")).toBeUndefined();
+    expect(callsTo(listBalances).length).toBeGreaterThan(before);
+    api.balances = () => ok({ balances: [balance(DANI, "Dani", 0), ...WEEK.slice(1)] });
+    await reload();
+    expect(banner(unsure)).toBeUndefined();
+  });
+
   it("Given the banner for Dani, when his balance reads $0.00 and later he owes again, then the banner doesn't come back", async () => {
     await open();
     const answerDani = await leaveDaniSending();

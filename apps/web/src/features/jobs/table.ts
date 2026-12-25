@@ -29,7 +29,7 @@ import type {
 } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import { firstNameOf } from "../ui";
-import { type DateFilter, jobTechName, jobTitle } from "./jobs";
+import { type DateFilter, jobTechName, jobTitle, originalText } from "./jobs";
 
 const DOT = " · ";
 const MINUTE_MS = 60_000;
@@ -140,8 +140,11 @@ export function whenText(job: JobsTableRow, timeZone: string, now: Date): WhenTe
     note?.kind === "on_the_way"
       ? t("status.on_the_way_for", { time: spanSince(note.since, now) })
       : null;
-  const line = joined([joined([date ?? t("jobs.band.today"), hurry], ", "), driving], DOT);
-  const shortLine = joined([joined([date, hurry], ", ") || null, driving], DOT);
+  // A group is headed by its day, so there is room for the day it was planned for.
+  const original = originalText(job, timeZone);
+  const line =
+    original ?? joined([joined([date ?? t("jobs.band.today"), hurry], ", "), driving], DOT);
+  const shortLine = joined([joined([date, hurry], ", ") || null, driving, original], DOT);
   return {
     cell: { top: time, bottom: line, ...(late && { tone: "error" }) },
     short: shortLine ? `${time}${DOT}${shortLine}` : time,
@@ -178,9 +181,12 @@ export function statusText(job: JobsTableRow): StatusBadge {
   return { ...status, words: joined([status.words, job.urgent ? t("jobs.urgent") : null], DOT) };
 }
 
-/** What the customer still owes, whatever the status; else the quote of an open job, what a done one
- * was paid, and no charge for a canceled one. */
+/** The waiting estimate when the list is of those (B594); then what is still owed, whatever the status;
+ * else an open job's quote, what a done one was paid, and no charge for a canceled one. */
 export function amountText(job: JobsTableRow): DataTableTextProps {
+  if (job.waitingEstimateCents !== undefined) {
+    return { top: money(job.waitingEstimateCents), bottom: t("jobs.amount.estimate") };
+  }
   if (job.unpaidInvoice) {
     const { totalCents } = job.unpaidInvoice;
     return { top: money(totalCents), bottom: t("jobs.amount.unpaid"), tone: "warning" };

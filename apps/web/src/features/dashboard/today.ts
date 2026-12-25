@@ -24,7 +24,7 @@ import {
 import type { StatStripItem } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import type { SideJobs } from "../calendar";
-import { type CloseRights, closeShown } from "../jobs";
+import { type CloseRights, closeShown, originalText } from "../jobs";
 import { firstNameOf } from "../ui";
 import { elapsedText } from "./dashboard";
 
@@ -303,7 +303,7 @@ function scheduleRow(
     time: timeOf(job.start, calendar.timeZone),
     // The two reads can be a moment apart: a job not on the board yet shows its type alone.
     title: customer ?? (held ? typeAndNumber(held) : type),
-    line: joined([customer ? type : null, tech]),
+    line: joined([customer ? type : null, tech, originalText(job, calendar.timeZone)]),
     status: t(`status.${statusWord(job.status)}`),
     dot: statusDot(job.status),
     price: cents === null ? null : money(cents),

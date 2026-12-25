@@ -9,6 +9,7 @@ import {
   type Calendar,
   type CalendarJob,
   DEFAULT_LOCALE,
+  formatDate,
   formatTime,
   lateNote,
   minutesSince,
@@ -157,10 +158,22 @@ export function techChips(view: DayView): FilterChip[] {
   return [{ id: EVERYONE, label: t("calendar.everyone"), on: !picked }, ...techs];
 }
 
-function lineOf(job: CalendarJob, now: Date): Pick<JobRow, "line" | "tone"> {
+/** As `originalText` of job-words, whose door would lead back here. */
+const originalDay = ({ plannedStart }: CalendarJob, timeZone: string): string | null =>
+  plannedStart
+    ? t("jobs.originally", {
+        date: formatDate(plannedStart, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" }),
+      })
+    : null;
+
+function lineOf(job: CalendarJob, { now, timeZone }: DayView): Pick<JobRow, "line" | "tone"> {
   const status = t(`status.${statusWord(job.status)}`);
   // With no customer the job type is the card's name, so the line says where.
-  const calm = commas([job.customerName ? job.jobType.name : job.address, status]);
+  const calm = commas([
+    job.customerName ? job.jobType.name : job.address,
+    status,
+    originalDay(job, timeZone),
+  ]);
   if (statusWord(job.status) === "needs_tech") return { line: calm, tone: "warning" };
   const note = lateNote(job, now);
   if (!note) return { line: calm, tone: "neutral" };
@@ -202,7 +215,7 @@ function jobRow(job: CalendarJob, view: DayView): JobRow {
     time,
     half,
     name,
-    ...lineOf(job, view.now),
+    ...lineOf(job, view),
     look: lookOf(job),
     dot: job.status === "canceled",
     // With its time: one customer can have two jobs that wait.

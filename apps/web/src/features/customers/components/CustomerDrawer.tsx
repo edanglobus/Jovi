@@ -1,6 +1,6 @@
 // The customer beside the table in the shared side panel (B469, design/v4/side-panel/web-customer.png):
 // what they spent, how to reach them and every job. A job opens in the same place (`JobPanel`).
-import { callUrl } from "@jovi/shared";
+import { type CustomerCard, callUrl } from "@jovi/shared";
 import {
   Button,
   Drawer,
@@ -9,10 +9,12 @@ import {
   DrawerNote,
   DrawerOpenRow,
   DrawerPeople,
+  DrawerRow,
   DrawerSection,
   DrawerStats,
   TextLink,
 } from "@jovi/ui/web";
+import { useState } from "react";
 import { t } from "../../../i18n";
 import { headStatus } from "../../jobs";
 import { ContactLinks, phoneText, useNow, useOpenNewJob } from "../../ui";
@@ -25,11 +27,18 @@ import {
   statsOf,
 } from "../customers";
 import type { CustomerJobsView } from "../hooks/use-customers";
+import { EditCustomer } from "./EditCustomer";
 
 type Props = {
   customer: DrawerCustomer | undefined;
   jobs: CustomerJobsView | undefined;
   timeZone: string | null;
+  /** Their email and properties too, once read (B620). */
+  card?: CustomerCard | undefined;
+  /** The card could not be read: asks again. */
+  onRetryCard?: (() => void) | undefined;
+  /** `customer.edit` in this business (display only, the API decides). */
+  canEdit?: boolean;
   /** `job.create` in this business (display only, the API decides). */
   canAddJob?: boolean;
   onOpenJob?: (jobId: string) => void;
@@ -58,18 +67,34 @@ function Numbers({
   );
 }
 
-function Details({ customer }: { customer: DrawerCustomer }) {
-  const { phone, lastAddress } = customer;
+function Details({ customer, card }: { customer: DrawerCustomer; card: CustomerCard | undefined }) {
+  const { company, phone, lastAddress } = customer;
   const facts: DrawerFact[] = [
+    ...(company ? [{ label: t("customers.company"), value: company }] : []),
     ...(lastAddress ? [{ label: t("jobs.panel.address"), value: lastAddress }] : []),
     {
       label: t("jobs.panel.phone"),
       value: <TextLink href={callUrl(phone)}>{phoneText(phone)}</TextLink>,
     },
+    ...(card?.email ? [{ label: t("customers.email"), value: card.email }] : []),
   ];
   return (
     <DrawerSection title={t("jobs.panel.details")}>
       <DrawerFacts items={facts} />
+    </DrawerSection>
+  );
+}
+
+/** Their places by name (B620); New job offers them as its address. */
+function Properties({ properties }: Pick<CustomerCard, "properties">) {
+  if (properties.length === 0) return null;
+  return (
+    <DrawerSection title={t("customers.properties")}>
+      {properties.map(({ label, address }, at) => {
+        // Two can have the same name.
+        const name = t("customers.property", { number: at + 1 });
+        return <DrawerRow key={name} icon="map" title={label ?? name} line={address} />;
+      })}
     </DrawerSection>
   );
 }
@@ -129,14 +154,34 @@ export function CustomerDrawer({
   customer,
   jobs,
   timeZone,
+  card,
+  onRetryCard,
+  canEdit = false,
   canAddJob = false,
   onOpenJob = () => undefined,
   returnTo,
   onClose,
 }: Props) {
   const openNewJob = useOpenNewJob();
+  /** The card its edit started from: only that customer's form shows. */
+  const [editing, setEditing] = useState<CustomerCard | null>(null);
   if (!customer || !jobs || timeZone === null) return null;
+  if (editing?.id === customer.id) {
+    return (
+      <EditCustomer
+        customer={editing}
+        canSuggest={canAddJob}
+        returnTo={returnTo}
+        onDone={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null);
+          onClose();
+        }}
+      />
+    );
+  }
   const { businessId, phone, name, lastAddress: address } = customer;
+  const newJob = canAddJob ? openNewJob : null;
   return (
     <Drawer
       open
@@ -152,19 +197,41 @@ export function CustomerDrawer({
         if (!open) onClose();
       }}
       footer={
-        canAddJob && openNewJob ? (
-          <Button
-            size="sm"
-            icon="plus"
-            onClick={() => openNewJob({ businessId, phone, name, address })}
-          >
-            {newJobText(customer)}
-          </Button>
+        canEdit || newJob ? (
+          <>
+            {canEdit ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!card}
+                onClick={() => setEditing(card ?? null)}
+              >
+                {t("customers.edit")}
+              </Button>
+            ) : null}
+            {newJob ? (
+              <Button
+                size="sm"
+                icon="plus"
+                onClick={() => newJob({ businessId, phone, name, address })}
+              >
+                {newJobText(customer)}
+              </Button>
+            ) : null}
+          </>
         ) : undefined
       }
     >
       <Numbers jobs={jobs} businessId={businessId} timeZone={timeZone} />
-      <Details customer={customer} />
+      <Details customer={customer} card={card} />
+      {onRetryCard ? (
+        <DrawerSection>
+          <DrawerNote role="alert" action={retry(onRetryCard)}>
+            {t("customers.drawer.cardError")}
+          </DrawerNote>
+        </DrawerSection>
+      ) : null}
+      <Properties properties={card?.properties ?? []} />
       <DrawerSection
         title={t("customers.drawer.jobs")}
         aside={jobs.pages.length > 0 ? t("customers.drawer.newest") : undefined}

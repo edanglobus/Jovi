@@ -120,6 +120,7 @@ export function useOwnJob({ userId, onAdded }: { userId: string; onAdded: () => 
     businessId: business?.id ?? null,
     // Never the customer's: the tech must not learn that the business knows them.
     lastAddress: null,
+    properties: [],
     onPick: pickAddress,
   });
   const typeStreet = (text: string) => {

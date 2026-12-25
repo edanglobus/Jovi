@@ -255,7 +255,10 @@ export function editAnswer(result: ApiResult<unknown>): EditAnswer {
     return { kind: "gone", message: t("jobs.edit.gone") };
   }
   if (isGoneCode(code)) return { kind: "gone", message: t("jobs.edit.lateNoAccess") };
-  return { kind: "failed", message: t("jobs.edit.failed") };
+  return {
+    kind: "failed",
+    message: t(isNetworkFailure(code) ? "ui.noAnswer" : "jobs.edit.failed"),
+  };
 }
 
 type Refusal = Extract<ApiResult<unknown>, { ok: false }>;

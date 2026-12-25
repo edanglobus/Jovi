@@ -15,6 +15,8 @@ export const en = {
   "person.removed": "Removed person",
 
   "common.back": "Back",
+  // No answer to a write: it may have worked (B604).
+  "common.noAnswer": "We can't tell if this worked. Check your connection and try again.",
 
   // A job's status word, the same in both apps (B481).
   ...statusTexts,
@@ -307,6 +309,7 @@ export const en = {
   "newJob.address": "Address",
   "newJob.address.lastUsed": "Same as last time",
   "newJob.address.suggestion": "Suggestion",
+  "newJob.address.property": "Property",
   "newJob.aptNote": "Apt or gate",
   "newJob.aptNote.placeholder": "Unit, floor, gate code",
   "newJob.jobType": "Job type",
@@ -367,7 +370,8 @@ export const en = {
   // Who gets it and assign after create (B137)
   "newJob.whoGetsIt": "Who gets it",
   "newJob.assign.failed": "The job was created but not given to {name}. {message}",
-  "newJob.assign.offline": "The job was created but not given to {name}: no connection.",
+  "newJob.assign.offline":
+    "The job was created, but we can't tell if {name} got it: no connection.",
   "newJob.assign.retry": "Try again",
   "newJob.assign.done": "Done",
   "newJob.overlap.title": "{name} is busy then",
@@ -408,7 +412,8 @@ export const en = {
   "newJob.overlap.self.short": "You have another job then.",
   "newJob.overlap.self.anyway": "Take it anyway",
   "newJob.offers.noTechs": "The job was created, but no tech is available to take it now.",
-  "newJob.offers.offline": "The job was created, but the offers didn't go out: no connection.",
+  "newJob.offers.offline":
+    "The job was created, but we can't tell if the offers went out: no connection.",
   "newJob.offers.failed": "The job was created, but the offers didn't go out. {message}",
   "newJob.offline.short": "No connection. Try again.",
   "newJob.pick.title": "Pick techs",
@@ -492,9 +497,7 @@ export const en = {
   "techJob.loading": "Loading…",
   "techJob.failed": "We couldn't load this job.",
   "techJob.offline": "No connection. Try again when you're back online.",
-  // Offline (B28): accept needs a connection; closes wait on the phone
-  "techJob.acceptOffline":
-    "Offers paused while offline. Reconnect before accepting: you can't reserve this offer offline.",
+  // Offline (B28): closes wait on the phone
   "techJob.closeSaved": "Close saved on this phone. It sends when you're back online.",
   "techJob.pending.title": "Status update pending",
   "techJob.pending.body": "You marked this job {status}. It will sync when a connection returns.",
@@ -572,7 +575,7 @@ export const en = {
   "techJob.handBack.error.body": "The job is still assigned to you until this works.",
   "techJob.handBack.offline.title": "You're offline",
   "techJob.handBack.offline.body":
-    "Reconnect before giving the job back. Nothing was sent, and the job is still yours.",
+    "Reconnect, then give the job back again. No change was confirmed.",
   "techJob.handBack.checkConnection": "Check connection",
   "techJob.handBack.done": "Job given back. The office can send it again.",
   // Location at status moves (B87). Design: new-account-access-and-roles Permissions / Location.
@@ -764,6 +767,7 @@ export const en = {
   "money.question.back": "Back",
   "money.settle.failed": "Couldn't complete settlement",
   "money.settle.failedWith": "Couldn't complete settlement with {name}",
+  "money.settle.unsureWith": "We can't tell if the settlement with {name} went through",
   "money.settle.already": "Already settled",
   "money.settle.changed":
     "The balance changed, so this didn't go through. Check the amount and try again.",
@@ -883,7 +887,8 @@ export const en = {
   "board.cancel.alreadyDone": "This job is already done, so it can't be canceled.",
   "board.cancel.refused": "You can't cancel jobs in this business.",
   "board.cancel.offlineTitle": "You're offline",
-  "board.cancel.offline": "Nothing was sent. Reconnect, then check the connection to send it.",
+  "board.cancel.offline":
+    "No change was confirmed. Reconnect, then check the connection to send it again.",
   "board.cancel.checkConnection": "Check connection",
   "board.cancel.failedTitle": "Something went wrong",
   "board.cancel.failed": "Couldn't complete cancellation. Nothing changed. Try again.",
@@ -1276,13 +1281,22 @@ export const en = {
   "customers.noJobs": "No jobs yet",
   "customers.newJobFor": "New job for {name}",
   "customers.newJob": "New job",
+  "customers.company": "Company",
+  "customers.properties": "Properties",
+  "customers.properties.hint": "Add each place you work at for this customer.",
+  "customers.property": "Property {number}",
+  "customers.property.label": "Property {number} name",
+  "customers.property.address": "Property {number} address",
+  "customers.property.remove": "Remove property {number}",
+  "customers.property.add": "Add a property",
   "customers.edit": "Edit",
   "customers.edit.title": "Edit customer",
   "customers.edit.save": "Save",
   "customers.edit.phoneInvalid": "Enter a valid phone number.",
   "customers.edit.invalid": "Check this one.",
+  "customers.edit.addressMissing": "Enter this property's address.",
   "customers.edit.phoneTaken": "Another customer has this phone",
-  "customers.edit.offline": "You're offline, so nothing was saved. Try again.",
+  "customers.edit.offline": "No connection, so we can't tell if it saved. Try again.",
   "customers.edit.failed": "Not saved. Try again.",
   "customers.edit.refused": "You can't change this customer.",
   "search.placeholder": "Name, phone or address",
@@ -1403,6 +1417,8 @@ export const en = {
   "pastJob.back": "History",
   "pastJob.title": "{jobType} #{number}",
   "pastJob.closedBy": "{day} · closed by {name}",
+  "jobs.originally": "Originally {date}",
+  "pastJob.originally": "{line} · Originally scheduled for {date}",
   "pastJob.closed": "{day} · closed",
   "pastJob.readOnly": "Read-only. Closed jobs can't be edited; ask the owner to reopen.",
   "pastJob.loading": "Loading the job…",
@@ -1790,7 +1806,8 @@ export const en = {
   "team.join.sheet.joiner": ", ",
   "team.join.sheet.join": "Join this business",
   "team.join.sheet.notNow": "Not now",
-  "team.join.offlineJoin": "You're offline. Nothing was sent: try again when you're back online.",
+  "team.join.offlineJoin":
+    "No connection, so we can't tell if you joined. Try again when you're back online.",
   "team.join.tooMany": "Too many tries. Try again in a few minutes.",
   "team.join.failedJoin": "You didn't join. Try again.",
   // Who should take it? (B377)
@@ -1944,7 +1961,7 @@ export const en = {
     "Every email shows the business address, and there is none yet. The owner adds it in Me, under the business name.",
   "estimates.limited": "Too many tries. Try again later.",
   "estimates.totalTooHigh": "The total is too high. Lower a price or a quantity.",
-  "estimates.noInternet": "No internet. Nothing was saved",
+  "estimates.noInternet": "No internet. No change was confirmed",
   "estimates.failed": "That didn't go through",
   "estimates.conflict": "This estimate changed since you opened it",
   "estimates.conflictBody": "Nothing was saved. Your text is still here.",

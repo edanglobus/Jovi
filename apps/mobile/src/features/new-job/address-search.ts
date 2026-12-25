@@ -57,13 +57,13 @@ export function createAddressSearch(deps: AddressSearchDeps) {
       timer = setTimeout(() => void ask(trimmed), ADDRESS_TYPING_WAIT_MS);
     },
     /**
-     * The street text to fill in and its placeId (null for the past row). A failed resolve keeps
+     * The street text to fill in and its placeId (null for a saved address). A failed resolve keeps
      * the placeId: the API tries again on create. A pick ends the search: the next one gets a new token.
      */
     async pick(row: AddressRow): Promise<{ street: string; placeId: string | null }> {
       stop();
       let street: string;
-      if (row.kind === "past") {
+      if (row.kind !== "suggestion") {
         street = row.text;
       } else {
         try {
@@ -75,7 +75,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
       sessionToken = null;
       typed = street;
       deps.onSuggestions([]);
-      return { street, placeId: row.kind === "past" ? null : row.placeId };
+      return { street, placeId: row.kind === "suggestion" ? row.placeId : null };
     },
     /** Stops a waiting ask, e.g. when the screen closes. */
     stop,
