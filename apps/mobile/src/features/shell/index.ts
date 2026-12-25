@@ -28,7 +28,7 @@ export { currentUnsentSource, setUnsentSource, setWaitingCount } from "./hooks/u
 export { TabScreen } from "./screens/TabScreen";
 export { personFiles, type ShareDevice } from "./share-device";
 export { sheetHandoff } from "./sheet-handoff";
-export { lockedSheetOptions, sheetOptions } from "./sheet-options";
+export { fullSheetOptions, lockedSheetOptions, sheetOptions } from "./sheet-options";
 export type { AllUnsent, UnsentChanges, UnsentSource } from "./sign-out-warning";
 export { APP_TABS, type AppTab } from "./tabs";
 export { useLockedSheetInsets } from "./use-locked-sheet-insets";

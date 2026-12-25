@@ -103,7 +103,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the first page of `listNotifications`; an `export_ready` row reads its export by the row's own
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
   (`downloadLink` of `features/ui`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
-  query key (insights reads the list again when a queued export ends). Words in `notifications.ts`
+  query key (insights reads the list again when a queued export ends). Words in `notifications.ts`.
+  A `job_added` row is a link to `jobHref` (B438) when Jobs shows its business (`rowHref`)
 - `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer, and the tax rate (B487), as a row in four
@@ -228,6 +229,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   to another view goes back to `/jobs` (`useLinkedView`).
   `/jobs?estimates=waiting` (B594, `ESTIMATES_WAITING_HREF`, the Estimates card's "Follow up on 2") is a drill with no
   month (`PageDrill`): it asks `estimateWaiting`, and its rows show the estimate's total
+  `/jobs?job=<id>` (B438, `jobHref`, read by `linkedJob`; any of the three above wins) opens that job's panel and keeps the
+  filters (`hooks/use-linked-job.ts`): a job the list doesn't hold is found by its number; closing it or picking anything
+  else goes to `/jobs`
 - `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
   card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
