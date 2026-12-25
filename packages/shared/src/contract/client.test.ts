@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   type ApiClientOptions,
@@ -209,5 +209,181 @@ describe("response.reads (B511)", () => {
 
     expect(read).toEqual({ ok: true, value: { name: "newer" } });
     expect(checked).toMatchObject({ ok: false, error: { code: "internal_error" } });
+  });
+});
+
+// B604. Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline
+describe("the time limit (B604)", () => {
+  const LIMIT_MS = 35_000;
+  const NO_ANSWER = {
+    ok: false,
+    error: { code: "service_unavailable", message: expect.any(String) },
+    cause: expect.any(Error),
+  };
+  const never = <T>() => new Promise<T>(() => undefined);
+  const comes = <T>(ms: number, value: T) =>
+    new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  const signalOf = (init: ApiRequest | undefined) =>
+    (init as { signal?: AbortSignal } | undefined)?.signal;
+  /** No answer, until the request is aborted: then it throws, as a real fetch does. */
+  const hungFetch = (_url: string, init?: ApiRequest) =>
+    new Promise<ApiResponse>((_, reject) => {
+      const signal = signalOf(init);
+      signal?.addEventListener("abort", () => reject(signal.reason));
+    });
+
+  /** Calls `getThing`; `answer()` is undefined while the call still waits. */
+  function start(overrides: Partial<ApiClientOptions> = {}) {
+    const all = setup(overrides);
+    let answer: unknown;
+    const begin = () =>
+      void all.client.call(getThing, { params: { thingId: JOB_ID } }).then((result) => {
+        answer = result;
+      });
+    return { ...all, begin, answer: () => answer, signal: () => signalOf(all.sent().init) };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-25T18:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("Given a call with no answer, when `API_LIMIT_MS` is over, then it ends with `service_unavailable`, no status and a cause, and its request is aborted", async () => {
+    const { begin, fetch, answer, signal } = start();
+    fetch.mockImplementation(hungFetch);
+    begin();
+
+    await pass(LIMIT_MS);
+
+    expect(answer()).toEqual(NO_ANSWER);
+    expect(signal()?.aborted).toBe(true);
+  });
+
+  // A guard: it holds today.
+  it("Given a call with no answer, when a moment less than the limit went by, then it still waits", async () => {
+    const { begin, fetch, answer } = start();
+    fetch.mockImplementation(() => comes(LIMIT_MS, json(200, { name: "ok" })));
+    begin();
+
+    await pass(LIMIT_MS - 1);
+
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(answer()).toBeUndefined();
+  });
+
+  // A guard: it holds today.
+  it("Given an answer just inside the limit whose body takes a while more, when the body comes inside its own limit, then the call works", async () => {
+    const { begin, fetch, answer } = start();
+    const json = () => comes(LIMIT_MS - 1, { name: "big" });
+    fetch.mockImplementation(() => comes(LIMIT_MS - 1, { ok: true, status: 200, json }));
+    begin();
+
+    await pass(2 * LIMIT_MS);
+
+    expect(answer()).toEqual({ ok: true, value: { name: "big" } });
+  });
+
+  it("Given a good answer whose body never comes, when the limit is over, then it ends with `service_unavailable` and no status, and its request is aborted", async () => {
+    const { begin, fetch, answer, signal } = start();
+    fetch.mockImplementation(async () => ({ ok: true, status: 200, json: never }));
+    begin();
+
+    await pass(LIMIT_MS);
+
+    expect(answer()).toEqual(NO_ANSWER);
+    expect(signal()?.aborted).toBe(true);
+  });
+
+  it("Given a refusal whose body never comes, when the limit is over, then it keeps its status, and a 401 still signs out", async () => {
+    const { begin, fetch, answer, onUnauthorized, signal } = start();
+    fetch.mockImplementation(async () => ({ ok: false, status: 401, json: never }));
+    begin();
+
+    await pass(LIMIT_MS);
+
+    expect(answer()).toMatchObject({ ok: false, status: 401, error: { code: "internal_error" } });
+    expect(onUnauthorized).toHaveBeenCalledExactlyOnceWith("token-1");
+    expect(signal()?.aborted).toBe(true);
+  });
+
+  it("Given a token that never comes, when the limit is over, then the call ends with `service_unavailable`, and nothing is sent when the token comes later", async () => {
+    const { begin, fetch, answer } = start({
+      getAccessToken: () => comes(LIMIT_MS + 1000, "token-1"),
+    });
+    begin();
+
+    await pass(LIMIT_MS);
+    const atLimit = answer();
+    await pass(LIMIT_MS);
+
+    expect(atLimit).toEqual(NO_ANSWER);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  // A guard: it holds today.
+  it("Given a token read that throws, then the call throws the same error as before", async () => {
+    const broken = new Error("keychain locked");
+    const { client, fetch } = setup({ getAccessToken: () => Promise.reject(broken) });
+
+    const call = client.call(getThing, { params: { thingId: JOB_ID } });
+
+    await expect(call).rejects.toBe(broken);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("Given a call that timed out, when its answer comes later as a 401, then no one is signed out", async () => {
+    const { begin, fetch, answer, onUnauthorized } = start();
+    const late = json(401, { error: { code: "unauthorized", message: "Sign in" } });
+    fetch.mockImplementation(() => comes(LIMIT_MS + 1000, late));
+    begin();
+
+    await pass(LIMIT_MS + 2000);
+
+    expect(answer()).toEqual(NO_ANSWER);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => Promise<ApiResponse>]>([
+    ["answered", async () => json(200, { name: "ok" })],
+    ["refused", async () => json(409, { error: { code: "open_job_exists", message: "Open" } })],
+    ["found no network", () => Promise.reject(new TypeError("Network request failed"))],
+  ])(
+    "Given a call that was answered or refused, or found no network, then no timer is left and its request is not aborted (%s)",
+    async (_how, reply) => {
+      const { begin, fetch, answer, signal } = start();
+      fetch.mockImplementation(reply);
+      begin();
+      await pass(0);
+      const timers = vi.getTimerCount();
+
+      await pass(2 * LIMIT_MS);
+
+      expect(answer()).toBeDefined();
+      expect(timers).toBe(0);
+      expect(signal()?.aborted).toBe(false);
+    },
+  );
+
+  // The key is a guard; that the first call ends is new.
+  it("Given a once-only call that timed out, when it is sent again with its key, then the same key goes out", async () => {
+    const { client, fetch } = setup();
+    const input = { body: { amountCents: 100 }, idempotencyKey: KEY };
+    let first: unknown;
+    fetch.mockImplementationOnce(hungFetch).mockResolvedValueOnce(json(201, { id: "x" }));
+    void client.call(payThing, input).then((result) => {
+      first = result;
+    });
+    await pass(LIMIT_MS);
+
+    const again = await client.call(payThing, input);
+
+    const keys = fetch.mock.calls.map(([, init]) => init?.headers.get("idempotency-key"));
+    expect(first).toEqual(NO_ANSWER);
+    expect(again).toEqual({ ok: true, value: { id: "x" } });
+    expect(keys).toEqual([KEY, KEY]);
   });
 });

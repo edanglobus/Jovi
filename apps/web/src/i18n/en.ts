@@ -1668,9 +1668,10 @@ export const en = {
   "newJob.offline": "No connection. Your draft is saved; try again soon.",
   "newJob.failed": "We couldn't create the job. {message}",
   "newJob.offers.noTechs": "The job was created, but no tech is available to take it now.",
-  "newJob.offers.offline": "The job was created, but it wasn't sent: no connection.",
+  "newJob.offers.offline": "The job was created, but we can't tell if it was sent: no connection.",
   "newJob.offers.failed": "The job was created, but it wasn't sent. {message}",
-  "newJob.assign.offline": "The job was created, but it wasn't assigned: no connection.",
+  "newJob.assign.offline":
+    "The job was created, but we can't tell if it was assigned: no connection.",
   "newJob.assign.failed": "The job was created, but it wasn't assigned. {message}",
   "newJob.assign.nobody": "Open the job and pick who gets it.",
   "newJob.busy.title": "{name} is busy then",
