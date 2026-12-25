@@ -3,7 +3,7 @@ import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { LateAssigns, lateOnce } from "../../jobs";
-import { EmptyState, ErrorState, LoadingState, PageHeader, useNow } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, PageHeader, useNow, useTimeOff } from "../../ui";
 import { countLine } from "../blocks";
 import {
   browserDay,
@@ -51,6 +51,7 @@ export function CalendarPage() {
   const today = calendar ? businessToday(now, calendar.timeZone) : browserDay(now);
   const isNow = shown === (view === "week" ? weekStart(today) : today);
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
+  const { timeOff } = useTimeOff({ businessId, from: calendar?.from ?? null });
   const assign = useAssignOnPage(calendar, now, isRefused);
   const side = useCalendarJob(
     state === "error" || state === "no_access" ? null : businessId,
@@ -95,7 +96,7 @@ export function CalendarPage() {
     const canAdd = slots !== null && calendar.jobs.length === 0 && hasTimeAhead(calendar, now);
     const grid = (
       <CalendarGrid
-        {...{ view, calendar, now, today, techsNow, slots }}
+        {...{ view, calendar, now, today, techsNow, timeOff, slots }}
         preview={assign.preview}
         actions={{ onOpen, opener }}
         onOpenDay={(open) => {
