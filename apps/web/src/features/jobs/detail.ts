@@ -1,14 +1,24 @@
 // The job panel's detail lines (B157): the custom field values (B370) and the history, in words. B255: an
 // offered job names its open offers and ends with a grey "Waiting for accept".
-import type { CustomFieldList, JobDetail } from "@jovi/shared";
+import { addedByTech, type CustomFieldList, type JobDetail } from "@jovi/shared";
 import { t } from "../../i18n";
-import { shortDateTime, timeOrDay } from "./jobs";
+import { dayTime, shortDateTime, timeOrDay } from "./jobs";
 import { offeredToText } from "./offers";
 
 /** Yes or No, a number as plain digits (a car year is "2008", never "2,008"), text as saved. */
 export function customFieldText(value: CustomFieldList[number]["value"]): string {
   if (typeof value === "boolean") return value ? t("newJob.yes") : t("newJob.no");
   return String(value);
+}
+
+/** "Dani Reyes · Today, 2:10 PM" on a job a tech added (B438), else null. */
+export function addedByText(job: JobDetail, timeZone: string, now: Date): string | null {
+  const added = addedByTech(job.timeline);
+  if (added === null) return null;
+  return t("jobs.panel.addedLine", {
+    name: added.name || t("jobs.panel.aTech"),
+    when: dayTime(added.at, timeZone, now),
+  });
 }
 
 export type TimelineLine = {
@@ -30,6 +40,9 @@ function whatChanged(to: JobDetail["status"]): string {
 function changeText(job: JobDetail, change: JobDetail["timeline"][number]): string {
   const by = change.byName;
   if (change.fromStatus === null) {
+    if (addedByTech(job.timeline)) {
+      return by ? t("jobs.detail.addedBy", { name: by }) : t("jobs.detail.addedByTech");
+    }
     return by ? t("jobs.detail.createdBy", { name: by }) : t("jobs.detail.created");
   }
   const what = whatChanged(change.toStatus);

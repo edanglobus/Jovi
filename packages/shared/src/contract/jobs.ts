@@ -1032,6 +1032,13 @@ export const getJobWork = defineRoute({
       job: jobSchema,
       jobType: z.object({ name: z.string(), icon: z.string() }),
       customFieldList: customFieldListSchema,
+      // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601)
+      isOwnNote: z
+        .boolean()
+        .optional()
+        .describe(
+          "The caller added this job and nobody else changed its notes since. Missing in a copy saved by an older app",
+        ),
       customer: workContactSchema,
     }),
   },
