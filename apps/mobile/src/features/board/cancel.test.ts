@@ -229,7 +229,11 @@ describe("Sending", () => {
     const before = sent.length;
     const again = await flow.again();
 
-    expect(outcome).toMatchObject({ kind: "offline", closes: false });
+    expect(outcome).toMatchObject({
+      kind: "offline",
+      closes: false,
+      text: t("board.cancel.offline"),
+    });
     expect(rereads()).toBe(1);
     expect(before).toBe(1);
     expect(again.kind).toBe("canceled");

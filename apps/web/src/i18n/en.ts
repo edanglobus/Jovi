@@ -251,6 +251,8 @@ export const en = {
   "notFound.action": "Go to Dashboard",
   "ui.close": "Close",
   "ui.loading": "Loading…",
+  // No answer to a write: it may have worked (B604).
+  "ui.noAnswer": "We can't tell if this worked. Check your connection and try again.",
   "ui.correct.change": "{before} → {after}",
   "ui.correct.failed": "The correction didn't save. Try again.",
   "ui.correct.gone": "This job can't be corrected now.",
@@ -747,6 +749,7 @@ export const en = {
   "jobs.cancel.closed": "This job is already done, so it can't be canceled.",
   "jobs.cancel.refused": "You can't cancel jobs in this business.",
   "jobs.cancel.failed": "Couldn't cancel the job",
+  "jobs.cancel.noAnswer": "We can't tell if it was canceled. Check your connection and try again.",
   "jobs.cancel.tryAgain": "Try again",
   // A cancel refused after its check went (B587).
   "jobs.cancel.lateFailed": "Couldn't cancel {job}",
@@ -1524,6 +1527,7 @@ export const en = {
   "money.settle.paid.confirm": "Mark as paid",
   "money.settle.cancel": "Cancel",
   "money.settle.failed": "Couldn't complete settlement",
+  "money.settle.unsure": "We can't tell if the settlement went through",
   "money.settle.already": "Already settled",
   "money.settle.changed":
     "The balance changed, so this didn't go through. Check the amount and try again.",
@@ -1698,9 +1702,10 @@ export const en = {
   "newJob.offline": "No connection. Your draft is saved; try again soon.",
   "newJob.failed": "We couldn't create the job. {message}",
   "newJob.offers.noTechs": "The job was created, but no tech is available to take it now.",
-  "newJob.offers.offline": "The job was created, but it wasn't sent: no connection.",
+  "newJob.offers.offline": "The job was created, but we can't tell if it was sent: no connection.",
   "newJob.offers.failed": "The job was created, but it wasn't sent. {message}",
-  "newJob.assign.offline": "The job was created, but it wasn't assigned: no connection.",
+  "newJob.assign.offline":
+    "The job was created, but we can't tell if it was assigned: no connection.",
   "newJob.assign.failed": "The job was created, but it wasn't assigned. {message}",
   "newJob.assign.nobody": "Open the job and pick who gets it.",
   "newJob.busy.title": "{name} is busy then",
