@@ -126,6 +126,20 @@ describe("Pick techs", () => {
     expect(pickButton([])).toEqual({ label: "Send to 0 techs", disabled: true });
   });
 
+  // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+  it("Given a tech who is off on the job's day, then the row says until when, comes last and can't be ticked", () => {
+    const [olive, dani, mike] = list.techs;
+    const techs = [olive, { ...dani, offUntil: "2026-12-28" }, mike] as FreeTechs["techs"];
+
+    const rows = pickRows({ ...list, techs }, { selfId: OWNER, scheduled: true });
+
+    expect(rows.map(({ name, detail }) => [name, detail])).toEqual([
+      ["Mike", "On a job · done about 3:30"],
+      ["Dani", "Off through Dec 28"],
+    ]);
+    expect(rows[1] && tapRow([], rows[1])).toEqual([]);
+  });
+
   it('Given a scheduled job and a tech with no overlap, when the row shows, then it reads "Free then"', () => {
     const rows = pickRows(list, { selfId: OWNER, scheduled: true });
 

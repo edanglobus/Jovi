@@ -46,7 +46,8 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-2030-i
 - [x] Given the web's Insights tests, then they pass unchanged
 - [x] Given the phone's Metro config, when `@jovi/shared` asks for `./contract/openapi`, then the phone gets nothing; another package's file of that name still comes
 - [x] Given the code of the phone, `@jovi/ui` and `@jovi/shared`, when it is scanned, then nothing calls `buildOpenApi`
-- [x] By hand: both platforms' bundles are no bigger than their base, and `bundle-limit.json` is unchanged
+- [ ] By hand: both platforms' bundles are no bigger than their base, and `bundle-limit.json` is unchanged
+      (not met: #929 made the same cut first, so the base has it. See "App size" in `shape.md`; the limit is unchanged)
 - [x] By hand, at 393 and at 320 with large text: nothing is cut or scrolls sideways
 
 ## Old line this replaces

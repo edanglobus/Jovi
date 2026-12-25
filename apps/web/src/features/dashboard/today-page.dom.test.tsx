@@ -1109,6 +1109,15 @@ describe("today your techs", () => {
     expect(words(row(TECHS, "Mike"))).toContain("Free now");
   });
 
+  it("Given a tech who is off today, then the line says until when", async () => {
+    world.board = () =>
+      ok(today({ techs: [todayTech(DANI, "Dani", { available: false, offUntil: "2027-01-02" })] }));
+
+    await open();
+
+    expect(words(row(TECHS, "Dani"))).toContain("Off through Jan 2");
+  });
+
   it('Given a tech who is not available and has no job now, then the line is "Not taking jobs", never free', async () => {
     const techs = [
       todayTech(CARLOS, "Carlos", { available: false, freeUntil: "2026-12-22T19:30:00Z" }),

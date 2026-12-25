@@ -1,7 +1,7 @@
 // Postgres side of MembersRepo: identity.disable_member, identity.enable_member,
 // identity.leave_business, identity.erase_member, identity.team_members and
 // identity.past_members (migrations 20261213220500, 20261215064000, 20261219102000,
-// 20261219230100, 20261215074000, 20261221003000, 20261221142700).
+// 20261219230100, 20261215074000, 20261221003000, 20261221142700, 20261226010000).
 import type { ErasedMember, Member, PastMember, TeamMember } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -64,6 +64,7 @@ const teamAnswer = z.array(
       percent_in_use: z.int(),
       open_jobs: z.int(),
       login_email: z.string().nullable(),
+      notes: z.string().nullable(),
     })
     .transform(
       (m): TeamMember => ({
@@ -79,6 +80,7 @@ const teamAnswer = z.array(
         percentInUse: m.percent_in_use,
         openJobs: m.open_jobs,
         loginEmail: m.login_email,
+        notes: m.notes,
       }),
     ),
 );

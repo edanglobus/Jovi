@@ -4,6 +4,7 @@
 import type { Board, BoardJob, TodayTech } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { commas, jobRowRoute, jobTitle, moneyText, timeText } from "../job-words";
+import { offThroughText } from "../time-off";
 import { type BoardView, may, tapJob } from "./view";
 
 const PLACES = {
@@ -18,10 +19,11 @@ function placeLine({ job, start }: NonNullable<TodayTech["now"]>, timeZone: stri
 }
 
 /** Where a tech is, or until when they are free. A job now wins over being off. */
-function techLine({ now, available, freeUntil }: TodayTech, timeZone: string): string {
+function techLine({ now, available, freeUntil, offUntil }: TodayTech, timeZone: string): string {
   if (now) {
     return commas([placeLine(now, timeZone), available ? null : t("board.techs.offToo")]);
   }
+  if (offUntil) return offThroughText(offUntil);
   if (!available) return t("board.techs.off");
   return freeUntil
     ? t("board.techs.freeUntil", { time: timeText(freeUntil, timeZone) })

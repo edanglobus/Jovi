@@ -78,7 +78,8 @@ export function cancelFailure(code: string | null): CancelFailure {
   if (isGoneCode(code)) {
     return { message: t("jobs.cancel.refused"), closes: false, readAgain: true, tryAgain: false };
   }
-  return { message: t("jobs.cancel.failed"), closes: false, readAgain: false, tryAgain: true };
+  const message = t(isNetworkFailure(code) ? "jobs.cancel.noAnswer" : "jobs.cancel.failed");
+  return { message, closes: false, readAgain: false, tryAgain: true };
 }
 
 /** A cancel refused after its dialog went (B587): names the job and why. One that may have worked says to look. */

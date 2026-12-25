@@ -29,8 +29,8 @@ export function getApi(): ApiClient {
     const baseUrl = getConfig().EXPO_PUBLIC_API_URL;
     const call: ApiClient["call"] = async (route, input) => {
       const run = sessionRun.current();
+      let endedHere = false;
       const isOver = () => sessionRun.current() !== run;
-      let refusedToken: string | null = null;
       // One per call, so a 401 is known by the token that this call sent.
       const client = createWebApi({
         baseUrl,
@@ -39,20 +39,19 @@ export function getApi(): ApiClient {
           return isOver() ? null : token;
         },
         onUnauthorized: (sentToken) => {
-          refusedToken = sentToken;
+          if (isOver() || remembered.isOn()) return;
+          // At once, not after the answer's body: that one may never come (B604).
+          remembered.endAfter401(sentToken);
+          endedHere = isOver();
         },
       });
       const send = async () => {
         const answer = await client.call(route, input);
-        return isOver() ? sessionEnded : answer;
+        // The call that ended the session still answers its 401.
+        return isOver() && !endedHere ? sessionEnded : answer;
       };
       const first = await send();
-      if (first.ok || first.status !== 401 || isOver()) return first;
-      if (!remembered.isOn()) {
-        // After `send`: the call that ended the session still answers its 401.
-        remembered.endAfter401(refusedToken);
-        return first;
-      }
+      if (first.ok || first.status !== 401 || isOver() || !remembered.isOn()) return first;
       const renewed = await remembered.renewAfter401();
       if (isOver()) return sessionEnded;
       return renewed ? send() : first;

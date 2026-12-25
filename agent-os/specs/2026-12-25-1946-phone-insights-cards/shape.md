@@ -52,8 +52,10 @@ Limit 5,600,000 per platform, not raised. Measured on 2026-12-25 on `999f92e1` w
 | Base without `contract/openapi`   | 5,585,016 | 5,588,814 | 11,186         |
 | Both (added up, measure at build) | 5,588,700 | 5,592,500 | about 7,500    |
 
-At the build, on `2f4eba5a`: base 5,589,336 and 5,593,154, with the item and the cut 5,588,820 and 5,592,514
-(iOS 516 and Android 640 smaller). No row and no band had to go.
+**At the build** #929 (B624) had merged the same cut and left the docs texts out too. So this PR has no cut of its own, only its test,
+and is over "our line": base `7c23d0a2` 5,538,404 (iOS) and 5,542,114 (Android), with this PR 5,542,124 and 5,545,810, so
+3.7 KB more, 54 KB under the limit. On the old base with our own cut it was 516 and 640 bytes smaller.
+The loading row and the band stay: they were to go only to save room, and there is room now.
 
 The base was about 22 KB under before; #920 and others used the rest. The item costs 3.7 KB and fits alone, but too tightly
 with other phone PRs open. So the same PR makes its own room:
@@ -63,9 +65,7 @@ with other phone PRs open. So the same PR makes its own room:
 - **Our line: the app ends no bigger than its base on both platforms.** Over it, first cut the loading row, then the "Today" band.
   Never a test, a refusal or a failed state
 
-Found, not here: the contract's `summary` and `when` sentences are text that only `openapi.yaml` needs, and
-they ship in the phone. With all of them empty
-the app is 46 KB smaller (iOS 5,542,512, Android 5,546,366). A row of its own.
+The contract's `summary` and `when` texts, found here too, are out of the phone since #929.
 
 ## Our defaults (autopilot, easy to change)
 

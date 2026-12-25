@@ -25,7 +25,7 @@ import type { StatStripItem } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import type { SideJobs } from "../calendar";
 import { type CloseRights, closeShown, originalText } from "../jobs";
-import { firstNameOf } from "../ui";
+import { firstNameOf, offThroughText } from "../ui";
 import { elapsedText } from "./dashboard";
 
 const DOT = " · ";
@@ -235,6 +235,7 @@ export function techLine(tech: TodayTech, timeZone: string): string {
       place,
     });
   }
+  if (tech.offUntil) return offThroughText(tech.offUntil);
   if (!tech.available) return t("dashboard.techs.off");
   return tech.freeUntil
     ? t("dashboard.techs.freeUntil", { time: timeOf(tech.freeUntil, timeZone) })

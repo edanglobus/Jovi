@@ -61,6 +61,7 @@ const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
   percentInUse: 40,
   openJobs: 0,
   loginEmail: null,
+  notes: null,
   ...parts,
 });
 
