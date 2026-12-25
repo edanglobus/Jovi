@@ -210,6 +210,33 @@ describe("Jobs keeps its rows", () => {
     expect(page.words()).toContain(en["search.offline"]);
   });
 
+  it.each([
+    ["offline", () => bad("service_unavailable")],
+    ["failed", () => bad("internal_error", 500)],
+  ] as const)(
+    "Given the %s card after rows, when another chip or Try again is pressed, then the loading card shows and no older row comes back",
+    async (card, none) => {
+      const page = await open(JobsList);
+      api.routes.searchJobsTable = none;
+      await chip(page, "in_progress");
+      const failed = { rows: names(page), words: page.words() };
+      hold();
+
+      void (seen.client as { refetchQueries(of: object): Promise<void> }).refetchQueries({
+        queryKey: ["jobsSearch"],
+      });
+      await settle();
+      const again = { rows: names(page), words: page.words() };
+      await chip(page, "canceled");
+
+      expect(failed.rows).toEqual([]);
+      expect(failed.words).toContain(en[`search.${card}`]);
+      expect(again.rows).toEqual([]);
+      expect(names(page)).toEqual([]);
+      expect(page.words()).toContain(en["search.loading"]);
+    },
+  );
+
   it("Given rows kept on screen, then the jobs and total line is not shown until the answer comes", async () => {
     const page = await open(JobsList);
     await chip(page, "in_progress");

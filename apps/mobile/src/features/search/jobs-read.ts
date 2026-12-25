@@ -61,16 +61,17 @@ export const jobsPaging = {
 
 /**
  * The rows that stay while other filters load (B557): only of the same rights, business, time zone and
- * day (`sameKey`, the key without its filters), never a refusal and never an empty answer.
+ * day (`sameKey`, the key without its filters), never a refusal and never an empty answer. `hadAnswer`
+ * says if the last view had one: TanStack Query skips a failed one and offers the rows before it.
  * Make a new one per render: TanStack Query doesn't ask the same function again under a new key.
  */
 export const keepRows =
-  (sameKey: QueryKey) =>
+  (sameKey: QueryKey, hadAnswer: () => boolean) =>
   <T extends { pages: JobsAnswer[] }>(
     previous: T | undefined,
     query: { queryKey: QueryKey } | undefined,
   ): T | undefined => {
-    if (!previous || !query) return undefined;
+    if (!previous || !query || !hadAnswer()) return undefined;
     if (hashKey(query.queryKey.slice(0, -1)) !== hashKey(sameKey)) return undefined;
     const isRefused = previous.pages.some((answer) => answer.kind === "refused");
     const hasRows = previous.pages.some(

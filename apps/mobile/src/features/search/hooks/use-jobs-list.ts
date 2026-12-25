@@ -23,16 +23,18 @@ export function useJobsList(businessId: string, businesses: BusinessActions, fil
     : null;
 
   const allJobs = seesAll(businesses[businessId] ?? []);
+  const hadAnswer = useRef(false);
   const list = useInfiniteQuery({
     queryKey: [...jobsSearchKey, allJobs, ctx, filters],
     enabled: ctx !== null,
     queryFn: ({ pageParam }) =>
       readJobsPage(api, jobsAsk(ctx as SearchContext, businesses, filters, pageParam)),
     ...jobsPaging,
-    placeholderData: keepRows([...jobsSearchKey, allJobs, ctx]),
+    placeholderData: keepRows([...jobsSearchKey, allJobs, ctx], () => hadAnswer.current),
     // Names leave memory with the filters that showed them, so a refusal leaves no old list behind.
     gcTime: 0,
   });
+  hadAnswer.current = list.data !== undefined;
   // Kept rows say 0, which would make their jobs late since 1970.
   const readAt = useRef(0);
   if (list.dataUpdatedAt > 0) readAt.current = list.dataUpdatedAt;

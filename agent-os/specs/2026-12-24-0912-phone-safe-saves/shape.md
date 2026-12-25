@@ -70,5 +70,4 @@ The rule is a plain function in `jobs-read.ts` (tested with the whole screen, on
 
 - Going back to an older build: it can't read a `b.` pointer. Stores don't go back, and the app has no
   over-the-air updates
-- Two saves of one key at the same time: callers already save one after the other
 - `features/tech-job` and `features/photos` (#899), `me`, `notifications` and `shell` (#901)

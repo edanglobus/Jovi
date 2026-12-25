@@ -16,6 +16,7 @@ write or delete; the value is then read by a new storage on the same keys.
 - [x] Given a save that ends while a read is half way, then the read gives the old or the new value, never null or a mix
 - [x] Given a value of 4-byte characters saved twice, then every key, the pointer too, stays under 2048 bytes
 - [x] Given a pointer that is not a count, or a missing piece, when the value is read, then it is null
+- [x] Given two saves and a remove started together, then they run in turn, also after one that fails
 
 ## Signing out
 
@@ -34,6 +35,7 @@ write or delete; the value is then read by a new storage on the same keys.
 - [x] Given a refused list, when another chip is pressed, then the loading card shows and no older row comes back
 - [x] Given an empty list, when a chip is pressed, then the loading card shows, not the empty words of the new chip
 - [x] Given rows kept on screen, when the answer has no jobs, then the empty card shows; when none comes, then the offline card
+- [x] Given the offline or failed card after rows, when another chip or Try again is pressed, then the loading card shows and no older row comes back
 - [x] Given rows kept on screen, then the jobs and total line is not shown until the answer comes
 - [x] Given a late job kept on screen, then its minutes late are the same as before the press
 - [x] Given rows kept on screen, when the end of the list is reached, then no next page is asked for

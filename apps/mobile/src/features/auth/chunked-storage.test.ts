@@ -368,6 +368,35 @@ describe("saving", () => {
   });
 });
 
+describe("overlapping saves", () => {
+  it("Given two saves and a remove started together, then they run in turn, also after one that fails", async () => {
+    const map: Kept = new Map();
+    const store = storeOn(map);
+    let isFull = false;
+    const storage = createChunkedStorage({
+      ...store,
+      setItemAsync: async (key, value) => {
+        if (isFull) throw new Error("full");
+        await store.setItemAsync(key, value);
+      },
+    });
+    const last = text("n", 2);
+
+    await Promise.all([storage.setItem("k", text("o", 3)), storage.setItem("k", last)]);
+    const read = await storage.getItem("k");
+    const keys = keysOf(map);
+    isFull = true;
+    const failed = storage.setItem("k", text("f", 1));
+    const removed = storage.removeItem("k");
+
+    await expect(failed).rejects.toThrow("full");
+    await removed;
+    expect(read).toBe(last);
+    expect(keys).toEqual(keysOf(await saved(text("o", 3), last)));
+    expect(keysOf(map)).toEqual([]);
+  });
+});
+
 describe("signing out", () => {
   it("Given a value saved once or twice, when it is removed, then no key is left", async () => {
     for (const map of [await saved(text("o", 2)), await saved(text("f", 3), text("o", 1))]) {

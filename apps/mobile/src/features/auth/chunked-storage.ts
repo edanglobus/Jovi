@@ -52,6 +52,42 @@ export function createChunkedStorage(store: KeyValueStore) {
     return parts.join("");
   }
 
+  const lastTurn = new Map<string, Promise<void>>();
+
+  /** One save or remove of a key at a time: two at once would mix their pieces in one place. */
+  function inTurn(key: string, run: () => Promise<void>): Promise<void> {
+    const turn = (lastTurn.get(key) ?? Promise.resolve()).then(run, run);
+    lastTurn.set(key, turn);
+    return turn;
+  }
+
+  async function save(key: string, value: string): Promise<void> {
+    const held = parsePointer(await readPointer(key));
+    const next: Place = held?.place === "" ? "b." : "";
+    await empty(key, next);
+    // Split by code point, never inside a surrogate pair (a lone half would not survive the store).
+    const points = Array.from(value);
+    const total = Math.max(1, Math.ceil(points.length / CHUNK_SIZE));
+    for (let index = 0; index < total; index += 1) {
+      const part = points.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE).join("");
+      await store.setItemAsync(pieceKey(key, next, index), part);
+    }
+    // One write of one key: before it the old value is read, after it the new one.
+    await store.setItemAsync(pointerKey(key), `${next}${total}`);
+    try {
+      await empty(key, next === "" ? "b." : "", held?.count);
+    } catch {
+      // The new value is saved; the next save or remove deletes what is left.
+    }
+  }
+
+  async function remove(key: string): Promise<void> {
+    const held = parsePointer(await readPointer(key));
+    await store.deleteItemAsync(pointerKey(key));
+    for (const place of ["", "b."] as const)
+      await empty(key, place, held?.place === place ? held.count : 0);
+  }
+
   return {
     async getItem(key: string): Promise<string | null> {
       let pointer = await readPointer(key);
@@ -63,30 +99,7 @@ export function createChunkedStorage(store: KeyValueStore) {
         pointer = after;
       }
     },
-    async setItem(key: string, value: string): Promise<void> {
-      const held = parsePointer(await readPointer(key));
-      const next: Place = held?.place === "" ? "b." : "";
-      await empty(key, next);
-      // Split by code point, never inside a surrogate pair (a lone half would not survive the store).
-      const points = Array.from(value);
-      const total = Math.max(1, Math.ceil(points.length / CHUNK_SIZE));
-      for (let index = 0; index < total; index += 1) {
-        const part = points.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE).join("");
-        await store.setItemAsync(pieceKey(key, next, index), part);
-      }
-      // One write of one key: before it the old value is read, after it the new one.
-      await store.setItemAsync(pointerKey(key), `${next}${total}`);
-      try {
-        await empty(key, next === "" ? "b." : "", held?.count);
-      } catch {
-        // The new value is saved; the next save or remove deletes what is left.
-      }
-    },
-    async removeItem(key: string): Promise<void> {
-      const held = parsePointer(await readPointer(key));
-      await store.deleteItemAsync(pointerKey(key));
-      for (const place of ["", "b."] as const)
-        await empty(key, place, held?.place === place ? held.count : 0);
-    },
+    setItem: (key: string, value: string) => inTurn(key, () => save(key, value)),
+    removeItem: (key: string) => inTurn(key, () => remove(key)),
   };
 }
