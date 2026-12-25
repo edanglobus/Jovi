@@ -179,7 +179,7 @@ describe("estimate email", () => {
         "$469.81",
         "Valid until Jan 21, 2027",
         "View and approve",
-        "Questions? Call (512) 555-0100.",
+        "Questions? Call 512-555-0100.",
         "412 7th St",
         "Austin, TX 78701",
         email.unsubscribeUrl as string,

@@ -6,7 +6,8 @@ export type MoneyLine = {
   key: string;
   label: string;
   amount: string;
-  look?: "neutral" | "positive";
+  /** `quiet`: smaller, for what adds up to the line after it. */
+  look?: "neutral" | "positive" | "quiet";
 };
 
 export type MoneyLinesProps = {
@@ -24,9 +25,13 @@ export function MoneyLines({ lines, note }: MoneyLinesProps) {
           accessible
           className="flex-row flex-wrap items-baseline justify-between gap-x-4"
         >
-          <Text className="font-sans text-body text-text-primary">{label}</Text>
           <Text
-            className={`font-sans text-heading-2 tabular-nums ${look === "positive" ? "text-status-success" : "text-text-primary"}`}
+            className={`font-sans text-body ${look === "quiet" ? "text-text-secondary" : "text-text-primary"}`}
+          >
+            {label}
+          </Text>
+          <Text
+            className={`font-sans tabular-nums ${look === "quiet" ? "text-body" : "text-heading-2"} ${look === "positive" ? "text-status-success" : "text-text-primary"}`}
           >
             {amount}
           </Text>

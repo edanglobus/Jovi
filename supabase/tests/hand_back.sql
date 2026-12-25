@@ -173,10 +173,10 @@ $$;
 -- c8 is Dan's. c2 and c7 are Ann's, assigned. c9 is Olive's own ("I'll take it").
 select pg_temp.as_caller('00000000-0000-0000-0000-0000001150a0');
 select dispatch.send_offers('00000000-0000-0000-0000-00000011500a', pg_temp.job(1),
-  array['00000000-0000-0000-0000-0000001150a1', '00000000-0000-0000-0000-0000001150a3']::uuid[]);
+  array['00000000-0000-0000-0000-0000001150a1', '00000000-0000-0000-0000-0000001150a3']::uuid[], null);
 select messaging.notify_offers('00000000-0000-0000-0000-00000011500a', pg_temp.job(1));
 select dispatch.send_offers('00000000-0000-0000-0000-00000011500a', pg_temp.job(6),
-  array['00000000-0000-0000-0000-0000001150a1']::uuid[]);
+  array['00000000-0000-0000-0000-0000001150a1']::uuid[], null);
 select dispatch.assign_job('00000000-0000-0000-0000-00000011500a', pg_temp.job(2), '00000000-0000-0000-0000-0000001150a1', true);
 select dispatch.assign_job('00000000-0000-0000-0000-00000011500a', pg_temp.job(7), '00000000-0000-0000-0000-0000001150a1', true);
 select dispatch.assign_job('00000000-0000-0000-0000-00000011500a', pg_temp.job(8), '00000000-0000-0000-0000-0000001150a3', true);
@@ -327,7 +327,7 @@ select is(
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000001150a0');
 select results_eq(
-  $$values (pg_temp.try($q$select dispatch.send_offers('00000000-0000-0000-0000-00000011500a', '00000000-0000-0000-0000-0000001150c1', null)$q$) ->> 'outcome'),
+  $$values (pg_temp.try($q$select dispatch.send_offers('00000000-0000-0000-0000-00000011500a', '00000000-0000-0000-0000-0000001150c1', null, null)$q$) ->> 'outcome'),
            (pg_temp.answer_of(pg_temp.job(1), '00000000-0000-0000-0000-0000001150a3')),
            (pg_temp.answer_of(pg_temp.job(1), '00000000-0000-0000-0000-0000001150a1'))$$,
   $$values ('sent'), ('open'), ('handed_back')$$,

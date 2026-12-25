@@ -87,7 +87,7 @@ afterEach(() => {
 
 describe("invite form", () => {
   it("drops the join token from the mutation cache when the form is reset", async () => {
-    await type("Mobile phone", "(512) 555-0163");
+    await type("Mobile phone", "512-555-0163");
     await type("Name", "Luis Perez");
     await act(async () => view.main.onPress());
     await vi.waitFor(() => expect(view.step).toBe("ready"));

@@ -69,6 +69,20 @@ export class Refused<Code extends string = string> extends Error {
   }
 }
 
+/** One transaction as the caller: a `Refused` thrown in `work` rolls it back and comes out as its code. */
+export async function asCallerOrRefused<T, Code extends string = string>(
+  db: Db,
+  userId: string,
+  work: (query: Query) => Promise<T>,
+): Promise<Result<T, Code>> {
+  try {
+    return ok(await db.asCaller(userId, work));
+  } catch (error) {
+    if (error instanceof Refused) return err(error.code as Code);
+    throw error;
+  }
+}
+
 export interface OnceSteps<T> {
   /** The action, run the first time only. Its answer is stored. */
   work: (query: Query) => Promise<T>;
@@ -88,27 +102,21 @@ export interface OnceAnswer<T> {
  * `readAgain`, so a person who lost a right does not get the details of the first answer (B407).
  * `Code` names what the steps throw in `Refused`.
  */
-export async function onceAsCaller<T, Code extends string = string>(
+export function onceAsCaller<T, Code extends string = string>(
   db: Db,
   userId: string,
   scope: OnceScope,
   { work, readAgain }: OnceSteps<T>,
 ): Promise<Result<OnceAnswer<T>, Code | "idempotency_key_reused" | "not_found">> {
-  try {
-    const answer = await db.asCaller(userId, async (query) => {
-      const claim = await claimKey(query, scope).catch((error: unknown) => {
-        // The claim refuses only a caller who is not a member now, e.g. removed after their
-        // token was issued: to them the thing does not exist.
-        throw isRefusedByDb(error) ? new Refused("not_found") : error;
-      });
-      if (claim.outcome === "reused") throw new Refused("idempotency_key_reused");
-      return claim.outcome === "new"
-        ? { first: true, value: await runAndSave(query, scope, () => work(query)) }
-        : { first: false, value: await readAgain(query, claim.answer) };
+  return asCallerOrRefused(db, userId, async (query) => {
+    const claim = await claimKey(query, scope).catch((error: unknown) => {
+      // The claim refuses only a caller who is not a member now, e.g. removed after their
+      // token was issued: to them the thing does not exist.
+      throw isRefusedByDb(error) ? new Refused("not_found") : error;
     });
-    return ok(answer);
-  } catch (error) {
-    if (error instanceof Refused) return err(error.code as Code);
-    throw error;
-  }
+    if (claim.outcome === "reused") throw new Refused("idempotency_key_reused");
+    return claim.outcome === "new"
+      ? { first: true, value: await runAndSave(query, scope, () => work(query)) }
+      : { first: false, value: await readAgain(query, claim.answer) };
+  });
 }

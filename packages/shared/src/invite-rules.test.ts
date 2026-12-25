@@ -24,7 +24,7 @@ const invite = { expired: false, expiresAt: at(7 * DAY).toISOString() };
 
 describe("the contact of an invite", () => {
   it("Given a typed phone and email, when one way is picked, then only the contact of that way is given, as the API takes it", () => {
-    const typed = { phone: "(512) 555-0163", email: " Luis@Example.com " };
+    const typed = { phone: "512-555-0163", email: " Luis@Example.com " };
 
     const checked = (["text", "whatsapp", "email"] as const).map((channel) =>
       checkInviteContact({ channel, ...typed }),

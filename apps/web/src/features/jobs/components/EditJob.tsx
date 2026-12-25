@@ -4,10 +4,9 @@
 import { businessClock } from "@jovi/shared";
 import { Button } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { Card, inputStyle, LengthChips, labelText, Problem } from "../../new-job";
-import { Banner, PanelCheck } from "../../ui";
+import { Card, FieldInputs, inputStyle, LengthChips, labelText, Problem } from "../../new-job";
+import { Banner, DayField, PanelCheck, TimeField } from "../../ui";
 import {
-  dateOptions,
   type EditOption,
   jobLine,
   jobTypeOptions,
@@ -15,7 +14,6 @@ import {
   pushLine,
   shownLength,
   shownTime,
-  timeOptions,
 } from "../edit";
 import type { EditJobView } from "../hooks/use-edit-job";
 
@@ -60,17 +58,23 @@ function Select({
   );
 }
 
+/** The job type's problem, or one of a field this list of types doesn't have (an older read). */
+const jobTypeProblem = ({ problems, fields }: EditJobView): string | undefined =>
+  problems.jobType ??
+  Object.entries(problems).find(
+    ([path]) =>
+      path.startsWith("customFields.") && !fields.some(({ key }) => path === `customFields.${key}`),
+  )?.[1];
+
 /** The panel's body in Edit job; the draft is the hook's, so it stays while the panel redraws. */
 export function EditJobForm({
   edit,
   timeZone,
   userId,
-  now,
 }: {
   edit: EditJobView;
   timeZone: string;
   userId: string | null;
-  now: Date;
 }) {
   const { job, draft } = edit;
   if (!job || !draft) return null;
@@ -87,25 +91,30 @@ export function EditJobForm({
             label={t("jobs.edit.jobType")}
             value={draft.jobTypeId}
             options={jobTypeOptions(job, edit.jobTypes)}
-            error={edit.problems.jobType}
+            error={jobTypeProblem(edit)}
             onChange={edit.onJobType}
           />
-          <Select
+          <FieldInputs
+            fields={edit.fields}
+            values={draft.customFields}
+            errors={edit.problems}
+            onChange={edit.onField}
+          />
+          <DayField
             name="date"
             label={t("jobs.edit.date")}
-            value={clock.day}
-            options={dateOptions(shown, now, timeZone)}
-            onChange={(day) => edit.onStart(movedTime(shown, timeZone, { day }))}
+            timeZone={timeZone}
+            day={clock.day}
+            onPick={(day) => edit.onStart(movedTime(shown, timeZone, { day }))}
           />
-          <Select
+          <TimeField
             name="startTime"
             label={t("jobs.edit.startTime")}
-            value={String(clock.minute)}
-            options={timeOptions(shown, timeZone)}
+            timeZone={timeZone}
+            day={clock.day}
+            minute={clock.minute}
             error={edit.problems.startTime}
-            onChange={(minute) =>
-              edit.onStart(movedTime(shown, timeZone, { minute: Number(minute) }))
-            }
+            onPick={(minute) => edit.onStart(movedTime(shown, timeZone, { minute }))}
           />
           <LengthChips
             key={draft.jobTypeId}

@@ -13,11 +13,32 @@ import {
 } from "@jovi/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeRoutes, leave, open, start } from "../../../test/screen.fake";
+import AccountRoute from "../../app/login-security";
 import { createChangeEmailForm, createEmailChangeCodeForm } from "./change-email-form";
 import { createChangePasswordForm } from "./change-password-form";
 import { createChangeUsernameForm } from "./change-username-form";
 import { clearDraftOnSignOut, createEmailChangeDraft } from "./email-change-draft";
 import { loginSecurityView, myLoginQuery, openLoginRow } from "./login-security";
+
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
+vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("expo-file-system", async () =>
+  (await import("../../../test/screen.fake")).expoFileSystem(),
+);
+vi.mock("expo-sharing", async () => (await import("../../../test/screen.fake")).expoSharing());
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 
 // The app has no @types/node, so type just the fs calls we use.
 interface Fs {
@@ -229,23 +250,27 @@ function loginRows() {
 }
 const loginRow = (key: "username" | "email" | "password") => loginRows().find((r) => r.key === key);
 
-afterEach(() => {
+afterEach(async () => {
+  if (vi.isFakeTimers()) await leave();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 describe("Login & security rows (B278)", () => {
-  it("Given Login & security, when it shows, then the Password, Username and Email rows each show a chevron and are buttons with an a11y label", () => {
-    const screen = fs.readFileSync(new URL("screens/LoginSecurityScreen.tsx", meDir), "utf8");
+  it("Given Login & security, when it shows, then the Password, Username and Email rows each show a chevron and are buttons with an a11y label", async () => {
+    await start(T0.toISOString());
+    fakeRoutes({ getMyLogin: () => ok(DANI) });
 
-    const rows = loginRows();
+    const page = await open(AccountRoute);
 
-    for (const row of rows) {
-      expect(row).toMatchObject({ chevron: true });
-      expect(row.accessibilityLabel).toContain(row.label);
+    // A ListRow with an `onPress` is a button with a chevron, read aloud as its title and value.
+    for (const { label, value } of loginRows()) {
+      expect(page.row(label)).toMatchObject({
+        title: label,
+        value,
+        onPress: expect.any(Function),
+      });
     }
-    expect(screen).toMatch(/accessibilityRole="button"/);
-    expect(screen).toMatch(/accessibilityLabel=\{row\.accessibilityLabel\}/);
-    expect(screen).toMatch(/chevron-forward/);
   });
 
   it("Given Login & security, when the Password row is tapped, then Change password opens", () => {

@@ -417,7 +417,7 @@ describe("customers page customer drawer", () => {
     await press(openerOf("Ana Ruiz"));
 
     expect(title).toBe("Tom Becker");
-    expect(text).toMatch(/Tom Becker ?\(718\) 555-0199/);
+    expect(text).toMatch(/Tom Becker ?718-555-0199/);
     expect(text).toMatch(/Details.*Address ?88 Bay Ridge Pkwy/);
     expect(selected).toBe(true);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Ana Ruiz");
@@ -837,7 +837,7 @@ describe("customers page customer from the URL (B255)", () => {
 
     expect(api.customerAsked).toEqual([{ customerId: MARIA, businessId: A }]);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Maria Lopez");
-    expect(words(dialog() as HTMLElement)).toContain("(718) 555-0111");
+    expect(words(dialog() as HTMLElement)).toContain("718-555-0111");
     expect(words(dialog() as HTMLElement)).toContain("12 Shore Rd");
     expect(api.jobsAsked.at(-1)).toMatchObject({ businessId: A, customerId: MARIA });
   });

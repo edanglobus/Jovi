@@ -30,7 +30,6 @@ const page = () =>
   [screen(), part("JobHead"), part("JobDetails"), part("JobWhere"), part("JobActions")].join("\n");
 
 const zone = { locale: "en-US", timeZone: "America/New_York" };
-const now = new Date("2026-12-23T14:00:00.000Z");
 const job: Job = {
   id: "0193b6a0-7c00-7000-8000-0000000000c1",
   businessId: "0193b6a0-7c00-7000-8000-00000000000a",
@@ -84,7 +83,7 @@ describe("the one main button", () => {
 
 describe("what to know", () => {
   it("Given notes, custom fields and a price, then there is one row each, in that order, with an icon, its label and its value", () => {
-    const rows = jobDetailRows(work, zone, now);
+    const rows = jobDetailRows(work, zone);
 
     expect(rows.map(({ key: _key, ...shown }) => shown)).toEqual([
       { icon: "message", label: "Note from the office", value: "Dog in the yard" },
@@ -97,7 +96,7 @@ describe("what to know", () => {
     const empty = { ...job, notes: null, quotedPriceCents: null };
 
     // The time is in the head line, so a job with only a time has no card.
-    const rows = jobDetailRows({ ...work, job: empty, customFieldList: [] }, zone, now);
+    const rows = jobDetailRows({ ...work, job: empty, customFieldList: [] }, zone);
 
     expect(rows).toEqual([]);
     expect(part("JobDetails")).toMatch(/rows\.length === 0\) return null/);

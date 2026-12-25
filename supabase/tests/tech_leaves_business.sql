@@ -287,7 +287,7 @@ select pg_temp.keep('settle', pg_temp.call(pg_temp.olivia(),
 select pg_temp.keep('balances_after', pg_temp.call(pg_temp.olivia(),
   format('select ledger.balances(%L)', pg_temp.key_pro())));
 select pg_temp.keep('invite', pg_temp.call(pg_temp.olivia(),
-  format('select identity.create_invite(%L, %L, %L, 30::smallint, %L::bytea)',
+  format('select identity.create_invite(%L, null, %L, null, %L, 30::smallint, %L::bytea)',
          pg_temp.key_pro(), '+15551162011', 'Dani', sha256('dani-again'))));
 select pg_temp.keep('join', pg_temp.call(pg_temp.dani(),
   format('select identity.join_invite(%L::bytea)', sha256('dani-again'))));

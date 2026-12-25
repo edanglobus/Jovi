@@ -39,7 +39,7 @@ const carLockout: JobType = {
 
 const filled = {
   ...emptyDraft(JOB),
-  phone: "(555) 123-4567",
+  phone: "555-123-4567",
   street: "1 Main St",
   jobTypeId: CAR,
   customFields: { vehicle_make: "Honda" },
@@ -84,8 +84,8 @@ describe("formProblems", () => {
 });
 
 describe("lookupPhone", () => {
-  it('Given "(555) 123-4567" or "5551234567", when looked up, then both are the same E.164 number', () => {
-    expect(lookupPhone("(555) 123-4567")).toBe("+15551234567");
+  it('Given "555-123-4567" or "5551234567", when looked up, then both are the same E.164 number', () => {
+    expect(lookupPhone("555-123-4567")).toBe("+15551234567");
     expect(lookupPhone("5551234567")).toBe("+15551234567");
   });
 
@@ -147,10 +147,10 @@ describe("toCreateBody", () => {
     });
   });
 
-  it('Given "(555) 123-4567" or "5551234567", when sent, then both go as the same E.164 number', () => {
+  it('Given "555-123-4567" or "5551234567", when sent, then both go as the same E.164 number', () => {
     const send = (phone: string) =>
       toCreateBody({ ...filled, phone }, { businessId: BUSINESS, jobType: carLockout }).phone;
-    expect([send("(555) 123-4567"), send("5551234567")]).toEqual(["+15551234567", "+15551234567"]);
+    expect([send("555-123-4567"), send("5551234567")]).toEqual(["+15551234567", "+15551234567"]);
   });
 
   it("Given the open job warning, when Create anyway is tapped, then it sends allowOpenJob with the same job id", () => {
@@ -481,7 +481,7 @@ describe("Length on New job", () => {
   };
   const heaterJob: NewJobDraft = {
     ...emptyDraft(JOB),
-    phone: "(555) 123-4567",
+    phone: "555-123-4567",
     street: "1 Main St",
     jobTypeId: HEATER,
   };

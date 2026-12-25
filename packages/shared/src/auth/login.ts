@@ -81,8 +81,8 @@ export function resendText(seconds: number): { wait: string | null } {
   return { wait: `${minutes}:${String(seconds % 60).padStart(2, "0")}` };
 }
 
-/** "+1 (555) 214-0198" for the code screen. Other numbers show as stored. */
+/** "+1 555-214-0198" for the code screen. Other numbers show as stored. */
 export function formatUsPhone(phone: PhoneE164): string {
   const match = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(phone);
-  return match ? `+1 (${match[1]}) ${match[2]}-${match[3]}` : phone;
+  return match ? `+1 ${match[1]}-${match[2]}-${match[3]}` : phone;
 }

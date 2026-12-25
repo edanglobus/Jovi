@@ -49,9 +49,9 @@ select set_config('request.jwt.claims',
   json_build_object('sub', '00000000-0000-0000-0000-0000000048a0', 'role', 'authenticated')::text, true);
 set local role jovi_api;
 select dispatch.send_offers('00000000-0000-0000-0000-00000000480a', '00000000-0000-0000-0000-0000000048c1',
-  array['00000000-0000-0000-0000-0000000048a1']::uuid[]);
+  array['00000000-0000-0000-0000-0000000048a1']::uuid[], null);
 select dispatch.send_offers('00000000-0000-0000-0000-00000000480a', '00000000-0000-0000-0000-0000000048c2',
-  array['00000000-0000-0000-0000-0000000048a3', '00000000-0000-0000-0000-0000000048a2']::uuid[]);
+  array['00000000-0000-0000-0000-0000000048a3', '00000000-0000-0000-0000-0000000048a2']::uuid[], null);
 reset role;
 
 grant usage on schema extensions to jovi_api;

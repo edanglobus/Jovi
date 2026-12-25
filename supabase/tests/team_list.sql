@@ -232,12 +232,12 @@ select is(
 -- Calls that must change nothing, as Olive. Abe's phone belongs to an active member.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000114a0');
 create temp table noop as select
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011412', pg_temp.hash('x1'))$$) as used,
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011413', pg_temp.hash('x2'))$$) as canceled,
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011414', pg_temp.hash('x3'))$$) as replaced,
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-0000000114ff', pg_temp.hash('x4'))$$) as unknown,
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011417', pg_temp.hash('x5'))$$) as other,
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011418', pg_temp.hash('x6'))$$) as member,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011412', null, null, null, pg_temp.hash('x1'))$$) as used,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011413', null, null, null, pg_temp.hash('x2'))$$) as canceled,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011414', null, null, null, pg_temp.hash('x3'))$$) as replaced,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-0000000114ff', null, null, null, pg_temp.hash('x4'))$$) as unknown,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011417', null, null, null, pg_temp.hash('x5'))$$) as other,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011418', null, null, null, pg_temp.hash('x6'))$$) as member,
   pg_temp.call($$select identity.cancel_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011413')$$) as cancel_canceled,
   pg_temp.call($$select identity.cancel_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011414')$$) as cancel_replaced,
   pg_temp.call($$select identity.cancel_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011412')$$) as cancel_used,
@@ -283,8 +283,8 @@ select results_eq(
 -- Resend i1 (pending) and i6 (expired); cancel i9 (pending)
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000114a0');
 create temp table done as select
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011411', pg_temp.hash('new-1'))$$) as resent,
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011416', pg_temp.hash('new-6'))$$) as resent_expired,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011411', null, null, null, pg_temp.hash('new-1'))$$) as resent,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011416', null, null, null, pg_temp.hash('new-6'))$$) as resent_expired,
   pg_temp.call($$select identity.cancel_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011419')$$) as canceled;
 create temp table invs_after as select pg_temp.call($$select identity.pending_invites('00000000-0000-0000-0000-00000000114a')$$) as answer;
 reset role;
@@ -348,14 +348,14 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000114a2');
 create temp table tech_calls as select
   pg_temp.call($$select identity.team_members('00000000-0000-0000-0000-00000000114a')$$) ->> 'error' as team,
   pg_temp.call($$select identity.pending_invites('00000000-0000-0000-0000-00000000114a')$$) ->> 'error' as invites,
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011415', pg_temp.hash('t1'))$$) ->> 'error' as resend,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011415', null, null, null, pg_temp.hash('t1'))$$) ->> 'error' as resend,
   pg_temp.call($$select identity.cancel_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011415')$$) ->> 'error' as cancel;
 reset role;
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000114b0');
 create temp table other_calls as select
   pg_temp.call($$select identity.team_members('00000000-0000-0000-0000-00000000114a')$$) ->> 'error' as team,
   pg_temp.call($$select identity.pending_invites('00000000-0000-0000-0000-00000000114a')$$) ->> 'error' as invites,
-  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011415', pg_temp.hash('t2'))$$) ->> 'error' as resend,
+  pg_temp.call($$select identity.resend_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011415', null, null, null, pg_temp.hash('t2'))$$) ->> 'error' as resend,
   pg_temp.call($$select identity.cancel_invite('00000000-0000-0000-0000-00000000114a', '00000000-0000-0000-0000-000000011415')$$) ->> 'error' as cancel;
 reset role;
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000114a3');
@@ -381,7 +381,6 @@ select results_eq(
      order by 1$$,
   $$values ('identity.cancel_invite(uuid,uuid)', true, false, false, false, true),
            ('identity.pending_invites(uuid)', true, false, false, false, true),
-           ('identity.resend_invite(uuid,uuid,bytea)', true, false, false, false, true),
            ('identity.resend_invite(uuid,uuid,text,text,text,bytea)', true, false, false, false, true),
            ('identity.team_members(uuid)', true, false, false, false, true),
            ('jobs.open_job_counts(uuid)', false, false, false, false, true)$$,

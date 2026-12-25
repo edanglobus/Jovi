@@ -55,6 +55,9 @@ export function DetailPage({
       </View>
       <ScrollView
         className="flex-1"
+        // A field stays over the keyboard, and a button works at the first press while typing.
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: hasFooter ? END : room }}
       >
         <View className="gap-4 px-4 pt-2">{children}</View>

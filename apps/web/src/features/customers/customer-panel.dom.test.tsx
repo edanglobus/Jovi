@@ -76,12 +76,12 @@ describe("the customer panel", () => {
 
     expect(dialog()?.getAttribute("role")).toBe("region");
     expect(title()).toBe("Sarah Miller");
-    expect(panelText()).toMatch(/^Customer ?Sarah Miller ?\(512\) 201-4410/);
+    expect(panelText()).toMatch(/^Customer ?Sarah Miller ?512-201-4410/);
     expect([href("Call"), href("Text")]).toEqual([`tel:${SARAH_PHONE}`, `sms:${SARAH_PHONE}`]);
     expect(href("Map")).toMatch(/^https:.*maps/);
     expect(decodeURIComponent(href("Map"))).toContain(SARAH_ADDRESS);
     expect(words(section("Details"))).toContain(`Address ${SARAH_ADDRESS}`);
-    expect(link("(512) 201-4410")?.getAttribute("href")).toBe(`tel:${SARAH_PHONE}`);
+    expect(link("512-201-4410")?.getAttribute("href")).toBe(`tel:${SARAH_PHONE}`);
   });
 
   it("Given a customer with no address, then there is no Map and no Address", async () => {
@@ -262,7 +262,7 @@ describe("New job for this customer", () => {
 
     await press(inDialog("New job for Sarah"));
 
-    expect(input("phone")?.value).toBe("(512) 201-4410");
+    expect(input("phone")?.value).toBe("512-201-4410");
     expect(input("customerName")?.value).toBe("Sarah Miller");
     expect(input("address")?.value).toBe(SARAH_ADDRESS);
     for (const at of [url(), window.location.href]) {
@@ -274,7 +274,7 @@ describe("New job for this customer", () => {
     world.customers = [customer({ name: null })];
     await openPage("/customers");
 
-    await pressRow("(512) 201-4410");
+    await pressRow("512-201-4410");
 
     expect(title()).toBe("No name");
     expect(footerButtons()).toEqual(["New job for this customer"]);

@@ -23,7 +23,7 @@ function customFieldText(value: JobWork["customFieldList"][number]["value"]): st
   return String(value);
 }
 
-export function jobDetailRows(work: JobWork, zone: DateFormat, _now: Date): JobDetailRow[] {
+export function jobDetailRows(work: JobWork, zone: DateFormat): JobDetailRow[] {
   const { notes, quotedPriceCents } = work.job;
   const rows: JobDetailRow[] = [];
   if (notes) {

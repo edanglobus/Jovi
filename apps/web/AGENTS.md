@@ -130,13 +130,15 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   while live) while the tab is visible. `dashboard.ts` decides states, `today.ts` says every row in
   words; the API orders the rows, never sort them here. Buttons of Needs you: Assign opens the
   calendar's `AssignJob` on Today (`hooks/use-assigning.ts`), Review and Settle up are links
-  (`/jobs`, `moneyQuestionsHref`, `moneySettleHref`), Money ones only when Money shows the
+  (`moneyQuestionsHref`, `moneySettleHref`), Money ones only when Money shows the
   same business. The unpaid invoices row (B590, the board's `unpaid`) is always last and not in "3 more"; its
   Review opens `UNPAID_JOBS_HREF`. A failed schedule is said in its card only; a held one that can't reload shows
   the page's "Couldn't refresh" banner.
   A day with no jobs keeps the whole page (B559): `EmptyRow`s, and `HourLines` in the schedule. An empty board in the
   drawer's business (first with `job.create`) asks `searchJobs` (`businessId`, `limit` 1) on the same poll (B286): with
   no job at all the schedule's row is "Your first job goes here" with New job (`useOpenNewJob`).
+  A row opens its job beside Today, and Close job starts in Close the job (B623, `hooks/use-today-job.ts`, the
+  calendar's `useCalendarJob` and `JobSide`); a change of the open job reads Today again. One panel at a time.
   Get started card (B330, `get-started.ts`, `hooks/use-get-started.ts`): its own read beside the board
   (`["dashboard", "get-started", id]`, every 60 s, `steps=needed`: 3 steps for an owner who works alone, B537), above the day; while it loads or fails nothing
   shows. Job types opens `/settings/job-types` only when Settings shows this business. It stops asking once `show` is false or on a 403 or 404, until the page opens again

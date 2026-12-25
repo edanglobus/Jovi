@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-0715-offline-moves (F15: a status move with no network is kept
-// with its key and sent later, in order, in one list with the B28 closes)
+// with its key and sent later, in order, in one list with the B28 closes) and
+// agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577: with the list owner's id)
 import type { ApiResult, Job, JobClose, JobStatus, MovableStatus } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import type { CloseBody } from "./close-form";
@@ -106,6 +107,11 @@ const move = (key: string, body = onTheWay, jobId = JOB, savedAt = 1) => ({
   body,
   savedAt,
 });
+/** As the phone keeps and sends it: the list is Ann's, so it adds her id (B577). */
+const byAnn = <T extends { body: object }>(entry: T) => ({
+  ...entry,
+  body: { ...entry.body, techId: ANN },
+});
 const closeEntry = (key: string, jobId = JOB, savedAt = 1) => ({
   kind: "close" as const,
   key,
@@ -154,7 +160,7 @@ describe("queued moves", () => {
 
     expect(answer).toEqual({ kind: "saved" });
     const again = await createActionQueue(storage, ANN).list();
-    expect(again).toEqual([{ ...move("move-1", onTheWayAt, JOB, 5), notSent: null }]);
+    expect(again).toEqual([{ ...byAnn(move("move-1", onTheWayAt, JOB, 5)), notSent: null }]);
     const pending = pendingMove(again, JOB);
     expect(pending?.status).toBe("on_the_way");
     expect(pending?.title).toBe("Status update pending");
@@ -207,7 +213,9 @@ describe("queued moves", () => {
 
     const round = await createActionRounds(queue, senders).run();
 
-    expect(sent.map((s) => [s.kind, s.key, s.body])).toEqual([["move", "move-1", onTheWayAt]]);
+    expect(sent.map((s) => [s.kind, s.key, s.body])).toEqual([
+      ["move", "move-1", { ...onTheWayAt, techId: ANN }],
+    ]);
     expect(round.moved.map((s) => s.jobId)).toEqual([JOB]);
     expect(await queue.list()).toEqual([]);
   });
@@ -397,7 +405,7 @@ describe("queued moves", () => {
 
       await createActionRounds(queue, senders).run();
 
-      expect(await queue.list()).toEqual([{ ...move("move-1", arrived), notSent: null }]);
+      expect(await queue.list()).toEqual([{ ...byAnn(move("move-1", arrived)), notSent: null }]);
     },
   );
 
@@ -429,7 +437,7 @@ describe("queued moves", () => {
 
       await createActionRounds(queue, senders).run();
 
-      expect(await queue.list()).toEqual([{ ...move("move-1"), notSent: null }]);
+      expect(await queue.list()).toEqual([{ ...byAnn(move("move-1")), notSent: null }]);
       expect(pendingMove(await queue.list(), JOB)?.status).toBe("on_the_way");
     },
   );
@@ -532,5 +540,101 @@ describe("permissions", () => {
 
     expect(order()).toEqual(["move:move-1"]);
     expect((await queue.list()).map((s) => s.key)).toEqual(["move-2"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577)
+describe("a saved move is only for the list owner's own job", () => {
+  /** The list as an older build left it on the phone. */
+  const savedByOldBuild = (...rows: unknown[]) => {
+    const storage = memoryStorage();
+    storage.values.set(`${QUEUE_KEY_PREFIX}.${OLIVE}`, JSON.stringify(rows));
+    return createActionQueue(storage, OLIVE);
+  };
+
+  it("Given a move and a close saved with no network, when they are sent later, then each body has the list owner's id as `techId`", async () => {
+    const queue = createActionQueue(memoryStorage(), OLIVE);
+    await moveOrSave(
+      offline,
+      { key: "move-1", businessId: BUSINESS, jobId: JOB, body: onTheWayAt },
+      queue,
+    );
+    await queue.save(closeEntry("close-1", JOB_2, 2));
+    const { senders, sent } = recorder({});
+
+    await createActionRounds(queue, senders).run();
+
+    expect(sent.map((saved) => saved.body)).toEqual(
+      expect.arrayContaining([
+        { ...onTheWayAt, techId: OLIVE },
+        { ...closeBody, techId: OLIVE },
+      ]),
+    );
+    expect(sent).toHaveLength(2);
+  });
+
+  it("Given a move saved by an older build with no `techId`, when the phone reads it, then it is sent with the list owner's id", async () => {
+    const queue = savedByOldBuild({ ...move("move-1", onTheWayAt), notSent: null });
+    const { senders, sent } = recorder({});
+
+    await createActionRounds(queue, senders).run();
+
+    expect(sent.map((saved) => [saved.key, saved.body])).toEqual([
+      ["move-1", { ...onTheWayAt, techId: OLIVE }],
+    ]);
+  });
+
+  it("Given a saved move that has a `techId`, when the phone reads it, then that id stays", async () => {
+    const queue = savedByOldBuild({
+      ...move("move-1"),
+      body: { ...onTheWay, techId: ANN },
+      notSent: null,
+    });
+
+    const [saved] = await queue.list();
+
+    expect(saved?.body).toEqual({ ...onTheWay, techId: ANN });
+  });
+
+  it("Given a refused move with no `techId`, when a round runs, then it is not sent again", async () => {
+    const queue = savedByOldBuild({
+      ...move("move-1"),
+      notSent: { code: "not_found", message: "gone" },
+    });
+    const { senders, sent } = recorder({});
+
+    await createActionRounds(queue, senders).run();
+
+    expect(sent).toEqual([]);
+    expect((await queue.list()).map((saved) => [saved.key, saved.notSent?.code])).toEqual([
+      ["move-1", "not_found"],
+    ]);
+  });
+
+  it("Given a direct move, when the API answers 409 `job_tech_changed`, then the job is read again and nothing is saved", async () => {
+    const queue = createActionQueue(memoryStorage(), OLIVE);
+    const sent = { key: "move-1", businessId: BUSINESS, jobId: JOB, body: onTheWay };
+
+    const answer = await moveOrSave(fail("job_tech_changed"), sent, queue);
+
+    expect(answer).toEqual({ kind: "reload" });
+    expect(await queue.list()).toEqual([]);
+  });
+
+  it("Given a saved move, when the API answers 409 `job_tech_changed`, then it stays as not sent, later rounds do not send it, and the next job's action is sent", async () => {
+    const queue = createActionQueue(memoryStorage(), OLIVE);
+    await queue.save(move("move-1", onTheWay, JOB, 1));
+    await queue.save(closeEntry("close-2", JOB_2, 2));
+    const { senders, order, reads } = recorder({ move: () => fail("job_tech_changed") });
+    const rounds = createActionRounds(queue, senders);
+
+    await rounds.run();
+    await rounds.run();
+
+    expect(order()).toEqual(["move:move-1", "close:close-2"]);
+    expect(reads).toEqual([]);
+    expect((await queue.list()).map((saved) => [saved.key, saved.notSent?.code])).toEqual([
+      ["move-1", "job_tech_changed"],
+    ]);
   });
 });

@@ -40,28 +40,32 @@ layout only, no `className` (`src/native-props.ts`).
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                                                                  |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `date?` (a small calendar page), `amount?`, `value?` (what a setting is now, gray), `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check) |
 
+`PageSection` (B354): `title`, `children`: gray words over a card. `CardPart` (B354): `title?` (the first one's), `isFirst`,
+`isLast`, `children` (one row): a row of a card as its own item of a `FlatList`, with no gap between them. Use it for a list of pages.
+
 `DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
 `Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
 
 Form pages (B450, `design/v4/login/phone-*.png`):
 
-| Name            | Props                                                                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                       |
-| `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                 |
-| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                    |
-| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with what each is, green for money that comes to the reader (B353)                      |
-| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)             |
-| `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543) |
-| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                               |
-| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                    |
-| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                  |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                          |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                |
-| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                  |
-| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                  |
-| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                               |
-| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                        |
+| Name            | Props                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                                |
+| `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                          |
+| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                             |
+| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with their words; `positive` for money to the reader (B353), `quiet` for parts of a total (B485) |
+| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)                      |
+| `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543)          |
+| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                                        |
+| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                             |
+| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                           |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                                   |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                         |
+| `PhoneInput`    | `Input` props; `onChangeText` gets a US number as 718-555-0142 while it is typed (B621). Every phone field is one                                            |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                           |
+| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                           |
+| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                                        |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                                 |
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
@@ -84,11 +88,11 @@ its parent needs 16 of side padding and must not clip.
 
 A page about one thing (B378, `phone-tech-job.png`):
 
-| Name         | Props                                                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls), `footer?` (fixed; none, no bar), `insets`                             |
-| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `actions?` `{label, icon, onPress}[]` |
-| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read, no button                                                              |
+| Name         | Props                                                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                 |
+| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
+| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read, no button                                                                                     |
 
 `useRoomy()` (`src/use-roomy.ts`) is false when large text would cut words side by side: stack them then.
 
@@ -179,7 +183,9 @@ Same names on the phone (B350, above). Each takes its native element's props too
   and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
   the phone stories on `iphone`
 
-- `Select` (B380): `label`, `options` `{value, label}[]`, `hint?`, `error?`, native `select` props; the Input's look
+- `PhoneInput` (B621): `Input` props with `value` and `onValueChange`; writes a US number as 718-555-0142 while it is typed. Every phone field of the web is one
+- `DatePicker` (B625): `label`, `value` ("yyyy-mm-dd" or ""), `onValueChange`, `placeholder`, `today`, `min?`, `words` `{earlier, later, today}`, `name?`, `hint?`, `error?`: the field opens a month
+- `Select` (B380): `label`, `options` `{value, label, group?}[]` (`group`: options under one heading), `hint?`, `error?`, native `select` props; the Input's look
 - `ChoiceChips` (B380): the phone's props (`label`, `choices`, `picked`, `onPick`: `null` when the picked one is
   pressed again, `error?`, `disabled?`) and `more?` `{label, onMore}`, a last chip that brings the rest
 - `errorPath` on a field puts the request's field name on its error line (`data-error`)
@@ -281,20 +287,20 @@ string, `packages/ui` never calls `t()`.
 Text props only, as the composites. The app can't style with classes (`styles.css` scans only
 `src/web`), so the shell's layout lives here.
 
-| Name          | Props                                                                                                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                                   |
-| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                                      |
-| `StatStrip`   | `items` `{label, value, line?, bars?}[]`, `divided?` (lines between them, B465): numbers in one card (B346), `bars` `{size, title, top?}[]` the months behind it, `title` read aloud (B460) |
-| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                                  |
-| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330)                          |
-| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                                       |
-| `GroupCard`   | `title`, `line?` (under it), `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                                |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column), `amountTone?` good \| bad (B346)                   |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                                           |
-| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                                                     |
-| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                                                  |
-| `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `avatar?` (a name: a page about one person), `badge?`, `subtitle?`, `actions?` (row at the end); 32 px under it               |
+| Name          | Props                                                                                                                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                                                                                                          |
+| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                                                                                                             |
+| `StatStrip`   | `items` `{label, value, line?, bars?}[]`, `divided?` (lines between them, B465): numbers in one card (B346), `bars` `{size, title, top?}[]` the months behind it, `title` read aloud (B460)                                                                        |
+| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                                                                                                         |
+| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330)                                                                                                 |
+| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                                                                                                              |
+| `GroupCard`   | `title`, `line?` (under it), `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                                                                                                       |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column), `amountTone?` good \| bad, `onOpen?` (the title is a button over the whole row, `end` buttons stay above it, B623) (B346) |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                                                                                                                  |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                                                                                                                            |
+| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                                                                                                                         |
+| `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `avatar?` (a name: a page about one person), `badge?`, `subtitle?`, `actions?` (row at the end); 32 px under it                                                                                      |
 
 - A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search
   `Input` (`type="search"`) is a pill. `Segmented` stays on one line and scrolls sideways

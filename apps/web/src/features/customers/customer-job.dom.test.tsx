@@ -302,7 +302,7 @@ describe("a customer's job in the same panel", () => {
   it('Given a job from a customer, then its Details have no "Open Sarah Miller"', async () => {
     await openSarahsJob();
 
-    expect(section("Details")?.textContent).toContain("(512) 201-4410");
+    expect(section("Details")?.textContent).toContain("512-201-4410");
     expect(link("Open Sarah Miller")).toBeUndefined();
     expect(back("Sarah Miller")).toBeDefined();
   });

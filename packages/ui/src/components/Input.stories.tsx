@@ -19,7 +19,7 @@ export const States: StoryObj = {
       <Input label="Address" defaultValue="12 Oak St, Austin" disabled />
       <Input
         label="Mobile"
-        defaultValue="(512) 201-4410"
+        defaultValue="512-201-4410"
         hint="Sarah Miller · 3 past jobs, last $180"
         hintEnd={<TextLink>Change name</TextLink>}
       />

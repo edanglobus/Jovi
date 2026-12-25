@@ -853,6 +853,95 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/businesses/{businessId}/tax-rate:
+    get:
+      operationId: getBusinessTaxRate
+      summary:
+        "The tax rate a new estimate starts with, for anyone who prices jobs: a tech can't read the
+        business's other details"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: job.close
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  taxBasisPoints:
+                    anyOf:
+                      - type: integer
+                        minimum: 0
+                        maximum: 10000
+                        description: "Tax rate in basis points: 825 is 8.25%"
+                      - type: "null"
+                    description: "825 is 8.25%; null: the business saved none"
+                required:
+                  - taxBasisPoints
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business, or it was removed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/businesses/{businessId}/google-places/suggest:
     post:
       operationId: suggestBusinessPlaces
@@ -4273,8 +4362,9 @@ paths:
             seconds ago, known or not
 
 
-            rate_limited: 5 email change codes to this address or 20 from this IP in the last hour,
-            or the daily cap for everyone
+            rate_limited: 5 email changes asked for by this person in 24 hours (Retry-After gives
+            the seconds to wait), 5 email change codes to this address or 20 codes from this IP in
+            the last hour, or the daily cap for everyone
           content:
             application/json:
               schema:
@@ -7290,6 +7380,13 @@ paths:
                   required:
                     - lat
                     - lng
+                techId:
+                  description:
+                    The job's tech the person saw. Always send it; without it (older apps) it counts for
+                    the job's tech of now, unchecked
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
               required:
                 - businessId
                 - status
@@ -7451,7 +7548,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: "illegal_status_change: The job can't move to this status from its current one"
+          description: >-
+            illegal_status_change: The job can't move to this status from its current one
+
+
+            job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
+            again
           content:
             application/json:
               schema:
@@ -7586,7 +7688,7 @@ paths:
                       type: string
                     techId:
                       description:
-                        The job's tech the person saw. Always send it; without it (older apps) the close is for
+                        The job's tech the person saw. Always send it; without it (older apps) it counts for
                         the job's tech of now, unchecked
                       type: string
                       format: uuid
@@ -7611,7 +7713,7 @@ paths:
                       maxLength: 300
                     techId:
                       description:
-                        The job's tech the person saw. Always send it; without it (older apps) the close is for
+                        The job's tech the person saw. Always send it; without it (older apps) it counts for
                         the job's tech of now, unchecked
                       type: string
                       format: uuid
@@ -19263,7 +19365,7 @@ paths:
                     - business
                 techId:
                   description:
-                    The job's tech the person saw. Always send it; without it (older apps) the close is for
+                    The job's tech the person saw. Always send it; without it (older apps) it counts for
                     the job's tech of now, unchecked
                   type: string
                   format: uuid
@@ -27194,6 +27296,13 @@ paths:
                 sha256:
                   type: string
                   pattern: ^[0-9a-f]{64}$
+                techId:
+                  description:
+                    The job's tech the person saw. Always send it; without it (older apps) it counts for
+                    the job's tech of now, unchecked
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
               required:
                 - id
                 - businessId
@@ -27267,9 +27376,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description:
-            "attachment_id_taken: The id is already used for another job, kind or person, or the
-            file is finished, or its file is already in Storage: finish it"
+          description: >-
+            attachment_id_taken: The id is already used for another job, kind or person, or the file
+            is finished, or its file is already in Storage: finish it
+
+
+            job_tech_changed: techId is not the job's tech now. Nothing was saved: read the job
+            again
           content:
             application/json:
               schema:

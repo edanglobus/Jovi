@@ -101,14 +101,14 @@ select results_eq(
   $$select a ->> 'outcome', a #>> '{job,status}',
            (select array_agg(o ->> 'tech_id' order by o ->> 'tech_id') from jsonb_array_elements(a -> 'offers') o)
       from (select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(1),
-              array['00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a3']::uuid[]) a) s$$,
+              array['00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a3']::uuid[], null) a) s$$,
   $$values ('sent', 'offered', array['00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a3'])$$,
   'Given a new job, when the owner sends it to two techs, then it is offered and each tech has one open offer'
 );
 
 select results_eq(
   $$select (select array_agg(o ->> 'tech_id' order by o ->> 'tech_id') from jsonb_array_elements(a -> 'offers') o)
-      from (select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(2), null) a) s$$,
+      from (select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(2), null, null) a) s$$,
   $$values (array['00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a3'])$$,
   'Given a new job, when the owner sends it to all, then everyone active who can accept gets an offer, except the owner and disabled techs'
 );
@@ -118,30 +118,30 @@ select results_eq(
            pg_temp.status_of(pg_temp.job(3))
       from (select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(3),
               array['00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a4',
-                    '00000000-0000-0000-0000-0000000020b0']::uuid[]) a) s$$,
+                    '00000000-0000-0000-0000-0000000020b0']::uuid[], null) a) s$$,
   $$values ('bad_techs', '["00000000-0000-0000-0000-0000000020a4", "00000000-0000-0000-0000-0000000020b0"]'::jsonb, 'new')$$,
   'Given a disabled tech or a person of another business in the list, when the owner sends, then the answer names that id and nothing is sent'
 );
 
 select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(3),
-  array['00000000-0000-0000-0000-0000000020a1']::uuid[]);
+  array['00000000-0000-0000-0000-0000000020a1']::uuid[], null);
 select results_eq(
   $$select (select array_agg(o ->> 'tech_id' order by o ->> 'tech_id') from jsonb_array_elements(a -> 'offers') o)
       from (select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(3),
-              array['00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a3']::uuid[]) a) s$$,
+              array['00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a3']::uuid[], null) a) s$$,
   $$values (array['00000000-0000-0000-0000-0000000020a1', '00000000-0000-0000-0000-0000000020a3'])$$,
   'Given an offered job, when the owner sends it to one more tech, then that tech gets an offer and the others keep theirs'
 );
 
 select results_eq(
-  $$values (dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(6), null) ->> 'outcome'),
+  $$values (dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(6), null, null) ->> 'outcome'),
            (dispatch.assign_job('00000000-0000-0000-0000-00000000200a', pg_temp.job(6), '00000000-0000-0000-0000-0000000020a1') ->> 'outcome')$$,
   $$values ('not_open'), ('not_open')$$,
   'Given an accepted, done or canceled job, when the owner sends or assigns it, then the answer is not open'
 );
 
 select results_eq(
-  $$values (dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(9), null) ->> 'outcome'),
+  $$values (dispatch.send_offers('00000000-0000-0000-0000-00000000200a', pg_temp.job(9), null, null) ->> 'outcome'),
            (dispatch.assign_job('00000000-0000-0000-0000-00000000200a', pg_temp.job(9), '00000000-0000-0000-0000-0000000020a1') ->> 'outcome')$$,
   $$values ('not_found'), ('not_found')$$,
   'Given a job of another business, when the owner sends or assigns it, then the answer is not found'
@@ -149,7 +149,7 @@ select results_eq(
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000020a1');
 select results_eq(
-  $$values (pg_temp.fails_with($q$select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c4', null)$q$, '42501')),
+  $$values (pg_temp.fails_with($q$select dispatch.send_offers('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c4', null, null)$q$, '42501')),
            (pg_temp.fails_with($q$select dispatch.assign_job('00000000-0000-0000-0000-00000000200a', '00000000-0000-0000-0000-0000000020c4', '00000000-0000-0000-0000-0000000020a1')$q$, '42501'))$$,
   $$values (true), (true)$$,
   'Given a tech, when they send or assign a job, then the database rejects it'
@@ -272,7 +272,7 @@ select results_eq(
 -- Bob Locks has no one else who can accept.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000020b0');
 select is(
-  dispatch.send_offers('00000000-0000-0000-0000-00000000200b', pg_temp.job(9), null) ->> 'outcome',
+  dispatch.send_offers('00000000-0000-0000-0000-00000000200b', pg_temp.job(9), null, null) ->> 'outcome',
   'no_techs',
   'Given a business where no one else can accept, when the owner sends to all, then the answer is no techs'
 );
@@ -310,7 +310,7 @@ select is(
 
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
-     from unnest(array['dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
+     from unnest(array['dispatch.send_offers(uuid,uuid,uuid[],text)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
                        'dispatch.offer_view(uuid,uuid)', 'dispatch.accept_offer(uuid,uuid)',
                        'dispatch.decline_offer(uuid,uuid)', 'jobs.dispatch_view(uuid,uuid)',
                        'jobs.mark_offered(uuid)', 'jobs.give_to(uuid,uuid,text[])',

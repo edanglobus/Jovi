@@ -74,7 +74,12 @@ function setup(
     if (text.includes("files.start_upload"))
       return [
         {
-          answer: options.startAnswer ?? { outcome: "started", bucket: "job-media", path: PATH },
+          answer: options.startAnswer ?? {
+            outcome: "started",
+            bucket: "job-media",
+            path: PATH,
+            tech_id: ANN,
+          },
         },
       ];
     if (text.includes("files.read_target"))
@@ -833,5 +838,49 @@ describe("GET /v1/jobs/{jobId}/close-photo (B314)", () => {
     expect((await errorOf(response)).code).toBe("not_signed_in");
     expect(db.calls).toHaveLength(callsBefore);
     expect(storage.calls.filter((call) => call.op === "signRead")).toHaveLength(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577; the rows are in files.routes.db.test.ts)
+describe("a photo is for the tech the person saw", () => {
+  /** What files.start_upload answers when the job is `techId`'s now (null: nobody's). */
+  const startedFor = (techId: string | null) => ({
+    outcome: "started",
+    bucket: "job-media",
+    path: PATH,
+    tech_id: techId,
+  });
+  const oliveStarts = async (startAnswer: unknown, more: Record<string, unknown> = {}) => {
+    const { send, storage } = setup({ startAnswer });
+    const response = await send("POST", "/v1/attachments", "olive-token", startBody(more));
+    return { response, signed: storage.calls };
+  };
+
+  it("Given Olive's own job, when she starts a photo with her id as `techId`, then she gets a link", async () => {
+    const { response, signed } = await oliveStarts(startedFor(OLIVE), { techId: OLIVE });
+
+    expect(response.status).toBe(201);
+    expect(signed).toHaveLength(1);
+  });
+
+  it.each([
+    ["Mike's now", AL],
+    ["nobody's", null],
+  ])(
+    "Given a job that is %s, when Olive starts a photo with her id, then 409 `job_tech_changed` and nothing is signed",
+    async (_, techId) => {
+      const { response, signed } = await oliveStarts(startedFor(techId), { techId: OLIVE });
+
+      expect(response.status).toBe(409);
+      expect((await errorOf(response)).code).toBe("job_tech_changed");
+      expect(signed).toEqual([]);
+    },
+  );
+
+  it("Given Mike's job, when Olive starts a photo with no `techId`, then she gets a link, as today", async () => {
+    const { response, signed } = await oliveStarts(startedFor(AL));
+
+    expect(response.status).toBe(201);
+    expect(signed).toHaveLength(1);
   });
 });
