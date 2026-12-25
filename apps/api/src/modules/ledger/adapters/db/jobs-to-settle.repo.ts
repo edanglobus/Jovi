@@ -1,4 +1,4 @@
-// Postgres side of JobsToSettleRepo: ledger.jobs_to_settle (migration 20261226140000).
+// Postgres side of JobsToSettleRepo: ledger.jobs_to_settle (migration 20261226160000).
 import type { SettleGroup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
