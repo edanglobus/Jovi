@@ -47,7 +47,11 @@ export async function sendCloseInOrder(
       const message = "This build can't keep photos";
       return { kind: "failed", error: { code: "photo_needs_update", message } };
     }
-    const listed = await queuePhoto(photo, { businessId, jobId }, { queue: deps.queue, device });
+    const listed = await queuePhoto(
+      photo,
+      { businessId, jobId, techId: body.techId },
+      { queue: deps.queue, device },
+    );
     if (!listed.ok) return { kind: "failed", error: listed.error };
     await deps.rounds.run();
   }

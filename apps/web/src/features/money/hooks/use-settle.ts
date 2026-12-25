@@ -16,13 +16,16 @@ type Step = {
   failed: string | null;
 };
 
+/** `unsure`: no answer came, so it may be settled. */
+type MissedSettle = { techId: string; unsure: boolean };
+
 type State = {
   /** Whose money this is: an answer for another business changes nothing. */
   businessId: string | null;
   step: Step | null;
   note: SettleView["note"];
   /** The tech whose Confirm failed after the step was closed; the page's banner says so. */
-  missed: string | null;
+  missed: MissedSettle | null;
 };
 
 /** What the tech drawer shows of Close week. */
@@ -43,23 +46,22 @@ export type SettleView = {
 function afterAnswer(now: State, sent: Step, outcome: SettleOutcome): State {
   if (now.businessId !== sent.businessId) return now;
   const isOpen = now.step?.techId === sent.techId;
-  if (outcome.kind === "failed") {
+  const missed = { techId: sent.techId, unsure: outcome.kind === "unsure" };
+  if (outcome.kind === "failed" || outcome.kind === "unsure") {
     // `sent`, not a step opened again since: Try again must send the same key and amount.
-    return isOpen
-      ? { ...now, step: { ...sent, failed: outcome.text } }
-      : { ...now, missed: sent.techId };
+    return isOpen ? { ...now, step: { ...sent, failed: outcome.text } } : { ...now, missed };
   }
   if (!isOpen) {
     // The owner left thinking it was settled, so a refusal is told like a failure.
-    return outcome.kind === "balance_changed" ? { ...now, missed: sent.techId } : now;
+    return outcome.kind === "balance_changed" ? { ...now, missed } : now;
   }
   const note = outcome.kind === "settled" ? null : { techId: sent.techId, text: outcome.text };
   return { ...now, step: null, note };
 }
 
 export function useSettle(businessId: string | null): SettleView & {
-  /** Tech id of a failure no open step can show. */
-  missed: string | null;
+  /** A failure no open step can show. */
+  missed: MissedSettle | null;
   clearMissed: () => void;
 } {
   const queryClient = useQueryClient();
@@ -96,7 +98,7 @@ export function useSettle(businessId: string | null): SettleView & {
       businessId,
       step: opened,
       note: null,
-      missed: now.missed === techId ? null : now.missed,
+      missed: now.missed?.techId === techId ? null : now.missed,
     }));
   };
 

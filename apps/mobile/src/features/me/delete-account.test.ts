@@ -141,6 +141,10 @@ function fakePhone(options: { businesses?: AccountDeletionBusiness[]; unsent?: A
     drop: async () => {
       seen.push("dropped");
     },
+    // Only the sign out tidies (B578): a deleted account's folder goes whole.
+    tidy: async () => {
+      seen.push("tidied");
+    },
     readAll: async () => {
       if (unsent === "locked") throw new Error("keychain locked");
       return unsent;

@@ -143,6 +143,29 @@ describe("shared", () => {
     for (const code of rules) expect(code).toMatch(/\bownerInsightWords\(/);
   });
 
+  // Spec: agent-os/specs/2026-12-25-1946-phone-insights-cards (B593).
+  it("Given the words both apps say, then they are in `insightTexts`, and neither app has a second copy", () => {
+    const both = {
+      "insights.nothingUnpaid": "Nobody owes you money",
+      "insights.becameJobs": {
+        one: "1 of your last {counted} became a job",
+        other: "{count} of your last {counted} became jobs",
+      },
+      "insights.oneEstimate.became_job": "Your one estimate became a job",
+      "insights.oneEstimate.waiting": "Your one estimate is waiting",
+      "insights.oneEstimate.declined": "Your one estimate was declined",
+      "insights.noEstimates": "No estimates sent yet",
+      "insights.toActOnError": "Unpaid money and estimates couldn't load",
+    };
+    const apps = ["apps/mobile/src/i18n/en.ts", "apps/web/src/i18n/en.ts"].map(inRepo);
+
+    expect(insightTexts).toMatchObject(both);
+    for (const code of apps) {
+      expect(code).toContain("...insightTexts");
+      expect(Object.keys(both).filter((key) => code.includes(`"${key}":`))).toEqual([]);
+    }
+  });
+
   it("Given My month's chart, then its line is sized by the shared function, not by its own copy", () => {
     expect(feature("my-month.ts")).not.toMatch(/\bhigh - low\b/);
   });

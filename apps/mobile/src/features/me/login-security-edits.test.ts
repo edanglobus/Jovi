@@ -12,12 +12,33 @@ import {
   type RouteContract,
 } from "@jovi/shared";
 import { QueryClient } from "@tanstack/react-query";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeRoutes, leave, open, start } from "../../../test/screen.fake";
+import AccountRoute from "../../app/login-security";
 import { createChangeEmailForm, createEmailChangeCodeForm } from "./change-email-form";
 import { createChangePasswordForm } from "./change-password-form";
 import { createChangeUsernameForm } from "./change-username-form";
 import { clearDraftOnSignOut, createEmailChangeDraft } from "./email-change-draft";
 import { loginSecurityView, myLoginQuery, openLoginRow } from "./login-security";
+
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
+vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("expo-file-system", async () =>
+  (await import("../../../test/screen.fake")).expoFileSystem(),
+);
+vi.mock("expo-sharing", async () => (await import("../../../test/screen.fake")).expoSharing());
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
 
 // The app has no @types/node, so type just the fs calls we use.
 interface Fs {
@@ -229,23 +250,27 @@ function loginRows() {
 }
 const loginRow = (key: "username" | "email" | "password") => loginRows().find((r) => r.key === key);
 
-afterEach(() => {
+afterEach(async () => {
+  if (vi.isFakeTimers()) await leave();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 describe("Login & security rows (B278)", () => {
-  it("Given Login & security, when it shows, then the Password, Username and Email rows each show a chevron and are buttons with an a11y label", () => {
-    const screen = fs.readFileSync(new URL("screens/LoginSecurityScreen.tsx", meDir), "utf8");
+  it("Given Login & security, when it shows, then the Password, Username and Email rows each show a chevron and are buttons with an a11y label", async () => {
+    await start(T0.toISOString());
+    fakeRoutes({ getMyLogin: () => ok(DANI) });
 
-    const rows = loginRows();
+    const page = await open(AccountRoute);
 
-    for (const row of rows) {
-      expect(row).toMatchObject({ chevron: true });
-      expect(row.accessibilityLabel).toContain(row.label);
+    // A ListRow with an `onPress` is a button with a chevron, read aloud as its title and value.
+    for (const { label, value } of loginRows()) {
+      expect(page.row(label)).toMatchObject({
+        title: label,
+        value,
+        onPress: expect.any(Function),
+      });
     }
-    expect(screen).toMatch(/accessibilityRole="button"/);
-    expect(screen).toMatch(/accessibilityLabel=\{row\.accessibilityLabel\}/);
-    expect(screen).toMatch(/chevron-forward/);
   });
 
   it("Given Login & security, when the Password row is tapped, then Change password opens", () => {
@@ -710,6 +735,82 @@ const editScreens = {
 };
 const kept = (run: { view: { fields: FieldView[] }; typed: string[] }) =>
   expect(run.view.fields.map((f) => f.value)).toEqual(run.typed);
+
+// Spec: agent-os/specs/2026-12-25-1947-help-and-email-limit
+describe("Email changes on the phone (B647)", () => {
+  const { env } = (
+    globalThis as unknown as { process: { env: Record<string, string | undefined> } }
+  ).process;
+  const zoneBefore = env.TZ;
+  /** Dec 25, 3:19:30 PM in New York, the phone's own zone here. */
+  const AT = new Date("2026-12-25T20:19:30Z");
+  const DAY_SECONDS = 24 * 60 * 60;
+  const FEW_MINUTES = "Too many tries. Wait a few minutes, then try again.";
+  const limited = (seconds: number, code = "rate_limited"): Answer => {
+    const wait = { retryAfterSeconds: seconds };
+    return { ...fail(429, code), ...wait };
+  };
+  const ask = async (answer: Answer) => {
+    const { form, onSent } = emailForm([answer], createEmailChangeDraft(), fakeClock(AT));
+    await typeEmail(form);
+    return { view: form.view(), onSent };
+  };
+  /** "Send a new code" pressed at `AT`, with the digits typed. */
+  const askAgain = async (answer: Answer) => {
+    const { form, clock, calls } = await codeStep([answer]);
+    clock.move((AT.getTime() - clock.now().getTime()) / 1000);
+    form.change(CODE);
+    await form.resend();
+    expect(calls.map((one) => one.id)).toEqual(["requestEmailChange"]);
+    return form.view();
+  };
+
+  beforeEach(() => {
+    env.TZ = "America/New_York";
+  });
+  afterEach(() => {
+    if (zoneBefore === undefined) delete env.TZ;
+    else env.TZ = zoneBefore;
+  });
+
+  it('Given it is Dec 25, 3:19:30 PM on the phone and the API answers 429 with a wait of 24 hours, when an email change is asked for, then "Too many tries. Try again on Dec 26 at 3:20 PM." shows and the new email is kept', async () => {
+    const { view, onSent } = await ask(limited(DAY_SECONDS));
+
+    expect(view.message).toBe("Too many tries. Try again on Dec 26 at 3:20 PM.");
+    expect(fieldOf(view, "email").value.trim()).toBe(NEW_EMAIL);
+    expect(onSent).not.toHaveBeenCalled();
+  });
+
+  it('Given the same answer to "Send a new code", then the same line shows on the code page and the typed digits stay', async () => {
+    const view = await askAgain(limited(DAY_SECONDS));
+
+    expect(view.message).toBe("Too many tries. Try again on Dec 26 at 3:20 PM.");
+    expect(view.digits).toBe(CODE);
+  });
+
+  it("Given a wait that ends on a whole minute, then that minute shows, not the next one", async () => {
+    const { view } = await ask(limited(30));
+
+    expect(view.message).toBe("Too many tries. Try again on Dec 25 at 3:20 PM.");
+  });
+
+  // A guard: it holds today.
+  it('Given a 429 `rate_limited` with no wait, then "Too many tries. Wait a few minutes, then try again." shows as before', async () => {
+    const first = await ask(fail(429, "rate_limited"));
+    const again = await askAgain(fail(429, "rate_limited"));
+
+    expect([first.view.message, again.message]).toEqual([FEW_MINUTES, FEW_MINUTES]);
+  });
+
+  // A guard: it holds today. The answer has a wait too, so the code picks the words, not the number.
+  it("Given a `resend_too_soon` answer, then its own words show as before", async () => {
+    const first = await ask(limited(20, "resend_too_soon"));
+    const again = await askAgain(limited(20, "resend_too_soon"));
+
+    const words = "Wait a few seconds, then try again.";
+    expect([first.view.message, again.message]).toEqual([words, words]);
+  });
+});
 
 describe("Every edit screen (B278)", () => {
   it("Given a `login_failed` answer, when it shows, then every password field is emptied to be typed again, and the username or new email is kept (D5)", async () => {

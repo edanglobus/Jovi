@@ -189,7 +189,7 @@ describe("step 5, the invite", () => {
 
   it.each([
     ["Email", EMAIL],
-    ["WhatsApp", "(347) 555-0112"],
+    ["WhatsApp", "347-555-0112"],
   ])(
     "Given a tech typed for %s, when the owner logs out on step 5, then the same owner's next log in finds none of it",
     async (way, contact) => {

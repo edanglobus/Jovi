@@ -13,15 +13,23 @@ const hows = () =>
   }));
 const others = () =>
   (["check", "venmo"] as const).map((value) => ({ value, label: t(`close.method.${value}`) }));
-const receivers = () =>
-  (["tech", "business"] as const).map((value) => ({ value, label: t(`close.paidTo.${value}`) }));
+const receivers = (techName: string | null) => [
+  {
+    value: "tech" as const,
+    label: techName ? t("close.owner.hasIt", { name: techName }) : t("close.paidTo.tech"),
+  },
+  { value: "business" as const, label: t("close.paidTo.business") },
+];
 
 export function PaidCard({
   form,
+  techName,
   disabled,
   onChange,
 }: {
   form: CloseForm;
+  /** The tech's, when an owner closes (B522); null: the tech closes. */
+  techName: string | null;
   disabled: boolean;
   onChange: (form: CloseForm) => void;
 }) {
@@ -58,7 +66,7 @@ export function PaidCard({
           <Segmented
             field
             label={t("close.paidTo")}
-            options={receivers()}
+            options={receivers(techName)}
             value={form.paidTo}
             disabled={disabled}
             onValueChange={(who) => onChange(pickPaidTo(form, who))}

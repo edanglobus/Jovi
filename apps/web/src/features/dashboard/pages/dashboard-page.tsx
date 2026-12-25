@@ -3,8 +3,8 @@ import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
-import { AssignJob } from "../../calendar";
-import { LateAssigns } from "../../jobs";
+import { AssignJob, JobSide } from "../../calendar";
+import { LateAssigns, lateOnce } from "../../jobs";
 import {
   Banner,
   EmptyState,
@@ -25,6 +25,7 @@ import { stepOpens } from "../get-started";
 import { useAssigning } from "../hooks/use-assigning";
 import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
 import { useGetStarted } from "../hooks/use-get-started";
+import { type OpenTodayJob, useTodayJob } from "../hooks/use-today-job";
 import { dayStats, greeting, jobDay, subtitle } from "../today";
 
 /** The day in one line, Needs you by Your techs, then the schedule. */
@@ -33,12 +34,14 @@ function TodayBody({
   data,
   now,
   onAssign,
+  onOpenJob,
   onFirstJob,
 }: {
   board: Board;
   data: DashboardData;
   now: Date;
   onAssign: (job: BoardJob) => void;
+  onOpenJob: OpenTodayJob;
   /** The business has no job at all: opens New job. */
   onFirstJob: (() => void) | null;
 }) {
@@ -54,12 +57,21 @@ function TodayBody({
           gap: "var(--space-xl)",
         }}
       >
-        <NeedsYou board={board} now={now} can={data.can} onAssign={(item) => onAssign(item.job)} />
+        <NeedsYou
+          board={board}
+          now={now}
+          can={data.can}
+          onAssign={(item) => onAssign(item.job)}
+          onOpenJob={onOpenJob}
+        />
         <YourTechs board={board} />
       </div>
       <Schedule
         board={board}
         schedule={data.schedule}
+        now={now}
+        canClose={data.can.close}
+        onOpenJob={onOpenJob}
         onRetry={data.retrySchedule}
         canAdd={data.can.create}
         onFirstJob={onFirstJob}
@@ -109,6 +121,7 @@ export function DashboardPage() {
   // Outside the shell there is no drawer, so nothing that opens it.
   const newOwner = data.newOwner && openNewJob !== null;
   const assigning = useAssigning(board ? data.businessId : null, data.can.assign);
+  const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
   if (!board || data.businessId === null) {
     return (
       <>
@@ -119,6 +132,15 @@ export function DashboardPage() {
   }
   const { businessId } = data;
   const { job } = assigning;
+  // One panel at a time: the pressed job's, or Assign.
+  const onAssign = (next: BoardJob) => {
+    side.onReplace();
+    assigning.onOpen(next);
+  };
+  const onOpen: OpenTodayJob = (jobId, to) => {
+    assigning.onReplace();
+    onOpenJob(jobId, to);
+  };
   const newJob = () => openNewJob?.();
   const card = started ? (
     <GetStartedCard
@@ -135,8 +157,8 @@ export function DashboardPage() {
   return (
     <>
       {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
-      <div className={job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
-        <LateAssigns late={assigning.late} />
+      <div className={job || side.job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
+        <LateAssigns late={lateOnce(assigning.late, side.panel.late)} />
         <PageHeader
           title={greeting(now, board.timeZone, login?.name)}
           subtitle={subtitle(board, newOwner && card !== null)}
@@ -148,11 +170,13 @@ export function DashboardPage() {
             board={board}
             data={data}
             now={now}
-            onAssign={assigning.onOpen}
+            onAssign={onAssign}
+            onOpenJob={onOpen}
             onFirstJob={newOwner ? newJob : null}
           />
         </div>
       </div>
+      <JobSide view={side} />
       {job ? (
         <AssignJob
           key={job.id}

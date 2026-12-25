@@ -148,6 +148,20 @@ describe("the Invoice card in the job drawer", () => {
     expect(words(card())).not.toMatch(/email/i);
   });
 
+  // B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+  it('Given a waiting invoice, or a draft over it, when the job drawer opens, then its card has the badge "The email is waiting"', async () => {
+    const waiting = invoice({ emailWaitsUntil: "2026-12-23T00:01:00.000Z" });
+    api.answers.getInvoice = () => ok({ invoice: waiting });
+    for (const one of [waiting, draftOver(waiting)]) {
+      answers(one);
+
+      await openDrawer();
+
+      expect(words(card())).toContain("The email is waiting");
+      expect(words(card())).not.toMatch(/didn.t go out/i);
+    }
+  });
+
   it("Given the invoice read fails with anything but a 403 or 404, when the drawer shows, then only the card says it couldn't load, with Try again; the rest of the drawer works", async () => {
     // The Money card reads by itself too: it must not be the one that fails here.
     api.answers.previewJobPercent = never;

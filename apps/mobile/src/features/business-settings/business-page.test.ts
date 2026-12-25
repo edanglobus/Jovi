@@ -161,8 +161,10 @@ describe("Me", () => {
     const me = read("app/(tabs)/me.tsx");
 
     expect(me).not.toMatch(/JobTypesLink|SettleUpDayLink|TeamLink/);
-    expect(me).toMatch(/<BusinessRows[\s\S]*<NotificationsLinks[\s\S]*<MeLinks/);
-    expect(read("features/me/me-links.ts")).toMatch(/help/i);
+    expect(me).toMatch(/<BusinessRows[\s\S]*<MeLinks[\s\S]*<CustomersLink/);
+    // The notification rows are in the "Your account" card now (B354).
+    expect(me).not.toMatch(/NotificationsLinks/);
+    expect(read("features/me/me-links.ts")).toMatch(/"\/notifications"[\s\S]*help/i);
     for (const gone of [
       "features/business-settings/components/JobTypesLink.tsx",
       "features/business-settings/components/SettleUpDayLink.tsx",

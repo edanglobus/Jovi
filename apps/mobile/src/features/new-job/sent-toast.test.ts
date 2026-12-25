@@ -259,7 +259,7 @@ describe("what was typed", () => {
   };
   /** Shows an added job whose Undo holds `typed`; only the toast holds it after this. */
   const showTyped = (toast: ReturnType<typeof createSentToast>) => {
-    const typed = { phone: "(512) 201-4410" };
+    const typed = { phone: "512-201-4410" };
     const onUndone = async () => typed.phone !== "";
     toast.showAdded({ ...sent, name: "Bright Home Services", onUndone });
     return new WeakRef(typed);

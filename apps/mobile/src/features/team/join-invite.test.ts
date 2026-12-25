@@ -7,7 +7,7 @@
 //   startSignIn(store, token, way: "log_in" | "create_account"): keeps the token, -> { href }
 //   afterSignIn(store): the Join sheet to open -> { token } | null
 //   joinSheetView({ businessName, otherBusinesses }): title, rows [{ label, value }], join, notNow
-//   joinBusiness({ call, refreshSession, token }): joinInvite, then the session refresh ->
+//   joinBusiness({ mine: [], call, refreshSession, token }): joinInvite, then the session refresh ->
 //     { kind: "joined", business, href } | { kind: "gone" | "offline" | "failed", text }
 //   notNow(store): closes the sheet; sends nothing
 //   createInviteTokenStore(): { keep(token), peek(), take(), clear() }, memory only
@@ -104,8 +104,18 @@ describe("Invitation screen", () => {
     const refreshSession = async () => undefined;
 
     const load = await readInvitation({ call: previewGone.call, token: TOKEN });
-    const notFound = await joinBusiness({ call: joinGone.call, refreshSession, token: TOKEN });
-    const expired = await joinBusiness({ call: joinExpired.call, refreshSession, token: TOKEN });
+    const notFound = await joinBusiness({
+      mine: [],
+      call: joinGone.call,
+      refreshSession,
+      token: TOKEN,
+    });
+    const expired = await joinBusiness({
+      mine: [],
+      call: joinExpired.call,
+      refreshSession,
+      token: TOKEN,
+    });
 
     expect(load).toEqual({ status: "gone" });
     expect(words(invitationView(load))).toContain(GONE_TEXT);
@@ -146,11 +156,27 @@ describe("Join sheet", () => {
       log.push("refreshSession");
     };
 
-    const outcome = await joinBusiness({ call, refreshSession, token: TOKEN });
+    const outcome = await joinBusiness({ mine: [], call, refreshSession, token: TOKEN });
 
     expect(sent).toEqual([{ routeId: "joinInvite", input: { body: { token: TOKEN } } }]);
     expect(log).toEqual(["joinInvite", "refreshSession"]);
     expect(outcome).toEqual({ kind: "joined", business: keyPro, href: "/" });
+  });
+
+  it("Given a join with no answer, then the sheet says it can't tell if the person joined, and the session is not refreshed", async () => {
+    const { call } = fakeCall({ joinInvite: failure("service_unavailable") });
+    let refreshes = 0;
+    const refreshSession = async () => {
+      refreshes += 1;
+    };
+
+    const outcome = await joinBusiness({ mine: [], call, refreshSession, token: TOKEN });
+
+    expect(outcome).toEqual({
+      kind: "offline",
+      text: "No connection, so we can't tell if you joined. Try again when you're back online.",
+    });
+    expect(refreshes).toBe(0);
   });
 
   it("Given the Join sheet, when the person taps Not now, then no join is sent and the invite stays open", () => {

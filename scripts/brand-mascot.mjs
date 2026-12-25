@@ -28,9 +28,9 @@ export const PICTURES = [
       wave: 900,
       "with-app": 1200,
     },
-    // All frames of a movement in one picture, from `moving/`: 6 by 5, each 360. `repeats`: a
+    // All frames of a movement in one picture, from `moving/`: 6 by 5, each 560. `repeats`: a
     // source frame that shows the same as an earlier one is left out, and the rest close up.
-    moving: { closed: { columns: 6, rows: 5, side: 360, repeats: { 5: 4, 15: 14, 26: 22 } } },
+    moving: { closed: { columns: 6, rows: 5, side: 560, repeats: { 5: 4, 15: 14, 26: 22 } } },
     small: true,
   },
 ];
@@ -39,7 +39,7 @@ export const PICTURES = [
  * How `cwebp` saves the phone's pictures (B575), by its color quality. The see-through part stays
  * exact: a lower `-alpha_q` saves more, but shows rings in his soft shadow.
  */
-const QUALITY = { pose: "82", moving: "75" };
+const QUALITY = { pose: "82", moving: "60" };
 
 /** The phone's own start screen (app.json) takes only PNG. */
 const START_SCREEN = { file: "apps/mobile/assets/splash-mascot.png", pose: "wave", size: 900 };

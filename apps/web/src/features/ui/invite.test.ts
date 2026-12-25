@@ -37,7 +37,7 @@ beforeEach(() => {
 const form = (parts: Partial<InviteForm> = {}): InviteForm => ({
   ...EMPTY_INVITE,
   name: "Luis Perez",
-  phone: "(512) 555-0163",
+  phone: "512-555-0163",
   email: "Luis@Example.com",
   ...parts,
 });

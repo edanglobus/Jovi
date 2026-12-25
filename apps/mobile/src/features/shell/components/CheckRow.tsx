@@ -1,7 +1,7 @@
 // A row of a GroupCard that says all is well (design/v4/empty-states/phone-today.png): a round green
-// check, the words, and what sits at the end (a switch). `on` false: a gray circle.
+// check, the words, and what sits at the end (a switch). `on` false or an `icon`: a gray circle.
 import { tokens } from "@jovi/shared";
-import { Icon } from "@jovi/ui";
+import { Icon, type IconName } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -10,22 +10,29 @@ const { bg, fg, status, text } = tokens.color.semantic;
 export function CheckRow({
   title,
   line,
-  on = true,
+  icon,
+  on = icon === undefined,
   end,
 }: {
   title: string;
-  line: string;
+  line?: string | undefined;
+  /** In place of the check: a row that only tells (design/v4/empty-states/phone-notifications.png). */
+  icon?: IconName;
   on?: boolean;
   end?: ReactNode;
 }) {
   return (
     <View style={styles.row}>
       <View aria-hidden style={[styles.mark, !on && styles.off]}>
-        <Icon name={on ? "check" : "minus"} size={18} color={on ? status.success : fg.icon} />
+        <Icon
+          name={icon ?? (on ? "check" : "minus")}
+          size={18}
+          color={on ? status.success : fg.icon}
+        />
       </View>
       <View style={styles.words}>
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.line}>{line}</Text>
+        {line ? <Text style={styles.line}>{line}</Text> : null}
       </View>
       {end}
     </View>

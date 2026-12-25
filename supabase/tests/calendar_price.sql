@@ -173,8 +173,8 @@ select is(
      from answers, jsonb_array_elements(answer->'jobs') r,
           lateral (select string_agg(k, ',' order by k) keys from jsonb_object_keys(r) k) x
     where name = 'olive'),
-  'address,customer_name,id,job_type,late_since,minutes,offered_to,quoted_price_cents,start,status,tech_id,tech_phone,urgent',
-  'Given the calendar answer, when it is read, then each job carries only the fields of the block: no customer phone, customer id or paid amount (customer name, late and tech phone: B502)'
+  'address,customer_name,id,job_type,late_since,minutes,offered_to,planned_start,quoted_price_cents,start,status,tech_id,tech_phone,urgent',
+  'Given the calendar answer, when it is read, then each job carries only the fields of the block: no customer phone, customer id or paid amount (customer name, late and tech phone: B502; planned start: B626)'
 );
 select is(
   (select (answer->'jobs')::text ~* 'customer_id|customer_phone|amount|15552647777|18000'

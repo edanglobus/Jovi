@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-25 [mobile] An iPhone's `formSheet` gives its page no height and stretches the ScrollView over the
+  whole sheet, footer included -> a full sheet uses `fullSheetOptions`; `sheetOptions` heights have no footer
 - 2026-12-23 [mobile] `gestureEnabled: false` on a `formSheet` does nothing on Android: a drag or a tap
   beside it still closes it -> a page that must not lose typed text uses `lockedSheetOptions`
 - 2026-12-22 [tooling] Biome also reads the folders around the file it lints, so a test that makes and
@@ -1327,3 +1329,48 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-24 [web] (#895) TanStack Query keeps the last good data under an error, so a check of the latest error code hides refused rows only until the next 500 -> hold the refusal as the answer (`orRefused`), and drop everything else held of that business with one `resetQueries`; a code can't say which permission is gone
 - 2026-12-24 [web] (#895) a refused card that waits for the month asked, dropped the month, waited and asked again without end; tests with instant answers did not see it -> a held refusal never goes stale by itself (`staleTime`), and test it with a slow answer
 - 2026-12-24 [shared] (#904) `isBusinessName`, made for both apps, counted an emoji as two and took a name of control characters, unlike the API -> test a shared form rule against the route's contract (`safeParse`) over a table of odd values, as `business-name.test.ts` does
+- 2026-12-25 [web] (B622) Edit job sent `customFields: {}` for a new type, so any type with a required field was always refused and no test had such a type -> a form's test needs one type with a required field
+- 2026-12-25 [web] (B625) a time list that leaves out passed hours makes tests pass or fail by the clock -> set the clock in the test (`vi.setSystemTime`), never pick "a time" from today
+- 2026-12-25 [web] (B623) `font-[inherit]` in Tailwind sets the font family, so a button in a title lost its weight; only a screenshot showed it -> `[font:inherit]`
+- 2026-12-25 [local] the Vite dev server serves a `config.json` with no API or Supabase address and the API refuses its origin -> in a Playwright check fulfil `/config.json`, forward `/v1/**` to :8080 without `origin`, and put a session in `sessionStorage` `sb-127-auth-token`
+- 2026-12-25 [db] (B627) a job's place in a list is `jobs.shown_start`, never `job_start` alone: a list, its date filter and its day group must use the same one, or a row stands under a day that its filter leaves out
+- 2026-12-25 [web] (B620) a save closed the edit form before the card was read again, so a second edit started from the old card and undid the first -> put the save's answer in the query cache before you close
+- 2026-12-25 [db] (B620) a company stood in for a missing name everywhere, and "Hi Oak," and "Oak M." came out -> text that shortens a person's name reads `customers.person_name_of`, all else `customers.name_of`
+- 2026-12-25 [git] (B620) a pre-push hook in a worktree sets `GIT_DIR`, so script tests that make their own repo committed into this one and made it bare -> a test that runs git drops every `GIT_*` variable first
+- 2026-12-25 [mobile] (B624) a door that also exports a hook or a native picker breaks every plain test that imports a word from it (`__DEV__ is not defined`) -> keep words and rules in a plain door, the hook in the feature that owns the screen
+- 2026-12-25 [mobile] Metro stopped on Windows with `EINVAL ... readlink` on plain files, also in a clone outside OneDrive: OneDrive marks the files it syncs, Node's `readdir` calls a marked file a link, and pnpm's hard links made it the same file in every clone -> `packageImportMethod: clone-or-copy`, and keep clones out of OneDrive. Blaming the Node version on 2026-12-21 was wrong: a fresh install worked until OneDrive reached it
+- 2026-12-25 [mobile] an invite link tapped with the app already open said "no longer works": `Linking.useURL` misses a link that came before its screen, and every test passed the token by hand -> `useLinkingURL`, and a screen test that starts from the link (`open-invite.test.ts`)
+- 2026-12-25 [api] (B640) a new required answer field (`unpaid`) made the phone refuse the whole board while dev still ran the older API: Today, the time zone and the techs all said "couldn't load", with 200 in the server's log -> `response.reads` with a default for a new field
+- 2026-12-25 [mobile] (B640) a `require()` picture with a width and `aspectRatio` was cropped on an iPhone and right in Storybook: React Native adds the file's own height -> size both ways from a box with the shape; `yoga-layout` in node shows the phone's boxes without a phone
+- 2026-12-25 [web] (B628) an edit form compared its draft with the job as last read, so after a read behind it the old values went out as changes and undid a colleague's -> keep the record the form opened with in the draft, and compare with that
+- 2026-12-24 [testing] (#899) `pnpm test:db` on a machine shared with other runs gave 500s after about 40 s in two files this change did not touch, and they passed alone -> run the failed files alone before looking for a bug
+- 2026-12-24 [api] (#899) a new required key in a database answer also broke a fake answer in `src/app.test.ts`, far from the module -> grep the function's name in all `*.test.ts` when its answer changes
+- 2026-12-24 [db-tests] (#900) two `pnpm test:db` runs at once on one local Postgres use up its 100 connections: random tests get a 500 or "gate: wanted 2 calls waiting" -> look for "remaining connection slots are reserved" in the Postgres log, and run `test:db` one at a time
+- 2026-12-24 [api] (#900) `Result<T, E>` takes only string errors -> an error that carries data (a wait) is its own `{ ok: false, error, ... }` type next to the `Result`, as in `send-feedback.ts`
+- 2026-12-24 [notifications] (#901) `week_closed` is a category with words and a switch, but no migration records it -> before promising a notification on screen, look for the code that sends it, not the category list
+- 2026-12-24 [testing] (#901) a made up owner with two permissions hid that a real owner holds them all -> use `permissionKeys` for an owner in app tests
+- 2026-12-24 [mobile] (#901) `refetchInterval` never fires in the node screen tests -> use `backToFront("app")` from `test/screen.fake.ts` to make a page read again
+- 2026-12-24 [mobile] (#901) `storybook dev` can't draw app screens: its optimizer fails on react-native-svg's `TurboModuleRegistry` -> use `storybook build` with the throwaway config, serve the folder, and point `@tanstack/react-query` at its real path under `node_modules/.pnpm`, not the link in `apps/mobile`
+- 2026-12-24 [testing] (#901) a red test imported another feature's fake, and only `pnpm boundaries` saw it, after the build -> run `pnpm boundaries` on red tests too
+- 2026-12-24 [mobile] (#902) expo-router 58 holds up `navigation.dispatch(data.action)` again while `usePreventRemove` is on -> turn it off, then call the event's `repeat()`
+- 2026-12-24 [mobile] (#902) a size budget from "0.7 byte per character" was far too low: +53 KB for a 35 KB budget. In Hermes `async`, object spreads and small functions cost the most; `.then` and one helper for like calls saved 10 KB -> plan a page with a form and its checks at 50 KB, and measure after the first draft
+- 2026-12-24 [testing] (#902) `pnpm test:db` answered 500 in random tests: "remaining connection slots are reserved" in the Postgres log -> run it with `--no-file-parallelism` when the local server has 100 connections
+- 2026-12-24 [testing] (#902) a feature door that requires its screen lazily can't run in vitest when another feature draws its card -> mock the door in that test
+- 2026-12-24 [mobile] (#902) a write's answer that isn't a save moved typed text onto the newest read, so the next save passed the "changed" check and wrote over another person -> only a save moves the version typed text started from
+- 2026-12-26 [mobile] (B522) Owner job can't import Tech job: `job-words` reads Owner job's routes and Tech job reads `job-words` -> the route file hands a page of one feature to the other as a prop; run `pnpm boundaries` before writing the tests
+- 2026-12-24 [web] (#905) a list that waits for the business day has its own read turned off when the day is refused, so the old rows come back -> count the day's refusal as the list's (`withDay`)
+- 2026-12-24 [web] (#905) TanStack Query gives a refused read status `pending` on its next try, and `placeholderData` can bring back an older query's rows -> hide copies with `useWasRefused`, never by `error`
+- 2026-12-24 [web] (#905) `await invalidateQueries()` never ends under fake timers when the client tries again -> start it without waiting, then move the timers
+- 2026-12-24 [ui] (#907) which stories does a small look change touch? Local fonts differ from the baselines -> render every story with the old and the new code into two folders on one machine and `diff -rq` them
+- 2026-12-25 [web] (#916) `rows()` in `test/jobs-page.fake.tsx` also counts the empty state's row -> after a list empties, expect that row's words, not `[]`
+- 2026-12-25 [testing] (#916) `scripts/e2e/run.mjs` is a cheap way to see a web change on a real stack -> copy it beside itself with its own ports and `LOAD_DB_NAME`, run with `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium`, delete the copy before `pnpm verify`
+- 2026-12-25 [web] (#917) `resetQueries` drops a running fetch, but its `queryFn` runs on and would ask again -> check `signal.aborted` before a second ask, and read `signal` only where needed: touching it stops the fetch when its card leaves
+- 2026-12-25 [web] (#918) TanStack Query pauses a mutation pressed offline and sends it later by itself, with no error -> the page's client sets `networkMode: "always"`; test offline writes on `createQueryClient`, not on a bare client
+- 2026-12-25 [testing] (#922, #923) two clones running `test:db` on one Postgres use up its 100 connections, and unrelated tests answer 500 -> raise `max_connections` to 300, or rerun the failed files alone before looking for a bug
+- 2026-12-25 [logging] (#922) the logger hides every field with "email" in its name, `emailId` too -> find a log line by `queueItemId` or `invoiceId`
+- 2026-12-25 [api-tests] (#930) `db.signUp` already makes the `identity.users` row, so an `insert ... on conflict do nothing` with a name saves no name -> `update identity.users set name`
+- 2026-12-25 [database] (#930) `jobs.tech_adds.filled` is emptied when the same value is saved again, so it can't say later who typed it -> read the `audit.log` row where `filled` gained the key
+- 2026-12-25 [pgtap] (#930) a customer made by `jobs.add_own_job` has its own id, so a helper with a made-up id edits nothing and "still the same" passes -> find it by phone, and assert a change in the same scene
+- 2026-12-25 [shared] (#931) a text cut with `slice` can end in half an emoji or a space -> `oneLine(text.slice(0, n))` drops both
+- 2026-12-25 [web] (#941) the bell's panel is in the web's first load, now 345,456 of 350,000 bytes -> load the next thing added to the panel or shell with `import()`
+- 2026-12-25 [agents] two branches of one run chose the same migration version -> give each builder its version in the brief, after the newest of all open PRs

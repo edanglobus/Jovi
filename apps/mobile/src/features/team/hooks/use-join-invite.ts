@@ -4,9 +4,10 @@ import { inviteTokenFrom, listMyBusinesses } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import { useRef, useState } from "react";
-import { api, refreshSession } from "../../auth";
+import { api, refreshSession, useSignedIn } from "../../auth";
 import {
   type InvitationLoad,
+  invitationKey,
   invitationView,
   inviteTokens,
   type JoinOutcome,
@@ -17,16 +18,16 @@ import {
 
 const call: typeof api.call = (route, input) => api.call(route, input);
 
-/** The token of the link that opened the app, or the one kept during log in. */
+/** The token of the last link that opened the app, or the one kept during log in. */
 export function useOpenedInviteToken(): string | null {
-  const url = Linking.useURL();
+  // Not `useURL`: a link tapped while the app is open comes before this screen, and it misses that.
+  const url = Linking.useLinkingURL();
   return (url ? inviteTokenFrom(url) : null) ?? inviteTokens.peek();
 }
 
 export function useInvitation(token: string | null) {
   const query = useQuery({
-    // Never the token itself in a cache key that tools may print.
-    queryKey: ["invitation", token === null ? "none" : "open"],
+    queryKey: invitationKey(token),
     queryFn: () =>
       token === null ? ({ status: "gone" } as const) : readInvitation({ call, token }),
     retry: false,
@@ -40,19 +41,20 @@ export function useInvitation(token: string | null) {
 
 export function useJoinSheet(token: string, businessName: string) {
   const queryClient = useQueryClient();
+  const mine = Object.keys(useSignedIn()?.businesses ?? {});
   const [outcome, setOutcome] = useState<JoinOutcome | null>(null);
   const [joining, setJoining] = useState(false);
   // Stops a second tap before React shows `joining`.
   const joiningRef = useRef(false);
 
-  const mine = useQuery({
+  const myBusinesses = useQuery({
     queryKey: ["myBusinesses", "joinSheet"],
     queryFn: async () => {
       const answer = await call(listMyBusinesses, {});
       return answer.ok ? answer.value.businesses : [];
     },
   });
-  const otherBusinesses = (mine.data ?? [])
+  const otherBusinesses = (myBusinesses.data ?? [])
     .map((business) => business.name)
     .filter((name) => name !== businessName);
 
@@ -61,9 +63,9 @@ export function useJoinSheet(token: string, businessName: string) {
     joiningRef.current = true;
     setJoining(true);
     try {
-      const done = await joinBusiness({ call, refreshSession, token });
+      const done = await joinBusiness({ call, refreshSession, token, mine });
       setOutcome(done);
-      if (done.kind === "joined") await queryClient.invalidateQueries();
+      if (done.kind === "joined" || done.kind === "already") await queryClient.invalidateQueries();
       return done;
     } finally {
       joiningRef.current = false;

@@ -15,6 +15,7 @@ const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const peek = (parts: Partial<JobPercentPeek> = {}): JobPercentPeek => ({
   jobPercent: null,
   jobTypePercent: null,
+  techOwns: false,
   techPercent: 40,
   businessPercent: 35,
   techName: "Dani",
@@ -143,7 +144,7 @@ describe("previewJobPercent with a job type percent", () => {
   it("Given an open job of a type with 40%, tech 30%, no job percent, when the owner asks `previewJobPercent`, then `followPercent` is 40 and `percent` is 40", async () => {
     const { preview } = setup({
       outcome: "ready",
-      peek: { ...peek({ techPercent: 30 }), jobTypePercent: 40 } as JobPercentPeek,
+      peek: { ...peek({ techPercent: 30 }), jobTypePercent: 40, techOwns: false } as JobPercentPeek,
     });
 
     const result = okValue(await preview());
@@ -154,11 +155,30 @@ describe("previewJobPercent with a job type percent", () => {
   it("Given an open job of a type with no percent, tech 30%, when the owner asks `previewJobPercent`, then `followPercent` is 30", async () => {
     const { preview } = setup({
       outcome: "ready",
-      peek: { ...peek({ techPercent: 30 }), jobTypePercent: null } as JobPercentPeek,
+      peek: {
+        ...peek({ techPercent: 30 }),
+        jobTypePercent: null,
+        techOwns: false,
+      } as JobPercentPeek,
     });
 
     const result = okValue(await preview());
 
     expect(result.followPercent).toBe(30);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+describe("previewJobPercent when the tech is an owner", () => {
+  it("Given a job percent and a typed percent, then both percents are 0 and the business keeps it all", async () => {
+    const { preview } = setup({
+      outcome: "ready",
+      peek: { ...peek({ jobPercent: 50, quotedPriceCents: 20000, partsCents: 0 }), techOwns: true },
+    });
+
+    const result = okValue(await preview(40));
+
+    expect([result.followPercent, result.percent]).toEqual([0, 0]);
+    expect(result.split).toEqual({ netCents: 20000, techCutCents: 0, businessKeepsCents: 20000 });
   });
 });

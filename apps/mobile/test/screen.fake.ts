@@ -14,27 +14,104 @@ type Root = {
   nodes: Node[];
 };
 
+const PERSON = "0193b6a0-7c00-7000-8000-0000000000a9";
+
 /** What the app around the screen says: a test sets it, the stand-ins read it. */
 export const seen = {
   focused: true,
   signedIn: true,
+  userId: PERSON,
+  /** The token left some businesses out. */
+  truncated: false,
+  /** The last call found no network. */
+  offline: false,
+  /** False: the page was opened with nothing behind it. */
+  behind: true,
   params: {} as Record<string, string>,
   businesses: {} as Record<string, string[]>,
   appListeners: new Set<(state: string) => void>(),
   appState: "active",
   api: (_id: string, _input: unknown): unknown => undefined,
   openUrl: vi.fn(async (_url: string) => undefined),
+  openSettings: vi.fn(async () => undefined),
+  share: vi.fn(async (_uri: string) => undefined),
+  signOut: vi.fn(async () => undefined),
   router: {
     push: vi.fn(),
     navigate: vi.fn(),
     replace: vi.fn(),
     back: vi.fn(),
     dismiss: vi.fn(),
-    canGoBack: () => true,
+    dismissTo: vi.fn(),
+    canGoBack: (): boolean => seen.behind,
   },
+  /** What `usePreventRemove` last said: while `on`, going back asks the page instead (B485). */
+  guard: { on: false, ask: (_: { data: { action: unknown } }): void => undefined },
+  /** What a page sends to the navigator itself, e.g. the way back it held up. */
+  dispatch: vi.fn((_action: unknown) => undefined),
   storage: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), remove: vi.fn() },
+  /** The phone's secure storage, for features that keep things on it. */
+  kept: new Map<string, string>(),
   client: undefined as unknown,
 };
+
+export const good = (value: unknown) => ({ ok: true, value });
+/** No `status`: no answer came. */
+export const bad = (code: string, status?: number) => ({
+  ok: false,
+  ...(status !== undefined && { status }),
+  error: { code, message: "" },
+});
+/** An answer that never comes. */
+export const never = () => new Promise<never>(() => undefined);
+/** An answer that comes when the test says so. */
+export function held() {
+  let answer: (value: unknown) => void = () => undefined;
+  const wait = new Promise((resolve) => {
+    answer = resolve;
+  });
+  return { route: () => wait, answer: (value: unknown) => answer(value) };
+}
+
+type Asked = {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: Record<string, unknown>;
+};
+
+/** A fake API from one answer per route id; a test puts its own answer in `routes`. */
+export function fakeRoutes(routes: Record<string, (input: Asked) => unknown>) {
+  const calls: { id: string; input: Asked }[] = [];
+  seen.api = (id, input) => {
+    calls.push({ id, input: input as Asked });
+    const route = routes[id];
+    if (!route) throw new Error(`the fake has no route ${id}`);
+    return route(input as Asked);
+  };
+  return {
+    routes,
+    asked: (id: string) => calls.filter((call) => call.id === id).map((call) => call.input),
+  };
+}
+
+const sessionListeners = new Set<() => void>();
+const sessionStore = {
+  state: () =>
+    seen.signedIn
+      ? { status: "signed_in", session: { accessToken: "token", userId: seen.userId } }
+      : { status: "signed_out" },
+  subscribe: (listener: () => void) => {
+    sessionListeners.add(listener);
+    return () => sessionListeners.delete(listener);
+  },
+};
+
+/** Someone signs in on this phone; null: the person signs out. */
+export function signInAs(userId: string | null) {
+  seen.signedIn = userId !== null;
+  if (userId !== null) seen.userId = userId;
+  for (const listener of sessionListeners) listener();
+}
 
 let current: Instance | undefined;
 let effects: (() => void)[] = [];
@@ -177,6 +254,7 @@ export const reactNative = () => ({
   TouchableOpacity: "Pressable",
   ScrollView: "ScrollView",
   KeyboardAvoidingView: "View",
+  Switch: "Switch",
   ActivityIndicator: "ActivityIndicator",
   RefreshControl: "RefreshControl",
   Modal: "Modal",
@@ -201,7 +279,7 @@ export const reactNative = () => ({
   Linking: {
     openURL: (url: string) => seen.openUrl(url),
     canOpenURL: async () => true,
-    openSettings: async () => undefined,
+    openSettings: () => seen.openSettings(),
   },
   Keyboard: { dismiss: () => undefined },
   AccessibilityInfo: { announceForAccessibility: () => undefined },
@@ -240,11 +318,11 @@ function list(props: Props, data: unknown[]) {
 const part = (value: unknown) => (typeof value === "function" ? (value as () => unknown)() : value);
 
 const UI_PARTS = (
-  "AmountInput Avatar Badge BarList Button Card ChartCard Checkbox ChoiceChips CodeBoxes ColumnChart " +
+  "AmountInput Avatar Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips CodeBoxes ColumnChart " +
   "CompareTable CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
   "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows " +
-  "PasswordInput PeekOver ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
+  "PageSection PasswordInput PeekOver PhoneInput ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
 ).split(" ");
 
@@ -259,6 +337,13 @@ export const ui = () => ({
   tabBarRoom: () => 0,
 });
 
+const navigation = {
+  addListener: () => () => undefined,
+  setOptions: () => undefined,
+  dispatch: seen.dispatch,
+  goBack: seen.router.back,
+};
+
 export const expoRouter = () => ({
   useRouter: () => seen.router,
   router: seen.router,
@@ -266,10 +351,52 @@ export const expoRouter = () => ({
   useIsFocused: () => seen.focused,
   useFocusEffect: (run: () => unknown) =>
     useEffect(() => (seen.focused ? run() : undefined), [run, seen.focused]),
+  // As the real one: a plain dispatch would be held up again, only `repeat` goes on.
+  usePreventRemove: (
+    on: boolean,
+    ask: (held: { data: { action: unknown }; repeat: () => void }) => void,
+  ) => {
+    useEffect(() => {
+      seen.guard = {
+        on,
+        ask: ({ data }) => ask({ data, repeat: () => seen.dispatch(data.action) }),
+      };
+      return () => {
+        seen.guard = { on: false, ask: () => undefined };
+      };
+    });
+  },
+  useNavigation: () => navigation,
+  Redirect: "Redirect",
   Stack: { Screen: () => null },
 });
 
 export const expoLinking = () => ({ openURL: (url: string) => seen.openUrl(url) });
+
+export const expoCrypto = () => ({ randomUUID: () => globalThis.crypto.randomUUID() });
+
+/** The phone's files: nothing is written. */
+export function expoFileSystem() {
+  class Entry {
+    exists = false;
+    uri: string;
+    constructor(...parts: (string | Entry)[]) {
+      this.uri = parts.map((one) => (typeof one === "string" ? one : one.uri)).join("/");
+    }
+    create = () => undefined;
+    delete = () => undefined;
+    write = () => undefined;
+    list() {
+      return [];
+    }
+    static async downloadFileAsync(_url: string, to: Entry) {
+      return to;
+    }
+  }
+  return { File: Entry, Directory: Entry, Paths: { cache: "file://cache" } };
+}
+
+export const expoSharing = () => ({ shareAsync: (uri: string) => seen.share(uri) });
 
 export const safeArea = () => ({
   SafeAreaView: "View",
@@ -278,31 +405,68 @@ export const safeArea = () => ({
 
 export async function auth() {
   const errors = await vi.importActual<object>("../src/features/auth/api-error");
+  const fields = await vi.importActual<object>("../src/features/auth/components/form-parts");
   return {
+    ...fields,
     ...errors,
     api: { call: async (route: { id: string }, input: unknown) => seen.api(route.id, input) },
     useSignedIn: () =>
       seen.signedIn
         ? {
-            userId: "0193b6a0-7c00-7000-8000-0000000000a9",
+            userId: seen.userId,
             businesses: seen.businesses,
-            businessesTruncated: false,
+            businessesTruncated: seen.truncated,
           }
         : null,
-    deviceStorage: seen.storage,
+    useOffline: () => seen.offline,
+    sessionStore,
+    signOut: () => seen.signOut(),
+    hasSavedSession: async () => seen.signedIn,
+    onSignOut: () => () => undefined,
+    onBeforeSignOut: () => () => undefined,
+    deviceStorage: {
+      ...seen.storage,
+      getItem: async (key: string) => seen.kept.get(key) ?? null,
+      setItem: async (key: string, value: string) => void seen.kept.set(key, value),
+      removeItem: async (key: string) => void seen.kept.delete(key),
+    },
   };
 }
+
+/** A button a stand-in was given as words and a press. */
+const action = (props: unknown) =>
+  props ? host("Button", props as Props, (props as Props).label) : null;
 
 export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
+  const back = await vi.importActual<object>("../src/features/shell/back");
   return {
+    ...back,
     ...zone,
     ...active,
     useTabBarRoom: () => 0,
+    ReadNote: (props: Props) => host("ReadNote", { body: props.text }, action(props.retry)),
+    EditPage: ({ save, problem, children, ...props }: Props) =>
+      host("EditPage", props, [children, problem, action(save)]),
     TabScreen: (props: Props) => host("TabScreen", {}, [props.action, props.children]),
   };
 }
+
+export const pickerField = () => ({
+  /** Typed as "2026-12-28"; the real one opens the phone's picker. */
+  PickerField: ({ label, text, error, onPick }: Props) =>
+    host(
+      "Input",
+      {
+        label,
+        value: text,
+        error,
+        onChangeText: (day: string) => (onPick as (d: Date) => void)(new Date(`${day}T00:00:00`)),
+      },
+      null,
+    ),
+});
 
 export async function search() {
   return {
@@ -329,7 +493,8 @@ const idOf = (type: object) => {
 };
 
 // Props that are words on screen, in the order they are read; `note` is under the content.
-const WORDS = "title titleEnd subtitle lead line body count label value amount error hint words";
+const WORDS =
+  "title titleEnd subtitle lead line body failed count label value amount error hint words";
 const SLOTS = ["start", "end", "action", "labelEnd", "footer", "picture", "children"];
 
 function walk(root: Root, value: unknown, path: string, used: Set<string>): Node[] {
@@ -377,13 +542,21 @@ function walkComponent(
   return walk(root, out, at, used);
 }
 
-// A sheet's `action` is words with a press, not an element.
+// The `action` of a sheet or a state card is words with a press; a group card's is an element.
+const TAKES_WORDS = ["SheetPage", "StateCard"];
 const slotsOf = (type: string) =>
-  type === "SheetPage" ? SLOTS.filter((name) => name !== "action") : SLOTS;
+  TAKES_WORDS.includes(type) ? SLOTS.filter((name) => name !== "action") : SLOTS;
 
 /** Words with a press that a page or a dialog takes as an object. */
 function actions(type: string, props: Props): Node[] {
-  const all = [props.back, type === "SheetPage" ? props.action : null, props.main, props.second];
+  const back = type === "DetailPage" ? { label: props.backLabel, onPress: props.onBack } : null;
+  const all = [
+    back,
+    props.back,
+    TAKES_WORDS.includes(type) ? props.action : null,
+    props.main,
+    props.second,
+  ];
   return (all as ({ label?: string; onPress?: unknown } | null | undefined)[]).flatMap((one) =>
     one?.label && one.onPress ? [{ type: "Action", props: { ...one }, kids: [one.label] }] : [],
   );
@@ -398,7 +571,14 @@ function ownWords(props: Props): string[] {
   const many = [props.items, props.columns].flatMap((list) =>
     Array.isArray(list) ? (list as Props[]).flatMap((one) => [one.label, one.value]) : [],
   );
-  return [...own, ...many.filter((word): word is string => typeof word === "string")];
+  // MoneyLines: only its lines have an amount.
+  const money = (Array.isArray(props.lines) ? (props.lines as Props[]) : []).flatMap((one) =>
+    typeof one.amount === "string" ? [one.label, one.amount] : [],
+  );
+  return [
+    ...own,
+    ...[...many, ...money].filter((word): word is string => typeof word === "string"),
+  ];
 }
 
 function renderRoot(root: Root) {
@@ -427,6 +607,9 @@ const flat = (nodes: Node[]): Exclude<Node, string>[] =>
 const wordsOf = (nodes: Node[]): string[] =>
   nodes.flatMap((node) => (typeof node === "string" ? [node] : wordsOf(node.kids)));
 
+const FIELDS = ["Input", "PasswordInput", "PhoneInput", "TextField"];
+const OLD = ["LegacyButton", "StateCard", "Notice", "TextField"];
+
 export type Page = ReturnType<typeof page>;
 
 function page(root: Root) {
@@ -438,8 +621,21 @@ function page(root: Root) {
         (props.accessibilityLabel === label || wordsOf(kids).includes(label)),
     );
   const field = (label: string) =>
-    all().find((node) => node.type === "Input" && node.props.label === label);
+    all().find((node) => FIELDS.includes(node.type) && node.props.label === label);
+  const parts = (type: string) =>
+    all()
+      .filter((node) => node.type === type)
+      .map((node) => node.props);
+  const chips = () =>
+    parts("ChoiceChips").flatMap(({ choices, onPick }) =>
+      (choices as { label: string; value: string }[]).map(({ label, value }) => ({
+        label,
+        pick: () => (onPick as (value: string) => void)(value),
+      })),
+    );
   return {
+    /** Every part on screen, the inner ones first, for what the words don't say. */
+    all,
     words: () => wordsOf(root.nodes),
     text: () => wordsOf(root.nodes).join(" | "),
     /** True when `value` is read right after `label`. */
@@ -465,6 +661,48 @@ function page(root: Root) {
             (props.amount as string | undefined) ??
             (wordsOf(kids.filter((kid) => typeof kid !== "string")).join(" ") || undefined),
         })),
+    /** What the ListRow with this title was given. */
+    row: (title: string) => parts("ListRow").find((props) => props.title === title),
+    /** What every part of this kind was given, in order. */
+    parts,
+    /** Where a page that shows nothing sends the person. */
+    redirect: () => parts("Redirect")[0]?.href,
+    icons: () => [
+      ...parts("Icon").map(({ name }) => name),
+      ...all().map(({ props }) => props.icon),
+    ],
+    /** Parts of the old kit still on the page. */
+    oldKit: () => [...new Set(all().map(({ type }) => type))].filter((type) => OLD.includes(type)),
+    /** How many parts are read out at once. */
+    alerts: () =>
+      all().filter(({ props }) => (props.accessibilityRole ?? props.role) === "alert").length,
+    chips: () => chips().map(({ label }) => label),
+    async pick(label: string) {
+      const chip = chips().find((one) => one.label === label);
+      if (!chip) throw new Error(`no chip "${label}": ${this.text()}`);
+      chip.pick();
+      await settle();
+    },
+    switches: () =>
+      parts("Switch").map((props) => ({
+        label: props.accessibilityLabel ?? props["aria-label"],
+        on: props.value,
+        disabled: Boolean(props.disabled),
+      })),
+    async toggle(label: string, on: boolean) {
+      const found = parts("Switch").find(
+        (props) => (props.accessibilityLabel ?? props["aria-label"]) === label,
+      );
+      if (!found) throw new Error(`no switch "${label}": ${this.text()}`);
+      if (!found.disabled) (found.onValueChange as (on: boolean) => void)(on);
+      await settle();
+    },
+    async typeCode(digits: string) {
+      const boxes = parts("CodeBoxes")[0];
+      if (!boxes) throw new Error(`no code boxes: ${this.text()}`);
+      (boxes.onChange as (digits: string) => void)(digits);
+      await settle();
+    },
     field: (label: string) => field(label)?.props,
     async type(label: string, text: string) {
       const input = field(label);
@@ -537,6 +775,16 @@ export async function start(now: string) {
   effects = [];
   seen.focused = true;
   seen.signedIn = true;
+  seen.userId = PERSON;
+  seen.truncated = false;
+  seen.offline = false;
+  seen.behind = true;
+  seen.kept.clear();
+  seen.openSettings.mockClear();
+  seen.share.mockClear();
+  seen.signOut.mockClear();
+  seen.guard = { on: false, ask: () => undefined };
+  seen.dispatch.mockReset();
   seen.appState = "active";
   seen.appListeners.clear();
   seen.openUrl.mockReset().mockImplementation(async () => undefined);

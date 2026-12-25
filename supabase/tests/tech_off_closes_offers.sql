@@ -112,7 +112,7 @@ begin
   execute 'set local role jovi_api';
   begin
     if door = 'send_offers' then
-      execute 'select dispatch.send_offers($1, $2, array[$3])' into answer
+      execute 'select dispatch.send_offers($1, $2, array[$3], null)' into answer
         using business, arg, pg_temp.dani();
     else
       execute format('select identity.%I($1, $2)', door) into answer using business, arg;

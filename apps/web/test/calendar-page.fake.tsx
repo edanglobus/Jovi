@@ -170,15 +170,19 @@ export const boardAnswer = () => {
   return ok(value);
 };
 
-/** The Jobs table's rows of these times. */
+/** The Jobs table's rows of these times, or of this job number. */
 export const tableAnswer = (body: Record<string, unknown>) => {
-  const { from, to } = body as { from?: string; to?: string };
+  const { from, to, q } = body as { from?: string; to?: string; q?: string };
   return page(
     world.jobs
       .map((one) => one.row)
-      .filter(({ start }) => {
+      .filter(({ start, number }) => {
         const at = Date.parse(start);
-        return (!from || at >= Date.parse(from)) && (!to || at < Date.parse(to));
+        return (
+          (!q || q === `#${number}`) &&
+          (!from || at >= Date.parse(from)) &&
+          (!to || at < Date.parse(to))
+        );
       }),
   );
 };
@@ -202,6 +206,7 @@ export function setUpCalendar() {
     getJobDetail: (input) => detailsOf(world.jobs.map((one) => one.row))(input),
     previewJobPercent: sharePreview,
     listEstimates: () => failed("not_found"),
+    listTimeOff: () => ok({ timeOff: [] }),
   };
   return day;
 }

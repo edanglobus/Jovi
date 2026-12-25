@@ -1,54 +1,19 @@
 // What the estimate page and card say and show, without React (B334).
 import {
-  checkEstimateForm,
   DEFAULT_LOCALE,
-  ESTIMATE_NUMBER_PREFIX,
-  type Estimate,
-  type EstimateFormBody,
   type EstimateFormField,
   type EstimateFormProblem,
   type EstimateStatus,
-  estimateForm,
   estimateLimits,
+  estimateRefusal,
   formatDate,
 } from "@jovi/shared";
 import type { BadgeTone } from "@jovi/ui/web";
-import { type TextKey, t } from "../../i18n";
+import { t } from "../../i18n";
 import { pricedProblemText } from "../ui";
-
-/** The job's estimate as read: `previous` is the version a draft fixes. Both null: none yet. */
-export type HeldEstimate = { newest: Estimate | null; previous: Estimate | null };
-
-/** The version that counts: an approved one wins over a draft made to fix it. */
-export const countingEstimate = ({ newest, previous }: HeldEstimate): Estimate | null =>
-  previous?.status === "approved" ? previous : newest;
-
-/** What is wrong with its last email (B532); a failed one wins. Only a sent one can be emailed again. */
-export function emailMark(estimate: Estimate | null): "failed" | "changed" | null {
-  if (estimate?.status !== "sent") return null;
-  if (estimate.emailFailedAt !== null) return "failed";
-  return estimate.emailChanged ? "changed" : null;
-}
-
-/** The version whose email needs a resend: the one shown, or the one before a draft. */
-export const markedEstimate = (held: HeldEstimate): Estimate | null =>
-  [countingEstimate(held), held.previous].find((one) => one && emailMark(one)) ?? null;
-
-/** An answer in the place of the version it is; the other one stays. */
-export const withVersion = (
-  { newest, previous }: HeldEstimate,
-  answer: Estimate,
-): HeldEstimate => ({
-  newest: newest?.id === answer.id ? answer : newest,
-  previous: previous?.id === answer.id ? answer : previous,
-});
 
 export const estimateHref = (jobId: string): string =>
   `/jobs/${encodeURIComponent(jobId)}/estimate`;
-
-/** "E-1007". */
-export const numberText = (estimate: Estimate): string =>
-  `${ESTIMATE_NUMBER_PREFIX}${estimate.number}`;
 
 /** "Dec 22, 2026" by the business's day. */
 export const dayText = (at: string, timeZone: string): string =>
@@ -63,18 +28,6 @@ export const STATUS_TONES: Record<EstimateStatus, BadgeTone> = {
   replaced: "neutral",
 };
 
-/** Another save landed since `seen` was read. */
-export const hasMoved = (now: Estimate | null, seen: Estimate | null): boolean =>
-  now?.id !== seen?.id || now?.updatedAt !== seen?.updatedAt;
-
-/** The saved draft already holds what a save would send: that save landed, its answer got lost. */
-export function holdsBody(estimate: Estimate | null, body: EstimateFormBody): boolean {
-  const saved = checkEstimateForm(estimateForm(estimate));
-  return (
-    estimate?.status === "draft" && saved.ok && JSON.stringify(saved.body) === JSON.stringify(body)
-  );
-}
-
 const { minValidDays, maxValidDays } = estimateLimits;
 
 /** What is wrong with a field, in words that fit under it. */
@@ -83,23 +36,10 @@ export const problemText = (field: EstimateFormField, problem: EstimateFormProbl
     ? t("estimates.problem.validDays", { min: minValidDays, max: maxValidDays })
     : pricedProblemText(field, problem);
 
-/** Refusals after which the estimate is read again: what changed, in one line. */
-const REFUSALS: Record<string, TextKey> = {
-  estimate_frozen: "estimates.refused.frozen",
-  estimate_approved: "estimates.refused.approved",
-  estimate_replaced: "estimates.refused.replaced",
-  already_decided: "estimates.refused.decided",
-  estimate_expired: "estimates.refused.expired",
-  job_closed: "estimates.refused.jobClosed",
-  total_changed: "estimates.refused.totalChanged",
-  estimate_changed: "estimates.refused.changed",
-  not_newest: "estimates.refused.notNewest",
-  estimate_draft: "estimates.refused.draft",
-  no_lines: "estimates.refused.noLines",
-};
+/** After such a refusal the estimate is read again: what changed, in one line. */
 export const refusalText = (code: string | null): string | null => {
-  const key = code === null ? undefined : REFUSALS[code];
-  return key ? t(key) : null;
+  const refused = estimateRefusal(code);
+  return refused && t(`estimates.refused.${refused}`);
 };
 
 /** Why an open check did not go through; it stays open, as nothing about the estimate changed. */

@@ -138,6 +138,7 @@ export function fakePhotoDevice(userId: string): FakePhotoDevice {
       device.files.delete(uri);
     },
     keptUri: (name) => keptPhotoUri(name, `file:///document/photos/${userId}/`),
+    keptNames: async () => device.kept.filter((k) => device.files.has(k.uri)).map((k) => k.name),
     async exists(uri) {
       return device.files.has(uri);
     },

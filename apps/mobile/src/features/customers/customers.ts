@@ -6,15 +6,16 @@ import {
   type Cents,
   type CustomerCard,
   type CustomerListItem,
+  customerListName,
   DEFAULT_LOCALE,
   formatMoney,
-  formatUsPhone,
   type JobListItem,
   oneLine,
-  type PhoneE164,
   statusWord,
+  usPhoneText,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import { commas, originalText } from "../job-words";
 
 type Businesses = Readonly<Record<string, readonly string[]>>;
 
@@ -29,9 +30,8 @@ export const mayIn = (
 export const showCustomersButton = (businesses: Businesses): boolean =>
   Object.keys(businesses).some((id) => mayIn(businesses, id, "customer.view"));
 
-/** "(555) 123-4567": the design shows US phones without the +1. */
-export const phoneText = (phone: string): string =>
-  formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
+/** "555-123-4567": the design shows US phones without the +1. */
+export const phoneText = (phone: string): string => usPhoneText(phone);
 
 /** "$680", and "$225.50" when there are cents. */
 const money = (cents: number): string =>
@@ -75,7 +75,7 @@ function lastJobLine(
 
 /** One row of the list, with its day in the time zone of its own business. */
 export const customerRow = (item: CustomerListItem, timeZone: string | undefined, now: Date) => ({
-  title: item.name ?? phoneText(item.phone),
+  title: customerListName(item) ?? phoneText(item.phone),
   line: lastJobLine(item, timeZone, now),
   end: t("customers.jobs", { count: item.pastJobCount }),
 });
@@ -100,10 +100,21 @@ function sinceText(createdAt: string, timeZone: string, now: Date): string {
 
 /** What the page says of the customer. The numbers are the API's. */
 export function customerFacts(customer: CustomerCard, timeZone: string, now: Date) {
-  const { name, createdAt, spentCents, pastJobCount, lastJob, phone, email, lastAddress } =
-    customer;
+  const {
+    name,
+    company,
+    properties,
+    createdAt,
+    spentCents,
+    pastJobCount,
+    lastJob,
+    phone,
+    email,
+    emailAddedBy,
+    lastAddress,
+  } = customer;
   return {
-    title: name ?? t("customers.noName"),
+    title: name ?? company ?? t("customers.noName"),
     since: sinceText(createdAt, timeZone, now),
     numbers: [
       { label: t("customers.spent"), value: money(spentCents) },
@@ -114,10 +125,26 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
       },
     ],
     contacts: [
+      ...(company ? [{ label: t("customers.company"), value: company }] : []),
       { label: t("newJob.phone"), value: phoneText(phone) },
-      ...(email ? [{ label: t("newJob.email.label"), value: email }] : []),
+      ...(email
+        ? [
+            {
+              label: emailAddedBy
+                ? t("customers.emailAddedBy", { name: personName(emailAddedBy.name) })
+                : t("newJob.email.label"),
+              value: email,
+            },
+          ]
+        : []),
       ...(lastAddress ? [{ label: t("newJob.address"), value: lastAddress }] : []),
     ],
+    properties: properties.map(({ label, address }, at) => ({
+      // Two can have the same name.
+      id: `property ${at + 1}`,
+      label: label ?? t("customers.property", { number: at + 1 }),
+      value: address,
+    })),
   };
 }
 
@@ -127,11 +154,12 @@ export function cardJobRow(job: JobListItem, timeZone: string, now: Date) {
     dayText(job.start, timeZone, now),
     ...(job.techId ? [personName(job.techName)] : []),
     t(`status.${statusWord(job.status)}`),
+    originalText(job, timeZone),
   ];
   const isPaid = job.status === "done" && job.amountCents !== null;
   return {
     title: t("search.rowTitle", { type: job.jobType.name, number: job.number }),
-    line: parts.join(", "),
+    line: commas(parts),
     amount: isPaid ? money(job.amountCents ?? 0) : undefined,
   };
 }
@@ -156,8 +184,11 @@ export const searchTerm = (typed: string): string | undefined => {
 };
 
 /** "New job for Tom": the first word of the name (design shows "Tom" for "Tom Becker"). */
-export function newJobButtonLabel(name: string | null): string {
-  const first = name?.trim().split(/\s+/)[0];
+export function newJobButtonLabel({
+  name,
+  company,
+}: Pick<CustomerCard, "name" | "company">): string {
+  const first = name?.trim().split(/\s+/)[0] || company;
   return first ? t("customers.newJobFor", { name: first }) : t("customers.newJob");
 }
 

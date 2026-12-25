@@ -1,9 +1,11 @@
 // The rows under the New job address field (B82): the customer's last address first, then the
-// API's suggestions. Pure, so it is tested without React.
-import type { AddressSuggestion } from "@jovi/shared";
+// customer's properties and the API's suggestions. Pure, so it is tested without React.
+import type { AddressSuggestion, CustomerProperty } from "@jovi/shared";
 
 export type AddressRow =
   | { kind: "past"; text: string }
+  /** One of the customer's properties (B620); label null when it has no name. */
+  | { kind: "property"; text: string; label: string | null }
   | ({ kind: "suggestion" } & AddressSuggestion);
 
 /** Fewer typed characters than this: no suggestions are asked (the API refuses them too). */
@@ -16,17 +18,28 @@ export const suggestionText = (s: AddressSuggestion) =>
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** The customer's properties to pick from; they show before anything is typed too. */
+export const propertyRows = (properties: readonly CustomerProperty[]): AddressRow[] =>
+  properties.map(({ label, address }) => ({ kind: "property", text: address, label }));
+
 export function addressRows(input: {
   typed: string;
   lastAddress: string | null;
+  /** The ones that fit what is typed. */
+  properties: readonly CustomerProperty[];
   suggestions: AddressSuggestion[];
 }): AddressRow[] {
   const { lastAddress } = input;
-  const past: AddressRow[] = lastAddress ? [{ kind: "past", text: lastAddress }] : [];
-  if (input.typed.trim().length < MIN_ADDRESS_CHARS) return past;
+  const saved: AddressRow[] = [
+    ...(lastAddress ? [{ kind: "past" as const, text: lastAddress }] : []),
+    ...propertyRows(input.properties.filter(({ address }) => !same(address, lastAddress ?? ""))),
+  ];
+  if (input.typed.trim().length < MIN_ADDRESS_CHARS) return saved;
+  const isSaved = (text: string) =>
+    saved.some((row) => row.kind !== "suggestion" && same(row.text, text));
   const suggestions = input.suggestions
-    .filter((s) => !lastAddress || !same(suggestionText(s), lastAddress))
+    .filter((s) => !isSaved(suggestionText(s)))
     .slice(0, MAX_SUGGESTION_ROWS)
     .map((s): AddressRow => ({ kind: "suggestion", ...s }));
-  return [...past, ...suggestions];
+  return [...saved, ...suggestions];
 }

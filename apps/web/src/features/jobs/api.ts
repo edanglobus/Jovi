@@ -30,6 +30,15 @@ import { cancelInput } from "./cancel";
 export const readJobs = async (body: JobsTableSearch) =>
   valueOrThrow(await getApi().call(searchJobsTable, { body }));
 
+/** The most rows one page may have: other jobs may match the number too (a phone, an address). */
+const NUMBER_ROWS_LIMIT = 100;
+
+/** One job's row, found by its number; null when it is no longer there (B438). */
+export const readJobByNumber = async (businessId: string, jobId: string, number: number) => {
+  const found = await readJobs({ businessId, q: `#${number}`, limit: NUMBER_ROWS_LIMIT });
+  return found.items.find((row) => row.id === jobId) ?? null;
+};
+
 /** The business's live job types: the drill chip names its job type (B266). */
 export const readJobTypes = async (businessId: string) =>
   valueOrThrow(await getApi().call(listJobTypes, { query: { businessId } })).jobTypes;

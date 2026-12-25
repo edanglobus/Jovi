@@ -84,6 +84,8 @@ export const maria: CustomerLookup = {
   pastJobCount: 4,
   lastAddress: "412 7th Ave, Brooklyn 11215",
   email: null,
+  company: null,
+  properties: [],
   lastJobAmountCents: 18500,
 };
 

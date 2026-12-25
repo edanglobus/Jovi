@@ -1,0 +1,86 @@
+// Close job as the owner (B522): the page a tech closes on, with the tech by name.
+// Spec: agent-os/specs/2026-12-26-0500-phone-owner-close
+import type { JobDetail } from "@jovi/shared";
+import { SheetPage, StateCard } from "@jovi/ui";
+import { useRouter } from "expo-router";
+import { type ComponentType, useState } from "react";
+import { t } from "../../../i18n";
+import { useSignedIn } from "../../auth";
+import { useLockedSheetInsets } from "../../shell";
+import { useOwnerJob } from "../hooks/use-owner-job";
+import { ownerJobStateCard } from "../owner-job";
+
+/** The close page of the tech-job feature, handed in by the route: that feature already reads this one. */
+export type ClosePage = ComponentType<{
+  businessId: string;
+  jobId: string;
+  mode: "done";
+  number: number;
+  /** Null: the person closes their own job. */
+  owner: { tech: { techId: string; name: string }; onLeave: () => void } | null;
+}>;
+
+export function OwnerJobCloseScreen({
+  businessId,
+  jobId,
+  closePage,
+}: {
+  businessId: string;
+  jobId: string;
+  closePage: ClosePage;
+}) {
+  const router = useRouter();
+  const insets = useLockedSheetInsets();
+  const { state, job, refetch } = useOwnerJob(businessId, jobId);
+  // The job as the page opened: a tech who takes over behind it must not get this close (B535).
+  const [seen, setSeen] = useState<JobDetail | null>(null);
+  const shown = seen ?? job;
+  if (!seen && job) setSeen(job);
+  const leave = () => {
+    refetch();
+    router.back();
+  };
+  if (!shown?.techId) {
+    const card = ownerJobStateCard(state === "ready" ? "failed" : state);
+    return (
+      <SheetPage
+        title={t("close.title")}
+        action={{ label: t("close.cancel"), onPress: leave }}
+        {...insets}
+      >
+        <StateCard
+          tone={card.tone}
+          title={card.title}
+          body={card.body}
+          action={card.action ? { label: card.action.label, onPress: refetch } : null}
+        />
+      </SheetPage>
+    );
+  }
+  return <Page job={shown} techId={shown.techId} onLeave={leave} closePage={closePage} />;
+}
+
+function Page({
+  job,
+  techId,
+  onLeave,
+  closePage: CloseJob,
+}: {
+  job: JobDetail;
+  techId: string;
+  onLeave: () => void;
+  closePage: ClosePage;
+}) {
+  // Their own job closes in a tech's words, as from the job page.
+  const isOwn = techId === useSignedIn()?.userId;
+  const tech = { techId, name: job.techName ?? t("close.owner.tech") };
+  return (
+    <CloseJob
+      businessId={job.businessId}
+      jobId={job.id}
+      mode="done"
+      number={job.number}
+      owner={isOwn ? null : { tech, onLeave }}
+    />
+  );
+}

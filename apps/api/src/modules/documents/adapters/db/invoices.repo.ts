@@ -1,6 +1,6 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
-// 20261223070000, 20261223201000, 20261223212000, 20261223221000, 20261223225000, 20261224001000
-// and 20261224160000), with the Idempotency-Key claimed in the write's own transaction.
+// 20261223070000, 20261223201000, 20261223212000, 20261223221000, 20261223225000, 20261224001000,
+// 20261224160000 and 20261226130000), with the Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -72,6 +72,7 @@ const invoiceRow = z
     updated_at: utcTime,
     sent_at: utcTime.nullable(),
     email_failed_at: utcTime.nullable(),
+    email_waits_until: utcTime.nullable(),
     paid_at: utcTime.nullable(),
     payment_method: z.enum(paymentMethods).nullable(),
     went_out_paid: z.boolean(),
@@ -104,6 +105,7 @@ const invoiceRow = z
       updatedAt: i.updated_at,
       sentAt: i.sent_at,
       emailFailedAt: i.email_failed_at,
+      emailWaitsUntil: i.email_waits_until,
       paidAt: i.paid_at,
       paymentMethod: i.payment_method,
       wentOutPaid: i.went_out_paid,
@@ -130,6 +132,7 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
       .object({
         number: z.int(),
         replaced: z.boolean(),
+        newer_email: z.boolean().default(false),
         issued_on: z.iso.date(),
         sent_at: utcTime,
         sent_to: z.string(),
@@ -172,6 +175,7 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
       .transform((i) => ({
         number: i.number,
         replaced: i.replaced,
+        newerEmail: i.newer_email,
         issuedOn: i.issued_on,
         sentAt: i.sent_at,
         sentTo: i.sent_to,
@@ -338,13 +342,22 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
             })
           : err(answer.outcome);
       }),
-    toEmail: ({ businessId, invoiceId }) =>
+    toEmail: ({ businessId, invoiceId, emailId }) =>
       db.asSystem(async (query): Promise<InvoiceToEmailAnswer> => {
         const [row] = await query<{ answer: unknown }>(
-          "select documents.invoice_to_email($1, $2) as answer",
-          [businessId, invoiceId],
+          "select documents.invoice_to_email($1, $2, $3) as answer",
+          [businessId, invoiceId, emailId],
         );
         return toEmailAnswer.parse(row?.answer);
+      }),
+    holdEmail: ({ businessId, invoiceId, emailId, until }) =>
+      db.asSystem(async (query) => {
+        await query("select documents.hold_invoice_email($1, $2, $3, $4)", [
+          businessId,
+          invoiceId,
+          emailId,
+          until.toISOString(),
+        ]);
       }),
     settleEmail: ({ businessId, invoiceId, emailId, failed }) =>
       db.asSystem(async (query) => {

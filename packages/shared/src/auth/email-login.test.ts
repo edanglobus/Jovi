@@ -50,7 +50,7 @@ function fakeAdopter(keeps = true) {
 const form = (parts: Partial<SignUpForm> = {}): SignUpForm => ({
   name: "Dani Levi",
   email: "Dani@Example.com ",
-  phone: "(214) 555-0142",
+  phone: "214-555-0142",
   password: "blue-van-keys-42",
   ...parts,
 });

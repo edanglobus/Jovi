@@ -7,7 +7,7 @@
 // who is free later: 2026-12-23-2115-who-is-free-later
 import { z } from "zod";
 import { jobContactSchema } from "./customers";
-import { jobSchema } from "./jobs";
+import { jobSchema, offUntilSchema } from "./jobs";
 import { defineRoute } from "./route";
 import { linesInput } from "./text-inputs";
 
@@ -353,7 +353,11 @@ export const listUnavailableTechs = defineRoute({
 /** One tech at a chosen time. No name, clash, job or address: the time alone answers who is free. */
 export const techFreeAtSchema = z.object({
   techId: z.uuid(),
-  isFree: z.boolean().describe("No other taken job overlaps the time, by the assignJob rule"),
+  isFree: z
+    .boolean()
+    .describe(
+      "No other taken job overlaps the time, by the assignJob rule, and they are not off that day",
+    ),
   freeUntil: z.iso
     .datetime()
     .nullable()
@@ -364,6 +368,7 @@ export const techFreeAtSchema = z.object({
     .boolean()
     .nullable()
     .describe("false: turned new offers off now. Null without job.view_all"),
+  offUntil: offUntilSchema,
 });
 export type TechFreeAt = z.infer<typeof techFreeAtSchema>;
 

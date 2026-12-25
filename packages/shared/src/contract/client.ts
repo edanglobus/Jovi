@@ -2,15 +2,34 @@
 // to the API (standards/api/http-contract.md). No I/O of its own: the caller passes `fetch`.
 import type { z } from "zod";
 import { type ApiError, parseApiError } from "../errors";
+import { NoAnswerInTime, withinLimit } from "../within-limit";
 import type { RouteContract } from "./route";
+
+/**
+ * How long a call waits for the token and for the answer, each, and for a refusal's body. Just over the 30 s
+ * after which Cloud Run ends a request (infra/terraform/modules/api-service): change them together.
+ */
+const API_LIMIT_MS = 35_000;
+/** How long a good answer's body may take: a big export file on a slow line. */
+const BODY_LIMIT_MS = 120_000;
 
 type ErrorBody = ApiError["error"];
 
-/** A call's answer. Expected failures are values; `status` is missing when nothing was sent. */
+/**
+ * A call's answer. Expected failures are values. No `status`: nothing was sent, or no answer came
+ * (in time), so a write may still have worked.
+ */
 export type ApiResult<T> =
   | { ok: true; value: T }
-  /** `cause`: the thrown error behind a network failure, for the app's error report. */
-  | { ok: false; error: ErrorBody; status?: number; cause?: unknown };
+  /** `cause`: the thrown error behind a network failure or a time limit, for the app's error report. */
+  | {
+      ok: false;
+      error: ErrorBody;
+      status?: number;
+      cause?: unknown;
+      /** From `Retry-After`: seconds until it is worth asking again. */
+      retryAfterSeconds?: number;
+    };
 
 type Input<S> = S extends z.ZodType ? z.input<S> : never;
 type Output<R extends RouteContract> = R["response"] extends { reads: infer S extends z.ZodType }
@@ -34,10 +53,14 @@ export interface ApiRequest {
   method: string;
   headers: Headers;
   body?: string;
+  /** Aborted when the answer or its body is too late. */
+  signal: AbortSignal;
 }
 export interface ApiResponse {
   ok: boolean;
   status: number;
+  /** Optional, so a simple fake fits. */
+  headers?: { get(name: string): string | null };
   json(): Promise<unknown>;
 }
 
@@ -59,6 +82,12 @@ const failure = (code: string, message: string, status?: number): ApiResult<neve
   ...(status === undefined ? {} : { status }),
 });
 
+const noAnswer = (cause: unknown): ApiResult<never> => ({
+  ok: false,
+  error: { code: "service_unavailable", message: "Can't reach the API" },
+  cause,
+});
+
 function toIssues(error: z.ZodError) {
   return error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
 }
@@ -76,12 +105,38 @@ function buildQuery(query: Record<string, unknown> | undefined): string {
   return text === "" ? "" : `?${text}`;
 }
 
-async function readJson(response: ApiResponse): Promise<unknown> {
+/** Waits for one part of a call. Too late: stops the request and throws `NoAnswerInTime`. */
+async function inTime<T>(
+  work: Promise<T>,
+  stop: AbortController,
+  limitMs = API_LIMIT_MS,
+): Promise<T> {
   try {
-    return await response.json();
-  } catch {
+    return await withinLimit(work, limitMs);
+  } catch (error) {
+    if (error instanceof NoAnswerInTime) stop.abort();
+    throw error;
+  }
+}
+
+/** The body, or undefined when it can't be read. Throws only when it is too late. */
+async function readJson(response: ApiResponse, stop: AbortController): Promise<unknown> {
+  try {
+    return await inTime(response.json(), stop, response.ok ? BODY_LIMIT_MS : API_LIMIT_MS);
+  } catch (error) {
+    if (error instanceof NoAnswerInTime) throw error;
     return undefined;
   }
+}
+
+/**
+ * Only a whole number of seconds above 0. `Retry-After` may also be a date, which our API never
+ * sends, and over 9 digits is no real wait.
+ */
+function retryAfter({ headers }: ApiResponse): { retryAfterSeconds?: number } {
+  const text = headers?.get("retry-after") ?? "";
+  const seconds = /^\d{1,9}$/.test(text) ? Number(text) : 0;
+  return seconds > 0 ? { retryAfterSeconds: seconds } : {};
 }
 
 type Parts = { params: Record<string, unknown>; query: Record<string, unknown> | undefined };
@@ -111,11 +166,12 @@ function buildRequest(
   given: Record<string, unknown>,
   token: string | null,
   idempotencyKey: string,
+  signal: AbortSignal,
 ): ApiRequest {
   const headers = new Headers({ accept: "application/json" });
   if (token) headers.set("authorization", `Bearer ${token}`);
   if (route.idempotent) headers.set("idempotency-key", idempotencyKey);
-  const request: ApiRequest = { method: route.method.toUpperCase(), headers };
+  const request: ApiRequest = { method: route.method.toUpperCase(), headers, signal };
   // Send what the caller typed: the API parses it again (defaults and transforms are its job).
   if (route.body) {
     headers.set("content-type", "application/json");
@@ -124,10 +180,14 @@ function buildRequest(
   return request;
 }
 
-async function readAnswer<T>(route: RouteContract, response: ApiResponse): Promise<ApiResult<T>> {
+async function readAnswer<T>(
+  route: RouteContract,
+  response: ApiResponse,
+  stop: AbortController,
+): Promise<ApiResult<T>> {
   const schema = route.response.reads ?? route.response.schema;
   if (!schema) return { ok: true, value: undefined as T };
-  const parsed = schema.safeParse(await readJson(response));
+  const parsed = schema.safeParse(await readJson(response, stop));
   if (!parsed.success) {
     return failure("internal_error", "The answer did not match the contract", response.status);
   }
@@ -135,7 +195,7 @@ async function readAnswer<T>(route: RouteContract, response: ApiResponse): Promi
 }
 
 export function createApiClient(options: ApiClientOptions) {
-  async function call<R extends RouteContract>(
+  async function send<R extends RouteContract>(
     route: R,
     input: CallInput<R>,
   ): Promise<ApiResult<Output<R>>> {
@@ -147,24 +207,36 @@ export function createApiClient(options: ApiClientOptions) {
 
     const url =
       baseUrl + buildPath(route.path, checked.value.params) + buildQuery(checked.value.query);
-    const token = await options.getAccessToken();
+    const stop = new AbortController();
+    const token = await inTime(options.getAccessToken(), stop);
     const key = route.idempotent ? (input.idempotencyKey ?? options.newId()) : "";
-    const request = buildRequest(route, given, token, key);
+    const request = buildRequest(route, given, token, key, stop.signal);
     let response: ApiResponse;
     try {
-      response = await options.fetch(url, request);
+      response = await inTime(options.fetch(url, request), stop);
     } catch (cause) {
-      return {
-        ok: false,
-        error: { code: "service_unavailable", message: "Can't reach the API" },
-        cause,
-      };
+      return noAnswer(cause);
     }
     if (!response.ok) {
       if (response.status === 401) options.onUnauthorized(token);
-      return { ok: false, status: response.status, error: parseApiError(await readJson(response)) };
+      // The refusal is known: a body that is too late takes only its code and words.
+      const body = await readJson(response, stop).catch(() => undefined);
+      const error = parseApiError(body);
+      return { ok: false, status: response.status, error, ...retryAfter(response) };
     }
-    return readAnswer<Output<R>>(route, response);
+    return readAnswer<Output<R>>(route, response, stop);
+  }
+
+  async function call<R extends RouteContract>(
+    route: R,
+    input: CallInput<R>,
+  ): Promise<ApiResult<Output<R>>> {
+    try {
+      return await send(route, input);
+    } catch (error) {
+      if (error instanceof NoAnswerInTime) return noAnswer(error);
+      throw error;
+    }
   }
 
   return { call };

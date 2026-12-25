@@ -177,11 +177,11 @@ select pg_temp.save(pg_temp.job(8), '{"city": "Austin", "postal_code": "78701", 
 -- c1, c2 and c3 go to Ann; c1 also to Dan (who declines) and Eve.
 select dispatch.send_offers('00000000-0000-0000-0000-00000016200a', pg_temp.job(1),
   array['00000000-0000-0000-0000-0000001620a1', '00000000-0000-0000-0000-0000001620a3',
-        '00000000-0000-0000-0000-0000001620a4']::uuid[]);
+        '00000000-0000-0000-0000-0000001620a4']::uuid[], null);
 select dispatch.send_offers('00000000-0000-0000-0000-00000016200a', pg_temp.job(2),
-  array['00000000-0000-0000-0000-0000001620a1']::uuid[]);
+  array['00000000-0000-0000-0000-0000001620a1']::uuid[], null);
 select dispatch.send_offers('00000000-0000-0000-0000-00000016200a', pg_temp.job(3),
-  array['00000000-0000-0000-0000-0000001620a1']::uuid[]);
+  array['00000000-0000-0000-0000-0000001620a1']::uuid[], null);
 reset role;
 update jobs.jobs set status = 'canceled', cancel_reason = 'Customer left', closed_at = now(),
        closed_by = '00000000-0000-0000-0000-0000001620a0'

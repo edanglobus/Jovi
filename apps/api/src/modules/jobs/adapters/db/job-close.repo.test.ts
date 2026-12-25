@@ -112,6 +112,7 @@ describe("job close repo", () => {
         business_percent: 40,
         job_percent: null,
         job_type_percent: null,
+        tech_owns: false,
       },
       closed: { outcome: "closed", job: savedJob, close: savedClose },
     });
@@ -122,7 +123,14 @@ describe("job close repo", () => {
     });
 
     expect(views).toEqual([
-      { techId: ANN, techPercent: 35, businessPercent: 40, jobPercent: null, jobTypePercent: null },
+      {
+        techId: ANN,
+        techPercent: 35,
+        businessPercent: 40,
+        jobPercent: null,
+        jobTypePercent: null,
+        techOwns: false,
+      },
     ]);
     expect(db.calls.map((call) => call.text.match(/(\w+\.\w+)\(/)?.[1])).toEqual([
       "platform.claim_idempotency_key",
@@ -160,6 +168,7 @@ describe("job close repo", () => {
         business_percent: null,
         job_percent: null,
         job_type_percent: null,
+        tech_owns: false,
       },
       closed: {
         outcome: "closed",
@@ -272,6 +281,7 @@ describe("job close repo with a job type percent", () => {
         business_percent: 35,
         job_percent: null,
         job_type_percent: 40,
+        tech_owns: false,
       },
       closed: { outcome: "closed", job: savedJob, close: savedClose },
     });
@@ -283,7 +293,14 @@ describe("job close repo with a job type percent", () => {
     });
 
     expect(views).toEqual([
-      { techId: ANN, techPercent: 30, businessPercent: 35, jobPercent: null, jobTypePercent: 40 },
+      {
+        techId: ANN,
+        techPercent: 30,
+        businessPercent: 35,
+        jobPercent: null,
+        jobTypePercent: 40,
+        techOwns: false,
+      },
     ]);
   });
 });

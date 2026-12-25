@@ -5,22 +5,24 @@ import {
   type ApiClient,
   type ApiResult,
   type BusinessActions,
-  formatUsPhone,
   getBusinessSplit,
   inviteDaysLeft,
   isInviteExpired,
   listInvites,
   listMembers,
   listMyBusinesses,
+  offOn,
   type PendingInvite,
-  type PhoneE164,
   type Refused,
   refusedOf,
   type TeamMember,
+  type TimeOff,
+  usPhoneText,
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
+import { offThroughText } from "../time-off";
 
 type Call = ApiClient["call"];
 
@@ -110,9 +112,9 @@ export const inviteFactsOptions = (options: {
   });
 };
 
-/** "(512) 555-0163": no +1. */
+/** "512-555-0163": no +1. */
 export const phoneText = (phone: string | null): string =>
-  phone === null ? "" : formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
+  phone === null ? "" : usPhoneText(phone);
 
 export const inviteHref = (businessId: string, inviteId?: string) => {
   const form = `/team/invite/${businessId}` as const;
@@ -139,7 +141,18 @@ function waitingRow(invite: PendingInvite, businessId: string, now: Date) {
   };
 }
 
-function techRow(member: TeamMember) {
+export const techHref = (businessId: string, userId: string) =>
+  `/team/tech/${userId}?businessId=${businessId}` as const;
+
+/** The name, else the phone. */
+export const memberName = (member: TeamMember): string =>
+  member.name ?? (phoneText(member.phone) || t("team.noName"));
+
+/** Who is off, and the business's today; without them nobody shows as off. */
+export type DaysOff = { timeOff: readonly TimeOff[] | undefined; today: string | null };
+
+function techRow(member: TeamMember, businessId: string, { timeOff = [], today }: DaysOff) {
+  const off = member.active && today !== null ? offOn(timeOff, member.userId, today) : null;
   const phone = phoneText(member.phone) || null;
   // With no name the phone is the title already.
   const line = member.name === null ? null : phone;
@@ -148,8 +161,9 @@ function techRow(member: TeamMember) {
     id: member.userId,
     /** For the initials; a phone has none. */
     avatar: member.name,
-    name: member.name ?? phone ?? t("team.noName"),
-    line: member.active ? line : offLine,
+    name: memberName(member),
+    line: off ? offThroughText(off.lastDay) : member.active ? line : offLine,
+    href: techHref(businessId, member.userId),
     percent: t("team.percent", { percent: member.percentInUse }),
   };
 }
@@ -177,7 +191,7 @@ function staleLine(errorCode: string | null): string | null {
   return t(errorCode === "service_unavailable" ? "team.offline" : "team.stale");
 }
 
-function readyView(data: TeamRead, businessId: string, now: Date) {
+function readyView(data: TeamRead, businessId: string, now: Date, daysOff: DaysOff) {
   const { members, invites, businessName } = data;
   const techs = members.filter((member) => !member.manages);
   const working = techs.filter((tech) => tech.active).length;
@@ -195,21 +209,32 @@ function readyView(data: TeamRead, businessId: string, now: Date) {
             title: t("team.waiting"),
             rows: invites.map((invite) => waitingRow(invite, businessId, now)),
           },
-    techs: techs.length === 0 ? null : { title: t("team.list"), rows: techs.map(techRow) },
+    techs:
+      techs.length === 0
+        ? null
+        : { title: t("team.list"), rows: techs.map((tech) => techRow(tech, businessId, daysOff)) },
     empty: isEmpty
       ? { line: t("team.empty"), action: { label: t("team.invite.title"), href: form } }
       : null,
   };
 }
 
-export function teamView(options: { read: Read; now: Date; canOpen: boolean; businessId: string }) {
-  const { read, now, canOpen, businessId } = options;
+const NOBODY_OFF: DaysOff = { timeOff: undefined, today: null };
+
+export function teamView(options: {
+  read: Read;
+  now: Date;
+  canOpen: boolean;
+  businessId: string;
+  daysOff?: DaysOff;
+}) {
+  const { read, now, canOpen, businessId, daysOff = NOBODY_OFF } = options;
   if (!canOpen || (read.data && "refused" in read.data)) return refusedView();
   if (read.data) {
     return {
       kind: "ready" as const,
       offline: staleLine(read.errorCode),
-      ...readyView(read.data, businessId, now),
+      ...readyView(read.data, businessId, now, daysOff),
     };
   }
   if (read.isPending) return { kind: "loading" as const, text: t("team.loading") };
@@ -228,6 +253,19 @@ export function openedInvite(read: Read, inviteId: string) {
       : { kind: "gone" as const, text: t("team.invite.gone") };
   }
   if (read.isPending) return { kind: "loading" as const, text: t("team.invite.loading") };
+  return failedView();
+}
+
+/** The person the address names, for their page. */
+export function openedMember(read: Read, userId: string) {
+  if (read.data) {
+    if ("refused" in read.data) return refusedView();
+    const member = read.data.members.find((one) => one.userId === userId);
+    return member
+      ? { kind: "found" as const, member }
+      : { kind: "gone" as const, text: t("team.tech.gone") };
+  }
+  if (read.isPending) return { kind: "loading" as const, text: t("team.loading") };
   return failedView();
 }
 

@@ -535,6 +535,27 @@ describe("big export: building state (This month)", () => {
     },
   );
 
+  // Spec: agent-os/specs/2026-12-24-1100-web-no-business (B566).
+  it.each(["not_found", "permission_denied", "no_business"])(
+    "Given a queued export's read is refused (%s), then it is not asked again, the banner says the export didn't finish and Export to Excel is back on",
+    async (code) => {
+      await queueOne();
+      api.getExport = () => failed(code);
+      await wait(POLL_MS);
+      const asked = api.polled.length;
+
+      await wait(3 * POLL_MS);
+      await setVisible(false);
+      await setVisible(true);
+      await wait(POLL_MS);
+
+      expect(api.polled).toHaveLength(asked);
+      expect(building()).toBeUndefined();
+      expect(bannerWith("Export didn't finish")).toBeDefined();
+      expect(button("Export to Excel")?.disabled).toBe(false);
+    },
+  );
+
   it("WQ10. Given the queue POST fails with a network error, when the owner presses Try again, then the same id is sent again", async () => {
     api.queue = () => failed("service_unavailable");
     await queueOne();

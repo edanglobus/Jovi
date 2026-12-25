@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-23-1645-phone-tech-job-page (B378), "Components". Heights: visual/phone-detail.spec.ts.
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../../testing/phone";
-import { HeadCard } from "../index";
+import { Badge, HeadCard } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 
@@ -43,6 +43,17 @@ describe("@jovi/ui HeadCard", () => {
 
     expect(heard).toBe("Step 2 of 4, On the way Lockout Sarah Miller");
     for (const name of STEPS) expect(view.host.textContent).toContain(name);
+    view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0643-phone-estimates (B485)
+  it("Given an `end`, then it is read right after the title, before the line", () => {
+    const status = "Draft";
+    const view = mount(
+      <HeadCard title="Estimate E-1007" end={<Badge>{status}</Badge>} line="Sarah Miller" />,
+    );
+
+    expect(readAloud(view.host)).toBe("Estimate E-1007 Draft Sarah Miller");
     view.done();
   });
 

@@ -1,8 +1,9 @@
-import { type Estimate, isJobOpen, type JobDetail } from "@jovi/shared";
+import type { HeldEstimate } from "@jovi/shared";
+import { type Estimate, estimateNumberText, isJobOpen, type JobDetail } from "@jovi/shared";
 import { Badge, Button, PageHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { AppLink, Banner, ConflictBanner, LeaveCheck, useLeaveCheck } from "../../ui";
-import { type HeldEstimate, numberText, STATUS_TONES } from "../estimates";
+import { STATUS_TONES } from "../estimates";
 import { type EstimateEditor, useEstimateEditor } from "../hooks/use-estimate-editor";
 import { EmailBanner } from "./EmailBanner";
 import { DecisionCheck, SendCheck } from "./EstimateChecks";
@@ -50,7 +51,9 @@ export function EstimateScreen({
             {t("estimates.crumb", { number: job.number })}
           </>
         }
-        title={shown ? t("estimates.title", { number: numberText(shown) }) : t("estimates.new")}
+        title={
+          shown ? t("estimates.title", { number: estimateNumberText(shown) }) : t("estimates.new")
+        }
         badge={
           shown ? (
             <Badge tone={STATUS_TONES[shown.status]}>{t(`estimates.status.${shown.status}`)}</Badge>
@@ -66,7 +69,7 @@ export function EstimateScreen({
         }
       />
       <Notices editor={editor} held={held} online={online} jobOpen={jobOpen} />
-      <EmailBanner editor={editor} hasNoEmail={hasNoEmail} online={online} />
+      <EmailBanner editor={editor} hasNoEmail={hasNoEmail} online={online} timeZone={timeZone} />
       <div
         style={{
           display: "flex",

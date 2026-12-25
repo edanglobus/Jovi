@@ -1,7 +1,13 @@
 // The reads of the owner's Insights, one tech and the four parts (B461). Rules in ../insights.ts.
 import { isRefused, type OwnerInsights, type Refused } from "@jovi/shared";
-import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+  hashKey,
+  type QueryClient,
+  type QueryKey,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { api } from "../../auth";
 import { useAppActive } from "../../shell";
 import {
@@ -11,6 +17,7 @@ import {
   readOf,
   techPhoneOptions,
 } from "../insights";
+import { moneyToActOnCard, moneyToActOnOptions } from "../money-to-act-on";
 import { useReadAgain } from "./use-read-again";
 
 interface Who {
@@ -50,6 +57,34 @@ export function useOwnerMonth(options: Who & { month: string | null; techId?: st
   return { read: readOf(query), isReading: query.isFetching, readAgain };
 }
 
+/** Unpaid money and estimates, asked only while a month shows; null: no card. */
+function useMoneyToActOn({
+  userId,
+  access,
+  earlier,
+  isOn,
+  isPageRefused,
+}: Who & Record<"earlier" | "isOn" | "isPageRefused", boolean>) {
+  const { businessId } = access ?? NOWHERE;
+  const isFront = useAppActive();
+  const client = useQueryClient();
+  const options = moneyToActOnOptions({
+    call: api.call,
+    userId,
+    businessId,
+    canOpen: isOn,
+    isFront,
+  });
+  const query = useQuery(options);
+  const key = hashKey(options.queryKey);
+  // The open page holds the read, so its last answer would stay. Reset, not removed: a removed one
+  // is held until the page draws again. A read on its way is dropped too.
+  useEffect(() => {
+    if (isPageRefused) void client.resetQueries({ predicate: (one) => one.queryHash === key });
+  }, [client, key, isPageRefused]);
+  return isOn ? moneyToActOnCard({ read: readOf(query), earlier }) : null;
+}
+
 /** Insights and its months: the arrows ask another one. */
 export function useInsights({ userId, access }: Who) {
   const [asked, setAsked] = useState<{ month: string | null; current: string | null }>({
@@ -64,8 +99,19 @@ export function useInsights({ userId, access }: Who) {
     canAddJob: access?.canAddJob ?? false,
     now: new Date(),
   });
+  const { body } = page;
+  const isMonth = body.kind === "month";
+  const earlier = isMonth && !body.isRunning;
+  const toActOn = useMoneyToActOn({
+    userId,
+    access,
+    earlier,
+    isOn: isMonth,
+    isPageRefused: body.kind === "refused",
+  });
   return {
     page,
+    toActOn,
     /** The running month is asked without its name, so its answer is still there. */
     step: (month: string) =>
       setAsked({ month: month === page.running ? null : month, current: page.running }),

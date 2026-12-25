@@ -80,6 +80,7 @@ function viewAnswer(params: readonly unknown[]) {
     business_percent: 40,
     job_percent: jobPercent,
     job_type_percent: null,
+    tech_owns: false,
   };
 }
 
@@ -122,6 +123,8 @@ function setup() {
         last_address: "1 Main St",
         job_count: 1,
         email: params[2],
+        company: null,
+        properties: [],
       };
       return [{ answer: { outcome: "saved", customer } }];
     }

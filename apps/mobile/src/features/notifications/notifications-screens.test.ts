@@ -1,0 +1,458 @@
+// Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354), "Notifications" and "Permissions": the
+// inbox, its settings and "Don't miss a job", on the real routes.
+import {
+  type ListedNotification,
+  type NotificationSetting,
+  type NotificationSwitch,
+  permissionKeys,
+} from "@jovi/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  bad,
+  fakeRoutes,
+  good,
+  leave,
+  never,
+  open,
+  type Page,
+  seen,
+  settle,
+  signInAs,
+  start,
+} from "../../../test/screen.fake";
+import InboxRoute from "../../app/notifications/index";
+import PermissionRoute from "../../app/notifications/permission";
+import SettingsRoute from "../../app/notifications/settings";
+import { expoPushDevice } from "./expo-push-device";
+import type { FakePushDevice } from "./fake-push-device";
+
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
+vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("expo-file-system", async () =>
+  (await import("../../../test/screen.fake")).expoFileSystem(),
+);
+vi.mock("expo-sharing", async () => (await import("../../../test/screen.fake")).expoSharing());
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
+vi.mock("./expo-push-device", async () => {
+  const phone = (await import("./fake-push-device")).fakePushDevice();
+  return { expoPushDevice: () => phone };
+});
+
+const phone = expoPushDevice() as FakePushDevice;
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const EXPORT = "0193b6a0-7c00-7000-8000-0000000000e1";
+const TOM = "0193b6a0-7c00-7000-8000-0000000000d2";
+const NOW = "2026-12-24T18:30:00.000Z";
+const AT = "2026-12-24T18:25:00.000Z";
+/** The owner role holds every action of the catalog. */
+const OWNER = [...permissionKeys];
+const TECH = ["job.accept"];
+const HEAR = "You hear from us when";
+
+const idOf = (n: number) => `0193b6a0-7c00-7000-8000-${String(n).padStart(12, "0")}`;
+const notice = (n: number, parts: Partial<ListedNotification> = {}): ListedNotification => ({
+  id: idOf(n),
+  businessId: A,
+  category: "job_offer",
+  jobId: JOB,
+  createdAt: AT,
+  readAt: null,
+  businessName: "Bright Home",
+  jobTitle: "Lockout",
+  jobNumber: null,
+  amountCents: null,
+  exportId: null,
+  addedJob: null,
+  ...parts,
+});
+const READ = { readAt: AT };
+/** The inbox shows times in the phone's own zone. */
+const TIME = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" })
+  .format(new Date(AT))
+  .replace(/\s/g, " ");
+
+const setting = (
+  category: NotificationSwitch,
+  parts: Partial<NotificationSetting> = {},
+): NotificationSetting => ({ category, audience: "tech", enabled: true, locked: false, ...parts });
+
+let api: ReturnType<typeof fakeRoutes>;
+const list = (items: ListedNotification[], nextCursor: string | null = null) => {
+  api.routes.listNotifications = () => good({ items, nextCursor });
+};
+
+beforeEach(async () => {
+  await start(NOW);
+  seen.businesses = { [A]: TECH };
+  Object.assign(phone, { permission: "granted", answer: "granted", asked: 0 });
+  api = fakeRoutes({
+    listNotifications: () => good({ items: [], nextCursor: null }),
+    readNotification: () => good(undefined),
+    registerPushToken: () => good(undefined),
+    listNotificationSettings: () =>
+      good({
+        settings: [setting("job_offer", { locked: true }), setting("job_reminder")],
+      }),
+  });
+});
+afterEach(async () => {
+  await leave();
+  vi.useRealTimers();
+});
+
+describe("the list", () => {
+  it('Given a notification not read yet, then its row has "New", its title, and a line with the business and the time; given a read one, then no "New"', async () => {
+    list([notice(1), notice(2, { ...READ, category: "job_changed" })]);
+
+    const inbox = await open(InboxRoute);
+
+    expect(inbox.rows()).toEqual([
+      { title: "Job offer · Lockout", line: `Bright Home, ${TIME}`, end: "New" },
+      {
+        title: "Job changed or canceled · Lockout",
+        line: `Bright Home, ${TIME}`,
+        end: undefined,
+      },
+    ]);
+  });
+
+  it("Given a row, when pressed, then it is marked read and opens the same page as before; given a saved export, then its file", async () => {
+    list([notice(1), notice(2, { category: "export_ready", jobId: null, exportId: EXPORT })]);
+    api.routes.getExport = () =>
+      good({
+        export: {
+          id: EXPORT,
+          businessId: A,
+          state: "ready",
+          jobs: 2480,
+          createdAt: AT,
+          readyAt: AT,
+          expiresAt: null,
+        },
+        link: { url: "https://files.example.com/jobs.xlsx" },
+      });
+    const inbox = await open(InboxRoute);
+
+    await inbox.press("Job offer · Lockout");
+    await inbox.press("Your export is ready");
+
+    expect(api.asked("readNotification").map(({ params }) => params?.notificationId)).toEqual([
+      idOf(1),
+      idOf(2),
+    ]);
+    expect(seen.router.push.mock.calls).toEqual([
+      [{ pathname: "/offer/[jobId]", params: { jobId: JOB, businessId: A } }],
+    ]);
+    expect(seen.share).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given a read row that opens nothing, then it is no button and has no chevron", async () => {
+    const nothing = { category: "new_device_login", jobId: null, jobTitle: null } as const;
+    list([notice(1, { ...nothing, ...READ }), notice(2, READ)]);
+
+    const inbox = await open(InboxRoute);
+
+    // A ListRow draws its chevron only with an `onPress`.
+    expect(inbox.row("New sign-in on another device")).toBeDefined();
+    expect(inbox.canPress("New sign-in on another device")).toBe(false);
+    expect(inbox.canPress("Job offer · Lockout")).toBe(true);
+  });
+
+  it("Given 60 notifications, then each is its own item of the list, in one card, and the end of the list asks for the next page", async () => {
+    const items = [...Array(60).keys()].map((n) => notice(n + 1));
+    api.routes.listNotifications = ({ query }) =>
+      query?.cursor
+        ? good({ items: [notice(61)], nextCursor: null })
+        : good({ items, nextCursor: "page-2" });
+    const inbox = await open(InboxRoute);
+    const drawn = inbox.listItems();
+    const parts = inbox.parts("CardPart");
+    const cursors = () =>
+      api.asked("listNotifications").flatMap(({ query }) => query?.cursor ?? []);
+    const early = cursors();
+
+    inbox.scrollToEnd();
+    await settle();
+
+    expect(drawn).toBe(60);
+    expect(early).toEqual([]);
+    expect(new Set(cursors())).toEqual(new Set(["page-2"]));
+    expect(inbox.listItems()).toBe(61);
+    expect(parts).toHaveLength(60);
+    expect(parts.flatMap(({ isFirst }, i) => (isFirst ? [i] : []))).toEqual([0]);
+    expect(parts.flatMap(({ isLast }, i) => (isLast ? [i] : []))).toEqual([59]);
+  });
+});
+
+describe("nothing yet", () => {
+  const rowsAfter = (page: Page, titles: string[]) =>
+    page.words().filter((word) => titles.includes(word));
+  const ALL_JOBS_ROWS = ["A tech takes a job", "A job is closed", "A tech gives a job back"];
+  const TECH_ROWS = ["You get a job offer", "A job changes"];
+  const ALL = [...ALL_JOBS_ROWS, ...TECH_ROWS];
+
+  it('Given an owner, who holds every permission, with no notifications, then "Nothing new" and "You hear from us when" show with a tech takes a job, a job is closed, a tech gives a job back, you get a job offer and a job changes, and nothing about a week', async () => {
+    seen.businesses = { [A]: OWNER };
+
+    const inbox = await open(InboxRoute);
+
+    expect(inbox.words()).toContain("Nothing new");
+    expect(inbox.words()).toContain(HEAR);
+    expect(rowsAfter(inbox, ALL)).toEqual(ALL);
+    expect(inbox.reads("A tech takes a job", "Or nobody does in time, so you can send it on")).toBe(
+      true,
+    );
+    expect(inbox.text()).toMatch(/A job is closed \| With the amount/);
+    expect(inbox.reads("A tech gives a job back", "So you can send it to someone else")).toBe(true);
+    expect(inbox.text()).not.toMatch(/week/i);
+  });
+
+  it("Given a tech with no notifications, then the card says only you get a job offer and a job changes; given an owner of one business who is a tech in another, then all five, each once", async () => {
+    const tech = await open(InboxRoute);
+    const techRows = rowsAfter(tech, ALL);
+    const lines = [
+      tech.reads("You get a job offer", "Accept it or pass"),
+      tech.reads("A job changes", "Or is canceled"),
+    ];
+    await leave();
+    seen.businesses = { [A]: OWNER, [B]: TECH };
+
+    const both = await open(InboxRoute);
+
+    expect(techRows).toEqual(TECH_ROWS);
+    expect(lines).toEqual([true, true]);
+    expect(tech.text()).not.toMatch(/week/i);
+    expect(rowsAfter(both, ALL)).toEqual(ALL);
+  });
+
+  it('Given someone with `job.view_all` but not `balance.view_all` or `job.accept`, then only the first three show, and "A job is closed" says nothing about an amount', async () => {
+    seen.businesses = { [A]: ["job.view_all"] };
+
+    const inbox = await open(InboxRoute);
+
+    expect(rowsAfter(inbox, ALL)).toEqual(ALL_JOBS_ROWS);
+    expect(inbox.text()).not.toMatch(/amount/i);
+  });
+
+  it('Given no notifications, when "Choose what you hear about" is pressed, then the settings open', async () => {
+    const inbox = await open(InboxRoute);
+
+    await inbox.press("Choose what you hear about");
+
+    expect(seen.router.push.mock.calls).toEqual([["/notifications/settings"]]);
+
+    // With neither right there is nothing to choose.
+    await leave();
+    seen.businesses = { [A]: [] };
+    const nobody = await open(InboxRoute);
+    expect(nobody.words()).toContain("Nothing new");
+    expect(nobody.words()).not.toContain(HEAR);
+    expect(nobody.canPress("Choose what you hear about")).toBe(false);
+  });
+});
+
+describe("states", () => {
+  it.each([
+    ["the inbox", InboxRoute, "listNotifications"],
+    ["the settings", SettingsRoute, "listNotificationSettings"],
+  ])(
+    "Given loading, failed or no connection, then its words show, with Try again for the last two, which asks again (%s)",
+    async (_name, route, id) => {
+      const answer = api.routes[id] as () => unknown;
+      api.routes[id] = never;
+      const loading = await open(route);
+      const words = loading.words();
+      const canRetry = loading.canPress("Try again");
+      await leave();
+      (seen.client as { clear(): void }).clear();
+
+      api.routes[id] = () => bad("internal_error");
+      const failed = await open(route);
+      const failedWords = failed.words();
+      const kits = failed.oldKit();
+      api.routes[id] = () => bad("service_unavailable");
+      await failed.press("Try again");
+      const offlineWords = failed.words();
+      const before = api.asked(id).length;
+      api.routes[id] = answer;
+      await failed.press("Try again");
+
+      expect(words).toContain("Loading notifications…");
+      expect(canRetry).toBe(false);
+      expect(failedWords).toContain("We couldn't load your notifications.");
+      expect(offlineWords).toContain(
+        "No connection. Your notifications show when you're back online.",
+      );
+      expect(api.asked(id).length).toBe(before + 1);
+      expect(failed.canPress("Try again")).toBe(false);
+      expect(kits).toEqual([]);
+    },
+  );
+});
+
+describe("the settings", () => {
+  it('Given the settings, then each switch shows its state, a locked one is on, can\'t change and says "Always on", and a change that fails goes back with its line', async () => {
+    api.routes.listNotificationSettings = () =>
+      good({
+        settings: [
+          setting("job_offer", { locked: true, enabled: false }),
+          setting("job_reminder"),
+          setting("week_closed", { enabled: false }),
+        ],
+      });
+    api.routes.setNotificationSetting = () => bad("internal_error");
+    const settings = await open(SettingsRoute);
+    const shown = settings.switches();
+
+    await settings.toggle("Job reminder", false);
+
+    expect(shown).toEqual([
+      { label: "Job offer", on: true, disabled: true },
+      { label: "Job reminder", on: true, disabled: false },
+      { label: "Week closed", on: false, disabled: false },
+    ]);
+    expect(settings.reads("Job offer", "Always on")).toBe(true);
+    expect(api.asked("setNotificationSetting")).toEqual([
+      { params: { category: "job_reminder" }, body: { businessId: A, enabled: false } },
+    ]);
+    expect(settings.switches()).toEqual(shown);
+    expect(settings.words()).toContain("Not saved. Try again.");
+    expect(settings.has("GroupCard")).toBe(true);
+  });
+
+  it("Given two businesses, then the chips switch between their settings; given one, then no chips", async () => {
+    seen.businesses = { [A]: TECH, [B]: TECH };
+    api.routes.listNotificationSettings = ({ query }) =>
+      good({ settings: [setting(query?.businessId === A ? "job_reminder" : "week_closed")] });
+    const two = await open(SettingsRoute);
+    const chips = two.chips();
+    const first = two.switches().map(({ label }) => label);
+
+    await two.pick("Business 2");
+
+    expect(chips).toEqual(["Business 1", "Business 2"]);
+    expect(first).toEqual(["Job reminder"]);
+    expect(two.switches().map(({ label }) => label)).toEqual(["Week closed"]);
+    await leave();
+    seen.businesses = { [A]: TECH };
+    expect((await open(SettingsRoute)).chips()).toEqual([]);
+  });
+});
+
+describe("the phone's permission", () => {
+  it.each([
+    ["the inbox", InboxRoute],
+    ["the settings", SettingsRoute],
+  ])(
+    "Given notifications are off on the phone, then the row's button opens the phone's settings; given never asked, then it opens \"Don't miss a job\" (%s)",
+    async (_name, route) => {
+      phone.permission = "denied";
+      const off = await open(route);
+      const words = off.words();
+      const icons = off.icons();
+      const oldKit = off.oldKit();
+      await off.press("Open settings");
+      const pushed = seen.router.push.mock.calls.length;
+      await leave();
+
+      phone.permission = "undetermined";
+      const never_ = await open(route);
+      await never_.press("Turn on notifications");
+
+      expect(words).toContain("Notifications are off");
+      expect(words).toContain("Turn them on in your phone's settings to get new jobs.");
+      expect(seen.openSettings).toHaveBeenCalledTimes(1);
+      expect(pushed).toBe(0);
+      expect(seen.router.push.mock.calls).toEqual([["/notifications/permission"]]);
+      expect(phone.asked).toBe(0);
+      expect(icons).toContain("bell");
+      expect(oldKit).toEqual([]);
+    },
+  );
+
+  it('Given "Don\'t miss a job", when "Turn on notifications" is pressed, then the phone is asked and the page closes; "Not now" closes it and asks nothing', async () => {
+    phone.permission = "undetermined";
+    const page = await open(PermissionRoute);
+    const words = page.words();
+
+    await page.press("Not now");
+    const askedByNotNow = phone.asked;
+    await page.press("Turn on notifications");
+
+    expect(words).toEqual(
+      expect.arrayContaining([
+        "Don't miss a job",
+        "Accept from the lock screen",
+        "No need to open the app",
+        "Only job alerts",
+        "No ads, no marketing",
+      ]),
+    );
+    expect(askedByNotNow).toBe(0);
+    expect(phone.asked).toBe(1);
+    expect(seen.router.back).toHaveBeenCalledTimes(2);
+    expect(page.has("SheetPage")).toBe(true);
+    expect(page.oldKit()).toEqual([]);
+  });
+});
+
+describe("the way back", () => {
+  it.each([
+    ["the inbox", InboxRoute],
+    ["the settings", SettingsRoute],
+  ])(
+    'Given a page opened with nothing behind it, when "‹ Me" is pressed, then Me opens (%s)',
+    async (_name, route) => {
+      seen.behind = false;
+      const page = await open(route);
+
+      await page.press("Me");
+      const alone = [...seen.router.replace.mock.calls];
+      seen.behind = true;
+      await page.press("Me");
+
+      expect(alone).toEqual([["/me"]]);
+      expect(seen.router.replace).toHaveBeenCalledTimes(1);
+      expect(seen.router.back).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe("Permissions", () => {
+  it("Given a person of business A only, then the settings and My schedule ask only for A, as before (the settings)", async () => {
+    await open(SettingsRoute);
+
+    const asked = api.asked("listNotificationSettings").map(({ query }) => query?.businessId);
+
+    expect(new Set(asked)).toEqual(new Set([A]));
+  });
+
+  it("Given another person signs in on the same phone, then nothing of the last one shows on Account, Notifications or My schedule (Notifications)", async () => {
+    list([notice(1)]);
+    const mine = await open(InboxRoute);
+    const before = mine.text();
+    await leave();
+    signInAs(TOM);
+    // As `QueryProvider` does for a new person.
+    (seen.client as { clear(): void }).clear();
+    api.routes.listNotifications = never;
+
+    const inbox = await open(InboxRoute);
+
+    expect(before).toContain("Lockout");
+    expect(inbox.text()).not.toMatch(/Lockout|Bright Home/);
+  });
+});

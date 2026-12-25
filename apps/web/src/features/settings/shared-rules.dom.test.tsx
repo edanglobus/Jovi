@@ -110,7 +110,7 @@ describe("name, phone and address", () => {
   it("Given the shared `isBusinessPhone` answers something else, then `checkPhone` follows it", () => {
     vi.mocked(isBusinessPhone).mockImplementation((phone) => phone === "12");
 
-    const errors = ["12", "(512) 555-0142"].map(checkPhone);
+    const errors = ["12", "512-555-0142"].map(checkPhone);
 
     expect(errors).toEqual([{}, { phone: "settings.phone.wrong" }]);
   });

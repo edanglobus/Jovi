@@ -1,12 +1,13 @@
 // The open job's detail (B157): asked when a row opens, dropped from memory with the drawer.
-import { codeOf, isGoneCode, type JobDetail } from "@jovi/shared";
+import type { JobDetail } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
+import { useWasRefused } from "../../ui";
 import { readJobDetail } from "../api";
 
 /** What the drawer shows below the row's part. */
 export type JobDetailView =
-  | { state: "loading" }
-  /** `refused`: gone, or no longer theirs to read. */
+  /** `refused`: gone, or no longer theirs to read, until it is read again. */
+  | { state: "loading"; refused: boolean }
   | { state: "error"; refused: boolean; onRetry: () => void }
   /** `readAt`: when it was read, to tell it from a newer row. */
   | { state: "ready"; job: JobDetail; readAt: number };
@@ -25,10 +26,10 @@ export function useJobDetail(businessId: string | null, jobId: string | null): J
     gcTime: 0,
   });
   // Refused: gone, or no longer theirs. What was read before must not stay on screen.
-  const refused = query.isError && isGoneCode(codeOf(query.error));
+  const refused = useWasRefused(query, `${businessId} ${jobId}`);
   if (query.data && !refused) {
     return { state: "ready", job: query.data, readAt: query.dataUpdatedAt };
   }
   if (query.isError) return { state: "error", refused, onRetry: () => void query.refetch() };
-  return { state: "loading" };
+  return { state: "loading", refused };
 }

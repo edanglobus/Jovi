@@ -1,7 +1,13 @@
 // Close the job in the side panel (B321): what is typed for the open job, its split, and what an
 // answer does to the panel. Then the jobs and the money they changed read again (../read-again.ts). The send is in use-close-send.ts,
 // words and rules in ../close.ts and @jovi/shared `close-job`.
-import type { DoneClose, JobDetail, JobListItem, JobStatus } from "@jovi/shared";
+import {
+  type DoneClose,
+  isGoneCode,
+  type JobDetail,
+  type JobListItem,
+  type JobStatus,
+} from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
@@ -75,9 +81,16 @@ const newTechWords = (detail: JobDetailView, tech: FormTech | null, rights: Clos
 const changedWords = (newTech: string | null, unsure: string) =>
   newTech === null ? unsure : t("jobs.close.changed");
 
+/** No longer theirs to read, also while it is asked again. */
+const isRefused = (detail: JobDetailView) => detail.state !== "ready" && detail.refused;
+
+/** Who the form names: no one once the job is refused. */
+const techToName = (detail: JobDetailView, tech: FormTech | null) =>
+  isRefused(detail) ? null : tech;
+
 /** Can't be closed any more, or no longer theirs to read: the form opened from a job that was read. */
 const isGone = (detail: JobDetailView, status: JobStatus | null, rights: CloseRights) =>
-  detail.state === "error" || (status !== null && !closeShown(status, rights));
+  detail.state === "error" || isRefused(detail) || (status !== null && !closeShown(status, rights));
 
 /** The quote as last read. `onNew` runs during render when it is another one. */
 function useQuote(detail: JobDetailView, onNew: () => void) {
@@ -87,7 +100,7 @@ function useQuote(detail: JobDetailView, onNew: () => void) {
     setKept(quote);
     onNew();
   }
-  return { status, quote: kept };
+  return { status, quote: isRefused(detail) ? null : kept };
 }
 
 const looksOf = (draft: CloseDraft | null, quote: number | null) => ({
@@ -179,7 +192,8 @@ export function useCloseJob(
   const close = businessId !== null && isOpen ? closeOf(businessId, draft, formTech) : null;
   const anotherTech = isAnotherTech(detail, formTech);
   // The API would answer with the new tech's split, under the old tech's name.
-  const preview = useClosePreview(jobId, anotherTech ? null : close);
+  const splitShows = !anotherTech && !isRefused(detail);
+  const preview = useClosePreview(jobId, splitShows ? close : null);
   const names = useQuery({ ...myBusinessesQuery, enabled: isOpen });
 
   // The split was refused because the job moved on: see how it is now.
@@ -212,6 +226,7 @@ export function useCloseJob(
       readAgain();
       return;
     }
+    if (isGoneCode(code)) readAgain();
     if (code === "parts_above_amount_not_confirmed") {
       setAsking(true);
       return;
@@ -267,9 +282,9 @@ export function useCloseJob(
     open: isOpen,
     draft,
     ...looksOf(draft, quote),
-    ...namesOf(formTech, business),
+    ...namesOf(techToName(detail, formTech), business),
     preview,
-    splitShows: !anotherTech,
+    splitShows,
     photo,
     sending,
     canSend,

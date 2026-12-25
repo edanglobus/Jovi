@@ -328,6 +328,17 @@ describe("Email us (B328)", () => {
 });
 
 describe("Send feedback (B328)", () => {
+  // Spec: agent-os/specs/2026-12-25-1947-help-and-email-limit (B493)
+  it('Given web Help, then "Your app version and browser details go with it." shows with the feedback field and is its description for a screen reader', async () => {
+    await show();
+
+    const line = document.getElementById(field().getAttribute("aria-describedby") ?? "");
+
+    expect(shown()).toContain("Your app version and browser details go with it.");
+    expect(squeeze(visible(line))).toBe("Your app version and browser details go with it.");
+    expect(calls).toEqual([]);
+  });
+
   it("Given text, when Send is pressed, then `sendFeedback` gets the text, the screen `settings/help`, the version and the device, for the shown business", async () => {
     auth.businesses = { [BRIGHT_HOME]: TECH, [FAST_FIX]: OWNER };
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh) Safari/605");

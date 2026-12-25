@@ -4,10 +4,16 @@
 // never corrects twice. A save reads the jobs and the money it changed again (../read-again.ts),
 // also when its answer was lost; one that failed after its form went is kept in `late` for the page
 // (B469). Below the parts cost the API asks first (B267): the popup's Save anyway resends the same key with the flag.
-import { type CorrectionPreview, cleanLines, codeOf, type JobListItem } from "@jovi/shared";
+import {
+  type CorrectionPreview,
+  cleanLines,
+  codeOf,
+  isGoneCode,
+  type JobListItem,
+} from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { stepPercent, useSettled } from "../../ui";
+import { stepPercent, useSettled, useUnlessRefused } from "../../ui";
 import { readCorrectionPreview, saveCorrection } from "../api";
 import { mayHaveSaved } from "../close";
 import {
@@ -88,12 +94,11 @@ const partsConfirmLine = (
   return preview ? partsConfirmText(preview.partsCents, cents) : "";
 };
 
-function previewView(query: {
-  data: CorrectionPreview | undefined;
-  isError: boolean;
-  refetch: () => unknown;
-}): CorrectionPreviewView {
-  if (query.data) return { state: "ready", preview: query.data };
+function previewView(
+  preview: CorrectionPreview | undefined,
+  query: { isError: boolean; refetch: () => unknown },
+): CorrectionPreviewView {
+  if (preview) return { state: "ready", preview };
   if (query.isError) return { state: "error", onRetry: () => void query.refetch() };
   return { state: "loading" };
 }
@@ -153,9 +158,11 @@ export function useCorrection(
       previousQuery?.queryKey[3] === jobId ? previous : undefined,
   });
 
-  const saved = query.data?.techPercent ?? null;
+  const preview = useUnlessRefused(query, `${businessId} ${jobId}`);
+  // Kept while there is no answer: another percent is another question.
+  const saved = preview?.techPercent ?? savedPercent;
   if (saved !== savedPercent) setSavedPercent(saved);
-  if (failed?.lost && didSave(failed.lost, query.data)) clear();
+  if (failed?.lost && didSave(failed.lost, preview)) clear();
 
   const mutation = useMutation({
     mutationFn: (save: Save) =>
@@ -175,7 +182,7 @@ export function useCorrection(
     onError: (error, save) => {
       const code = codeOf(error);
       const mayHave = mayHaveSaved(code);
-      if (mayHave) readMoneyAgain(queryClient, save.businessId);
+      if (mayHave || isGoneCode(code)) readMoneyAgain(queryClient, save.businessId);
       if (!older.isHere(save)) {
         older.fail(save, code);
         return;
@@ -191,7 +198,7 @@ export function useCorrection(
 
   if (!shown) return { shown: false, late: older.late };
   const saving = mutation.isPending && mutation.variables.jobId === jobId;
-  const toSave = correctionToSave(amount, percent, query.data, reason);
+  const toSave = correctionToSave(amount, percent, preview, reason);
   const canSave = toSave !== null && !mutation.isPending;
   const change = () => {
     setFailed(null);
@@ -205,7 +212,7 @@ export function useCorrection(
     onBack: () => {
       if (!saving) clear();
     },
-    preview: previewView(query),
+    preview: previewView(preview, query),
     amount,
     amountInvalid: amount.trim() !== "" && correctionCents(amount) === null,
     reason,
@@ -223,7 +230,7 @@ export function useCorrection(
       change();
     },
     onChangePercent: () => {
-      if (query.data) setPercent(query.data.techPercent);
+      if (preview) setPercent(preview.techPercent);
     },
     onStepPercent: (delta) => {
       setPercent((now) => (now === null ? now : stepPercent(now, delta)));
@@ -252,7 +259,7 @@ export function useCorrection(
       }
       mutation.mutate(sent.current as Save);
     },
-    partsConfirm: partsConfirmLine(confirmCents, query.data),
+    partsConfirm: partsConfirmLine(confirmCents, preview),
     onConfirmParts: () => {
       const last = sent.current;
       if (last === null || mutation.isPending) return;

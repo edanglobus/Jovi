@@ -15,3 +15,16 @@ export function StateBanner({ state, onRetry }: { state: JobsPageState; onRetry:
     />
   );
 }
+
+/** The job a link opened is gone or couldn't be read (B438); the list is shown all the same. */
+export function LinkedJobBanner({ onRetry }: { onRetry: (() => void) | null }) {
+  if (onRetry === null) return null;
+  return (
+    <Banner
+      type="warning"
+      title={t("jobs.linked.failed")}
+      body={t("jobs.linked.failedBody")}
+      action={{ label: t("ui.error.retry"), onPress: onRetry }}
+    />
+  );
+}

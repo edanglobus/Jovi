@@ -1,0 +1,185 @@
+// Spec: agent-os/specs/2026-12-25-1950-invite-link-opens: a tapped link always opens its invite, and
+// a link can be pasted. Runs the real route, screens and hooks.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bad, fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
+import TodayRoute from "../../app/(tabs)/today";
+import JoinRoute from "../../app/join";
+import { invitationKey, inviteTokens } from "./join-invite";
+
+const links = vi.hoisted(() => ({
+  /** The last link the phone opened the app with. */
+  last: null as string | null,
+  listeners: new Set<(url: string) => void>(),
+}));
+
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+// As expo-linking 58 for an app that was already open: `useURL` never gets a link that came before
+// the screen, `useLinkingURL` starts with it.
+vi.mock("expo-linking", async () => {
+  const { useState } = (await (await import("../../../test/screen.fake")).react()) as unknown as {
+    useState<T>(first: T): [T, (to: T) => void];
+  };
+  const useLink = (first: string | null) => {
+    const [url, set] = useState(first);
+    links.listeners.add(set);
+    return url;
+  };
+  return { useURL: () => useLink(null), useLinkingURL: () => useLink(links.last) };
+});
+vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("expo-file-system", async () =>
+  (await import("../../../test/screen.fake")).expoFileSystem(),
+);
+vi.mock("expo-sharing", async () => (await import("../../../test/screen.fake")).expoSharing());
+vi.mock("../auth", async () => ({
+  ...(await (await import("../../../test/screen.fake")).auth()),
+  refreshSession: async () => undefined,
+}));
+vi.mock("../shell", async () => ({
+  ...(await (await import("../../../test/screen.fake")).shell()),
+  ...(await vi.importActual<object>("../shell/components/EditPage")),
+  BusinessesLeftOutNotice: () => null,
+  useBusinessNames: () => [],
+}));
+vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
+vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
+// Today's other parts have tests of their own; a person in no business has none.
+vi.mock("../board", () => ({ boardBusinesses: () => [], useBoards: () => [] }));
+vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
+vi.mock("../tech-job", () => ({
+  acceptsJobs: () => false,
+  useTechDay: () => ({ problem: null }),
+  useTodayOffers: () => ({ count: 0 }),
+}));
+vi.mock("../job-words", () => ({ seesAll: () => false, moneyText: String }));
+
+const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const ONE = "one-9_abc-123k7Qx9_abc-123k7Qx9_abc-123abcd";
+const TWO = "two-9_abc-123k7Qx9_abc-123k7Qx9_abc-123abcd";
+const NAMES: Record<string, string> = { [ONE]: "Bright Home", [TWO]: "Fast Fix" };
+const appLink = (token: string) => `jovi://join#t=${token}`;
+
+let api: ReturnType<typeof fakeRoutes>;
+
+beforeEach(async () => {
+  await start("2026-12-25T15:00:00.000Z");
+  links.last = null;
+  links.listeners.clear();
+  inviteTokens.clear();
+  seen.businesses = {};
+  seen.router.push.mockClear();
+  seen.router.replace.mockClear();
+  api = fakeRoutes({
+    previewInvite: ({ body }) => {
+      const businessName = NAMES[String(body?.token)];
+      return businessName ? good({ invite: { businessName } }) : bad("invite_not_found", 404);
+    },
+    listMyBusinesses: () => good({ businesses: [] }),
+    joinInvite: () => good({ business: { id: A, name: "Bright Home" } }),
+  });
+});
+afterEach(async () => {
+  await leave();
+  vi.useRealTimers();
+});
+
+describe("a tapped link", () => {
+  it("Given the app is already open, when an invite link is tapped, then the Invitation screen names the business", async () => {
+    links.last = appLink(ONE);
+    seen.signedIn = false;
+
+    const page = await open(JoinRoute);
+
+    expect(page.text()).toContain("Join Bright Home");
+    await page.press("New to Servlex? Create an account");
+    expect(seen.router.replace.mock.calls).toEqual([["/create-account"]]);
+    expect(inviteTokens.peek()).toBe(ONE);
+  });
+
+  it("Given an invite is on screen, when another link is tapped, then it names the other business and joins that one", async () => {
+    links.last = appLink(ONE);
+    const page = await open(JoinRoute);
+    expect(page.text()).toContain("Join Bright Home?");
+
+    for (const hear of links.listeners) hear(appLink(TWO));
+    await settle();
+
+    expect(page.text()).toContain("Join Fast Fix?");
+    await page.press("Join this business");
+    expect(api.asked("joinInvite")).toEqual([{ body: { token: TWO } }]);
+  });
+
+  it("Given a person already on the team, when they press Join, then it says so and they stay on the sheet", async () => {
+    links.last = appLink(ONE);
+    seen.businesses = { [A]: ["team.manage"] };
+    const page = await open(JoinRoute);
+
+    await page.press("Join this business");
+
+    expect(page.text()).toContain("You're already on this team");
+    expect(seen.router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("two links at once", () => {
+  it("Given the sheets of two links are open, then each keeps its own key, with no token in it", () => {
+    const one = invitationKey(ONE);
+    const two = invitationKey(TWO);
+
+    expect(two).not.toEqual(one);
+    expect(invitationKey(ONE)).toEqual(one);
+    expect(JSON.stringify([one, two])).not.toMatch(/abc/);
+  });
+});
+
+describe("a pasted link", () => {
+  it.each([
+    `https://app.example.com/join#t=${ONE}`,
+    `Bright Home invited you to join the team on Servlex: https://app.example.com/join#t=${ONE}`,
+  ])(
+    "Given Join a team, when the link or the whole message is pasted, then the invite opens (%s)",
+    async (text) => {
+      // An old link was opened before: it must not come back.
+      links.last = appLink(TWO);
+      const page = await open(JoinRoute, { paste: "1" });
+      expect(page.text()).not.toContain("Fast Fix");
+
+      await page.type("Invite link", text);
+      await page.press("Open the invite");
+
+      expect(page.text()).toContain("Join Bright Home?");
+      await page.press("Join this business");
+      expect(seen.router.replace.mock.calls).toEqual([["/"]]);
+    },
+  );
+
+  it("Given other text, then it says that is not an invite link and asks nothing", async () => {
+    const page = await open(JoinRoute, { paste: "1" });
+
+    await page.type("Invite link", "hello");
+    await page.press("Open the invite");
+
+    expect(page.text()).toContain("That's not an invite link");
+    expect(api.asked("previewInvite")).toEqual([]);
+  });
+});
+
+describe("a person in no business", () => {
+  it('Given a person in no business, when Today opens, then it offers Join a team and not "Coming soon"', async () => {
+    const page = await open(TodayRoute);
+
+    expect(page.text()).toContain("Join a team");
+    expect(page.text()).not.toContain("Coming soon");
+    await page.press("Paste an invite link");
+    expect(seen.router.push.mock.calls).toEqual([["/join?paste=1"]]);
+  });
+});

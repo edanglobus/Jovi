@@ -34,7 +34,7 @@ function JobBody() {
   return (
     <dl className="m-0 flex flex-col gap-4">
       {[
-        ["Customer", "Sarah Miller · (512) 201-4410"],
+        ["Customer", "Sarah Miller · 512-201-4410"],
         ["Address", "12 Oak St, Austin, TX 78701"],
         ["Time", "Today, 10:30 AM · about 1 hr"],
       ].map(([term, value]) => (
@@ -119,7 +119,7 @@ function WaitingJob() {
       <DrawerSection title="Details">
         <DrawerFacts
           items={[
-            { label: "Phone", value: <TextLink href="tel:+1">(512) 555-0148</TextLink> },
+            { label: "Phone", value: <TextLink href="tel:+1">512-555-0148</TextLink> },
             { label: "Address", value: "800 Congress Ave, Austin" },
             { label: "Notes", value: "Lost the only key.\nParking garage, level 2.", wide: true },
           ]}
@@ -260,7 +260,7 @@ function NewJobForm({ isOpen = false }: { isOpen?: boolean }) {
   return (
     <DrawerFields>
       <DrawerPair>
-        <Input label="Phone" defaultValue="(512) 201-4410" hint="4 past jobs, last $185.00" />
+        <Input label="Phone" defaultValue="512-201-4410" hint="4 past jobs, last $185.00" />
         <Input label="Name" defaultValue="Sarah Miller" />
       </DrawerPair>
       <Input label="Address" defaultValue="12 Oak St, Austin, TX 78701" hint="Same as last time" />

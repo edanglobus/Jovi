@@ -15,11 +15,13 @@ export interface StartRequest {
   mimeType: string;
   sizeBytes: number;
   sha256: string;
+  /** The tech the caller saw on the job: another one now saves nothing (B577). */
+  techId?: string | undefined;
 }
 
 export type StartAnswer =
   | ({ outcome: "started" } & FileTarget)
-  | { outcome: "taken" | "not_found" }
+  | { outcome: "taken" | "not_found" | "job_tech_changed" }
   | { outcome: "too_many_pending"; limit: "job" | "user" };
 
 export type FinishAnswer =

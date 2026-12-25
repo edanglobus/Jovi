@@ -25,5 +25,6 @@ export function useHelp() {
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => help.subscribe(redraw), [help]);
-  return { view: help.view(), setText: help.setText, send: help.send, emailUs: help.emailUs };
+  const { setText, send, emailUs, openLegal } = help;
+  return { view: help.view(), setText, send, emailUs, openLegal };
 }

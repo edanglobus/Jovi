@@ -1,10 +1,9 @@
 // The parts every page a customer opens from an email shares: receipt (B126) and estimate (B333).
 // Tiny HTML, no login, no script. The link token is never logged.
-import { PRODUCT_NAME } from "@jovi/shared";
+import { PRODUCT_NAME, usPhoneText } from "@jovi/shared";
 import type { Context } from "hono";
 import { escapeHtml } from "../../../../platform/html";
 import type { AppEnv } from "../../../../platform/http";
-import { phoneText } from "../../application/phone-text";
 
 const csp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 
@@ -79,7 +78,7 @@ const mark = (business: PageBusiness, logoUrl: string | null) =>
 export function businessHeader(business: PageBusiness, logoUrl: string | null) {
   const { name, phone, city, region } = business;
   const place = city && region ? `${city}, ${region}` : null;
-  const reach = [phone && phoneText(phone), place].filter(Boolean).join(" · ");
+  const reach = [phone && usPhoneText(phone), place].filter(Boolean).join(" · ");
   return `<div class="biz">${mark(business, logoUrl)}<div><div class="name">${escapeHtml(name)}</div>${reach ? `<div class="muted">${escapeHtml(reach)}</div>` : ""}</div></div>`;
 }
 

@@ -62,13 +62,17 @@ const businesses: AddressSuggestionResult[] = [
   },
 ];
 
+/** Good enough to order four addresses. */
+const awayFrom = (near: { lat: number; lng: number }, place: PlaceAddress) =>
+  Math.hypot(near.lat - place.lat, near.lng - place.lng);
+
 /** A few fixed US addresses, in memory; suggests those holding every typed word. Used in tests, local dev and when no key is set. */
 export function createFakeMapsProvider(): MapsProvider & { calls: SuggestInput[] } {
   const calls: SuggestInput[] = [];
   return {
     calls,
-    async suggest({ text, sessionToken, kind }) {
-      calls.push(kind === undefined ? { text, sessionToken } : { text, sessionToken, kind });
+    async suggest({ text, sessionToken, kind, near }) {
+      calls.push({ text, sessionToken, ...(kind && { kind }), ...(near && { near }) });
       // House numbers are left out: any number on a known street finds that street.
       const words = text
         .toLowerCase()
@@ -83,6 +87,7 @@ export function createFakeMapsProvider(): MapsProvider & { calls: SuggestInput[]
       }
       return places
         .filter((place) => words.every((word) => place.text.toLowerCase().includes(word)))
+        .sort((a, b) => (near ? awayFrom(near, a) - awayFrom(near, b) : 0))
         .slice(0, 5)
         .map(({ placeId, mainText, secondaryText }) => ({ placeId, mainText, secondaryText }));
     },

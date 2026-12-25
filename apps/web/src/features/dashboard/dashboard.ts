@@ -1,12 +1,12 @@
 // Which state Today shows and when it asks again. What it shows, in words: today.ts.
 // Specs: agent-os/specs/2026-12-14-2300-web-dashboard, 2026-12-22-2001-web-today-v4
-import type { Board, BusinessActions, Calendar } from "@jovi/shared";
+import { type Board, type BusinessActions, type Calendar, isGoneCode } from "@jovi/shared";
 import { t } from "../../i18n";
 import {
   firstBusinessWith,
+  heldState,
   msToNextMinute,
   type PageState,
-  pageState,
   type QueryView,
   viewAllBusiness,
 } from "../ui";
@@ -51,14 +51,11 @@ export const canCreateHere = (businesses: BusinessActions, businessId: string | 
 /** How often the board asks again while it shows: under 5 s (v0 acceptance F3, "live"). */
 export const DASHBOARD_REFRESH_MS = 4000;
 
-export const lostAccess = (errorCode: string | null) =>
-  errorCode === "not_found" || errorCode === "permission_denied";
-
 /** Ask again only while the tab is visible and access is not gone. */
 export const refreshEvery = (view: {
   visible: boolean;
   errorCode: string | null;
-}): number | false => (view.visible && !lostAccess(view.errorCode) ? DASHBOARD_REFRESH_MS : false);
+}): number | false => (view.visible && !isGoneCode(view.errorCode) ? DASHBOARD_REFRESH_MS : false);
 
 /** The page's states: the shared ones, a held board after a failed reload, and no business. */
 export type DashboardState = PageState | "stale" | "no_access";
@@ -68,11 +65,7 @@ export type DashboardState = PageState | "stale" | "no_access";
  * for no connection, stale banner for any other failure), unless access is gone (removed from
  * the business, or the permission taken away): then the held board goes too.
  */
-export function dashboardState(query: QueryView): DashboardState {
-  if (lostAccess(query.errorCode)) return "error";
-  const state = pageState(query);
-  return state === "error" && query.hasData ? "stale" : state;
-}
+export const dashboardState = (query: QueryView): DashboardState => heldState(query);
 
 /** The whole page's state from the board's read; no business first. */
 export function dashboardView(input: {
@@ -103,7 +96,7 @@ export function scheduleView(query: {
   data: Calendar | undefined;
   errorCode: string | null;
 }): ScheduleView {
-  if (query.data && !lostAccess(query.errorCode)) {
+  if (query.data && !isGoneCode(query.errorCode)) {
     return { show: "ready", calendar: query.data, stale: query.errorCode !== null };
   }
   return { show: query.errorCode === null ? "loading" : "failed" };

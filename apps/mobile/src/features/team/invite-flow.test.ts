@@ -40,7 +40,7 @@ import {
 } from "./fake-team";
 import { createInviteFlow } from "./invite-flow";
 
-const TYPED_PHONE = "(512) 555-0163";
+const TYPED_PHONE = "512-555-0163";
 const MESSAGE = "Bright Home Services invited you to join the team on Servlex:";
 const byWhatsApp = { channel: "whatsapp", phone: LUIS_PHONE } as const;
 const byText = { channel: "text", phone: LUIS_PHONE } as const;

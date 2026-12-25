@@ -13,6 +13,7 @@ import { createLogger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { outsideTransaction } from "../../../platform/outside-transaction";
 import { createTestEmailCap } from "../../../platform/testing";
+import { TryLater } from "../../../platform/try-later";
 import { createMessagingModule, readEstimateToken, subscribeMessaging } from "../index";
 
 type EmailFailReason = "rejected" | "not_allowed" | "unavailable";
@@ -88,10 +89,15 @@ function setup({
   facts = sendFacts() as Record<string, unknown>,
   emailFails,
   settleFails = false,
+  heldUntil,
+  holdFails = false,
 }: {
   facts?: Record<string, unknown>;
   emailFails?: EmailFailReason;
   settleFails?: boolean;
+  /** The day's emails are used up: this one waits until then (B525). */
+  heldUntil?: Date;
+  holdFails?: boolean;
 } = {}) {
   // A test may change these between two runs.
   const world = { facts, emailFails, settleFails };
@@ -100,6 +106,10 @@ function setup({
       if (world.settleFails) throw new Error("the database is down");
       return [{ answer: { outcome: "unchanged" } }];
     }
+    if (text.includes("hold_estimate_email")) {
+      if (holdFails) throw new Error("the database is down");
+      return [{ answer: { outcome: "held" } }];
+    }
     return text.includes("estimate_email") ? [{ answer: world.facts }] : [];
   });
   const sent: SentEmail[] = [];
@@ -107,6 +117,7 @@ function setup({
   const email = outsideTransaction("email", {
     async send(message: SentEmail) {
       tries += 1;
+      if (heldUntil) throw new TryLater(heldUntil);
       if (world.emailFails) throw emailSendFailed(world.emailFails);
       sent.push(structuredClone(message));
       return { providerMessageId: `fake-${sent.length}` };
@@ -135,9 +146,17 @@ function setup({
   /** How each email ended, as the database is told: business, estimate, email, failed. */
   const settled = () =>
     callsOf("settle_estimate_email").map((call) => [call.userId, ...call.params]);
+  /** Each saved wait: business, estimate, email, until. */
+  const held = () =>
+    callsOf("hold_estimate_email").map((call) => [
+      call.userId,
+      ...call.params.slice(0, 3),
+      new Date(call.params[3] as string | Date),
+    ]);
   return {
     world,
     settled,
+    held,
     sent,
     lines,
     reporter,
@@ -179,7 +198,7 @@ describe("estimate email", () => {
         "$469.81",
         "Valid until Jan 21, 2027",
         "View and approve",
-        "Questions? Call (512) 555-0100.",
+        "Questions? Call 512-555-0100.",
         "412 7th St",
         "Austin, TX 78701",
         email.unsubscribeUrl as string,
@@ -424,5 +443,36 @@ describe("how an estimate email ended (B532)", () => {
       idempotencyKey: `estimate-${ESTIMATE}`,
     });
     expect(refused.settled()).toEqual([["system", BUSINESS, ESTIMATE, null, true]]);
+  });
+});
+
+// B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+describe("an estimate email that waits (B525)", () => {
+  const until = new Date("2026-12-24T00:01:00.000Z");
+  const warnings = (lines: string[]) =>
+    lines.map((line) => JSON.parse(line)).filter((line) => line.severity === "WARNING");
+
+  it("Given an email that is held back, when it runs, then its wait is saved once and it still waits; one with room in the day saves none", async () => {
+    const full = setup({ heldUntil: until });
+    const room = setup();
+
+    await expect(full.run(emailAsked)).rejects.toMatchObject({ name: "TryLater", at: until });
+    await room.run(emailAsked);
+
+    expect(full.held()).toEqual([["system", BUSINESS, ESTIMATE, EMAIL, until]]);
+    expect([full.settled(), warnings(full.lines)]).toEqual([[], []]);
+    expect([room.sent.length, room.held()]).toEqual([1, []]);
+  });
+
+  it("Given a mark that can't be saved, when an email is held back, then it still waits, no try is spent and one warning is logged without address or name", async () => {
+    const { run, held, settled, lines } = setup({ heldUntil: until, holdFails: true });
+
+    // A TryLater gives the try back; any other error would spend one.
+    await expect(run(emailAsked)).rejects.toMatchObject({ name: "TryLater", at: until });
+
+    expect([held().length, settled()]).toEqual([1, []]);
+    expect(warnings(lines)).toHaveLength(1);
+    expect(JSON.stringify(warnings(lines))).toContain(ESTIMATE);
+    expect(lines.join("\n")).not.toMatch(/sarah|miller|example\.com/i);
   });
 });

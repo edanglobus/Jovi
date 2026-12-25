@@ -2,7 +2,13 @@
 // customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
 // B25; search last address and last job 20261215064100, B105; by_id money
 // and last job 20261223223000, B502), customers.edit (20261223230000, B503).
-import type { Customer, CustomerCard, CustomerLookup } from "@jovi/shared";
+// Company and properties: 20261225230000 (B620). Who typed the email: 20261226140000 (B596).
+import {
+  type Customer,
+  type CustomerCard,
+  type CustomerLookup,
+  customerPropertySchema,
+} from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
 import type {
@@ -20,6 +26,8 @@ const customerFields = {
   last_address: z.string().nullable(),
   job_count: z.int(),
   email: z.string().nullable(),
+  company: z.string().nullable(),
+  properties: z.array(customerPropertySchema),
 };
 
 const toCustomer = (c: z.infer<z.ZodObject<typeof customerFields>>): Customer => ({
@@ -30,6 +38,8 @@ const toCustomer = (c: z.infer<z.ZodObject<typeof customerFields>>): Customer =>
   pastJobCount: c.job_count,
   lastAddress: c.last_address,
   email: c.email,
+  company: c.company,
+  properties: c.properties,
 });
 
 /** customers.answer() as the API shape. Jobs reads it too (create job answers the customer). */
@@ -86,6 +96,7 @@ const searchAnswer = z
           id: z.uuid(),
           business_id: z.uuid(),
           name: z.string().nullable(),
+          company: z.string().nullable(),
           phone: z.string(),
           past_job_count: z.int(),
           last_address: z.string().nullable(),
@@ -99,6 +110,7 @@ const searchAnswer = z
             id: r.id,
             businessId: r.business_id,
             name: r.name,
+            company: r.company,
             phone: r.phone,
             pastJobCount: r.past_job_count,
             spentCents: r.spent_cents,
@@ -112,13 +124,19 @@ const searchAnswer = z
   .transform((a): CustomerSearchRows => a);
 
 /** The card: customers.by_id and customers.edit answer the same fields. */
-const cardFields = { ...customerFields, ...moneyFields, created_at: utcTime };
+const cardFields = {
+  ...customerFields,
+  ...moneyFields,
+  created_at: utcTime,
+  email_added_by: z.object({ name: z.string().nullable() }).nullable(),
+};
 
 const toCard = (c: z.infer<z.ZodObject<typeof cardFields>>): CustomerCard => ({
   ...toCustomer(c),
   spentCents: c.spent_cents,
   lastJob: c.last_job,
   createdAt: c.created_at,
+  emailAddedBy: c.email_added_by,
 });
 
 const byIdAnswer = z.discriminatedUnion("outcome", [

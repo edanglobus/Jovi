@@ -920,6 +920,96 @@ describe("nothing tells the tech the customer was known", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601). The phone's words are in
+// apps/mobile tech-job/job-details.test.ts.
+describe("the tech's own note", () => {
+  const NOTE = { notes: "Gate 42" };
+  const isOwnNote = async (s: Shop, who: Person, jobId: string) =>
+    (await ok<JobWork>(work(s, who, jobId))).isOwnNote;
+  const edit = (s: Shop, jobId: string, change: object) =>
+    ok(call(s.owner, "PATCH", `/v1/jobs/${jobId}`, { businessId: s.businessId, ...change }));
+
+  it("Given a tech added a job with a note, when they read it, then `isOwnNote` is true", async () => {
+    const s = await shop();
+    const { jobId } = await added(s, NOTE);
+
+    const view = await ok<JobWork>(work(s, s.ann, jobId));
+
+    expect(view.job.notes).toBe(NOTE.notes);
+    expect(view.isOwnNote).toBe(true);
+  });
+
+  it("Given the owner changed the note since, then `isOwnNote` is false", async () => {
+    const s = await shop();
+    const { jobId } = await added(s, NOTE);
+    await edit(s, jobId, { notes: "Gate 43" });
+
+    expect(await isOwnNote(s, s.ann, jobId)).toBe(false);
+  });
+
+  it("Given the owner changed only the time or the price, then `isOwnNote` is still true", async () => {
+    const s = await shop();
+    const { jobId } = await added(s, NOTE);
+    const scheduledAt = new Date(Date.now() + 5 * 3_600_000).toISOString();
+    await edit(s, jobId, { scheduledAt });
+    await edit(s, jobId, { quotedPriceCents: 9000 });
+
+    expect(await isOwnNote(s, s.ann, jobId)).toBe(true);
+  });
+
+  it("Given a job the office made, then `isOwnNote` is false", async () => {
+    const s = await shop();
+    const { jobId } = await sentJob(s, s.ann, NOTE);
+
+    expect(await isOwnNote(s, s.ann, jobId)).toBe(false);
+  });
+
+  it("Given a job Ann added that another tech holds now, when that tech reads it, then `isOwnNote` is false", async () => {
+    const s = await shop();
+    const { jobId } = await added(s, NOTE);
+    await giveTo(s, jobId, s.dan);
+
+    expect(await isOwnNote(s, s.dan, jobId)).toBe(false);
+  });
+
+  it("Given Ann gave the job back and took it again, then `isOwnNote` is true", async () => {
+    const s = await shop();
+    const { jobId } = await added(s, NOTE);
+    const { businessId } = s;
+    await handBack(s, s.ann, jobId);
+    const to = { businessId, techIds: [s.ann.userId] };
+    await ok(call(s.owner, "POST", `/v1/jobs/${jobId}/offers`, to), 201);
+    await ok(call(s.ann, "POST", `/v1/jobs/${jobId}/accept`, { businessId }));
+
+    expect(await isOwnNote(s, s.ann, jobId)).toBe(true);
+  });
+
+  it("Given a closed job, or one the tech doesn't hold, then `getJobWork` answers 404 as before", async () => {
+    const s = await shop();
+    const { jobId } = await added(s, NOTE);
+    const whileOpen = await isOwnNote(s, s.ann, jobId);
+
+    const notHeld = work(s, s.dan, jobId);
+    await refused(notHeld, 404, "not_found");
+    await close(s, s.ann, jobId);
+    await refused(work(s, s.ann, jobId), 404, "not_found");
+
+    expect(whileOpen).toBe(true);
+  });
+
+  // Holds today too: a guard.
+  it("Given a tech, when they ask for an added job's detail, then 403; its owner in business A asking for business B gets 404", async () => {
+    const s = await shop();
+    const other = await shop(s.world);
+    const { jobId } = await added(s);
+    const detail = (who: Person, businessId: string) =>
+      call(who, "GET", `/v1/jobs/${jobId}?businessId=${businessId}`);
+
+    await refused(detail(s.ann, s.businessId), 403, "permission_denied");
+    await refused(detail(s.owner, other.businessId), 404, "not_found");
+  });
+});
+
 describe("the owner's notice", () => {
   it("Given a job was added 20 seconds ago, then each person with `job.view_all` gets one `job_added` notice with the tech's name, job type and start; the adder gets none", async () => {
     const s = await shop();

@@ -3,7 +3,7 @@
 // Specs: agent-os/specs/2026-12-23-0017-web-new-job-short, 2026-12-23-2115-who-is-free-later
 import type { TechFreeAt, TodayTech } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { timeText } from "../ui";
+import { offThroughText, timeText } from "../ui";
 
 export const whoChoices = ["free", "one", "me", "none"] as const;
 export type Who = (typeof whoChoices)[number];
@@ -47,12 +47,14 @@ const freeText = (freeUntil: string | null, timeZone: string) =>
 /** "Free", "Free until 5:15 PM", "On a job now", "Not taking offers". */
 export function techLine(tech: TodayTech, timeZone: string): string {
   if (tech.now) return t("newJob.tech.onJob");
+  if (tech.offUntil) return offThroughText(tech.offUntil);
   if (!tech.available) return t("newJob.tech.off");
   return freeText(tech.freeUntil, timeZone);
 }
 
 /** The same at a chosen time (B499): "Free", "Free until 5:15 PM", "Busy then", "Not taking offers". */
 export function techThenLine(then: TechFreeAt, timeZone: string): string {
+  if (then.offUntil) return offThroughText(then.offUntil);
   if (!then.isFree) return t("jobs.who.busy");
   if (then.takesOffers === false) return t("newJob.tech.off");
   return freeText(then.freeUntil, timeZone);

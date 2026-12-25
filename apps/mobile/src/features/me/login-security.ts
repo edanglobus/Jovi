@@ -33,14 +33,14 @@ export interface LoginRow {
   value: string;
   /** The edit screen the row opens. */
   href: (typeof editHrefs)[LoginKey];
-  chevron: true;
-  accessibilityLabel: string;
 }
 
-function row(key: LoginKey, label: string, value: string): LoginRow {
-  const accessibilityLabel = t("me.login.row", { label, value });
-  return { key, label, value, href: editHrefs[key], chevron: true, accessibilityLabel };
-}
+const row = (key: LoginKey, label: string, value: string): LoginRow => ({
+  key,
+  label,
+  value,
+  href: editHrefs[key],
+});
 
 /** A row tapped: Email starts a new change, so a draft left from before is never filled in. */
 export function openLoginRow(

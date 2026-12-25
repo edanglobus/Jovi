@@ -1,3 +1,5 @@
+// Specs: agent-os/specs/2026-12-14-0300-job-status, 2026-12-24-0640-saved-moves-own-id (B577; what the
+// database keeps after a refusal is in job-status.routes.db.test.ts)
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
@@ -13,6 +15,10 @@ const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const ARRIVED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 const DANS_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
+const OLIVES_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
+const MIKES_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
+const MIKES_ARRIVED_JOB = "0193b6a0-7c00-7000-8000-0000000000c6";
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000a5";
 const TYPE = "0193b6a0-7c00-7000-8000-0000000000e1";
 const CARLA = "0193b6a0-7c00-7000-8000-0000000000f1";
 
@@ -22,14 +28,14 @@ const callers: Record<string, Caller> = {
   viewer: { userId: OLIVE, businesses: { [BUSINESS]: ["job.view_all"] } },
 };
 
-const savedJob = (status: string) => ({
+const savedJob = (status: string, techId = ANN) => ({
   id: JOB,
   business_id: BUSINESS,
   number: 1042,
   customer_id: CARLA,
   job_type_id: TYPE,
   status,
-  tech_id: ANN,
+  tech_id: techId,
   address: "1 Main St",
   scheduled_at: null,
   urgent: false,
@@ -42,10 +48,17 @@ const savedJob = (status: string) => ({
   duration_minutes: 60,
 });
 
-/** Answers like jobs.move_status. Ann's c2 is already arrived; c3 is Dan's. */
+/** Whose job it is now, for the jobs that are not Ann's. */
+const techNow: Record<string, string> = { [OLIVES_JOB]: OLIVE, [MIKES_JOB]: MIKE };
+
+/** Answers like jobs.move_status. Ann's c2 and Mike's c6 are already arrived; c3 is Dan's. */
 function moveAnswer(params: readonly unknown[]) {
   const [, job, status] = params;
-  if (job === ARRIVED_JOB && status === "on_the_way") return { outcome: "illegal" };
+  if ((job === ARRIVED_JOB || job === MIKES_ARRIVED_JOB) && status === "on_the_way") {
+    return { outcome: "illegal" };
+  }
+  const tech = techNow[String(job)];
+  if (tech) return { outcome: "moved", job: savedJob(String(status), tech) };
   if (job !== JOB && job !== ARRIVED_JOB && job !== DANS_JOB) return { outcome: "not_found" };
   return { outcome: "moved", job: savedJob(String(status)) };
 }
@@ -135,5 +148,45 @@ describe("POST /v1/jobs/{jobId}/status", () => {
     expect(response.status).toBe(200);
     const answer = (await response.json()) as { job: { number?: number } };
     expect(answer.job.number).toBe(1042);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577)
+describe("a move is for the tech the person saw", () => {
+  const oliveMoves = (job: string, more: Record<string, unknown> = {}) =>
+    setup().post(job, { ...move("on_the_way"), ...more }, "olive");
+
+  it("Given Olive's own job, when she moves it with her id as `techId`, then it moves", async () => {
+    const response = await oliveMoves(OLIVES_JOB, { techId: OLIVE });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ job: { status: "on_the_way", techId: OLIVE } });
+  });
+
+  it("Given a job that is Mike's now, when Olive moves it with her id, then 409 `job_tech_changed`, and the answer does not say who has it", async () => {
+    const response = await oliveMoves(MIKES_JOB, { techId: OLIVE });
+
+    expect(response.status).toBe(409);
+    expect(await response.clone().text()).not.toContain(MIKE);
+    expect((await errorOf(response)).code).toBe("job_tech_changed");
+  });
+
+  it("Given Mike's job, when Olive moves it with no `techId`, then it moves, as today", async () => {
+    const response = await oliveMoves(MIKES_JOB);
+
+    expect(response.status).toBe(200);
+  });
+
+  it("Given Mike's arrived job, when Olive sends on the way with her id, then 409 `illegal_status_change`", async () => {
+    const response = await oliveMoves(MIKES_ARRIVED_JOB, { techId: OLIVE });
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("illegal_status_change");
+  });
+
+  it("Given Olive's own job, when she moves it with her id in upper case, then it moves", async () => {
+    const response = await oliveMoves(OLIVES_JOB, { techId: OLIVE.toUpperCase() });
+
+    expect(response.status).toBe(200);
   });
 });
