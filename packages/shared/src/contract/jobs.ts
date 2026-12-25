@@ -2061,7 +2061,7 @@ export const saveFilters = defineRoute({
   access: "signed_in",
   body: z.object({
     businessId: z.uuid(),
-    name: z.string().trim().min(1).max(60),
+    name: cleanLine(z.string().trim().min(1).max(60)),
     filters: newSavedJobFiltersSchema,
   }),
   response: { status: 200, schema: z.object({ savedFilter: savedFilterSchema }) },
@@ -2100,7 +2100,7 @@ export const suggestAddresses = defineRoute({
   access: ["job.create", "job.add_own"],
   body: z.object({
     businessId: z.uuid(),
-    text: z.string().trim().min(3).max(200),
+    text: cleanLine(z.string().trim().min(3).max(200)),
     sessionToken: addressSessionToken,
   }),
   response: {

@@ -500,3 +500,16 @@ describe("Logo row (B148)", () => {
     ]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+describe("odd characters in the logo's file name (B595)", () => {
+  it("Given a logo file whose name has an odd character, when it is sent, then the file name is clean; with nothing left it is `logo`", async () => {
+    await show();
+
+    await pick(png("Key\tPro\u0007.png", 10 * KB));
+    await pick(png("\u0007\u0001", 10 * KB));
+
+    const names = Object.values(started).map((one) => one.fileName);
+    expect(names).toEqual(["Key Pro .png", "logo"]);
+  });
+});

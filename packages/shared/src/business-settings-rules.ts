@@ -29,18 +29,18 @@ const NEEDED_ADDRESS_FIELDS = ["street", "city", "region", "postalCode"] as cons
 export type NeededAddressField = (typeof NEEDED_ADDRESS_FIELDS)[number];
 
 export const missingAddressFields = (form: AddressForm): NeededAddressField[] =>
-  NEEDED_ADDRESS_FIELDS.filter((field) => form[field].trim() === "");
+  NEEDED_ADDRESS_FIELDS.filter((field) => oneLine(form[field]) === "");
 
 /** US pilot: a first address is a US one; a saved country is never changed here. */
 const DEFAULT_COUNTRY = "US";
 
 /** The whole address, as the API wants it: never one part. */
 export const addressBody = (form: AddressForm, saved: BusinessAddress | null): BusinessAddress => ({
-  street: form.street.trim(),
-  unit: form.unit.trim() || null,
-  city: form.city.trim(),
-  region: form.region.trim(),
-  postalCode: form.postalCode.trim(),
+  street: oneLine(form.street),
+  unit: oneLine(form.unit) || null,
+  city: oneLine(form.city),
+  region: oneLine(form.region),
+  postalCode: oneLine(form.postalCode),
   country: saved?.country ?? DEFAULT_COUNTRY,
 });
 
@@ -49,19 +49,26 @@ export const PLACE_SEARCH_MIN_LENGTH = 3;
 /** ...300 ms after the last key, as the address search does (each call is billed). */
 export const PLACE_SEARCH_WAIT_MS = 300;
 
-/** The search text as asked: trimmed, or nothing when too short. */
+/** A business or address search as asked: cleaned, or nothing when too short (an emoji is one character). */
 export function placeSearchText(text: string): string | undefined {
-  const trimmed = text.trim();
-  return trimmed.length >= PLACE_SEARCH_MIN_LENGTH ? trimmed : undefined;
+  const asked = oneLine(text);
+  return [...asked].length >= PLACE_SEARCH_MIN_LENGTH ? asked : undefined;
 }
+
+/** A place saved before the API refused odd characters can be picked again. */
+const cleanPlace = (place: GooglePlace): GooglePlace => ({
+  ...place,
+  name: oneLine(place.name),
+  address: place.address === null ? null : oneLine(place.address) || null,
+});
 
 /** The places to pick from: the picked one first when the search did not find it. */
 export function placeCards(
   picked: GooglePlace | null,
   found: readonly GooglePlace[],
 ): GooglePlace[] {
-  if (!picked || found.some((place) => place.placeId === picked.placeId)) return [...found];
-  return [picked, ...found];
+  const isFound = !picked || found.some((place) => place.placeId === picked.placeId);
+  return (isFound ? found : [picked, ...found]).map(cleanPlace);
 }
 
 /** The time zones of the US pilot, east to west, with a key each app has its word for. */

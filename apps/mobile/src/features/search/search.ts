@@ -182,7 +182,8 @@ export function pickChips(picks: SearchPicks, ctx: SearchContext): string[] {
  */
 export function saveName(picks: SearchPicks): string {
   return [
-    picks.tech?.name ?? null,
+    // A name saved before the API refused odd characters.
+    picks.tech ? oneLine(picks.tech.name) || null : null,
     picks.payment ? paymentLabel(picks.payment).toLowerCase() : null,
     picks.date ? t(`search.saveDate.${picks.date}`) : null,
     picks.status ? statusLabel(picks.status).toLowerCase() : null,

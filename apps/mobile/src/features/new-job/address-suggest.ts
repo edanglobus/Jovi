@@ -1,6 +1,6 @@
 // The rows under the New job address field (B82): the customer's last address first, then the
 // customer's properties and the API's suggestions. Pure, so it is tested without React.
-import type { AddressSuggestion, CustomerProperty } from "@jovi/shared";
+import { type AddressSuggestion, type CustomerProperty, placeSearchText } from "@jovi/shared";
 
 export type AddressRow =
   | { kind: "past"; text: string }
@@ -8,8 +8,6 @@ export type AddressRow =
   | { kind: "property"; text: string; label: string | null }
   | ({ kind: "suggestion" } & AddressSuggestion);
 
-/** Fewer typed characters than this: no suggestions are asked (the API refuses them too). */
-export const MIN_ADDRESS_CHARS = 3;
 const MAX_SUGGESTION_ROWS = 5;
 
 /** The text a suggestion fills in when its full address can't be read. */
@@ -34,7 +32,7 @@ export function addressRows(input: {
     ...(lastAddress ? [{ kind: "past" as const, text: lastAddress }] : []),
     ...propertyRows(input.properties.filter(({ address }) => !same(address, lastAddress ?? ""))),
   ];
-  if (input.typed.trim().length < MIN_ADDRESS_CHARS) return saved;
+  if (placeSearchText(input.typed) === undefined) return saved;
   const isSaved = (text: string) =>
     saved.some((row) => row.kind !== "suggestion" && same(row.text, text));
   const suggestions = input.suggestions

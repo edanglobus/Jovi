@@ -5,11 +5,15 @@ import {
   type BusinessLogo,
   businessLogoFile,
   finishBusinessLogo,
+  oneLine,
   startBusinessLogo,
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { t } from "../../i18n";
 import { getWebAuth } from "../auth";
+
+/** For a file whose name has nothing left once cleaned: a good picture is not refused for its name. */
+const NO_FILE_NAME = "logo";
 
 const KB = 1024;
 const MB = 1024 * KB;
@@ -68,7 +72,12 @@ export async function sendBusinessLogo(
   const id = crypto.randomUUID();
   const started = await getApi().call(startBusinessLogo, {
     params: { businessId },
-    body: { id, fileName: file.name, mimeType: file.type as "image/png", sizeBytes: file.size },
+    body: {
+      id,
+      fileName: oneLine(file.name) || NO_FILE_NAME,
+      mimeType: file.type as "image/png",
+      sizeBytes: file.size,
+    },
   });
   if (!started.ok) return { kind: started.status === 400 ? "refused" : "failed" };
   if (!(await put(started.value.upload.url, file, signal))) return { kind: "failed" };
