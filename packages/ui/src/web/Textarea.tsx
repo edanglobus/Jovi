@@ -38,7 +38,7 @@ export function Textarea({
         aria-describedby={lineId}
         className={cn(
           "m-0 box-border w-full resize-y rounded-control border border-border-strong bg-bg-surface px-3 py-2.5 font-sans text-body-small text-text-primary outline-none",
-          "placeholder:text-text-placeholder focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50",
+          "placeholder:text-text-quaternary focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50",
           error && "border-status-danger",
         )}
         {...props}
