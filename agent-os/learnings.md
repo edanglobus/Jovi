@@ -1334,3 +1334,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-25 [db] (B627) a job's place in a list is `jobs.shown_start`, never `job_start` alone: a list, its date filter and its day group must use the same one, or a row stands under a day that its filter leaves out
 - 2026-12-25 [web] (B620) a save closed the edit form before the card was read again, so a second edit started from the old card and undid the first -> put the save's answer in the query cache before you close
 - 2026-12-25 [db] (B620) a company stood in for a missing name everywhere, and "Hi Oak," and "Oak M." came out -> text that shortens a person's name reads `customers.person_name_of`, all else `customers.name_of`
+- 2026-12-25 [git] (B620) a pre-push hook in a worktree sets `GIT_DIR`, so script tests that make their own repo committed into this one and made it bare -> a test that runs git drops every `GIT_*` variable first
