@@ -100,7 +100,8 @@ export function useDataTable<Row extends object>({
     pickAll: (on: boolean) => table.toggleAllPageRowsSelected(on),
     pages: {
       current: pagination.pageIndex + 1,
-      count: table.getPageCount(),
+      // The API's count can shrink under the page shown: never "Page 3 of 2".
+      count: Math.max(table.getPageCount(), pagination.pageIndex + 1),
       onPrevious: table.getCanPreviousPage() ? () => table.previousPage() : undefined,
       onNext: table.getCanNextPage() ? () => table.nextPage() : undefined,
     },
