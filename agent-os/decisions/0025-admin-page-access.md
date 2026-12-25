@@ -1,6 +1,6 @@
 # 0025 Who may open the admin page
 
-Status: proposed (Edan decides)
+Status: accepted (Edan, 2026-12-25: people added by hand in Supabase, as recommended)
 Date: 2026-12-25
 
 ## Context
