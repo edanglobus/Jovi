@@ -31,17 +31,19 @@ Byte copies in `fonts/`, as Inter is, all under the SIL Open Font License 1.1:
 ## Which text takes the new path
 
 Text whose every letter is in Inter is drawn exactly as today: **same bytes** as before (spike: equal), so a resend
-of a sent invoice changes nothing. Any other text goes through one new file, `any-script.ts`:
+of a sent invoice changes nothing. Any other text goes through one new file, `any-script.ts` (the
+font files and which font has a letter are in `fonts.ts`):
 
-1. **Clean** as today (NFC, tabs, new lines). Invisible direction marks and joiners (U+200C to U+200F, U+202A to
-   U+202E, U+2066 to U+2069) are not missing letters: they steer the layout and print nothing
-2. **Order**: Unicode bidi levels from `bidi-js` 1.1.0 (MIT, no dependencies). Each line of the input has its own
+1. **Clean** as today (NFC, tabs, new lines). Invisible signs (Unicode `Default_Ignorable_Code_Point`: U+200B to
+   U+200F, U+202A to U+202E, U+2060 to U+2069, U+FEFF, variation selectors such as U+FE0F) are not missing letters:
+   they steer the layout and print nothing
+2. **Order**: Unicode bidi levels from `bidi-js` 1.1.0 (MIT). Each line of the input has its own
    direction, from its first strong letter: "דני Plumbing 24/7" starts at the right, "Ben (בן) Cohen" at the left
 3. **Wrap** in reading order, before any turning around, with `linebreak` 2.2.0 (MIT). It is the version `pdfkit`
    already brings, now a direct dependency. Chinese breaks between letters and never starts a line with "。". A
    word wider than the cell is cut between whole letters (`Intl.Segmenter`), never between a letter and its mark
 4. **Runs**: each line splits where the level or the font changes. Font of a letter: Inter if it has it, else by
-   script. Spaces and marks stay in the run before them
+   script. Spaces and marks stay in the run before them, if its font has them
 5. **Draw** the runs left to right in seen order. In a right-to-left run brackets are mirrored
 
 ### Traps the spike found
@@ -70,8 +72,10 @@ Emoji, Thai, Hindi, Armenian, Georgian and every other script, and the rare lett
 - At start: Inter is read as today; the other files are only checked to be there, so a broken image fails the CI
   `/health` smoke test and not the first Hebrew invoice
 - A script's file is read at its first letter and kept for the life of the process: at most 17 MB of the 512 MB
-- Measure each piece between two breaks once and add up; measuring the growing
-  line again was slower (largest Arabic invoice: 1.8 s, not 1.2 s)
+- Add up the words to find the break, then measure the line itself as it is drawn. A too long word is cut by measuring
+  its first part joined: Arabic letters measured alone are narrower, and the spike's lines ran out of the column
+- `pdfkit` takes a parsed font, so a Noto font is parsed once per process, not once per PDF
+- The writer lets other work run after each item row
 
 | Spike, this machine (`tsx`)   | Time          | File   |
 | ----------------------------- | ------------- | ------ |
@@ -82,9 +86,9 @@ Emoji, Thai, Hindi, Armenian, Georgian and every other script, and the rare lett
 | 50 lines of 200, Arabic       | 1.2 s         | 117 KB |
 | 50 lines, 3,000 Chinese signs | 0.8 s, 222 MB | 652 KB |
 
-Memory of the whole process: 127 MB after Latin invoices, 160 MB with all fonts, up to 260 MB after the largest ones.
-The queue builds one PDF at a time, so this holds. The largest Arabic invoice blocks the process for about a second;
-if that ever shows, a worker thread is the fix.
+Memory of the whole process: 127 MB after Latin invoices, 160 MB with all fonts, up to 290 MB after the largest ones.
+The queue builds one PDF at a time, so this holds. As built, the largest invoices take 0.2 to 1 s, and nothing blocks
+the process for longer than about 0.2 s (first use of all five scripts, or a note that is one word of 1,000 letters).
 
 Limit: about 5,000 **different** Chinese signs in one invoice pass 1 MB, and the writer throws as today. A real
 invoice has a few hundred.

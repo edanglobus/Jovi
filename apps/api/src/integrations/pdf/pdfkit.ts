@@ -1,8 +1,9 @@
 // pdfkit adapter: one US Letter invoice, layout of design/v4/v0-release/web-invoice.png.
-// Fonts: byte copies of @expo-google-fonts/inter 0.4.3 (OFL, fonts/LICENSE_FONT), as in the phone
-// app. tsup copies them and pdfkit's data.trie next to the bundled server.js.
-import { readFileSync } from "node:fs";
+// Text in Inter's letters is laid out by pdfkit, any other by any-script.ts.
+import { setImmediate as letOthersRun } from "node:timers/promises";
 import PDFDocument from "pdfkit";
+import { createAnyScript, isInvisible, type Line } from "./any-script";
+import { createFonts, type Fonts } from "./fonts";
 import { PDF_MAX_BYTES, type PdfDocument, type PdfWriter } from "./port";
 
 const MARGIN = 54;
@@ -29,37 +30,20 @@ interface TextStyle {
   width?: number;
   align?: "left" | "right";
 }
-interface Fonts {
-  regular: Buffer;
-  bold: Buffer;
-}
-/** The fontkit font inside pdfkit's current font; pdfkit has no public way to ask for a letter. */
-type InnerFont = { _font: { font: { hasGlyphForCodePoint(code: number): boolean } } };
 
-const readFont = (name: string) => readFileSync(new URL(`./fonts/${name}`, import.meta.url));
-
-function openPdf(fonts: Fonts, options: PDFKit.PDFDocumentOptions = {}): Pdf {
+function openPdf({ inter }: Fonts, options: PDFKit.PDFDocumentOptions): Pdf {
   // A first font of our own: with none given pdfkit loads Helvetica from a file we don't ship.
-  const font = fonts.regular as unknown as string;
+  const font = inter.regular.source as unknown as string;
   return new PDFDocument({ size: "LETTER", margin: MARGIN, font, ...options });
 }
 
-/** Tells whether both fonts have the letter. */
-function createLetterCheck(fonts: Fonts) {
-  const inner = [fonts.regular, fonts.bold].map(
-    (font) =>
-      (openPdf(fonts, { autoFirstPage: false }).font(font) as unknown as InnerFont)._font.font,
-  );
-  return (code: number) => inner.every((font) => font.hasGlyphForCodePoint(code));
-}
-
 /** The document with "?" for each character the fonts lack, and how many there were. */
-function printable(document: PdfDocument, hasLetter: (code: number) => boolean) {
+function printable(document: PdfDocument, fonts: Fonts) {
   let missing = 0;
   const clean = (text: string) =>
     [...text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/\t/g, " ")]
       .map((letter) => {
-        if (letter === "\n" || hasLetter(letter.codePointAt(0) as number)) return letter;
+        if (letter === "\n" || isInvisible(letter) || fonts.faceOf(letter, false)) return letter;
         missing += 1;
         return "?";
       })
@@ -77,7 +61,38 @@ function printable(document: PdfDocument, hasLetter: (code: number) => boolean) 
 function createPage(pdf: Pdf, fonts: Fonts) {
   let y = MARGIN;
   const set = ({ size = 10, bold = false, color = INK }: TextStyle) =>
-    pdf.font(bold ? fonts.bold : fonts.regular, size).fillColor(color);
+    pdf.font(fonts.inter[bold ? "bold" : "regular"].source, size).fillColor(color);
+
+  const anyScript = createAnyScript(pdf, fonts);
+  const isPlain = (text: string) =>
+    [...text].every((letter) => letter === "\n" || fonts.isInter(letter));
+  // A row asks for its height and is then drawn: the same lines both times.
+  const kept = new Map<string, Line[]>();
+  const linesOf = (text: string, { size = 10, bold = false, width = WIDTH }: TextStyle) => {
+    const key = JSON.stringify([text, size, bold, width]);
+    const lines = kept.get(key) ?? anyScript.linesOf(text, { size, bold, width });
+    kept.set(key, lines);
+    return lines;
+  };
+  /** Inter's line height and baseline for every script, so rows stay even. */
+  function drawAnyScript(text: string, x: number, style: TextStyle, at: number) {
+    const { size = 10, color = INK, width = WIDTH, align = "left" } = style;
+    const lines = linesOf(text, style);
+    const lineHeight = set(style).currentLineHeight(true);
+    const ascent = fonts.inter.regular.ascent * size;
+    let top = at;
+    for (const line of lines) {
+      if (top + lineHeight > BOTTOM) {
+        pdf.addPage();
+        top = MARGIN;
+      }
+      const left = align === "right" ? x + width - line.width : x;
+      anyScript.draw(line, left, top + ascent, size, color);
+      top += lineHeight;
+    }
+    return top;
+  }
+
   const page = {
     get y() {
       return y;
@@ -86,9 +101,12 @@ function createPage(pdf: Pdf, fonts: Fonts) {
       y = value;
     },
     height: (text: string, style: TextStyle) =>
-      set(style).heightOfString(text, { width: style.width ?? WIDTH }),
+      isPlain(text)
+        ? set(style).heightOfString(text, { width: style.width ?? WIDTH })
+        : linesOf(text, style).length * set(style).currentLineHeight(true),
     /** Draws at x and answers where the text ends; does not move y. */
     text(text: string, x: number, style: TextStyle, at = y) {
+      if (!isPlain(text)) return drawAnyScript(text, x, style, at);
       const { width = WIDTH, align = "left" } = style;
       set(style).text(text, x, at, { width, align });
       return pdf.y;
@@ -130,7 +148,7 @@ function drawHead(page: Page, { business, number, date, billTo }: PdfDocument) {
   page.y += 22;
 }
 
-function drawLines(page: Page, lines: PdfDocument["lines"]) {
+async function drawLines(page: Page, lines: PdfDocument["lines"]) {
   const titles = () => {
     for (const { title, x, width, align } of columns) {
       page.text(title, x, { width, align, size: 9, color: MUTED });
@@ -148,6 +166,8 @@ function drawLines(page: Page, lines: PdfDocument["lines"]) {
     }
     page.y += height;
     page.rule();
+    // The largest invoice takes a second or more: other requests go between its rows.
+    await letOthersRun();
   }
 }
 
@@ -173,7 +193,7 @@ function drawSums(page: Page, { sums, status }: PdfDocument) {
 function drawEnd(page: Page, { note, questions }: PdfDocument) {
   for (const part of [note, questions]) {
     if (!part) continue;
-    // One line must fit; pdfkit itself carries a longer note on to the next page.
+    // One line must fit; `text` carries a longer note on to the next page.
     page.y += 24;
     page.fit(14);
     page.y = page.text(part, MARGIN, { color: MUTED });
@@ -194,18 +214,17 @@ async function bytesOf(pdf: Pdf): Promise<Uint8Array> {
 
 export function createPdfKitWriter(): PdfWriter {
   // Read and parsed now, so a missing or broken font stops the start, not the first invoice.
-  const fonts = { regular: readFont("Inter_400Regular.ttf"), bold: readFont("Inter_700Bold.ttf") };
-  const hasLetter = createLetterCheck(fonts);
+  const fonts = createFonts();
   return {
     async write(input) {
-      const { document, missing } = printable(input, hasLetter);
+      const { document, missing } = printable(input, fonts);
       const madeAt = new Date(document.madeAt);
       const pdf = openPdf(fonts, {
         info: { Title: `Invoice ${document.number}`, CreationDate: madeAt, ModDate: madeAt },
       });
       const page = createPage(pdf, fonts);
       drawHead(page, document);
-      drawLines(page, document.lines);
+      await drawLines(page, document.lines);
       drawSums(page, document);
       drawEnd(page, document);
       pdf.end();
