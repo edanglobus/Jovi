@@ -29,7 +29,7 @@ migration job yet, so there the migration is applied by hand before the API.
 ## Out of scope
 
 - The screens that show or set a tech's percent (the job's tech share, Team, the business default's text, Insights of one
-  tech) still show a percent for an owner that no close uses: B642
+  tech) still show a percent for an owner that no close uses: B652
 - A corrected amount of such a job moves no balance, so, like every correction with no difference, it writes no ledger
   line: the reason is not kept, the audit log has the change
 
