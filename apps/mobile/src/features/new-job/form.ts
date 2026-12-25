@@ -21,6 +21,8 @@ import {
   oneLine,
   type RandomBytes,
   toE164,
+  typedFieldProblems,
+  typedFieldValues,
   uuidv7,
   whenChoices,
 } from "@jovi/shared";
@@ -142,20 +144,9 @@ export function lookupPhone(phone: string): string | null {
   return parsed.ok ? parsed.value : null;
 }
 
-const isNumber = (value: string | boolean) =>
-  typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim());
-
-/** Required custom fields left empty and number fields holding text. */
-function customFieldProblems(draft: NewJobDraft, jobType: JobType | undefined) {
-  const problems: Record<string, FormProblem> = {};
-  for (const field of jobType?.fields ?? []) {
-    const value = draft.customFields[field.key];
-    const path = `customFields.${field.key}`;
-    if (value === undefined || blank(value)) {
-      if (field.required) problems[path] = "required";
-    } else if (field.type === "number" && !isNumber(value)) problems[path] = "numberInvalid";
-  }
-  return problems;
+function phoneProblem(phone: string): FormProblem | null {
+  if (blank(phone)) return "required";
+  return lookupPhone(phone) === null ? "phoneInvalid" : null;
 }
 
 /** What blocks sending, by field path. Empty: the form may be sent. */
@@ -165,15 +156,15 @@ export function formProblems(
   now: Date = new Date(),
 ): Record<string, FormProblem> {
   const problems: Record<string, FormProblem> = {};
-  if (blank(draft.phone)) problems.phone = "required";
-  else if (lookupPhone(draft.phone) === null) problems.phone = "phoneInvalid";
+  const phone = phoneProblem(draft.phone);
+  if (phone) problems.phone = phone;
   if (!blank(draft.customerEmail) && !customerEmailSchema.safeParse(draft.customerEmail).success)
     problems.customerEmail = "emailInvalid";
   if (blank(draft.street)) problems.address = "required";
   if (draft.jobTypeId === null) problems.jobTypeId = "required";
   // Picked, but not in the loaded list (still loading, failed, or deleted since the draft).
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
-  Object.assign(problems, customFieldProblems(draft, jobType));
+  Object.assign(problems, typedFieldProblems(draft.customFields, jobType?.fields ?? []));
   if (centsOfText(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
   if (
     draft.durationMinutes !== null &&
@@ -229,9 +220,13 @@ export function fillFromCustomer(draft: NewJobDraft, customer: Customer): NewJob
   return { ...withStreet(draft, address), customerName: name };
 }
 
+/** Is it their last address, or one of their properties (B620)? */
+const isTheirs = (street: string, customer: Customer): boolean =>
+  isLastAddress(street, customer) || customer.properties.some(({ address }) => address === street);
+
 /** Takes out the customer's name, and their address with the apt note that belongs to it. */
 const withoutCustomer = (draft: NewJobDraft, customer: Customer): NewJobDraft => ({
-  ...(isLastAddress(draft.street, customer) ? { ...withStreet(draft, ""), aptNote: "" } : draft),
+  ...(isTheirs(draft.street, customer) ? { ...withStreet(draft, ""), aptNote: "" } : draft),
   customerName: draft.customerName === customer.name ? "" : draft.customerName,
 });
 
@@ -306,18 +301,6 @@ export function usualPrice(jobType: JobType | undefined): string {
   });
 }
 
-/** Only this job type's fields, blanks left out, numbers as numbers. */
-function customFieldValues(draft: NewJobDraft, jobType: JobType) {
-  const values: Record<string, string | number | boolean> = {};
-  for (const field of jobType.fields) {
-    const value = draft.customFields[field.key];
-    if (value === undefined || blank(value)) continue;
-    if (typeof value !== "string") values[field.key] = value;
-    else values[field.key] = field.type === "number" ? Number(value.trim()) : oneLine(value);
-  }
-  return values;
-}
-
 const optional = (value: string) => (blank(value) ? undefined : value.trim());
 
 /** The Create job body. Call after formProblems is empty. */
@@ -331,7 +314,7 @@ export function toCreateBody(
   const body: z.input<typeof createJob.body> = {
     id: draft.id,
     businessId: options.businessId,
-    // Sent as E.164, so "(555) 123-4567" and "5551234567" are one customer (F1).
+    // Sent as E.164, so "555-123-4567" and "5551234567" are one customer (F1).
     phone: lookupPhone(draft.phone) ?? draft.phone,
     customerName: optional(oneLine(draft.customerName)),
     customerEmail: blank(draft.customerEmail)
@@ -345,7 +328,7 @@ export function toCreateBody(
     quotedPriceCents: cents ?? undefined,
     leadSource: draft.leadSource ?? undefined,
     notes: optional(cleanLines(draft.notes)),
-    customFields: customFieldValues(draft, options.jobType),
+    customFields: typedFieldValues(draft.customFields, options.jobType.fields),
     // Always the shown length, so the job is booked for what the owner saw.
     durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,

@@ -87,6 +87,11 @@ export function useDashboard() {
     can: {
       assign: actions.includes("job.assign"),
       create: canCreateHere(businesses, businessId),
+      /** Which jobs this person closes, by their status. */
+      close: {
+        canClose: actions.includes("job.close"),
+        canSeeAll: actions.includes("job.view_all"),
+      },
       money,
       settle: actions.includes("settlement.manage"),
     },

@@ -37,7 +37,15 @@ const rows = (
       bar="info"
       title="Sarah Miller"
       line="Lockout · Dani"
-      end={<Badge tone="info">In progress</Badge>}
+      onOpen={() => undefined}
+      end={
+        <>
+          <Badge tone="info">In progress</Badge>
+          <Button variant="secondary" size="sm">
+            Close job
+          </Button>
+        </>
+      }
       amount="$185.00"
     />
     <ListRow

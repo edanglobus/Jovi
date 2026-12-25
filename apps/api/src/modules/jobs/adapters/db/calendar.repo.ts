@@ -1,4 +1,4 @@
-// Postgres side of CalendarRepo: jobs.calendar (newest: migration 20261223239000).
+// Postgres side of CalendarRepo: jobs.calendar (newest: migration 20261225210000).
 import { type Calendar, type CalendarJob, jobStatuses } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -14,6 +14,7 @@ const calendarRow = z
     job_type: z.object({ name: z.string(), icon: z.string() }),
     address: z.string(),
     start: utc,
+    planned_start: utc.nullish(),
     minutes: z.int().min(1),
     quoted_price_cents: z.int().min(0).nullable(),
     offered_to: z.int().min(0),
@@ -30,6 +31,7 @@ const calendarRow = z
       jobType: r.job_type,
       address: r.address,
       start: r.start,
+      ...(r.planned_start && { plannedStart: r.planned_start }),
       minutes: r.minutes,
       quotedPriceCents: r.quoted_price_cents,
       offeredTo: r.offered_to,

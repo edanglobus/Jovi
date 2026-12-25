@@ -18,6 +18,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { EstimateCard } from "../../estimates";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import { editJobButton, type OwnerJobRow, ownerJobStateCard, ownerJobView } from "../owner-job";
@@ -49,11 +50,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
           tone={card.tone}
           title={card.title}
           body={card.body}
-          action={
-            card.action
-              ? { label: card.action.label, variant: "accent", onPress: owner.refetch }
-              : null
-          }
+          action={card.action ? { label: card.action.label, onPress: owner.refetch } : null}
         />
       </SafeAreaView>
     );
@@ -71,6 +68,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
             {view.jobType}
           </Text>
           {view.customerLine ? <Text style={styles.muted}>{view.customerLine}</Text> : null}
+          {view.addedLine ? <Text style={styles.muted}>{view.addedLine}</Text> : null}
         </View>
         {view.givenBack ? (
           <View style={styles.banner}>
@@ -91,6 +89,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
             />
           ))}
         </View>
+        <EstimateCard businessId={businessId} jobId={jobId} status={job.status} />
         {edit ? (
           <Button variant="outline" label={edit.label} onPress={() => router.push(edit.route)} />
         ) : null}

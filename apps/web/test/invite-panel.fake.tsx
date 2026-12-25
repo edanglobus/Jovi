@@ -130,7 +130,7 @@ export const BUTTONS = {
   Email: "Send email invite",
 } as const;
 export type Way = keyof typeof BUTTONS;
-export const LUIS_TYPED = "(512) 555-0163";
+export const LUIS_TYPED = "512-555-0163";
 export const LUIS_EMAIL = "luis@example.com";
 
 /** Fills the open form for Luis. */

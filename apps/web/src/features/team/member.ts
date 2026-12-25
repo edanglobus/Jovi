@@ -13,6 +13,7 @@ import {
   type TeamMember,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import { originalText } from "../jobs";
 import { percentBody, phoneText, type ShareChoice } from "../ui";
 
 /** Statuses a tech holds a job in (as the team list's open jobs count). */
@@ -62,7 +63,9 @@ export const todayLine = (job: JobsTableRow, timeZone: string): string =>
   t("team.member.jobLine", {
     number: job.number,
     type: job.jobType.name,
-    when: formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone }),
+    when: [formatTime(job.start, { locale: DEFAULT_LOCALE, timeZone }), originalText(job, timeZone)]
+      .filter((part) => part !== null)
+      .join(" · "),
   });
 
 /** What a done job was paid, else the quote, else nothing. */

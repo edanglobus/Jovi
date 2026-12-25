@@ -132,6 +132,9 @@ function fakePhone() {
       phone.files.delete(uri);
     },
     keptUri: (name) => keptPhotoUri(name, FOLDER),
+    keptNames: async () => {
+      throw new Error("no tidy here");
+    },
     exists: async (uri) => phone.files.has(uri),
     sha256: async (bytes) => createHash("sha256").update(bytes).digest("hex"),
     put: async () => phone.putAnswers.shift() ?? { kind: "ok" },

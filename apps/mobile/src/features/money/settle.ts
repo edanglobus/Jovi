@@ -36,6 +36,8 @@ export type SettleOutcome =
   | { kind: "already_settled"; text: string }
   /** The live balance is not the amount seen: nothing was settled. */
   | { kind: "balance_changed"; text: string }
+  /** No answer came: it may be settled. */
+  | { kind: "unsure"; text: string }
   | { kind: "failed"; text: string };
 
 type SettleInput = {
@@ -61,9 +63,11 @@ export function settleFlow(options: {
   const body = { businessId, techId, seenBalanceCents: balanceCents };
   let key: string | null = null;
   /** The server may have settled although we saw a failure: read again, but let no one wait for it. */
-  const failed = (): SettleOutcome => {
+  const failed = (code: string | null): SettleOutcome => {
     void reload().catch(() => undefined);
-    return { kind: "failed", text: t("money.settle.failed") };
+    return code === null || code === "service_unavailable"
+      ? { kind: "unsure", text: t("common.noAnswer") }
+      : { kind: "failed", text: t("money.settle.failed") };
   };
   return {
     words: settleDialog({ techName, balanceCents }),
@@ -74,7 +78,7 @@ export function settleFlow(options: {
         answer = await call(closeSettlement, { body, idempotencyKey: key });
       } catch {
         // No answer (e.g. no network): keep the key so Try again can't make a second settlement.
-        return failed();
+        return failed(null);
       }
       if (answer.ok) {
         await reload();
@@ -88,7 +92,7 @@ export function settleFlow(options: {
         await reload();
         return { kind: "balance_changed", text: t("money.settle.changed") };
       }
-      return failed();
+      return failed(answer.error.code);
     },
     cancel(): void {
       // Nothing was sent, so nothing to undo: the next dialog gets a new flow and key.
@@ -111,6 +115,15 @@ export type SettleDeskState = {
   /** The line over the rows: why the last Settle up didn't go through. */
   note: string | null;
 };
+
+/** The line for an answer that came after its dialog was closed. */
+const LATE_NOTE = {
+  settled: null,
+  already_settled: null,
+  balance_changed: "money.settle.failedWith",
+  failed: "money.settle.failedWith",
+  unsure: "money.settle.unsureWith",
+} as const satisfies Record<SettleOutcome["kind"], string | null>;
 
 /**
  * One business's Settle up: one open dialog, and answers that may come after it was closed. A late
@@ -148,12 +161,11 @@ export function settleDesk(options: {
     const { techId, techName } = settling.tech;
     if (open !== settling) {
       // They left thinking it was settled, so a refusal is told like a failure (as on the web).
-      if (outcome.kind === "failed" || outcome.kind === "balance_changed") {
-        note = { techId, text: t("money.settle.failedWith", { name: personName(techName) }) };
-      }
+      const key = LATE_NOTE[outcome.kind];
+      if (key) note = { techId, text: t(key, { name: personName(techName) }) };
       return;
     }
-    if (outcome.kind === "failed") {
+    if (outcome.kind === "failed" || outcome.kind === "unsure") {
       // The dialog stays, with its key, for Try again.
       settling.failed = outcome.text;
       return;

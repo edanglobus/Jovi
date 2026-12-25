@@ -2,6 +2,7 @@
 // with a signed link; the API only checks rights, keeps the row and mints links.
 // Spec: agent-os/specs/2026-12-15-1030-storage-base
 import { z } from "zod";
+import { jobTechChanged, seenTechId } from "./jobs";
 import { definePage, pageTokenSchema } from "./page";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 
@@ -90,6 +91,7 @@ export const startAttachmentUpload = defineRoute({
     mimeType: z.enum(allJobFileTypes).describe("Must be allowed for the kind's bucket"),
     sizeBytes: z.int().min(1).max(biggestJobFile).describe("Must fit the kind's bucket"),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    techId: seenTechId,
   }),
   response: {
     status: 201,
@@ -102,6 +104,7 @@ export const startAttachmentUpload = defineRoute({
       code: "attachment_id_taken",
       when: "The id is already used for another job, kind or person, or the file is finished, or its file is already in Storage: finish it",
     },
+    jobTechChanged,
     {
       status: 429,
       code: "rate_limited",

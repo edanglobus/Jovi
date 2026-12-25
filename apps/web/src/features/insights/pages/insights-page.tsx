@@ -15,7 +15,7 @@ import { type OwnerPage, useOwnerInsights } from "../hooks/use-owner-insights";
 import { useComeBackCard } from "../hooks/use-returning-customers";
 import { useTechPay } from "../hooks/use-tech-pay";
 import { monthBefore, showsInMoney } from "../insights";
-import { canSeeUnpaidJobs } from "../money-to-act-on";
+import { canSeeMoneyJobs } from "../money-to-act-on";
 import { daysLine } from "../owner";
 import { TechPayCards } from "./insights-tech-pay";
 
@@ -61,7 +61,7 @@ export function InsightsPage() {
     <ActOnCards
       money={toActOn}
       comeBack={comeBack}
-      canSeeJobs={businessId !== null && canSeeUnpaidJobs(businesses, businessId)}
+      canSeeJobs={businessId !== null && canSeeMoneyJobs(businesses, businessId)}
     />
   );
   const openNewJob = useOpenNewJob();

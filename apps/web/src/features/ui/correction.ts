@@ -6,12 +6,14 @@ import {
   centsOfText,
   correctJobAmount,
   formatMoney,
+  isGoneCode,
   MAX_CLOSE_CENTS,
   previewJobCorrection,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { t } from "../../i18n";
+import { isNetworkFailure } from "./assign";
 
 /** The typed new amount in cents, or null when blank, not money, or above a close's limit. */
 export function correctionCents(text: string): number | null {
@@ -27,11 +29,13 @@ export const changeText = (before: number, after: number): string =>
   });
 
 // The job is no longer done, gone, or access changed: Try again would fail the same way.
-const GONE = new Set(["illegal_status_change", "not_found", "permission_denied", "no_business"]);
+const isOver = (code: string | null) => code === "illegal_status_change" || isGoneCode(code);
 
 /** A failed save's words. */
 export const correctionErrorText = (code: string | null): string =>
-  code && GONE.has(code) ? t("ui.correct.gone") : t("ui.correct.failed");
+  isOver(code)
+    ? t("ui.correct.gone")
+    : t(isNetworkFailure(code) ? "ui.noAnswer" : "ui.correct.failed");
 
 /** A done job's saved money and the split for a new amount (B240). Writes nothing. */
 export const readCorrectionPreview = async (

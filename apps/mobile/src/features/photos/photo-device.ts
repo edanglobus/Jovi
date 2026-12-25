@@ -25,6 +25,8 @@ export interface PhotoDevice {
    * an app update). Null for a name that is not a kept photo: nothing else is sent or deleted.
    */
   keptUri(name: string): string | null;
+  /** The names of all kept photos in the person's folder now. */
+  keptNames(): Promise<string[]>;
   exists(uri: string): Promise<boolean>;
   /** Hex SHA-256 of the bytes. */
   sha256(bytes: Uint8Array): Promise<string>;

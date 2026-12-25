@@ -1,22 +1,21 @@
 // Business settings (B476, design/v4/onboarding/phone-business-settings.png): every part of one business
 // with its value. ../business.ts says what shows; this draws it.
-import { Button, colors, FormNote, GroupCard, ListRow, space, TabPage, textStyles } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, PageSection, space, TabPage } from "@jovi/ui";
 import { router } from "expo-router";
 import { useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { backOr } from "../../shell";
 import type { BusinessPageRow } from "../business";
 import { SettleUpDaySheet } from "../components/SettleUpDaySheet";
 import { useBusiness } from "../hooks/use-business";
-
-const backToMe = () => (router.canGoBack() ? router.back() : router.replace("/me"));
 
 export function BusinessScreen({ businessId }: { businessId: string }) {
   const { view, business, isPulled, pull, refuse, retry } = useBusiness(businessId);
   const [isDayOpen, setIsDayOpen] = useState(false);
   const { top, bottom } = useSafeAreaInsets();
-  const back = { label: t("tabs.me"), onPress: backToMe };
+  const back = { label: t("tabs.me"), onPress: () => backOr("/me") };
   if (view.kind === "refused") {
     return (
       <TabPage title={t("businessSettings.back")} back={back} topInset={top}>
@@ -33,15 +32,12 @@ export function BusinessScreen({ businessId }: { businessId: string }) {
   return (
     <TabPage title={view.title} back={back} topInset={top}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}
+        contentContainerStyle={{ gap: space.xl, paddingBottom: bottom + space.xxl }}
         refreshControl={<RefreshControl refreshing={isPulled} onRefresh={pull} />}
       >
         {view.offline ? <FormNote announce>{view.offline}</FormNote> : null}
         {view.parts.map(({ title, rows }) => (
-          <View key={title} style={styles.part}>
-            <Text accessibilityRole="header" style={styles.partTitle}>
-              {title}
-            </Text>
+          <PageSection key={title} title={title}>
             <GroupCard>
               {rows.map((row) => (
                 <ListRow
@@ -52,7 +48,7 @@ export function BusinessScreen({ businessId }: { businessId: string }) {
                 />
               ))}
             </GroupCard>
-          </View>
+          </PageSection>
         ))}
         {view.retry ? (
           <Button variant="secondary" onPress={retry}>
@@ -72,9 +68,3 @@ export function BusinessScreen({ businessId }: { businessId: string }) {
     </TabPage>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { gap: space.xl },
-  part: { gap: space.sm },
-  partTitle: { ...textStyles.subhead, color: colors.inkMuted, paddingHorizontal: space.xs },
-});

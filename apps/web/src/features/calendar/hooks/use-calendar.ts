@@ -1,6 +1,6 @@
 // The asked day (or the week that holds it) of the calendar, asked again every 15 s while the
 // page shows and the tab is visible. Leaving the page stops the query.
-import { codeOf } from "@jovi/shared";
+import { codeOf, isGoneCode } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
 import { useOnline, useVisible, viewAllBusiness } from "../../ui";
@@ -44,5 +44,11 @@ export function useCalendar(view: CalendarView, day: string) {
   const retry = () => {
     void query.refetch();
   };
-  return { businessId, calendar: query.data, state, retry };
+  return {
+    businessId,
+    calendar: query.data,
+    state,
+    isRefused: isGoneCode(codeOf(query.error)),
+    retry,
+  };
 }

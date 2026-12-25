@@ -21,6 +21,7 @@ import {
   monthBounds,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import { originalText } from "../job-words";
 import { pastJobRoute } from "../past-job";
 import type { ShareDevice } from "../shell";
 
@@ -118,7 +119,12 @@ export function historyRow(item: JobListItem, timeZone: string): HistoryRow {
   return {
     id: item.id,
     title: t("history.rowTitle", { type: item.jobType.name, number: item.number }),
-    subtitle: [item.customerName, item.techId ? personName(item.techName) : null, day]
+    subtitle: [
+      item.customerName,
+      item.techId ? personName(item.techName) : null,
+      day,
+      originalText(item, timeZone),
+    ]
       .filter((part) => part !== null)
       .join(" · "),
     amount: item.amountCents === null ? "" : wholeDollars(item.amountCents),

@@ -39,13 +39,15 @@ export const sarah: CustomerLookup = {
   pastJobCount: 3,
   lastAddress: "12 Oak St, Austin, TX 78701",
   email: null,
+  company: null,
+  properties: [],
   lastJobAmountCents: 18000,
 };
 
 /** A draft that may be sent: phone, address, job type and its required field. */
 export const filled = (parts: Partial<NewJobDraft> = {}): NewJobDraft => ({
   ...emptyDraft(JOB),
-  phone: "(512) 201-4410",
+  phone: "512-201-4410",
   street: "12 Oak St",
   jobTypeId: LOCKOUT,
   customFields: { door: "Front" },

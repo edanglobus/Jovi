@@ -27,7 +27,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 - The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
   list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
-- A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
+- A route that opens as a sheet uses `options={fullSheetOptions(Platform.OS)}` in the root layout, or `sheetOptions([0.6, 1])` for
+  its own heights: never with a `footer`, an iPhone draws it over the last rows.
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
 businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
@@ -37,6 +38,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
+- Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
+  button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
@@ -68,6 +71,12 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - A refused read is `{ refused: code }`, as in Team. Keys start with `ownPayKey(userId)`, with no `placeholderData`: a month must not
   show another month's numbers
 
+## Me, Account and Notifications (B354)
+
+- `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `EmailedCode.tsx` the emailed code of both flows
+- The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
+  it follows what the API sends, so a new category changes it too
+
 ## Customers (B507, `features/customers`)
 
 - `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
@@ -79,6 +88,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Team and invites (B480, `features/team`)
 
+- A tech's page (B624, `/team/tech/<id>`): share and notes go with one Save, days off are saved at once. Any screen that shows days off reads
+  `useTimeOff` from here; the words and rules load in vitest from `features/time-off`. A day or time picker is `features/picker-field`
 - `team.ts` reads and words the page, `invite-flow.ts` holds the sheet's steps and calls, `invite-view.ts` its words. The rules
   both apps share are in `@jovi/shared` (`invite-rules.ts`)
 - The join link lives only in the flow's state: never in the view, a query, a route, storage or a log. A new way to send it goes in
@@ -96,6 +107,14 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
 - A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
 - `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
+
+## Estimates (B485, `features/estimates`)
+
+- `EstimateCard` on Job and Owner job opens the one page. For who has `job.close`; marking the customer's answer needs `job.view_all`
+- The rules and the calls are in `@jovi/shared` (`estimate-rules.ts`, `estimate-writes.ts`), for the web too: change them there
+- `estimate-flow.ts` holds what is typed and runs one action at a time. Amounts are only ever the API's: "—" until it is saved
+- No queue: a price must not go out hours later. Offline, the text stays and Try again sends the same key
+- `usePreventRemove`: to go on, turn it off, then call the event's `repeat()`. `navigation.dispatch(action)` is held up again
 
 ## Commands
 
@@ -118,7 +137,8 @@ npx expo-doctor              # diagnose dependency and config issues
   No `babel.config.js`: Expo's preset adds the worklets plugin
 - `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
   `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
-  (`uniwind-colors.js`, B575)
+  (`uniwind-colors.js`, B575). The contract's docs (`summary`, `when`, `.describe()`, `buildOpenApi`) are empty
+  there too (`without-api-docs.js`, B624)
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:
@@ -127,7 +147,9 @@ npx expo-doctor              # diagnose dependency and config issues
 - Buttons: today's screens import `LegacyButton as Button`; a screen moved to v4 imports `Button`
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
-- Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the
+- `app.json` is the store app; `app.config.ts` makes the test app "Servlex Dev" of it (own id, name, icons) unless
+  `APP_VARIANT` is `store`. See the final config with `npx expo config` (B630)
+- Builds: `eas.json` profiles (development, preview, testflight, production) read the EAS environment of the
   same name; how to run them and which accounts they need: `infra/README.md` "App builds"
 - The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`.
   Tests run with just those (`vitest.setup.ts`), and `i18n/phone-intl.test.ts` scans the screens, ui
@@ -151,10 +173,13 @@ npx expo-doctor              # diagnose dependency and config issues
   attachment id) and wait in the `tech-job` action list (`savePhoto`). Never upload a raw photo.
   The camera and photo list are the `PhotoPicker` port (`photoPickerFor`, expo-image-picker). A
   close photo is kept at pick and listed only at close (`close-order.ts`), so its close goes after it.
-  A file uri read back from storage is PUT or deleted only when `device.isKept(uri)` says so
+  A file uri read back from storage is PUT or deleted only when it comes from `device.keptUri(name)`
 - Work saved on the phone (`tech-job/close-outbox.ts`) is read entry by entry: one this build can't read is kept aside as it
   was, never sent and never logged, and Today says so (B573). Every change of the list or of that count gives a new
-  `snapshot()`, or screens don't draw again. A close has the signed-in person's id as `techId` (B572)
+  `snapshot()`, or screens don't draw again. Every saved move,
+  photo and close has the list owner's id as `techId`, put in by the list itself, so one of a job that went to someone else is
+  refused (B572, B577). Closes of one job go newest first. `tidyPhotos` deletes kept photos no entry names, at start and
+  sign out (B578)
 - A native module added after the last build loads lazily (`requireOptionalNativeModule`, then
   `require` inside a function, as `photos/expo-photo-device.ts` and
   `tech-job/hooks/phone-location.ts`): an older build has none, and a feature door must stay

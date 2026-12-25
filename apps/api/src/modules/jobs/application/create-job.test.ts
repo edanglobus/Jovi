@@ -22,6 +22,8 @@ const customer: Customer = {
   name: "Carla",
   pastJobCount: 1,
   email: null,
+  company: null,
+  properties: [],
   lastAddress: "1 Main St",
 };
 const job: Job = {

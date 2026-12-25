@@ -1,9 +1,8 @@
-// The New job drawer's state: the draft (kept in the tab), job types, the customer lookup, address
-// suggestions, who is free, the business time zone and Create job. Logic lives in the plain .ts files.
+// The New job drawer's state: the draft (kept in the tab), job types, the customer lookup,
+// who is free, the business time zone and Create job. Logic lives in the plain .ts files.
 // Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
 import {
   type BusinessActions,
-  type CustomerLookup,
   hasMoreProblem,
   hasMoreValue,
   type JobType,
@@ -18,19 +17,18 @@ import {
   myBusinessesQuery,
   type NewJobCustomer,
   type NewJobSlot,
-  SEARCH_DEBOUNCE_MS,
   useBusinessDay,
 } from "../../ui";
-import { dispatchCall, jobTypesQuery, readCustomer, readSuggestions, splitQuery } from "../api";
+import { dispatchCall, jobTypesQuery, readCustomer, splitQuery } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
 import {
+  changedPaths,
   emptyDraft,
   type FieldErrors,
   fillFromCustomer,
   fillFromPick,
   formProblems,
-  isLastAddress,
   lookupPhone,
   type NewJobDraft,
   problemText,
@@ -42,29 +40,10 @@ import {
 import { isMade, type LateJob, lateJob } from "../outcome";
 import { useWho } from "./use-who";
 
-/** Suggestions are asked from this many typed characters (contract `min(3)`). */
-const SUGGEST_MIN_LENGTH = 3;
 /** Lists the drawer changes: asked again after a job is created. "jobs" holds the calendar too. */
 const CHANGED_LISTS = [["dashboard"], ["jobs"], ["customers"]] as const;
 
 const tab = (): Storage => sessionStorage;
-// Job ids are UUIDv7 (time-ordered rows); the place lookup token is not a record id, so random.
-const newSessionToken = () => crypto.randomUUID();
-
-/** The address as asked for suggestions, 250 ms after the last key; none for a known one. */
-function useSuggestText(draft: NewJobDraft, customer: CustomerLookup | null): string | null {
-  // Picked from the list, or the customer's last one: nothing to suggest for it.
-  const isKnown = draft.picked !== null || isLastAddress(draft, customer);
-  const wanted =
-    !isKnown && draft.address.trim().length >= SUGGEST_MIN_LENGTH ? draft.address.trim() : null;
-  const [asked, setAsked] = useState<string | null>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => setAsked(wanted), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [wanted]);
-  return wanted === null ? null : asked;
-}
-
 /** What New job is opened for; neither is a plain opening. */
 type OpenedFor = { customer?: NewJobCustomer | undefined; slot?: NewJobSlot | undefined };
 
@@ -142,7 +121,6 @@ export function useNewJob({
       isGone.current = true;
     };
   }, []);
-  const [sessionToken] = useState(newSessionToken);
   // One flow while the drawer is open: the created job is kept for Try again.
   const dispatch = useMemo(() => createDispatch({ call: dispatchCall, businessId }), [businessId]);
   const jobExists = isMade(outcome);
@@ -162,6 +140,13 @@ export function useNewJob({
     // Emptying its last field must not close the part under the person's hands.
     if (moreOpen) setMorePressed(true);
     isSlotOnly.current = false;
+    // A problem goes with the first change of its field; the next send checks again.
+    const fixed = changedPaths(draft, next);
+    if (fixed.some((path) => path in errors)) {
+      setErrors(
+        Object.fromEntries(Object.entries(errors).filter(([path]) => !fixed.includes(path))),
+      );
+    }
     setDraft(next);
     keep(next);
   };
@@ -186,13 +171,6 @@ export function useNewJob({
       return next;
     });
   }, [customer, userId, businessId]);
-
-  const suggestText = useSuggestText(draft, customer);
-  const suggestions = useQuery({
-    queryKey: ["newJob", "suggest", businessId, suggestText],
-    queryFn: () => readSuggestions(businessId, suggestText ?? "", sessionToken),
-    enabled: suggestText !== null,
-  });
 
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
@@ -269,6 +247,7 @@ export function useNewJob({
   };
 
   return {
+    businessId,
     draft,
     errors,
     refusals,
@@ -279,7 +258,6 @@ export function useNewJob({
     jobTypes,
     jobType,
     customer,
-    suggestions: suggestText === null ? [] : (suggestions.data ?? []),
     zone,
     who,
     // A read that is off still answers from memory.

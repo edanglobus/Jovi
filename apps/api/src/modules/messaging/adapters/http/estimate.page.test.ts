@@ -168,7 +168,7 @@ describe("estimate page: open", () => {
     for (const words of [
       "BH",
       "Bright Home Services",
-      "(512) 555-0100 · Austin, TX",
+      "512-555-0100 · Austin, TX",
       "Estimate E-1007 for Sarah Miller",
       "$469.81",
       "Smart lock install · valid until Jan 21",
@@ -284,7 +284,7 @@ describe("estimate page: decided, closed or not ours", () => {
       expect(page.shown).toContain("$469.81");
       expect(hasButtons(page.html)).toBe(false);
       expect(page.html).not.toMatch(/<form\b/i);
-      const changedMind = "Changed your mind? Call (512) 555-0100";
+      const changedMind = "Changed your mind? Call 512-555-0100";
       expect(page.shown.includes(changedMind)).toBe(status === "declined");
     },
   );
@@ -297,7 +297,7 @@ describe("estimate page: decided, closed or not ours", () => {
 
     expect(status).toBe(410);
     expect(shown).toContain("Bright Home Services");
-    expect(shown).toContain("(512) 555-0100");
+    expect(shown).toContain("512-555-0100");
     for (const hidden of ["$", "Rekey", "Price good", "Sarah", "E-1007", "Smart lock"]) {
       expect(shown, hidden).not.toContain(hidden);
     }

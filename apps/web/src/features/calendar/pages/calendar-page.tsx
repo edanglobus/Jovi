@@ -2,8 +2,8 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { LateAssigns } from "../../jobs";
-import { EmptyState, ErrorState, LoadingState, PageHeader, useNow } from "../../ui";
+import { LateAssigns, lateOnce } from "../../jobs";
+import { EmptyState, ErrorState, LoadingState, PageHeader, useNow, useTimeOff } from "../../ui";
 import { countLine } from "../blocks";
 import {
   browserDay,
@@ -30,13 +30,20 @@ import { hasTimeAhead } from "../slot";
 /** Keeps the line's height while there is nothing to count, so the page does not jump. */
 const NO_LINE = "\u00a0";
 
+/** Assign holds the job it was opened on, so a refused calendar closes it. */
+function useAssignOnPage(calendar: Calendar | undefined, now: Date, isRefused: boolean) {
+  const assign = useAssign(calendar, now);
+  if (isRefused && assign.drawer) assign.onReplace();
+  return assign;
+}
+
 /** `/calendar`: one business day by tech, or its week (F11). View and day are page state. */
 export function CalendarPage() {
   // The browser's date first: the business time zone is known only after the first read.
   const [day, setDay] = useState(() => browserDay(new Date()));
   const [view, setView] = useState<CalendarView>("day");
   const now = useNow();
-  const { businessId, calendar: read, state, retry } = useCalendar(view, day);
+  const { businessId, calendar: read, state, isRefused, retry } = useCalendar(view, day);
   const slots = useSlots(businessId);
   // After a 403 or 404 nothing held may show, the open job's panel either.
   const calendar: Calendar | undefined = state === "error" ? undefined : read;
@@ -44,18 +51,14 @@ export function CalendarPage() {
   const today = calendar ? businessToday(now, calendar.timeZone) : browserDay(now);
   const isNow = shown === (view === "week" ? weekStart(today) : today);
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
-  const assign = useAssign(calendar, now);
+  const { timeOff } = useTimeOff({ businessId, from: calendar?.from ?? null });
+  const assign = useAssignOnPage(calendar, now, isRefused);
   const side = useCalendarJob(
     state === "error" || state === "no_access" ? null : businessId,
     calendar,
   );
 
-  // The job's panel can fail an assign late too: one line for one job.
-  const said = new Set(assign.late.map((one) => `${one.jobId} ${one.title}`));
-  const late = [
-    ...assign.late,
-    ...side.panel.late.filter((one) => !said.has(`${one.jobId} ${one.title}`)),
-  ];
+  const late = lateOnce(assign.late, side.panel.late);
 
   if (state === "no_access") {
     return (
@@ -93,7 +96,7 @@ export function CalendarPage() {
     const canAdd = slots !== null && calendar.jobs.length === 0 && hasTimeAhead(calendar, now);
     const grid = (
       <CalendarGrid
-        {...{ view, calendar, now, today, techsNow, slots }}
+        {...{ view, calendar, now, today, techsNow, timeOff, slots }}
         preview={assign.preview}
         actions={{ onOpen, opener }}
         onOpenDay={(open) => {

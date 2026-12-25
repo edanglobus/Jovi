@@ -117,7 +117,7 @@ grant all on answers to public;
 -- Sending: job offers
 
 select pg_temp.as_caller(pg_temp.olive());
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c1'), array[pg_temp.ann(), pg_temp.dan()]);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c1'), array[pg_temp.ann(), pg_temp.dan()], null);
 insert into answers values ('first', messaging.notify_offers(pg_temp.key_pro(), pg_temp.job('c1')));
 insert into answers values ('again', messaging.notify_offers(pg_temp.key_pro(), pg_temp.job('c1')));
 select pg_temp.as_owner();
@@ -143,7 +143,7 @@ insert into messaging.settings (business_id, user_id, category, enabled)
     from unnest(array['job_offer', 'job_reminder', 'job_changed', 'week_closed', 'job_taken',
                       'job_not_taken', 'job_closed', 'job_stuck', 'evening_summary']) c;
 select pg_temp.as_caller(pg_temp.olive());
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c2'), array[pg_temp.ann()]);
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c2'), array[pg_temp.ann()], null);
 select messaging.notify_offers(pg_temp.key_pro(), pg_temp.job('c2'));
 select pg_temp.as_owner();
 
@@ -204,7 +204,7 @@ select pg_temp.as_owner();
 -- Center: list and read
 
 select pg_temp.as_caller(pg_temp.bob());
-select dispatch.send_offers(pg_temp.bob_locks(), pg_temp.job('c0'), array[pg_temp.dan()]);
+select dispatch.send_offers(pg_temp.bob_locks(), pg_temp.job('c0'), array[pg_temp.dan()], null);
 select messaging.notify_offers(pg_temp.bob_locks(), pg_temp.job('c0'));
 select pg_temp.as_caller(pg_temp.dan());
 insert into answers values ('dan_all', messaging.notifications_page(null, null, null, 25));

@@ -57,7 +57,7 @@ Each line becomes one test with the same words, but the "Real browser" line, che
 - [x] Given either card, then each value can be read as text, with a screen reader and without color (parent)
 - [x] Given the owner presses "See unpaid jobs", then Jobs opens on its Unpaid view
 - [x] Given Jobs shows another business, or the person has no `job.close` in this one, then there is no "See unpaid jobs"
-- [x] Given the Estimates card, then it has no button
+- [x] Given the Estimates card, then it has no button (superseded by B594: "Follow up on N")
 - [x] Given an earlier month, then the cards still show today's numbers and say so
 - [x] Given fewer than 10 jobs ever, or one tech's page, then the cards don't show and are not asked for
 - [x] Given the read fails, then a card says it couldn't load with Try again, and the rest of Insights stays

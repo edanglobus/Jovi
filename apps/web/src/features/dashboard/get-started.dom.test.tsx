@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { board, boardJob } from "../../../test/board.fake";
 import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
+import { createQueryClient } from "../../query-client";
 import { loadNewJob } from "../new-job";
 import { AppShell } from "../shell";
 import { DashboardPage } from ".";
@@ -589,6 +590,8 @@ describe("get started: Hide", () => {
     async (why) => {
       const offline = why === "the person is offline";
       world.hide = () => (offline ? failed("service_unavailable", 503) : failed("internal"));
+      // The page's own client: it makes an offline write fail at once (B604).
+      client = createQueryClient();
       await open();
       if (offline) await setOnline(false);
 
@@ -793,6 +796,7 @@ describe("get started: permissions", () => {
 
   it.each([
     ["permission_denied", 403],
+    ["no_business", 403],
     ["not_found", 404],
   ])(
     "Given a %s (%i) on a read or on Hide, then the card goes and is not asked again during that visit",

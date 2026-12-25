@@ -33,12 +33,13 @@ function StateBanner({ view }: { view: MoneyView }) {
 
 /** A Confirm that failed after its step was closed. `useMoney` clears it at $0.00. */
 function MissedSettleUp({ view }: { view: MoneyView }) {
-  const tech = view.balances?.find((one) => one.techId === view.settle.missed);
+  const { missed } = view.settle;
+  const tech = view.balances?.find((one) => one.techId === missed?.techId);
   if (!tech) return null;
   return (
     <Banner
       type="error"
-      title={t("money.settle.failed")}
+      title={t(missed?.unsure ? "money.settle.unsure" : "money.settle.failed")}
       body={techLabel(tech.balanceCents, personName(tech.techName))}
       action={
         view.canSettle && view.canSend

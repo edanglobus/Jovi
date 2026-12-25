@@ -91,22 +91,22 @@ grant execute on function pg_temp.hash(text) to jovi_api, anon, authenticated;
 
 -- Invites, made by the owners as the API does.
 select pg_temp.as_caller(pg_temp.olive());
-select identity.create_invite(pg_temp.a(), '+15550380031', 'Nora', 45::smallint, pg_temp.hash('tok-nora'));
-select identity.create_invite(pg_temp.a(), '+15550380099', 'Pia', null, pg_temp.hash('tok-pia'));
-select identity.create_invite(pg_temp.a(), '+15550380077', 'Annie', null, pg_temp.hash('tok-ann'));
-select identity.create_invite(pg_temp.a(), '+15550380041', 'Gil', null, pg_temp.hash('tok-gil'));
-select identity.create_invite(pg_temp.a(), '+15550380042', 'Ray', null, pg_temp.hash('tok-ray'));
-select identity.create_invite(pg_temp.a(), '+15550380050', 'Quinn', 25::smallint, pg_temp.hash('tok-live'));
-select identity.create_invite(pg_temp.a(), '+15550380051', 'Old', null, pg_temp.hash('tok-expired'));
-select identity.create_invite(pg_temp.a(), '+15550380052', 'Rep', null, pg_temp.hash('tok-replaced'));
-select identity.create_invite(pg_temp.a(), '+15550380052', 'Rep', null, pg_temp.hash('tok-replacer'));
-select identity.create_invite(pg_temp.a(), '+15550380053', 'Can', null, pg_temp.hash('tok-canceled'));
+select identity.create_invite(pg_temp.a(), null, '+15550380031', null, 'Nora', 45::smallint, pg_temp.hash('tok-nora'));
+select identity.create_invite(pg_temp.a(), null, '+15550380099', null, 'Pia', null, pg_temp.hash('tok-pia'));
+select identity.create_invite(pg_temp.a(), null, '+15550380077', null, 'Annie', null, pg_temp.hash('tok-ann'));
+select identity.create_invite(pg_temp.a(), null, '+15550380041', null, 'Gil', null, pg_temp.hash('tok-gil'));
+select identity.create_invite(pg_temp.a(), null, '+15550380042', null, 'Ray', null, pg_temp.hash('tok-ray'));
+select identity.create_invite(pg_temp.a(), null, '+15550380050', null, 'Quinn', 25::smallint, pg_temp.hash('tok-live'));
+select identity.create_invite(pg_temp.a(), null, '+15550380051', null, 'Old', null, pg_temp.hash('tok-expired'));
+select identity.create_invite(pg_temp.a(), null, '+15550380052', null, 'Rep', null, pg_temp.hash('tok-replaced'));
+select identity.create_invite(pg_temp.a(), null, '+15550380052', null, 'Rep', null, pg_temp.hash('tok-replacer'));
+select identity.create_invite(pg_temp.a(), null, '+15550380053', null, 'Can', null, pg_temp.hash('tok-canceled'));
 reset role;
 select pg_temp.as_caller(pg_temp.leo());
-select identity.create_invite(pg_temp.b(), '+15550380060', 'Olive', 30::smallint, pg_temp.hash('tok-olive-b'));
+select identity.create_invite(pg_temp.b(), null, '+15550380060', null, 'Olive', 30::smallint, pg_temp.hash('tok-olive-b'));
 reset role;
 select pg_temp.as_caller(pg_temp.cid());
-select identity.create_invite(pg_temp.c(), '+15550380070', 'Gus', null, pg_temp.hash('tok-gone'));
+select identity.create_invite(pg_temp.c(), null, '+15550380070', null, 'Gus', null, pg_temp.hash('tok-gone'));
 reset role;
 update identity.invites set expires_at = now() - interval '1 second'
  where token_hash = pg_temp.hash('tok-expired');

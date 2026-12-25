@@ -2,10 +2,16 @@
 // picked from the list), its preview (saved money, then the split for the typed amount, asked
 // 250 ms after the last key), the typed amount and Accept and pay. One Idempotency-Key per ask
 // and amount, so Try again never corrects twice. A save reads every money and jobs query again.
-import { type CorrectionPreview, codeOf, type FixRequest } from "@jovi/shared";
+import { type CorrectionPreview, codeOf, type FixRequest, isGoneCode } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { correctionCents, readCorrectionPreview, saveCorrection, useSettled } from "../../ui";
+import {
+  correctionCents,
+  readCorrectionPreview,
+  saveCorrection,
+  useSettled,
+  useUnlessRefused,
+} from "../../ui";
 import { acceptErrorText, acceptReason, canAccept } from "../accept";
 import { moneyKey } from "../api";
 
@@ -82,24 +88,32 @@ export function useAccept(
       previousQuery?.queryKey[3] === jobId ? previous : undefined,
   });
 
+  const readAgain = (ofBusiness: string) => {
+    void queryClient.invalidateQueries({ queryKey: moneyKey(ofBusiness) });
+    void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+  };
   const mutation = useMutation({
     mutationFn: (save: Sent & { businessId: string; jobId: string; reason: string }) =>
       saveCorrection(save.businessId, save.jobId, save.cents, save.reason, save.key),
-    onSuccess: () => {
+    onSuccess: (_answer, save) => {
       sent.current = null;
       setAmount("");
       setFailed(null);
       setMode("list");
-      void queryClient.invalidateQueries({ queryKey: moneyKey(businessId ?? "") });
-      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      readAgain(save.businessId);
     },
-    onError: (error) => setFailed(acceptErrorText(codeOf(error))),
+    onError: (error, save) => {
+      const code = codeOf(error);
+      setFailed(acceptErrorText(code));
+      if (isGoneCode(code)) readAgain(save.businessId);
+    },
   });
 
+  const split = useUnlessRefused(query, `${businessId} ${jobId}`);
   let preview: AcceptPreviewView = { state: "loading" };
-  if (query.data) preview = { state: "ready", preview: query.data };
+  if (split) preview = { state: "ready", preview: split };
   else if (query.isError) preview = { state: "error", onRetry: () => void query.refetch() };
-  const canSend = ask !== undefined && canAccept(amount, query.data) && !mutation.isPending;
+  const canSend = ask !== undefined && canAccept(amount, split) && !mutation.isPending;
   return {
     allowed,
     ask,

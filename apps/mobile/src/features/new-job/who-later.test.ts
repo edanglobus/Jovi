@@ -203,6 +203,15 @@ describe("One tech, later", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+  it("Given a tech who is off that day, then the list says until when", () => {
+    const list = view(known([freeAt(MIKE, { isFree: false, offUntil: "2027-01-02" })]), {
+      who: "assign",
+    });
+
+    expect(rowsOf(list)).toContainEqual(["Mike Tan", "Off through Jan 2"]);
+  });
+
   it('Given Mike is "Busy then", when he is picked and sent, then `assignJob` goes with `allowOverlap` false and `tech_busy` is answered as today', async () => {
     const list = view(known([freeAt(MIKE, { isFree: false })]), one);
     const shown = { ...list, draft: withTech(list.draft, mike) };

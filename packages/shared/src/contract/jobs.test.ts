@@ -579,6 +579,28 @@ describe("custom field list contract (B367)", () => {
 });
 
 describe("getBoard contract", () => {
+  // Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640)
+  it("Given a board without `unpaid` (an older API), when the client reads it, then the board is there and `unpaid` is null", async () => {
+    const older = {
+      timeZone: "America/New_York",
+      day: "2026-12-25",
+      openNow: [],
+      today: [],
+      closed: [],
+      revenueCents: 0,
+      needsYou: [],
+      needsYouCount: 0,
+      techs: [],
+      totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+      settleUpOn: "2026-12-27",
+    };
+
+    const read = getBoard.response.reads.safeParse(older);
+
+    expect(read.data).toEqual({ ...older, unpaid: null });
+    expect(getBoard.response.schema.safeParse(older).success).toBe(false);
+  });
+
   const row = {
     id: JOB,
     number: 1001,
@@ -1203,6 +1225,25 @@ describe("unpaid in the job lists: input", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-25-1830-web-estimate-waiting (B594)
+describe("jobs whose estimate waits: input", () => {
+  it("Given `estimateWaiting`, when the body is parsed, then the Jobs table takes only true, and the job search and both exports don't have it", () => {
+    const input = {
+      id: "0193b6a0-7c00-7000-8000-0000000000e1",
+      businessId: "0193b6a0-7c00-7000-8000-00000000000a",
+    };
+    const others = [searchJobs.body, exportJobs.body, queueJobsExport.body];
+
+    const taken = searchJobsTable.body.safeParse({ ...input, estimateWaiting: true });
+    const refused = searchJobsTable.body.safeParse({ ...input, estimateWaiting: false });
+    const left = others.map((body) => body.safeParse({ ...input, estimateWaiting: true }).data);
+
+    expect(taken.data).toMatchObject({ estimateWaiting: true });
+    expect(refused.success).toBe(false);
+    for (const data of left) expect(data).not.toHaveProperty("estimateWaiting");
+  });
+});
+
 // Spec: agent-os/specs/2026-12-24-0935-unpaid-needs-you (B590)
 describe("unpaid beside Needs you on the board", () => {
   const answer = {
@@ -1236,7 +1277,7 @@ describe("unpaid beside Needs you on the board", () => {
     // The installed phone app: the same client, with a contract that does not know the field.
     const oldRoute = {
       ...getBoard,
-      response: { ...getBoard.response, schema: getBoard.response.schema.omit({ unpaid: true }) },
+      response: { status: 200 as const, schema: getBoard.response.schema.omit({ unpaid: true }) },
     };
     const phone = createApiClient({
       baseUrl: "https://api.test",

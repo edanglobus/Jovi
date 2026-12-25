@@ -114,6 +114,7 @@ const member = (userId: string, phone: string | null): TeamMember => ({
   percentInUse: 35,
   openJobs: 0,
   loginEmail: null,
+  notes: null,
 });
 const phoneIs = (phone: string | null) => {
   const members = [member(MIKE, "+15125550199"), member(DANI, phone)];

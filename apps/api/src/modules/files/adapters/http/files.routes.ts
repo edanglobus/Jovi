@@ -134,6 +134,8 @@ export function mountFileRoutes(app: Hono<AppEnv>, deps: FileRouteDeps) {
         throw validationFailed([{ path: "sizeBytes", message: "This file is too big" }]);
       case "taken":
         throw conflict("attachment_id_taken", "This file id is already used");
+      case "job_tech_changed":
+        throw conflict("job_tech_changed", "This job has another tech now. Read the job again");
       case "not_found":
         throw noFile();
       case "too_many_pending_job":

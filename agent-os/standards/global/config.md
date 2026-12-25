@@ -10,7 +10,7 @@ following industry practice ([12-factor config](https://12factor.net/config)).
   the Node build mode. Code branches on config values, never on the environment name
 - **Typed and checked at startup.** One zod schema per app reads env once and fails fast with a
   clear message. API: `apps/api/src/platform/config.ts`. App: `apps/mobile/src/config.ts`, reading
-  only `EXPO_PUBLIC_*`. Web: `apps/web/src/config.ts`, reading `/config.json` at startup
+  only `EXPO_PUBLIC_*` (`app.config.ts` reads `APP_VARIANT` at build: which of the two apps it makes, B630). Web: `apps/web/src/config.ts`, reading `/config.json` at startup
   (Vite would bake env into the build, ADR 0016). `config.json` is public, never holds a
   secret, and uses the same names as the app's `EXPO_PUBLIC_*` values; B95 adds its schema to
   the drift test. Nothing else reads `process.env` (Biome `noProcessEnv` fails anywhere

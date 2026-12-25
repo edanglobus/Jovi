@@ -21,6 +21,7 @@ const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem => ({
   id: CUSTOMER,
   businessId: KEY_PRO,
   name: "Maria Lopez",
+  company: null,
   phone: "+15551234567",
   pastJobCount: 4,
   spentCents: 22550,
@@ -70,7 +71,7 @@ describe("customerRow", () => {
     const unnamed = customerRow(item({ name: null }), "America/Chicago", NOW);
 
     expect(named).toEqual({ title: "Maria Lopez", line: "Lockout, Dec 11", end: "4 jobs" });
-    expect(unnamed.title).toBe("(555) 123-4567");
+    expect(unnamed.title).toBe("555-123-4567");
   });
 });
 
@@ -87,6 +88,16 @@ describe("cardJobRow", () => {
     expect(done).toMatchObject({ title: "Car lockout · #1001", line: "Dec 14, Mike, Done" });
     expect(open.line).toBe("Dec 14, Needs a tech");
     expect(canceled.line).toBe("Dec 14, Mike, Canceled");
+  });
+
+  it("Given a job done before its planned day, then its line says both days (B627)", () => {
+    const row = cardJobRow(
+      job({ status: "done", plannedStart: "2026-12-17T21:00:00.000Z" }),
+      "America/Chicago",
+      NOW,
+    );
+
+    expect(row.line).toBe("Dec 14, Mike, Done, Originally Dec 17");
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). `dot` is the Badge's look.
@@ -126,7 +137,7 @@ describe("newJobButtonLabel", () => {
   it('Given the customer "Tom Becker", when the card shows, then the button reads "New job for Tom"', () => {
     const name = "Tom Becker";
 
-    const label = newJobButtonLabel(name);
+    const label = newJobButtonLabel({ name, company: "Becker LLC" });
 
     expect(label).toBe("New job for Tom");
   });
@@ -134,10 +145,11 @@ describe("newJobButtonLabel", () => {
   it('Given a customer with no name, when the card shows, then the button reads "New job"', () => {
     const noName = null;
 
-    const label = newJobButtonLabel(noName);
+    const label = newJobButtonLabel({ name: noName, company: null });
 
     expect(label).toBe("New job");
-    expect(newJobButtonLabel("   ")).toBe("New job");
+    expect(newJobButtonLabel({ name: "   ", company: null })).toBe("New job");
+    expect(newJobButtonLabel({ name: null, company: "Becker LLC" })).toBe("New job for Becker LLC");
   });
 });
 

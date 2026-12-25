@@ -59,6 +59,7 @@ const member = (parts: Partial<TeamMember>): TeamMember => ({
   percentInUse: 40,
   openJobs: 0,
   loginEmail: null,
+  notes: null,
   ...parts,
 });
 
@@ -235,7 +236,7 @@ describe("past members section", () => {
 
     const row = pastRowOf("Jordan Hayes");
 
-    expect(words(row)).toContain("(347) 555-0188");
+    expect(words(row)).toContain("347-555-0188");
     expect(words(row)).toContain("Left on their own, Dec 3");
     expect(words(row)).toContain("38 jobs");
     expect(named(row, "Erase data")).toBeDefined();
@@ -245,10 +246,10 @@ describe("past members section", () => {
     world.past = () => ({ ok: true, value: { pastMembers: [jordan({ name: null })] } });
     await open();
 
-    const row = pastRowOf("(347) 555-0188");
+    const row = pastRowOf("347-555-0188");
 
     expect(row).toBeDefined();
-    expect(words(row).split("(347) 555-0188")).toHaveLength(2);
+    expect(words(row).split("347-555-0188")).toHaveLength(2);
   });
 
   it('Given a past member erased on Nov 1 holding 9 jobs, when the row shows, then it reads "Removed person", no phone, "9 jobs · erased Nov 1" and no button', async () => {
@@ -315,7 +316,7 @@ describe("past members section", () => {
   });
 
   it("Given the past members read answers 403 or 404, when it lands, then the team is hidden until Try again", async () => {
-    world.past = () => failed("forbidden", 403);
+    world.past = () => failed("permission_denied", 403);
     await open();
     const after403 = shown();
     act(() => root.unmount());
@@ -328,7 +329,7 @@ describe("past members section", () => {
     await press(named(host, "Try again"));
 
     for (const seen of [after403, after404]) {
-      for (const old of ["Avi Cohen", "Dani Levi", "Jordan Hayes", "(347) 555-0188"]) {
+      for (const old of ["Avi Cohen", "Dani Levi", "Jordan Hayes", "347-555-0188"]) {
         expect(seen).not.toContain(old);
       }
     }
@@ -353,9 +354,9 @@ describe("past members erase confirm", () => {
   it("Given a nameless past member, when the owner presses Erase data, then the confirm names the phone", async () => {
     world.past = () => ({ ok: true, value: { pastMembers: [jordan({ name: null })] } });
 
-    await openConfirm("(347) 555-0188");
+    await openConfirm("347-555-0188");
 
-    expect(words(confirm())).toContain("Erase (347) 555-0188's data?");
+    expect(words(confirm())).toContain("Erase 347-555-0188's data?");
   });
 
   it("Given the confirm, when the owner presses Keep data, then it closes and nothing is sent", async () => {
@@ -438,7 +439,7 @@ describe("past members erase errors", () => {
   });
 
   it("Given the erase answers 403 or 404, when it lands, then the confirm closes and the team is hidden until Try again", async () => {
-    await eraseFails(failed("forbidden", 403));
+    await eraseFails(failed("permission_denied", 403));
     const after403 = { confirm: confirm(), shown: shown() };
     act(() => root.unmount());
     root = createRoot(host);
@@ -447,7 +448,7 @@ describe("past members erase errors", () => {
 
     for (const seen of [after403, { confirm: confirm(), shown: shown() }]) {
       expect(seen.confirm).toBeNull();
-      for (const old of ["Avi Cohen", "Dani Levi", "Jordan Hayes", "(347) 555-0188"]) {
+      for (const old of ["Avi Cohen", "Dani Levi", "Jordan Hayes", "347-555-0188"]) {
         expect(seen.shown).not.toContain(old);
       }
     }

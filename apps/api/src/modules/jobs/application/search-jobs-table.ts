@@ -1,6 +1,13 @@
 // The owner's Jobs table: what needs you first, then by day. The database holds the rules.
 // Spec: agent-os/specs/2026-12-22-1800-jobs-table-api
-import { err, type JobsTablePage, type JobsTableSearch, ok, type Result } from "@jovi/shared";
+import {
+  err,
+  type JobsTablePage,
+  type JobsTableSearch,
+  MAX_ESTIMATES_COUNTED,
+  ok,
+  type Result,
+} from "@jovi/shared";
 import { z } from "zod";
 import { cursorTime, decodeCursorValue, encodeCursorValue } from "../../../platform/cursor";
 import { filterValues } from "./filter-values";
@@ -22,6 +29,8 @@ export const searchJobsTable =
       businessId: input.businessId,
       needsYou: input.needsYou ?? false,
       withUnpaid: input.withUnpaid ?? false,
+      // As many as the Insights card counts, so both name the same jobs.
+      waitingOfLast: input.estimateWaiting ? MAX_ESTIMATES_COUNTED : null,
       after,
       rows: input.limit + 1,
     });

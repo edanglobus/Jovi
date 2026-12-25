@@ -38,7 +38,7 @@ describe("setup follows the shared rules", () => {
   it('Given the shared `isBusinessName` refuses a name, then setup\'s `checkBusiness` says "Use at most 80 characters."', () => {
     vi.mocked(isBusinessName).mockReturnValue(false);
 
-    const { name } = checkBusiness({ name: "Key Pro", phone: "(512) 555-0163" });
+    const { name } = checkBusiness({ name: "Key Pro", phone: "512-555-0163" });
 
     expect(name && t(name)).toBe("Use at most 80 characters.");
   });

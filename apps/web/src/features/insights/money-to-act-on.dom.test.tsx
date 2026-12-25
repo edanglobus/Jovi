@@ -1,4 +1,5 @@
 // Spec: agent-os/specs/2026-12-24-0530-insights-to-act-on (B463): the Unpaid and Estimates cards.
+// "Follow up on 2": agent-os/specs/2026-12-25-1830-web-estimate-waiting (B594).
 // Markup as test/insights-page.fake.tsx: a card is a <section> whose first words are its topic and
 // whose <h2> is what it says. The squares are hidden from screen readers, one element each.
 import type { MoneyToActOn } from "@jovi/shared";
@@ -99,6 +100,7 @@ const drawn = (card: Element | undefined) =>
     (one) => one.children.length === 0,
   );
 const SEE = "See unpaid jobs";
+const followUp = () => linkNamed("Follow up on 2") ?? button("Follow up on 2");
 
 beforeEach(() => {
   startPage();
@@ -216,11 +218,48 @@ describe("insights: estimates card", () => {
     expect(says("Estimates")).toBe("1 of your last 4 became a job");
   });
 
-  it("Given the Estimates card, then it has no button", async () => {
+  it('Given 2 waiting estimates, then the Estimates card has the button "Follow up on 2", and pressing it opens Jobs on those jobs', async () => {
+    await open();
+    const said = controls(estimateCard()).map(read);
+
+    await press(followUp());
+
+    expect(said).toEqual(["Follow up on 2"]);
+    expect(url()).toBe("/jobs?estimates=waiting");
+  });
+
+  it("Given none is waiting, or no estimate was sent, then there is no button", async () => {
+    await open();
+    const withWaiting = controls(estimateCard()).length;
+    const without: number[] = [];
+    for (const estimates of [estimatesOf(6, 0, 4), estimatesOf(0, 0, 0)]) {
+      freshPage();
+      answer({ estimates });
+      await open();
+      expect(estimateCard()).toBeDefined();
+      without.push(controls(estimateCard()).length);
+    }
+
+    expect(withWaiting).toBe(1);
+    expect(without).toEqual([0, 0]);
+  });
+
+  it("Given Jobs shows another business, or the person has no `job.close` in this one, then there is no button", async () => {
+    await open();
+    const withRight = Boolean(followUp());
+    freshPage();
+    signIn({ [A]: OWNER });
+    await open();
+    const noClose = [says("Estimates"), followUp()];
+    freshPage();
+    // Jobs shows A (the first with job.view_all), Insights shows B.
+    signIn({ [A]: ["job.view_all", "job.close"], [B]: ["analytics.view_all", "job.close"] });
+
     await open();
 
-    expect(estimateCard()).toBeDefined();
-    expect(controls(estimateCard())).toEqual([]);
+    expect(withRight).toBe(true);
+    expect(noClose).toEqual(["6 of your last 10 became jobs", undefined]);
+    expect([says("Estimates"), followUp()]).toEqual(["6 of your last 10 became jobs", undefined]);
   });
 });
 

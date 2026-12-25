@@ -184,7 +184,7 @@ describe("Edit in place", () => {
 
     expect(isOpen("Name")).toBe(false);
     expect(isOpen("Phone")).toBe(true);
-    expect(field("Phone").value).toBe("(214) 555-0142");
+    expect(field("Phone").value).toBe("214-555-0142");
   });
 
   it("Given a save on its way, when Save is pressed again, then only one is sent", async () => {

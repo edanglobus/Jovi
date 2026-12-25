@@ -5,6 +5,7 @@ import {
   type MapsFailReason,
   type MapsProvider,
   MapsUnavailable,
+  type SuggestInput,
 } from "./port";
 
 const base = "https://places.googleapis.com/v1";
@@ -20,6 +21,7 @@ interface AutocompleteAnswer {
   suggestions?: {
     placePrediction?: {
       placeId?: unknown;
+      distanceMeters?: unknown;
       structuredFormat?: { mainText?: { text?: unknown }; secondaryText?: { text?: unknown } };
     };
   }[];
@@ -49,12 +51,21 @@ function componentOf(body: PlaceAnswer, types: string[]): string | null {
 const FIELD_MASK = "formattedAddress,location,addressComponents";
 const CITY_TYPES = ["locality", "sublocality_level_1", "postal_town"];
 
+/** The widest circle Google takes, in meters: about an hour's drive. A preference, not a limit. */
+const NEAR_METERS = 50_000;
+
+const nearPart = (near: SuggestInput["near"]) => {
+  if (!near) return {};
+  const center = { latitude: near.lat, longitude: near.lng };
+  return { origin: center, locationBias: { circle: { center, radius: NEAR_METERS } } };
+};
+
 const reasonFor = (status: number): MapsFailReason =>
   status === 401 || status === 403 ? "not_allowed" : "unavailable";
 
 /** Place predictions only, first 5. Query predictions ("pizza near 7th ave") have no place. */
 function placesOf(body: AutocompleteAnswer, status: number): AddressSuggestionResult[] {
-  const found: AddressSuggestionResult[] = [];
+  const found: { place: AddressSuggestionResult; meters: number }[] = [];
   for (const suggestion of body.suggestions ?? []) {
     const place = suggestion.placePrediction;
     if (!place) continue;
@@ -64,13 +75,18 @@ function placesOf(body: AutocompleteAnswer, status: number): AddressSuggestionRe
       throw new MapsUnavailable("unavailable", status);
     }
     found.push({
-      placeId: place.placeId,
-      mainText,
-      secondaryText: typeof secondaryText === "string" ? secondaryText : null,
+      place: {
+        placeId: place.placeId,
+        mainText,
+        secondaryText: typeof secondaryText === "string" ? secondaryText : null,
+      },
+      // Left out when it is not known (or nothing was asked near): Google's own order stays.
+      meters:
+        typeof place.distanceMeters === "number" ? place.distanceMeters : Number.MAX_SAFE_INTEGER,
     });
     if (found.length === maxSuggestions) break;
   }
-  return found;
+  return found.sort((a, b) => a.meters - b.meters).map(({ place }) => place);
 }
 
 export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): MapsProvider {
@@ -91,13 +107,19 @@ export function createGoogleMapsProvider({ apiKey, fetch }: GoogleOptions): Maps
   }
 
   return {
-    async suggest({ text, sessionToken, kind }) {
+    async suggest({ text, sessionToken, kind, near }) {
       // B295: a business search asks for establishments, not street addresses.
       const types = kind === "business" ? { includedPrimaryTypes: ["establishment"] } : {};
       const answer = await call(`${base}/places:autocomplete`, {
         method: "POST",
         headers: { "content-type": "application/json", "X-Goog-Api-Key": apiKey },
-        body: JSON.stringify({ input: text, sessionToken, includedRegionCodes: ["us"], ...types }),
+        body: JSON.stringify({
+          input: text,
+          sessionToken,
+          includedRegionCodes: ["us"],
+          ...types,
+          ...nearPart(near),
+        }),
       });
       if (!answer.ok) throw new MapsUnavailable(reasonFor(answer.status), answer.status);
       const body = await json<AutocompleteAnswer>(answer);

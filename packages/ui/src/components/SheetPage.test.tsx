@@ -71,6 +71,24 @@ describe("@jovi/ui SheetPage", () => {
     view.done();
   });
 
+  // Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640). How it scrolls: visual/phone-sheet.spec.ts.
+  it("Given `titleEnd` and an action, then both stand after the title, before what scrolls", () => {
+    const view = mount(
+      <SheetPage
+        title="New job"
+        titleEnd="Draft saved"
+        action={{ label: "Close", onPress: vi.fn() }}
+        footer={<Badge>{"Send job"}</Badge>}
+        bottomInset={34}
+      >
+        <Badge>{ROWS}</Badge>
+      </SheetPage>,
+    );
+
+    expect(lines(view.host)).toEqual(["New job", "Draft saved", "Close", ROWS, "Send job"]);
+    view.done();
+  });
+
   // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379), "Building blocks".
   it("Given `SheetPage` with a footer, then the footer comes after the rows; given `titleEnd`, then it is beside the title and not part of the heading", () => {
     const view = mount(

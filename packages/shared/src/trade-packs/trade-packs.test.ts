@@ -68,6 +68,8 @@ const TRADES = [
 ] as const;
 
 const OTHER = ["other", "Other", "wrench", 60] as const;
+/** Other asks what the job is (B622, spec 2026-12-25-1700-qa-form-fixes). */
+const WHAT = { key: "what", label: "What is the job?", type: "text", required: true };
 
 /** Key, name, icon, minutes. */
 const NEW_JOB_TYPES = {
@@ -155,7 +157,7 @@ describe("trade packs for six more trades (B471)", () => {
       const found = rowsOf(key);
 
       expect(found).toEqual(rows);
-      expect(packOf(key)?.jobTypes.flatMap((type) => type.fields)).toEqual([]);
+      expect(packOf(key)?.jobTypes.flatMap((type) => type.fields)).toEqual([WHAT]);
     },
   );
 
@@ -178,7 +180,7 @@ describe("trade packs for six more trades (B471)", () => {
       ["lock_change", "Lock change or install", "lock", 60, ["lock_count"]],
       ["car_key", "Car key", "car-key", 60, vehicle],
       ["safe_opening", "Safe opening", "safe", 90, []],
-      ["other", "Other", "wrench", 60, []],
+      ["other", "Other", "wrench", 60, ["what"]],
     ]);
   });
 

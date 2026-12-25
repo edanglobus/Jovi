@@ -22,6 +22,9 @@ import {
   type TodayTech,
   techsOf,
   todayIn,
+  typedFieldProblems,
+  typedFieldsOf,
+  typedFieldValues,
   whenChoices,
 } from "./index";
 
@@ -61,6 +64,8 @@ const sarah: CustomerLookup = {
   pastJobCount: 3,
   lastAddress: "12 Oak St, Austin, TX 78701",
   email: null,
+  company: null,
+  properties: [],
   lastJobAmountCents: 18000,
 };
 
@@ -207,5 +212,32 @@ describe("New job rules both apps use", () => {
     expect(later).toEqual({ techIds: ["mike", "dani"], only: "free" });
     expect(now).toEqual({ techIds: ["mike", "dani"], only: "taking_offers" });
     expect(nobodyThen).toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-1700-qa-form-fixes (B622)
+describe("the fields of a job type in a form", () => {
+  const { fields } = jobType("rekey");
+
+  it("Given a saved job's fields, then a form holds them as typed text, and they go back as they were", () => {
+    const saved = [
+      { key: "unit", label: "Unit", value: "4B" },
+      { key: "floors", label: "Floors", value: 3 },
+    ];
+
+    const typed = typedFieldsOf(saved);
+
+    expect(typed).toEqual({ unit: "4B", floors: "3" });
+    expect(typedFieldValues(typed, fields)).toEqual({ unit: "4B", floors: 3 });
+  });
+
+  it("Given an empty required field and a number that is text, then both are named by their request path; blanks and other types' fields are not sent", () => {
+    expect(typedFieldProblems({ unit: " ", floors: "two" }, fields)).toEqual({
+      "customFields.unit": "required",
+      "customFields.floors": "numberInvalid",
+    });
+    expect(typedFieldValues({ unit: "4B", floors: "", make: "Ford" }, fields)).toEqual({
+      unit: "4B",
+    });
   });
 });

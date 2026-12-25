@@ -1,10 +1,10 @@
 // What the estimate page reads (B334): the job, its estimate, the business's zone and the email, and for
 // a new estimate the business's saved tax rate (B487).
+import type { HeldEstimate } from "@jovi/shared";
 import { isJobOpen, type JobDetail } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { customerEmailQuery, useBusinessDay, useOnline } from "../../ui";
 import { estimateQuery, jobQuery, taxRateQuery } from "../api";
-import type { HeldEstimate } from "../estimates";
 
 export type NotReadyState = "loading" | "failed" | "offline" | "no_job";
 export type JobEstimateView =

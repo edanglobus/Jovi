@@ -2,7 +2,7 @@
 // accepted yet" banner, the timeline's "Offered to Dani, Mike" and what a Resend answer shows.
 // Plain so it is tested in node; the drawer and hook only show and send.
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras
-import type { JobDetail, JobOpenOffer } from "@jovi/shared";
+import { isGoneCode, type JobDetail, type JobOpenOffer } from "@jovi/shared";
 import { t } from "../../i18n";
 import { assignErrorReason, isNetworkFailure } from "../ui";
 import { dayTime } from "./jobs";
@@ -95,8 +95,11 @@ export function resendOutcome(code: string | null): ResendOutcome {
 /** The same for a failed Send to the free techs (B374). */
 export function sendOutcome(code: string | null): ResendOutcome {
   const outcome = resendOutcome(code);
-  const known = code === "no_techs" || code === "job_not_open";
-  return known ? outcome : { ...outcome, message: t("jobs.send.failed") };
+  if (code === "no_techs" || code === "job_not_open") return outcome;
+  return {
+    ...outcome,
+    message: isGoneCode(code) ? assignErrorReason(code) : t("jobs.send.failed"),
+  };
 }
 
 /** A send that failed after its panel closed: names the job and why, never a tech (B374). */
@@ -104,11 +107,10 @@ export function lateSendFailure(
   job: string,
   code: string | null,
 ): { title: string; reason: string } {
-  const isGone = code === "not_found" || code === "permission_denied";
   const reason =
     code === "no_techs" || code === "job_not_open"
       ? sendOutcome(code).message
-      : isGone || isNetworkFailure(code)
+      : isGoneCode(code) || isNetworkFailure(code)
         ? assignErrorReason(code)
         : t("jobs.send.lateOther");
   return { title: t("jobs.send.lateFailed", { job }), reason };
@@ -131,9 +133,7 @@ export function lateResend(
 function lateResendReason(code: string | null, namesTech: boolean): string {
   if (code === "no_techs" || code === "job_not_open") return resendOutcome(code).message;
   if (namesTech) return t("jobs.resend.lateTech");
-  if (code === "not_found" || code === "permission_denied" || code === "no_business") {
-    return t("calendar.assign.failedGone");
-  }
+  if (isGoneCode(code)) return t("calendar.assign.failedGone");
   if (isNetworkFailure(code)) return t("jobs.resend.lateNoAnswer");
   return t(code === "internal_error" ? "jobs.resend.lateMaybe" : "jobs.resend.lateOther");
 }

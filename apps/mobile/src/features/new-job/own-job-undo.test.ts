@@ -148,7 +148,7 @@ describe("a job a tech added: Undo", () => {
   it("Given a new draft was started before Undo worked, then it stays", async () => {
     await added();
     const next = await openSheet();
-    await next.type("Phone", "(512) 201-9999");
+    await next.type("Phone", "512-201-9999");
     await closeSheet(next);
 
     await pressUndo();
@@ -159,7 +159,7 @@ describe("a job a tech added: Undo", () => {
     expect(fake.calls("undoOwnJob")).toHaveLength(1);
     // What was typed for the first job is not in Add a job now, so the bar doesn't say so.
     expect(said).toBe("Job removed.");
-    expect(screen.value("Phone")).toBe("(512) 201-9999");
+    expect(screen.value("Phone")).toBe("512-201-9999");
     expect(screen.value("Name")).toBe("");
   });
 

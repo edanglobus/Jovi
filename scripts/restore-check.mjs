@@ -92,6 +92,8 @@ const MAY_GROW = new Set([
 const MAY_SHRINK = new Set([
   "identity.user_logins",
   "identity.email_codes",
+  "identity.member_notes",
+  "identity.time_off",
   "jobs.saved_filters",
   "jobs.picked_places",
   "messaging.settings",
@@ -337,7 +339,7 @@ export async function readDatabase(sql, { settlements = false } = {}) {
     );
     // Counts only: a value never leaves the database.
     result.erased = await json(
-      "select coalesce(json_agg(t order by t.customer_id), '[]') from (select l.business_id, l.customer_id, coalesce((select num_nonnulls(c.phone, c.name, c.email, c.last_address) from customers.customers c where c.id = l.customer_id and c.business_id = l.business_id), 0) as personal_columns, (select count(*) from jobs.jobs j where j.business_id = l.business_id and j.customer_id = l.customer_id and (j.address <> 'erased' or j.notes is not null or j.cancel_reason is not null or j.custom_fields <> '{}')) as unclean_jobs from platform.erased_customers l) t",
+      "select coalesce(json_agg(t order by t.customer_id), '[]') from (select l.business_id, l.customer_id, coalesce((select num_nonnulls(c.phone, c.name, c.email, c.last_address, to_jsonb(c) ->> 'company', nullif(to_jsonb(c) ->> 'properties', '[]')) from customers.customers c where c.id = l.customer_id and c.business_id = l.business_id), 0) as personal_columns, (select count(*) from jobs.jobs j where j.business_id = l.business_id and j.customer_id = l.customer_id and (j.address <> 'erased' or j.notes is not null or j.cancel_reason is not null or j.custom_fields <> '{}')) as unclean_jobs from platform.erased_customers l) t",
     );
     // What is left of a login is counted only when the erase wiped it (B412) and no newer live
     // membership keeps it, as in identity.wipes_login. to_jsonb: a backup from before the migration
