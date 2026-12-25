@@ -1,7 +1,7 @@
 # Tasks: paid features per business
 
-Status: approved, 4 to 7 wait for ADR 0025
-Spec approved by: Edan, 2026-12-25 (screens and rules). Who may open the admin page (ADR 0025) still waits for Edan
+Status: approved
+Spec approved by: Edan, 2026-12-25 (screens, rules and ADR 0025)
 
 1. **B677** Module `billing`: tables, the plans, everyone on Early access, `take` and `giveBack`, the list of free and paid integrations, the keys that are on for every member with the shared helper, `feature_off`, the commit scope `billing`. db-reviewer
 2. **B678** Address search asks the check, and the hint when it is off, phone and web (after 1). The only real cost today
