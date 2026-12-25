@@ -319,6 +319,7 @@ describe("customer history (B25)", () => {
     spent_cents: 22550,
     last_job: { start: "2026-12-11T16:00:00.123456+00:00", job_type: "Lockout" },
     created_at: createdOf(1),
+    email_added_by: null,
   });
 
   function setup(rows: Record<string, unknown>[] = [row(1)], total = rows.length) {
@@ -609,6 +610,7 @@ describe("customer history (B25)", () => {
         spentCents: 22550,
         lastJob: { start: "2026-12-11T16:00:00.123Z", jobType: "Lockout" },
         createdAt: "2026-12-14T19:00:00.123Z",
+        emailAddedBy: null,
       });
       expect(db.calls[0]?.text).toContain("customers.by_id(");
       expect(db.calls[0]?.params).toEqual([BUSINESS, MARIA]);
@@ -736,6 +738,7 @@ describe("customer email (B124)", () => {
     spent_cents: 0,
     last_job: null,
     created_at: "2026-12-14T19:00:00.123456+00:00",
+    email_added_by: null,
   });
 
   /** customers.find_by_phone and customers.by_id both answer Dana with this email. */

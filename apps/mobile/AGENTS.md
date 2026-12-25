@@ -27,7 +27,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 - The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
   list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
-- A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
+- A route that opens as a sheet uses `options={fullSheetOptions(Platform.OS)}` in the root layout, or `sheetOptions([0.6, 1])` for
+  its own heights: never with a `footer`, an iPhone draws it over the last rows.
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
 businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
@@ -61,6 +62,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   All read `getOwnerInsights` through `use-owner-month.ts`; the parts use Insights' own key, so they ask nothing new
 - The API decides numbers, order and titles. Words, rows and sizes come from `ownerInsightWords` in `@jovi/shared`, which the
   web uses too: change a sentence there. Words only the phone says are in `en.ts`
+- Unpaid money and estimates (B593, `money-to-act-on.ts`) are today's under every month: a read of its own with no month in
+  its key, asked only while a month shows. A 403 or 404 takes the card away; a failed read leaves the rest of the page
 
 ## My month and My week (B462, `features/insights`)
 
@@ -95,6 +98,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   `way()`; a failed resend that may have killed it goes through `end()`
 - A refused read (403, `no_business`, 404) is the query's answer, `{ refused: code }`, never its error: TanStack Query keeps the last
   answer through errors, so names and phones would come back
+- `/join` reads the last link with `useLinkingURL`; the phone keeps it, so Join a team opens `/join?paste=1`, which never looks at it
 - After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
 ## Business settings (B476, `features/business-settings`)

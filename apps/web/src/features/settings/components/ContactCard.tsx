@@ -42,6 +42,7 @@ function FeedbackForm({ canEmail }: { canEmail: boolean }) {
     <div style={{ display: "grid", gap: "var(--space-md)" }}>
       <Textarea
         label={t("settings.help.feedback")}
+        hint={t("settings.help.goesWith")}
         rows={4}
         placeholder={t("settings.help.placeholder")}
         value={feedback.text}

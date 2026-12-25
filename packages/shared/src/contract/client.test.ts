@@ -185,6 +185,44 @@ describe("createApiClient", () => {
   });
 });
 
+// B647. Spec: agent-os/specs/2026-12-25-1947-help-and-email-limit
+describe("the wait in a refusal (B647)", () => {
+  const LIMITED = { error: { code: "rate_limited", message: "Too many tries" } };
+  const call = (answer: ApiResponse) =>
+    setup({ fetch: async () => answer }).client.call(getThing, { params: { thingId: JOB_ID } });
+
+  it("Given a refusal with `Retry-After: 600`, then the result has `retryAfterSeconds` 600, beside its status and error", async () => {
+    const answer = Response.json(LIMITED, { status: 429, headers: { "Retry-After": "600" } });
+
+    const result = await call(answer);
+
+    expect(result).toEqual({
+      ok: false,
+      status: 429,
+      error: LIMITED.error,
+      retryAfterSeconds: 600,
+    });
+  });
+
+  // A guard: it holds today.
+  it.each<[string, Record<string, string>]>([
+    ["none", {}],
+    ["empty", { "Retry-After": "" }],
+    ["0", { "Retry-After": "0" }],
+    ["negative", { "Retry-After": "-5" }],
+    ["not whole", { "Retry-After": "1.5" }],
+    ["a date", { "Retry-After": "Sat, 26 Dec 2026 20:20:00 GMT" }],
+  ])(
+    "Given a refusal with no `Retry-After`, or one that is empty, 0, negative, not whole or a date, then the result has no `retryAfterSeconds` (%s)",
+    async (_what, headers) => {
+      const result = await call(Response.json(LIMITED, { status: 429, headers }));
+
+      expect(result).toMatchObject({ ok: false, status: 429, error: LIMITED.error });
+      expect(result).not.toHaveProperty("retryAfterSeconds");
+    },
+  );
+});
+
 // B511. Spec: agent-os/specs/2026-12-23-1150-unknown-notice
 describe("response.reads (B511)", () => {
   it("Given a route with `response.reads`, when the client gets an answer, then it is checked with `reads`; a route without it is checked with `schema`", async () => {
@@ -311,6 +349,17 @@ describe("the time limit (B604)", () => {
     expect(answer()).toMatchObject({ ok: false, status: 401, error: { code: "internal_error" } });
     expect(onUnauthorized).toHaveBeenCalledExactlyOnceWith("token-1");
     expect(signal()?.aborted).toBe(true);
+  });
+
+  it("Given a refusal with `Retry-After: 600` whose body never comes, when the limit is over, then it still has `retryAfterSeconds` 600 (B647)", async () => {
+    const { begin, fetch, answer } = start();
+    const headers = new Headers({ "Retry-After": "600" });
+    fetch.mockImplementation(async () => ({ ok: false, status: 429, headers, json: never }));
+    begin();
+
+    await pass(LIMIT_MS);
+
+    expect(answer()).toMatchObject({ ok: false, status: 429, retryAfterSeconds: 600 });
   });
 
   it("Given a token that never comes, when the limit is over, then the call ends with `service_unavailable`, and nothing is sent when the token comes later", async () => {

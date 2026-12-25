@@ -2,8 +2,10 @@
 
 // One Idempotency-Key per action and body, for both apps (B485).
 export { type ActionKeys, actionKeys } from "./action-keys";
+// Who added a job in the field, the same in both apps (B438).
+export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
-export { addressWithNote } from "./address";
+export { addressWithNote, lacksStreetNumber } from "./address";
 export {
   type AskCodeResult,
   type AuthClient,
@@ -120,6 +122,7 @@ export {
   type DoneClose,
   doneCloseBody,
   donePreviewBody,
+  hasNoSplit,
   type MethodPick,
   needsPartsConfirm,
   type PartDraft,
@@ -912,7 +915,13 @@ export {
   runningChart,
 } from "./insights";
 // Join link for an invite (B103 web, B38 phone).
-export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+export {
+  inviteLink,
+  inviteTokenFrom,
+  inviteTokenIn,
+  inviteWebLink,
+  JOIN_PATH,
+} from "./invite-link";
 // What an invite form and its waiting list decide (B480, moved down from the web).
 export {
   checkInviteContact,
@@ -973,6 +982,7 @@ export {
 } from "./permissions";
 export {
   callUrl,
+  isOddPhone,
   type PhoneE164,
   type PhoneError,
   phoneSchema,

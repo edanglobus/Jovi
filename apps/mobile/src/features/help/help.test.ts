@@ -13,8 +13,29 @@ import {
   type SessionState,
   sendFeedback,
 } from "@jovi/shared";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeRoutes, leave, open, seen, start } from "../../../test/screen.fake";
+import HelpRoute from "../../app/help";
 import { createHelp } from "./help";
+
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
+// Native parts: node has none.
+vi.mock("./app-version", () => ({
+  appVersion: () => ({ version: "1.0.0", build: "42" }),
+  deviceName: () => "iPhone 15, iOS 18.2",
+}));
+vi.mock("../../config", () => ({
+  config: { EXPO_PUBLIC_API_URL: "https://api.example.com" },
+}));
 
 // The real switch, set per test: `legalUrls` reads the same object (B325).
 const legal = { pages: LEGAL_PAGES as { areLive: boolean } };
@@ -481,6 +502,37 @@ describe("Version, Terms and Privacy (B328)", () => {
       { label: expect.stringMatching(/^Terms/), url: "https://api.example.com/terms" },
       { label: expect.stringMatching(/^Privacy/), url: "https://api.example.com/privacy" },
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-1947-help-and-email-limit. The real route, drawn.
+describe("The Help page (B493)", () => {
+  beforeEach(async () => {
+    await start("2026-12-25T20:00:00.000Z");
+    seen.businesses = { [BRIGHT_HOME]: [...TECH] };
+  });
+  afterEach(async () => {
+    await leave();
+    vi.useRealTimers();
+  });
+
+  it('Given the phone\'s Send feedback form is open, then "Your app version and phone model go with it." shows before anything is sent', async () => {
+    const api = fakeRoutes({});
+    const page = await open(HelpRoute);
+
+    await page.press("Send feedback");
+
+    expect(page.field("Send feedback")).toBeDefined();
+    expect(page.words()).toContain("Your app version and phone model go with it.");
+    expect(api.asked(sendFeedback.id)).toEqual([]);
+  });
+
+  it("Given the phone's Help, when Back is pressed, then it goes back once", async () => {
+    const page = await open(HelpRoute);
+
+    await page.press("Back");
+
+    expect(seen.router.back).toHaveBeenCalledOnce();
   });
 });
 

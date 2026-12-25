@@ -51,7 +51,7 @@ export function NotificationsBell() {
       >
         <Icon name="bell" />
       </button>
-      {open ? <NotificationsPanel id={panelId} /> : null}
+      {open ? <NotificationsPanel id={panelId} onClose={() => setOpen(false)} /> : null}
     </div>
   );
 }

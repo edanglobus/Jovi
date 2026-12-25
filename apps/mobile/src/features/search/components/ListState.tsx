@@ -59,7 +59,6 @@ export function ListState({
       action={
         action && {
           label: action.label,
-          variant: "accent",
           onPress: () => runStateAction(action, { refetch, clear }),
         }
       }

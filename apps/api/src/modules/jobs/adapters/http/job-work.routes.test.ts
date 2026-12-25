@@ -58,6 +58,7 @@ function setup(email: string | null = null) {
               job: savedJob,
               job_type: { name: "Car lockout", icon: "car" },
               custom_field_list: customFieldList,
+              is_own_note: true,
               customer: { name: "Carla", phone: "+15551112222", email },
             }
           : { outcome: "not_found" },
@@ -91,6 +92,7 @@ describe("GET /v1/jobs/{jobId}/work", () => {
       job: expect.objectContaining({ id: JOB, status: "on_the_way", address: "1 Main St" }),
       jobType: { name: "Car lockout", icon: "car" },
       customFieldList,
+      isOwnNote: true,
       customer: { name: "Carla", phone: "+15551112222", email: null },
     });
     expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, JOB] });

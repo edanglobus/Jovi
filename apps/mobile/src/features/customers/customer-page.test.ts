@@ -145,6 +145,32 @@ describe("the customer", () => {
     expect(bare.words()).not.toContain("Address");
   });
 
+  // Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+  it.each([
+    ["Dani Reyes", "Email, added by Dani Reyes"],
+    [null, "Email, added by Removed person"],
+  ])(
+    'Given `emailAddedBy` has a name (%s), then the email\'s label is "%s"',
+    async (name, label) => {
+      api.world.customer = card({ emailAddedBy: { name } });
+
+      const page = await openMaria();
+
+      expect(page.reads(label, "maria@example.com")).toBe(true);
+      expect(page.words()).not.toContain("Email");
+    },
+  );
+
+  it('Given `emailAddedBy` is null or missing, then the label is "Email"', async () => {
+    for (const parts of [{ emailAddedBy: null }, {}]) {
+      api.world.customer = card(parts);
+      const page = await openMaria();
+
+      expect(page.reads("Email", "maria@example.com")).toBe(true);
+      await leave();
+    }
+  });
+
   it("Given a customer with more jobs than one page, when the list is scrolled, then the rest load, and a job on both pages shows once", async () => {
     api.jobsAnswer((input) =>
       input.body?.cursor ? jobsGood([job(1042), job(1041)]) : jobsGood([job(1042)], "page-2"),

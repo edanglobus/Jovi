@@ -110,6 +110,7 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
     lastJob,
     phone,
     email,
+    emailAddedBy,
     lastAddress,
   } = customer;
   return {
@@ -126,7 +127,16 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
     contacts: [
       ...(company ? [{ label: t("customers.company"), value: company }] : []),
       { label: t("newJob.phone"), value: phoneText(phone) },
-      ...(email ? [{ label: t("newJob.email.label"), value: email }] : []),
+      ...(email
+        ? [
+            {
+              label: emailAddedBy
+                ? t("customers.emailAddedBy", { name: personName(emailAddedBy.name) })
+                : t("newJob.email.label"),
+              value: email,
+            },
+          ]
+        : []),
       ...(lastAddress ? [{ label: t("newJob.address"), value: lastAddress }] : []),
     ],
     properties: properties.map(({ label, address }, at) => ({

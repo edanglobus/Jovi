@@ -60,9 +60,9 @@ export function EstimateHead({
   );
 }
 
-/** The last email failed, or went to an address that is not saved any more, with Resend (B532). */
-export function EmailProblem({ view, flow }: Props) {
-  const problem = emailProblem(view);
+/** The last email failed, or went to an address that is not saved any more, with Resend (B532), or waits (B525). */
+export function EmailProblem({ view, flow, timeZone }: Props & { timeZone: string }) {
+  const problem = emailProblem(view, timeZone);
   if (!problem) return null;
   const { isFailed, line, body } = problem;
   return (
