@@ -62,6 +62,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   All read `getOwnerInsights` through `use-owner-month.ts`; the parts use Insights' own key, so they ask nothing new
 - The API decides numbers, order and titles. Words, rows and sizes come from `ownerInsightWords` in `@jovi/shared`, which the
   web uses too: change a sentence there. Words only the phone says are in `en.ts`
+- Unpaid money and estimates (B593, `money-to-act-on.ts`) are today's under every month: a read of its own with no month in
+  its key, asked only while a month shows. A 403 or 404 takes the card away; a failed read leaves the rest of the page
 
 ## My month and My week (B462, `features/insights`)
 

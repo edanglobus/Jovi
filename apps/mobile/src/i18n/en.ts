@@ -951,6 +951,14 @@ export const en = {
   "insights.reason.customer_not_there": "Customer wasn't there",
   "insights.reason.price_too_high": "Price too high",
   "insights.reason.other": "Other",
+  // Money to act on (B593)
+  "insights.unpaidAmount": "{amount} unpaid",
+  "insights.forOverMonth": "{amount} for over a month",
+  "insights.estimatesWaiting": {
+    one: "{count} estimate waiting",
+    other: "{count} estimates waiting",
+  },
+  "insights.waitingLine": "{amount}, {words}",
   // One tech
   "insights.techMonth": "{month}, {share}% share",
   "insights.toTech": "{jobs}, {amount} to {name}",
