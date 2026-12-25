@@ -18,6 +18,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Partner           | Second owner-like role (V1), no tech or settings management                                                                                 | role `partner`                                 |
 | Dispatcher        | Office role (V2): creates and assigns jobs, no money                                                                                        | role `dispatcher`                              |
 | Technician (tech) | Does the jobs. Usually a subcontractor                                                                                                      | role `technician` (never "worker", "employee") |
+| Outside tech      | A person or business with no login who gets jobs by link. "Works by link" in the apps                                                       | `outside_tech`                                 |
 | Customer          | Person who needs the service. Gets email (SMS in V1), has no account                                                                        | `customer`                                     |
 | Job               | One service call at an address                                                                                                              | `job` (never "task", "order", "ticket")        |
 | Job number        | Running number per business from 1001, shown as #1042. For people; the id stays a UUID                                                      | `number`, `JOB_NUMBER_START`                   |
