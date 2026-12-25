@@ -31,16 +31,16 @@ Both values stay `null` with `"how": "manual"` until someone measures them. Neve
 **Cold start** (`phone.coldStartMs`): a release build (`eas build --profile preview` or a local
 release build, never the dev client), the app killed between runs, median of 5.
 
-- Android: `adb shell am force-stop app.jovi.mobile`, then
-  `adb shell am start -W -n app.jovi.mobile/.MainActivity` and read `TotalTime`
+- Android: `adb shell am force-stop app.jovi.mobile.dev`, then
+  `adb shell am start -W -n app.jovi.mobile.dev/.MainActivity` and read `TotalTime`
 - iOS: Xcode Instruments, the App Launch template, on the release build; read the time to the
   first frame
 
 **Job list fps** (`phone.jobListFps`): the same release build, signed in with a test business that
 has 50+ jobs, scroll the job list up and down for 10 s.
 
-- Android: `adb shell dumpsys gfxinfo app.jovi.mobile reset`, scroll, then
-  `adb shell dumpsys gfxinfo app.jovi.mobile` and work out fps from the frame count and janky frames
+- Android: `adb shell dumpsys gfxinfo app.jovi.mobile.dev reset`, scroll, then
+  `adb shell dumpsys gfxinfo app.jovi.mobile.dev` and work out fps from the frame count and janky frames
 - Either platform: the React Native Perf Monitor (dev menu) shows UI and JS fps; write the lowest
   steady UI value
 
