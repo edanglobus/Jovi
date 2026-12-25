@@ -325,7 +325,12 @@ describe("the API's docs stay out of the phone app", () => {
   it("Given the shared package's door, then the phone gets nothing for openapi.yaml's writer, and no phone code calls it or reads the docs", () => {
     const door = join(root, "packages/shared/src/index.ts");
     const { resolver } = fromMobile(join(mobile, "metro.config.js")).default;
-    const asked = { originModulePath: door, resolveRequest: () => "as before" };
+    const resolve = (from, name, platform) =>
+      resolver.resolveRequest(
+        { originModulePath: from, resolveRequest: () => "as before" },
+        name,
+        platform,
+      );
     const readers = phoneCode()
       .filter((path) => !/\.test\.tsx?$/.test(path) && !path.endsWith("contract/openapi.ts"))
       .filter((path) =>
@@ -334,10 +339,17 @@ describe("the API's docs stay out of the phone app", () => {
         ),
       );
 
-    assert.deepEqual(resolver.resolveRequest(asked, "./contract/openapi", "ios"), {
-      type: "empty",
-    });
-    assert.equal(resolver.resolveRequest(asked, "./contract/route", "ios"), "as before");
+    // The name the door uses today, or the cut does nothing.
+    assert.ok(readFileSync(door, "utf8").includes('from "./contract/openapi"'));
+    for (const platform of ["ios", "android"]) {
+      assert.deepEqual(resolve(door, "./contract/openapi", platform), { type: "empty" }, platform);
+      assert.equal(resolve(door, "./contract/route", platform), "as before");
+      // Another package's file of that name still comes, also when its name ends like ours.
+      for (const other of ["maker", "other-shared"]) {
+        const from = `/app/node_modules/${other}/src/index.ts`;
+        assert.equal(resolve(from, "./contract/openapi", platform), "as before", other);
+      }
+    }
     assert.deepEqual(readers, []);
   });
 });

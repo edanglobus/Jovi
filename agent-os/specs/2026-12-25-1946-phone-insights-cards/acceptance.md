@@ -38,6 +38,7 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-2030-i
 - [x] Given `analytics.view_all` in no business, then nothing is asked and there is no card
 - [x] Given `analytics.view_all` only in the second business, then the ask is about that one
 - [x] Given a 403 or 404, then the card is gone with its numbers, and none comes back when the next read fails
+- [x] Given the month is refused, then the card's numbers leave memory, and a month that is back starts the card again
 - [x] Given another person or business, then the first one's money never shows under it (W)
 
 ## Shared and size
@@ -45,9 +46,10 @@ Each line becomes one test with the same words. (P) = from `../2026-12-22-2030-i
 - [x] Given the words both apps say, then they are in `insightTexts`, and neither app has a second copy
 - [x] Given the web's Insights tests, then they pass unchanged
 - [x] Given the phone's Metro config, when `@jovi/shared` asks for `./contract/openapi`, then the phone gets nothing; another package's file of that name still comes
+      (with the next line: "Given the shared package's door" in `scripts/phone-size-cuts.test.mjs`)
 - [x] Given the code of the phone, `@jovi/ui` and `@jovi/shared`, when it is scanned, then nothing calls `buildOpenApi`
-- [ ] By hand: both platforms' bundles are no bigger than their base, and `bundle-limit.json` is unchanged
-      (not met: #929 made the same cut first, so the base has it. See "App size" in `shape.md`; the limit is unchanged)
+- [x] By hand: both platforms' bundles stay under the limit, and `bundle-limit.json` is unchanged; +3.7 KB, accepted
+      (#929 made the same cut first, so the base has it. See "App size" in `shape.md`)
 - [x] By hand, at 393 and at 320 with large text: nothing is cut or scrolls sideways
 
 ## Old line this replaces

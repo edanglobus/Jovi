@@ -1,7 +1,13 @@
 // The reads of the owner's Insights, one tech and the four parts (B461). Rules in ../insights.ts.
 import { isRefused, type OwnerInsights, type Refused } from "@jovi/shared";
-import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+  hashKey,
+  type QueryClient,
+  type QueryKey,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { api } from "../../auth";
 import { useAppActive } from "../../shell";
 import {
@@ -57,12 +63,25 @@ function useMoneyToActOn({
   access,
   earlier,
   isOn,
-}: Who & Record<"earlier" | "isOn", boolean>) {
+  isPageRefused,
+}: Who & Record<"earlier" | "isOn" | "isPageRefused", boolean>) {
   const { businessId } = access ?? NOWHERE;
   const isFront = useAppActive();
-  const query = useQuery(
-    moneyToActOnOptions({ call: api.call, userId, businessId, canOpen: isOn, isFront }),
-  );
+  const client = useQueryClient();
+  const options = moneyToActOnOptions({
+    call: api.call,
+    userId,
+    businessId,
+    canOpen: isOn,
+    isFront,
+  });
+  const query = useQuery(options);
+  const key = hashKey(options.queryKey);
+  // The open page holds the read, so its last answer would stay. Reset, not removed: a removed one
+  // is held until the page draws again. A read on its way is dropped too.
+  useEffect(() => {
+    if (isPageRefused) void client.resetQueries({ predicate: (one) => one.queryHash === key });
+  }, [client, key, isPageRefused]);
   return isOn ? moneyToActOnCard({ read: readOf(query), earlier }) : null;
 }
 
@@ -83,7 +102,13 @@ export function useInsights({ userId, access }: Who) {
   const { body } = page;
   const isMonth = body.kind === "month";
   const earlier = isMonth && !body.isRunning;
-  const toActOn = useMoneyToActOn({ userId, access, earlier, isOn: isMonth });
+  const toActOn = useMoneyToActOn({
+    userId,
+    access,
+    earlier,
+    isOn: isMonth,
+    isPageRefused: body.kind === "refused",
+  });
   return {
     page,
     toActOn,
