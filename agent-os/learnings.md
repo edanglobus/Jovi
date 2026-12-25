@@ -6,6 +6,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2026-12-25 [mobile] An iPhone's `formSheet` gives its page no height and stretches the ScrollView over the
+  whole sheet, footer included -> a full sheet uses `fullSheetOptions`; `sheetOptions` heights have no footer
 - 2026-12-23 [mobile] `gestureEnabled: false` on a `formSheet` does nothing on Android: a drag or a tap
   beside it still closes it -> a page that must not lose typed text uses `lockedSheetOptions`
 - 2026-12-22 [tooling] Biome also reads the folders around the file it lints, so a test that makes and
@@ -1332,3 +1334,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-25 [web] (B623) `font-[inherit]` in Tailwind sets the font family, so a button in a title lost its weight; only a screenshot showed it -> `[font:inherit]`
 - 2026-12-25 [local] the Vite dev server serves a `config.json` with no API or Supabase address and the API refuses its origin -> in a Playwright check fulfil `/config.json`, forward `/v1/**` to :8080 without `origin`, and put a session in `sessionStorage` `sb-127-auth-token`
 - 2026-12-25 [mobile] Metro stopped on Windows with `EINVAL ... readlink` on plain files, also in a clone outside OneDrive: OneDrive marks the files it syncs, Node's `readdir` calls a marked file a link, and pnpm's hard links made it the same file in every clone -> `packageImportMethod: clone-or-copy`, and keep clones out of OneDrive. Blaming the Node version on 2026-12-21 was wrong: a fresh install worked until OneDrive reached it
+- 2026-12-25 [api] (B640) a new required answer field (`unpaid`) made the phone refuse the whole board while dev still ran the older API: Today, the time zone and the techs all said "couldn't load", with 200 in the server's log -> `response.reads` with a default for a new field
+- 2026-12-25 [mobile] (B640) a `require()` picture with a width and `aspectRatio` was cropped on an iPhone and right in Storybook: React Native adds the file's own height -> size both ways from a box with the shape; `yoga-layout` in node shows the phone's boxes without a phone

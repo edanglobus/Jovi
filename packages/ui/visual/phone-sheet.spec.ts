@@ -29,6 +29,26 @@ const frames = (page: Page) =>
   });
 
 test.describe("SheetPage", () => {
+  // Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640)
+  test("Given more rows than fit, when the sheet scrolls, then the title and the button stay in place", async ({
+    page,
+  }) => {
+    await open(page, "phone-sheetpage--with-footer");
+    const parts = [
+      page.getByRole("heading", { name: "New job" }),
+      page.getByRole("button", { name: "Send job to 2 free techs" }),
+    ];
+    const last = page.getByLabel("Name");
+    const before = await Promise.all(parts.map(box));
+    const lastBefore = (await box(last)).y;
+
+    await last.scrollIntoViewIfNeeded();
+    await last.evaluate((field) => field.scrollIntoView({ block: "center" }));
+
+    expect((await box(last)).y).toBeLessThan(lastBefore);
+    expect(await Promise.all(parts.map(box))).toEqual(before);
+  });
+
   test("Given a title, a subtitle and a note, then they stand in that order, the subtitle and note in text/tertiary", async ({
     page,
   }) => {

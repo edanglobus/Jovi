@@ -620,6 +620,8 @@ conflict). New rows go at the bottom of this table.
 | B626 | Address suggestions near the business first, in every address field                                                                                                                                             | Web, Mobile  | B82                | blocked | In work on issue #914                                                              |
 | B627 | A job closed before its day shows on the day it closed, with the day it was planned for                                                                                                                         | Web, Mobile  | B521               | blocked | In work on issue #914                                                              |
 | B628 | UX fixes found in the same review                                                                                                                                                                               | Web, Mobile  | none               | blocked | In work on issue #914                                                              |
+| B640 | What Edan's iPhone showed: load from an older API, pictures' size, New job's scrolling, hints for an odd phone and a town alone                                                                                 | Web, Mobile  | none               | done    |
+| B641 | An owner who does the job has no split: all goes to the business and nothing is owed (Edan, 2026-12-25)                                                                                                         | F4, F5       | none               | ready   |
 
 Rules for editing this file:
 

@@ -76,7 +76,7 @@ The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
 `SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?` (a short state), `action?` `{label, onPress, disabled?}`
 (blue words across from the title), `subtitle?`, `lead?` (a sentence), `children`, `note?`, `footer?` (stays under what
-scrolls and over the keyboard, B379), `bottomInset`. The inside of a route that opens as a sheet; it scrolls by itself.
+scrolls and over the keyboard, B379; the title stays too, and a drag closes the keyboard, B640), `bottomInset`. The inside of a route that opens as a sheet; it scrolls by itself.
 
 A form (B379, `phone-new-job.png`): `ChoiceChips` `label`, `choices`, `picked`, `onPick`, `error?`, `disabled?`, `more?`
 `{label, onMore}` (a last chip that brings the rest); `MoreRow` `open`, `onOpenChange`, `label`, `title`, `hideLabel`,
@@ -133,6 +133,8 @@ with no frame to keep (no internet).
 - `LegacyButton` is the v3 button of today's screens. B351-B354 move them, B355 deletes it
 - The target is a real 44 pt box (`min-h-11`) around the look, not `hitSlop`. Heights are `min-h-*`
 - `Animated.View` takes only `style`: Uniwind gives it classes on the web, not on the phone
+- An `Image` sizes both ways, from a box that has its shape (`PeekOver`). A phone starts from the file's own height,
+  which wins over `aspectRatio`; Storybook has no such height, so its picture looks right (B640)
 - Shadows are `style` (`src/shadows.ts`). A state's class replaces the resting one, never follows it
 - `scripts/phone-ui-metro.test.mjs` compiles every class of these files for iOS and Android
 - A new component that wraps a plain text child goes in Biome's `noReactNativeRawText` `skip` list

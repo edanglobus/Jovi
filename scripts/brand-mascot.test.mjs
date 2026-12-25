@@ -20,6 +20,12 @@ function codeUnder(dir) {
   });
 }
 
+// Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640): 240 pt is 720 px on an iPhone.
+test("Given the frames of the closed job, then each is at least 560 px", () => {
+  const [side] = PICTURES.flatMap(({ moving }) => (moving ? [moving.closed.side] : []));
+  assert.ok(side >= 560, `${side} px`);
+});
+
 test("Given the script's list, then each app has those mascot files and no other", () => {
   for (const { folder, poses, moving = {} } of PICTURES) {
     const drawn = readdirSync(`${root}${folder}`).filter((file) => file.startsWith("mascot-"));
