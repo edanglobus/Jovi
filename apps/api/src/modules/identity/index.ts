@@ -28,6 +28,7 @@ import { createMyBusinessesRepo } from "./adapters/db/my-businesses.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
 import { createSplitPercentsRepo } from "./adapters/db/split-percents.repo";
+import { createTeamCareRepo } from "./adapters/db/team-care.repo";
 import { createMemoryUserLoginStore } from "./adapters/db/user-logins.memory";
 import { createUserLoginsRepo } from "./adapters/db/user-logins.repo";
 import { createWebSessionsRepo } from "./adapters/db/web-sessions.repo";
@@ -92,6 +93,7 @@ import type {
 } from "./application/ports";
 import { sendSmsCode, verifySmsCode } from "./application/sms-codes";
 import { getBusinessSplit, setBusinessSplit, setMemberPercent } from "./application/split-percents";
+import { addTimeOff, listTimeOff, removeTimeOff, setMemberNotes } from "./application/team-care";
 import { createWebSessions } from "./application/web-sessions";
 
 export type {
@@ -195,6 +197,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
   };
   const details = { businesses: createBusinessDetailsRepo(deps.db) };
   const account = { account: createAccountRepo(deps.db) };
+  const care = { care: createTeamCareRepo(deps.db) };
   const percents = { percents: createSplitPercentsRepo(deps.db) };
   return {
     getBusinessDetails: getBusinessDetails(details),
@@ -218,6 +221,10 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     eraseMember: eraseMember({ members: createMembersRepo(deps.db) }),
     listMembers: listMembers({ members: createMembersRepo(deps.db) }),
     listPastMembers: listPastMembers({ members: createMembersRepo(deps.db) }),
+    setMemberNotes: setMemberNotes(care),
+    listTimeOff: listTimeOff(care),
+    addTimeOff: addTimeOff(care),
+    removeTimeOff: removeTimeOff(care),
     listMyBusinesses: listMyBusinesses({ businesses: createMyBusinessesRepo(deps.db) }),
     getAccountDeletion: getAccountDeletion(account),
     requestAccountDeletionCode: requestAccountDeletionCode(emailCodes),

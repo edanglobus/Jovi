@@ -31,6 +31,18 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...required, SMS_PROVIDER: "carrier-pigeon" })).toThrow();
   });
 
+  // Spec: agent-os/specs/2026-12-26-0300-edit-whole-job (B628)
+  it("Given a copy of .env.example as it is, then the settings load", () => {
+    const lines = readFileSync(new URL("../../../../.env.example", import.meta.url), "utf8")
+      .split("\n")
+      .filter((line) => /^[A-Z_]+=/.test(line));
+    const env = Object.fromEntries(
+      lines.map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+    );
+
+    expect(loadConfig(env)).toMatchObject({ APP_ENV: "local", WEB_STAY_LOGGED_IN: "off" });
+  });
+
   it("treats empty values from .env.example as not set", () => {
     const config = loadConfig({ ...required, SENTRY_DSN: "", GCP_PROJECT_ID: "" });
 

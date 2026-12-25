@@ -107,7 +107,6 @@ describe("The job was made", () => {
   it.each([
     ["internal", "The job was created, but it wasn't assigned. internal"],
     ["tech_busy", "The job was created, but it overlaps another job."],
-    ["service_unavailable", "The job was created, but it wasn't assigned: no connection."],
   ])(
     "Given the switch, when the assign answers %s, then the page says the job was created but not assigned",
     async (code, line) => {
@@ -118,6 +117,23 @@ describe("The job was made", () => {
       expect(bodyOf("assignJob")).toMatchObject({ techId: DANI, businessId: A });
       expect(said()).toEqual([`${MADE}: ${line}`]);
       expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    },
+  );
+
+  // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+  it.each([
+    ["sendOffers", undefined, "sent"],
+    ["assignJob", "Dani Reyes", "assigned"],
+  ] as const)(
+    "Given a new job that was created and whose send or assign got no answer, then the page says it can't tell if it went out (%s)",
+    async (route, who, done) => {
+      const answer = await sendThenSwitch(route, who);
+
+      await answer(failed("service_unavailable"));
+
+      expect(said()).toEqual([
+        `${MADE}: The job was created, but we can't tell if it was ${done}: no connection.`,
+      ]);
     },
   );
 

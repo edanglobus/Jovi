@@ -706,6 +706,12 @@ export const teamMemberSchema = z.object({
     .describe(
       "The email they log in with (B38, B130 choice 1); null when they have no email login",
     ),
+  notes: z
+    .string()
+    .nullable()
+    .describe(
+      "The team's private notes about them (B624); a tech never reads them, who manages the team does",
+    ),
 });
 
 export type TeamMember = z.infer<typeof teamMemberSchema>;

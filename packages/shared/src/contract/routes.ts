@@ -13,6 +13,7 @@ import { messagingRoutes } from "./messaging";
 import { messagingPages } from "./messaging-pages";
 import { defineRoute } from "./route";
 import { supportRoutes } from "./support";
+import { teamRoutes } from "./team";
 
 export const getHealth = defineRoute({
   id: "getHealth",
@@ -35,6 +36,7 @@ export const apiRoutes = [
   ...messagingRoutes,
   ...analyticsRoutes,
   ...fileRoutes,
+  ...teamRoutes,
   ...supportRoutes,
   ...invoiceRoutes,
 ] as const;

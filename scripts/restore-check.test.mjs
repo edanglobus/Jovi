@@ -475,6 +475,8 @@ describe("restore check: erased customers", () => {
     const shrinkable = [
       "identity.user_logins",
       "identity.email_codes",
+      "identity.member_notes",
+      "identity.time_off",
       "jobs.saved_filters",
       "jobs.picked_places",
       "messaging.settings",

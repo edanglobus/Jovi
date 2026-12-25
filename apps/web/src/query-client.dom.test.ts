@@ -1,7 +1,13 @@
 // Spec: agent-os/specs/2026-12-24-1100-web-no-business (B566), "The page's query client". In happy-dom,
 // not in node: with no window TanStack Query never tries again. No network: the reads are fakes.
 import { valueOrThrow } from "@jovi/shared";
-import { InfiniteQueryObserver, type QueryClient, QueryObserver } from "@tanstack/react-query";
+import {
+  InfiniteQueryObserver,
+  MutationObserver,
+  onlineManager,
+  type QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "./query-client";
 import { followSessionRun } from "./session-end";
@@ -206,4 +212,73 @@ describe("the page's query client", () => {
       expect(read.now().data).toBeUndefined();
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+describe("with no connection", () => {
+  /** Presses a write; with no connection its send fails, as `fetch` does. */
+  async function pressWrite(onClient: QueryClient) {
+    const send = vi.fn(async () => fail("service_unavailable"));
+    const write = new MutationObserver(onClient, { mutationFn: send });
+    write.mutate().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    return { send, now: () => write.getCurrentResult() };
+  }
+  const FAILED = {
+    status: "error",
+    isPaused: false,
+    error: expect.objectContaining({ code: "service_unavailable" }),
+  };
+
+  // Mounted as the page's provider does: only then the client hears that the connection is back.
+  beforeEach(() => {
+    client.mount();
+    onlineManager.setOnline(false);
+  });
+  afterEach(() => {
+    client.unmount();
+    onlineManager.setOnline(true);
+  });
+
+  it("Given the page's query client and no connection, when a write is pressed, then it fails at once and is not left waiting", async () => {
+    const write = await pressWrite(client);
+
+    expect(write.now()).toMatchObject(FAILED);
+    expect(write.send).toHaveBeenCalledOnce();
+  });
+
+  it("Given that write failed offline, when the connection is back, then it is not sent by itself", async () => {
+    const write = await pressWrite(client);
+    const offline = write.now();
+
+    onlineManager.setOnline(true);
+    await settle();
+
+    expect(offline).toMatchObject(FAILED);
+    expect(write.send).toHaveBeenCalledOnce();
+  });
+
+  // A guard: it holds today.
+  it("Given no connection, when a page reads, then the read still waits for the connection (guard)", async () => {
+    const read = readOn(client, "customer");
+    await settle();
+    const offline = { asks: read.asks, fetchStatus: read.now().fetchStatus };
+
+    onlineManager.setOnline(true);
+    await settle();
+
+    expect(offline).toEqual({ asks: 0, fetchStatus: "paused" });
+    expect(read.now().data).toEqual(MARIA);
+  });
+
+  it("Given a session that ended, then the next session's client does the same", async () => {
+    const page = followSessionRun();
+    const first = page.client();
+    session.end();
+
+    const write = await pressWrite(page.client());
+
+    expect(page.client()).not.toBe(first);
+    expect(write.now()).toMatchObject(FAILED);
+  });
 });
