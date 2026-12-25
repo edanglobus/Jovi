@@ -26,7 +26,7 @@ export interface InviteFacts {
 type Facts = InviteFacts & { now: Date; canManage: boolean };
 
 type Key = Parameters<typeof t>[0];
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 
 /** What the owner's message says. Never who invites or the percent (issue 539). */
 export const inviteMessage = (business: string | null, link: string): string =>

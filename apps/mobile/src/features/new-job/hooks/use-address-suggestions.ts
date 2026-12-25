@@ -8,7 +8,7 @@ import {
 import { randomUUID } from "expo-crypto";
 import { useEffect, useMemo, useState } from "react";
 import { api, valueOrThrow } from "../../auth";
-import { createAddressSearch } from "../address-search";
+import { type AddressPick, createAddressSearch } from "../address-search";
 import { type AddressRow, addressRows, propertyRows } from "../address-suggest";
 
 export function useAddressSuggestions(input: {
@@ -18,7 +18,7 @@ export function useAddressSuggestions(input: {
   /** The customer's that fit the field now (B620). */
   properties: readonly CustomerProperty[];
   /** Fills the street field with a picked row; placeId null for a saved address. */
-  onPick: (pick: { street: string; placeId: string | null }) => void;
+  onPick: (pick: AddressPick) => void;
 }) {
   const { businessId, properties, onPick } = input;
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
@@ -66,7 +66,7 @@ export function useAddressSuggestions(input: {
     },
     pick: async (row: AddressRow) => {
       setOpen(false);
-      onPick(await search.pick(row));
+      await search.pick(row, onPick);
     },
   };
 }

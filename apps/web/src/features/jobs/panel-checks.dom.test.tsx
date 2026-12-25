@@ -222,7 +222,7 @@ describe("checks over a panel", () => {
 
     const [first, second, ...more] = sentTo("cancelJob").map(({ input }) => input);
     expect(said.shared).toBe(true);
-    expect(said.words).toContain("Couldn't cancel the job");
+    expect(said.words).toContain("We can't tell if it was canceled.");
     expect(first?.body).toEqual({ businessId: A, reason: "Customer found someone else" });
     expect(second).toEqual(first);
     expect(more).toEqual([]);

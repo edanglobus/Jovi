@@ -1,6 +1,7 @@
 // A tech beside the team in the shared side panel (B245, B469, design/v4/side-panel/web-team-member.png):
 // balance, today's jobs, tech share, access and erase. A job opens in the same place (`JobPanel`).
 import { Badge, Button, Drawer, DrawerNote, DrawerRow, DrawerSection } from "@jovi/ui/web";
+import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { ContactLinks, phoneText, ShareChoices, text } from "../../ui";
 import type { MemberView } from "../hooks/use-member";
@@ -103,7 +104,8 @@ function ShareFooter({ view }: { view: MemberView }) {
   );
 }
 
-export function MemberDrawer({ view }: { view: MemberView }) {
+/** `care`: days off and notes, with reads and saves of their own. */
+export function MemberDrawer({ view, care }: { view: MemberView; care?: ReactNode }) {
   const { member } = view;
   if (!member) return null;
   const name = firstName(member);
@@ -134,6 +136,7 @@ export function MemberDrawer({ view }: { view: MemberView }) {
         <BalanceSection balance={view.facts.balance} name={name} settleHref={view.settleHref} />
         <TodaySection today={view.facts.today} onOpenJob={view.onOpenJob} />
         <ShareSection view={view} name={name} />
+        {care}
         <AccessSection view={view} name={name} />
         <EraseSection view={view} name={name} />
       </Drawer>

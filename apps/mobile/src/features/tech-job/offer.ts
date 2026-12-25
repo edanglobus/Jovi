@@ -109,7 +109,7 @@ export type AcceptOutcome =
   /** 409 job_taken: someone else was first (F2 "Job taken"). */
   | { kind: "taken" }
   | { kind: "gone" }
-  /** No network: accepting needs a live connection and is never kept for later (F15). */
+  /** No answer: it may have worked. Accepting needs a live connection and is never kept for later (F15). */
   | { kind: "accept_offline" }
   | Failed;
 
@@ -130,8 +130,8 @@ export function acceptOutcome(result: ApiResult<unknown>): AcceptOutcome {
 /** The text key for an offline answer on the offer screen, or null for any other answer. */
 export function offlineText(
   answer: { kind: string } | null,
-): "techJob.acceptOffline" | "techJob.offline" | null {
-  if (answer?.kind === "accept_offline") return "techJob.acceptOffline";
+): "common.noAnswer" | "techJob.offline" | null {
+  if (answer?.kind === "accept_offline") return "common.noAnswer";
   if (answer?.kind === "offline") return "techJob.offline";
   return null;
 }

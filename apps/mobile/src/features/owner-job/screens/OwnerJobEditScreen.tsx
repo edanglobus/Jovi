@@ -1,5 +1,5 @@
 // Edit job (B273, design E.1 owner-job-edit-job-default, Figma 223:21800): the job's time and
-// length. The job type card opens the Job type sheet (B311, design 252:9008). What shows and what
+// length, and its address, price, notes and Urgent (B628). The job type card opens the Job type sheet (B311, design 252:9008). What shows and what
 // is sent is decided in ../edit-job.ts; the save in ../hooks/use-edit-job.ts.
 import { businessClock } from "@jovi/shared";
 import {
@@ -18,8 +18,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { pickerDate } from "../../job-time";
 import { CustomFieldInput, LengthChips } from "../../new-job";
+import { PickerField } from "../../picker-field";
+import { JobExtras } from "../components/JobExtras";
 import { JobTypeSheet } from "../components/JobTypeSheet";
-import { PickerField } from "../components/PickerField";
 import { editOverlapDialog } from "../edit-job";
 import { type EditJobForm, useEditJob } from "../hooks/use-edit-job";
 import { ownerJobStateCard } from "../owner-job";
@@ -111,6 +112,7 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
           error={view.length.problem ?? undefined}
           onChange={form.pickLength}
         />
+        <JobExtras businessId={businessId} view={view} onEdit={form.editExtras} />
         {form.message ? <Text style={styles.error}>{form.message}</Text> : null}
         <Button
           variant="accent"

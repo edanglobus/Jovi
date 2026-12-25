@@ -271,7 +271,7 @@ describe("Accept", () => {
     offer.answerNext({ status: 200, body: won });
     await showAgain(offer);
 
-    expect(offlineText(outcome)).toBe("techJob.acceptOffline");
+    expect(offlineText(outcome)).toBe("common.noAnswer");
     expect(offer.requests).toHaveLength(1);
     expect(offer.router.replace).not.toHaveBeenCalled();
   });
@@ -689,7 +689,7 @@ describe("The refresh goes wrong (B395)", () => {
       const declineOffline = await decline.send();
 
       expect(worked).toEqual({ kind: "accepted" });
-      expect(offlineText(acceptOffline)).toBe("techJob.acceptOffline");
+      expect(offlineText(acceptOffline)).toBe("common.noAnswer");
       expect(offlineText(declineOffline)).toBe("techJob.offline");
       for (const { offer } of [works, accept, decline]) {
         expect(offer.refreshSession).toHaveBeenCalledTimes(1);
@@ -700,9 +700,9 @@ describe("The refresh goes wrong (B395)", () => {
 
   // The push's 30 s start at the press, not when the screen takes it; a button's at the tap.
   it.each([
-    ["push", "accept", "techJob.acceptOffline"],
+    ["push", "accept", "common.noAnswer"],
     ["push", "decline", "techJob.offline"],
-    ["button", "accept", "techJob.acceptOffline"],
+    ["button", "accept", "common.noAnswer"],
     ["button", "decline", "techJob.offline"],
   ] as const)(
     "Given the refresh ends more than 30 s after the press or tap (%s, %s), when it ends, then nothing more is sent and the no-connection words show with both buttons",

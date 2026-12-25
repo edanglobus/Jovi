@@ -433,6 +433,10 @@ export async function auth() {
   };
 }
 
+/** A button a stand-in was given as words and a press. */
+const action = (props: unknown) =>
+  props ? host("Button", props as Props, (props as Props).label) : null;
+
 export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
@@ -442,9 +446,27 @@ export async function shell() {
     ...zone,
     ...active,
     useTabBarRoom: () => 0,
+    ReadNote: (props: Props) => host("ReadNote", { body: props.text }, action(props.retry)),
+    EditPage: ({ save, problem, children, ...props }: Props) =>
+      host("EditPage", props, [children, problem, action(save)]),
     TabScreen: (props: Props) => host("TabScreen", {}, [props.action, props.children]),
   };
 }
+
+export const pickerField = () => ({
+  /** Typed as "2026-12-28"; the real one opens the phone's picker. */
+  PickerField: ({ label, text, error, onPick }: Props) =>
+    host(
+      "Input",
+      {
+        label,
+        value: text,
+        error,
+        onChangeText: (day: string) => (onPick as (d: Date) => void)(new Date(`${day}T00:00:00`)),
+      },
+      null,
+    ),
+});
 
 export async function search() {
   return {

@@ -24,6 +24,7 @@ import {
   button,
   dialog,
   doneJob,
+  failed,
   footerButtons,
   freeTechs,
   inDialog,
@@ -247,6 +248,24 @@ describe("a 500", () => {
 
       expect(words(document.body)).toContain(text);
       expect(button("Try again") !== undefined).toBe(hasTryAgain);
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+describe("no answer", () => {
+  it.each([
+    ["an edit", "editJob", edit, "Couldn't save the changes"],
+    ["a correction", "correctJobAmount", correct, "The correction didn't save"],
+  ] as const)(
+    "Given %s on the web with no answer, then it says we can't tell if it worked, not that it did not save",
+    async (_name, route, write, claim) => {
+      await answerLater(route, write, failed("service_unavailable"));
+
+      expect(words(document.body)).toContain(
+        "We can't tell if this worked. Check your connection and try again.",
+      );
+      expect(words(document.body)).not.toContain(claim);
     },
   );
 });
