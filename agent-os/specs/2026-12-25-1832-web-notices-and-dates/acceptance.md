@@ -23,6 +23,8 @@ The business is in Chicago. The test's browser is in another zone, where the day
 - [x] Given a card's first answer is on its way, when another read of the business is refused and that answer then lands, then its names and amounts never show, and it is asked again once (B465)
 - [x] Given that second ask is answered, then the card shows it
 - [x] Given that second ask is refused or fails, then the card says so with no name or amount
+- [ ] Given a card's reload was replaced after another read's refusal and its newer ask is answered, when its old ask is then refused, then its name leaves the screen, and it is asked once more, not in a loop
+- [ ] Given that card left the screen, when its answer lands, then it is not asked again, and the answer doesn't show when the card is back
 - [x] Given business B's answer is on its way, when a read of A is refused, then B's answer shows and is not asked again
 - [x] Given every read is refused at the same moment, on first load and on a reload, then nothing is asked in a loop (B465)
 - [x] Pin: given the queued export's own read is refused, then it is not asked again and the banner says "Export didn't finish" (B566)

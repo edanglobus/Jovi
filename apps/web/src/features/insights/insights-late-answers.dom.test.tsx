@@ -14,6 +14,7 @@ import {
   endPage,
   failed,
   freshPage,
+  never,
   OWNER,
   ok,
   openPage,
@@ -237,6 +238,52 @@ describe("a card's first answer on its way, when another read of the business is
     expect(shown()).toContain(NAME);
     const ofB = sentTo("listCallAgain").filter((query) => query?.businessId === B);
     expect(ofB).toHaveLength(1);
+  });
+
+  it("Given that card left the screen, when its answer lands, then it is not asked again, and the answer doesn't show when the card is back", async () => {
+    const [people, money] = [hold("listCallAgain"), hold("getMoneyToActOn")];
+    await open();
+    for (const id of ["listCallAgain", "getMoneyToActOn"]) api.answers[id] = never;
+    const ofA = () => sentTo("listCallAgain").filter((query) => query?.businessId === A).length;
+    await changeBusinesses({ [B]: SEES_ALL });
+
+    await act(async () => money(0, failed("permission_denied")));
+    await act(async () => people(0, ok(callAgainValue())));
+    await longWait();
+    const away = ofA();
+    await changeBusinesses({ [A]: SEES_ALL });
+
+    expect(away).toBe(1);
+    expect(ofA()).toBe(2);
+    expect(shown()).not.toContain(NAME);
+  });
+});
+
+describe("a reload that another read's refusal replaced", () => {
+  it("Given the card's newer ask is answered, when its old ask is then refused, then its name leaves the screen, and it is asked once more, not in a loop", async () => {
+    await open();
+    const [people, money] = [hold("listCallAgain"), hold("getMoneyToActOn")];
+    const before = sentTo("listCallAgain").length;
+    const since = () => sentTo("listCallAgain").length - before;
+    act(() => void client.invalidateQueries());
+    await settle();
+    await act(async () => money(0, failed("permission_denied")));
+    await settle();
+    await act(async () => people(1, ok(callAgainValue())));
+    await settle();
+    const newer = { shows: shown().includes(NAME), asks: since() };
+
+    await act(async () => people(0, failed("permission_denied")));
+    await settle();
+    const afterOld = { shows: shown().includes(NAME), asks: since() };
+    await act(async () => people(2, failed("permission_denied")));
+    await longWait();
+
+    expect(newer).toEqual({ shows: true, asks: 2 });
+    expect(afterOld).toEqual({ shows: false, asks: 3 });
+    expect(since()).toBe(3);
+    expect(shown()).toContain(CARDS_FAILED[0]);
+    expect(shown()).not.toContain(NAME);
   });
 });
 
