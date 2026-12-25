@@ -67,7 +67,7 @@ language sql stable security definer set search_path = '' as $$
    where c.id = person_name_of.customer and c.business_id = person_name_of.business
      and c.deleted_at is null
 $$;
-revoke all on function customers.person_name_of(uuid, uuid) from public, anon, authenticated;
+revoke all on function customers.person_name_of(uuid, uuid) from public, anon, authenticated, service_role;
 
 -- As 20261224080000, with the person's name.
 create or replace function messaging.estimate_email(business uuid, estimate_id uuid, email_id uuid default null)

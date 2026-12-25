@@ -52,5 +52,5 @@ begin
 end
 $$;
 
-revoke execute on function jobs.usual_area(uuid) from public, anon, authenticated;
-grant execute on function jobs.usual_area(uuid) to jovi_api, service_role;
+revoke execute on function jobs.usual_area(uuid) from public, anon, authenticated, service_role;
+grant execute on function jobs.usual_area(uuid) to jovi_api;
