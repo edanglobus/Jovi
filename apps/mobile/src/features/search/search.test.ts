@@ -8,6 +8,7 @@ import {
   type JobListItem,
   type JobSearchPage,
   type SavedFilter,
+  saveFilters,
   searchJobs,
 } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
@@ -22,9 +23,11 @@ import {
   nextJobsCursor,
   noPicks,
   pickChips,
+  pressSaveCurrent,
   pressShow,
   resetPicks,
   runStateAction,
+  type SaveSet,
   type SearchContext,
   type SearchPicks,
   saveToggle,
@@ -297,6 +300,115 @@ describe("Save as", () => {
 
     expect(shown.message).toBe("You keep 20 saved filters already");
     expect(apply).toHaveBeenCalledWith(picked);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2001-close-photo-tech-and-long-filter (B649).
+describe("Save as with a long tech name", () => {
+  const LONG = "Maximilian".repeat(8);
+  const named = (name: string, parts: Partial<SearchPicks> = {}) =>
+    picks({ tech: { id: DANI, name }, ...parts });
+  /** The API: refuses what the contract refuses, keeps the rest. */
+  const savedApi = () => {
+    const names: string[] = [];
+    const sets: SavedFilter[] = [];
+    const save: SaveSet = async (body) => {
+      names.push(body.name);
+      if (!saveFilters.body.safeParse(body).success) {
+        return { ok: false, status: 400, error: { code: "validation_failed", message: "Bad" } };
+      }
+      const savedFilter = { ...savedSet(body.filters), name: body.name };
+      sets.push(savedFilter);
+      return { ok: true, value: { savedFilter } };
+    };
+    return { names, sets, save };
+  };
+  /** Saves from the filter sheet: the name sent and what the sheet says. */
+  const saveFromSheet = async (picked: SearchPicks) => {
+    const { names, sets, save } = savedApi();
+    const input = { ctx, picks: picked, saveOn: true, savedSets: [], save, apply: vi.fn() };
+    const { message } = await pressShow(input);
+    return { name: names[0] ?? "", sets, message };
+  };
+
+  it("given a tech with a name of 80 characters and one pick of every other group, when the filters are saved, then the name sent has at most 60 characters, the contract accepts it, and it ends with the other picks in full", async () => {
+    const picked = named(LONG, { payment: "card", date: "this_month", status: "canceled" });
+
+    const { name, message } = await saveFromSheet(picked);
+
+    expect(name.length).toBeLessThanOrEqual(60);
+    expect(message).toBeNull();
+    expect(name).toMatch(/^Maximilian\w+… · card · this month · canceled$/);
+  });
+
+  it("given the same tech and no other pick, when the filters are saved, then the name is the start of the tech's name and “…”, 60 characters at most", async () => {
+    const { name } = await saveFromSheet(named(LONG));
+
+    expect(name.length).toBeLessThanOrEqual(60);
+    expect(name).toMatch(/^Maximilian\w+…$/);
+    expect(LONG.startsWith(name.slice(0, -1))).toBe(true);
+  });
+
+  it("given a name of exactly 60 characters, when it is saved, then it is not cut; given 61, then it is", async () => {
+    const fits = await saveFromSheet(named("a".repeat(53), { payment: "cash" }));
+    const over = await saveFromSheet(named("a".repeat(54), { payment: "cash" }));
+
+    expect(fits.name).toBe(`${"a".repeat(53)} · cash`);
+    expect(over.name).toMatch(/^a+… · cash$/);
+    expect(over.name.length).toBeLessThanOrEqual(60);
+  });
+
+  it.each([
+    ["an emoji", "😀"],
+    ["a space", " "],
+    ["a space and an emoji", " 😀"],
+  ])(
+    "given a long name with %s where it is cut, when it is saved, then no half emoji is sent and no space stands before the “…”",
+    async (_what, odd) => {
+      // Every place near the cut, so the test does not depend on where exactly it falls.
+      for (let before = 54; before <= 60; before += 1) {
+        const { name } = await saveFromSheet(named(`${"a".repeat(before)}${odd}${"b".repeat(15)}`));
+
+        expect(name, `${before}`).toMatch(/\S…$/);
+        expect(name, `${before}`).not.toMatch(/\p{Surrogate}/u);
+        expect(name.length, `${before}`).toBeLessThanOrEqual(60);
+      }
+    },
+  );
+
+  it("given a long name, when the toggle shows, then its label has the same name that is sent, from the filter sheet and from Saved sets", async () => {
+    const picked = named(LONG, { payment: "cash" });
+    const { names, save } = savedApi();
+
+    const label = saveToggle(picked, [])?.label;
+    const fromSheet = await saveFromSheet(picked);
+    const fromSets = await pressSaveCurrent({ ctx, picks: picked, save });
+
+    expect(label).toMatch(/^Save as "Maximilian\w+… · cash"$/);
+    expect(label).toBe(`Save as "${fromSheet.name}"`);
+    expect(label).toBe(`Save as "${names[0]}"`);
+    expect(fromSets.message).toBeNull();
+  });
+
+  it("given a set saved with a cut name, when the same picks are made again, then the toggle reads as saved", async () => {
+    const { name, sets } = await saveFromSheet(named(LONG, { payment: "cash" }));
+
+    const toggle = saveToggle(named(LONG, { payment: "cash" }), sets);
+
+    expect(toggle).toEqual({ label: `Save as "${name}"`, on: true, saved: true });
+  });
+
+  it("given the longest name the phone allows, when `saveFilters` is parsed, then it passes, and one more character fails", async () => {
+    const { name } = await saveFromSheet(named(LONG));
+    const parses = (sent: string) =>
+      saveFilters.body.safeParse({
+        businessId: BUSINESS,
+        name: sent,
+        filters: { techIds: [DANI] },
+      }).success;
+
+    expect(parses(name)).toBe(true);
+    expect(parses(`${name}x`)).toBe(false);
   });
 });
 

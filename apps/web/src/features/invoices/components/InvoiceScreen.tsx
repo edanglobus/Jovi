@@ -51,7 +51,7 @@ export function InvoiceScreen({
         subtitle={subtitleText(shown, shown.version > 1 || newer !== null, timeZone)}
         actions={<HeaderActions view={view} hasNoEmail={email === null} />}
       />
-      <InvoiceNotices view={view} held={held} />
+      <InvoiceNotices view={view} held={held} timeZone={timeZone} />
       <div
         ref={view.formRoot}
         style={{
