@@ -510,6 +510,7 @@ export const en = {
     other: "Showing {shown} of {count} jobs",
   },
   "jobs.chip.remove": "Remove {name}",
+  "jobs.chip.estimatesWaiting": "Waiting, of your last {count} estimates",
   "jobs.chip.clear": "Clear all",
   "jobs.filters": "Filter jobs",
   "jobs.group.date": "Date",
@@ -566,6 +567,7 @@ export const en = {
   "jobs.amount.quote": "Quote",
   "jobs.amount.paid": "Paid",
   "jobs.amount.unpaid": "Unpaid",
+  "jobs.amount.estimate": "Estimate",
   "jobs.amount.noCharge": "No charge",
   "jobs.open": "Open job for {name}",
   "jobs.button.assign": "Assign tech",
@@ -1351,6 +1353,7 @@ export const en = {
   "insights.estimateResult.became_job": "Approved",
   "insights.estimateResult.waiting": "Waiting",
   "insights.estimateResult.declined": "Declined",
+  "insights.followUp": "Follow up on {count}",
   "insights.toActOnError": "Unpaid money and estimates couldn't load",
   // Customers who come back (B465, design v4/insights web-returning-customers).
   "insights.comeBack": "Customers who come back",

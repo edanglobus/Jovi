@@ -4,14 +4,7 @@ import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { t } from "../../../i18n";
 import { type MarkPaid, MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
-import {
-  EmptyState,
-  ErrorState,
-  type JobsDrill,
-  jobsDrillSearch,
-  LoadingState,
-  PageHeader,
-} from "../../ui";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../ui";
 import { FilterDrawer } from "../components/FilterDrawer";
 import { JobPanel } from "../components/JobPanel";
 import { JobsTable } from "../components/JobsTable";
@@ -19,7 +12,7 @@ import { JobsToolbar } from "../components/JobsToolbar";
 import { LateAssigns } from "../components/LateAssigns";
 import { NoJobsYet } from "../components/NoJobsYet";
 import { StateBanner } from "../components/StateBanner";
-import { linkedView } from "../drill";
+import { jobsPageDrill, linkedView, type PageDrill } from "../drill";
 import { filterChips } from "../filter-chips";
 import type { JobPanelView } from "../hooks/use-job-panel";
 import { useJobs } from "../hooks/use-jobs";
@@ -46,7 +39,7 @@ type PanelProps = JobPanelView & {
   /** The date filter of the rows on screen: the last one while a new one loads. */
   shownDate: DateFilter | null;
   search: string;
-  /** B266: the This month drill's chip words ("Cash · November 2026"), null without a drill. */
+  /** B266: the chip words of a drill from Insights ("Cash · November 2026"), null without a drill. */
   drillChip: string | null;
   onDropDrill: () => void;
   selectedId: string | null;
@@ -191,7 +184,7 @@ function JobsFromUrl({
   linked,
   onLeaveUrl,
 }: {
-  drill: JobsDrill | null;
+  drill: PageDrill | null;
   linked: QuickView | null;
   onLeaveUrl: () => void;
 }) {
@@ -237,11 +230,7 @@ function RoutedJobs() {
     void navigate({ to: "/jobs", search: {} });
   }, [navigate]);
   return (
-    <JobsFromUrl
-      drill={jobsDrillSearch(search)}
-      linked={linkedView(search)}
-      onLeaveUrl={leaveUrl}
-    />
+    <JobsFromUrl drill={jobsPageDrill(search)} linked={linkedView(search)} onLeaveUrl={leaveUrl} />
   );
 }
 

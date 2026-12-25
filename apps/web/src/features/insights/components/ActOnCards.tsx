@@ -3,7 +3,7 @@
 import type { MoneyToActOn } from "@jovi/shared";
 import { BarList, ButtonLink, ChartCard, SplitBar, SquareRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
+import { AppLink, ESTIMATES_WAITING_HREF, UNPAID_JOBS_HREF } from "../../ui";
 import type { useMoneyToActOn } from "../hooks/use-money-to-act-on";
 import type { useComeBackCard } from "../hooks/use-returning-customers";
 import { estimatesCard, unpaidCard } from "../money-to-act-on";
@@ -13,39 +13,47 @@ import { PartError } from "./PartError";
 
 const MIN_WIDTH = 300;
 
-type CardProps = { money: MoneyToActOn; earlier: boolean };
+type CardProps = { money: MoneyToActOn; earlier: boolean; canSeeJobs: boolean };
 
-function UnpaidCard({ money, earlier, canSeeJobs }: CardProps & { canSeeJobs: boolean }) {
+/** The card's way to its jobs, at its bottom. */
+const JobsButton = ({ href, label }: { href: string; label: string }) => (
+  <div style={atBottom}>
+    <ButtonLink
+      href={href}
+      variant="secondary"
+      size="sm"
+      render={<AppLink href={href}>{label}</AppLink>}
+    >
+      {label}
+    </ButtonLink>
+  </div>
+);
+
+function UnpaidCard({ money, earlier, canSeeJobs }: CardProps) {
   const card = unpaidCard(money, earlier);
   if (!card.rows) return <ChartCard {...card.head} />;
-  const see = t("insights.seeUnpaid");
   return (
     <ChartCard {...card.head}>
       <SplitBar parts={card.parts} hideWords />
       <BarList rows={card.rows} />
-      {canSeeJobs ? (
-        <div style={atBottom}>
-          <ButtonLink
-            href={UNPAID_JOBS_HREF}
-            variant="secondary"
-            size="sm"
-            render={<AppLink href={UNPAID_JOBS_HREF}>{see}</AppLink>}
-          >
-            {see}
-          </ButtonLink>
-        </div>
-      ) : null}
+      {canSeeJobs ? <JobsButton href={UNPAID_JOBS_HREF} label={t("insights.seeUnpaid")} /> : null}
     </ChartCard>
   );
 }
 
-function EstimatesCard({ money, earlier }: CardProps) {
+function EstimatesCard({ money, earlier, canSeeJobs }: CardProps) {
   const card = estimatesCard(money, earlier);
   if (!card.rows) return <ChartCard {...card.head} />;
   return (
     <ChartCard {...card.head}>
       <SquareRow tones={card.squares} />
       <BarList rows={card.rows} />
+      {canSeeJobs && card.waiting > 0 ? (
+        <JobsButton
+          href={ESTIMATES_WAITING_HREF}
+          label={t("insights.followUp", { count: card.waiting })}
+        />
+      ) : null}
     </ChartCard>
   );
 }
@@ -67,7 +75,12 @@ export function ActOnCards({
       : money
         ? [
             <UnpaidCard key="unpaid" money={money} earlier={earlier} canSeeJobs={canSeeJobs} />,
-            <EstimatesCard key="estimates" money={money} earlier={earlier} />,
+            <EstimatesCard
+              key="estimates"
+              money={money}
+              earlier={earlier}
+              canSeeJobs={canSeeJobs}
+            />,
           ]
         : [<CardLoading key="unpaid" />, <CardLoading key="estimates" />];
   return (

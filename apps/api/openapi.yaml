@@ -12671,6 +12671,12 @@ paths:
                   description: Only jobs that need you
                   type: boolean
                   const: true
+                estimateWaiting:
+                  description:
+                    "Only jobs whose estimate waits for an answer, of the last 10 sent: the Waiting row of
+                    getMoneyToActOn. A job's money is then its estimate's total"
+                  type: boolean
+                  const: true
                 withUnpaid:
                   description:
                     "This app knows unpaid: unpaid done jobs come under Needs you with the reason unpaid,
@@ -12827,6 +12833,11 @@ paths:
                                 - unpaid
                             - type: "null"
                           description: Null when it can wait
+                        waitingEstimateCents:
+                          description: The estimate's total, tax too. Only with estimateWaiting
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
                         lateSince:
                           anyOf:
                             - type: string
@@ -12930,7 +12941,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Quoted prices of open jobs
+                        description: Quoted prices of open jobs; with estimateWaiting their estimates' totals
                     required:
                       - jobs
                       - totalCents

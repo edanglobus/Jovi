@@ -135,6 +135,7 @@ Unpaid in the job lists (B564): `jobs` reads `documents` only through the door `
 (granted to no one), once per list, for the businesses where the caller holds `job.close`.
 Money to act on (B463): `analytics.money_to_act_on` reads the unpaid invoices' send times through the door
 `documents.unpaid_sent` (over `unpaid_invoices`) and the last sent estimates through `jobs.last_estimates`.
+The Jobs table's `estimateWaiting` (B594) reads the same `jobs.last_estimates`, so both name the same jobs.
 Unpaid on Today (B590): `jobs.unpaid_waiting`, part of `jobs.board`, reads the same door `documents.unpaid_sent`.
 A failed invoice email (B451): a trigger on `platform.queue` plans a `documents.invoice_email_failed`
 item {invoiceId, emailId} when a `documents.email_invoice` item is parked; it and a refused email run
