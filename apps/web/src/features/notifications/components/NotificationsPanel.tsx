@@ -6,7 +6,7 @@ import { timeText } from "../notifications";
 import { NotificationRow } from "./NotificationRow";
 
 /** The open panel under the bell: the first page of notices, newest first (design 254:12789). */
-export function NotificationsPanel({ id }: { id: string }) {
+export function NotificationsPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const { state, items, onRetry } = useNotifications(true);
   const now = useNow();
   return (
@@ -48,7 +48,12 @@ export function NotificationsPanel({ id }: { id: string }) {
       {state === "ready" ? (
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {items.map((item) => (
-            <NotificationRow key={item.id} item={item} time={timeText(item.createdAt, now)} />
+            <NotificationRow
+              key={item.id}
+              item={item}
+              time={timeText(item.createdAt, now)}
+              onLeave={onClose}
+            />
           ))}
         </ul>
       ) : null}

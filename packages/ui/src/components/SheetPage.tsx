@@ -50,46 +50,58 @@ export function SheetPage({
 }: SheetPageProps) {
   const room = bottomInset + END;
   const content = (
-    // Nested: Android's sheet would take the drag. "handled": a button works at the first press while typing.
-    <ScrollView
-      nestedScrollEnabled
-      keyboardShouldPersistTaps="handled"
-      className="flex-1 bg-bg-surface"
-      contentContainerStyle={{ paddingBottom: footer ? END : room }}
-      // A field stays over the keyboard; with a footer `OverKeyboard` does it, and both would lift twice.
-      automaticallyAdjustKeyboardInsets={!footer}
-    >
-      <View className="gap-4 px-4" style={{ paddingTop: topInset + TOP }}>
-        <View className="gap-0.5">
-          <View
-            className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
+    <>
+      {/* Stays while the rest scrolls, so nothing slides under the sheet's handle. */}
+      {/* `collapsable`: an iPhone's `formSheet` takes this view's height off what scrolls. */}
+      <View
+        collapsable={false}
+        className="gap-0.5 bg-bg-surface px-4 pb-3"
+        style={{ paddingTop: topInset + TOP }}
+      >
+        <View
+          className={`flex-row items-center justify-between gap-x-4 ${action ? "" : "flex-wrap"}`}
+        >
+          <Text
+            role="heading"
+            className={`font-sans text-heading-2 text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
           >
-            <Text
-              role="heading"
-              className={`font-sans text-heading-2 text-text-primary ${action ? "min-w-0 flex-1" : ""}`}
-            >
-              {title}
-            </Text>
-            {titleEnd ? (
-              <Text className="font-sans text-body-small text-text-tertiary">{titleEnd}</Text>
-            ) : null}
-            {action ? (
-              <TextLink disabled={action.disabled ?? false} onPress={action.onPress}>
-                {action.label}
-              </TextLink>
-            ) : null}
-          </View>
-          {subtitle ? (
-            <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
+            {title}
+          </Text>
+          {titleEnd ? (
+            <Text className="font-sans text-body-small text-text-tertiary">{titleEnd}</Text>
+          ) : null}
+          {action ? (
+            <TextLink disabled={action.disabled ?? false} onPress={action.onPress}>
+              {action.label}
+            </TextLink>
           ) : null}
         </View>
-        {lead ? <Text className="font-sans text-body text-text-secondary">{lead}</Text> : null}
-        {children}
-        {note ? <Text className="font-sans text-body-small text-text-tertiary">{note}</Text> : null}
+        {subtitle ? (
+          <Text className="font-sans text-body-small text-text-tertiary">{subtitle}</Text>
+        ) : null}
       </View>
-    </ScrollView>
+      {/* Nested: Android's sheet would take the drag. "handled": a button works at the first press while typing. */}
+      <ScrollView
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        // The keyboard and the footer leave little room: a drag gives it back.
+        keyboardDismissMode="on-drag"
+        className="flex-1 bg-bg-surface"
+        contentContainerStyle={{ paddingBottom: footer ? END : room }}
+        // A field stays over the keyboard; with a footer `OverKeyboard` does it, and both would lift twice.
+        automaticallyAdjustKeyboardInsets={!footer}
+      >
+        <View className="gap-4 px-4 pt-1">
+          {lead ? <Text className="font-sans text-body text-text-secondary">{lead}</Text> : null}
+          {children}
+          {note ? (
+            <Text className="font-sans text-body-small text-text-tertiary">{note}</Text>
+          ) : null}
+        </View>
+      </ScrollView>
+    </>
   );
-  if (!footer) return content;
+  if (!footer) return <View style={FILL}>{content}</View>;
   return (
     <OverKeyboard bottomInset={bottomInset}>
       {content}

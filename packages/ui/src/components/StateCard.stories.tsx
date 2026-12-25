@@ -22,7 +22,7 @@ export const Tones: StoryObj = {
         tone="neutral"
         title="No jobs match"
         body="Try fewer filters."
-        action={{ label: "Clear filters", onPress: noop, variant: "accent" }}
+        action={{ label: "Clear filters", onPress: noop }}
       />
       <StateCard
         inline

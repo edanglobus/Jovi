@@ -98,6 +98,7 @@ export {
   ESTIMATES_WAITING_HREF,
   hourName,
   type JobsDrill,
+  jobHref,
   jobsDrillHref,
   jobsDrillSearch,
   UNPAID_JOBS_HREF,

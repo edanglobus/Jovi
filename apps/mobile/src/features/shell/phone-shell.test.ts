@@ -171,16 +171,16 @@ describe("content and the bar", () => {
 });
 
 describe("sheet and links", () => {
-  it("Given the root layout, then `new-job` and `team/invite` use `sheetOptions`, and `delete-account` is still `modal`", () => {
+  it("Given the root layout, then `new-job` and `team/invite` use `fullSheetOptions`, and `delete-account` is still `modal`", () => {
     const [newJob, deleteAccount, invite] = [
       "new-job",
       "delete-account",
       "team/invite/[businessId]",
     ].map(routeLine);
 
-    expect(newJob).toContain("options={sheetOptions()}");
+    expect(newJob).toContain("options={fullSheetOptions(Platform.OS)}");
     expect(deleteAccount).toContain('presentation: "modal"');
-    expect(invite).toContain("options={sheetOptions()}");
+    expect(invite).toContain("options={fullSheetOptions(Platform.OS)}");
   });
 
   // B436, agent-os/specs/2026-12-24-0600-phone-tech-adds-job.
@@ -189,7 +189,7 @@ describe("sheet and links", () => {
     const signedIn = layout.indexOf('guard={screen === "tabs"}');
     const at = layout.indexOf('name="add-job"');
 
-    expect(routeLine("add-job")).toContain("options={sheetOptions()}");
+    expect(routeLine("add-job")).toContain("options={fullSheetOptions(Platform.OS)}");
     expect(at).toBeGreaterThan(signedIn);
     expect(at).toBeLessThan(layout.indexOf("</Stack.Protected>", signedIn));
     expect(read("app/add-job.tsx")).toContain("<AddJobScreen />");
