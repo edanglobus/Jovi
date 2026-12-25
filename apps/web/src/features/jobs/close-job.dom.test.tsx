@@ -442,6 +442,30 @@ describe("the split", () => {
     expect(panel()).not.toContain("Dani keeps");
   });
 
+  // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+  it("Given an owner's own job, then one line says it all goes to the business, and no line is between them and the business", async () => {
+    api.answers.previewJobClose = () =>
+      ok(
+        split({
+          paidTo: "business",
+          partsCents: 1_900,
+          techPartsCents: 0,
+          techPercent: 0,
+          techCutCents: 0,
+          techShareCents: 0,
+          businessShareCents: 14_000,
+          balanceChangeCents: 0,
+        }),
+      );
+    await openForm();
+    await pick("Cash");
+    await wait(400);
+
+    expect(panel()).toMatch(/Goes to your business\s?\$140\.00/);
+    expect(panel()).toContain("No split: all of it goes to the business.");
+    expect(panel()).not.toMatch(/You (give|keep)|Dani (keeps|gives|gets)/);
+  });
+
   it('Given the business has the money and paid for a part, then the last line is "Your share with your parts back", not "You keep"', async () => {
     api.answers.previewJobClose = () =>
       ok(split({ paidTo: "business", partsCents: 1_900, techPartsCents: 0 }));

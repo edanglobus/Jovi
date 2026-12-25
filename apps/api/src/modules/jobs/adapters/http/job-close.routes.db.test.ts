@@ -105,12 +105,16 @@ async function newJob(s: Shop) {
   return jobId;
 }
 
-/** A job given to Ann, then moved by her through `steps`. */
-async function annsJob(s: Shop, steps: ("on_the_way" | "arrived")[] = []) {
+/** A job given to Ann (or `techId`), then moved by her through `steps`. */
+async function annsJob(
+  s: Shop,
+  steps: ("on_the_way" | "arrived")[] = [],
+  techId: string = s.ann.userId,
+) {
   const jobId = await newJob(s);
   const assigned = await post(s.owner.app, s.owner.bearer, `/v1/jobs/${jobId}/assign`, {
     businessId: s.businessId,
-    techId: s.ann.userId,
+    techId,
     allowOverlap: true,
   });
   expect(assigned.status, await assigned.clone().text()).toBe(200);
@@ -646,6 +650,31 @@ describe("an owner closes a job before Arrived", () => {
         { techId: s.ann.userId, cents: -10_400 },
         { techId: s.ann.userId, cents: -3_250 },
       ],
+    });
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+  it("Given Olive's own job with cash to her and a $40.00 part she paid, when she closes it, sends it again and corrects the amount, then all is the business's and her balance never moves", async () => {
+    const s = await earlyShop();
+    const jobId = await annsJob(s, [], s.owner.userId);
+    const key = randomUUID();
+    const money = { paidTo: "business", techPercent: 0, techShareCents: 0, balanceChangeCents: 0 };
+
+    const first = await closeEarly(s, s.owner, jobId, { paidTo: "tech" }, key);
+    const again = await closeEarly(s, s.owner, jobId, { paidTo: "tech" }, key);
+    const corrected = await correct(s, jobId, randomUUID(), 25_000);
+
+    expect([first.status, again.status, corrected.status]).toEqual([200, 200, 200]);
+    const answer = await first.json();
+    expect(answer).toMatchObject({
+      close: { money: { ...money, businessShareCents: 20_000, parts: [{ paidBy: "business" }] } },
+    });
+    expect(await again.json()).toEqual(answer);
+    expect(await saved(jobId)).toMatchObject({
+      amount: 25_000,
+      techShare: 0,
+      businessShare: 25_000,
+      moves: [{ techId: s.owner.userId, cents: 0 }],
     });
   });
 

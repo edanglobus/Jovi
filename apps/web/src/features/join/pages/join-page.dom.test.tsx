@@ -73,6 +73,8 @@ describe("join page", () => {
     expect(host.querySelector("h1")?.textContent).toBe("Join Bright Home Services");
     expect(text()).toContain("Hi Luis, you’re invited as a tech.");
     expect(text()).toContain("This link works once, until Dec 29.");
+    // For a phone that can’t open the app from here (2026-12-25-1950-invite-link-opens).
+    expect(text()).toContain("then Join a team, and paste this link.");
     expect(linkTo("Open the app")).toBe(`jovi://join#t=${TOKEN}`);
   });
 

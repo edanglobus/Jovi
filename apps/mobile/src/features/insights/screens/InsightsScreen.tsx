@@ -20,7 +20,7 @@ export function InsightsScreen() {
 }
 
 function Insights({ userId, access }: { userId: string; access: InsightsAccess | null }) {
-  const { page, step, isReading, readAgain } = useInsights({ userId, access });
+  const { page, toActOn, step, isReading, readAgain } = useInsights({ userId, access });
   const { month, body } = page;
   return (
     <OwnPayPage
@@ -35,7 +35,7 @@ function Insights({ userId, access }: { userId: string; access: InsightsAccess |
       }
     >
       {body.kind === "month" ? (
-        <OwnerCards body={body} />
+        <OwnerCards body={body} toActOn={toActOn} onReadAgain={readAgain} />
       ) : body.kind === "first" ? (
         <FirstJobs
           body={body}
