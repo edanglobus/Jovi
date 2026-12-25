@@ -6,6 +6,7 @@ import {
   type ClosePreview,
   type DoneClose,
   formatMoney,
+  isGoneCode,
   type JobStatus,
   type MethodPick,
   type MoneyParty,
@@ -252,9 +253,7 @@ export const mayHaveSaved = (code: string | null): boolean =>
 export function closeFailure(code: string | null): CloseFailure {
   if (isNetworkFailure(code)) return failure(t("jobs.close.noAnswer"), true);
   if (code === "rate_limited") return failure(t("jobs.close.tooMany"), true);
-  if (code === "permission_denied" || code === "forbidden") {
-    return failure(t("jobs.close.refused"), false);
-  }
+  if (isGoneCode(code)) return failure(t("jobs.close.refused"), false);
   if (code === "validation_failed") return failure(t("jobs.close.badValues"), false);
   return failure(t("jobs.close.other"), true);
 }
@@ -271,7 +270,7 @@ export function photoFailure(code: string | null): CloseFailure {
       retry: true,
     };
   }
-  const refused = code === "permission_denied" || code === "forbidden";
+  const refused = isGoneCode(code);
   return {
     title: t("jobs.close.photoFailed"),
     body: t(refused ? "jobs.close.photoRefused" : "jobs.close.photoFailedBody"),

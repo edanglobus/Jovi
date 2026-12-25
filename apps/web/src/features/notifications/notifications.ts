@@ -1,7 +1,12 @@
 // The web's notification center (F17, B303): row words, time words and an export row's state.
 // The API decides who gets what and every export state; this only shows it.
 // Spec: agent-os/specs/2026-12-21-0026-web-big-export-queue
-import { type ClientListedNotification, EXPORT_KEEP_DAYS, type SavedExport } from "@jovi/shared";
+import {
+  type ClientListedNotification,
+  EXPORT_KEEP_DAYS,
+  isGoneCode,
+  type SavedExport,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 
 // One locale until the web picks one per user.
@@ -44,9 +49,6 @@ export function plainRow(item: ClientListedNotification): RowView {
 export const exportOf = (item: ClientListedNotification) =>
   item.category === "export_ready" ? item.exportId : null;
 
-// Not yours, not in this business, or gone: the API answers the same for each (B173).
-const GONE = new Set(["not_found", "permission_denied"]);
-
 /**
  * An export row from its export's read: ready with Download, expired, gone, or still asking.
  * `noFile`: Download's read came back with no link, so a `ready` export is gone after all.
@@ -56,7 +58,8 @@ export function exportRow(read: {
   errorCode: string | null;
   noFile?: boolean;
 }) {
-  if (read.errorCode !== null && GONE.has(read.errorCode)) {
+  // Not yours, not in this business, or gone: the API answers the same for each (B173).
+  if (isGoneCode(read.errorCode)) {
     return { title: t("notifications.exportGone"), line: "", download: false };
   }
   if (read.errorCode !== null) {

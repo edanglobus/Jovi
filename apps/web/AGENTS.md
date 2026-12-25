@@ -35,6 +35,12 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/api.ts`: `getApi()`, the typed API client (`createApiClient` from `@jovi/shared`). It sends
   the tab's token; a 401 for that token ends this tab's session only (never `endWebSession`, B394); an answer that lands after the session ended is dropped as
   `session_ended`; a step of a write outside `getApi()` (a file PUT) checks `getWebAuth().sessionRun` itself (B390). `src/web-api.ts`: `createWebApi`, with no auth import (the auth feature uses it for public routes)
+- `src/query-client.ts` (B566): `createQueryClient()`, the page's one client. A refused read (`isGoneCode` of
+  `@jovi/shared`: `not_found`, `permission_denied`, `no_business`) loses its data, keeps its error and is asked once; any other failure
+  keeps the data and is tried 3 more times. Never list these codes in a feature. The client can't reach a copy in
+  React state or `placeholderData`: hide it with `useWasRefused` / `useUnlessRefused` (`features/ui`), not by the error, which a
+  new try clears. A list that waits for `useBusinessDay` adds `withDay`. `heldState` is the state of a page that holds rows.
+  A refused write reads again what is on screen. Test on this client with `test/after-refusal.fake.tsx`. Insights is stricter (`hooks/use-read.ts`)
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
   a person becomes no one or someone else, never a token refresh) it clears the `QueryClient`, makes
   a new one, clears New job drafts and mounts the page again. `getWebAuth().logOutCard` puts the small

@@ -188,11 +188,11 @@ export function TeamPanel(props: PanelProps) {
  */
 export function TeamPage() {
   const team = useTeam();
-  const invite = useTeamInvites(team.businessId, team.onLost);
+  const invite = useTeamInvites(team.businessId, team.isRefused, team.onLost);
   const now = useNow();
   const balances = useBalances(team.businessId, team.actions);
   const member = useMember(team.businessId, team.members, team.actions, balances, team.onLost);
-  const pastView = usePastMembers(team.businessId, team.onLost);
+  const pastView = usePastMembers(team.businessId, team.isRefused, team.onLost);
   const pastMembers = team.pastMembers ?? NO_ONE;
   // Dates in the business zone; if it can't load, the browser's.
   const zone = useBusinessDay(pastMembers.length > 0 ? team.businessId : null);

@@ -315,7 +315,7 @@ describe("past members section", () => {
   });
 
   it("Given the past members read answers 403 or 404, when it lands, then the team is hidden until Try again", async () => {
-    world.past = () => failed("forbidden", 403);
+    world.past = () => failed("permission_denied", 403);
     await open();
     const after403 = shown();
     act(() => root.unmount());
@@ -438,7 +438,7 @@ describe("past members erase errors", () => {
   });
 
   it("Given the erase answers 403 or 404, when it lands, then the confirm closes and the team is hidden until Try again", async () => {
-    await eraseFails(failed("forbidden", 403));
+    await eraseFails(failed("permission_denied", 403));
     const after403 = { confirm: confirm(), shown: shown() };
     act(() => root.unmount());
     root = createRoot(host);
