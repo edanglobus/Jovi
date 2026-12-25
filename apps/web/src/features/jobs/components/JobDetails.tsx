@@ -4,7 +4,7 @@ import { callUrl, type JobDetail } from "@jovi/shared";
 import { type DrawerFact, DrawerFacts, DrawerNote, DrawerSection, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { AppLink, phoneText } from "../../ui";
-import { customFieldText } from "../detail";
+import { addedByText, customFieldText } from "../detail";
 
 /** As TextLink, on the router's link. */
 const linkLook = { color: "var(--color-text-link)", fontWeight: 500, textDecoration: "none" };
@@ -41,14 +41,20 @@ function customerFacts(
 
 export function JobDetails({
   job,
+  timeZone,
+  now,
   isFromCustomer = false,
 }: {
   job: JobDetail;
+  timeZone: string;
+  now: Date;
   /** Opened from this customer (B469): no link to them. */
   isFromCustomer?: boolean;
 }) {
   const { customer, leadSource } = job;
+  const addedBy = addedByText(job, timeZone, now);
   const facts: DrawerFact[] = [
+    ...(addedBy === null ? [] : [{ label: t("jobs.panel.addedBy"), value: addedBy }]),
     ...(customer ? customerFacts(customer, isFromCustomer) : []),
     ...(leadSource
       ? [{ label: t("jobs.panel.foundYouOn"), value: t(`jobs.detail.source.${leadSource}`) }]

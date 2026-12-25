@@ -308,7 +308,7 @@ function Body({
       </EmptyState>
     );
   }
-  const details = <JobDetails job={detail.job} isFromCustomer={isFromCustomer} />;
+  const details = <JobDetails job={detail.job} {...{ isFromCustomer, timeZone, now }} />;
   const isDone = detail.job.status === "done";
   return (
     <>

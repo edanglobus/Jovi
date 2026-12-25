@@ -68,6 +68,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
             {view.jobType}
           </Text>
           {view.customerLine ? <Text style={styles.muted}>{view.customerLine}</Text> : null}
+          {view.addedLine ? <Text style={styles.muted}>{view.addedLine}</Text> : null}
         </View>
         {view.givenBack ? (
           <View style={styles.banner}>
