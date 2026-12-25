@@ -20,7 +20,8 @@ export function useTodayJob(
   const jobs = useMemo(() => board && openableJobs(board, calendar), [board, calendar]);
   const side = useCalendarJob(board ? businessId : null, jobs);
   const openId = side.job?.id ?? null;
-  const { detail, close, openJob } = side.panel;
+  const { detail, close, edit, resend, correction, openJob } = side.panel;
+  const hasForm = close.open || edit.open || resend.open || (correction.shown && correction.open);
 
   // Close job needs the job and its row, so it opens once both are read.
   const [closing, setClosing] = useState<string | null>(null);
@@ -43,7 +44,8 @@ export function useTodayJob(
 
   const onOpenJob: OpenTodayJob = (jobId, to) => {
     const job = jobs?.jobs.find((one) => one.id === jobId);
-    if (!job) return;
+    // What is being typed for this job stays: its row, still beside the panel, opens nothing over it.
+    if (!job || (jobId === openId && hasForm)) return;
     setClosing(to === "close" ? jobId : null);
     side.onOpen(job);
   };

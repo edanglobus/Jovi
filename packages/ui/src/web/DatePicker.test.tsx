@@ -106,4 +106,28 @@ describe("@jovi/ui/web DatePicker", () => {
     await press("PageUp");
     expect(now()).toBe("2026-12-25");
   });
+
+  it("Given the first day, when an arrow key can't go back and Later month is pressed, then the focus stays on that button", async () => {
+    act(() => root.render(<Field start="2026-12-25" min="2026-12-25" />));
+    await open();
+    act(() => day("2026-12-25").focus());
+    await press("ArrowLeft");
+
+    act(() => named("Later month").focus());
+    await act(async () => named("Later month").click());
+
+    expect(month()).toBe("January 2027");
+    expect(document.activeElement).toBe(named("Later month"));
+  });
+
+  it("Given the open month, when Escape is pressed, then it closes and nothing is picked", async () => {
+    act(() => root.render(<Field />));
+    await open();
+    act(() => day("2026-12-27").focus());
+
+    await press("Escape");
+
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    expect(trigger().textContent).toBe("Pick a day");
+  });
 });

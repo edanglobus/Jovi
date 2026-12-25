@@ -84,13 +84,17 @@ function Month({ value, today, min, words, onPick }: MonthProps) {
     byKey.current = false;
   }, [day]);
 
-  const go = (next: string) => setDay(min && next < min ? min : next);
+  const go = (next: string, withFocus = false) => {
+    const to = min && next < min ? min : next;
+    // A key that moves nothing must not take the focus on the next move, which may be an arrow button's.
+    byKey.current = withFocus && to !== day;
+    setDay(to);
+  };
   const press = (event: KeyboardEvent) => {
     const next = moved(event.key, day);
     if (next === undefined) return;
     event.preventDefault();
-    byKey.current = true;
-    go(next);
+    go(next, true);
   };
   const weeks = monthWeeks(day);
   const isFirst = min !== undefined && monthOf(day) <= monthOf(min);

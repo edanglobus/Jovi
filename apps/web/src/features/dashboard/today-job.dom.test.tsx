@@ -154,6 +154,38 @@ describe("a job opened from Today", () => {
     expect(words(dialog())).toContain("Customer paid");
   });
 
+  it("Given Edit job is open, when Close job is pressed on the same row, then Edit stays and no close waits behind it", async () => {
+    change(day.omar, { status: "arrived" });
+    await openFresh(<DashboardPage />);
+    await openRow("Omar Haddad");
+    await press(inDialog("Edit job"));
+
+    await press(inRow("Omar Haddad", "Close job"));
+    const during = words(dialog());
+    await press(inDialog("Cancel"));
+
+    expect(during).toContain("Edit job");
+    expect(words(dialog())).not.toContain("Customer paid");
+  });
+
+  it("Given a job of Needs you, when its title is pressed, then the job opens; a question has only its button", async () => {
+    needsYou = [
+      { reason: "no_tech", job: boardJob(day.kevin) },
+      {
+        reason: "question",
+        job: boardJob(day.james),
+        techName: "Mike",
+        askedAt: "2026-12-22T18:00:00.000Z",
+      },
+    ];
+    await openFresh(<DashboardPage />);
+
+    await openRow("Kevin Brooks");
+
+    expect(words(dialog())).toContain("Kevin Brooks");
+    expect(rowOf("Mike has a question")?.querySelector("p button")).toBeNull();
+  });
+
   it("Given jobs left open from an earlier day, then Close job opens the oldest one, which the day's schedule does not have; See all goes to Jobs when there are more", async () => {
     const old = change(day.omar, { status: "arrived", start: "2026-12-21T20:00:00.000Z" });
     needsYou = [notClosed(old, 3)];
