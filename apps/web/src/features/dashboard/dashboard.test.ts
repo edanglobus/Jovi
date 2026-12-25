@@ -105,8 +105,10 @@ describe("dashboard permissions", () => {
   it("Given the board answers 403 or 404 after a board was held, when the dashboard shows, then the held board no longer shows and the error state shows", () => {
     const forbidden = dashboardState(query({ hasData: true, errorCode: "permission_denied" }));
     const notFound = dashboardState(query({ hasData: true, errorCode: "not_found" }));
+    const noBusiness = dashboardState(query({ hasData: true, errorCode: "no_business" }));
 
     expect(forbidden).toBe("error");
+    expect(noBusiness).toBe("error");
     expect(notFound).toBe("error");
   });
 });

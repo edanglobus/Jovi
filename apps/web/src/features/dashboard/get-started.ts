@@ -6,6 +6,7 @@ import {
   type GetStarted,
   type GetStartedStepKey,
   getStartedNext,
+  isGoneCode,
   type PermissionKey,
   showsMinutes,
 } from "@jovi/shared";
@@ -13,7 +14,7 @@ import type { IconName } from "@jovi/ui/web";
 import { t } from "../../i18n";
 import { SETUP_INVITE_PATH } from "../setup";
 import { viewAllBusiness } from "../ui";
-import { canCreateHere, lostAccess } from "./dashboard";
+import { canCreateHere } from "./dashboard";
 
 /** Steps change a few times in all, so not the board's 4 s. A job change reads it sooner. */
 export const GET_STARTED_REFRESH_MS = 60_000;
@@ -28,7 +29,7 @@ export const mayGetStarted = (businesses: BusinessActions, businessId: string | 
 
 /** A hidden or finished card never comes back, and a refused read stays refused, during a visit. */
 export const isOver = (data: GetStarted | undefined, errorCode: string | null): boolean =>
-  data?.show === false || lostAccess(errorCode);
+  data?.show === false || isGoneCode(errorCode);
 
 /** What a step opens: a page, the shell's New job drawer, or nothing for this person or page. */
 export type StepOpens = { href: string } | "new_job" | null;

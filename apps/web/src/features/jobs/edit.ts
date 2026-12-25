@@ -10,6 +10,7 @@ import {
   type CustomFields,
   type FieldDefinition,
   type FreeTech,
+  isGoneCode,
   type JobDetail,
   type JobStatus,
   type JobType,
@@ -229,7 +230,7 @@ export type EditAnswer =
   | { kind: "tech_busy"; busyJobIds: string[] }
   /** 400: messages under their fields, and the rest in the banner. */
   | { kind: "invalid"; problems: Partial<Record<EditPlace, string>>; general: string | null }
-  /** 404 or a closed job: the job reads again. */
+  /** Refused, or a closed job: the job reads again. */
   | { kind: "gone"; message: string }
   | { kind: "failed"; message: string };
 
@@ -253,6 +254,7 @@ export function editAnswer(result: ApiResult<unknown>): EditAnswer {
   if (result.status === 404 || code === "not_found" || code === "illegal_status_change") {
     return { kind: "gone", message: t("jobs.edit.gone") };
   }
+  if (isGoneCode(code)) return { kind: "gone", message: t("jobs.edit.lateNoAccess") };
   return { kind: "failed", message: t("jobs.edit.failed") };
 }
 
