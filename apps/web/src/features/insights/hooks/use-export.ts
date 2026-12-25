@@ -23,6 +23,7 @@ import { NOTIFICATIONS_KEY } from "../../notifications";
 import { downloadFile, useVisible } from "../../ui";
 import { countJobs, queueExport, readCompareExport, readExport, readSavedExport } from "../api";
 import { EXPORT_POLL_MS, exportBanner, queuedBanner } from "../insights";
+import { EXPORT_READ } from "./use-read";
 
 /** Two months of one business (Compare, B239); else the job list's filters. */
 export type CompareBody = { businessId: string; month: string; with: string };
@@ -78,7 +79,7 @@ function downloaded(asked: ExportRun, answer: Awaited<ReturnType<typeof readAsk>
 /** A queued export's state in the query cache, by its own business (never the page's). */
 const savedKey = (saved: SavedExport | null) => [
   "insights",
-  "export",
+  EXPORT_READ,
   saved?.businessId ?? null,
   "saved",
   saved?.id ?? null,

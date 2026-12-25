@@ -8,8 +8,8 @@ import { getApi } from "../../api";
 /** Tech names and the time zone change rarely. */
 const BUSINESS_DAY_STALE_MS = 10 * 60_000;
 
-// Only to pick which calendar day to ask; never used for dates shown.
-const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+// To pick which calendar day to ask. For dates shown only by an invite whose zone read failed (B603).
+export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** The business time zone: pages wait for it. */
 export type ZoneState = "known" | "loading" | "failed";

@@ -16,6 +16,7 @@ import type { DrawerActionRow } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "../../i18n";
+import { browserTimeZone, useBusinessDay } from "./business-day";
 import { firstNameOf } from "./first-name";
 import {
   checkContact,
@@ -93,14 +94,19 @@ const INVITED_BY = {
   link: "team.waiting.byLink",
 } as const;
 /** "Invited by email on Dec 14. The link expired on Dec 21." */
-function waitingLine(invite: PendingInvite): string {
+function waitingLine(invite: PendingInvite, timeZone: string | null): string {
+  if (timeZone === null) return "";
   const ends = isInviteExpired(invite, new Date()) ? "team.waiting.ended" : "team.waiting.ends";
-  const sent = t(INVITED_BY[invite.channel ?? "link"], { date: inviteDay(invite.sentAt) });
-  return `${sent} ${t(ends, { date: inviteDay(invite.expiresAt) })}`;
+  const sent = t(INVITED_BY[invite.channel ?? "link"], {
+    date: inviteDay(invite.sentAt, timeZone),
+  });
+  return `${sent} ${t(ends, { date: inviteDay(invite.expiresAt, timeZone) })}`;
 }
 
-const waitingUntil = (made: Made) =>
-  t("team.ready.until", { date: inviteDay(made.invite.expiresAt) });
+const waitingUntil = (made: Made, timeZone: string | null) =>
+  timeZone === null
+    ? ""
+    : t("team.ready.until", { date: inviteDay(made.invite.expiresAt, timeZone) });
 
 function readyLine({ invite, emailSent }: Made): string {
   if (invite.channel !== "email") return t("team.ready.line", { name: firstNameOf(invite.name) });
@@ -150,16 +156,26 @@ function useInviteFacts(businessId: string | null) {
   };
 }
 
+/** The zone of an invite's dates (B603). Null until read, so a wrong day never shows first. */
+function useInviteZone(businessId: string | null): string | null {
+  const { timeZone, zone } = useBusinessDay(businessId);
+  return zone === "failed" ? browserTimeZone() : timeZone;
+}
+
 /** The title and the line under it. */
-function headOf({ step, made, form }: State, invite: PendingInvite | null) {
+function headOf(
+  { step, made, form }: State,
+  invite: PendingInvite | null,
+  timeZone: string | null,
+) {
   if (step === "form") return { title: t("team.inviteTech"), line: t("team.invite.line") };
   if (step === "ended") return { title: form.name, line: "" };
   if (made === null) {
-    return { title: invite?.name ?? "", line: invite ? waitingLine(invite) : "" };
+    return { title: invite?.name ?? "", line: invite ? waitingLine(invite, timeZone) : "" };
   }
   return step === "ready"
     ? { title: t("team.ready.title"), line: readyLine(made) }
-    : { title: made.invite.name, line: waitingUntil(made) };
+    : { title: made.invite.name, line: waitingUntil(made, timeZone) };
 }
 
 export type InviteOptions = {
@@ -195,6 +211,7 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
   useEffect(() => drop, [businessId]);
 
   const { defaultPercent, businessName } = useInviteFacts(businessId);
+  const timeZone = useInviteZone(businessId);
   const { step, form, made, busy } = state;
   const isDone = step === "ready" || step === "ended";
   const set = (parts: Partial<State>) => setState((now) => ({ ...now, ...parts }));
@@ -325,7 +342,7 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
     step,
     /** Nothing more to send here: the caller's Done. */
     isDone,
-    ...headOf(state, invite),
+    ...headOf(state, invite, timeZone),
     /** Back to the ready step, whose link still works. */
     onBack: step === "again" && made && !busy ? () => set({ step: "ready", failed: null }) : null,
     /** A waiting invite as it was opened, so it can still be canceled here. */
@@ -342,7 +359,7 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
     ready: isReady
       ? {
           name: made.invite.name,
-          line: waitingUntil(made),
+          line: waitingUntil(made, timeZone),
           ways: waysOf(made),
           /** To copy by hand, when the browser refused. */
           link: state.copy === "refused" ? made.link : null,
