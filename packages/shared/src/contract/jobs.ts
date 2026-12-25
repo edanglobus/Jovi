@@ -1872,6 +1872,11 @@ export const jobsTableRowSchema = jobListItemSchema.extend({
   day: z.iso.date().describe("The day it starts, in the business time zone"),
   quotedPriceCents: z.int().nullable().describe("Open jobs only; null when not set"),
   needsYou: z.enum(tableReasons).nullable().describe("Null when it can wait"),
+  // Optional, so other lists and older apps stay as they are.
+  waitingEstimateCents: z
+    .int()
+    .optional()
+    .describe("The estimate's total, tax too. Only with estimateWaiting"),
   ...jobLateSchema.shape,
 });
 
@@ -1881,6 +1886,12 @@ const jobsTableSearchSchema = checkJobFilters(
   pageQuerySchema.extend(jobFiltersSchema.shape).extend({
     businessId: z.uuid(),
     needsYou: z.literal(true).optional().describe("Only jobs that need you"),
+    estimateWaiting: z
+      .literal(true)
+      .optional()
+      .describe(
+        "Only jobs whose estimate waits for an answer, of the last 10 sent: the Waiting row of getMoneyToActOn. A job's money is then its estimate's total",
+      ),
     withUnpaid: z
       .literal(true)
       .optional()
@@ -1923,7 +1934,9 @@ export const searchJobsTable = defineRoute({
         totalCents: z.int().describe("paidCents plus unpaidCents plus stillToDoCents"),
         paidCents: z.int().describe("Amounts of done jobs, but with withUnpaid the unpaid ones"),
         unpaidCents: z.int().describe("Unpaid invoices; 0 without withUnpaid"),
-        stillToDoCents: z.int().describe("Quoted prices of open jobs"),
+        stillToDoCents: z
+          .int()
+          .describe("Quoted prices of open jobs; with estimateWaiting their estimates' totals"),
       }),
       needsYouJobs: z
         .int()

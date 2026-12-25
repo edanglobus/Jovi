@@ -17,15 +17,8 @@ import {
   weekStart,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import {
-  heldState,
-  type JobsDrill,
-  type PageState,
-  type QueryView,
-  searchText,
-  type ZoneState,
-} from "../ui";
-import { drillBody } from "./drill";
+import { heldState, type PageState, type QueryView, searchText, type ZoneState } from "../ui";
+import { drillBody, type PageDrill } from "./drill";
 
 /** Jobs per page (spec: 25, server paging). */
 export const JOBS_PAGE_SIZE = 25;
@@ -188,8 +181,8 @@ export function searchBody(ask: {
   cursor: string | undefined;
   now: Date;
   timeZone: string;
-  /** B266: a This month drill from the URL. Its one value wins over a pick of the same filter. */
-  drill?: JobsDrill | null;
+  /** B266: a drill from the URL. Its one value wins over a pick of the same filter. */
+  drill?: PageDrill | null;
   /** Rows to ask for, when not one page (`olderLimit`). */
   limit?: number;
 }): JobsTableSearch {

@@ -3,8 +3,9 @@
 import { codeOf, type JobsTablePage, type JobsTableSearch, onePage } from "@jovi/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { type JobsDrill, type useBusinessDay, useOnline, useWasRefused, withDay } from "../../ui";
+import { type useBusinessDay, useOnline, useWasRefused, withDay } from "../../ui";
 import { readJobs } from "../api";
+import type { PageDrill } from "../drill";
 import {
   type DateFilter,
   JOBS_PAGE_SIZE,
@@ -21,7 +22,7 @@ type Ask = {
   day: ReturnType<typeof useBusinessDay>;
   filters: JobFilters;
   q: string | undefined;
-  drill: JobsDrill | null;
+  drill: PageDrill | null;
   /** Rows of page one after `onPastDate`; null asks a usual page. */
   firstLimit: number | null;
   /** Older jobs past Last 7 days: drop the filter's start and ask page one with this many rows. */

@@ -521,6 +521,8 @@ export interface JobsTableRequest extends JobFilterValues {
   needsYou: boolean;
   /** The app knows unpaid: its reason, its order and its money. */
   withUnpaid: boolean;
+  /** Only jobs whose estimate waits, of this many last sent ones; null: no such filter (B594). */
+  waitingOfLast: number | null;
   /** The last row shown and the moment of page one; null for the first page. */
   after: (JobsTablePlace & { moment: string }) | null;
   rows: number;
