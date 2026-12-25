@@ -620,3 +620,42 @@ describe("Job type picker (design 252:9008)", () => {
     ]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0300-edit-whole-job (B628)
+describe("Address, price, notes and Urgent", () => {
+  it("Given one of them changes, when Save changes is tapped, then only that is sent, a picked address with its place", async () => {
+    const api = fakeCall({ editJob: [edited] });
+    const flow = flowFor(api, job({ quotedPriceCents: 13_000 }));
+    const shown = flow.view(now).extras;
+    flow.editExtras({ address: "9 Oak Ave", placeId: "p9" });
+    flow.editExtras({ price: "150.50", urgent: true });
+
+    await flow.save();
+
+    expect(shown).toMatchObject({ price: "130", urgent: false });
+    expect(api.sent.map(({ input }) => input.body)).toEqual([
+      {
+        businessId: BUSINESS,
+        address: "9 Oak Ave",
+        placeId: "p9",
+        quotedPriceCents: 15_050,
+        urgent: true,
+      },
+    ]);
+  });
+
+  it("Given a price that is not money, then it says so, nothing is sent, and typing clears it", async () => {
+    const api = fakeCall({ editJob: [edited] });
+    const flow = flowFor(api);
+    flow.editExtras({ price: "a lot" });
+
+    const outcome = await flow.save();
+    const said = flow.view(now).fieldErrors;
+    flow.editExtras({ price: "150" });
+
+    expect(outcome.kind).toBe("invalid");
+    expect(said).toEqual({ quotedPriceCents: "Enter an amount like 150 or 150.50." });
+    expect(flow.view(now).fieldErrors).toEqual({});
+    expect(api.sent).toEqual([]);
+  });
+});

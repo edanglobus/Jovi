@@ -925,6 +925,12 @@ export {
   type ResendEnd,
   resendEnd,
 } from "./invite-rules";
+export {
+  type JobEditExtras,
+  jobEditExtraChanges,
+  jobEditExtraProblems,
+  jobEditExtras,
+} from "./job-edit";
 // The Jobs table's page and group rules, the same on the web and the phone (B505).
 export {
   type JobsGroupKind,

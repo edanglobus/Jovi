@@ -2,10 +2,13 @@
 // Job sent toast it leaves on the tabs (B79, Undo B233), a tech's Add a job (B436), and the route a customer card opens it with
 // (B84).
 
+// Edit job (B273) asks for the address the same way (B628).
+export { AddressSuggestions } from "./components/AddressSuggestions";
 // Edit job (B273) shows the same job type fields (B622), Length chips and time picker.
 export { CustomFieldInput } from "./components/CustomFieldInput";
 export { JobSentToast } from "./components/JobSentToast";
 export { LengthChips } from "./components/LengthChips";
+export { useAddressSuggestions } from "./hooks/use-address-suggestions";
 // Edit job's job type sheet (B311) reads the same job types, one cache.
 export { useJobTypes } from "./hooks/use-job-types";
 export { useNewJobAction } from "./hooks/use-new-job-action";
