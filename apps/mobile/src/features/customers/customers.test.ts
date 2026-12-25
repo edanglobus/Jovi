@@ -137,7 +137,7 @@ describe("newJobButtonLabel", () => {
   it('Given the customer "Tom Becker", when the card shows, then the button reads "New job for Tom"', () => {
     const name = "Tom Becker";
 
-    const label = newJobButtonLabel(name);
+    const label = newJobButtonLabel({ name, company: "Becker LLC" });
 
     expect(label).toBe("New job for Tom");
   });
@@ -145,10 +145,11 @@ describe("newJobButtonLabel", () => {
   it('Given a customer with no name, when the card shows, then the button reads "New job"', () => {
     const noName = null;
 
-    const label = newJobButtonLabel(noName);
+    const label = newJobButtonLabel({ name: noName, company: null });
 
     expect(label).toBe("New job");
-    expect(newJobButtonLabel("   ")).toBe("New job");
+    expect(newJobButtonLabel({ name: "   ", company: null })).toBe("New job");
+    expect(newJobButtonLabel({ name: null, company: "Becker LLC" })).toBe("New job for Becker LLC");
   });
 });
 

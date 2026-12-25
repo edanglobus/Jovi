@@ -30,7 +30,7 @@ AS $function$
     'company', saved.company, 'properties', saved.properties)
 $function$;
 
--- A client with only a company goes by it: on jobs, invoices and in messages.
+-- A client with only a company goes by it on jobs, invoices and estimates.
 CREATE OR REPLACE FUNCTION customers.contact_by_id(business uuid, customer uuid)
  RETURNS jsonb
  LANGUAGE sql
@@ -53,17 +53,127 @@ AS $function$
    where c.business_id = contacts_of.business and c.id = any (contacts_of.ids) and c.deleted_at is null
 $function$;
 
-CREATE OR REPLACE FUNCTION customers.name_of(business uuid, customer uuid)
- RETURNS text
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function customers.name_of(business uuid, customer uuid) returns text
+language sql stable security definer set search_path = '' as $$
   select coalesce(c.name, c.company) from customers.customers c
    where c.id = name_of.customer and c.business_id = name_of.business and c.deleted_at is null
-$function$;
+$$;
 
--- The search of jobs finds them by company too.
+-- The person's own name. The estimate email ("Hi Maria,") and the receipt ("Maria G.") shorten it, and
+-- a company cut that way reads wrong, so they go without one.
+create function customers.person_name_of(business uuid, customer uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select c.name from customers.customers c
+   where c.id = person_name_of.customer and c.business_id = person_name_of.business
+     and c.deleted_at is null
+$$;
+revoke all on function customers.person_name_of(uuid, uuid) from public, anon, authenticated;
+
+-- As 20261224080000, with the person's name.
+create or replace function messaging.estimate_email(business uuid, estimate_id uuid, email_id uuid default null)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  target jsonb := identity.business_for_email(estimate_email.business);
+  shown jsonb := identity.business_for_receipt(estimate_email.business);
+  facts jsonb := jobs.estimate_for_customer(estimate_email.business, estimate_email.estimate_id);
+  customer uuid := (facts ->> 'customerId')::uuid;
+  claimed jsonb;
+  email text;
+begin
+  if auth.uid() is not null then
+    raise exception 'only the estimate listener reads the email' using errcode = 'insufficient_privilege';
+  end if;
+  if target is null or shown is null or facts is null then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'not_found');
+  end if;
+  if facts ->> 'status' <> 'sent' then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'not_open');
+  end if;
+  claimed := jobs.claim_estimate_email(estimate_email.business, estimate_email.estimate_id,
+                                       estimate_email.email_id);
+  if not (claimed ->> 'newest')::boolean then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'newer_email');
+  end if;
+  email := claimed ->> 'email';
+  if email is null then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'no_email');
+  end if;
+  return jsonb_build_object(
+    'outcome', 'send',
+    'to', email,
+    'inbox', encode(messaging.email_hash(email), 'hex'),
+    'name', target ->> 'name',
+    'phone', shown ->> 'phone',
+    'address', target -> 'address',
+    'suppressed', exists (select 1 from messaging.email_suppressions s
+                           where s.business_id = estimate_email.business
+                             and s.email_hash = messaging.email_hash(email)),
+    'logoId', files.current_logo(estimate_email.business),
+    'timeZone', shown ->> 'timeZone',
+    'number', facts -> 'number',
+    'customerName', customers.person_name_of(estimate_email.business, customer),
+    'title', facts ->> 'title',
+    'jobAddress', facts ->> 'jobAddress',
+    'totalCents', facts -> 'totalCents',
+    'validUntil', facts -> 'validUntil');
+end
+$$;
+
+-- As 20261221090000, with the person's name.
+create or replace function messaging.receipt_page(business uuid, job uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  shown jsonb := identity.business_for_receipt(receipt_page.business);
+  facts jsonb;
+begin
+  if shown is null then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+  facts := jobs.receipt_job(receipt_page.business, receipt_page.job);
+  if facts is null then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+  -- Fails closed: a done job with no close time counts as expired. The only expiry check.
+  if facts ->> 'closedAt' is null
+     or now() > (facts ->> 'closedAt')::timestamptz + interval '7 days' then
+    return jsonb_build_object('outcome', 'expired',
+                              'business', jsonb_build_object('name', shown ->> 'name',
+                                                             'phone', shown ->> 'phone'),
+                              'logoId', files.current_logo(receipt_page.business));
+  end if;
+  return jsonb_build_object(
+    'outcome', 'found',
+    'business', jsonb_build_object('name', shown ->> 'name', 'phone', shown ->> 'phone'),
+    'number', facts -> 'number',
+    'closedAt', facts -> 'closedAt',
+    'timeZone', shown ->> 'timeZone',
+    'customerName', customers.person_name_of(receipt_page.business, (facts ->> 'customerId')::uuid),
+    'address', facts ->> 'address',
+    'title', facts ->> 'title',
+    'amountCents', facts -> 'amountCents',
+    'paymentMethod', facts ->> 'paymentMethod',
+    'techName', identity.member_name(receipt_page.business, (facts ->> 'techId')::uuid),
+    'logoId', files.current_logo(receipt_page.business));
+end
+$$;
+
+-- As 20261223204000, with the company: the settlement export names them too.
+create or replace function jobs.settled_rows(business uuid, ids uuid[])
+returns table (id uuid, closed_at timestamptz, job_type text, amount_cents bigint, tech_id uuid,
+               customer_name text)
+language sql stable set search_path = '' as $$
+  select j.id, j.closed_at, t.name, j.amount_cents, j.tech_id,
+         case when jobs.sees_customer(j, (select platform.my_business_ids_with('customer.view')))
+              then coalesce(c.name, c.company) end
+    from jobs.jobs j
+    join jobs.job_types t on t.id = j.job_type_id
+    left join customers.customers c on c.id = j.customer_id and c.business_id = j.business_id
+   where j.business_id = settled_rows.business and j.id = any (settled_rows.ids)
+$$;
+
+-- The search of jobs finds them by company too. A tech who may not see customers finds only the name
+-- their own job shows, so a search never tells them more.
 CREATE OR REPLACE FUNCTION customers.search_ids(business uuid, term text, digits text)
  RETURNS SETOF uuid
  LANGUAGE sql
@@ -74,7 +184,9 @@ AS $function$
    where c.business_id = search_ids.business and c.deleted_at is null
      and ((search_ids.term is not null
            and (c.name ilike (select platform.like_contains(search_ids.term))
-                or c.company ilike (select platform.like_contains(search_ids.term))))
+                or (c.company ilike (select platform.like_contains(search_ids.term))
+                    and (c.name is null
+                         or (select platform.can(search_ids.business, 'customer.view'))))))
        or (search_ids.digits is not null and c.phone like '%' || search_ids.digits || '%'))
 $function$;
 

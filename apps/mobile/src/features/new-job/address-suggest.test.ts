@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (App, new job address field)
 import { describe, expect, it } from "vitest";
-import { addressRows } from "./address-suggest";
+import { addressRows, propertyRows } from "./address-suggest";
 
 const suggestion = (placeId: string, mainText: string, secondaryText: string | null = null) => ({
   placeId,
@@ -54,6 +54,20 @@ describe("address rows", () => {
     });
 
     expect(rows).toHaveLength(5);
+  });
+
+  it("Given the customer's properties and nothing typed, then each can be picked, and picking one of two at the same address is clear (B620)", () => {
+    const address = "12 Oak St, Austin, TX";
+
+    const rows = propertyRows([
+      { label: "Unit 1", address },
+      { label: "Unit 2", address },
+    ]);
+
+    expect(rows).toEqual([
+      { kind: "property", text: address, label: "Unit 1" },
+      { kind: "property", text: address, label: "Unit 2" },
+    ]);
   });
 
   // Spec: agent-os/specs/2026-12-25-2300-clients-companies-properties (B620)

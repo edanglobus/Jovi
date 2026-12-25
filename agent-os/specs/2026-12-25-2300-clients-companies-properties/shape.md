@@ -4,7 +4,8 @@ Edan's QA pass of 2026-12-25 (issue #914), point 1: edit clients that are alread
 and keep several properties under one client, e.g. a property management company. Web and phone.
 
 - **Company**: one optional line on the customer. The list says "Sarah Miller · Miller Homes". With no name, the
-  company names them everywhere a name shows, jobs and emails included
+  company names them on jobs, invoices, estimates and exports. The estimate email and the
+  receipt shorten a person's name, so with only a company they go without one ("Hi,")
 - **Properties**: a list on the customer, each with an optional name ("Oak building") and an address, 100 at most.
   A column (`properties jsonb`) and not a table: they are read and saved as one with the customer, and no job
   points at one. A job keeps its own address, so a changed property never changes a past job

@@ -23,7 +23,7 @@ export function AddressSuggestions(props: {
         const note = noteOf(row);
         return (
           <Pressable
-            key={row.kind === "suggestion" ? row.placeId : `${row.kind} ${row.text}`}
+            key={row.kind === "suggestion" ? row.placeId : `${row.kind} ${noteOf(row)} ${row.text}`}
             accessibilityRole="button"
             accessibilityLabel={`${text}, ${note}`}
             onPress={() => props.onPick(row)}

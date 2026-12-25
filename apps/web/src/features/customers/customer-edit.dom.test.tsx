@@ -117,6 +117,31 @@ describe("Edit customer", () => {
     expect(words(section("Properties"))).toContain("Garage");
   });
 
+  it("Given another edit right after a save, then it starts from what was saved, also when the read after it fails", async () => {
+    await openEdit();
+    await press(inDialog("Add a property"));
+    await fill("Property 3 address", "1 Main St");
+    api.answers.getCustomer = () => failed("internal_error");
+    await save();
+
+    await press(inDialog("Edit"));
+
+    expect(field("properties.2.address")?.value).toBe("1 Main St");
+  });
+
+  it("Given the email and properties can't be read, then the panel says so, and Try again reads them", async () => {
+    const answer = api.answers.getCustomer;
+    api.answers.getCustomer = () => failed("internal_error");
+    await openSarah();
+    expect(panelText()).toContain("Email and properties couldn't load");
+
+    api.answers.getCustomer = answer as never;
+    await press(inDialog("Try again"));
+
+    expect(panelText()).not.toContain("couldn't load");
+    expect(section("Properties")).toBeTruthy();
+  });
+
   it("Given a property is removed, then the list is sent without it", async () => {
     await openEdit();
 

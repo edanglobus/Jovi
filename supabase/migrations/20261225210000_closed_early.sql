@@ -120,6 +120,10 @@ begin
                                               >= matching_jobs.from_at)
        and (matching_jobs.to_at is null or jobs.shown_start(j.status, j.scheduled_at, j.created_at, j.closed_at, z.zone)
                                               < matching_jobs.to_at)
+       -- The same again on plain columns, so the end of the range uses an index too.
+       and (matching_jobs.to_at is null
+            or jobs.job_start(j.scheduled_at, j.created_at) < matching_jobs.to_at
+            or (j.status = 'done' and j.closed_at < matching_jobs.to_at))
        and (matching_jobs.lead_sources is null or j.lead_source = any (matching_jobs.lead_sources))
        and (matching_jobs.weekdays is null
             or extract(dow from jobs.job_start(j.scheduled_at, j.created_at) at time zone z.zone)::integer
@@ -236,8 +240,10 @@ begin
     cross join lateral (select jobs.shown_start(j.status, j.scheduled_at, j.created_at, j.closed_at, zone)) s(start)
    where j.business_id = calendar.business and j.deleted_at is null
      and (calendar.include_canceled or j.status <> 'canceled')
-     -- Nothing stands after its planned start, so this keeps the index.
+     -- Nothing stands after its planned start, so this and the next keep the index.
      and jobs.job_start(j.scheduled_at, j.created_at) >= range_start
+     and (jobs.job_start(j.scheduled_at, j.created_at) < range_end
+          or (j.status = 'done' and j.closed_at < range_end))
      and s.start >= range_start and s.start < range_end;
 
   return jsonb_build_object(

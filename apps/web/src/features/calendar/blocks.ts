@@ -244,7 +244,9 @@ function cardOf(job: CalendarJob, { calendar, now }: Seen, actions: JobActions):
   return {
     id: job.id,
     title: jobName(job),
-    time: timeText(new Date(job.start), calendar.timeZone),
+    time: [timeText(new Date(job.start), calendar.timeZone), originalText(job, calendar.timeZone)]
+      .filter((part) => part !== null)
+      .join(" · "),
     status: headStatus(job),
     look: look === "active" ? "taken" : look,
     late: isLate(job, now) ? t("calendar.job.late") : undefined,

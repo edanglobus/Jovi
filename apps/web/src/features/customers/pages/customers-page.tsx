@@ -35,6 +35,8 @@ type PanelProps = {
   jobs?: CustomerJobsView;
   /** B620: the open customer's whole card, once it was read. */
   card?: CustomerCard | undefined;
+  /** The card could not be read: asks again. */
+  onRetryCard?: (() => void) | undefined;
   /** Shows Edit (display only with `customer.edit`). */
   canEdit?: boolean;
   /** Shows New job for them (display only with `job.create`). */
@@ -187,6 +189,7 @@ export function CustomersPanel(props: PanelProps) {
           jobs={props.jobs}
           timeZone={props.timeZone}
           card={props.card}
+          onRetryCard={props.onRetryCard}
           canEdit={props.canEdit}
           canAddJob={props.canAddJob}
           onOpenJob={props.onOpenJob}

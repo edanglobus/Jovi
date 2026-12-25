@@ -112,7 +112,7 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
 function NewJob({ customer }: { customer: CustomerCard }) {
   return (
     <Button icon="plus" onPress={() => router.push(newJobRoute(customer.businessId, customer))}>
-      {newJobButtonLabel(customer.name)}
+      {newJobButtonLabel(customer)}
     </Button>
   );
 }

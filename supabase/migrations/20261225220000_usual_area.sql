@@ -46,6 +46,8 @@ begin
     identity.business_address_line(usual_area.business),
     (select nullif(btrim(j.address), '') from jobs.jobs j
       where j.business_id = usual_area.business and j.deleted_at is null
+        -- An erased customer's jobs keep this word in place of the address.
+        and j.address <> 'erased'
       order by j.created_at desc limit 1))));
 end
 $$;

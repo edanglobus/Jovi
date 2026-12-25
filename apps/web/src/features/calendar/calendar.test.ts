@@ -3,7 +3,7 @@
 // tested in node.
 import type { Calendar, CalendarJob } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
-import { dayView } from "./blocks";
+import { dayView, weekView } from "./blocks";
 import {
   businessToday,
   CALENDAR_REFRESH_MS,
@@ -57,6 +57,17 @@ it("Given a job done before its planned day, then its block says that day in its
 
   const lines = view.flatMap((column) => column.blocks.map((block) => block.line));
   expect(lines).toEqual(["Originally Dec 14 · 1 Main St"]);
+});
+
+it("Given such a job in the week, then its card says that day after the time", () => {
+  const early = job({ status: "done", plannedStart: "2026-12-14T16:00:00.000Z" });
+  const now = new Date("2026-12-11T20:00:00.000Z");
+  const seen = { calendar: calendar([early]), now, techsNow: undefined, preview: null };
+
+  const rows = weekView(seen, { opener: () => undefined, onOpen: vi.fn() });
+
+  const times = rows.flatMap((row) => row.days.flat().map((card) => card.time));
+  expect(times).toEqual([expect.stringMatching(/M · Originally Dec 14$/)]);
 });
 
 const query = (parts: Partial<Parameters<typeof calendarState>[0]> = {}) => ({

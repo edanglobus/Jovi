@@ -174,8 +174,11 @@ export const searchTerm = (typed: string): string | undefined => {
 };
 
 /** "New job for Tom": the first word of the name (design shows "Tom" for "Tom Becker"). */
-export function newJobButtonLabel(name: string | null): string {
-  const first = name?.trim().split(/\s+/)[0];
+export function newJobButtonLabel({
+  name,
+  company,
+}: Pick<CustomerCard, "name" | "company">): string {
+  const first = name?.trim().split(/\s+/)[0] || company;
   return first ? t("customers.newJobFor", { name: first }) : t("customers.newJob");
 }
 

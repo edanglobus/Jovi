@@ -1162,6 +1162,7 @@ export const en = {
   "customers.drawer.more": "Show more jobs",
   "customers.drawer.moreError": "More jobs couldn't load",
   "customers.drawer.loading": "Loading jobs…",
+  "customers.drawer.cardError": "Email and properties couldn't load",
   "customers.drawer.error": "Jobs couldn't load",
   "customers.company": "Company",
   "customers.email": "Email",

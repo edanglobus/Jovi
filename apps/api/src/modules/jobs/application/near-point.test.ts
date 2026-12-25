@@ -23,6 +23,7 @@ function setup(area: Awaited<ReturnType<UsualAreas["of"]>>, isMapsDown = false) 
     addresses: { suggest, resolve },
     areas: { of },
     now: () => time.now,
+    maxWaitMs: 20,
   });
   return { time, of, suggest, resolve, near: () => near(OWNER, SHOP) };
 }
@@ -67,5 +68,25 @@ describe("the point suggestions are near", () => {
     const answers = [await near(), await near()];
 
     expect(answers).toEqual([null, AUSTIN]);
+  });
+
+  it("Given the address service was down, then the next ask looks again", async () => {
+    const { suggest, near } = setup({ point: null, text: "Austin, TX" });
+    suggest.mockResolvedValueOnce({ ok: false, error: "unavailable" });
+
+    const answers = [await near(), await near()];
+
+    expect(answers).toEqual([null, AUSTIN]);
+  });
+
+  it("Given a slow lookup, then the suggestions don't wait for it, and a later ask has its point", async () => {
+    const { resolve, near } = setup({ point: null, text: "Austin, TX" });
+    const answer = await resolve({ placeId: "p1", sessionToken: "s" });
+    resolve.mockImplementationOnce(() => new Promise((done) => setTimeout(() => done(answer), 60)));
+
+    const first = await near();
+    await new Promise((done) => setTimeout(done, 80));
+
+    expect([first, await near()]).toEqual([null, AUSTIN]);
   });
 });

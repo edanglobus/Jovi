@@ -4,7 +4,6 @@
 // customer's drawer, from the shown page or from getCustomer; closing drops it from the URL.
 // B469: a job of theirs opens in the same panel (`openJobId`, never in the URL).
 import {
-  type CustomerCard,
   type CustomerSearch,
   type CustomerSearchPage,
   codeOf,
@@ -112,7 +111,7 @@ function useOpenCustomer(
   businessId: string | null,
   page: CustomerSearchPage | undefined,
   selectedId: string | null,
-): { open: DrawerCustomer | undefined; card: CustomerCard | undefined; gone: boolean } {
+) {
   const onPage = page?.items.find((customer) => customer.id === selectedId);
   const single = useQuery({
     queryKey: ["customers", "one", businessId, selectedId],
@@ -129,7 +128,10 @@ function useOpenCustomer(
   const [held, setHeld] = useState<DrawerCustomer | undefined>(undefined);
   const open = refused ? undefined : (read ?? (held?.id === selectedId ? held : undefined));
   if (open !== held) setHeld(open);
-  return { open, card, gone: !onPage && code === "not_found" };
+  // Refused is not a failure to try again: the list says that itself.
+  const retryCard =
+    single.isError && !card && !lostAccess(code) ? () => void single.refetch() : undefined;
+  return { open, card, retryCard, gone: !onPage && code === "not_found" };
 }
 
 export function useCustomers() {
@@ -177,7 +179,7 @@ export function useCustomers() {
     gcTime: 0,
   });
   const page = useMemo(() => heldPage(query.data?.pages ?? []), [query.data]);
-  const { open, card, gone } = useOpenCustomer(businessId, page, selectedId);
+  const { open, card, retryCard, gone } = useOpenCustomer(businessId, page, selectedId);
   const jobs = useCustomerJobs(businessId, open?.id ?? null);
 
   const state: CustomersPageState =
@@ -222,6 +224,7 @@ export function useCustomers() {
     jobs,
     onSearch: setSearch,
     card,
+    onRetryCard: retryCard,
     canEdit: may("customer.edit"),
     canAddJob: may("job.create"),
     job,

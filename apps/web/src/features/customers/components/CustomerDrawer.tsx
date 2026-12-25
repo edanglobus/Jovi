@@ -35,6 +35,8 @@ type Props = {
   timeZone: string | null;
   /** Their email and properties too, once read (B620). */
   card?: CustomerCard | undefined;
+  /** The card could not be read: asks again. */
+  onRetryCard?: (() => void) | undefined;
   /** `customer.edit` in this business (display only, the API decides). */
   canEdit?: boolean;
   /** `job.create` in this business (display only, the API decides). */
@@ -153,6 +155,7 @@ export function CustomerDrawer({
   jobs,
   timeZone,
   card,
+  onRetryCard,
   canEdit = false,
   canAddJob = false,
   onOpenJob = () => undefined,
@@ -221,6 +224,13 @@ export function CustomerDrawer({
     >
       <Numbers jobs={jobs} businessId={businessId} timeZone={timeZone} />
       <Details customer={customer} card={card} />
+      {onRetryCard ? (
+        <DrawerSection>
+          <DrawerNote role="alert" action={retry(onRetryCard)}>
+            {t("customers.drawer.cardError")}
+          </DrawerNote>
+        </DrawerSection>
+      ) : null}
       <Properties properties={card?.properties ?? []} />
       <DrawerSection
         title={t("customers.drawer.jobs")}

@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(8);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000626' || tag)::uuid
@@ -35,6 +35,10 @@ update jobs.jobs set created_at = now() + number * interval '1 second' where bus
 select is(jobs.usual_area(pg_temp.id('00a')) ->> 'text', '3 Oak Ave, Austin',
           'Given only typed addresses, then the newest one is the text to look up');
 
+update jobs.jobs set address = 'erased' where id = pg_temp.id('c03');
+select is(jobs.usual_area(pg_temp.id('00a')) ->> 'text', '2 Oak Ave, Austin',
+          'Given the newest job is of an erased customer, then the one before it');
+
 update identity.businesses set address_street = '100 Congress Ave', address_city = 'Austin',
        address_region = 'TX', address_postal_code = '78701', address_country = 'US'
  where id = pg_temp.id('00a');
@@ -51,6 +55,10 @@ select is(jobs.usual_area(pg_temp.id('00a')), '{"lat": 30.3, "lng": -97.7, "text
 select pg_temp.act_as('b00');
 select throws_ok($$ select jobs.usual_area(pg_temp.id('00a')) $$, '42501', null,
                  'Given someone of no business, then it is refused');
+select pg_temp.act_as('a00');
+delete from identity.role_permissions where role_id = pg_temp.id('ad0') and permission_key in ('job.create', 'job.add_own');
+select throws_ok($$ select jobs.usual_area(pg_temp.id('00a')) $$, '42501', null,
+                 'Given a member who can not make jobs, then it is refused');
 select is(
   (select string_agg(r, ',' order by r) from unnest(array['anon', 'authenticated', 'jovi_api']) r
     where has_function_privilege(r, 'jobs.usual_area(uuid)', 'EXECUTE')

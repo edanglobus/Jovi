@@ -49,6 +49,11 @@ export function useEditCustomer(card: CustomerCard, onDone: () => void) {
     const outcome = await saveCustomer(customer.id, body);
     switch (outcome.kind) {
       case "saved":
+        // The answer first: another edit right away must start from it, or it would undo this one.
+        client.setQueryData(
+          ["customers", "one", customer.businessId, customer.id],
+          outcome.customer,
+        );
         // The name is on Jobs, the calendar and Today too.
         void client.invalidateQueries();
         onDone();
