@@ -127,6 +127,7 @@ export const en = {
   "me.login.edit.passwordWrong": "That password doesn't match.",
   "me.login.edit.passwordHint": "To make sure it's you.",
   "me.login.edit.limited": "Too many tries. Wait a few minutes, then try again.",
+  "me.login.edit.limitedUntil": "Too many tries. Try again on {date} at {time}.",
   "me.login.edit.tooSoon": "Wait a few seconds, then try again.",
   "me.login.edit.failed": "We couldn't save it. Try again.",
   "me.login.edit.offline": "No connection. Try again when you're back online.",
@@ -184,6 +185,7 @@ export const en = {
   "me.help.emailFailed": "We couldn't open an email app. Write to {address}.",
   "me.help.feedback": "Send feedback",
   "me.help.placeholder": "Tell us what to fix or add…",
+  "me.help.goesWith": "Your app version and phone model go with it.",
   "me.help.send": "Send",
   "me.help.sent": "Thanks. We got your feedback.",
   "me.help.needAnswer": "Need an answer? Email us.",
@@ -213,6 +215,7 @@ export const en = {
   "me.help.about": "About",
   "me.help.terms": "Terms of Service",
   "me.help.privacy": "Privacy Policy",
+  "me.help.legalFailed": "We couldn't open it. Go to {address}.",
   "me.help.version": "App version",
   // Delete my account (B324)
   "me.delete.title": "Delete your account?",

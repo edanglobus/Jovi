@@ -1993,6 +1993,7 @@ export const en = {
   "settings.help.emailUs": "Email us",
   "settings.help.feedback": "Send feedback",
   "settings.help.placeholder": "Tell us what to fix or add…",
+  "settings.help.goesWith": "Your app version and browser details go with it.",
   "settings.help.send": "Send",
   "settings.help.sending": "Sending…",
   "settings.help.sent": "Thanks. We got your feedback.",

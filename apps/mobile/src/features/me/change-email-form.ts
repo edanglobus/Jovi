@@ -3,8 +3,12 @@
 // address someone else uses gets the same 202, so both open the code step the same way.
 import {
   type ApiClient,
+  type ApiResult,
   codeDigits,
   confirmEmailChange,
+  DEFAULT_LOCALE,
+  formatDate,
+  formatTime,
   requestEmailChange,
   resendText,
 } from "@jovi/shared";
@@ -19,6 +23,23 @@ import {
 } from "./edit-form";
 import type { EmailChangeDraftStore } from "./email-change-draft";
 import { myLoginKey } from "./login-security";
+
+const MINUTE_MS = 60_000;
+
+/** Why no code was sent. Says when to try again if the API gave the wait, rounded up: never too early. */
+function refusedText(refused: Extract<ApiResult<never>, { ok: false }>, now: Date): string {
+  const { error, retryAfterSeconds } = refused;
+  if (error.code !== "rate_limited" || !retryAfterSeconds) return t(editMessageKey(error.code));
+  const until = now.getTime() + retryAfterSeconds * 1000;
+  const at = new Date(Math.ceil(until / MINUTE_MS) * MINUTE_MS);
+  // Read now, not at module load: the phone may have moved to another zone.
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const zone = { locale: DEFAULT_LOCALE, timeZone };
+  return t("me.login.edit.limitedUntil", {
+    date: formatDate(at, { ...zone, show: "monthDay" }),
+    time: formatTime(at, zone),
+  });
+}
 
 type FieldKey = "email" | "password";
 
@@ -80,7 +101,7 @@ export function createChangeEmailForm(deps: {
       if (code === "login_failed") {
         state.values.password = "";
         state.mark("password", "me.login.edit.passwordWrong");
-      } else state.say(code);
+      } else state.say(refusedText(answer, deps.now()));
       state.setSending(false);
     },
   };
@@ -192,7 +213,7 @@ export function createEmailChangeCodeForm(deps: {
         return deps.onRestart();
       }
       if (answer.ok) deps.draft.resent(deps.now(), answer.value.resendAfterSeconds);
-      else message = t(editMessageKey(answer.error.code));
+      else message = refusedText(answer, deps.now());
       changed();
     },
     /** The code step closed (back, done or gone): the password is not kept past it. */

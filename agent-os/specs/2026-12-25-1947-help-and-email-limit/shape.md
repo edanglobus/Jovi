@@ -30,7 +30,7 @@ each is checked by breaking the code for a moment.
 
 - Phone: the Me route and the Help route drawn with `apps/mobile/test/screen.fake.ts`
 - Web: the real router and its root guard, as `apps/web/src/session-end.dom.test.tsx` does, in a new file beside it
-  (`apps/web/src/help-ways.dom.test.tsx`): a feature may not import the router
+  (`apps/web/src/router.dom.test.tsx`): a feature may not import the router
 
 ## 4. When an email change is possible again (B647, phone only)
 
@@ -63,11 +63,11 @@ the bundle yet (`formatDate` and `formatTime` are). Expected: under 2 KB. The li
 
 ## Overlap
 
-#918 (open) rewrites the same lines of `contract/client.ts`. If it merges first, merge `pre-develop` in and add the header
-where it builds the refusal. If this merges first, #918 takes these lines in. `i18n/en.ts` gets lines beside `me.help.*`, `me.login.edit.*` and
+#918 merged first: the header is read where its client builds the refusal, also when the refusal's body timed out.
+`i18n/en.ts` gets lines beside `me.help.*`, `me.login.edit.*` and
 `settings.help.*` only.
 
 ## Touches
 
 `apps/mobile/src/features/help`, `apps/mobile/src/features/me`, `apps/mobile/test`, `apps/web/src/features/settings`,
-`apps/web/src/help-ways.dom.test.tsx`, `packages/shared/src/contract/client.ts`, `i18n/en.ts` of both apps. Tables: none.
+`apps/web/src/router.dom.test.tsx`, `packages/shared/src/contract/client.ts`, `i18n/en.ts` of both apps. Tables: none.
