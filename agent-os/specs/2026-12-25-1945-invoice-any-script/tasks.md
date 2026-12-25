@@ -12,4 +12,4 @@ the business's name", and backlog row B453
 - [x] 4. Green: `any-script.ts` (order, wrap, runs, draw), used by `height` and `text` in `pdfkit.ts`; lazy fonts
 - [x] 5. Comments in `pdfkit.ts` and `tsup.config.ts` that name only Inter
 - [x] 6. Build the bundle, start it, look at a rendered page
-- [ ] 7. `pnpm verify` green, reviews (code, spec, security), retro, PR ready
+- [x] 7. `pnpm verify` green, reviews (code, spec, security), retro, PR ready

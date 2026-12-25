@@ -36,7 +36,8 @@ font files and which font has a letter are in `fonts.ts`):
 
 1. **Clean** as today (NFC, tabs, new lines). Invisible signs (Unicode `Default_Ignorable_Code_Point`: U+200B to
    U+200F, U+202A to U+202E, U+2060 to U+2069, U+FEFF, variation selectors such as U+FE0F) are not missing letters:
-   they steer the layout and print nothing
+   they steer the layout and print nothing. The direction overrides U+202D and U+202E are taken out: they turn
+   numbers around ("00.05$" printed as "$50.00") and no name needs them
 2. **Order**: Unicode bidi levels from `bidi-js` 1.1.0 (MIT). Each line of the input has its own
    direction, from its first strong letter: "דני Plumbing 24/7" starts at the right, "Ben (בן) Cohen" at the left
 3. **Wrap** in reading order, before any turning around, with `linebreak` 2.2.0 (MIT). It is the version `pdfkit`
@@ -75,7 +76,7 @@ Emoji, Thai, Hindi, Armenian, Georgian and every other script, and the rare lett
 - Add up the words to find the break, then measure the line itself as it is drawn. A too long word is cut by measuring
   its first part joined: Arabic letters measured alone are narrower, and the spike's lines ran out of the column
 - `pdfkit` takes a parsed font, so a Noto font is parsed once per process, not once per PDF
-- The writer lets other work run after each item row
+- The writer lets other work run after each item row, and between the lines of the note and the questions line
 
 | Spike, this machine (`tsx`)   | Time          | File   |
 | ----------------------------- | ------------- | ------ |
@@ -87,8 +88,9 @@ Emoji, Thai, Hindi, Armenian, Georgian and every other script, and the rare lett
 | 50 lines, 3,000 Chinese signs | 0.8 s, 222 MB | 652 KB |
 
 Memory of the whole process: 127 MB after Latin invoices, 160 MB with all fonts, up to 290 MB after the largest ones.
-The queue builds one PDF at a time, so this holds. As built, the largest invoices take 0.2 to 1 s, and nothing blocks
-the process for longer than about 0.2 s (first use of all five scripts, or a note that is one word of 1,000 letters).
+The queue builds one PDF at a time, so this holds. As built, the largest invoices take 0.2 to 1 s. The longest
+block measured is about 0.12 s, at a font's first use (a note that is one Arabic word of 1,000 letters, or all five
+scripts); after that such a note blocks for 0.03 to 0.07 s.
 
 Limit: about 5,000 **different** Chinese signs in one invoice pass 1 MB, and the writer throws as today. A real
 invoice has a few hundred.

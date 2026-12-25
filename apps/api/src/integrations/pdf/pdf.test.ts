@@ -500,6 +500,20 @@ describe("PDF writer: right to left", () => {
     expect(new Set(forms.map(({ code }) => code)).size).toBe(3);
   });
 
+  it.each([
+    ["Fee \u202e00.05$", "Fee 00.05$"],
+    ["Fee \u202d00.05$\u202c", "Fee 00.05$"],
+    ["דני \u202e00.05", "00.05 ינד"],
+  ])(
+    "Given a direction override (U+202D or U+202E) in a text, then it is left out and turns no number around (%j)",
+    async (text, seen) => {
+      const built = await createPdfWriter().write(document({ note: text, questions: null }));
+
+      expect(built.missing).toBe(0);
+      expect(textsOf(built.bytes).at(-1)).toBe(seen);
+    },
+  );
+
   it("Given a zero width non-joiner or space between two Arabic letters, then they do not join", async () => {
     const joined = await read("بب");
     const split = await Promise.all(["ب\u200cب", "ب\u200bب"].map(read));
@@ -751,6 +765,32 @@ describe("PDF writer: loading and limits of the fonts", () => {
 
     // The first row is drawn before anything else gets a turn.
     expect(turns).toBeGreaterThanOrEqual(lines.length - 1);
+  }, 30_000);
+
+  it("Given a note that is one word of 1,000 Arabic letters, when the PDF is built, then other work runs between its lines", async () => {
+    let turns = 0;
+    let turnsAtEnd = -1;
+    // Counted until the layout is over: zipping the file gives others a turn anyway.
+    const end = PDFDocument.prototype.end;
+    vi.spyOn(PDFDocument.prototype, "end").mockImplementationOnce(function (
+      this: InstanceType<typeof PDFDocument>,
+    ) {
+      turnsAtEnd = turns;
+      end.call(this);
+    });
+    const others = () => {
+      turns += 1;
+      if (turnsAtEnd < 0) setImmediate(others);
+    };
+    setImmediate(others);
+
+    const built = await createPdfWriter().write(document({ note: "محمد".repeat(250) }));
+
+    const lines = linesOf(built.bytes, { from: 54, to: 558 }).filter((line) =>
+      ARABIC.test(line.text),
+    );
+    expect(lines.length).toBeGreaterThan(5);
+    expect(turnsAtEnd).toBeGreaterThanOrEqual(lines.length);
   }, 30_000);
 
   it("Given one document with all five scripts, when it is built twice, then the bytes are the same", async () => {

@@ -19,6 +19,7 @@ right on the paper.
 - [x] Given "דירה 12 (קומה 3)", then the numbers keep their digit order and the brackets open and close around "קומה 3"
 - [x] Given "محمد ١٢" and "محمد ۱۲۳", then the numbers read "١٢" and "۱۲۳", not turned around
 - [x] Given "ببب", then its three letters are three different joined forms
+- [x] Given a direction override (U+202D or U+202E) in a text, then it is left out and turns no number around
 - [x] Given a zero width non-joiner or space between two Arabic letters, then they do not join
 - [x] Given a mark the font of its letter lacks, then it is drawn from its own font, not as an empty box
 - [x] Given Hebrew with vowel points, then every point is printed and stays with its letter
@@ -39,6 +40,7 @@ right on the paper.
 - [x] Given a font file is not there, when the writer is made, then it throws
 - [x] Given 50 items of 200 Hebrew, Arabic or Chinese letters, then every row is in the PDF and it is under 1 MB
 - [x] Given 50 items of 200 Arabic letters, when the PDF is built, then other work runs between its rows
+- [x] Given a note that is one word of 1,000 Arabic letters, when the PDF is built, then other work runs between its lines
 - [x] Given one document with all five scripts, when it is built twice, then the bytes are the same
 
 ## Permissions

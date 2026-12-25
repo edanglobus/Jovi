@@ -37,11 +37,20 @@ function openPdf({ inter }: Fonts, options: PDFKit.PDFDocumentOptions): Pdf {
   return new PDFDocument({ size: "LETTER", margin: MARGIN, font, ...options });
 }
 
+/** They turn numbers and "$" around, so a price could read as another one. No name needs them. */
+const DIRECTION_OVERRIDES = /[\u202d\u202e]/g;
+
 /** The document with "?" for each character the fonts lack, and how many there were. */
 function printable(document: PdfDocument, fonts: Fonts) {
   let missing = 0;
   const clean = (text: string) =>
-    [...text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/\t/g, " ")]
+    [
+      ...text
+        .replace(DIRECTION_OVERRIDES, "")
+        .normalize("NFC")
+        .replace(/\r\n?/g, "\n")
+        .replace(/\t/g, " "),
+    ]
       .map((letter) => {
         if (letter === "\n" || isInvisible(letter) || fonts.faceOf(letter, false)) return letter;
         missing += 1;
@@ -68,12 +77,26 @@ function createPage(pdf: Pdf, fonts: Fonts) {
     [...text].every((letter) => letter === "\n" || fonts.isInter(letter));
   // A row asks for its height and is then drawn: the same lines both times.
   const kept = new Map<string, Line[]>();
-  const linesOf = (text: string, { size = 10, bold = false, width = WIDTH }: TextStyle) => {
-    const key = JSON.stringify([text, size, bold, width]);
-    const lines = kept.get(key) ?? anyScript.linesOf(text, { size, bold, width });
+  const keyOf = (text: string, { size = 10, bold = false, width = WIDTH }: TextStyle) =>
+    JSON.stringify([text, size, bold, width]);
+  const linesOf = (text: string, style: TextStyle) => {
+    const { size = 10, bold = false, width = WIDTH } = style;
+    const key = keyOf(text, style);
+    const lines = kept.get(key) ?? [...anyScript.linesOf(text, { size, bold, width })];
     kept.set(key, lines);
     return lines;
   };
+  /** Lays out a long text before it is drawn; other requests go between its lines. */
+  async function layOut(text: string, style: TextStyle) {
+    if (isPlain(text)) return;
+    const { size = 10, bold = false, width = WIDTH } = style;
+    const lines: Line[] = [];
+    for (const line of anyScript.linesOf(text, { size, bold, width })) {
+      lines.push(line);
+      await letOthersRun();
+    }
+    kept.set(keyOf(text, style), lines);
+  }
   /** Inter's line height and baseline for every script, so rows stay even. */
   function drawAnyScript(text: string, x: number, style: TextStyle, at: number) {
     const { size = 10, color = INK, width = WIDTH, align = "left" } = style;
@@ -94,6 +117,7 @@ function createPage(pdf: Pdf, fonts: Fonts) {
   }
 
   const page = {
+    layOut,
     get y() {
       return y;
     },
@@ -190,12 +214,13 @@ function drawSums(page: Page, { sums, status }: PdfDocument) {
   page.y = page.text(status, RIGHT - 290, { width: 290, align: "right", color: MUTED });
 }
 
-function drawEnd(page: Page, { note, questions }: PdfDocument) {
+async function drawEnd(page: Page, { note, questions }: PdfDocument) {
   for (const part of [note, questions]) {
     if (!part) continue;
     // One line must fit; `text` carries a longer note on to the next page.
     page.y += 24;
     page.fit(14);
+    await page.layOut(part, { color: MUTED });
     page.y = page.text(part, MARGIN, { color: MUTED });
   }
 }
@@ -226,7 +251,7 @@ export function createPdfKitWriter(): PdfWriter {
       drawHead(page, document);
       await drawLines(page, document.lines);
       drawSums(page, document);
-      drawEnd(page, document);
+      await drawEnd(page, document);
       pdf.end();
       return { bytes: await bytesOf(pdf), missing: missing() };
     },

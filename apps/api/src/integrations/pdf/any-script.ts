@@ -122,8 +122,8 @@ export function createAnyScript(pdf: Pdf, fonts: Fonts) {
     return { pieces, width: pieces.reduce((sum, piece) => sum + piece.width, 0) };
   }
 
-  /** Lines of a text with no line break in it. */
-  function wrap(text: string, style: LineStyle): Line[] {
+  /** Lines of a text with no line break in it, one at a time. */
+  function* wrap(text: string, style: LineStyle): Generator<Line> {
     const { levels } = bidi.getEmbeddingLevels(text);
     const lay = (from: number, to: number) =>
       layLine(text.slice(from, to), levels.subarray(from), style);
@@ -163,7 +163,7 @@ export function createAnyScript(pdf: Pdf, fonts: Fonts) {
       return endOf(fits);
     };
 
-    const lines: Line[] = [];
+    if (text.length === 0) yield { pieces: [], width: 0 };
     let [from, next] = [0, 0];
     while (from < text.length) {
       let count = guess(from, next);
@@ -172,16 +172,17 @@ export function createAnyScript(pdf: Pdf, fonts: Fonts) {
         count--;
       const to =
         count > 0 ? (breaks[next + count - 1] as number) : cut(from, breaks[next] as number);
-      lines.push(lay(from, to));
+      yield lay(from, to);
       from = to;
       next += count;
     }
-    return lines.length > 0 ? lines : [{ pieces: [], width: 0 }];
   }
 
   return {
-    linesOf: (text: string, style: LineStyle) =>
-      text.split("\n").flatMap((part) => wrap(part, style)),
+    /** One line at a time, so a caller can let other work run between two lines. */
+    *linesOf(text: string, style: LineStyle): Generator<Line> {
+      for (const part of text.split("\n")) yield* wrap(part, style);
+    },
 
     /** Draws one line from its left end; `baseline` is where the letters stand. */
     draw({ pieces }: Line, x: number, baseline: number, size: number, color: string) {
