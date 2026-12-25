@@ -1,6 +1,6 @@
 // The notifications panel's data: the first page of the list, each export row's export, and
 // Download (a fresh short-lived link, opened at once, then the row is marked read). B303.
-import { type ClientListedNotification, codeOf } from "@jovi/shared";
+import { type ClientListedNotification, codeOf, isGoneCode } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { downloadLink } from "../../ui";
 import { markRead, readExport, readNotifications } from "../api";
@@ -55,6 +55,9 @@ export function useNotificationRow(item: ClientListedNotification) {
       }
       return "started";
     },
+    // The row says it is gone once its own read is refused too; until then it is still downloading.
+    onError: (error) =>
+      isGoneCode(codeOf(error)) ? client.invalidateQueries({ queryKey: key }) : undefined,
   });
   const view =
     exportId === null

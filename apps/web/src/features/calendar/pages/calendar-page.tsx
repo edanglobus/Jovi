@@ -30,13 +30,20 @@ import { hasTimeAhead } from "../slot";
 /** Keeps the line's height while there is nothing to count, so the page does not jump. */
 const NO_LINE = "\u00a0";
 
+/** Assign holds the job it was opened on, so a refused calendar closes it. */
+function useAssignOnPage(calendar: Calendar | undefined, now: Date, isRefused: boolean) {
+  const assign = useAssign(calendar, now);
+  if (isRefused && assign.drawer) assign.onReplace();
+  return assign;
+}
+
 /** `/calendar`: one business day by tech, or its week (F11). View and day are page state. */
 export function CalendarPage() {
   // The browser's date first: the business time zone is known only after the first read.
   const [day, setDay] = useState(() => browserDay(new Date()));
   const [view, setView] = useState<CalendarView>("day");
   const now = useNow();
-  const { businessId, calendar: read, state, retry } = useCalendar(view, day);
+  const { businessId, calendar: read, state, isRefused, retry } = useCalendar(view, day);
   const slots = useSlots(businessId);
   // After a 403 or 404 nothing held may show, the open job's panel either.
   const calendar: Calendar | undefined = state === "error" ? undefined : read;
@@ -44,7 +51,7 @@ export function CalendarPage() {
   const today = calendar ? businessToday(now, calendar.timeZone) : browserDay(now);
   const isNow = shown === (view === "week" ? weekStart(today) : today);
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
-  const assign = useAssign(calendar, now);
+  const assign = useAssignOnPage(calendar, now, isRefused);
   const side = useCalendarJob(
     state === "error" || state === "no_access" ? null : businessId,
     calendar,

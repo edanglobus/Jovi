@@ -35,6 +35,7 @@ export function useBusinessDay(businessId: string | null) {
     timeZone: query.data?.timeZone ?? null,
     techs: query.data?.techs ?? [],
     zone,
+    error: query.error,
     retry: () => {
       void query.refetch();
     },
