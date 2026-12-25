@@ -35,6 +35,8 @@ for each job status.
 
 `job-by-link/` has sending a job to someone without the app: the owner's screens, the page they open, and Jobs to settle.
 
+`paid-features/` has the admin page and what an owner and a tech see of plans and limits. **Not approved yet.**
+
 `empty-states/` has what each screen shows before there is any data, web and phone.
 
 `bax/` has the approved character: 15 screens, poses and moving pictures. Its web log in wins over `login/web-log-in.png`.
