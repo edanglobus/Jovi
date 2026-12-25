@@ -798,6 +798,14 @@ export {
   sentFeedbackSchema,
   supportRoutes,
 } from "./contract/support";
+export {
+  addTimeOff,
+  listTimeOff,
+  MAX_MEMBER_NOTES,
+  removeTimeOff,
+  setMemberNotes,
+  type TimeOff,
+} from "./contract/team";
 // A pasted text, made clean before it is sent (B524).
 export { cleanLines, oneLine } from "./control-characters";
 export {
@@ -919,6 +927,12 @@ export {
   type ResendEnd,
   resendEnd,
 } from "./invite-rules";
+export {
+  type JobEditExtras,
+  jobEditExtraChanges,
+  jobEditExtraProblems,
+  jobEditExtras,
+} from "./job-edit";
 // The Jobs table's page and group rules, the same on the web and the phone (B505).
 export {
   type JobsGroupKind,
@@ -1019,6 +1033,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
+export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
   radius,

@@ -8,9 +8,12 @@ import {
   formatMoney,
   inviteDaysLeft,
   isInviteExpired,
+  offDayText,
+  offOn,
   type PastMember,
   type PendingInvite,
   type TeamMember,
+  type TimeOff,
 } from "@jovi/shared";
 import type { DataTableTextProps } from "@jovi/ui/web";
 import { t } from "../../i18n";
@@ -27,6 +30,8 @@ export type TeamRow = {
   under: string | null;
   share: string;
   status: string;
+  /** "through Dec 28" for a tech who is off today (B624). */
+  offThrough: string | null;
   active: boolean;
   /** A tech's row opens the member drawer; those who manage have no action. */
   opens: boolean;
@@ -41,7 +46,11 @@ function underName(member: TeamMember, phone: string): string | null {
   return shown ? t("team.rolePhone", { role: member.roleName, phone: shown }) : member.roleName;
 }
 
-function memberRow(member: TeamMember): TeamRow {
+type DaysOff = { timeOff: TimeOff[] | undefined; today: string | null } | undefined;
+
+function memberRow(member: TeamMember, daysOff: DaysOff): TeamRow {
+  const { timeOff = [], today = null } = daysOff ?? {};
+  const off = member.active && today !== null ? offOn(timeOff, member.userId, today) : null;
   const phone = phoneText(member.phone);
   return {
     key: member.userId,
@@ -53,14 +62,20 @@ function memberRow(member: TeamMember): TeamRow {
       : member.techPercent === null
         ? t("team.shareDefault", { percent: member.percentInUse })
         : percentText(member.techPercent),
-    status: member.active ? t("team.status.active") : t("team.status.disabled"),
+    status: off
+      ? t("team.status.off")
+      : member.active
+        ? t("team.status.active")
+        : t("team.status.disabled"),
+    offThrough: off && t("team.status.offThrough", { day: offDayText(off.lastDay) }),
     active: member.active,
     opens: !member.manages,
   };
 }
 
 /** Members in API order. */
-export const teamRows = (members: TeamMember[]): TeamRow[] => members.map(memberRow);
+export const teamRows = (members: TeamMember[], daysOff?: DaysOff): TeamRow[] =>
+  members.map((member) => memberRow(member, daysOff));
 
 export type WaitingRow = {
   invite: PendingInvite;
