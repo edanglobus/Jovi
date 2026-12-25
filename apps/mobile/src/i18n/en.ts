@@ -1284,6 +1284,7 @@ export const en = {
   "customers.newJobFor": "New job for {name}",
   "customers.newJob": "New job",
   "customers.company": "Company",
+  "customers.emailAddedBy": "Email, added by {name}",
   "customers.properties": "Properties",
   "customers.properties.hint": "Add each place you work at for this customer.",
   "customers.property": "Property {number}",

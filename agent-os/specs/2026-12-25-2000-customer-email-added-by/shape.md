@@ -11,9 +11,10 @@ No new column. The database knows already:
 | Email came from                                                | Known by                                                                                                              |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | A close, a new job, a job a tech added, an edit                | the newest `audit.log` row of the customer with `email` in `changed_columns`: its `actor_user_id`                     |
-| An undone add, which put back the email another tech had typed | `jobs.tech_adds`: the live add with `email` in `filled` and this same `customer_email`. The audit row names who undid |
+| An undone add, which put back the email another tech had typed | the `audit.log` row of that tech's `jobs.tech_adds` whose `filled` gained `email`, not older than the customer's row: its `added_by`. The customer's row names who undid |
 
-So the add is asked first, then the log. Old emails are covered too: the log is older than the email column.
+So the add is asked first, then the customer's row. From the log, not from `filled` as it is now: the owner saving that same
+email empties `filled`, and the card would name who undid. No actor (a queue or a restore): null. Old emails are covered too: the log is older than the email column.
 
 **Shown only when that person can't create jobs in the business now** (`platform.person_can(.., 'job.create')`), the line B496
 draws. An email the office typed needs no check, and a line on every customer would hide the ones that do.
@@ -36,10 +37,9 @@ don't answer it. No id, no time. A tech holds no `customer.view`, so nothing new
 
 ## Database
 
-One migration, functions only: `20261226030000_customer_email_added_by.sql`. Name it after the newest one, open PRs too (now
-`20261226020000` of #929; #923 will add one).
+One migration, functions only: `20261226140000_customer_email_added_by.sql` (#934 and #922 take the two before it).
 
-- `jobs.email_filled_by(business, customer, email) returns uuid`: the add above, not undone, on a job not deleted
+- `jobs.email_filled_by(business, customer, since timestamptz) returns uuid`: who added the add above, put back at or after `since`
 - `customers.email_added_by(saved customers.customers) returns jsonb`: `{name}` or null. Reads `audit.log` by `business_id` and
   `row_id` (index `log_business_row`) and `table_name`, newest `occurred_at` first
 - `customers.by_id`: as in `20261223223000`, plus `email_added_by`. `customers.edit` answers through it

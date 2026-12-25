@@ -187,7 +187,8 @@
   `jobs.save_customer_email` keeps 24 hours
 - A customer's saved email (B496): without `job.create`, `jobs.save_customer_email` only fills an empty one and
   always answers `saved`, so nobody learns there was one. A new way to save it for a tech uses the door
-  `customers.fill_email`, never `customers.set_email`
+  `customers.fill_email`, never `customers.set_email`. Who typed it (B596) is `customers.email_added_by` (granted
+  to no one), from `audit.log`: a rename of `customers.customers.email` or `jobs.tech_adds.filled` changes it too
 - A job a tech added (B435): `jobs.add_own_job`, `jobs.undo_own_job` (`jovi_api`, `job.add_own` live) and
   `messaging.tell_job_added` (no caller, queue). `jobs.tech_adds` (no grant) keeps what they typed. Nothing
   the adder reads may tell that the business knew the phone: `jobs.my_typed_contacts` is the rule, granted
