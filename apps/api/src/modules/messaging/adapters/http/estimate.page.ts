@@ -13,6 +13,7 @@ import {
   pageTokenSchema,
   showEstimate as showEstimateRoute,
   taxPercentText,
+  usPhoneText,
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -23,7 +24,6 @@ import { escapeHtml } from "../../../../platform/html";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
 import type { ErrorReporter } from "../../../../platform/monitoring";
 import type { DecideEstimate, EstimatePage } from "../../application/estimate-page";
-import { phoneText } from "../../application/phone-text";
 import { answerPage, businessHeader, htmlPage, messageBody } from "./customer-page";
 
 export interface EstimatePageDeps {
@@ -132,7 +132,7 @@ function answeredHtml({ status, decidedAt, timeZone, business }: Found) {
   const day = decidedAt ? ` · ${dayText(decidedAt, timeZone)}` : "";
   const changedMind =
     status === "declined" && business.phone
-      ? `<p class="muted">${escapeHtml(text.changedMind(phoneText(business.phone)))}</p>`
+      ? `<p class="muted">${escapeHtml(text.changedMind(usPhoneText(business.phone)))}</p>`
       : "";
   return `<p class="state" role="status">${text.answered[status]}${day}</p>${changedMind}`;
 }

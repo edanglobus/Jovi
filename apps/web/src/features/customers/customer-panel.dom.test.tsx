@@ -202,7 +202,7 @@ describe("the customer panel", () => {
       title: "Sarah Miller",
       call: true,
       details: true,
-      footer: ["New job for Sarah"],
+      footer: ["Edit", "New job for Sarah"],
       money: false,
     });
     expect(jobRows("Jobs")).toHaveLength(4);
@@ -277,7 +277,7 @@ describe("New job for this customer", () => {
     await pressRow("512-201-4410");
 
     expect(title()).toBe("No name");
-    expect(footerButtons()).toEqual(["New job for this customer"]);
+    expect(footerButtons()).toEqual(["Edit", "New job for this customer"]);
   });
 
   it("Given no `job.create` in this business, then there is no such button", async () => {
@@ -287,9 +287,9 @@ describe("New job for this customer", () => {
     // Held in another business only.
     await setBusinesses({ [A]: without("job.create"), [B]: ["job.create"] });
 
-    expect(withIt).toEqual(["New job for Sarah"]);
+    expect(withIt).toEqual(["Edit", "New job for Sarah"]);
     expect(title()).toBe("Sarah Miller");
-    expect(footerButtons()).toEqual([]);
+    expect(footerButtons()).toEqual(["Edit"]);
   });
 
   it("Given New job is closed with Escape, then the customer's panel is still open", async () => {

@@ -21,6 +21,7 @@ const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem => ({
   id: CUSTOMER,
   businessId: KEY_PRO,
   name: "Maria Lopez",
+  company: null,
   phone: "+15551234567",
   pastJobCount: 4,
   spentCents: 22550,

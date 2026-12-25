@@ -4,6 +4,7 @@
 // customer's drawer, from the shown page or from getCustomer; closing drops it from the URL.
 // B469: a job of theirs opens in the same panel (`openJobId`, never in the URL).
 import {
+  type CustomerCard,
   type CustomerSearch,
   type CustomerSearchPage,
   codeOf,
@@ -105,35 +106,38 @@ function useUrlCustomer() {
   return { selectedId, select, closeCustomer, openJobId, setOpenJobId };
 }
 
-/** The open customer: a row of the list, else getCustomer's answer; `gone` after a 404. */
+/** The open customer: a row of the list, else getCustomer's answer; `gone` after a 404. `card` is the
+ * answer itself: the rows have no email or properties (B620). */
 function useOpenCustomer(
   businessId: string | null,
   page: CustomerSearchPage | undefined,
   selectedId: string | null,
-): { open: DrawerCustomer | undefined; gone: boolean } {
+): { open: DrawerCustomer | undefined; card: CustomerCard | undefined; gone: boolean } {
   const onPage = page?.items.find((customer) => customer.id === selectedId);
-  // Not in the list (opened from the URL): asked once on its own.
   const single = useQuery({
     queryKey: ["customers", "one", businessId, selectedId],
     queryFn: () => readCustomer(businessId as string, selectedId as string),
-    enabled: businessId !== null && selectedId !== null && page !== undefined && !onPage,
+    enabled: businessId !== null && selectedId !== null && page !== undefined,
     retry: false,
     gcTime: 0,
   });
   const code = single.isError ? codeOf(single.error) : null;
   const refused = !onPage && lostAccess(code);
-  const read = onPage ?? (single.data?.id === selectedId ? single.data : undefined);
+  const card = !lostAccess(code) && single.data?.id === selectedId ? single.data : undefined;
+  const read = onPage ?? card;
   // A new job can move them to a page not loaded yet: they stay open while they are asked for on their own.
   const [held, setHeld] = useState<DrawerCustomer | undefined>(undefined);
   const open = refused ? undefined : (read ?? (held?.id === selectedId ? held : undefined));
   if (open !== held) setHeld(open);
-  return { open, gone: !onPage && code === "not_found" };
+  return { open, card, gone: !onPage && code === "not_found" };
 }
 
 export function useCustomers() {
   const queryClient = useQueryClient();
   const businesses = useBusinesses();
   const businessId = customersBusiness(businesses);
+  const may = (action: "customer.edit" | "job.create") =>
+    (businesses[businessId ?? ""] ?? []).includes(action);
   const online = useOnline();
   const day = useBusinessDay(businessId);
   const { timeZone } = day;
@@ -173,7 +177,7 @@ export function useCustomers() {
     gcTime: 0,
   });
   const page = useMemo(() => heldPage(query.data?.pages ?? []), [query.data]);
-  const { open, gone } = useOpenCustomer(businessId, page, selectedId);
+  const { open, card, gone } = useOpenCustomer(businessId, page, selectedId);
   const jobs = useCustomerJobs(businessId, open?.id ?? null);
 
   const state: CustomersPageState =
@@ -217,7 +221,9 @@ export function useCustomers() {
     gone,
     jobs,
     onSearch: setSearch,
-    canAddJob: businessId !== null && (businesses[businessId]?.includes("job.create") ?? false),
+    card,
+    canEdit: may("customer.edit"),
+    canAddJob: may("job.create"),
     job,
     openJobId,
     returnTo: focus.returnTo,

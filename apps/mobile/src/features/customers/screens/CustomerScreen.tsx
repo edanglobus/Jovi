@@ -93,6 +93,9 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
               {facts.contacts.map((contact) => (
                 <Fact key={contact.label} {...contact} />
               ))}
+              {facts.properties.map(({ id, ...property }) => (
+                <Fact key={id} {...property} />
+              ))}
             </GroupCard>
           </View>
         }

@@ -1,4 +1,4 @@
-// Looks of Edit job's cards (design 212:10536, until B470) and the address suggestions. Tokens only.
+// Looks of Edit job's cards (design 212:10536, until B470). Tokens only.
 // `chip` matches the jobs page's
 // chip; move both down to features/ui when a third page needs them.
 import type { CSSProperties } from "react";
@@ -61,23 +61,4 @@ export const cardTitle: CSSProperties = {
   ...text("headline"),
   margin: 0,
   color: "var(--color-ink)",
-};
-
-export const suggestionList: CSSProperties = {
-  listStyle: "none",
-  margin: "var(--space-xs) 0 0",
-  padding: "var(--space-xs) 0",
-  border: "1px solid var(--color-separator)",
-  borderRadius: "var(--radius-sm)",
-};
-
-export const suggestion: CSSProperties = {
-  ...note,
-  inlineSize: "100%",
-  textAlign: "start",
-  padding: "var(--space-sm) var(--space-md)",
-  border: "none",
-  background: "var(--color-surface)",
-  color: "var(--color-ink)",
-  cursor: "pointer",
 };

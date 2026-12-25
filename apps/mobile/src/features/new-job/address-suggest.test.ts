@@ -13,6 +13,7 @@ describe("address rows", () => {
     const rows = addressRows({
       typed: "9 Oak",
       lastAddress: "9 Oak Ave, Austin, TX",
+      properties: [],
       suggestions: [suggestion("p1", "9 Oakwood Dr", "Austin, TX")],
     });
 
@@ -24,6 +25,7 @@ describe("address rows", () => {
     const rows = addressRows({
       typed: "9 Oak",
       lastAddress: "9 Oak Ave, Austin, TX",
+      properties: [],
       suggestions: [suggestion("p1", "9 Oak Ave", "Austin, TX")],
     });
 
@@ -34,6 +36,7 @@ describe("address rows", () => {
     const rows = addressRows({
       typed: "9 ",
       lastAddress: "9 Oak Ave, Austin, TX",
+      properties: [],
       suggestions: [suggestion("p1", "9 Oakwood Dr")],
     });
 
@@ -43,8 +46,32 @@ describe("address rows", () => {
   it("Given more than 5 suggestions, when rows are built, then at most 5 suggestion rows show", () => {
     const many = Array.from({ length: 8 }, (_, i) => suggestion(`p${i}`, `${i} Elm St`));
 
-    const rows = addressRows({ typed: "Elm", lastAddress: null, suggestions: many });
+    const rows = addressRows({
+      typed: "Elm",
+      lastAddress: null,
+      properties: [],
+      suggestions: many,
+    });
 
     expect(rows).toHaveLength(5);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2300-clients-companies-properties (B620)
+  it("Given the customer's properties, then they show after the last address, once each, before the suggestions", () => {
+    const rows = addressRows({
+      typed: "Oak",
+      lastAddress: "9 Oak Ave, Austin, TX",
+      properties: [
+        { label: "Main office", address: "9 Oak Ave, Austin, TX" },
+        { label: "Building B", address: "12 Oak St, Austin, TX" },
+      ],
+      suggestions: [suggestion("p1", "12 Oak St", "Austin, TX"), suggestion("p2", "14 Oak St")],
+    });
+
+    expect(rows).toEqual([
+      { kind: "past", text: "9 Oak Ave, Austin, TX" },
+      { kind: "property", text: "12 Oak St, Austin, TX", label: "Building B" },
+      { kind: "suggestion", ...suggestion("p2", "14 Oak St") },
+    ]);
   });
 });

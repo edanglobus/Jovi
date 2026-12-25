@@ -1,14 +1,12 @@
 // The New job drawer's API calls through the web's typed client. Reads throw their error code
 // (TanStack Query); Create job goes through `dispatchCall` and sorts the answers itself.
 import {
-  type AddressSuggestion,
   getBoard,
   getBusinessSplit,
   HELD_READ_MS,
   listJobTypes,
   listTechsFreeAt,
   lookupCustomer,
-  suggestAddresses,
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions, skipToken } from "@tanstack/react-query";
@@ -65,20 +63,5 @@ export const freeAtQuery = (businessId: string, asked: { start: string; minutes:
 /** The customer with this E.164 phone, or null. The phone goes in the body, never the URL. */
 export const readCustomer = async (businessId: string, phone: string) =>
   valueOrThrow(await getApi().call(lookupCustomer, { body: { businessId, phone } })).customer;
-
-/**
- * Up to 5 suggestions for the typed address. Any failure (maps down, too many searches) answers
- * none: the address is then sent as typed.
- */
-export async function readSuggestions(
-  businessId: string,
-  text: string,
-  sessionToken: string,
-): Promise<AddressSuggestion[]> {
-  const result = await getApi().call(suggestAddresses, {
-    body: { businessId, text, sessionToken },
-  });
-  return result.ok ? result.value.suggestions : [];
-}
 
 export const dispatchCall: DispatchCall = (route, input) => getApi().call(route, input as never);
