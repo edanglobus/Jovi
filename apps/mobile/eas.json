@@ -5,7 +5,8 @@
   },
   "build": {
     "base": {
-      "pnpm": "10.28.0"
+      "pnpm": "10.28.0",
+      "env": { "APP_VARIANT": "dev" }
     },
     "development": {
       "extends": "base",
@@ -21,14 +22,24 @@
         "buildType": "apk"
       }
     },
+    "testflight": {
+      "extends": "base",
+      "environment": "preview",
+      "distribution": "store",
+      "autoIncrement": true
+    },
     "production": {
       "extends": "base",
+      "env": { "APP_VARIANT": "store" },
       "environment": "production",
       "distribution": "store",
       "autoIncrement": true
     }
   },
   "submit": {
+    "testflight": {
+      "ios": { "bundleIdentifier": "app.jovi.mobile.dev" }
+    },
     "production": {}
   }
 }
