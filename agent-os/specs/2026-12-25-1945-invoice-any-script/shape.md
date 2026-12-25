@@ -115,5 +115,6 @@ emails (the browser and mail apps have the letters).
 
 ## Touches
 
-`apps/api/src/integrations/pdf`, `apps/api/package.json` and `pnpm-lock.yaml` (`bidi-js`, `linebreak`). No tables, no
+`apps/api/src/integrations/pdf`, `apps/api/package.json` and `pnpm-lock.yaml` (`bidi-js`, `linebreak`), and the list of
+adapter files in `apps/web/src/features/legal/legal.dom.test.tsx` (both new files are helpers, no company). No tables, no
 routes.
