@@ -58,12 +58,12 @@ PRs). Functions only:
 
 ## Permissions
 
-| Who                                             | Sees                                          |
-| ----------------------------------------------- | --------------------------------------------- |
-| `job.view_all` and `job.close` in the business  | The waiting jobs and their estimates' totals  |
-| `job.view_all` without `job.close`              | An empty list: they can't read estimates      |
-| No `job.view_all`                               | 403 `permission_denied`, as today             |
-| Not in the business                             | 404 `not_found`, as today                     |
+| Who                                            | Sees                                         |
+| ---------------------------------------------- | -------------------------------------------- |
+| `job.view_all` and `job.close` in the business | The waiting jobs and their estimates' totals |
+| `job.view_all` without `job.close`             | An empty list: they can't read estimates     |
+| No `job.view_all`                              | 403 `permission_denied`, as today            |
+| Not in the business                            | 404 `not_found`, as today                    |
 
 `job.close` is checked live in the function. The button shows by the rule of "See unpaid jobs"
 (`canSeeUnpaidJobs`, renamed as it now serves both).
