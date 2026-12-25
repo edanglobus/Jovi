@@ -64,6 +64,7 @@ const ALONE = "I work alone";
 const SAVE = "setBusinessSplit";
 const WORKS = "updateBusinessDetails";
 const CONFIRM = "confirmGetStartedSetup";
+const NO_ANSWER = "We can't tell if this worked. Check your connection and try again.";
 const WRONG = "Type a whole number from 0 to 100.";
 const atInvite = (page: Page) => atPath(page, "/setup/invite");
 const sentShares = () => callsOf(SAVE).map((one) => one.body.defaultTechPercent);
@@ -231,6 +232,23 @@ describe("step 4, techs or alone", () => {
       expect(kept).toEqual([true, "/setup/techs", 0]);
       expect(sentAlone()).toEqual([{ worksAlone }, { worksAlone }]);
       expect(callsOf(CONFIRM)).toHaveLength(1);
+    },
+  );
+
+  // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+  it.each([
+    ["the share", SAVE, "lost", NO_ANSWER],
+    ["`worksAlone`", WORKS, "lost", NO_ANSWER],
+    ["the share", SAVE, BUSY, "That didn't save. Try again."],
+  ] as [string, string, Failure, string][])(
+    "Given %s (%s) on the web gets %j, then the line says we can't tell only when no answer came",
+    async (_name, route, failure, line) => {
+      await openStep4();
+      fail(route, failure);
+
+      await pressContinue();
+
+      await until(() => expect(lines()).toContain(line));
     },
   );
 

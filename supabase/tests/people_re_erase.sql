@@ -12,7 +12,7 @@
 -- account of Nora (no business) are the three of the whole replay.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 -- Ids end in 000357xxxxxx. Businesses 00000x, people 0001xx, jobs 0002xx, roles 0003xx,
 -- customers and job types 0004xx, memberships 0005xx, sessions 0006xx, ledger 0007xx.
@@ -662,6 +662,25 @@ select results_eq(
            pg_temp.in_business(pg_temp.lock_co(), pg_temp.erin())$$,
   $$values (true, true, 'live 1 points 2 notes 1 places 1 quiet 1 feedback 1')$$,
   'Given a listed member erase of business A, when re-erase runs, then the person''s membership, points and values in business B are unchanged'
+);
+
+-- Notes and days off alone (B624): each is a reason to erase again.
+insert into identity.member_notes (business_id, user_id, notes) values
+  (pg_temp.bright(), pg_temp.erin(), 'Has the van keys'), (pg_temp.lock_co(), pg_temp.erin(), 'Kept');
+select platform.re_erase();
+select results_eq(
+  $$select business_id, notes from identity.member_notes where user_id = pg_temp.erin()$$,
+  $$values (pg_temp.lock_co(), 'Kept'::text)$$,
+  'Given a copy where only the notes about an erased member are back, when re-erase runs, then they are gone, and business B keeps its own'
+);
+insert into identity.time_off (id, business_id, user_id, first_day, last_day, created_by) values
+  (gen_random_uuid(), pg_temp.bright(), pg_temp.erin(), '2027-01-04', '2027-01-05', pg_temp.gil()),
+  (gen_random_uuid(), pg_temp.lock_co(), pg_temp.erin(), '2027-01-04', '2027-01-05', pg_temp.gil());
+select platform.re_erase();
+select results_eq(
+  $$select business_id from identity.time_off where user_id = pg_temp.erin()$$,
+  $$values (pg_temp.lock_co())$$,
+  'And the same when only the days off are back'
 );
 
 select * from finish();

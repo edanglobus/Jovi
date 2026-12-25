@@ -280,6 +280,22 @@ describe("web API client when the session ends (B390)", () => {
     expect(refreshed).toBe(false);
   });
 
+  // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+  it("Given a 401 whose body never comes, when a session of this tab made the call, then the session ends at once, and the call still answers its 401 when the body does", async () => {
+    const { api, fetch, sessionStore } = await signedIn();
+    let sendBody: (body: unknown) => void = () => undefined;
+    const body = new Promise((resolve) => {
+      sendBody = resolve;
+    });
+    fetch.mockResolvedValueOnce({ ok: false, status: 401, json: () => body } as Response);
+
+    const call = api.getApi().call(getHealth, {});
+    await vi.waitFor(() => expect(sessionStore.state().status).toBe("signed_out"));
+    sendBody({ error: { code: "unauthorized", message: "No" } });
+
+    expect(await call).toMatchObject({ ok: false, status: 401, error: { code: "unauthorized" } });
+  });
+
   it("Given an API call on its way, when only the token of the same person is refreshed, then the call answers as it came", async () => {
     let refresh: () => Promise<void> = async () => undefined;
     const { api, auth, sessionStore } = await signedIn(() => refresh());

@@ -71,6 +71,29 @@ describe("jobs drawer Choose a tech (B255)", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+  it("Given a tech who is off on the job's day, then they come after who is free, say until when, and can be picked", () => {
+    const rows = techRows(
+      [tech({ offUntil: "2027-01-02" }), tech({ id: SARA, name: "Sara" })],
+      CHICAGO,
+    );
+
+    expect(rows.map(({ id, detail, pill, pickable }) => [id, detail, pill, pickable])).toEqual([
+      [SARA, "Free all day", "Free", true],
+      [DANI, "Off through Jan 2", "Off", true],
+    ]);
+  });
+
+  it("Given a tech who is off and has a job then too, then the row says off: that is why they are not free", () => {
+    const clashes = [{ jobId: DANI, start: "2027-01-02T20:00:00.000Z", minutes: 60 }];
+    const [row] = techRows(
+      [tech({ offUntil: "2027-01-02", overlapMinutes: 30, clashes })],
+      CHICAGO,
+    );
+
+    expect(row?.detail).toBe("Off through Jan 2");
+  });
+
   it('Given no tech is picked, when the button shows, then it reads "Pick a tech" and is off; given Dani is picked, it reads "Assign to Dani"', () => {
     const none = mainButton(null);
     const dani = mainButton("Dani");

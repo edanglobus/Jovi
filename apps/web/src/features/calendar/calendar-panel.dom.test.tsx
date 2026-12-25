@@ -291,6 +291,41 @@ describe("calendar side panel stays", () => {
   );
 });
 
+// Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+describe("calendar days off", () => {
+  const off = (techId: string, firstDay: string, lastDay: string) => ({
+    id: `${techId.slice(0, -2)}f${techId.slice(-1)}`,
+    userId: techId,
+    firstDay,
+    lastDay,
+  });
+
+  it("Given a tech who is off, then the Day says until when and the Week which days; the others keep their words", async () => {
+    api.answers.listTimeOff = () => ok({ timeOff: [off(MIKE, "2026-12-22", "2027-01-02")] });
+    await openCalendar(<CalendarPage />);
+    const today = headOf("Mike Tan");
+    const dani = headOf("Dani Reyes");
+    await showWeek();
+
+    expect(today).toContain("off through Jan 2");
+    expect(dani).not.toContain("off");
+    expect(headOf("Mike Tan")).toContain("off Dec 22 to Jan 2");
+    expect(sentTo("listTimeOff")[0]?.input).toMatchObject({
+      params: { businessId: A },
+      query: { from: "2026-12-22" },
+    });
+  });
+
+  it("Given the days off can't be read, then the calendar shows as before", async () => {
+    api.answers.listTimeOff = () => failed("internal_error");
+
+    await openCalendar(<CalendarPage />);
+
+    expect(headOf("Mike Tan")).not.toContain("off");
+    expect(columns()).toHaveLength(4);
+  });
+});
+
 describe("calendar states", () => {
   // Spec: agent-os/specs/2026-12-23-2100-empty-states (B558): an empty calendar is still a calendar.
   it("Given a day with no jobs, when Day shows, then the hours and every column are there and a free time starts New job", async () => {
@@ -468,7 +503,9 @@ describe("calendar permissions", () => {
     await openCalendar(<CalendarPage />);
     await openJob(day.omar);
 
-    const asked = api.sent.map(({ input }) => (input.query ?? input.body)?.businessId);
+    const asked = api.sent.map(
+      ({ input }) => input.params?.businessId ?? (input.query ?? input.body)?.businessId,
+    );
     expect(sentTo("getBoard")).toHaveLength(1);
     expect(sentTo("getJobDetail")).toHaveLength(1);
     expect(new Set(asked)).toEqual(new Set([A]));

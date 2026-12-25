@@ -160,6 +160,7 @@ export {
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
 export { EXAMPLE_WORDS, exampleShares } from "./tech-share";
+export { daysOffText, offThroughText, useTimeOff } from "./time-off";
 export { ConflictBanner, LeaveCheck } from "./Unsaved";
 export { useActionKeys } from "./use-action-keys";
 export { useDebouncedSearch } from "./use-debounced-search";
