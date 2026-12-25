@@ -6,11 +6,11 @@ goes into today's panel (`design/v4/side-panel`). The phone has no picture.
 
 ## What the answers carry today
 
-| Need                  | Today                                                                                                   | Change              |
-| --------------------- | ------------------------------------------------------------------------------------------------------- | ------------------- |
-| Owner: who added it   | `getJobDetail`: the first `timeline` entry of an added job is `null` to `accepted`, with `byName`, `at` | none: read it       |
-| Owner: the notice     | `listNotifications`: `jobId` and `addedJob` (name, start, `customerHasOpenJob`)                         | none: use it        |
-| Tech: is the note mine | `getJobWork`: nothing true. The owner may have changed the note since                                  | one field, `isOwnNote` |
+| Need                   | Today                                                                                                   | Change                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Owner: who added it    | `getJobDetail`: the first `timeline` entry of an added job is `null` to `accepted`, with `byName`, `at` | none: read it          |
+| Owner: the notice      | `listNotifications`: `jobId` and `addedJob` (name, start, `customerHasOpenJob`)                         | none: use it           |
+| Tech: is the note mine | `getJobWork`: nothing true. The owner may have changed the note since                                   | one field, `isOwnNote` |
 
 Only `jobs.add_own_job` makes a job that starts accepted (`create_job` starts at `new`), and a test pins its event. So the
 rule is one function in `@jovi/shared`, `addedByTech(timeline)`: `{ name, at }`, or null. Both apps use it.
