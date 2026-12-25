@@ -1,13 +1,19 @@
 // The Team page's reads: members, pending invites and, with team.erase, past members (B305) of
 // the shown business, all under `teamKey`, so an invite or erase reads all again. A 403 or 404
 // (a read's or an action's) hides all.
-import { codeOf, type PastMember, type PendingInvite, type TeamMember } from "@jovi/shared";
-import { useQuery } from "@tanstack/react-query";
+import {
+  codeOf,
+  isGoneCode,
+  type PastMember,
+  type PendingInvite,
+  type TeamMember,
+} from "@jovi/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBusinesses } from "../../auth";
 import { useOnline } from "../../ui";
 import { membersQuery, pastMembersQuery, readInvites, teamKey } from "../api";
-import { isGone, type TeamPageState, teamBusiness, teamState } from "../team";
+import { type TeamPageState, teamBusiness, teamState } from "../team";
 
 export type TeamView = {
   businessId: string | null;
@@ -22,6 +28,8 @@ export type TeamView = {
   /** Who matches this text shows. Page state only, never in the URL. */
   search: string;
   onSearch: (text: string) => void;
+  /** A read of it was refused. */
+  isRefused: boolean;
   onRetry: () => void;
   /** Access went away (an invite answered 403 or 404): hide everything until Try again. */
   onLost: () => void;
@@ -34,7 +42,7 @@ const errorOf = (error: unknown): string | null =>
 function usePastRead(businessId: string | null, reads: boolean) {
   const past = useQuery({ ...pastMembersQuery(businessId as string), enabled: reads });
   return {
-    error: reads ? errorOf(past.error) : null,
+    failure: reads ? past.error : null,
     ready: !reads || past.data !== undefined,
     pending: reads && past.isPending,
     rows: reads ? past.data?.pastMembers : undefined,
@@ -48,6 +56,7 @@ export function useTeam(): TeamView {
   const businesses = useBusinesses();
   const businessId = teamBusiness(businesses);
   const online = useOnline();
+  const queryClient = useQueryClient();
   const [lost, setLost] = useState(false);
   const [search, setSearch] = useState("");
   // A new business starts clean, set during render so nothing of A shows on B.
@@ -74,8 +83,11 @@ export function useTeam(): TeamView {
   const past = usePastRead(businessId, readsPast);
 
   const errorCode = lost
-    ? "forbidden"
-    : (errorOf(members.error) ?? errorOf(invites.error) ?? past.error ?? null);
+    ? "permission_denied"
+    : (errorOf(members.error) ?? errorOf(invites.error) ?? errorOf(past.failure));
+  const isRefused = [members.error, invites.error, past.failure].some((error) =>
+    isGoneCode(codeOf(error)),
+  );
   const hasData = members.data !== undefined && invites.data !== undefined && past.ready;
   const state = teamState({
     businessId,
@@ -85,7 +97,7 @@ export function useTeam(): TeamView {
     online,
   });
   // Held rows show when ready or offline only; any failure (a 403 or 404 too) shows none.
-  const shows = hasData && !isGone(errorCode) && (state === "ready" || state === "offline");
+  const shows = hasData && !isGoneCode(errorCode) && (state === "ready" || state === "offline");
 
   return {
     businessId,
@@ -102,6 +114,11 @@ export function useTeam(): TeamView {
       void invites.refetch();
       past.refetch();
     },
-    onLost: () => setLost(true),
+    isRefused,
+    onLost: () => {
+      setLost(true);
+      // Not only hidden: a Try again with no connection would show them again.
+      void queryClient.resetQueries({ queryKey: teamKey(businessId) });
+    },
   };
 }

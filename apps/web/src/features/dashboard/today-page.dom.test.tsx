@@ -1477,7 +1477,7 @@ describe("today states and layout", () => {
       expect(words(row(SCHEDULE, "Kevin Brooks"))).toContain("3:00 PM");
     });
 
-    it.each(["permission_denied", "not_found"])(
+    it.each(["permission_denied", "no_business", "not_found"])(
       "lost access (%s) takes the held page and schedule away",
       async (code) => {
         await open();

@@ -22,8 +22,8 @@ import { personName, t } from "../../i18n";
 import { originalText } from "../jobs";
 import {
   firstBusinessWith,
+  heldState,
   type PageState,
-  pageState,
   phoneText,
   type QueryView,
   type ZoneState,
@@ -195,10 +195,6 @@ export const doneAmount = (job: JobListItem): string | undefined =>
 /** The page's states: the shared ones, a held list after a failed reload, and no business. */
 export type CustomersPageState = PageState | "stale" | "no_access";
 
-/** Gone, or no longer theirs to read. */
-export const lostAccess = (errorCode: string | null | undefined) =>
-  errorCode === "not_found" || errorCode === "permission_denied";
-
 /**
  * Which state the page shows. Loading until the business time zone is known, the error state
  * when it can't be read. A failed reload keeps the held list (offline banner for no connection,
@@ -207,9 +203,7 @@ export const lostAccess = (errorCode: string | null | undefined) =>
 export function customersState(query: QueryView, zone: ZoneState): CustomersPageState {
   if (zone === "failed") return "error";
   if (zone === "loading") return "loading";
-  if (lostAccess(query.errorCode)) return "error";
-  const state = pageState(query);
-  return state === "error" && query.hasData ? "stale" : state;
+  return heldState(query);
 }
 
 // Spec: agent-os/specs/2026-12-18-1932-web-job-drawer-extras (B255)

@@ -2,7 +2,13 @@
 // it, the Price row, the change card's start pick and Save rule, and a failed save's words. The
 // percent comes from the API's preview; the API checks and saves.
 // Spec: agent-os/specs/2026-12-20-2011-web-tech-share-row, 2026-12-20-2130-web-price-range-row
-import { type Cents, formatMoney, type JobPercentPreview, type JobStatus } from "@jovi/shared";
+import {
+  type Cents,
+  formatMoney,
+  isGoneCode,
+  type JobPercentPreview,
+  type JobStatus,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import { isNetworkFailure, percentBody, priceRangeText, type ShareChoice } from "../ui";
 
@@ -48,7 +54,7 @@ export const shareChanged = (preview: JobPercentPreview, choice: ShareChoice): b
 /** A failed save: closed or gone end the change (`ends`), else the pick stays for Save again. */
 export function shareFailure(code: string | null): { ends: boolean; text: string } {
   if (code === "illegal_status_change") return { ends: true, text: t("jobs.share.closed") };
-  if (code === "not_found") return { ends: true, text: t("jobs.share.gone") };
+  if (isGoneCode(code)) return { ends: true, text: t("jobs.share.gone") };
   if (isNetworkFailure(code)) return { ends: false, text: t("jobs.share.offline") };
   return { ends: false, text: t("jobs.share.failed") };
 }

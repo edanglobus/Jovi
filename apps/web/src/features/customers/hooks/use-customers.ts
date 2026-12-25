@@ -7,6 +7,7 @@ import {
   type CustomerSearch,
   type CustomerSearchPage,
   codeOf,
+  isGoneCode,
   type JobSearchPage,
 } from "@jovi/shared";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,14 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { useBusinesses } from "../../auth";
 import { useJobPanel } from "../../jobs";
-import { useBusinessDay, useDebouncedSearch, useOnline, useReturnFocus } from "../../ui";
+import {
+  useBusinessDay,
+  useDebouncedSearch,
+  useOnline,
+  useReturnFocus,
+  useWasRefused,
+  withDay,
+} from "../../ui";
 import { readCustomer, readCustomerJobs, readCustomers } from "../api";
 import {
   type CustomersPageState,
@@ -24,7 +32,6 @@ import {
   type DrawerCustomer,
   heldPage,
   jobsBody,
-  lostAccess,
   searchBody,
 } from "../customers";
 
@@ -59,7 +66,7 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
     gcTime: 0,
   });
   // Gone, or no longer theirs: what was read before must not stay on screen.
-  const refused = query.isError && lostAccess(codeOf(query.error));
+  const refused = isGoneCode(codeOf(query.error));
   const pages = refused ? [] : (query.data?.pages ?? []);
   const state = (): CustomerJobsView["state"] => {
     if (pages.length === 0) return query.isError ? "error" : "loading";
@@ -111,6 +118,7 @@ function useOpenCustomer(
   businessId: string | null,
   page: CustomerSearchPage | undefined,
   selectedId: string | null,
+  listRefused: boolean,
 ) {
   const onPage = page?.items.find((customer) => customer.id === selectedId);
   const single = useQuery({
@@ -121,8 +129,8 @@ function useOpenCustomer(
     gcTime: 0,
   });
   const code = single.isError ? codeOf(single.error) : null;
-  const refused = !onPage && lostAccess(code);
-  const card = !lostAccess(code) && single.data?.id === selectedId ? single.data : undefined;
+  const refused = listRefused || (!onPage && isGoneCode(code));
+  const card = !isGoneCode(code) && single.data?.id === selectedId ? single.data : undefined;
   const read = onPage ?? card;
   // A new job can move them to a page not loaded yet: they stay open while they are asked for on their own.
   const [held, setHeld] = useState<DrawerCustomer | undefined>(undefined);
@@ -130,7 +138,7 @@ function useOpenCustomer(
   if (open !== held) setHeld(open);
   // Refused is not a failure to try again: the list says that itself.
   const retryCard =
-    single.isError && !card && !lostAccess(code) ? () => void single.refetch() : undefined;
+    single.isError && !card && !isGoneCode(code) ? () => void single.refetch() : undefined;
   return { open, card, retryCard, gone: !onPage && code === "not_found" };
 }
 
@@ -178,8 +186,11 @@ export function useCustomers() {
         : undefined,
     gcTime: 0,
   });
-  const page = useMemo(() => heldPage(query.data?.pages ?? []), [query.data]);
-  const { open, card, retryCard, gone } = useOpenCustomer(businessId, page, selectedId);
+  // Once refused, the rows of the search before don't stand in for the next answer.
+  const wasRefused = useWasRefused(withDay(query, day), businessId);
+  const pages = wasRefused ? undefined : query.data?.pages;
+  const page = useMemo(() => heldPage(pages ?? []), [pages]);
+  const { open, card, retryCard, gone } = useOpenCustomer(businessId, page, selectedId, wasRefused);
   const jobs = useCustomerJobs(businessId, open?.id ?? null);
 
   const state: CustomersPageState =
@@ -187,7 +198,7 @@ export function useCustomers() {
       ? "no_access"
       : customersState(
           {
-            isPending: query.isPending,
+            isPending: page === undefined,
             hasData: page !== undefined,
             isEmpty: page?.items.length === 0,
             errorCode: query.error ? (codeOf(query.error) ?? "internal") : null,

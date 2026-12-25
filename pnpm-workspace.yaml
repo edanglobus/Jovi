@@ -5,3 +5,7 @@ packages:
 onlyBuiltDependencies:
   - esbuild
   - lefthook
+
+# Copy packages, never hard links to the shared store. On Windows a link is one file in every clone:
+# OneDrive marked it in a clone it syncs, and Metro then crashed in all of them (EINVAL, readlink).
+packageImportMethod: clone-or-copy

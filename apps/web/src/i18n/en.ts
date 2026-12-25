@@ -1113,6 +1113,7 @@ export const en = {
   "invoices.check.send": "Send invoice {number} for {total}?",
   "invoices.check.sendBody": "It's emailed to the customer as it is and can't be changed after.",
   "invoices.problem.failed": "That didn't go through. Try again.",
+  "invoices.problem.maybePaid": "Couldn't tell if it was marked paid. Check the invoice.",
   "invoices.problem.jobChanged": "This job changed. Check how the customer paid, then send it.",
   "invoices.noEmail": "This customer has no email. Add one to send the invoice.",
   "invoices.problem.noAddress":

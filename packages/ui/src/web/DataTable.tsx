@@ -23,7 +23,9 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
   const start = none ?? after;
   const sections = none ? [] : view.sections;
   // `empty` keeps "load older" in the same place: older rows can exist, and the focus stays on it.
-  const footer = none && props.pageLabel ? null : footerOf(props, view.pages);
+  // An empty later page keeps its pages too: Previous is the way back.
+  const isEmptyFirstPage = none && props.pageLabel && view.pages.current === 1;
+  const footer = isEmptyFirstPage ? null : footerOf(props, view.pages);
 
   const shownTotals = none ? undefined : totals;
 
