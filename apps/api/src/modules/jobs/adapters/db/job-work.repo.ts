@@ -1,5 +1,5 @@
 // Postgres side of JobWorkRepo: jobs.work_view (migrations 20261214152000, 20261219180000,
-// 20261222200000).
+// 20261222200000, 20261226030000).
 import { customFieldListSchema, workContactSchema } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -12,6 +12,7 @@ const workAnswer = z.discriminatedUnion("outcome", [
     job: jobRow,
     job_type: z.object({ name: z.string(), icon: z.string() }),
     custom_field_list: customFieldListSchema,
+    is_own_note: z.boolean(),
     customer: workContactSchema,
   }),
   z.object({ outcome: z.literal("not_found") }),
@@ -33,6 +34,7 @@ export function createJobWorkRepo(db: Db): JobWorkRepo {
             job: answer.job,
             jobType: answer.job_type,
             customFieldList: answer.custom_field_list,
+            isOwnNote: answer.is_own_note,
             customer: answer.customer,
           },
         };

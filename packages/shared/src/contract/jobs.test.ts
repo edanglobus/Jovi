@@ -579,6 +579,28 @@ describe("custom field list contract (B367)", () => {
 });
 
 describe("getBoard contract", () => {
+  // Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640)
+  it("Given a board without `unpaid` (an older API), when the client reads it, then the board is there and `unpaid` is null", async () => {
+    const older = {
+      timeZone: "America/New_York",
+      day: "2026-12-25",
+      openNow: [],
+      today: [],
+      closed: [],
+      revenueCents: 0,
+      needsYou: [],
+      needsYouCount: 0,
+      techs: [],
+      totals: { jobs: 0, done: 0, inProgress: 0, bookedCents: 0, techsOweCents: null },
+      settleUpOn: "2026-12-27",
+    };
+
+    const read = getBoard.response.reads.safeParse(older);
+
+    expect(read.data).toEqual({ ...older, unpaid: null });
+    expect(getBoard.response.schema.safeParse(older).success).toBe(false);
+  });
+
   const row = {
     id: JOB,
     number: 1001,
@@ -1255,7 +1277,7 @@ describe("unpaid beside Needs you on the board", () => {
     // The installed phone app: the same client, with a contract that does not know the field.
     const oldRoute = {
       ...getBoard,
-      response: { ...getBoard.response, schema: getBoard.response.schema.omit({ unpaid: true }) },
+      response: { status: 200 as const, schema: getBoard.response.schema.omit({ unpaid: true }) },
     };
     const phone = createApiClient({
       baseUrl: "https://api.test",

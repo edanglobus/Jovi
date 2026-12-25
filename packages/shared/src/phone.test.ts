@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callUrl, phoneSchema, smsUrl, toE164, typedPhone, whatsAppUrl } from "./index";
+import { callUrl, isOddPhone, phoneSchema, smsUrl, toE164, typedPhone, whatsAppUrl } from "./index";
 
 const normalized = (input: string) => {
   const result = toE164(input);
@@ -143,5 +143,18 @@ describe("typedPhone", () => {
   it("Given the digit after a dash is deleted, then no dash is left behind", () => {
     expect(typedPhone("718-")).toBe("718");
     expect(typedPhone("718-555-")).toBe("718-555");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640)
+describe("isOddPhone", () => {
+  it("Given ten digits or more that are no phone number, then it is odd", () => {
+    expect(["1324569865", "71855501421", "0185550142"].map(isOddPhone)).toEqual([true, true, true]);
+  });
+
+  it("Given a good number or one still being typed, then it is not", () => {
+    const fine = ["", "132456", "718-555-014", "718-555-0142", "+1 718 555 0142", "+972501234567"];
+
+    expect(fine.filter(isOddPhone)).toEqual([]);
   });
 });
