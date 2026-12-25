@@ -25,6 +25,19 @@ export async function readInvitation(deps: { call: Call; token: string }): Promi
   return answer.error.code === OFFLINE ? { status: "offline" } : { status: "failed" };
 }
 
+const linkNumbers = new Map<string, number>();
+
+/**
+ * The cache key of an invite's read: a number per link, so one never shows the business of another.
+ * Never the token itself, as tools may print keys.
+ */
+export function invitationKey(token: string | null): readonly ["invitation", number] {
+  if (token === null) return ["invitation", 0];
+  const nth = linkNumbers.get(token) ?? linkNumbers.size + 1;
+  linkNumbers.set(token, nth);
+  return ["invitation", nth];
+}
+
 /** Two letters for the business tile: "Bright Home" -> "BH", "Keys" -> "KE". */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -144,17 +157,24 @@ export function joinSheetView(read: { businessName: string; otherBusinesses: str
 
 export type JoinOutcome =
   | { kind: "joined"; business: Business; href: "/" }
-  | { kind: "gone" | "offline" | "failed"; text: string };
+  | { kind: "already" | "gone" | "offline" | "failed"; text: string };
 
 /** Join this business: joinInvite, then a session refresh so the token holds the business. */
 export async function joinBusiness(deps: {
   call: Call;
   refreshSession: () => Promise<unknown>;
   token: string;
+  /** The businesses this phone knew before the join. */
+  mine: readonly string[];
 }): Promise<JoinOutcome> {
   const answer = await deps.call(joinInvite, { body: { token: deps.token } });
   if (answer.ok) {
+    // `mine` can be old, so read the session again before either answer.
     await deps.refreshSession();
+    // An owner who tries their own link: it still works for the tech.
+    if (deps.mine.includes(answer.value.business.id)) {
+      return { kind: "already", text: t("team.join.already") };
+    }
     return { kind: "joined", business: answer.value.business, href: "/" };
   }
   const code = answer.error.code;

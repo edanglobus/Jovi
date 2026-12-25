@@ -1759,6 +1759,7 @@ export const en = {
   "join.step.get": "Get the app.",
   "join.step.ask": "Ask the owner who invited you for the app.",
   "join.step.back": "Come back to this page and tap Open the app.",
+  "join.step.paste": "Doesn’t open? In the app, go to Me, then Join a team, and paste this link.",
   "join.appStore": "App Store",
   "join.googlePlay": "Google Play",
   "join.until": "This link works once, until {date}. Not expecting it? Close this page.",
