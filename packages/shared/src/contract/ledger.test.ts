@@ -4,6 +4,7 @@ import {
   apiRoutes,
   closeSettlement,
   correctJobAmount,
+  getJobsToSettle,
   getSettlement,
   listBalances,
   listLedgerEntries,
@@ -53,6 +54,7 @@ describe("ledger contract", () => {
   it("given the route list, when it is read, then both reads are GETs for balance.view_own", () => {
     const served = apiRoutes.filter((route) => route.tag === "ledger");
     expect(served.map((route) => [route.method, route.path, route.access])).toEqual([
+      ["get", "/v1/jobs-to-settle", "balance.view_all"],
       ["get", "/v1/balances", "balance.view_own"],
       ["get", "/v1/ledger-entries", "balance.view_own"],
       ["post", "/v1/settlements", "settlement.manage"],
@@ -93,5 +95,77 @@ describe("ledger contract", () => {
 
   it("given the close-week route, when its summary is read, then it does not say the jobs are locked", () => {
     expect(closeSettlement.summary).not.toMatch(/locked/i);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2330-jobs-to-settle (B669)
+describe("jobs to settle contract", () => {
+  const empty = {
+    counts: { all: 0, techs: 0, customers: 0 },
+    totals: { techsOweCents: 0, youOweCents: 0, customersOweCents: 0 },
+    groups: [],
+  };
+  const group = {
+    kind: "tech",
+    techId: TECH,
+    techName: "Dani",
+    totalCents: -100,
+    jobCount: 0,
+    otherCents: -100,
+    settledAt: null,
+    jobs: [],
+  };
+
+  it("Given a caller without `balance.view_all`, then the route asks for that action", () => {
+    expect(getJobsToSettle).toMatchObject({
+      method: "get",
+      path: "/v1/jobs-to-settle",
+      access: "balance.view_all",
+    });
+    expect(apiRoutes).toContain(getJobsToSettle);
+    expect(getJobsToSettle.query.safeParse({}).success).toBe(false);
+  });
+
+  it('Given no open money, when the list opens, then it says "All settled": an empty answer is valid', () => {
+    expect(getJobsToSettle.response.schema.parse(empty)).toEqual(empty);
+  });
+
+  it("Given a caller without `job.close`, then that group is left out and its total is null", () => {
+    const totals = { ...empty.totals, customersOweCents: null };
+
+    expect(getJobsToSettle.response.schema.safeParse({ ...empty, totals }).success).toBe(true);
+  });
+
+  it("Given 1,000 open jobs, then each group has at most 50 jobs, with the full count", () => {
+    const job = {
+      jobId: TECH,
+      jobNumber: 1001,
+      jobTypeName: "Rekey",
+      customerName: null,
+      address: null,
+      closedAt: "2026-12-19T03:00:00.000Z",
+      techId: TECH,
+      techName: "Dani",
+      techPercent: 35,
+      settledAt: null,
+      bothOpen: false,
+      cents: -100,
+      owes: "tech",
+      invoice: null,
+    };
+    const answers = (listed: number) =>
+      getJobsToSettle.response.schema.safeParse({
+        ...empty,
+        groups: [{ ...group, jobCount: 1000, jobs: Array(listed).fill(job) }],
+      }).success;
+
+    expect(answers(50)).toBe(true);
+    expect(answers(51)).toBe(false);
+  });
+
+  it("Given a group kind an app doesn't know, then the answer is still read", () => {
+    const groups = [{ ...group, kind: "pay_to_set" }];
+
+    expect(getJobsToSettle.response.schema.safeParse({ ...empty, groups }).success).toBe(true);
   });
 });
