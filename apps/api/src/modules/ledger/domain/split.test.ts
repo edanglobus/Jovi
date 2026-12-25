@@ -1,6 +1,6 @@
 import { type Cents, type JobSplit, type Party, type SplitInput, splitJob } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { balanceChange, pickSplitPercent, splitPartLines } from "./split";
+import { balanceChange, pickSplitPercent, splitClose, splitPartLines } from "./split";
 
 const c = (value: number) => value as Cents;
 
@@ -169,5 +169,45 @@ describe("pickSplitPercent with a job type percent", () => {
     const percent = pickSplitPercent({ jobType: 0, tech: 30, business: 35 });
 
     expect(percent).toBe(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+describe("splitClose when the tech is an owner", () => {
+  const set = { jobPercent: 50, jobTypePercent: 40, techPercent: 30, businessPercent: 35 };
+  const cash = {
+    amountCents: 20000,
+    parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" as const }],
+    paymentMethod: "cash" as const,
+    paidTo: "tech" as const,
+  };
+
+  it("Given an owner on a $200 job with cash and a $40 part they paid, whatever percents are set, then all $200 is the business's, the money and the part count as the business's, and the balance does not move", () => {
+    const split = splitClose(cash, { ...set, techOwns: true });
+
+    expect(split).toEqual({
+      ok: true,
+      value: {
+        parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "business" }],
+        paidTo: "business",
+        techPercent: 0,
+        techShareCents: 0,
+        businessShareCents: 20000,
+        balanceChangeCents: 0,
+      },
+    });
+  });
+
+  it("Given a tech who is no owner, then the split is as before: $40 back plus half of $160, and they owe the rest", () => {
+    const split = splitClose(cash, { ...set, techOwns: false });
+
+    expect(split).toMatchObject({
+      value: {
+        paidTo: "tech",
+        parts: cash.parts,
+        techShareCents: 12000,
+        balanceChangeCents: -8000,
+      },
+    });
   });
 });

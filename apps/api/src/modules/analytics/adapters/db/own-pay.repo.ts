@@ -21,6 +21,7 @@ const monthAnswer = z.discriminatedUnion("outcome", [
     throughDay: z.int(),
     techPercent: z.int().nullable(),
     businessPercent: z.int().nullable(),
+    techOwns: z.boolean(),
     days: ownDays,
     beforeDays: ownDays,
     months: z.array(z.object({ month: z.string(), ...closed, daysWorked: z.int() })),

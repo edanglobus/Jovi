@@ -857,6 +857,8 @@ export const en = {
   "jobs.close.notePartsLoss":
     "{name} gets {parts} back for parts, less {percent}% of the loss: {cut}",
   "jobs.close.noteLoss": "{name} pays {percent}% of the loss: {cut}",
+  "jobs.close.toYourBusiness": "Goes to your business",
+  "jobs.close.noteNoSplit": "No split: all of it goes to the business.",
   "jobs.close.note": "{name} gets {percent}%: {cut}",
   "jobs.close.cancel": "Cancel",
   "jobs.close.send": "Close job",
