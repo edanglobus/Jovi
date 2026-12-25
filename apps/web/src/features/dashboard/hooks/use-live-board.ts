@@ -1,10 +1,10 @@
 // Watches the business's job changes (B122) and asks the dashboard's queries again on a change,
 // throttled, and once when the watch comes back live. Returns the watch status for the poll.
+import { isGoneCode } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { getWebAuth, type LiveStatus } from "../../auth";
 import { codeOf } from "../api";
-import { lostAccess } from "../dashboard";
 import { onJobChange, onLiveStatus } from "../live";
 
 export function useLiveBoard(businessId: string | null, visible: boolean): LiveStatus {
@@ -42,7 +42,7 @@ export function useLiveBoard(businessId: string | null, visible: boolean): LiveS
         const timer = setTimeout(() => {
           pending = null;
           // The tab may have hidden or lost access since the event came.
-          if (lostAccess(errorCode())) return;
+          if (isGoneCode(errorCode())) return;
           if (visibleRef.current) ask();
           else askWhenVisible.current = ask;
         }, next.at - Date.now());
@@ -50,7 +50,7 @@ export function useLiveBoard(businessId: string | null, visible: boolean): LiveS
       }
     };
     const onStatus = (next: LiveStatus) => {
-      if (onLiveStatus(current, next) && visibleRef.current && !lostAccess(errorCode())) refresh();
+      if (onLiveStatus(current, next) && visibleRef.current && !isGoneCode(errorCode())) refresh();
       current = next;
       setStatus(next);
     };

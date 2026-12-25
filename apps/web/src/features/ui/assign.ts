@@ -2,7 +2,7 @@
 // button, the Tech busy words and the "Couldn't assign the job" banner. Plain, tested in node.
 // Words keep their `calendar.assign.*` keys.
 // Spec: agent-os/specs/2026-12-18-2131-shared-assign-helpers
-import { businessClock, type CalendarJob, type FreeTech } from "@jovi/shared";
+import { businessClock, type CalendarJob, type FreeTech, isGoneCode } from "@jovi/shared";
 import { t } from "../../i18n";
 import type { PillTone } from "./Pill";
 
@@ -176,7 +176,7 @@ export function assignErrorReason(code: string | null): string {
     return t("calendar.assign.failedChanged");
   }
   if (code === "validation_failed") return t("calendar.assign.failedTech");
-  if (code === "not_found" || code === "permission_denied") return t("calendar.assign.failedGone");
+  if (isGoneCode(code)) return t("calendar.assign.failedGone");
   if (isNetworkFailure(code)) return t("calendar.assign.failedNetwork");
   return t("calendar.assign.failedOther");
 }

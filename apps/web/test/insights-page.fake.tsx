@@ -319,10 +319,12 @@ export function startPage() {
   freshPage();
 }
 
-/** A new empty page with nothing held. */
-export function freshPage() {
+const onlyOnce = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+/** A new empty page with nothing held; on the app's own client when it is given. */
+export function freshPage(next = onlyOnce()) {
   if (host) closePage();
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = next;
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);

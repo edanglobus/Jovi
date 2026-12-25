@@ -2,19 +2,32 @@
 // read before the check. Give the component a `key` of the business: a late answer then shows nothing.
 import type { PaymentMethod, UnpaidInvoice } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { useActionKeys, useOneAction, useOnline } from "../../ui";
 import { markPaid } from "../api";
-import { checkProblem, type LineNotice, paidNotice, refusalText, type SendWay } from "../invoices";
+import {
+  checkProblem,
+  closedPayProblem,
+  type LineNotice,
+  paidNotice,
+  refusalText,
+  type SendWay,
+} from "../invoices";
 import { useFocusBack } from "./use-focus-back";
 
-export function useMarkPaid(businessId: string | null) {
+/** `isRefused`: the list the row came from was refused. */
+export function useMarkPaid(businessId: string | null, isRefused: boolean) {
   const client = useQueryClient();
   const online = useOnline();
   const keys = useActionKeys();
   /** `press`: a check opened again is a new action, as the list was read since. */
   const [open, setOpen] = useState<{ invoice: UnpaidInvoice; press: string } | null>(null);
+  // It holds the invoice's number and total.
+  if (isRefused && open !== null) setOpen(null);
+  // As the answer lands: a refusal may have closed the check since it was sent.
+  const isOpenNow = useRef(false);
+  isOpenNow.current = open !== null;
   const [way, setWay] = useState<SendWay | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<LineNotice | null>(null);
@@ -36,8 +49,8 @@ export function useMarkPaid(businessId: string | null) {
   async function explain(code: string | null) {
     // The invoice page's line for it says "this is the invoice as it is now": no invoice shows here.
     const line = code === "not_found" ? t("invoices.refused.gone") : refusalText(code);
-    if (line === null) return setProblem(checkProblem(code));
-    await finish({ kind: "refused", line });
+    if (line === null && isOpenNow.current) return setProblem(checkProblem(code));
+    await finish({ kind: "refused", line: line ?? closedPayProblem(code) });
   }
 
   const confirm = async (business: string, asked: NonNullable<typeof open>, how: PaymentMethod) => {

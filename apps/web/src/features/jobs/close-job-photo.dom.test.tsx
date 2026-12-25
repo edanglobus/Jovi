@@ -374,3 +374,25 @@ describe("photo: try again after a lost answer", () => {
     },
   );
 });
+
+// Spec: agent-os/specs/2026-12-24-1100-web-no-business (B566).
+describe("photo: refused", () => {
+  it.each(["permission_denied", "no_business"])(
+    "Given a close's photo gets %s, then there is no Try again and the jobs are read again",
+    async (code) => {
+      api.answers.startAttachmentUpload = () => failed(code);
+      await filled();
+      await choose();
+      const before = [api.asked.length, sentTo("getJobDetail").length];
+
+      await send();
+
+      const after = [api.asked.length, sentTo("getJobDetail").length];
+      expect(panel()).toContain("Couldn't send the photo");
+      expect(panel()).toContain("You can't add photos to this job.");
+      expect(inPanel("Try again")).toBeUndefined();
+      expect(sentTo("closeJob")).toEqual([]);
+      expect(after.map((count, at) => count > (before[at] ?? 0))).toEqual([true, true]);
+    },
+  );
+});
