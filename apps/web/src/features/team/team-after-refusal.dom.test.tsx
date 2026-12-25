@@ -35,7 +35,7 @@ const ERROR = "Your team couldn't load";
 const TRY_OFFLINE = "Retry connection";
 const READS = ["listMembers", "listInvites", "listPastMembers"];
 /** A member, a waiting invite and a past member, with their phones. */
-const PEOPLE = ["Dani Reyes", "(512) 555-0142", "Luis Perez", "(512) 555-0163", "Jordan Hayes"];
+const PEOPLE = ["Dani Reyes", "512-555-0142", "Luis Perez", "512-555-0163", "Jordan Hayes"];
 const setReads = (answer: () => unknown) => {
   for (const route of READS) api.answers[route] = answer;
 };

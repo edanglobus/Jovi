@@ -45,14 +45,14 @@ describe("Customers: a refusal, then a 500", () => {
     "Given Customers is refused with a customer open (%s), when the next read gets a 500, then no name or phone shows, also while it is asked",
     async (code) => {
       await openSarah();
-      const held = [title(), panelText().includes("(512) 201-4410")];
+      const held = [title(), panelText().includes("512-201-4410")];
 
       const refused = await refuse(set("searchCustomers"), code);
       await askInto500(set("searchCustomers"));
 
       expect(held).toEqual(["Sarah Miller", true]);
       expect(refused.page).toContain(ERROR);
-      expect(seenSince(["Sarah Miller", "(512) 201-4410", "James Carter"])).toEqual([]);
+      expect(seenSince(["Sarah Miller", "512-201-4410", "James Carter"])).toEqual([]);
       expect(panels()).toEqual([]);
     },
   );
@@ -71,7 +71,7 @@ describe("Customers: a refusal, then a 500", () => {
 
       expect(held).toBe("Sarah Miller");
       expect(refused.page).toContain(ERROR);
-      expect(seenSince(["Sarah Miller", "(512) 201-4410", "James Carter"])).toEqual([]);
+      expect(seenSince(["Sarah Miller", "512-201-4410", "James Carter"])).toEqual([]);
     },
   );
 
