@@ -64,6 +64,13 @@ describe("Your techs", () => {
     expect([until.line, now.line]).toEqual(["Free until 1:30 PM", "Free now"]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+  it("Given a tech on days off, then the line says until when", async () => {
+    const off = await rowOf(tech(MIKE, "Mike", { available: false, offUntil: "2027-01-02" }));
+
+    expect(off.line).toBe("Off through Jan 2");
+  });
+
   it('Given a tech who is off, then "Not taking jobs"; off and on a job, the job\'s line adds "not taking new jobs"', async () => {
     const off = await rowOf(tech(MIKE, "Mike", { available: false }));
     const offOnJob = await rowOf(

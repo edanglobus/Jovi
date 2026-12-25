@@ -12,6 +12,7 @@ import {
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { lengthText, overlapDialog, shortTime, timeSpan } from "../job-time";
+import { offThroughText } from "../time-off";
 import { failureText } from "./failure";
 import type { WhoRead } from "./read";
 import type { SendState } from "./send";
@@ -108,6 +109,7 @@ function timeWords(tech: FreeTech, { free, job }: WhoRead): string {
       ? t("whoTakesIt.freeNow")
       : t("whoTakesIt.freeAt", { time: shortTime(new Date(free.start), free.timeZone) });
   }
+  if (tech.offUntil) return offThroughText(tech.offUntil);
   if (tech.clashes.length === 0) return t("whoTakesIt.busyThen");
   const starts = tech.clashes.map(({ start }) => Date.parse(start));
   const ends = tech.clashes.map(({ start, minutes }) => Date.parse(start) + minutes * MINUTE_MS);
