@@ -8,15 +8,15 @@ the main ones". Rules, labels and the API: `../2026-12-24-0530-insights-to-act-o
 
 One card with two rows, under the four numbers and above Where the money went. As the picture, so not the web's bars.
 
-| Row       | When                 | Title                                                           | Line                                      |
-| --------- | -------------------- | --------------------------------------------------------------- | ----------------------------------------- |
-| Unpaid    | some over 30 days    | "$1,240 unpaid"                                                 | "$420 for over a month"                   |
-|           | none over 30 days    | "$820 unpaid"                                                   | none                                      |
-|           | `nothing_unpaid`     | "Nobody owes you money"                                         | none                                      |
-| Estimates | some wait            | "2 estimates waiting"                                           | "$860, 6 of your last 10 became jobs"     |
-|           | none wait            | "6 of your last 10 became jobs"                                 | none                                      |
-|           | one sent estimate    | "Your one estimate is waiting", "became a job", "was declined"  | its money when it waits, else none        |
-|           | `no_estimates`       | "No estimates sent yet"                                         | none                                      |
+| Row       | When              | Title                                                          | Line                                  |
+| --------- | ----------------- | -------------------------------------------------------------- | ------------------------------------- |
+| Unpaid    | some over 30 days | "$1,240 unpaid"                                                | "$420 for over a month"               |
+|           | none over 30 days | "$820 unpaid"                                                  | none                                  |
+|           | `nothing_unpaid`  | "Nobody owes you money"                                        | none                                  |
+| Estimates | some wait         | "2 estimates waiting"                                          | "$860, 6 of your last 10 became jobs" |
+|           | none wait         | "6 of your last 10 became jobs"                                | none                                  |
+|           | one sent estimate | "Your one estimate is waiting", "became a job", "was declined" | its money when it waits, else none    |
+|           | `no_estimates`    | "No estimates sent yet"                                        | none                                  |
 
 The API decides every number: "$860" is the `waiting` result's `totalCents`. Money in whole dollars, as the rest of the page.
 
