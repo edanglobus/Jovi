@@ -92,7 +92,7 @@ describe("the tech panel", () => {
 
     await openDani();
 
-    expect(head).toMatch(/^Technician · active ?Dani Reyes ?\(512\) 555-0142/);
+    expect(head).toMatch(/^Technician · active ?Dani Reyes ?512-555-0142/);
     expect(hrefs).toEqual([`tel:${DANI_PHONE}`, `sms:${DANI_PHONE}`, undefined]);
     expect(panelText()).toMatch(/^Technician · active ?Dani Reyes/);
     expect(["Call", "Text", "Map"].filter((name) => link(name))).toEqual([]);

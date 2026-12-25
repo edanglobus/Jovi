@@ -15,6 +15,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { board } from "../../../test/board.fake";
+import { pickDay as pickADay, pickTime } from "../../../test/pick-time.fake";
 import { AppShell } from "../shell";
 import { loadNewJob } from "./index";
 
@@ -206,6 +207,8 @@ async function type(name: string, value: string) {
   if (IN_OPEN_PART.includes(name) && !input(name)) await openMore();
   const field = input(name);
   if (!field) throw new Error(`no field ${name}`);
+  if (name === "day") return pickADay(field, value, press);
+  if (name === "time") return pickTime(field, value, settle);
   const proto = Object.getPrototypeOf(field);
   const setValue = Object.getOwnPropertyDescriptor(proto, "value")?.set;
   act(() => {
@@ -254,7 +257,7 @@ async function openDrawer(businesses?: Record<string, readonly string[]>) {
 
 /** A whole job: known phone, address, AC with its field. */
 async function fillJob() {
-  await type("phone", "(718) 555-0142");
+  await type("phone", "718-555-0142");
   await type("address", "412 7th Ave");
   await choose("jobTypeId", AC);
   await type("customFields.unit", "Honda Civic 2019");
@@ -350,7 +353,7 @@ describe("F1 Create a job", () => {
     expect(bodyOf("lookupCustomer")).toEqual({ businessId: A, phone: "+17185550142" });
   });
 
-  it("Given (718) 555-0142, when it is sent, then it goes as +17185550142", async () => {
+  it("Given 718-555-0142, when it is sent, then it goes as +17185550142", async () => {
     await openDrawer();
     await fillJob();
 
@@ -401,7 +404,7 @@ describe("F1 Create a job", () => {
     await fillJob();
     await press(mainButton());
 
-    await type("phone", "(718) 555-0199");
+    await type("phone", "718-555-0199");
     await press(mainButton());
 
     expect(bodyOf("createJob", 1)).toMatchObject({ phone: "+17185550199", allowOpenJob: false });
@@ -474,7 +477,7 @@ describe("F1 Create a job", () => {
 
     expect(closed).toBeNull();
     expect(reopened).toBe("412 7th Ave");
-    expect((input("phone") as HTMLInputElement).value).toBe("7185550142");
+    expect((input("phone") as HTMLInputElement).value).toBe("718-555-0142");
   });
 
   it("Given the job was created and given out, when the answer comes back, then the draft is cleared, the drawer closes and the lists are asked again", async () => {
@@ -574,7 +577,8 @@ describe("When (B81)", () => {
     await openDrawer();
     await fillJob();
 
-    await pickDay("2026-12-18", "08:00");
+    await pickDay("2026-12-18", "09:15");
+    vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
     await press(mainButton());
 
     expect(asked("createJob")).toHaveLength(0);
@@ -699,7 +703,7 @@ describe("States", () => {
 
     expect(drawer()?.querySelector('[data-field="jobTypeId"] [role="status"]')).not.toBeNull();
     expect(chipsIn("jobTypeId")).toHaveLength(0);
-    expect((input("phone") as HTMLInputElement).value).toBe("7185550142");
+    expect((input("phone") as HTMLInputElement).value).toBe("718-555-0142");
   });
 
   it("Given job types failed, when Try again is pressed, then they are asked again", async () => {
@@ -724,7 +728,7 @@ describe("States", () => {
     await press(mainButton());
 
     expect(clean(drawer())).toContain("No connection. Your draft is saved; try again soon.");
-    expect((input("phone") as HTMLInputElement).value).toBe("(718) 555-0142");
+    expect((input("phone") as HTMLInputElement).value).toBe("718-555-0142");
   });
 });
 
@@ -799,7 +803,7 @@ describe("Length chips (B272)", () => {
 
   /** Phone, address and Water heater repair: a job that may be sent. */
   async function fillHeaterJob() {
-    await type("phone", "(718) 555-0142");
+    await type("phone", "718-555-0142");
     await type("address", "412 7th Ave");
     await choose("jobTypeId", HEATER);
   }
@@ -949,7 +953,7 @@ describe("Length chips (B272)", () => {
         `jovi.newJob.${auth.userId}.${A}`,
         JSON.stringify({
           id: "0193b6a0-7c00-7000-8000-0000000000f9",
-          phone: "(718) 555-0142",
+          phone: "718-555-0142",
           customerName: "",
           email: "",
           address: "412 7th Ave",
@@ -1016,7 +1020,7 @@ describe("UUIDv7 job ids (B287)", () => {
       `jovi.newJob.${auth.userId}.${A}`,
       JSON.stringify({
         id: V4,
-        phone: "(718) 555-0142",
+        phone: "718-555-0142",
         customerName: "",
         email: "",
         address: "412 7th Ave",
@@ -1119,7 +1123,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
 
   /** A whole job with a type that has no fields of its own. */
   async function fillPlainJob() {
-    await type("phone", "(718) 555-0142");
+    await type("phone", "718-555-0142");
     await type("address", "412 7th Ave");
     await choose("jobTypeId", DRAIN);
   }

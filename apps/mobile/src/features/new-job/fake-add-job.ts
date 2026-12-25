@@ -41,7 +41,7 @@ export const OWNS: BusinessActions[string] = [
   "customer.view",
 ];
 
-export const PHONE = "(512) 201-4410";
+export const PHONE = "512-201-4410";
 export const rekey: JobType = {
   ...lockout,
   id: "0193b6a0-7c00-7000-8000-0000000000e2",

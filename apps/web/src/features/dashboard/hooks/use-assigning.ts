@@ -34,6 +34,8 @@ export function useAssigning(
       if (jobId === openId) focus.closing();
       setOpen((now) => (now?.job.id === jobId ? null : now));
     },
+    /** A job's panel takes its place, and the focus. */
+    onReplace: () => setOpen(null),
     returnTo: focus.returnTo,
     onChanged: () => void client.invalidateQueries({ queryKey: ["dashboard"] }),
   };

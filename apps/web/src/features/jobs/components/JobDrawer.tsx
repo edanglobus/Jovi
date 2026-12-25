@@ -150,7 +150,7 @@ function openForm(props: OpenJob, now: Date): FormView | null {
       subject: `${job.id} edit`,
       title: t("jobs.edit.title", { number: job.number }),
       footer: <EditJobFooter edit={edit} timeZone={timeZone} />,
-      children: <EditJobForm edit={edit} timeZone={timeZone} userId={userId} now={now} />,
+      children: <EditJobForm edit={edit} timeZone={timeZone} userId={userId} />,
     };
   }
   if (resend?.open) {

@@ -4,19 +4,22 @@
 
 import {
   type ApiResult,
-  addDays,
   businessClock,
   businessTimeToUtc,
   type CalendarJob,
-  DEFAULT_LOCALE,
+  type CustomFields,
+  type FieldDefinition,
   type FreeTech,
   type JobDetail,
   type JobStatus,
   type JobType,
+  type TypedFields,
+  typedFieldsOf,
+  typedFieldValues,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { type LengthChip, lengthChipsFor } from "../new-job";
-import { busyText, isNetworkFailure, timeLabel } from "../ui";
+import { busyText, isNetworkFailure } from "../ui";
 
 /** Statuses a job can still be edited in (the API refuses the rest). */
 const OPEN: readonly JobStatus[] = ["new", "offered", "accepted", "on_the_way", "arrived"];
@@ -33,17 +36,31 @@ export interface EditDraft {
   scheduledAt: string | null;
   /** null = follows the job type (untouched after a type change). */
   durationMinutes: number | null;
+  /** The job type's own fields, as typed. */
+  customFields: TypedFields;
 }
 
 export const startEdit = (job: JobDetail): EditDraft => ({
   jobTypeId: job.jobTypeId,
   scheduledAt: job.scheduledAt,
   durationMinutes: job.durationMinutes,
+  customFields: typedFieldsOf(job.customFieldList),
 });
 
-/** Another job type starts again from that type's length; the same one keeps the pick. */
+/** Another job type starts again from that type's length and empty fields; the same one keeps the picks. */
 export const withJobType = (draft: EditDraft, jobTypeId: string): EditDraft =>
-  jobTypeId === draft.jobTypeId ? draft : { ...draft, jobTypeId, durationMinutes: null };
+  jobTypeId === draft.jobTypeId
+    ? draft
+    : { ...draft, jobTypeId, durationMinutes: null, customFields: {} };
+
+export const withField = (draft: EditDraft, key: string, value: string | boolean): EditDraft => ({
+  ...draft,
+  customFields: { ...draft.customFields, [key]: value },
+});
+
+/** The picked type's fields; none for a type that is archived or still loading. */
+export const editFields = (draft: EditDraft, jobTypes: readonly JobType[]): FieldDefinition[] =>
+  jobTypes.find((type) => type.id === draft.jobTypeId)?.fields ?? [];
 
 export const withLength = (draft: EditDraft, durationMinutes: number): EditDraft => ({
   ...draft,
@@ -58,18 +75,28 @@ export const withStart = (draft: EditDraft, scheduledAt: string): EditDraft => (
 export interface EditBody {
   businessId: string;
   jobTypeId?: string;
-  customFields?: Record<string, never>;
+  customFields?: CustomFields;
   scheduledAt?: string;
   durationMinutes?: number;
   /** Only after the owner saw Tech busy. */
   allowOverlap?: boolean;
 }
 
-/** Only what differs from the saved job; null when nothing does. A new type sends no custom fields. */
-export function editBody(job: JobDetail, draft: EditDraft): EditBody | null {
+/** Only what differs from the saved job; null when nothing does. `fields`: the picked type's. */
+export function editBody(
+  job: JobDetail,
+  draft: EditDraft,
+  fields: readonly FieldDefinition[],
+): EditBody | null {
   const typeChanged = draft.jobTypeId !== job.jobTypeId;
   const body: EditBody = { businessId: job.businessId };
-  if (typeChanged) Object.assign(body, { jobTypeId: draft.jobTypeId, customFields: {} });
+  const customFields = typedFieldValues(draft.customFields, fields);
+  const saved = typedFieldValues(typedFieldsOf(job.customFieldList), fields);
+  const fieldsChanged = fields.some(({ key }) => customFields[key] !== saved[key]);
+  // The API takes both or none.
+  if (typeChanged || fieldsChanged) {
+    Object.assign(body, { jobTypeId: draft.jobTypeId, customFields });
+  }
   if (draft.scheduledAt !== null && draft.scheduledAt !== job.scheduledAt) {
     body.scheduledAt = draft.scheduledAt;
   }
@@ -83,13 +110,13 @@ export function editBody(job: JobDetail, draft: EditDraft): EditBody | null {
   return Object.keys(body).length > 1 ? body : null;
 }
 
-export type EditPlace = "jobType" | "startTime" | "length";
+/** A field of the job type stands under its own path. */
+export type EditPlace = "jobType" | "startTime" | "length" | `customFields.${string}`;
 
 /** Where a 400's message shows, by its body path; null: in the drawer's banner. */
 export function problemField(path: string): EditPlace | null {
-  if (path === "jobTypeId" || path === "customFields" || path.startsWith("customFields.")) {
-    return "jobType";
-  }
+  if (path.startsWith("customFields.")) return path as EditPlace;
+  if (path === "jobTypeId" || path === "customFields") return "jobType";
   if (path === "scheduledAt") return "startTime";
   if (path === "durationMinutes") return "length";
   return null;
@@ -130,41 +157,6 @@ export function jobTypeOptions(job: JobDetail, jobTypes: readonly JobType[]): Ed
   return live.some((one) => one.value === job.jobTypeId)
     ? live
     : [{ value: job.jobTypeId, label: job.jobType.name }, ...live];
-}
-
-/** How far ahead Date offers days. */
-const DATE_DAYS = 60;
-
-const dayLabel = (day: string, today: string): string => {
-  // Noon UTC of the day reads as that day in every US zone.
-  const at = new Date(`${day}T12:00:00.000Z`);
-  const format = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone: "UTC", ...options }).format(at);
-  return day === today
-    ? t("jobs.edit.today", { day: format({ month: "short", day: "numeric" }) })
-    : format({ weekday: "short", month: "short", day: "numeric" });
-};
-
-/** Date: the shown day, then today and the next days, in the business zone. */
-export function dateOptions(shown: string, now: Date, timeZone: string): EditOption[] {
-  const today = businessClock(now, timeZone).day;
-  const shownDay = businessClock(new Date(shown), timeZone).day;
-  const days = Array.from({ length: DATE_DAYS }, (_, i) => addDays(today, i));
-  if (!days.includes(shownDay)) days.unshift(shownDay);
-  return days.map((day) => ({ value: day, label: dayLabel(day, today) }));
-}
-
-/** Start time steps, in minutes. */
-const STEP_MINUTES = 15;
-
-/** Start time: every quarter hour, and the shown time when it is off the steps. */
-export function timeOptions(shown: string, timeZone: string): EditOption[] {
-  const minute = businessClock(new Date(shown), timeZone).minute;
-  const steps = Array.from({ length: (24 * 60) / STEP_MINUTES }, (_, i) => i * STEP_MINUTES);
-  if (!steps.includes(minute)) steps.push(minute);
-  return steps
-    .sort((a, b) => a - b)
-    .map((step) => ({ value: String(step), label: timeLabel(step) }));
 }
 
 /** The shown time moved to another day (same wall time) or another minute (same day), as UTC. */

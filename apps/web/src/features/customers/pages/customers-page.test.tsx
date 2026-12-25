@@ -128,7 +128,7 @@ describe("customers page table", () => {
 
     const [row] = tableRows(page({ page: answer([bare]) }));
 
-    expect(row).toContain("(718) 555-0142");
+    expect(row).toContain("718-555-0142");
     expect(row).not.toContain("No name");
     expect(row?.filter((word) => word === "—")).toHaveLength(1);
     expect(row).toContain("0");

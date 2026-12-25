@@ -169,12 +169,12 @@ describe("Every edit page", () => {
   it("Given the API answers 400 for a field, then its line shows under that field", async () => {
     world.answers.updateBusinessDetails = failure(400, "validation_failed", "phone");
     const page = await open();
-    await page.type({ phone: "(512) 555-0199" });
+    await page.type({ phone: "512-555-0199" });
 
     await page.save();
 
     expect(page.ready().errors).toEqual({ phone: "Enter a valid phone number." });
-    expect(page.values().phone).toBe("(512) 555-0199");
+    expect(page.values().phone).toBe("512-555-0199");
     expect(router.back).not.toHaveBeenCalled();
   });
 
@@ -310,7 +310,7 @@ describe("Name and phone", () => {
     reset();
     const both = await open();
     await both.type({ name: "Bright Homes" });
-    await both.type({ phone: "(512) 555-0199" });
+    await both.type({ phone: "512-555-0199" });
 
     await both.save();
 

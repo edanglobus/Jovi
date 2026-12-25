@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callUrl, phoneSchema, smsUrl, toE164, whatsAppUrl } from "./index";
+import { callUrl, phoneSchema, smsUrl, toE164, typedPhone, whatsAppUrl } from "./index";
 
 const normalized = (input: string) => {
   const result = toE164(input);
@@ -111,5 +111,37 @@ describe("message links", () => {
     expect(`${url.origin}${url.pathname}`).toBe("https://wa.me/15125550163");
     expect(url.searchParams.get("text")).toBe(message);
     expect(url.hash).toBe("");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-1700-qa-form-fixes (B621)
+describe("typedPhone", () => {
+  it.each([
+    ["", ""],
+    ["718", "718"],
+    ["7185", "718-5"],
+    ["7185550", "718-555-0"],
+    ["7185550142", "718-555-0142"],
+  ])("Given the digits %j typed, then the text is %j", (typed, shown) => {
+    expect(typedPhone(typed)).toBe(shown);
+  });
+
+  it.each(["+1 (718) 555-0142", "17185550142", "+17185550142", "(718) 555 0142", " 718.555.0142 "])(
+    "Given %j pasted, then it is 718-555-0142",
+    (pasted) => {
+      expect(typedPhone(pasted)).toBe("718-555-0142");
+    },
+  );
+
+  it.each(["+972501234567", "+1", "+1718555", "555-CALL", "71855501423", "1718"])(
+    "Given %j, then it stays as typed",
+    (typed) => {
+      expect(typedPhone(typed)).toBe(typed);
+    },
+  );
+
+  it("Given the digit after a dash is deleted, then no dash is left behind", () => {
+    expect(typedPhone("718-")).toBe("718");
+    expect(typedPhone("718-555-")).toBe("718-555");
   });
 });

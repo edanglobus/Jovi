@@ -23,6 +23,8 @@ import {
 } from "@jovi/shared";
 import type { StatStripItem } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
+import type { SideJobs } from "../calendar";
+import { type CloseRights, closeShown } from "../jobs";
 import { firstNameOf } from "../ui";
 import { elapsedText } from "./dashboard";
 
@@ -239,6 +241,24 @@ export function techLine(tech: TodayTech, timeZone: string): string {
     : t("dashboard.techs.freeNow");
 }
 
+/** Every job Today has a row for, so a press can open it beside the page (B623). */
+export function openableJobs(board: Board, calendar: Calendar | null): SideJobs {
+  const onBoard = [
+    ...board.openNow,
+    ...board.today,
+    ...board.closed,
+    ...board.needsYou.flatMap((item) => (item.reason === "balance" ? [] : [item.job])),
+  ];
+  const known = new Set(onBoard.map((job) => job.id));
+  // Second: the calendar has no job number, and a job is found best by it.
+  const others = (calendar?.jobs ?? []).filter((job) => !known.has(job.id));
+  return { timeZone: board.timeZone, jobs: [...onBoard, ...others] };
+}
+
+/** A job that waits to be closed: the tech is there, or its time came and it still is not closed. */
+const waitsForClose = ({ status, start }: CalendarJob, can: CloseRights, now: Date): boolean =>
+  closeShown(status, can) && (status === "arrived" || Date.parse(start) <= now.getTime());
+
 export interface ScheduleRow {
   id: string;
   time: string;
@@ -248,23 +268,33 @@ export interface ScheduleRow {
   dot: StatusDot;
   /** Null when no price is set. */
   price: string | null;
+  /** Offers Close job on the row. */
+  canClose: boolean;
 }
 
 /** The calendar's jobs of the day, with the customer and paid amount from the board. */
-export function scheduleRows(calendar: Calendar, board: Board): ScheduleRow[] {
+export function scheduleRows(
+  calendar: Calendar,
+  board: Board,
+  can: CloseRights,
+  now: Date,
+): ScheduleRow[] {
   const onBoard = new Map(
     [...board.openNow, ...board.today, ...board.closed].map((job) => [job.id, job]),
   );
-  return calendar.jobs.map((job) => scheduleRow(job, onBoard.get(job.id), calendar));
+  return calendar.jobs.map((job) => ({
+    ...scheduleRow(job, onBoard.get(job.id), calendar),
+    canClose: waitsForClose(job, can, now),
+  }));
 }
 
 function scheduleRow(
   job: CalendarJob,
   held: BoardJob | undefined,
   calendar: Calendar,
-): ScheduleRow {
+): Omit<ScheduleRow, "canClose"> {
   const type = job.jobType.name;
-  const customer = held?.customerName ?? null;
+  const customer = held?.customerName ?? job.customerName;
   const named = calendar.techs.find((tech) => tech.id === job.techId)?.name;
   const tech = job.techId ? personName(named || held?.techName) : null;
   const cents = job.status === "done" ? (held?.amountCents ?? null) : job.quotedPriceCents;

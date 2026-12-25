@@ -41,6 +41,7 @@ export {
   saveCorrection,
 } from "./correction";
 export { customerEmailQuery } from "./customer-email";
+export { DayField, TimeField, timeOptions } from "./DayTimeFields";
 // My account downloads a file too (B324): moved down from insights. Signed links: from notifications (B336).
 export { downloadFile, downloadLink } from "./download";
 export { EmptyState } from "./EmptyState";

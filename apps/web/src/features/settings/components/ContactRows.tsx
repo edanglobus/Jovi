@@ -1,6 +1,6 @@
 // The Name, Phone and Address rows (B474).
 import { addressBody, BUSINESS_NAME_MAX_LENGTH, type BusinessDetails, oneLine } from "@jovi/shared";
-import { Input } from "@jovi/ui/web";
+import { Input, PhoneInput } from "@jovi/ui/web";
 import { useEffect } from "react";
 import { t } from "../../../i18n";
 import { phoneText } from "../../ui";
@@ -34,7 +34,6 @@ const isSameText = (a: string, b: string) => a.trim() === b.trim();
 function TextForm({
   row,
   field,
-  type,
   title,
   start,
   maxLength,
@@ -44,7 +43,6 @@ function TextForm({
 }: {
   row: OpenRow;
   field: "name" | "phone";
-  type: "text" | "tel";
   title: string;
   start: string;
   maxLength?: number;
@@ -55,19 +53,25 @@ function TextForm({
   const form = useRowForm({ row, start, isSame: isSameText, check, send });
   const { value } = form;
   useEffect(() => onTyped({ row: field, text: value }), [onTyped, field, value]);
+  const common = {
+    label: title,
+    hideLabel: true,
+    autoComplete: "off",
+    value,
+    readOnly: form.busy,
+    error: form.errorOf(field),
+  };
   return (
     <RowForm row={row} form={form}>
-      <Input
-        label={title}
-        hideLabel
-        type={type}
-        autoComplete="off"
-        maxLength={maxLength}
-        value={value}
-        readOnly={form.busy}
-        onChange={({ target }) => form.change(target.value)}
-        error={form.errorOf(field)}
-      />
+      {field === "phone" ? (
+        <PhoneInput {...common} onValueChange={form.change} />
+      ) : (
+        <Input
+          {...common}
+          maxLength={maxLength}
+          onChange={({ target }) => form.change(target.value)}
+        />
+      )}
     </RowForm>
   );
 }
@@ -86,7 +90,6 @@ export function NameRow({ rows, business, save, onTyped }: TextRowProps) {
         <TextForm
           row={rows}
           field="name"
-          type="text"
           title={title}
           start={business.name}
           maxLength={BUSINESS_NAME_MAX_LENGTH}
@@ -112,7 +115,6 @@ export function PhoneRow({ rows, business, save, onTyped }: TextRowProps) {
         <TextForm
           row={rows}
           field="phone"
-          type="tel"
           title={title}
           start={phone}
           check={checkPhone}

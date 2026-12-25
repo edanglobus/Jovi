@@ -1,7 +1,7 @@
 // Setup step 2 (B275, B322, design v4/onboarding/web-setup-2-business): the name, phone and logo, by
 // the receipt a customer gets.
 import { type BusinessLogo, type TradePackKey, toUsPhone, tradePacks } from "@jovi/shared";
-import { Input } from "@jovi/ui/web";
+import { Input, PhoneInput } from "@jovi/ui/web";
 import { type TextKey, t } from "../../../i18n";
 import { phoneText, ReceiptPreview } from "../../ui";
 import type { BusinessFormState } from "../hooks/use-business-form";
@@ -67,15 +67,14 @@ export function BusinessStep({
         onChange={({ target }) => fields.type("name", target.value)}
         error={words(lines.name)}
       />
-      <Input
+      <PhoneInput
         size="lg"
-        type="tel"
         label={t("setUp.phone")}
         hint={t("setUp.phoneHint")}
         autoComplete="tel"
         value={form.phone}
         readOnly={busy}
-        onChange={({ target }) => fields.type("phone", target.value)}
+        onValueChange={(phone) => fields.type("phone", phone)}
         error={words(lines.phone)}
       />
       <LogoField fields={fields} saved={savedLogo} name={name} busy={busy} />

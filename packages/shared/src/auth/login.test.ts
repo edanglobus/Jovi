@@ -41,14 +41,14 @@ describe("Phone number", () => {
   it("Given a valid US number, when the person asks for a code, then a 6-digit code is sent and the code screen opens", async () => {
     const auth = createFakeAuthClient();
     const now = new Date("2026-12-14T10:00:00Z");
-    const result = await requestCode(auth, "(555) 214-0198", now);
+    const result = await requestCode(auth, "555-214-0198", now);
     expect(result).toEqual({ kind: "sent", phone: PHONE, sentAt: now });
     expect(auth.sentTo).toEqual([PHONE]);
   });
 
   it("Given a number that is not a valid US number, when the person asks for a code, then Phone number shows an inline error and no code is sent", async () => {
     const auth = createFakeAuthClient();
-    for (const typed of ["", "555", "(155) 214-0198", "+44 20 7946 0958", "abc"]) {
+    for (const typed of ["", "555", "155-214-0198", "+44 20 7946 0958", "abc"]) {
       expect(await requestCode(auth, typed, new Date())).toEqual({ kind: "invalid" });
     }
     expect(auth.sentTo).toEqual([]);
@@ -100,7 +100,7 @@ describe("SMS code", () => {
 });
 
 describe("formatUsPhone", () => {
-  it("Given a US E.164 number, when it is shown, then it reads +1 (555) 214-0198", () => {
-    expect(formatUsPhone(PHONE)).toBe("+1 (555) 214-0198");
+  it("Given a US E.164 number, when it is shown, then it reads +1 555-214-0198", () => {
+    expect(formatUsPhone(PHONE)).toBe("+1 555-214-0198");
   });
 });

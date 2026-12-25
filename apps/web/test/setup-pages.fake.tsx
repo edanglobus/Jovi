@@ -76,7 +76,7 @@ export const OWNER: BusinessActions[string] = [
 ];
 export const ZONE = "America/Chicago";
 export const NAME = "Bright Home Services";
-export const PHONE = "(214) 555-0142";
+export const PHONE = "214-555-0142";
 export const PHONE_E164 = "+12145550142";
 /** Longest wait for a page: this machine may run other suites too. */
 export const PAGE_MS = 5000;

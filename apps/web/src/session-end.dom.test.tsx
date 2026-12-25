@@ -678,7 +678,7 @@ describe("New job draft", () => {
     await press("New job");
     await vi.waitFor(() => expect(field("phone")).not.toBeNull());
 
-    expect(field("phone")?.value).toContain("7185550142");
+    expect(field("phone")?.value).toContain("718-555-0142");
   });
 
   // Spec: agent-os/specs/2026-12-22-2004-web-session-order (Two tabs, row 21)
@@ -714,14 +714,14 @@ describe("New job draft", () => {
       expect(sessionStore.state()).toMatchObject({ session: { userId: ownerA.userId } });
       expect(page()).toBe(before);
       expect(form?.isConnected).toBe(true);
-      expect(form?.value).toContain("7185550142");
+      expect(form?.value).toContain("718-555-0142");
       expect(draftKeys(tab)).toHaveLength(1);
       closePage();
       newDocument();
       await openPage({ ...options, tab });
       await shows(ownerA.login);
       await press("New job");
-      await vi.waitFor(() => expect(field("phone")?.value).toContain("7185550142"));
+      await vi.waitFor(() => expect(field("phone")?.value).toContain("718-555-0142"));
     },
   );
 });

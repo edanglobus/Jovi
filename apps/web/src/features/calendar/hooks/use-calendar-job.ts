@@ -1,22 +1,22 @@
-// The calendar's job open in the side panel (B504). The panel needs the job's row, which the
-// calendar does not have: it is read from the Jobs table on the press, then as often as the calendar.
-import { type Calendar, type CalendarJob, codeOf } from "@jovi/shared";
+// The job open in the side panel of the calendar (B504) and Today (B623). The panel needs the job's
+// row, which these pages do not have: it is read from the Jobs table on the press, then as often as the calendar.
+import { codeOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { type JobPanelView, useJobPanel } from "../../jobs";
 import { useReturnFocus, useVisible } from "../../ui";
-import { readJobRow } from "../api";
+import { readJobRow, type SideJob } from "../api";
 import { CALENDAR, refreshEvery } from "../calendar";
 
 export interface CalendarJobView {
   /** The pressed job; null when none is open. */
-  job: CalendarJob | null;
+  job: SideJob | null;
   /** The business's, kept while another day or week loads; null when no job is open. */
   timeZone: string | null;
   panel: JobPanelView;
   /** Its row could not be read, or the job moved away. */
   isError: boolean;
-  onOpen: (job: CalendarJob) => void;
+  onOpen: (job: SideJob) => void;
   onClose: () => void;
   /** Another drawer takes its place: the focus is that one's, not the pressed job's. */
   onReplace: () => void;
@@ -24,13 +24,16 @@ export interface CalendarJobView {
   returnTo: () => HTMLElement | null;
 }
 
-type Held = { job: CalendarJob; timeZone: string; businessId: string };
+/** The page's jobs as last read, the same objects until they are read again. */
+export type SideJobs = { timeZone: string; jobs: readonly SideJob[] };
+
+type Held = { job: SideJob; timeZone: string; businessId: string };
 
 export function useCalendarJob(
   /** Null closes the panel for good: no access, or a calendar that must not show. */
   businessId: string | null,
   /** Undefined while it loads: the open job stays. */
-  calendar: Calendar | undefined,
+  calendar: SideJobs | undefined,
 ): CalendarJobView {
   const [held, setHeld] = useState<Held | null>(null);
   const visible = useVisible();
@@ -45,7 +48,7 @@ export function useCalendarJob(
   const timeZone = open?.timeZone ?? null;
   const row = useQuery({
     queryKey: ["jobs", CALENDAR, businessId, "row", job?.id],
-    queryFn: () => readJobRow(businessId as string, job as CalendarJob),
+    queryFn: () => readJobRow(businessId as string, job as SideJob),
     enabled: job !== null,
     refetchInterval: ({ state }) => refreshEvery({ visible, errorCode: codeOf(state.error) }),
     staleTime: 0,

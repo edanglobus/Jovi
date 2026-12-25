@@ -139,7 +139,7 @@ describe("web Customers v4 rows", () => {
 
     await openPage("/customers");
 
-    expect(cellsOf(pageRow("(718) 555-0142"))[0]).toEqual(["(718) 555-0142", "412 7th Ave"]);
+    expect(cellsOf(pageRow("718-555-0142"))[0]).toEqual(["718-555-0142", "412 7th Ave"]);
     expect(cellsOf(pageRow("New Caller"))).toEqual([["New Caller"], ["—"], ["0"], ["$0.00"]]);
   });
 

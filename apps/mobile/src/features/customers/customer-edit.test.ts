@@ -153,14 +153,14 @@ describe("edit", () => {
     const sheet = await openSheet();
 
     await sheet.type("Name", "Maria Diaz");
-    await sheet.type("Phone", "(555) 999-0000");
+    await sheet.type("Phone", "555-999-0000");
     await sheet.press("Save");
 
     expect(sheet.field("Phone")?.error).toBe("Another customer has this phone");
     expect(sheet.field("Name")?.value).toBe("Maria Diaz");
-    expect(sheet.field("Phone")?.value).toBe("(555) 999-0000");
+    expect(sheet.field("Phone")?.value).toBe("555-999-0000");
     expect(closed()).toBe(0);
-    await sheet.type("Phone", "(555) 999-0001");
+    await sheet.type("Phone", "555-999-0001");
     expect(sheet.field("Phone")?.error).toBeFalsy();
   });
 

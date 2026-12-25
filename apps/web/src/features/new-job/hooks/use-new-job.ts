@@ -25,6 +25,7 @@ import { dispatchCall, jobTypesQuery, readCustomer, readSuggestions, splitQuery 
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
 import {
+  changedPaths,
   emptyDraft,
   type FieldErrors,
   fillFromCustomer,
@@ -162,6 +163,13 @@ export function useNewJob({
     // Emptying its last field must not close the part under the person's hands.
     if (moreOpen) setMorePressed(true);
     isSlotOnly.current = false;
+    // A problem goes with the first change of its field; the next send checks again.
+    const fixed = changedPaths(draft, next);
+    if (fixed.some((path) => path in errors)) {
+      setErrors(
+        Object.fromEntries(Object.entries(errors).filter(([path]) => !fixed.includes(path))),
+      );
+    }
     setDraft(next);
     keep(next);
   };

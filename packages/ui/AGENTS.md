@@ -61,6 +61,7 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 | `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                           |
 | `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                                   |
 | `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                         |
+| `PhoneInput`    | `Input` props; `onChangeText` gets a US number as 718-555-0142 while it is typed (B621). Every phone field is one                                            |
 | `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                           |
 | `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                           |
 | `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                                        |
@@ -182,7 +183,9 @@ Same names on the phone (B350, above). Each takes its native element's props too
   and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
   the phone stories on `iphone`
 
-- `Select` (B380): `label`, `options` `{value, label}[]`, `hint?`, `error?`, native `select` props; the Input's look
+- `PhoneInput` (B621): `Input` props with `value` and `onValueChange`; writes a US number as 718-555-0142 while it is typed. Every phone field of the web is one
+- `DatePicker` (B625): `label`, `value` ("yyyy-mm-dd" or ""), `onValueChange`, `placeholder`, `today`, `min?`, `words` `{earlier, later, today}`, `name?`, `hint?`, `error?`: the field opens a month
+- `Select` (B380): `label`, `options` `{value, label, group?}[]` (`group`: options under one heading), `hint?`, `error?`, native `select` props; the Input's look
 - `ChoiceChips` (B380): the phone's props (`label`, `choices`, `picked`, `onPick`: `null` when the picked one is
   pressed again, `error?`, `disabled?`) and `more?` `{label, onMore}`, a last chip that brings the rest
 - `errorPath` on a field puts the request's field name on its error line (`data-error`)
@@ -283,20 +286,20 @@ string, `packages/ui` never calls `t()`.
 Text props only, as the composites. The app can't style with classes (`styles.css` scans only
 `src/web`), so the shell's layout lives here.
 
-| Name          | Props                                                                                                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                                   |
-| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                                      |
-| `StatStrip`   | `items` `{label, value, line?, bars?}[]`, `divided?` (lines between them, B465): numbers in one card (B346), `bars` `{size, title, top?}[]` the months behind it, `title` read aloud (B460) |
-| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                                  |
-| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330)                          |
-| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                                       |
-| `GroupCard`   | `title`, `line?` (under it), `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                                |
-| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column), `amountTone?` good \| bad (B346)                   |
-| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                                           |
-| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                                                     |
-| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                                                  |
-| `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `avatar?` (a name: a page about one person), `badge?`, `subtitle?`, `actions?` (row at the end); 32 px under it               |
+| Name          | Props                                                                                                                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NavItem`     | `label`, `icon`, `href`, `active?`, `collapsed?`, `render?` (router link element: gets href, class, aria)                                                                                                                                                          |
+| `ButtonLink`  | `href`, `variant`, `size`, `icon?` as `Button`, `children`, `render?` as `NavItem`; for a place to go or `tel:` (B346)                                                                                                                                             |
+| `StatStrip`   | `items` `{label, value, line?, bars?}[]`, `divided?` (lines between them, B465): numbers in one card (B346), `bars` `{size, title, top?}[]` the months behind it, `title` read aloud (B460)                                                                        |
+| `ProgressBar` | `label` (read aloud), `value`, `max`; shows no text (B330)                                                                                                                                                                                                         |
+| `StepTile`    | An `<li>`: `icon`, `mark` ("Step 3"), `title`, `line`, `done?`, `href?` + `render?` or `onOpen?` (the whole tile opens), `action?` (the next step's button) (B330)                                                                                                 |
+| `FilterChips` | `note?` ("Showing 8 of 128 jobs"), `chips` `{id, label, removeLabel, onRemove}[]`, `clear?` `{label, onClear}` (B345)                                                                                                                                              |
+| `GroupCard`   | `title`, `line?` (under it), `action?`, `children` (`ListRow`s), `note?` (calm line under the rows or in their place) (B346)                                                                                                                                       |
+| `ListRow`     | `title`, `line?`, `tone?` neutral \| warning, `time?`, `bar?` (Badge tone), `avatar?` (name), `end?`, `amount?` (null keeps the column), `amountTone?` good \| bad, `onOpen?` (the title is a button over the whole row, `end` buttons stay above it, B623) (B346) |
+| `Sidebar`     | `label` (names the `<nav>`), `collapsed?` (264 or 72 wide), `top?`, `children` (items), `bottom?`                                                                                                                                                                  |
+| `SidebarCard` | `name` (avatar sm), `detail?`, `trailing?`, `collapsed?`, `bordered?` (card, radius 12)                                                                                                                                                                            |
+| `Logo`        | `label` ("Servlex", read once), `mark` (icon), `collapsed?` (icon only, the word stays for screen readers)                                                                                                                                                         |
+| `PageHeader`  | `title` (`<h1>` heading-1), `eyebrow?` (the way back, above), `avatar?` (a name: a page about one person), `badge?`, `subtitle?`, `actions?` (row at the end); 32 px under it                                                                                      |
 
 - A done `StepTile` is one line under 600 px. `FilterChips` with nothing to show draws nothing. A search
   `Input` (`type="search"`) is a pill. `Segmented` stays on one line and scrolls sideways

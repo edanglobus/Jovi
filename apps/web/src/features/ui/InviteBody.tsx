@@ -11,6 +11,7 @@ import {
   DrawerPerson,
   FormNote,
   Input,
+  PhoneInput,
   Segmented,
 } from "@jovi/ui/web";
 import type { CSSProperties } from "react";
@@ -44,6 +45,7 @@ type FieldsProps = {
 function ContactFields({ invite, size }: FieldsProps) {
   const { form, errors } = invite;
   const byEmail = form.channel === "email";
+  const common = { size, id: invite.ids.contact, autoComplete: "off" };
   return (
     <>
       <Segmented
@@ -53,17 +55,24 @@ function ContactFields({ invite, size }: FieldsProps) {
         value={form.channel}
         onValueChange={invite.onChannel}
       />
-      <Input
-        size={size}
-        key={byEmail ? "email" : "phone"}
-        id={invite.ids.contact}
-        label={t(byEmail ? "team.way.email" : "team.invite.phone")}
-        type={byEmail ? "email" : "tel"}
-        autoComplete="off"
-        value={byEmail ? form.email : form.phone}
-        error={byEmail ? errors.email : errors.phone}
-        onChange={(event) => invite.onContact(event.target.value)}
-      />
+      {byEmail ? (
+        <Input
+          {...common}
+          label={t("team.way.email")}
+          type="email"
+          value={form.email}
+          error={errors.email}
+          onChange={(event) => invite.onContact(event.target.value)}
+        />
+      ) : (
+        <PhoneInput
+          {...common}
+          label={t("team.invite.phone")}
+          value={form.phone}
+          error={errors.phone}
+          onValueChange={invite.onContact}
+        />
+      )}
     </>
   );
 }

@@ -274,7 +274,7 @@ describe("member drawer", () => {
     const panel = drawer();
     expect(words(panel?.querySelector("h2"))).toBe("Dani Levi");
     expect(words(panel)).toContain("Technician · active");
-    expect(words(panel)).toContain("(214) 555-0142");
+    expect(words(panel)).toContain("214-555-0142");
   });
 
   it("Given an owner row or an invite row, when it shows, then no tech opens: the owner's opens nothing, the invite's its own panel (B479)", async () => {
@@ -586,7 +586,7 @@ describe("member action errors", () => {
 
     expect(drawer()).toBeNull();
     expect(confirm()).toBeNull();
-    for (const old of ["Avi Cohen", "Dani Levi", "(214) 555-0142", "Mike Ortiz"]) {
+    for (const old of ["Avi Cohen", "Dani Levi", "214-555-0142", "Mike Ortiz"]) {
       expect(shown()).not.toContain(old);
     }
   });
@@ -755,10 +755,10 @@ describe("erase card", () => {
     world.dani = member({ active: false, name: null });
     await open();
 
-    await press(rowOf("(214) 555-0142"));
+    await press(rowOf("214-555-0142"));
 
-    expect(words(drawer())).toContain("Erases (214) 555-0142's data in your business.");
-    expect(inDrawer("Erase (214) 555-0142's data")).toBeDefined();
+    expect(words(drawer())).toContain("Erases 214-555-0142's data in your business.");
+    expect(inDrawer("Erase 214-555-0142's data")).toBeDefined();
   });
 
   it("Given the Erase card, when the owner presses Erase Dani's data, then the \"Erase Dani's data?\" confirm shows the can't be undone words, \"Erases Dani's data in your business\", Keep data and Erase for good, and nothing is sent", async () => {
@@ -876,7 +876,7 @@ describe("erase errors", () => {
     for (const seen of [after403, { drawer: drawer(), confirm: confirm(), shown: shown() }]) {
       expect(seen.drawer).toBeNull();
       expect(seen.confirm).toBeNull();
-      for (const old of ["Avi Cohen", "Dani Levi", "(214) 555-0142", "Mike Ortiz"]) {
+      for (const old of ["Avi Cohen", "Dani Levi", "214-555-0142", "Mike Ortiz"]) {
         expect(seen.shown).not.toContain(old);
       }
     }

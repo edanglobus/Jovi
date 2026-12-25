@@ -600,4 +600,23 @@ describe("Job type picker (design 252:9008)", () => {
 
     expect(outcome).toEqual({ kind: "gone", message: "This job can't be edited anymore." });
   });
+
+  // Spec: agent-os/specs/2026-12-25-1700-qa-form-fixes (B622)
+  it("Given a type with a required field, when it is saved empty, then the field says Required and nothing is sent; filled, it goes with the type", async () => {
+    const what = { key: "what", label: "What is the job?", type: "text", required: true } as const;
+    const api = fakeCall({ editJob: [edited] });
+    const flow = flowFor(api);
+    flow.pickJobType({ ...waterHeater, name: "Other" });
+
+    await flow.save([what]);
+    const refused = flow.view(now).fieldErrors;
+    flow.typeField("what", "Gate hinge");
+    const outcome = await flow.save([what]);
+
+    expect(refused).toEqual({ "customFields.what": "Required" });
+    expect(outcome).toEqual({ kind: "edited" });
+    expect(api.sent.map((one) => one.input.body)).toEqual([
+      { businessId: BUSINESS, jobTypeId: WATER_HEATER, customFields: { what: "Gate hinge" } },
+    ]);
+  });
 });

@@ -920,7 +920,11 @@ export {
   optionalFields,
   requiredFields,
   shownJobTypes,
+  type TypedFields,
   todayIn,
+  typedFieldProblems,
+  typedFieldsOf,
+  typedFieldValues,
   type When,
   whenChoices,
 } from "./new-job";
@@ -939,6 +943,7 @@ export {
   phoneSchema,
   smsUrl,
   toE164,
+  typedPhone,
   whatsAppUrl,
 } from "./phone";
 // How big a photo is sent (B171, for the web too since B321).

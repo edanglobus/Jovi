@@ -73,6 +73,12 @@ const jobType = (id: string, name: string, durationMinutes: number): JobType => 
   fields: [],
 });
 
+const OTHER = "0193b6a0-7c00-7000-8000-0000000000e9";
+const other: JobType = {
+  ...jobType(OTHER, "Other", 60),
+  fields: [{ key: "what", label: "What is the job?", type: "text", required: true }],
+};
+
 const row = (parts: Partial<JobListItem> = {}): JobListItem => ({
   id: JOB,
   businessId: A,
@@ -154,7 +160,9 @@ function answersFor(rowNow: JobListItem, detailNow: JobDetail) {
         jobs: [],
       }),
     listJobTypes: () =>
-      ok({ jobTypes: [jobType(AC, "AC service call", 90), jobType(LOCKOUT, "Lockout", 30)] }),
+      ok({
+        jobTypes: [jobType(AC, "AC service call", 90), jobType(LOCKOUT, "Lockout", 30), other],
+      }),
   };
   return {
     /** What the reads answer after a save. */
@@ -304,11 +312,11 @@ describe("Web Edit job drawer (B273)", () => {
 
     expect(drawerText()).toContain(`Edit job · ${NO}`);
     expect(drawerText()).toContain(`${NO} · Dani · offered jobs get the new time`);
-    expect([picked("jobTypeId"), picked("date"), picked("startTime")]).toEqual([
-      "AC service call",
-      "Today, Dec 20",
-      "4:30 PM",
-    ]);
+    expect([
+      picked("jobTypeId"),
+      words(drawer()?.querySelector('[name="date"]')),
+      picked("startTime"),
+    ]).toEqual(["AC service call", "Today, Dec 20", "4:30 PM"]);
     expect(chips().map((one) => words(one))).toEqual(["1 h", "1 h 30 min", "2 h", "Other"]);
     expect(pickedChips()).toEqual(["1 h 30 min"]);
     expect(drawerText()).toContain(
@@ -453,6 +461,32 @@ describe("Web Edit job drawer (B273)", () => {
     expect(edits()).toHaveLength(1);
     expect(drawerText()).toContain(`Edit job · ${NO}`);
     expect(picked("startTime")).toBe("5:00 PM");
+  });
+
+  // Spec: agent-os/specs/2026-12-25-1700-qa-form-fixes (B622)
+  it("Given Other is picked, then What is the job? shows; empty it stops the save and says so, filled it is sent", async () => {
+    await openEdit();
+    await choose("jobTypeId", "Other");
+    const what = () => drawer()?.querySelector<HTMLInputElement>('[name="customFields.what"]');
+    const label = words(what()?.closest("div")?.parentElement);
+
+    await press(inDrawer("Save changes"));
+    const problem = words(drawer()?.querySelector('[data-error="customFields.what"]'));
+    const before = edits().length;
+    act(() => {
+      const box = what() as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(box, "Gate");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press(inDrawer("Save changes"));
+
+    expect(label).toContain("What is the job?");
+    expect([problem, before]).toEqual(["Required", 0]);
+    expect(edits()[0]?.body).toEqual({
+      businessId: A,
+      jobTypeId: OTHER,
+      customFields: { what: "Gate" },
+    });
   });
 
   it("Given a job type with a required custom field, when the save answers 400 with path `customFields.<key>`, then its message shows under Job type and the drawer stays in Edit job", async () => {

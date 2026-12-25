@@ -3,6 +3,7 @@
 // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short
 import { businessClock } from "./calendar/calendar";
 import type { CustomerLookup } from "./contract/customers";
+import type { CustomFieldList, CustomFields } from "./contract/jobs";
 import { oneLine } from "./control-characters";
 import type { FieldDefinition } from "./trade-packs";
 
@@ -94,3 +95,46 @@ export const isLastAddress = (
   address: string,
   customer: Pick<CustomerLookup, "lastAddress"> | null,
 ): boolean => !isBlank(address) && address === customer?.lastAddress;
+
+/** Custom fields as a form holds them: numbers as typed text. */
+export type TypedFields = Record<string, string | boolean>;
+
+/** A saved job's fields, to change in a form. */
+export const typedFieldsOf = (saved: CustomFieldList): TypedFields =>
+  Object.fromEntries(
+    saved.map(({ key, value }) => [key, typeof value === "number" ? String(value) : value]),
+  );
+
+const isNumberText = (value: string | boolean) =>
+  typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim());
+
+/** Required fields left empty and number fields holding text, by request path. */
+export function typedFieldProblems(
+  typed: TypedFields,
+  fields: readonly FieldDefinition[],
+): Record<string, "required" | "numberInvalid"> {
+  const problems: Record<string, "required" | "numberInvalid"> = {};
+  for (const field of fields) {
+    const value = typed[field.key];
+    const path = `customFields.${field.key}`;
+    if (value === undefined || isBlank(value)) {
+      if (field.required) problems[path] = "required";
+    } else if (field.type === "number" && !isNumberText(value)) problems[path] = "numberInvalid";
+  }
+  return problems;
+}
+
+/** What is sent: only these fields, blanks left out, numbers as numbers. */
+export function typedFieldValues(
+  typed: TypedFields,
+  fields: readonly FieldDefinition[],
+): CustomFields {
+  const values: CustomFields = {};
+  for (const field of fields) {
+    const value = typed[field.key];
+    if (value === undefined || isBlank(value)) continue;
+    if (typeof value !== "string") values[field.key] = value;
+    else values[field.key] = field.type === "number" ? Number(value.trim()) : oneLine(value);
+  }
+  return values;
+}

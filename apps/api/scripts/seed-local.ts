@@ -67,6 +67,9 @@ async function main() {
       return outcome(row as never);
     });
     if (invite === "created") {
+      // Joining needs an account; the apps make it at sign up, which the test codes skip.
+      await sql`insert into identity.users (id, name, phone)
+        values (${techId}, ${demo.tech.name}, ${demo.tech.phone}) on conflict (id) do nothing`;
       const joined = await asCaller(sql, techId, async (tx) => {
         const [row] = await tx`select identity.join_invite(decode(${hash}, 'hex')) as answer`;
         return outcome(row as never);
