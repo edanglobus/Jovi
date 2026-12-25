@@ -18902,11 +18902,6 @@ paths:
                           minimum: 0
                           maximum: 9007199254740991
                           description: Every job of the group, also past the ones listed
-                        otherCents:
-                          type: integer
-                          minimum: -9007199254740991
-                          maximum: 9007199254740991
-                          description: "Open entries without a job: their own line, not counted as jobs"
                         settledAt:
                           anyOf:
                             - type: string
@@ -18964,7 +18959,7 @@ paths:
                                     minimum: -9007199254740991
                                     maximum: 9007199254740991
                                   - type: "null"
-                                description: What the tech keeps; null on an owner's own job, or without job.view_all
+                                description: What the tech keeps; null on an owner's job with no split, or without job.view_all
                               settledAt:
                                 anyOf:
                                   - type: string
@@ -18973,7 +18968,7 @@ paths:
                                   - type: "null"
                                 description:
                                   In the customers group, when the job was settled up with its tech; null while that is
-                                  open, and on an owner's own job
+                                  open, and on a job with no split
                               bothOpen:
                                 type: boolean
                                 description: "Open with the tech and with the customer: in both groups. false without job.close"
@@ -19040,7 +19035,6 @@ paths:
                         - techName
                         - totalCents
                         - jobCount
-                        - otherCents
                         - settledAt
                         - jobs
                       additionalProperties: false

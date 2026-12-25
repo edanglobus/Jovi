@@ -3,49 +3,59 @@
 -- Assumed: ledger.jobs_to_settle(business, per_group) answers {outcome: "not_found"} or
 --   {outcome: "ok", counts: {all, techs, customers},
 --    totals: {techs_owe_cents, you_owe_cents, customers_owe_cents (null without job.close)},
---    groups: [{kind: "customers"|"tech", tech_id, tech_name, total_cents, job_count, other_cents,
+--    groups: [{kind: "customers"|"tech", tech_id, tech_name, total_cents, job_count,
 --      settled_at, jobs: [{job_id, job_number, job_type_name, customer_name, closed_at, cents,
 --                          address, tech_id, tech_name, tech_percent, settled_at, both_open,
 --                          invoice: null | {id, number, days}}]}]}
 --   groups: customers first (oldest invoice first), then techs by the size of the balance; a tech's
 --   jobs newest first. Without balance.view_all it raises 42501.
--- An entry without a job is not tested: ledger.entries refuses one today.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(26);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b669 ' || name)::uuid $$;
 
 -- Business a: Olive (owner), Vera (only balance.view_all), Ann (tech), Dan (tech who left).
+-- Nocust, Noall and Noclose hold every right but one: customer.view, job.view_all, job.close.
 -- b: Bob's, where Dan has 60 jobs open on both sides. c: Olive, nothing open.
+-- d: Olive's, with money open with herself, as from a job closed before owners had no split.
 insert into auth.users (id, phone, phone_confirmed_at)
   select pg_temp.id(p), '+1555669' || n, now()
-    from (values ('olive', '0001'), ('vera', '0002'), ('ann', '0003'), ('dan', '0004'), ('bob', '0005')) x(p, n);
+    from (values ('olive', '0001'), ('vera', '0002'), ('ann', '0003'), ('dan', '0004'), ('bob', '0005'),
+                 ('nocust', '0006'), ('noall', '0007'), ('noclose', '0008')) x(p, n);
 insert into identity.users (id, phone, name)
   select pg_temp.id(p), '+1555669' || n, initcap(p)
-    from (values ('olive', '0001'), ('vera', '0002'), ('ann', '0003'), ('dan', '0004'), ('bob', '0005')) x(p, n);
+    from (values ('olive', '0001'), ('vera', '0002'), ('ann', '0003'), ('dan', '0004'), ('bob', '0005'),
+                 ('nocust', '0006'), ('noall', '0007'), ('noclose', '0008')) x(p, n);
 insert into identity.businesses (id, name, time_zone, default_tech_percent)
-  select pg_temp.id(b), b, 'America/New_York', 40 from unnest(array['a', 'b', 'c']) b;
+  select pg_temp.id(b), b, 'America/New_York', 40 from unnest(array['a', 'b', 'c', 'd']) b;
 insert into identity.roles (id, business_id, key, name)
-  select pg_temp.id(b || 'owner'), pg_temp.id(b), 'owner', 'Owner' from unnest(array['a', 'b', 'c']) b
+  select pg_temp.id(b || 'owner'), pg_temp.id(b), 'owner', 'Owner' from unnest(array['a', 'b', 'c', 'd']) b
   union all select pg_temp.id('viewer'), pg_temp.id('a'), 'helper', 'Viewer'
-  union all select pg_temp.id('tech'), pg_temp.id('a'), 'technician', 'Tech';
+  union all select pg_temp.id('tech'), pg_temp.id('a'), 'technician', 'Tech'
+  union all select pg_temp.id(r), pg_temp.id('a'), r, r from unnest(array['nocust', 'noall', 'noclose']) r;
 insert into identity.role_permissions (business_id, role_id, permission_key)
   select pg_temp.id(b), pg_temp.id(b || 'owner'), key
-    from identity.permissions, unnest(array['a', 'b', 'c']) b
+    from identity.permissions, unnest(array['a', 'b', 'c', 'd']) b
+  union all select pg_temp.id('a'), pg_temp.id(r), p.key
+    from identity.permissions p
+    join (values ('nocust', 'customer.view'), ('noall', 'job.view_all'), ('noclose', 'job.close')) x(r, lacks)
+      on p.key <> x.lacks
   union all select pg_temp.id('a'), pg_temp.id('viewer'), 'balance.view_all'
   union all select pg_temp.id('a'), pg_temp.id('tech'), k from unnest(array['balance.view_own', 'job.close']) k;
 insert into identity.memberships (business_id, user_id, role_id, active)
   select pg_temp.id(b), pg_temp.id(p), pg_temp.id(r), active
     from (values ('a', 'olive', 'aowner', true), ('a', 'vera', 'viewer', true), ('a', 'ann', 'tech', true),
-                 ('a', 'dan', 'tech', false), ('b', 'bob', 'bowner', true), ('c', 'olive', 'cowner', true))
+                 ('a', 'dan', 'tech', false), ('b', 'bob', 'bowner', true), ('c', 'olive', 'cowner', true),
+                 ('d', 'olive', 'downer', true), ('a', 'nocust', 'nocust', true),
+                 ('a', 'noall', 'noall', true), ('a', 'noclose', 'noclose', true))
          x(b, p, r, active);
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes)
-  select pg_temp.id(b || 'type'), pg_temp.id(b), 'rekey', 'Rekey', 'key', 30 from unnest(array['a', 'b', 'c']) b;
+  select pg_temp.id(b || 'type'), pg_temp.id(b), 'rekey', 'Rekey', 'key', 30 from unnest(array['a', 'b', 'c', 'd']) b;
 insert into customers.customers (id, business_id, phone, name, last_address, job_count)
   select pg_temp.id(b || 'cust'), pg_temp.id(b), '+15551669001', 'Grace', '7 Cedar Ct', 1
-    from unnest(array['a', 'b', 'c']) b;
+    from unnest(array['a', 'b', 'c', 'd']) b;
 
 set local session_replication_role = replica;
 
@@ -91,7 +101,7 @@ returns void language sql as $$
 $$;
 
 -- j1 open; j2 settled, invoice 14 days unpaid; j3 open with a correction; j4 open on both sides;
--- j5 done by the owner alone, with the entry its close writes; j6 canceled with an unpaid invoice; j7 Dan's; j8 paid invoice, settled.
+-- j5 done by the owner alone, whose close moves 0; j6 canceled with an unpaid invoice; j7 Dan's; j8 paid invoice, settled.
 select pg_temp.job('a', 'j1', 'ann', 6), pg_temp.job('a', 'j2', 'ann', 14), pg_temp.job('a', 'j3', 'ann', 4),
        pg_temp.job('a', 'j4', 'ann', 2), pg_temp.job('a', 'j5', 'olive', 2),
        pg_temp.job('a', 'j6', 'ann', 1, 'canceled'), pg_temp.job('a', 'j7', 'dan', 3),
@@ -101,7 +111,7 @@ select pg_temp.entry('a', 'e1', 'j1', 'ann', 4000),
        pg_temp.entry('a', 'e3', 'j3', 'ann', 9000, 'job', true),
        pg_temp.entry('a', 'e4', 'j3', 'ann', 500, 'correction'),
        pg_temp.entry('a', 'e5', 'j3', 'ann', -200, 'correction'),
-       pg_temp.entry('a', 'e6', 'j4', 'ann', -900), pg_temp.entry('a', 'e9', 'j5', 'olive', -6000),
+       pg_temp.entry('a', 'e6', 'j4', 'ann', -900), pg_temp.entry('a', 'e9', 'j5', 'olive', 0),
        pg_temp.entry('a', 'e7', 'j7', 'dan', -700),
        pg_temp.entry('a', 'e8', 'j8', 'ann', 50, 'job', true);
 select pg_temp.invoice('a', 'j2', 32000, 14), pg_temp.invoice('a', 'j4', 9500, 0),
@@ -109,6 +119,16 @@ select pg_temp.invoice('a', 'j2', 32000, 14), pg_temp.invoice('a', 'j4', 9500, 0
 select pg_temp.job('b', 'n' || n, 'dan', n), pg_temp.entry('b', 'b' || n, 'n' || n, 'dan', 100),
        pg_temp.invoice('b', 'n' || n, 1000, n)
   from generate_series(1, 60) n;
+
+-- c: the owner's zero job. d: d1 has an old split, d2 sums to zero, d3 moved 0 and was in a settle-up.
+select pg_temp.job('c', 'z1', 'olive', 1), pg_temp.entry('c', 'ez1', 'z1', 'olive', 500),
+       pg_temp.entry('c', 'ez2', 'z1', 'olive', -500, 'correction');
+select pg_temp.job('d', 'd1', 'olive', 3), pg_temp.job('d', 'd2', 'olive', 2), pg_temp.job('d', 'd3', 'olive', 1);
+select pg_temp.entry('d', 'ed1', 'd1', 'olive', -6000), pg_temp.entry('d', 'ed2', 'd2', 'olive', 700),
+       pg_temp.entry('d', 'ed3', 'd2', 'olive', -700, 'correction'),
+       pg_temp.entry('d', 'ed4', 'd3', 'olive', 0, 'job', true);
+select pg_temp.invoice('d', 'd1', 1000, 1), pg_temp.invoice('d', 'd3', 500, 0);
+update jobs.jobs set tech_percent = 35 where id = pg_temp.id('dd1');
 
 set local session_replication_role = origin;
 grant usage on schema extensions to jovi_api;
@@ -132,8 +152,8 @@ end
 $$;
 create temp table read as
   select person || ' ' || b as who, pg_temp.asked(person, b) as answer
-    from (values ('olive', 'a'), ('vera', 'a'), ('ann', 'a'), ('olive', 'b'), ('bob', 'b'), ('olive', 'c'))
-         x(person, b);
+    from (values ('olive', 'a'), ('vera', 'a'), ('ann', 'a'), ('olive', 'b'), ('bob', 'b'), ('olive', 'c'),
+                 ('olive', 'd'), ('nocust', 'a'), ('noall', 'a'), ('noclose', 'a')) x(person, b);
 
 create function pg_temp.answer(asker text) returns jsonb language sql as
   $$ select answer from read where who = asker $$;
@@ -164,8 +184,8 @@ select is(pg_temp.answer('olive a') -> 'counts', '{"all": 5, "techs": 4, "custom
   'Given a job open with both the tech and the customer, when it is counted, then All counts it once and each side once');
 select is(
   jsonb_build_array(pg_temp.grp('olive a', 'ann') -> 'total_cents',
-                    pg_temp.grp('olive a', 'ann') -> 'job_count', pg_temp.grp('olive a', 'ann') -> 'other_cents'),
-  '[3400, 3, 0]'::jsonb,
+                    pg_temp.grp('olive a', 'ann') -> 'job_count'),
+  '[3400, 3]'::jsonb,
   'Given a tech group, when it is summed, then the lines add up to its title');
 select is(pg_temp.grp('olive a', 'dan') -> 'total_cents', '-700'::jsonb,
   'Given a person who left with an open balance, when the list opens, then they are in it');
@@ -184,7 +204,22 @@ select is(pg_temp.answer('olive a') -> 'totals',
   'Given open money on every side, then the totals are what techs owe, what you owe and what customers owe');
 select is(pg_temp.answer('olive c'),
   '{"outcome": "ok", "counts": {"all": 0, "techs": 0, "customers": 0}, "totals": {"techs_owe_cents": 0, "you_owe_cents": 0, "customers_owe_cents": 0}, "groups": []}'::jsonb,
-  'Given no open money, when the list opens, then it says "All settled"');
+  'Given no open money but an owner''s job that sums to 0, when the list opens, then it says "All settled"');
+-- An owner's open balance: listBalances shows it and a settle-up can close it.
+select is(
+  (select jsonb_agg(jsonb_build_array(g ->> 'kind', g -> 'tech_name', g -> 'total_cents', g -> 'job_count',
+                                      jsonb_array_length(g -> 'jobs')) order by n)
+     from jsonb_array_elements(pg_temp.answer('olive d') -> 'groups') with ordinality x(g, n)),
+  '[["customers", null, 1500, 2, 2], ["tech", "Olive", -6000, 1, 1]]'::jsonb,
+  'Given an owner with an open balance that is not 0, when the list opens, then they have a group, without their jobs that sum to 0');
+select is(
+  jsonb_build_array(pg_temp.answer('olive d') -> 'counts', pg_temp.answer('olive d') -> 'totals' -> 'techs_owe_cents',
+    (select jsonb_agg(jsonb_build_array(j ->> 'job_id' = pg_temp.id('dd1')::text, j -> 'tech_percent', j -> 'both_open',
+                                        j -> 'settled_at') order by n, m)
+       from jsonb_array_elements(pg_temp.answer('olive d') -> 'groups') with ordinality x(g, n),
+            jsonb_array_elements(g -> 'jobs') with ordinality y(j, m))),
+  '[{"all": 2, "techs": 1, "customers": 2}, 6000, [[true, 35, true, null], [false, null, false, null], [true, 35, true, null]]]'::jsonb,
+  'Given an owner''s job with an old split, then it counts as any open job and says what they kept; one without a split has no percent and is never settled');
 select is(pg_temp.answer('ann a'), '{"error": "42501"}'::jsonb,
   'Given a caller without `balance.view_all`, then the database refuses');
 select is(
@@ -217,6 +252,19 @@ select is(
                     pg_temp.line('vera a', 'ann', 'j4') -> 'tech_percent', pg_temp.line('vera a', 'ann', 'j4') -> 'both_open'),
   '[null, null, null, false]'::jsonb,
   'Given a caller without `customer.view`, `job.view_all` or `job.close`, then no name, address, percent or word of an unpaid invoice');
+-- One right missing each, so a check on the wrong right fails.
+create function pg_temp.sees(asker text) returns jsonb language sql as $$
+  select jsonb_build_array(l -> 'customer_name', l -> 'address', l -> 'tech_percent', l -> 'both_open',
+                           pg_temp.grp(asker, null) -> 'job_count',
+                           pg_temp.answer(asker) -> 'totals' -> 'customers_owe_cents')
+    from pg_temp.line(asker, 'ann', 'j4') l
+$$;
+select is(pg_temp.sees('nocust a'), '[null, null, 0, true, 2, 41500]'::jsonb,
+  'Given a caller who lacks only `customer.view`, then only the name and address are hidden');
+select is(pg_temp.sees('noall a'), '["Grace", "7 Cedar Ct", null, true, 2, 41500]'::jsonb,
+  'Given a caller who lacks only `job.view_all`, then only the percent is hidden');
+select is(pg_temp.sees('noclose a'), '["Grace", "7 Cedar Ct", 0, false, null, null]'::jsonb,
+  'Given a caller who lacks only `job.close`, then only the unpaid invoices are hidden');
 select is(pg_temp.answer('olive b'), '{"outcome": "not_found"}'::jsonb,
   'Given another business, when it asks, then not found');
 select is(
@@ -232,8 +280,8 @@ select is(
 select is(
   (select array_agg(format('%s %s %s', p.prosecdef, p.provolatile, p.proconfig)) from pg_proc p
     where p.pronamespace = 'ledger'::regnamespace and p.proname = 'jobs_to_settle'),
-  array['t s {"search_path=\"\"",jit=off}'],
-  '`ledger.jobs_to_settle` is one definer function that only reads, in one snapshot, with an empty search path and no JIT (it cost over a second)');
+  array['t s {"search_path=\"\"",jit=off,plan_cache_mode=force_custom_plan}'],
+  '`ledger.jobs_to_settle` is one definer function that only reads, in one snapshot, with an empty search path, no JIT (it cost over a second) and a plan made for each call');
 
 select * from finish();
 rollback;

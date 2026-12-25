@@ -34,7 +34,6 @@ const groupRow = z
     tech_name: z.string().nullable(),
     total_cents: z.int(),
     job_count: z.int(),
-    other_cents: z.int(),
     settled_at: utcTime.nullable(),
     jobs: z.array(jobRow),
   })
@@ -45,7 +44,6 @@ const groupRow = z
       techName: g.tech_name,
       totalCents: g.total_cents,
       jobCount: g.job_count,
-      otherCents: g.other_cents,
       settledAt: g.settled_at,
       jobs: g.jobs.map((row) => ({
         jobId: row.job_id,

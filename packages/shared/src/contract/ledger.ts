@@ -367,12 +367,12 @@ export const jobToSettleSchema = z.object({
   techPercent: z
     .int()
     .nullable()
-    .describe("What the tech keeps; null on an owner's own job, or without job.view_all"),
+    .describe("What the tech keeps; null on an owner's job with no split, or without job.view_all"),
   settledAt: z.iso
     .datetime()
     .nullable()
     .describe(
-      "In the customers group, when the job was settled up with its tech; null while that is open, and on an owner's own job",
+      "In the customers group, when the job was settled up with its tech; null while that is open, and on a job with no split",
     ),
   bothOpen: z
     .boolean()
@@ -404,7 +404,6 @@ export const settleGroupSchema = z.object({
       "A tech: the balance, as listBalances (positive: the business owes the tech). Customers: what they owe",
     ),
   jobCount: z.int().min(0).describe("Every job of the group, also past the ones listed"),
-  otherCents: z.int().describe("Open entries without a job: their own line, not counted as jobs"),
   settledAt: z.iso.datetime().nullable().describe("The tech's last settle-up; null when none yet"),
   jobs: z
     .array(jobToSettleSchema)

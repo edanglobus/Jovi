@@ -15,7 +15,7 @@ language sql stable rows 20 set search_path = '' as $$
     join documents.invoices i on i.business_id = u.business_id and i.id = u.invoice_id
 $$;
 
--- Who runs the business. What an owner earns on a job they did stays in the business.
+-- Who runs the business. An owner has no split on a job they do (B641).
 create function identity.owner_ids(business uuid) returns uuid[]
 language sql stable set search_path = '' as $$
   select coalesce(array_agg(m.user_id), '{}')
@@ -56,11 +56,15 @@ revoke execute on function documents.unpaid_sent(uuid), identity.owner_ids(uuid)
 
 -- {outcome, counts, totals, groups}: customers first (only with job.close), then each tech by the
 -- size of the balance. One statement reads it all, so titles and jobs come from one snapshot.
--- An owner's own jobs are never under a tech, though ledger.balances lists them.
+-- An owner has a group only while their balance is not 0 (jobs closed before B641, a correction, a
+-- tech who became an owner): it is in ledger.balances and a settle-up can close it. Their jobs that
+-- sum to 0 are left out.
 -- jit off: Postgres can't guess how few entries are open and spends over a second compiling a read
--- of some 30 ms.
+-- of some 30 ms. force_custom_plan: after five calls in a session Postgres may keep one plan made
+-- for the average business, which is slower for a big one while the table statistics are old.
 create function ledger.jobs_to_settle(business uuid, per_group integer) returns jsonb
-language plpgsql stable security definer set search_path = '' set jit = off as $$
+language plpgsql stable security definer set search_path = '' set jit = off
+  set plan_cache_mode = force_custom_plan as $$
 declare
   zone text;
   today date;
@@ -86,20 +90,23 @@ begin
   owners := identity.owner_ids(jobs_to_settle.business);
   return (
     with open_moves as materialized (
-      -- The same open entries as ledger.balances, summed per job; job_id null: entries without one.
-      select e.tech_id, e.job_id, sum(e.cents)::bigint as cents
-        from ledger.entries e
-       where e.business_id = jobs_to_settle.business and e.tech_id <> all (owners)
-         and not exists (select 1 from ledger.settlement_entries se
-                          where se.business_id = jobs_to_settle.business and se.entry_id = e.id)
-       group by e.tech_id, e.job_id
+      -- The same open entries as ledger.balances, summed per job; every entry has a job.
+      select s.tech_id, s.job_id, s.cents
+        from (select e.tech_id, e.job_id, sum(e.cents)::bigint as cents,
+                     sum(sum(e.cents)) over (partition by e.tech_id) as balance
+                from ledger.entries e
+               where e.business_id = jobs_to_settle.business
+                 and not exists (select 1 from ledger.settlement_entries se
+                                  where se.business_id = jobs_to_settle.business and se.entry_id = e.id)
+               group by e.tech_id, e.job_id) s
+       where s.tech_id <> all (owners) or (s.balance <> 0 and s.cents <> 0)
     ), invoices as materialized (
       select u.job_id, u.sent_at, u.total_cents, u.invoice_id, u.number
         from documents.unpaid_sent(jobs_to_settle.business) u
        where sees_customers_owe
     ), job_rows as materialized (
       select r.* from jobs.money_rows(jobs_to_settle.business, array(
-        select o.job_id from open_moves o where o.job_id is not null
+        select o.job_id from open_moves o
         union select i.job_id from invoices i)) r
     ), unpaid as materialized (
       select i.job_id, i.total_cents, i.invoice_id, i.number as invoice_number,
@@ -109,8 +116,7 @@ begin
         join job_rows r on r.id = i.job_id and r.done
     ), techs as (
       select o.tech_id, identity.member_name(jobs_to_settle.business, o.tech_id) as tech_name,
-             sum(o.cents)::bigint as total_cents, count(o.job_id) as job_count,
-             coalesce(sum(o.cents) filter (where o.job_id is null), 0)::bigint as other_cents
+             sum(o.cents)::bigint as total_cents, count(*) as job_count
         from open_moves o
        group by o.tech_id
     ), lines as (
@@ -130,16 +136,18 @@ begin
                'customer_name', r.customer_name, 'address', r.address, 'closed_at', r.closed_at,
                'tech_id', r.tech_id,
                'tech_name', identity.member_name(jobs_to_settle.business, r.tech_id),
-               'tech_percent', case when r.tech_id <> all (owners) then r.tech_percent end,
+               -- 0 on an owner's job means no split; an old split still shows.
+               'tech_percent', case when r.tech_percent <> 0 or r.tech_id <> all (owners)
+                                    then r.tech_percent end,
                'cents', l.cents, 'both_open', l.both_open,
-               -- Only a job whose tech side is closed; an owner's own job has no such side.
-               'settled_at', case when l.group_tech is null and not l.both_open
-                                       and r.tech_id <> all (owners) then (
+               -- Only a job whose tech side is closed; an owner's job without a split has none.
+               'settled_at', case when l.group_tech is null and not l.both_open then (
                  select max(s.closed_at)
                    from ledger.entries e
                    join ledger.settlement_entries se on se.business_id = e.business_id and se.entry_id = e.id
                    join ledger.settlements s on s.business_id = e.business_id and s.id = se.settlement_id
-                  where e.business_id = jobs_to_settle.business and e.job_id = r.id) end,
+                  where e.business_id = jobs_to_settle.business and e.job_id = r.id
+                    and (e.cents <> 0 or r.tech_id <> all (owners))) end,
                'invoice', l.invoice) order by l.place) as jobs
         from lines l
         join job_rows r on r.id = l.job_id
@@ -147,16 +155,16 @@ begin
        group by l.group_tech
     ), groups as (
       select 0 as part, null::uuid as tech_id, null::text as tech_name,
-             sum(u.total_cents)::bigint as total_cents, count(*) as job_count, 0::bigint as other_cents
+             sum(u.total_cents)::bigint as total_cents, count(*) as job_count
         from unpaid u
       having count(*) > 0
       union all
-      select 1, t.tech_id, t.tech_name, t.total_cents, t.job_count, t.other_cents from techs t
+      select 1, t.tech_id, t.tech_name, t.total_cents, t.job_count from techs t
     )
     select jsonb_build_object(
       'outcome', 'ok',
       'counts', jsonb_build_object(
-        'all', (select count(*) from (select o.job_id from open_moves o where o.job_id is not null
+        'all', (select count(*) from (select o.job_id from open_moves o
                                       union select u.job_id from unpaid u) a),
         'techs', (select count(distinct o.job_id) from open_moves o),
         'customers', (select count(*) from unpaid)),
@@ -169,7 +177,7 @@ begin
         select coalesce(jsonb_agg(jsonb_build_object(
                  'kind', case g.part when 0 then 'customers' else 'tech' end,
                  'tech_id', g.tech_id, 'tech_name', g.tech_name, 'total_cents', g.total_cents,
-                 'job_count', g.job_count, 'other_cents', g.other_cents,
+                 'job_count', g.job_count,
                  'settled_at', (select max(s.closed_at) from ledger.settlements s
                                  where s.business_id = jobs_to_settle.business and s.tech_id = g.tech_id),
                  'jobs', coalesce(w.jobs, '[]'))

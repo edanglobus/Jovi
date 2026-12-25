@@ -111,7 +111,6 @@ describe("jobs to settle contract", () => {
     techName: "Dani",
     totalCents: -100,
     jobCount: 0,
-    otherCents: -100,
     settledAt: null,
     jobs: [],
   };

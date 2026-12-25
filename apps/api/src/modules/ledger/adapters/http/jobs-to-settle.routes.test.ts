@@ -42,7 +42,6 @@ const customers = {
   tech_name: null,
   total_cents: 9500,
   job_count: 1,
-  other_cents: 0,
   settled_at: null,
   jobs: [invoiceJob],
 };
@@ -50,9 +49,8 @@ const tech = {
   kind: "tech",
   tech_id: ANN,
   tech_name: "Ann",
-  total_cents: -3750,
+  total_cents: -4750,
   job_count: 1,
-  other_cents: 1000,
   settled_at: "2026-12-18T22:00:00+00:00",
   jobs: [{ ...row, cents: -4750, invoice: null }],
 };
@@ -60,7 +58,7 @@ const tech = {
 const full = {
   outcome: "ok",
   counts: { all: 1, techs: 1, customers: 1 },
-  totals: { techs_owe_cents: 3750, you_owe_cents: 0, customers_owe_cents: 9500 },
+  totals: { techs_owe_cents: 4750, you_owe_cents: 0, customers_owe_cents: 9500 },
   groups: [customers, tech],
 };
 
@@ -94,14 +92,13 @@ describe("GET /v1/jobs-to-settle", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as JobsToSettle;
     expect(body.counts).toEqual(full.counts);
-    expect(body.totals).toEqual({ techsOweCents: 3750, youOweCents: 0, customersOweCents: 9500 });
+    expect(body.totals).toEqual({ techsOweCents: 4750, youOweCents: 0, customersOweCents: 9500 });
     expect(body.groups[1]).toEqual({
       kind: "tech",
       techId: ANN,
       techName: "Ann",
-      totalCents: -3750,
+      totalCents: -4750,
       jobCount: 1,
-      otherCents: 1000,
       settledAt: "2026-12-18T22:00:00.000Z",
       jobs: [
         {

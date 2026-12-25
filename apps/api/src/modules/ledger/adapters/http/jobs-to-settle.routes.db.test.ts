@@ -169,7 +169,7 @@ const techOf = (answer: JobsToSettle, who: Person) =>
   answer.groups.find((group) => group.techId === who.userId);
 const ids = (group: SettleGroup | undefined) => (group?.jobs ?? []).map((job) => job.jobId).sort();
 const sum = (group: SettleGroup | undefined) =>
-  (group?.jobs ?? []).reduce((total, job) => total + job.cents, group?.otherCents ?? 0);
+  (group?.jobs ?? []).reduce((total, job) => total + job.cents, 0);
 
 async function openCents(s: Shop, jobId: string) {
   const [row] = await db.admin`
@@ -275,7 +275,6 @@ describe("GET /v1/jobs-to-settle on Postgres", () => {
     expect(answer.groups.map((group) => group.kind)).toEqual(["customers", "tech"]);
   });
 
-  // The ledger refuses an entry without a job today, so `otherCents` is 0 here.
   it("Given a tech with 6 jobs, when the group is summed, then the lines add up to its title, and to `listBalances`", async () => {
     const s = await shop();
     const jobs: string[] = [];
@@ -349,6 +348,29 @@ describe("GET /v1/jobs-to-settle on Postgres", () => {
     expect(answer.groups.map((group) => group.techId)).toEqual([s.ann.userId]);
     expect(ids(techOf(answer, s.ann))).toEqual([kept]);
     expect(answer.counts).toEqual({ all: 1, techs: 1, customers: 0 });
+  });
+
+  it("Given an owner with an open balance that is not 0, when the list opens, then they have a group with `listBalances`' balance, without their jobs that sum to 0", async () => {
+    const s = await shop();
+    const jobId = await doneJob(s, "cash");
+    // Ann becomes an owner with her balance still open.
+    await db.admin`
+      update identity.memberships m set role_id = r.id
+        from identity.roles r
+       where m.business_id = ${s.businessId} and m.user_id = ${s.ann.userId}
+         and r.business_id = m.business_id and r.key = 'owner'`;
+    await doneJob(s, "cash", 20_000, s.owner);
+
+    const before = await list(s);
+    const listed = (await balances(s)).find((balance) => balance.techId === s.ann.userId);
+    await settle(s);
+    const after = await list(s);
+
+    expect(before.counts).toEqual({ all: 1, techs: 1, customers: 0 });
+    expect(before.groups.map((group) => group.techId)).toEqual([s.ann.userId]);
+    expect(ids(techOf(before, s.ann))).toEqual([jobId]);
+    expect(techOf(before, s.ann)?.totalCents).toBe(listed?.balanceCents);
+    expect(after.groups).toEqual([]);
   });
 
   it('Given no open money, when the list opens, then it says "All settled"', async () => {
