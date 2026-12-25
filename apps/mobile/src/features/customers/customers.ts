@@ -9,7 +9,7 @@ import {
   customerListName,
   DEFAULT_LOCALE,
   formatMoney,
-  type JobListItem,
+  type JobSearchRow,
   oneLine,
   statusWord,
   usPhoneText,
@@ -148,19 +148,25 @@ export function customerFacts(customer: CustomerCard, timeZone: string, now: Dat
   };
 }
 
-/** One job of the customer: "Lockout · #1042" over "Today, Dani, Done", and what a done one paid. */
-export function cardJobRow(job: JobListItem, timeZone: string, now: Date) {
+/** What an open job was quoted and a done one paid; nothing when canceled. */
+function jobMoney({ status, amountCents, quotedPriceCents }: JobSearchRow): string | undefined {
+  if (status === "done") return amountCents === null ? undefined : money(amountCents);
+  if (status === "canceled" || quotedPriceCents === null) return undefined;
+  return t("search.quote", { amount: money(quotedPriceCents) });
+}
+
+/** One job of the customer: "Lockout · #1042" over "Today, Dani, Done" and its notes, then its money. */
+export function cardJobRow(job: JobSearchRow, timeZone: string, now: Date) {
   const parts = [
     dayText(job.start, timeZone, now),
     ...(job.techId ? [personName(job.techName)] : []),
     t(`status.${statusWord(job.status)}`),
     originalText(job, timeZone),
   ];
-  const isPaid = job.status === "done" && job.amountCents !== null;
   return {
     title: t("search.rowTitle", { type: job.jobType.name, number: job.number }),
-    line: commas(parts),
-    amount: isPaid ? money(job.amountCents ?? 0) : undefined,
+    line: job.notes ? `${commas(parts)}\n${job.notes}` : commas(parts),
+    amount: jobMoney(job),
   };
 }
 

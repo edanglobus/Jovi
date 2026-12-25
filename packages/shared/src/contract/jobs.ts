@@ -1883,7 +1883,7 @@ export const searchJobs = defineRoute({
   body: jobSearchSchema,
   response: {
     status: 200,
-    schema: pageOf(jobListItemSchema).extend({
+    schema: pageOf(jobSearchRowSchema).extend({
       totals: z
         .array(
           z.object({

@@ -12597,6 +12597,20 @@ paths:
                               additionalProperties: false
                             - type: "null"
                           description: Null when nothing is owed, and without job.close in the business
+                        quotedPriceCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Open jobs only; null when not set, and without job.view_all in the business
+                        notes:
+                          description:
+                            Only when customerId is asked; null without job.view_all and customer.view in the
+                            business
+                          type:
+                            - string
+                            - "null"
                       required:
                         - id
                         - businessId
@@ -12614,6 +12628,8 @@ paths:
                         - amountCents
                         - paymentMethod
                         - unpaidInvoice
+                        - quotedPriceCents
+                        - notes
                       additionalProperties: false
                   nextCursor:
                     type:

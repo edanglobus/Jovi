@@ -5,6 +5,7 @@ import type {
   GetStarted,
   HistoryMonths,
   JobFilters,
+  JobListItem,
   JobSearch,
   JobSearchPage,
   LedgerEntry,
@@ -277,11 +278,14 @@ export interface ExportAuditRepo {
   recordCompareExport(userId: string, businessId: string, jobs: number): Promise<void>;
 }
 
+/** What the exports read of a page: the job list row, not the quote and notes the API adds (B580). */
+export type JobListPage = Omit<JobSearchPage, "items"> & { items: JobListItem[] };
+
 /** The job list as the jobs module answers it (its door's searchJobs), for the export. */
 export type JobListPort = (
   userId: string,
   input: JobSearch,
-) => Promise<Result<JobSearchPage, "bad_cursor">>;
+) => Promise<Result<JobListPage, "bad_cursor">>;
 
 export interface TimeZoneRepo {
   /** IANA zone of a business the caller is in; null when they are not. */
