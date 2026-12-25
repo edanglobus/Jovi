@@ -163,6 +163,22 @@ describe("Join sheet", () => {
     expect(outcome).toEqual({ kind: "joined", business: keyPro, href: "/" });
   });
 
+  it("Given a join with no answer, then the sheet says it can't tell if the person joined, and the session is not refreshed", async () => {
+    const { call } = fakeCall({ joinInvite: failure("service_unavailable") });
+    let refreshes = 0;
+    const refreshSession = async () => {
+      refreshes += 1;
+    };
+
+    const outcome = await joinBusiness({ mine: [], call, refreshSession, token: TOKEN });
+
+    expect(outcome).toEqual({
+      kind: "offline",
+      text: "No connection, so we can't tell if you joined. Try again when you're back online.",
+    });
+    expect(refreshes).toBe(0);
+  });
+
   it("Given the Join sheet, when the person taps Not now, then no join is sent and the invite stays open", () => {
     const store = createInviteTokenStore();
     store.keep(TOKEN);

@@ -63,9 +63,12 @@ export const applyChange = (
 
 export interface ChangeOutcome {
   settings: NotificationSetting[];
-  /** Said when the change was not saved. */
+  /** Said when the change was not saved, or no answer came. */
   message: string | null;
 }
+
+const notSaved = (code: string) =>
+  code === "service_unavailable" ? "common.noAnswer" : "notifications.notSaved";
 
 /**
  * The change to send for one business, and what to show when the answer comes. A locked
@@ -89,7 +92,7 @@ export function changeAction(
       const value = result.ok ? result.value.setting : setting;
       return {
         settings: shown.map((s) => (s.category === category ? value : s)),
-        message: result.ok ? null : t("notifications.notSaved"),
+        message: result.ok ? null : t(notSaved(result.error.code)),
       };
     },
   };
