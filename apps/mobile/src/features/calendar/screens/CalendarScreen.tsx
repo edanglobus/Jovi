@@ -133,11 +133,7 @@ function StateNote({ state, onTryAgain }: { state: CalendarState; onTryAgain: ()
       tone={state === "failed" || state === "offline" ? TONES[state] : "neutral"}
       title={words.title}
       body={words.body}
-      action={
-        words.tryAgain
-          ? { label: t("calendar.retry"), onPress: onTryAgain, variant: "accent" }
-          : null
-      }
+      action={words.tryAgain ? { label: t("calendar.retry"), onPress: onTryAgain } : null}
     />
   );
 }

@@ -44,6 +44,8 @@ const savedCustomer = (phone: unknown) => ({
   last_address: "1 Main St",
   job_count: 1,
   email: null,
+  company: null,
+  properties: [],
 });
 
 const createdOrReplay = (id: unknown) => (id === REPLAY ? "existing" : "created");
@@ -384,6 +386,8 @@ describe("job number in the answers", () => {
           last_address: "1 Main St",
           job_count: 1,
           email: null,
+          company: null,
+          properties: [],
         },
       };
     });

@@ -30,6 +30,7 @@ import { createMyScheduleRepo } from "./adapters/db/my-schedule.repo";
 import { createOwnJobsRepo } from "./adapters/db/own-jobs.repo";
 import { createPickedPlaces } from "./adapters/db/picked-places.repo";
 import { createSavedFiltersRepo } from "./adapters/db/saved-filters.repo";
+import { createUsualAreas } from "./adapters/db/usual-area.repo";
 import { mountJobRoutes } from "./adapters/http/jobs.routes";
 import { createAddressFinder } from "./adapters/maps/address-finder";
 import { addJobType } from "./application/add-job-type";
@@ -62,6 +63,7 @@ import { getMySchedule } from "./application/get-my-schedule";
 import { getWork } from "./application/get-work";
 import { listJobTypePercents } from "./application/list-job-type-percents";
 import { moveStatus } from "./application/move-status";
+import { createNearPoint } from "./application/near-point";
 import { placeLookup } from "./application/place-lookup";
 import { previewJobPercent } from "./application/preview-job-percent";
 import { resolveAddress } from "./application/resolve-address";
@@ -129,7 +131,11 @@ export function createJobsModule(deps: {
     searchJobsTable: searchJobsTable({ tables: createJobsTableRepo(deps.db) }),
     listSavedFilters: listSavedFilters({ savedFilters }),
     saveFilters: saveFilters({ savedFilters }),
-    suggestAddresses: suggestAddresses({ addresses, rights }),
+    suggestAddresses: suggestAddresses({
+      addresses,
+      rights,
+      nearPoint: createNearPoint({ addresses, areas: createUsualAreas(deps.db) }),
+    }),
     resolveAddress: resolveAddress({ addresses, rights, picks, logger: deps.logger }),
     createEstimate: createEstimate({ estimates }),
     getJobEstimate: getJobEstimate({ estimates }),

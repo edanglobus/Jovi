@@ -31,7 +31,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const businesses = useBusinesses();
   const detail = useJobDetail(businessId, selectedId);
   // The list may drop the job while its panel is open.
-  const selected = useOpenJob(businessId, selectedId, listed, listedAt, detail);
+  const selected = useOpenJob(businessId, selectedId, listed, listedAt, detail, timeZone);
   // The open business's actions, for display only; the API checks each call.
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   const correction = useCorrection(businessId, selected, actions);

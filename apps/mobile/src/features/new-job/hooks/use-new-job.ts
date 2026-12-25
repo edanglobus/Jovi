@@ -1,6 +1,12 @@
 // The New job form: the draft, customer lookup, job types, who is free and Create job. Rules live in the
 // plain files beside (../form.ts, ../when.ts, ../who.ts, ../send.ts); this only wires them to React.
-import { businessClock, type Calendar, type CustomerLookup, getCalendar } from "@jovi/shared";
+import {
+  businessClock,
+  type Calendar,
+  type CustomerLookup,
+  getCalendar,
+  propertyChoices,
+} from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRandomBytes } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -160,6 +166,7 @@ export function useNewJob({
   const addresses = useAddressSuggestions({
     businessId,
     lastAddress: customer?.lastAddress ?? null,
+    properties: propertyChoices(draft?.street ?? "", customer),
     onPick: pickAddress,
   });
   const typeStreet = (text: string) => {

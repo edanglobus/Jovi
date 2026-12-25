@@ -17,8 +17,8 @@ const RESULT_TONES: Record<EstimateResult, ChartTone> = {
   declined: "gray",
 };
 
-/** Jobs must show this business, and without job.close it says nothing of invoices. */
-export const canSeeUnpaidJobs = (businesses: BusinessActions, businessId: string) =>
+/** Jobs must show this business, and without job.close it says nothing of invoices and estimates. */
+export const canSeeMoneyJobs = (businesses: BusinessActions, businessId: string) =>
   viewAllBusiness(businesses) === businessId &&
   Boolean(businesses[businessId]?.includes("job.close"));
 
@@ -79,6 +79,7 @@ export function estimatesCard({ estimates: { title, results } }: MoneyToActOn, e
   }
   const only = title.counted === 1 && results.find((row) => row.estimates > 0);
   return {
+    waiting: results.find((row) => row.result === "waiting")?.estimates ?? 0,
     head: insightHead(
       topic,
       only

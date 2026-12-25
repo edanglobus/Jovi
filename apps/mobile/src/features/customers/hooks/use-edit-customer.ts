@@ -1,10 +1,21 @@
-// The Edit sheet's state and its one call (B507). Rules in ../customer-edit.ts.
-import type { CustomerCard, EditCustomer } from "@jovi/shared";
+// The Edit sheet's state and its one call (B507). The rules are shared: customerEditAsk.
+import {
+  type CustomerCard,
+  type CustomerEditField,
+  type CustomerEditForm,
+  type CustomerEditPath,
+  customerEditAsk,
+  customerEditForm,
+  type EditCustomer,
+  type PropertyForm,
+  sendCustomerEdit,
+} from "@jovi/shared";
 import { haptic } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { t } from "../../../i18n";
 import { api } from "../../auth";
-import { type EditField, type EditProblems, editAsk, editFormOf, sendEdit } from "../customer-edit";
+import { type EditProblemTexts, editFailedText, editProblemTexts } from "../customer-edit";
 import { CUSTOMERS_KEY, customerCardKey } from "../customers-read";
 
 export function useEditCustomer(
@@ -14,14 +25,14 @@ export function useEditCustomer(
   const client = useQueryClient();
   // The customer as the sheet opened: a read behind it must not change what was typed.
   const [customer] = useState(opened);
-  const [form, setForm] = useState(() => editFormOf(customer));
-  const [problems, setProblems] = useState<EditProblems>({});
+  const [form, setForm] = useState(() => customerEditForm(customer));
+  const [problems, setProblems] = useState<EditProblemTexts>({});
   const [failed, setFailed] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   // The ref stops a second tap before the button shows it is off.
   const sending = useRef(false);
   // What a Save with no clear answer sent.
-  const unsure = useRef<ReadonlySet<EditField>>(new Set());
+  const unsure = useRef<ReadonlySet<CustomerEditField>>(new Set());
   const isOpen = useRef(true);
   useEffect(() => {
     isOpen.current = true;
@@ -30,14 +41,21 @@ export function useEditCustomer(
     };
   }, []);
 
-  const type = (field: EditField, text: string) => {
-    setForm((now) => ({ ...now, [field]: text }));
-    setProblems(({ [field]: _, ...others }) => others);
+  const change = (parts: Partial<CustomerEditForm>, path: CustomerEditPath) => {
+    setForm((now) => ({ ...now, ...parts }));
+    setProblems(({ [path]: _, ...others }) => others);
+  };
+  /** A property came or went: the others moved, so their problems wait for the next Save. */
+  const setProperties = (properties: PropertyForm[]) => {
+    setForm((now) => ({ ...now, properties }));
+    setProblems((now) =>
+      Object.fromEntries(Object.entries(now).filter(([path]) => !path.startsWith("properties"))),
+    );
   };
 
   const send = async (body: EditCustomer) => {
     const { businessId, id } = customer;
-    const outcome = await sendEdit(api.call, id, body);
+    const outcome = await sendCustomerEdit(api.call, id, body);
     if (outcome.kind === "saved") {
       // Only over what is still held: after the screen or a sign out nobody is left to take it away.
       const key = customerCardKey(businessId, id);
@@ -52,19 +70,20 @@ export function useEditCustomer(
       haptic("success");
       onClose();
     } else if (outcome.kind === "refused") onRefused();
-    else if (outcome.kind === "problems") setProblems(outcome.problems);
-    else {
+    else if (outcome.kind === "phone_taken") {
+      setProblems({ phone: t("customers.edit.phoneTaken") });
+    } else {
       unsure.current = new Set([...unsure.current, ...outcome.unsure]);
-      setFailed(outcome.text);
+      setFailed(editFailedText(outcome.isOffline));
     }
   };
 
   const save = async () => {
     if (sending.current) return;
-    const ask = editAsk(customer, form, unsure.current);
+    const ask = customerEditAsk(customer, form, unsure.current);
     if (ask.kind === "none") return onClose();
     setFailed(null);
-    setProblems(ask.kind === "problems" ? ask.problems : {});
+    setProblems(ask.kind === "problems" ? editProblemTexts(ask.problems) : {});
     if (ask.kind === "problems") return;
     sending.current = true;
     setIsSending(true);
@@ -76,5 +95,5 @@ export function useEditCustomer(
     }
   };
 
-  return { form, problems, failed, isSending, type, save };
+  return { form, problems, failed, isSending, change, setProperties, save };
 }

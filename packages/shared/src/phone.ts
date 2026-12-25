@@ -46,6 +46,10 @@ export function typedPhone(text: string): string {
   return [national.slice(0, 3), national.slice(3, 6), national.slice(6)].filter(Boolean).join("-");
 }
 
+/** Long enough to be a phone, but it is none: a field may say so before the form is sent. */
+export const isOddPhone = (text: string): boolean =>
+  text.replace(/\D/g, "").length >= 10 && !toE164(text).ok;
+
 /** Opens the dialer with this number. */
 export const callUrl = (phone: string): string => `tel:${phone}`;
 

@@ -137,5 +137,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - All business routes under `/v1`. Adding a route, an optional field or an answer field is fine
 - Removing or renaming a field, making a field required, or changing its meaning is breaking:
   it needs `/v2` for that route, and old app versions keep working on `/v1`
+- A new required answer field breaks a new app on an older API (a phone build before the deploy): give the
+  route a `reads` with a default for it, as `getBoard` does for `unpaid`
 - A new value in an answer's enum breaks old apps (the whole answer fails), unless the route's
   `reads` takes values it does not know, as `listNotifications` does

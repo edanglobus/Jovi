@@ -3,7 +3,7 @@
 // One Idempotency-Key per action and body, for both apps (B485).
 export { type ActionKeys, actionKeys } from "./action-keys";
 // The apt note joined to the street, the same in both apps (B366).
-export { addressWithNote } from "./address";
+export { addressWithNote, lacksStreetNumber } from "./address";
 export {
   type AskCodeResult,
   type AuthClient,
@@ -55,6 +55,7 @@ export {
   toUsPhone,
   typeCode,
   unconfiguredAuthClient,
+  usPhoneText,
   type VerifyOptions,
   type WelcomeWay,
   welcomeWays,
@@ -101,6 +102,7 @@ export {
   nowLine,
   placeBlock,
   shiftDay,
+  shownStart,
   WEEK_MONDAY_FIRST,
   weekDays,
   weekStart,
@@ -308,16 +310,19 @@ export {
 export {
   CUSTOMER_ADDRESS_MAX,
   CUSTOMER_NAME_MAX,
+  CUSTOMER_PROPERTIES_MAX,
   type Customer,
   type CustomerCard,
   type CustomerListItem,
   type CustomerLookup,
+  type CustomerProperty,
   type CustomerSearch,
   type CustomerSearchPage,
   customerCardSchema,
   customerEmailSchema,
   customerListItemSchema,
   customerLookupSchema,
+  customerPropertySchema,
   customerSchema,
   type EditCustomer,
   type ErasedCustomer,
@@ -795,6 +800,22 @@ export {
 // A pasted text, made clean before it is sent (B524).
 export { cleanLines, oneLine } from "./control-characters";
 export {
+  type CustomerEditField,
+  type CustomerEditForm,
+  type CustomerEditOutcome,
+  type CustomerEditPath,
+  type CustomerEditProblem,
+  type CustomerEditProblems,
+  type CustomerTextField,
+  customerEditAsk,
+  customerEditForm,
+  customerListName,
+  EMPTY_PROPERTY,
+  type PropertyForm,
+  propertyChoices,
+  sendCustomerEdit,
+} from "./customer-edit";
+export {
   type ApiError,
   apiErrorSchema,
   type CommonErrorCode,
@@ -939,6 +960,7 @@ export {
 } from "./permissions";
 export {
   callUrl,
+  isOddPhone,
   type PhoneE164,
   type PhoneError,
   phoneSchema,

@@ -1,6 +1,7 @@
 // The New job address field's suggestions (B82): a thin React shell over address-search.ts.
 import {
   type AddressSuggestion,
+  type CustomerProperty,
   resolveAddress as resolveAddressRoute,
   suggestAddresses as suggestAddressesRoute,
 } from "@jovi/shared";
@@ -8,16 +9,18 @@ import { randomUUID } from "expo-crypto";
 import { useEffect, useMemo, useState } from "react";
 import { api, valueOrThrow } from "../../auth";
 import { createAddressSearch } from "../address-search";
-import { type AddressRow, addressRows } from "../address-suggest";
+import { type AddressRow, addressRows, propertyRows } from "../address-suggest";
 
 export function useAddressSuggestions(input: {
   /** null: no business is picked yet, so nothing is asked. */
   businessId: string | null;
   lastAddress: string | null;
-  /** Fills the street field with a picked row; placeId null for the past address. */
+  /** The customer's that fit the field now (B620). */
+  properties: readonly CustomerProperty[];
+  /** Fills the street field with a picked row; placeId null for a saved address. */
   onPick: (pick: { street: string; placeId: string | null }) => void;
 }) {
-  const { businessId, onPick } = input;
+  const { businessId, properties, onPick } = input;
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [typed, setTyped] = useState("");
   // The list shows while the owner types in the field, and hides after a pick.
@@ -51,7 +54,9 @@ export function useAddressSuggestions(input: {
     [search],
   );
 
-  const rows = open ? addressRows({ typed, lastAddress: input.lastAddress, suggestions }) : [];
+  const rows = open
+    ? addressRows({ typed, lastAddress: input.lastAddress, properties, suggestions })
+    : propertyRows(properties);
   return {
     rows,
     type: (text: string) => {

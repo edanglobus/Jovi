@@ -27,7 +27,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 - The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
   list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
-- A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
+- A route that opens as a sheet uses `options={fullSheetOptions(Platform.OS)}` in the root layout, or `sheetOptions([0.6, 1])` for
+  its own heights: never with a `footer`, an iPhone draws it over the last rows.
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
 businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
@@ -143,7 +144,9 @@ npx expo-doctor              # diagnose dependency and config issues
 - Buttons: today's screens import `LegacyButton as Button`; a screen moved to v4 imports `Button`
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
-- Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the
+- `app.json` is the store app; `app.config.ts` makes the test app "Servlex Dev" of it (own id, name, icons) unless
+  `APP_VARIANT` is `store`. See the final config with `npx expo config` (B630)
+- Builds: `eas.json` profiles (development, preview, testflight, production) read the EAS environment of the
   same name; how to run them and which accounts they need: `infra/README.md` "App builds"
 - The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`.
   Tests run with just those (`vitest.setup.ts`), and `i18n/phone-intl.test.ts` scans the screens, ui

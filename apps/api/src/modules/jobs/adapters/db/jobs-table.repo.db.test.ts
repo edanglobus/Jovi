@@ -2,6 +2,8 @@
 // (`searchJobs`, `searchJobsTable`) and the Excel export. Runs with `pnpm test:db` on a real Postgres
 // as a login copy of jovi_api, through the real routes. Who may call the door
 // `documents.unpaid_invoices`, its index and the older arguments: supabase/tests/unpaid_in_job_lists.sql.
+// Also jobs whose estimate waits (B594): agent-os/specs/2026-12-25-1830-web-estimate-waiting. Who may call
+// `jobs.last_estimates`: supabase/tests/money_to_act_on.sql.
 import { randomUUID } from "node:crypto";
 import type {
   ApiError,
@@ -10,6 +12,7 @@ import type {
   JobStatus,
   JobsTablePage,
   JobsTableRow,
+  MoneyToActOn,
 } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeSpreadsheetWriter } from "../../../../integrations/spreadsheet";
@@ -938,6 +941,321 @@ describe("Unpaid jobs: permissions", () => {
   });
 });
 
+interface EstimateSeed {
+  status?: "draft" | "sent" | "approved" | "declined" | "replaced";
+  cents?: number;
+  /** Days ago; a draft has none. */
+  sent?: number;
+  version?: number;
+}
+let estimateNumber = 1000;
+
+/** One version of a job's estimate written as it stands: sent yesterday for $430.00, no answer yet. */
+async function addEstimate(shop: Shop, jobId: string, seed: EstimateSeed = {}) {
+  const { status = "sent", cents = 43_000, sent = 1, version = 1 } = seed;
+  const sentAt = new Date(Date.now() - sent * DAY);
+  const row = {
+    business_id: shop.businessId,
+    job_id: jobId,
+    number: ++estimateNumber,
+    version,
+    previous_version_id: version > 1 ? randomUUID() : null,
+    status,
+    tax_basis_points: 0,
+    valid_days: 14,
+    subtotal_cents: cents,
+    tax_cents: 0,
+    total_cents: cents,
+    created_by: shop.owner,
+    ...(status !== "draft" && {
+      sent_at: sentAt,
+      valid_until: new Date(sentAt.getTime() + 14 * DAY),
+    }),
+    ...((status === "approved" || status === "declined") && {
+      decided_at: new Date(),
+      decided_how: "email_link",
+    }),
+  };
+  await db.admin.begin(async (tx) => {
+    await tx.unsafe("set local session_replication_role = replica");
+    await tx`insert into jobs.estimates ${tx(row as Record<string, unknown>)}`;
+  });
+}
+
+const TOMORROW: JobSeed = { status: "accepted", start: local(1, 9) };
+/** An open job of tomorrow whose sent estimate has no answer. */
+async function addWaiting(shop: Shop, job: JobSeed = {}, estimate: EstimateSeed = {}) {
+  const id = await addJob(shop, { ...TOMORROW, ...job });
+  await addEstimate(shop, id, estimate);
+  return id;
+}
+const readWaiting = (shop: Shop, body: object = {}, userId = shop.owner) =>
+  readTable(shop, { estimateWaiting: true, ...body }, userId);
+const waitingRows = (page: JobsTablePage) =>
+  page.items.map((item) => [item.id, item.waitingEstimateCents]);
+const NOTHING = { jobs: 0, totalCents: 0, paidCents: 0, unpaidCents: 0, stillToDoCents: 0 };
+
+describe("Estimate waiting: the same jobs as the card", () => {
+  it("Given sent estimates of every result, when the filter is on, then the jobs and `totalCents` are the count and money of `getMoneyToActOn`'s waiting row, to the cent", async () => {
+    const shop = await newShop();
+    const waiting = [
+      await addWaiting(shop, {}, { cents: 43_001 }),
+      await addWaiting(shop, { status: "new" }, { cents: 12_345 }),
+    ];
+    await addWaiting(shop, {}, { status: "approved" });
+    await addWaiting(shop, {}, { status: "declined" });
+    await addWaiting(shop, { status: "done", start: local(-1, 9) });
+    await addWaiting(shop, { status: "canceled", start: local(-1, 9) });
+    const { bearer } = await db.tokenFor(shop.owner);
+
+    const card = await db
+      .app({ db: pool })
+      .request(`/v1/insights/money-to-act-on?businessId=${shop.businessId}`, {
+        headers: { authorization: `Bearer ${bearer}` },
+      });
+    const page = await readWaiting(shop);
+
+    expect(card.status).toBe(200);
+    const { estimates } = (await card.json()) as MoneyToActOn;
+    const row = estimates.results.find((one) => one.result === "waiting");
+    expect(row).toMatchObject({ estimates: 2, totalCents: 55_346 });
+    expect(ids(page).sort()).toEqual(waiting.sort());
+    expect([page.totals.jobs, page.totals.totalCents]).toEqual([row?.estimates, row?.totalCents]);
+  });
+
+  it("Given 11 sent estimates that all wait, then the job of the one sent longest ago is not listed", async () => {
+    const shop = await newShop();
+    const oldest = await addWaiting(shop, {}, { sent: 30 });
+    const others: string[] = [];
+    for (let sent = 1; sent <= 10; sent++) others.push(await addWaiting(shop, {}, { sent }));
+
+    const page = await readWaiting(shop);
+
+    expect(ids(page)).not.toContain(oldest);
+    expect(ids(page).sort()).toEqual(others.sort());
+  });
+
+  it("Given a draft, approved or declined estimate, or a job that is done or canceled, then the job is not listed", async () => {
+    const shop = await newShop();
+    const waiting = await addWaiting(shop);
+    for (const status of ["draft", "approved", "declined"] as const) {
+      await addWaiting(shop, {}, { status });
+    }
+    for (const status of ["done", "canceled"] as const) await addWaiting(shop, { status });
+
+    expect(ids(await readWaiting(shop))).toEqual([waiting]);
+  });
+
+  it("Given a waiting estimate past its valid until date, then the job is listed", async () => {
+    const shop = await newShop();
+    const expired = await addWaiting(shop, {}, { sent: 60 });
+    await addJob(shop, TOMORROW);
+
+    expect(ids(await readWaiting(shop))).toEqual([expired]);
+  });
+
+  it("Given an estimate sent in 3 versions, then the job is listed once, with the newest sent version's total", async () => {
+    const shop = await newShop();
+    const id = await addWaiting(shop, {}, { status: "replaced", cents: 100, sent: 3 });
+    await addEstimate(shop, id, { status: "replaced", cents: 200, sent: 2, version: 2 });
+    await addEstimate(shop, id, { cents: 300, version: 3 });
+
+    const page = await readWaiting(shop);
+
+    expect(waitingRows(page)).toEqual([[id, 300]]);
+    expect(page.totals).toMatchObject({ jobs: 1, totalCents: 300 });
+  });
+
+  it("Given a sent estimate with a newer draft, then the job is listed with the sent one's total", async () => {
+    const shop = await newShop();
+    const id = await addWaiting(shop, {}, { cents: 100 });
+    await addEstimate(shop, id, { status: "draft", cents: 200, version: 2 });
+
+    expect(waitingRows(await readWaiting(shop))).toEqual([[id, 100]]);
+  });
+
+  it("Given no sent estimate, then no job is listed and every total is 0", async () => {
+    const shop = await newShop();
+    await addJob(shop, { ...TOMORROW, quoted: 40_000 });
+    await addUnpaid(shop);
+
+    const page = await readWaiting(shop);
+
+    expect(page).toMatchObject({ items: [], groups: [], totals: NOTHING });
+  });
+});
+
+describe("Estimate waiting: money", () => {
+  it.each([
+    ["on a job quoted at 40000", { quoted: 40_000 }],
+    ["and that job has no quote", {}],
+  ])(
+    "Given a waiting estimate of 43000 cents %s, when the filter is on, then `waitingEstimateCents` is 43000 and 43000 is in `stillToDoCents` and its group",
+    async (_, quote) => {
+      const shop = await newShop();
+      const id = await addWaiting(shop, quote);
+
+      const page = await readWaiting(shop);
+
+      expect(waitingRows(page)).toEqual([[id, 43_000]]);
+      expect(page.totals).toEqual({
+        ...NOTHING,
+        jobs: 1,
+        totalCents: 43_000,
+        stillToDoCents: 43_000,
+      });
+      expect(page.groups).toEqual([{ day: date(1), jobs: 1, totalCents: 43_000 }]);
+    },
+  );
+
+  it("Given that job also has an unpaid invoice, then 43000 counts once, in `stillToDoCents`, and `unpaidCents` is 0", async () => {
+    const shop = await newShop();
+    const id = await addWaiting(shop, { quoted: 40_000 });
+    await addInvoice(shop, id, "sent");
+
+    const { totals, groups } = await readWaiting(shop);
+
+    expect(totals).toEqual({ ...NOTHING, jobs: 1, totalCents: 43_000, stillToDoCents: 43_000 });
+    expect(groups).toEqual([{ day: date(1), jobs: 1, totalCents: 43_000 }]);
+  });
+
+  it("Given a waiting estimate of $0.00, then the job is listed and adds 0", async () => {
+    const shop = await newShop();
+    const id = await addWaiting(shop, { quoted: 40_000 }, { cents: 0 });
+
+    const page = await readWaiting(shop);
+
+    expect(waitingRows(page)).toEqual([[id, 0]]);
+    expect(page.totals).toEqual({ ...NOTHING, jobs: 1 });
+  });
+
+  // Holds today too: a guard.
+  it("Given no filter, then rows have no `waitingEstimateCents` and groups and totals are as before", async () => {
+    const shop = await newShop();
+    const id = await addWaiting(shop, { quoted: 40_000 });
+
+    const page = await readTable(shop);
+
+    expect(rowOf(page, id)).not.toHaveProperty("waitingEstimateCents");
+    expect(page.totals).toEqual({
+      ...NOTHING,
+      jobs: 1,
+      totalCents: 40_000,
+      stillToDoCents: 40_000,
+    });
+    expect(page.groups).toEqual([{ day: date(1), jobs: 1, totalCents: 40_000 }]);
+  });
+});
+
+describe("Estimate waiting: other filters and pages", () => {
+  it("Given the filter with a tech, a text or statuses, then both must match", async () => {
+    const shop = await newShop();
+    const tech = await newTech(shop);
+    const match = { tech, address: "2100 Ross Ave" };
+    const id = await addWaiting(shop, match);
+    // Matching every other filter but not waiting; and waiting, but matching none.
+    await addJob(shop, { ...TOMORROW, ...match });
+    await addWaiting(shop, { status: "new" });
+
+    for (const other of [{ techIds: [tech] }, { q: "ross" }, { statuses: ["accepted"] }]) {
+      const page = await readWaiting(shop, other);
+
+      expect([other, ids(page), page.totals.jobs]).toEqual([other, [id], 1]);
+    }
+  });
+
+  it("Given more waiting jobs than the limit, when every page is read by its cursor, then each shows once and the totals are the same on every page", async () => {
+    const shop = await newShop();
+    const all: string[] = [];
+    // Two at the same moment, so the start alone can't place them.
+    for (const hour of [8, 9, 9, 10, 11]) {
+      all.push(await addWaiting(shop, { start: local(1, hour) }, { cents: 1000 * hour }));
+      await addJob(shop, { ...TOMORROW, start: local(1, hour) });
+    }
+
+    const pages = await everyPage((more) => readWaiting(shop, { limit: 2, ...more }));
+
+    expect(pages.flatMap(ids).sort()).toEqual(all.sort());
+    const totals = { ...NOTHING, jobs: 5, totalCents: 47_000, stillToDoCents: 47_000 };
+    expect(pages.map((page) => page.totals)).toEqual([totals, totals, totals]);
+  });
+
+  it("Given the filter, then `needsYouJobs` counts only waiting jobs and `allJobs` counts every job", async () => {
+    const shop = await newShop();
+    // Two with no tech need you, one of them waits; a third waits and needs nothing.
+    await addWaiting(shop, { status: "new" });
+    await addJob(shop, { ...TOMORROW, status: "new" });
+    await addWaiting(shop);
+
+    const page = await readWaiting(shop);
+
+    expect([page.totals.jobs, page.needsYouJobs, page.allJobs]).toEqual([2, 1, 3]);
+  });
+});
+
+describe("Estimate waiting: permissions", () => {
+  it("Given a tech, when they ask with the filter, then the answer is 403 `permission_denied`", async () => {
+    const shop = await newShop();
+    const tech = await newTech(shop);
+    const id = await addWaiting(shop, { tech });
+    await addJob(shop, { ...TOMORROW, tech });
+
+    const body = { businessId: shop.businessId, estimateWaiting: true };
+    const response = await post(tech, TABLE, body);
+
+    expect(response.status).toBe(403);
+    expect(await errorCode(response)).toBe("permission_denied");
+    // The control: the owner's same ask finds it.
+    expect(ids(await readWaiting(shop))).toEqual([id]);
+  });
+
+  it("Given `job.view_all` without `job.close`, also when lost after the token was issued, then no job is listed and the totals are 0", async () => {
+    const shop = await newShop();
+    const viewer = await viewerOf(shop);
+    const id = await addWaiting(shop, { quoted: 40_000 });
+    const { bearer } = await db.tokenFor(shop.owner);
+    const app = db.app({ db: pool });
+    const askWithToken = async () => {
+      const response = await app.request(TABLE, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
+        body: JSON.stringify({ businessId: shop.businessId, estimateWaiting: true }),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()) as JobsTablePage;
+    };
+
+    const asViewer = await readWaiting(shop, {}, viewer);
+    const before = await askWithToken();
+    await db.admin`
+      update identity.role_permissions set deleted_at = now()
+       where business_id = ${shop.businessId} and permission_key = 'job.close'`;
+    const after = await askWithToken();
+
+    expect(waitingRows(before)).toEqual([[id, 43_000]]);
+    for (const page of [asViewer, after]) {
+      expect(page).toMatchObject({ items: [], groups: [], totals: NOTHING });
+    }
+  });
+
+  it("Given waiting estimates in business B, when the owner of A asks for A, then none of B is listed or added; when they ask for B, then 404 `not_found`", async () => {
+    const [a, b] = [await newShop(), await newShop()];
+    const own = await addWaiting(a, {}, { cents: 100, sent: 30 });
+    await addJob(a, TOMORROW);
+    // Ten newer ones: were they counted together, A's own would be the 11th.
+    for (let sent = 1; sent <= 10; sent++) await addWaiting(b, {}, { sent });
+
+    const page = await readWaiting(a);
+    const asked = { businessId: b.businessId, estimateWaiting: true };
+    const other = await post(a.owner, TABLE, asked);
+
+    expect(waitingRows(page)).toEqual([[own, 100]]);
+    expect(page.totals).toEqual({ ...NOTHING, jobs: 1, totalCents: 100, stillToDoCents: 100 });
+    expect(other.status).toBe(404);
+    expect(await errorCode(other)).toBe("not_found");
+  });
+});
+
 describe("Unpaid jobs: cost", () => {
   /** How often this transaction read documents.invoices: per index, and by a full scan. */
   async function readsOfInvoices(query: Query) {
@@ -950,6 +1268,42 @@ describe("Unpaid jobs: cost", () => {
     );
     return new Map(rows.map((row) => [row.name, Number(row.reads)]));
   }
+
+  const readsOfEstimates = async (query: Query) => {
+    const [row] = await query<{ reads: number }>(
+      `select (pg_stat_get_xact_numscans('jobs.estimates'::regclass)
+               + (select coalesce(sum(pg_stat_get_xact_numscans(i.indexrelid)), 0)
+                    from pg_index i where i.indrelid = 'jobs.estimates'::regclass))::int as reads`,
+    );
+    return row?.reads ?? Number.NaN;
+  };
+
+  it("Given no `estimateWaiting`, when the table is read, then no estimate is read", async () => {
+    const shop = await newShop();
+    await addWaiting(shop);
+    const real = db.openDb(1);
+    let reads = Number.NaN;
+    const counting: Db = {
+      ...real,
+      asCaller: (userId, work) =>
+        real.asCaller(userId, async (query) => {
+          const before = await readsOfEstimates(query);
+          const answer = await work(query);
+          reads = (await readsOfEstimates(query)) - before;
+          return answer;
+        }),
+    };
+    const app = db.app({ db: counting });
+    const readsWith = async (more: object) => {
+      const response = await post(shop.owner, TABLE, { businessId: shop.businessId, ...more }, app);
+      expect(response.status).toBe(200);
+      return reads;
+    };
+
+    expect(await readsWith({})).toBe(0);
+    // The control: the counter sees the read the filter makes.
+    expect(await readsWith({ estimateWaiting: true })).toBeGreaterThan(0);
+  });
 
   /** 20 businesses with 500 jobs each, the shop one of them; nine in ten invoices are paid or replaced. */
   async function seedMany(shop: Shop) {

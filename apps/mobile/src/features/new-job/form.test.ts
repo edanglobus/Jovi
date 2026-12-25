@@ -104,6 +104,8 @@ describe("fillFromCustomer", () => {
     pastJobCount: 3,
     lastAddress: "9 Oak Ave",
     email: null,
+    company: null,
+    properties: [],
   };
 
   it("Given a known customer, when the phone is typed, then empty name and address fill in", () => {

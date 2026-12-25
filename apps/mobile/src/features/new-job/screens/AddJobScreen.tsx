@@ -36,6 +36,7 @@ function AddJobSheet({ userId }: { userId: string }) {
       title={t("addJob.title")}
       titleEnd={isKept ? draftWords(form.saveFailed).titleEnd : undefined}
       {...(business && { note: t("addJob.share") })}
+      action={{ label: t("newJob.close"), onPress: closeSheet, disabled: form.sending }}
       footer={<Footer form={form} />}
       bottomInset={bottom}
     >

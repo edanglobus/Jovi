@@ -50,7 +50,7 @@ vi.mock("../auth", async () => (await import("../../../test/people-api.fake")).f
 beforeEach(setUp);
 afterEach(tearDown);
 
-const SEARCH = "Search name, phone or address";
+const SEARCH = "Search name, company, phone or address";
 const MORE = "Show more customers";
 
 let next = 0;
@@ -60,6 +60,7 @@ const maria = (parts: Partial<CustomerListItem> = {}): CustomerListItem => {
     id: `0193b6a0-7c00-7000-8000-${String(next).padStart(12, "0")}`,
     businessId: A,
     name: "Maria Gonzalez-Whitfield",
+    company: null,
     phone: "+17185550142",
     pastJobCount: 6,
     spentCents: 124_000,
@@ -180,7 +181,7 @@ describe("web Customers v4 rows", () => {
 });
 
 describe("web Customers v4 search and pages", () => {
-  it('Given the search box, then it reads "Search name, phone or address", and asks as before: `q` from 2 characters, 250 ms after the last key, in the POST body and never in the URL', async () => {
+  it('Given the search box, then it reads "Search name, company, phone or address", and asks as before: `q` from 2 characters, 250 ms after the last key, in the POST body and never in the URL', async () => {
     const withText = () => asks().filter((body) => "q" in body);
     await openPage("/customers");
     await searchFor(SEARCH, "M");
