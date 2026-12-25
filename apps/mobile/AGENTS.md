@@ -27,7 +27,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 - The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
   list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
-- A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
+- A route that opens as a sheet uses `options={fullSheetOptions(Platform.OS)}` in the root layout, or `sheetOptions([0.6, 1])` for
+  its own heights: never with a `footer`, an iPhone draws it over the last rows.
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
 businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
