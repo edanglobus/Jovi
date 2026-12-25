@@ -88,6 +88,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Team and invites (B480, `features/team`)
 
+- A tech's page (B624, `/team/tech/<id>`): share and notes go with one Save, days off are saved at once. Any screen that shows days off reads
+  `useTimeOff` from here; the words and rules load in vitest from `features/time-off`. A day or time picker is `features/picker-field`
 - `team.ts` reads and words the page, `invite-flow.ts` holds the sheet's steps and calls, `invite-view.ts` its words. The rules
   both apps share are in `@jovi/shared` (`invite-rules.ts`)
 - The join link lives only in the flow's state: never in the view, a query, a route, storage or a log. A new way to send it goes in
@@ -135,7 +137,8 @@ npx expo-doctor              # diagnose dependency and config issues
   No `babel.config.js`: Expo's preset adds the worklets plugin
 - `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
   `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
-  (`uniwind-colors.js`, B575)
+  (`uniwind-colors.js`, B575). The contract's docs (`summary`, `when`, `.describe()`, `buildOpenApi`) are empty
+  there too (`without-api-docs.js`, B624)
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:

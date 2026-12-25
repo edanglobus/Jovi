@@ -1,4 +1,4 @@
-// Postgres side of FreeTechsRepo: jobs.free_techs (newest in migration 20261222210000).
+// Postgres side of FreeTechsRepo: jobs.free_techs (newest in migration 20261226020000).
 import type { FreeTech, FreeTechs, FreeTechsJob } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
@@ -19,6 +19,7 @@ const techRow = z
     free_until: utc.nullable(),
     jobs_that_day: z.int().min(0),
     clashes: z.array(clashRow),
+    off_until: z.string().nullish(),
   })
   .transform(
     (t): FreeTech => ({
@@ -30,6 +31,7 @@ const techRow = z
       freeUntil: t.free_until,
       jobsThatDay: t.jobs_that_day,
       clashes: t.clashes,
+      ...(t.off_until && { offUntil: t.off_until }),
     }),
   );
 

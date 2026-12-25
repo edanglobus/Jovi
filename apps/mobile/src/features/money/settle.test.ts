@@ -152,7 +152,10 @@ describe("settleFlow", () => {
     const first = await flow.confirm();
     const again = await flow.confirm();
 
-    expect(first).toEqual({ kind: "failed", text: "Couldn't complete settlement" });
+    expect(first).toEqual({
+      kind: "unsure",
+      text: "We can't tell if this worked. Check your connection and try again.",
+    });
     expect(again).toEqual({ kind: "settled" });
     expect(sent).toEqual(["key-1", "key-1"]);
   });
@@ -439,6 +442,29 @@ describe("settling from the Money page", () => {
     expect(page.state().note).toBeNull();
   });
 
+  // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+  it("Given a settle up on the phone with no answer, then the dialog stays and says we can't tell, and balances are read again; closed while it sent, the line over the rows names Dani", async () => {
+    const { page, sent, reloaded, confirmWith } = desk();
+    page.open(daniOwes);
+
+    await confirmWith(failure("service_unavailable", 503));
+    const open = page.state();
+    const again = page.confirm();
+    page.cancel();
+    sent[1]?.answer(failure("service_unavailable", 503));
+    await again;
+
+    expect(open.dialog).toMatchObject({
+      sending: false,
+      failed: "We can't tell if this worked. Check your connection and try again.",
+    });
+    expect(page.state()).toEqual({
+      dialog: null,
+      note: "We can't tell if the settlement with Dani went through",
+    });
+    expect(reloaded).toEqual([dani, dani]);
+  });
+
   it("Given Dani's dialog was closed while it sent, when `balance_changed` comes, then the line over the rows reads \"Couldn't complete settlement with Dani\", balances are read again and no dialog opens", async () => {
     const { page, sent, reloaded, haptics } = desk();
     page.open(daniOwes);
@@ -507,11 +533,19 @@ describe("settling from the Money page", () => {
   });
 
   it.each([
-    ["fails", (one: Sent) => one.answer(failure("internal_error", 500))],
-    ["is lost", (one: Sent) => one.lose()],
+    [
+      "fails",
+      (one: Sent) => one.answer(failure("internal_error", 500)),
+      "Couldn't complete settlement",
+    ],
+    [
+      "is lost",
+      (one: Sent) => one.lose(),
+      "We can't tell if this worked. Check your connection and try again.",
+    ],
   ])(
     "Given an answer that %s, then balances are read again without waiting, and Try again keeps the key",
-    async (_name, end) => {
+    async (_name, end, words) => {
       let reads = 0;
       // A read that never ends must not hold the dialog on sending.
       const { page, sent } = desk(() => {
@@ -528,7 +562,7 @@ describe("settling from the Money page", () => {
       void page.confirm();
 
       expect(reads).toBe(1);
-      expect(failed).toMatchObject({ sending: false, failed: "Couldn't complete settlement" });
+      expect(failed).toMatchObject({ sending: false, failed: words });
       expect(sent.map((one) => one.idempotencyKey)).toEqual(["key-1", "key-1"]);
     },
   );

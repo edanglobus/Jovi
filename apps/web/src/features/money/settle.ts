@@ -11,6 +11,7 @@ import {
   settleSide,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import { isNetworkFailure } from "../ui";
 
 export type SettleDialog = { title: string; body: string; confirm: string; cancel: string };
 
@@ -36,6 +37,8 @@ export type SettleOutcome =
   | { kind: "already_settled"; text: string }
   /** The live balance is not the amount seen: nothing was settled. */
   | { kind: "balance_changed"; text: string }
+  /** No answer came: it may be settled. */
+  | { kind: "unsure"; text: string }
   | { kind: "failed"; text: string };
 
 type SettleInput = {
@@ -60,6 +63,13 @@ export function settleFlow(options: {
   const { businessId, techId, techName, balanceCents, call, newKey, reload } = options;
   const body = { businessId, techId, seenBalanceCents: balanceCents };
   let key: string | null = null;
+  /** The server may have settled although we saw a failure: read again, but let no one wait for it. */
+  const failed = (code: string | null): SettleOutcome => {
+    void reload().catch(() => undefined);
+    return isNetworkFailure(code)
+      ? { kind: "unsure", text: t("ui.noAnswer") }
+      : { kind: "failed", text: t("money.settle.failed") };
+  };
   return {
     words: settleDialog({ techName, balanceCents }),
     async confirm(): Promise<SettleOutcome> {
@@ -69,7 +79,7 @@ export function settleFlow(options: {
         answer = await call(closeSettlement, { body, idempotencyKey: key });
       } catch {
         // No answer (e.g. no network): keep the key so Try again can't make a second settlement.
-        return { kind: "failed", text: t("money.settle.failed") };
+        return failed(null);
       }
       if (answer.ok) {
         await reload();
@@ -83,7 +93,7 @@ export function settleFlow(options: {
         await reload();
         return { kind: "balance_changed", text: t("money.settle.changed") };
       }
-      return { kind: "failed", text: t("money.settle.failed") };
+      return failed(answer.error.code);
     },
     cancel(): void {
       // Nothing was sent, so nothing to undo: the next confirm step gets a new flow and key.

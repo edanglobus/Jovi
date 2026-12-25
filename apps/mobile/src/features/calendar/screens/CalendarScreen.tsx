@@ -1,6 +1,6 @@
 // The owner's calendar (B506, design/v4/calendar-customers/phone-calendar.png): a week strip, the techs and one
 // day as a list. What it says is in ../day-list.ts, what it asks in ../calendar-read.ts.
-import type { BusinessActions, CalendarJob } from "@jovi/shared";
+import { type BusinessActions, type CalendarJob, weekStart } from "@jovi/shared";
 import { FilterChips, FormNote, IconButton, StateCard, space, TabPage } from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { useBusinessNames } from "../../shell";
+import { useTimeOff } from "../../team";
 import { businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
 import { type CalendarState, pageParts, stateWords } from "../calendar-read";
 import { EmptyDay } from "../components/EmptyDay";
@@ -45,8 +46,10 @@ function CalendarPage({
   const { top, bottom } = useSafeAreaInsets();
   const { picks, setPicks, state, readAgain, shown } = useCalendar(businesses);
   const businessId = shown.businessId ?? "";
+  const { timeOff } = useTimeOff(businessId, businessId ? weekStart(shown.day) : null);
   const view: DayView = {
     ...shown,
+    timeOff,
     businessId,
     businesses,
     techId: picks.techId,

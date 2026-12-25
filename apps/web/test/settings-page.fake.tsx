@@ -108,6 +108,7 @@ export function tech(name: string | null, parts: Partial<TeamMember> = {}): Team
     percentInUse: parts.techPercent ?? 35,
     openJobs: 0,
     loginEmail: null,
+    notes: null,
     ...parts,
   };
 }

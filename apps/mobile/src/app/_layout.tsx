@@ -84,6 +84,7 @@ export default function RootLayout() {
           <Stack.Screen name="business/[businessId]/[part]" />
           <Stack.Screen name="job-types/[businessId]" />
           <Stack.Screen name="team/[businessId]" />
+          <Stack.Screen name="team/tech/[userId]" />
           <Stack.Screen name="team/invite/[businessId]" options={fullSheetOptions(Platform.OS)} />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="change-username" />
