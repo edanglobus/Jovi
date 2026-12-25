@@ -178,8 +178,8 @@ export function statusText(job: JobsTableRow): StatusBadge {
   return { ...status, words: joined([status.words, job.urgent ? t("jobs.urgent") : null], DOT) };
 }
 
-/** The estimate that waits, when the list is of those (B594); then what the customer still owes, whatever the status; else the quote of an open job, what a done one
- * was paid, and no charge for a canceled one. */
+/** The waiting estimate when the list is of those (B594); then what is still owed, whatever the status;
+ * else an open job's quote, what a done one was paid, and no charge for a canceled one. */
 export function amountText(job: JobsTableRow): DataTableTextProps {
   if (job.waitingEstimateCents !== undefined) {
     return { top: money(job.waitingEstimateCents), bottom: t("jobs.amount.estimate") };

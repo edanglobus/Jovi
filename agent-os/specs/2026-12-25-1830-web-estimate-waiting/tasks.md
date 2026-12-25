@@ -11,4 +11,4 @@ Spec approved by: Edan on 2026-12-22 (parent spec `2026-12-22-2030-insights-v4`,
 - [x] 7. Web: `jobs-drill.ts`, `drill.ts`, `jobs.ts`, `table.ts`, then `ActOnCards.tsx`
 - [x] 8. `apps/web/AGENTS.md`, `supabase/AGENTS.md`, `product/architecture.md`
 - [x] 9. Look at the built pages beside the pictures, wide and at 393 px
-- [ ] 10. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready
+- [x] 10. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready
