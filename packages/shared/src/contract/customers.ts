@@ -207,6 +207,14 @@ export type CustomerSearchPage = z.infer<typeof searchCustomers.response.schema>
 export const customerCardSchema = customerSchema.extend({
   ...customerListItemSchema.pick({ spentCents: true, lastJob: true }).shape,
   createdAt: z.iso.datetime().describe("UTC. When the customer was first saved"),
+  // Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+  emailAddedBy: z
+    .object({ name: z.string().nullable().describe("null when they were erased") })
+    .nullable()
+    .optional()
+    .describe(
+      "Who typed the email, when they can't create jobs here (a tech); null when the office did or there is no email. Missing from an older API",
+    ),
 });
 
 export type CustomerCard = z.infer<typeof customerCardSchema>;

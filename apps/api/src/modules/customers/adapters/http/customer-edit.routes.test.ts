@@ -70,6 +70,7 @@ function setup(refuse = false) {
           spent_cents: 18000,
           last_job: { start: "2026-12-11T16:00:00+00:00", job_type: "Lockout" },
           created_at: "2026-03-05T16:00:00+00:00",
+          email_added_by: null,
           ...changes,
         },
       },
@@ -127,6 +128,7 @@ describe("PATCH /v1/customers/{customerId}", () => {
       spentCents: 18000,
       lastJob: { start: "2026-12-11T16:00:00.000Z", jobType: "Lockout" },
       createdAt: "2026-03-05T16:00:00.000Z",
+      emailAddedBy: null,
     });
     expect(db.calls[0]?.userId).toBe(OLIVE);
     expect(db.calls[0]?.params.slice(0, 2)).toEqual([BUSINESS, CARLA]);

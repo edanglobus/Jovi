@@ -3,6 +3,7 @@
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago. Design: design/v4/side-panel/web-customer.png.
 import { DRAWER_ROOM } from "@jovi/ui/web";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fill } from "../../../test/close-job.fake";
 import {
   A,
   api,
@@ -67,6 +68,47 @@ async function openSarah() {
   await openPage("/customers");
   await pressRow("Sarah Miller");
 }
+
+// Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+describe("who added the customer's email", () => {
+  async function detailsWith(emailAddedBy: { name: string | null } | null | undefined) {
+    world.customers = [customer({ email: "sarah@example.com", emailAddedBy })];
+    await openSarah();
+    return words(section("Details"));
+  }
+
+  it.each([
+    ["`emailAddedBy` has a name", { name: "Dani Reyes" }, "Added by Dani Reyes"],
+    ["its name is null", { name: null }, "Added by Removed person"],
+  ])(
+    "Given %s, when the panel opens, then Details shows under the email who added it",
+    async (_, by, line) => {
+      const details = await detailsWith(by);
+
+      expect(details.replace(/\s+/g, "")).toContain(`sarah@example.com${line}`.replace(/\s+/g, ""));
+      expect(details).toContain(line);
+    },
+  );
+
+  it("Given it is null or missing, then the email stands alone", async () => {
+    const named = await detailsWith({ name: "Dani Reyes" });
+    const alone = [await detailsWith(null), await detailsWith(undefined)];
+
+    expect(named).toContain("Added by");
+    for (const details of alone) expect(details).toMatch(/Email ?sarah@example\.com$/);
+  });
+
+  it("Given Olive saves another email in the panel, then the line is gone", async () => {
+    const before = await detailsWith({ name: "Dani Reyes" });
+
+    await press(inDialog("Edit"));
+    await fill("Email", "real@example.com");
+    await press(inDialog("Save changes"));
+
+    expect(before).toContain("Added by Dani Reyes");
+    expect(words(section("Details"))).toMatch(/Email ?real@example\.com$/);
+  });
+});
 
 describe("the customer panel", () => {
   it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, the phone, and Call, Text and Map with the right links', async () => {

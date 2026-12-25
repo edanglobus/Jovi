@@ -48,11 +48,9 @@ async function ownerWithBusiness(phone: string) {
 }
 
 /** A technician of the business, added as an invite would. */
-async function techOf(businessId: string, phone: string) {
+async function techOf(businessId: string, phone: string, name = "Tech") {
   const userId = await db.signUp(phone);
-  await db.admin`
-    insert into identity.users (id, phone, name) values (${userId}, ${phone}, 'Tech')
-    on conflict (id) do nothing`;
+  await db.admin`update identity.users set name = ${name} where id = ${userId}`;
   await db.admin`
     insert into identity.memberships (business_id, user_id, role_id, active)
     select ${businessId}, ${userId}, id, true from identity.roles
@@ -308,6 +306,32 @@ describe("PATCH /v1/customers/{customerId} against the real database", () => {
     });
     return { id, answer };
   }
+
+  // Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+  it("Given a customer whose email Dani typed, when Olive changes the email, then the answer has `emailAddedBy` null; a new name keeps Dani's", async () => {
+    const olive = await ownerWithBusiness("+15125555971");
+    const dani = await techOf(olive.businessId, "+15125555972", "Dani Reyes");
+    const added = await addJob(dani, olive.businessId, "+15125555992", "Carla");
+    expect(added.answer.status, await added.answer.clone().text()).toBe(201);
+    const [row] = await db.admin<{ id: string }[]>`
+      select id from customers.customers where business_id = ${olive.businessId}`;
+    const change = async (fields: Record<string, unknown>) => {
+      const answer = await edit(olive.userId, row?.id as string, {
+        businessId: olive.businessId,
+        ...fields,
+      });
+      return ((await answer.json()) as { customer: CustomerCard }).customer;
+    };
+
+    const renamed = await change({ name: "Carla Ruiz" });
+    const replaced = await change({ email: "real@example.com" });
+
+    expect(renamed).toMatchObject({
+      email: "typed@example.com",
+      emailAddedBy: { name: "Dani Reyes" },
+    });
+    expect(replaced).toMatchObject({ email: "real@example.com", emailAddedBy: null });
+  });
 
   // Both wait at the customer's row, so they run at once, in the order given.
   it.each([
