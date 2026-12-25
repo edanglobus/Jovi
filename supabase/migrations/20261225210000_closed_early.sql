@@ -25,8 +25,8 @@ grant execute on function jobs.shown_start(text, timestamptz, timestamptz, times
   to jovi_api, service_role;
 
 -- Newest before this: 20261223232000. The start shown, and the two date filters on it.
-CREATE OR REPLACE FUNCTION jobs.matching_jobs(business uuid, term text, statuses text[], tech_ids uuid[], job_type_ids uuid[], customer uuid, methods text[], min_cents integer, max_cents integer, from_at timestamp with time zone, to_at timestamp with time zone, lead_sources text[], weekdays integer[], hours integer[], done_from timestamp with time zone, done_to timestamp with time zone, cancel_kinds text[], canceled_from timestamp with time zone, canceled_to timestamp with time zone)
- RETURNS TABLE(job jobs.jobs, start timestamp with time zone, contact boolean)
+CREATE OR REPLACE FUNCTION jobs.matching_jobs(business uuid, term text, statuses text[], tech_ids uuid[], job_type_ids uuid[], customer uuid, methods text[], min_cents integer, max_cents integer, from_at timestamptz, to_at timestamptz, lead_sources text[], weekdays integer[], hours integer[], done_from timestamptz, done_to timestamptz, cancel_kinds text[], canceled_from timestamptz, canceled_to timestamptz)
+ RETURNS TABLE(job jobs.jobs, start timestamptz, contact boolean)
  LANGUAGE plpgsql
  STABLE
  SET search_path TO ''
@@ -163,7 +163,7 @@ end
 $function$;
 
 -- Newest before this: 20261224090100.
-CREATE OR REPLACE FUNCTION jobs.list_row(job jobs.jobs, start timestamp with time zone, contact boolean, unpaid jsonb)
+CREATE OR REPLACE FUNCTION jobs.list_row(job jobs.jobs, start timestamptz, contact boolean, unpaid jsonb)
  RETURNS jsonb
  LANGUAGE sql
  STABLE
@@ -263,7 +263,7 @@ $function$;
 
 -- Newest before this: 20261215064100.
 CREATE OR REPLACE FUNCTION jobs.customer_last_job(business uuid, ids uuid[])
- RETURNS TABLE(customer_id uuid, start timestamp with time zone, job_type text)
+ RETURNS TABLE(customer_id uuid, start timestamptz, job_type text)
  LANGUAGE sql
  STABLE
  SET search_path TO ''
@@ -284,7 +284,7 @@ AS $function$
 $function$;
 
 -- Newest before this: 20261222230000. The day's totals count the jobs its schedule lists.
-CREATE OR REPLACE FUNCTION jobs.today_at(business uuid, at timestamp with time zone)
+CREATE OR REPLACE FUNCTION jobs.today_at(business uuid, at timestamptz)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE

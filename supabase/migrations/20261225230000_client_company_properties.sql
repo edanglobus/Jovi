@@ -191,7 +191,7 @@ AS $function$
 $function$;
 
 -- The customers list: finds by company and by any property.
-CREATE OR REPLACE FUNCTION customers.search(business uuid, term text, digits text, after_created timestamp with time zone, after_id uuid, page_size integer)
+CREATE OR REPLACE FUNCTION customers.search(business uuid, term text, digits text, after_created timestamptz, after_id uuid, page_size integer)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -354,7 +354,7 @@ begin
 end
 $function$;
 
-CREATE OR REPLACE FUNCTION customers.re_erase(business uuid, customer uuid, at timestamp with time zone)
+CREATE OR REPLACE FUNCTION customers.re_erase(business uuid, customer uuid, at timestamptz)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
