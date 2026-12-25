@@ -295,7 +295,8 @@ function searchJobs({ body = {} }: Input) {
   const start = Number(body.cursor ?? 0);
   const end = start + Number(body.limit);
   return ok({
-    items: all.slice(start, end),
+    // Every row has notes, null when there are none (B580).
+    items: all.slice(start, end).map((row) => ({ ...row, notes: null })),
     nextCursor: end < all.length ? String(end) : null,
     totals:
       all.length > 0

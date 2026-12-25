@@ -140,7 +140,7 @@ describe("the customer panel", () => {
   it("Given `searchJobs` totals of 4 jobs and 68000 cents, then it reads Spent with you $680.00 and Jobs 4, from the page business's totals", async () => {
     api.answers.searchJobs = () =>
       ok({
-        items: designJobs(),
+        items: designJobs().map((row) => ({ ...row, notes: null })),
         nextCursor: null,
         totals: [
           { businessId: B, jobs: 9, amountCents: 99_900, unpaidCents: 0 },
