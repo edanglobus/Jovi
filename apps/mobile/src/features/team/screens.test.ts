@@ -40,7 +40,7 @@ describe("routes", () => {
     expect(read("app/team/[businessId].tsx")).toMatch(/<TeamScreen\b/);
     expect(line("team/[businessId]")).not.toBe("");
     expect(line("team/[businessId]")).not.toMatch(/presentation|sheetOptions/);
-    expect(line("team/invite/[businessId]")).toContain("options={sheetOptions()}");
+    expect(line("team/invite/[businessId]")).toContain("options={fullSheetOptions(Platform.OS)}");
   });
 
   it('Given Get started\'s "Invite your first tech", then it opens the same form', () => {

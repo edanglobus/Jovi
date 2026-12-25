@@ -50,11 +50,7 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
           tone={card.tone}
           title={card.title}
           body={card.body}
-          action={
-            card.action
-              ? { label: card.action.label, variant: "accent", onPress: form.refetch }
-              : null
-          }
+          action={card.action ? { label: card.action.label, onPress: form.refetch } : null}
         />
       </SafeAreaView>
     );

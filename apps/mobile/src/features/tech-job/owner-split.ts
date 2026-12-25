@@ -1,9 +1,16 @@
 // The split in an owner's words, when they close a tech's job (B522): the tech by name, "you" is the
 // business. The same lines as the web's Close the job. The numbers are the API's, no sums here.
 // Spec: agent-os/specs/2026-12-26-0500-phone-owner-close
-import { type Cents, type ClosePreview, formatMoney, type JobClose } from "@jovi/shared";
+import {
+  type Cents,
+  type ClosePreview,
+  formatMoney,
+  hasNoSplit,
+  type JobClose,
+} from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { t } from "../../i18n";
+import { noSplitLine } from "./close-send";
 
 /** Whose job an owner closes, as they saw it. */
 export interface SeenTech {
@@ -55,6 +62,10 @@ export function ownerSplitWords(
   preview: ClosePreview,
   name: string,
 ): { lines: MoneyLine[]; note: string } {
+  // The tech is an owner too (B641): nothing goes between them and the business.
+  if (hasNoSplit(preview)) {
+    return { lines: [noSplitLine(preview.amountCents)], note: t("close.note.none") };
+  }
   const { partsCents, techPartsCents, techCutCents, techPercent: percent } = preview;
   const words = { name, parts: money(techPartsCents), percent, cut: money(techCutCents) };
   const kind = techCutCents < 0 ? "loss" : "cut";
@@ -70,9 +81,8 @@ export function ownerSplitWords(
 /** What the API saved: the amount, then the same two lines. */
 export function ownerClosedLines({ money: saved }: JobClose, name: string): MoneyLine[] {
   if (!saved) return [];
+  const paid = { key: "paid", label: t("close.paid"), amount: money(saved.amountCents) };
+  if (hasNoSplit(saved)) return [paid, noSplitLine(saved.amountCents)];
   const hasBusinessParts = saved.parts.some((part) => part.paidBy === "business");
-  return [
-    { key: "paid", label: t("close.paid"), amount: money(saved.amountCents) },
-    ...shareLines(saved, hasBusinessParts, name),
-  ];
+  return [paid, ...shareLines(saved, hasBusinessParts, name)];
 }

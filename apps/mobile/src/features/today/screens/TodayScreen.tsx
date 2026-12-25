@@ -4,7 +4,7 @@ import { useSignedIn } from "../../auth";
 import { BusinessBoard, boardBusinesses, GetStartedCard, useBoards } from "../../board";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
 import { BusinessesLeftOutNotice, TabScreen, useBusinessNames } from "../../shell";
-import { PendingJoin } from "../../team";
+import { JoinTeamCard, PendingJoin } from "../../team";
 import {
   acceptsJobs,
   jobRoute,
@@ -85,6 +85,8 @@ export function TodayScreen() {
             <OutboxBar />
             {parts.map(partOf)}
           </>
+        ) : Object.keys(businesses).length === 0 ? (
+          <JoinTeamCard />
         ) : undefined}
       </TabScreen>
       <PendingJoin />

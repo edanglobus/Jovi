@@ -58,7 +58,12 @@
   `messaging.estimate_email` writes: `jobs.claim_estimate_email` keeps whom the newest email goes to
   (`emailed_inbox`, a hash that can be guessed back: personal, cleared on erase). `jobs.resend_estimate`
   (`jovi_api`, rights of the send) queues an email only when a mark is there; both marks are read through
-  `jobs.estimate_email_state`, never by a tech who added the job. The three columns alone do not move `updated_at`
+  `jobs.estimate_email_state`, never by a tech who added the job. Those columns alone do not move `updated_at`
+- An email held back by the daily limit (B525): `messaging.hold_estimate_email` (door
+  `jobs.hold_estimate_email`, granted to no one) and `documents.hold_invoice_email` (`jovi_api`, no caller) save
+  `email_waits_until`, only on the newest email and never beside a failure. Reads answer it while it is
+  ahead; a resend looks at the saved column, not the clock, and queues nothing. It alone does not
+  move `updated_at`. `documents.invoice_to_email` answers `newer_email`: only the newest invoice email goes out
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`
@@ -187,7 +192,8 @@
   `jobs.save_customer_email` keeps 24 hours
 - A customer's saved email (B496): without `job.create`, `jobs.save_customer_email` only fills an empty one and
   always answers `saved`, so nobody learns there was one. A new way to save it for a tech uses the door
-  `customers.fill_email`, never `customers.set_email`
+  `customers.fill_email`, never `customers.set_email`. Who typed it (B596) is `customers.email_added_by` (granted
+  to no one), from `audit.log`: a rename of `customers.customers.email` or `jobs.tech_adds.filled` changes it too
 - A job a tech added (B435): `jobs.add_own_job`, `jobs.undo_own_job` (`jovi_api`, `job.add_own` live) and
   `messaging.tell_job_added` (no caller, queue). `jobs.tech_adds` (no grant) keeps what they typed. Nothing
   the adder reads may tell that the business knew the phone: `jobs.my_typed_contacts` is the rule, granted
@@ -196,7 +202,8 @@
   value on an added job joins `jobs.remove_added_job`. Lock order: job, customer
   (`customers.lock_customer`), then `jobs.tech_adds`. `customers.erase` goes the other way (customer,
   then jobs): safe only because it refuses open jobs, and an undo takes only an open one. The undo reads
-  `jobs.tech_adds` before the job's lock, so only the adder can hold it through undo, and again after (B514)
+  `jobs.tech_adds` before the job's lock, so only the adder can hold it through undo, and again after (B514).
+  `jobs.is_own_note` (B601, granted to no one) reads `audit.log`: a rename of `jobs.jobs.notes` changes it too
 - Edit a customer (B503): `customers.edit` (`jovi_api`, `customer.edit` and `customer.view` live). A new
   way to save a customer's fields for the owner calls the door `jobs.keep_saved_customer` (granted to no
   one) after the write, or a tech's undo of an add takes the saved value back or refills an old typed one

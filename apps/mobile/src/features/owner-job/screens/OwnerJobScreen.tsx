@@ -56,11 +56,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
           tone={card.tone}
           title={card.title}
           body={card.body}
-          action={
-            card.action
-              ? { label: card.action.label, variant: "accent", onPress: owner.refetch }
-              : null
-          }
+          action={card.action ? { label: card.action.label, onPress: owner.refetch } : null}
         />
       </SafeAreaView>
     );
@@ -80,6 +76,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
             {view.jobType}
           </Text>
           {view.customerLine ? <Text style={styles.muted}>{view.customerLine}</Text> : null}
+          {view.addedLine ? <Text style={styles.muted}>{view.addedLine}</Text> : null}
         </View>
         {view.givenBack ? (
           <View style={styles.banner}>

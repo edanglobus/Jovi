@@ -30,6 +30,7 @@ export function estimateOf(parts: Partial<Estimate> = {}): Estimate {
     sentAt: isSent ? "2026-12-23T03:00:00.000Z" : null,
     validUntil: isSent ? "2027-01-22T03:00:00.000Z" : null,
     emailFailedAt: null,
+    emailWaitsUntil: null,
     emailChanged: false,
     decidedAt: null,
     decidedHow: null,

@@ -27,6 +27,6 @@ phone, no word covered (Edan, 2026-12-23, after the approval). A new Today scree
 
 `poses/` has the ready pictures (WebP, no background; also the Figma component set 414:60). `moving/` has the three
 clips for a closed job: `idle` (4 s, loops), `cheer` (1.4 s, once), `laugh` (0.8 s, loops), and `closed`: 22 frames
-of cheer and 8 of laugh in one picture (6 by 5, 360 px each), which the phone plays (without the 3 frames that repeat, B575). The names and amounts are made up.
+of cheer and 8 of laugh in one picture (6 by 5, 560 px each), which the phone plays (without the 3 frames that repeat, B575). The names and amounts are made up.
 
 In code he is `Mascot`, behind `features/brand`: a new name or look must not touch a screen.

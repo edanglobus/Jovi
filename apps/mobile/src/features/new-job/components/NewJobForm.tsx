@@ -35,6 +35,8 @@ export function NewJobForm({
         title={t("newJob.title")}
         // An empty form has no draft to keep.
         titleEnd={draft && !isBlankDraft(draft) ? draftWords(form.saveFailed).titleEnd : undefined}
+        // The draft is kept, so nothing is lost.
+        action={{ label: t("newJob.close"), onPress: onClose, disabled: form.sending }}
         footer={<NewJobFooter form={form} onClose={onClose} />}
         bottomInset={bottom}
       >

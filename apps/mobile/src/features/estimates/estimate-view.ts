@@ -15,6 +15,7 @@ import {
   estimateNumberText,
   formatDate,
   formatMoney,
+  formatTime,
   type HeldEstimate,
   isJobOpen,
   type JobStatus,
@@ -162,17 +163,30 @@ export function checkWords({ kind, estimate }: EstimateCheck) {
   return { title: t(`estimates.${kind}Check`, names), body: t(`estimates.${kind}CheckBody`) };
 }
 
-/** What is wrong with the last email, over the page (B532). Over a draft it names the version before it. */
-export function emailProblem({ marked, shown }: EstimatePageView) {
+const EMAIL_LINES = {
+  failed: "estimates.emailFailed",
+  waiting: "estimates.emailWaits",
+  changed: "estimates.emailChanged",
+} as const;
+
+/** What is wrong with the last email (B532), or that it waits (B525), over the page. Over a draft it names the version before it. */
+export function emailProblem({ marked, shown }: EstimatePageView, timeZone: string) {
   const mark = emailMark(marked);
   if (!marked || !mark) return null;
-  const isFailed = mark === "failed";
-  const line = t(isFailed ? "estimates.emailFailed" : "estimates.emailChanged");
-  const { version } = marked;
+  const { version, emailWaitsUntil } = marked;
+  const line = t(EMAIL_LINES[mark]);
+  const zone = { locale: DEFAULT_LOCALE, timeZone };
+  const waits =
+    mark === "waiting" &&
+    emailWaitsUntil &&
+    t("estimates.emailWaitsBody", {
+      time: formatTime(emailWaitsUntil, zone),
+      day: formatDate(emailWaitsUntil, { ...zone, show: "monthDay" }),
+    });
   return {
-    isFailed,
+    isFailed: mark === "failed",
     line: marked.id === shown?.id ? line : t("estimates.ofVersion", { version, line }),
-    body: isFailed ? null : t("estimates.emailChangedBody"),
+    body: waits || (mark === "changed" ? t("estimates.emailChangedBody") : null),
   };
 }
 
@@ -190,6 +204,7 @@ export function cardRow(held: HeldEstimate, status: JobStatus): CardRow | null {
     value: t(`estimates.status.${estimate.status}`),
     amount: centsText(estimate.totalCents),
     ...(mark === "failed" && { line: t("estimates.emailFailed"), tone: "error" }),
+    ...(mark === "waiting" && { line: t("estimates.emailWaits"), tone: "warning" }),
     ...(mark === "changed" && { line: t("estimates.emailChangedShort"), tone: "warning" }),
   };
 }

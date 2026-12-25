@@ -2,8 +2,6 @@
 // the tech's ledger move in one transaction. Spec: agent-os/specs/2026-12-14-0400-close-job
 import {
   type Cents,
-  DEFAULT_TECH_PERCENT,
-  defaultPaidTo,
   err,
   type Job,
   type JobClose,
@@ -14,7 +12,7 @@ import {
   type Result,
 } from "@jovi/shared";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
-import { balanceChange, pickSplitPercent, splitPartLines } from "../../ledger";
+import { splitClose } from "../../ledger";
 import { partsAboveAmount } from "../domain/close-rules";
 import type { CloseView, CloseWrite, JobCloseRepo } from "./ports";
 
@@ -50,31 +48,15 @@ function decide(input: CloseJobInput, view: CloseView): CloseWrite {
   if (input.result === "customer_canceled") {
     return { result: "customer_canceled", cancelReason: input.cancelReason };
   }
-  const techPercent = pickSplitPercent({
-    job: view.jobPercent,
-    jobType: view.jobTypePercent,
-    tech: view.techPercent,
-    business: view.businessPercent ?? DEFAULT_TECH_PERCENT,
-  });
-  const split = splitPartLines({
-    amount: input.amountCents as Cents,
-    parts: input.parts.map((part) => ({ costCents: part.costCents as Cents, paidBy: part.paidBy })),
-    techPercent,
-  });
+  const split = splitClose(input, view);
   // The contract allows only whole cents and whole percents 0-100, so this is our bug.
   if (!split.ok) throw new Error(`close split failed: ${split.error}`);
-  const paidTo = input.paidTo ?? defaultPaidTo(input.paymentMethod);
   return {
     result: "done",
     money: {
       amountCents: input.amountCents as Cents,
-      parts: input.parts,
       paymentMethod: input.paymentMethod,
-      paidTo,
-      techPercent,
-      techShareCents: split.value.techShare,
-      businessShareCents: split.value.businessShare,
-      balanceChangeCents: balanceChange(split.value, paidTo),
+      ...split.value,
     },
   };
 }

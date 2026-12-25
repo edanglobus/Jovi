@@ -7,13 +7,14 @@ import {
   type ClosePreview,
   donePreviewBody,
   formatMoney,
+  hasNoSplit,
   type PreviewBody,
   type PreviewView,
 } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { type TextKey, t } from "../../i18n";
 import { amountCents, type CloseForm, ownId } from "./close-form";
-import { balanceMove, splitLines } from "./close-send";
+import { balanceMove, noSplitLine, splitLines } from "./close-send";
 import { ownerSplitWords } from "./owner-split";
 
 export {
@@ -78,6 +79,9 @@ const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);
 
 /** The split as the API sent it, no sums here. */
 export function splitWords(preview: ClosePreview): { lines: MoneyLine[]; note: string } {
+  if (hasNoSplit(preview)) {
+    return { lines: [noSplitLine(preview.amountCents)], note: t("close.note.none") };
+  }
   const { techPartsCents, techCutCents, techPercent: percent } = preview;
   const words = { parts: money(techPartsCents), percent, cut: money(techCutCents) };
   const kind = techCutCents < 0 ? "loss" : "cut";

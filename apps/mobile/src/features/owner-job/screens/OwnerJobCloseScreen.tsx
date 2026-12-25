@@ -52,9 +52,7 @@ export function OwnerJobCloseScreen({
           tone={card.tone}
           title={card.title}
           body={card.body}
-          action={
-            card.action ? { label: card.action.label, variant: "accent", onPress: refetch } : null
-          }
+          action={card.action ? { label: card.action.label, onPress: refetch } : null}
         />
       </SheetPage>
     );

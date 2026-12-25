@@ -4,6 +4,7 @@
 // B198: the given-back banner. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
 // B311: the Edit job button. Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button
 import {
+  addedByTech,
   type BusinessActions,
   businessClock,
   type Cents,
@@ -42,6 +43,8 @@ export interface OwnerJobView {
   header: string;
   jobType: string;
   customerLine: string;
+  /** "Added by Dani Reyes · Today 2:10 PM" on a job a tech added (B438); else null. */
+  addedLine: string | null;
   rows: OwnerJobRow[];
   /** The latest hand-back's words while the job waits for a tech again; else null. */
   givenBack: { title: string; line: string } | null;
@@ -68,6 +71,15 @@ function whenOf(
     timeZone: ctx.timeZone,
   }).format(new Date(at));
   return t("ownerJob.onDay", { day, time });
+}
+
+function addedLine({ timeline }: JobDetail, ctx: OwnerJobContext): string | null {
+  const added = addedByTech(timeline);
+  if (!added) return null;
+  const by = added.name
+    ? t("pastJob.timeline.addedBy", { name: added.name })
+    : t("pastJob.timeline.addedByTech");
+  return `${by} · ${whenOf(added.at, ctx)}`;
 }
 
 export function ownerJobView(
@@ -102,6 +114,7 @@ export function ownerJobView(
     customerLine: customer
       ? [customer.name, customer.address].filter((part) => part).join(" · ")
       : "",
+    addedLine: addedLine(job, ctx),
     rows,
     givenBack: given && {
       title:

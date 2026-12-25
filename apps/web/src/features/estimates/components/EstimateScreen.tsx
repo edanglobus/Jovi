@@ -69,7 +69,7 @@ export function EstimateScreen({
         }
       />
       <Notices editor={editor} held={held} online={online} jobOpen={jobOpen} />
-      <EmailBanner editor={editor} hasNoEmail={hasNoEmail} online={online} />
+      <EmailBanner editor={editor} hasNoEmail={hasNoEmail} online={online} timeZone={timeZone} />
       <div
         style={{
           display: "flex",

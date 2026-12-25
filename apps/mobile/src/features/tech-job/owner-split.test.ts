@@ -54,6 +54,31 @@ describe("ownerSplitWords", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+describe("a job another owner did", () => {
+  const none = {
+    techPercent: 0,
+    techCutCents: 0,
+    techShareCents: 0,
+    businessShareCents: 10_000,
+    balanceChangeCents: 0,
+  };
+
+  it("Given no split, then one line gives the whole amount to the business, before and after the close", () => {
+    const closed = ownerClosedLines(
+      { money: { ...preview(none), parts: [] } } as unknown as JobClose,
+      "Dani",
+    );
+
+    expect(lines(none)).toEqual(["Goes to the business $100.00"]);
+    expect(note(none)).toBe("No split: all of it goes to the business.");
+    expect(closed.map(({ label, amount }) => `${label} ${amount}`)).toEqual([
+      "Customer paid $100.00",
+      "Goes to the business $100.00",
+    ]);
+  });
+});
+
 describe("ownerClosedLines", () => {
   const saved = (paidBy: "tech" | "business") =>
     ({

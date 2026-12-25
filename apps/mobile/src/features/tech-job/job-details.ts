@@ -27,7 +27,8 @@ export function jobDetailRows(work: JobWork, zone: DateFormat): JobDetailRow[] {
   const { notes, quotedPriceCents } = work.job;
   const rows: JobDetailRow[] = [];
   if (notes) {
-    rows.push({ key: "note", icon: "message", label: t("techJob.know.note"), value: notes });
+    const label = t(work.isOwnNote ? "techJob.know.ownNote" : "techJob.know.note");
+    rows.push({ key: "note", icon: "message", label, value: notes });
   }
   for (const { key, label, value } of work.customFieldList) {
     // The prefix keeps a field called "note" or "price" apart from our own rows.
