@@ -245,6 +245,22 @@ describe("the job's panel: money", () => {
     expect(text).not.toContain("gives you");
   });
 
+  // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+  it("Given an owner's own done job, then no share and no line between them and the business shows", async () => {
+    const all = {
+      amountCents: 18_500,
+      techShareCents: 0,
+      businessShareCents: 18_500,
+      businessKeepsCents: 18_500,
+    };
+    await openJob(sarah(), { paidTo: "business", techPercent: 0, partsCents: 0, now: all });
+
+    const text = money();
+
+    expect(text).toMatch(/You keep ?\$185\.00/);
+    expect(text).not.toMatch(/Tech share|You give/);
+  });
+
   it("Given no parts, then the Parts row is hidden; given a $0 job, then $0.00 shows", async () => {
     const none = {
       amountCents: 0,

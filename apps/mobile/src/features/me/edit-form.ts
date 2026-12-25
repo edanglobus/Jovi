@@ -77,8 +77,8 @@ export function createEditState<K extends string>(
     mark(key: K, text: TextKey) {
       errors[key] = t(text);
     },
-    say(code: string) {
-      message = t(editMessageKey(code));
+    say(text: string) {
+      message = text;
     },
     clear() {
       errors = {};

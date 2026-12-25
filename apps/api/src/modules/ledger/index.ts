@@ -42,7 +42,14 @@ export {
   type SplitInput,
   splitJob,
 } from "@jovi/shared";
-export { balanceChange, type PartCost, pickSplitPercent, splitPartLines } from "./domain/split";
+export {
+  balanceChange,
+  type PartCost,
+  pickSplitPercent,
+  type SplitView,
+  splitClose,
+  splitPartLines,
+} from "./domain/split";
 
 /** Balances, lines, jobs to settle, settlements, the close split preview and asks for a fix. */
 export function mountLedgerRoutes(

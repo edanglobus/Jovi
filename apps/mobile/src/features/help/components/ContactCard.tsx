@@ -23,6 +23,7 @@ function FeedbackForm({
       <Input
         label={t("me.help.feedback")}
         hideLabel
+        hint={t("me.help.goesWith")}
         multiline
         placeholder={t("me.help.placeholder")}
         value={feedback.text}

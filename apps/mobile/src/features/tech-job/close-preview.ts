@@ -7,13 +7,15 @@ import {
   type ClosePreview,
   donePreviewBody,
   formatMoney,
+  hasNoSplit,
   type PreviewBody,
   type PreviewView,
 } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { type TextKey, t } from "../../i18n";
 import { amountCents, type CloseForm, ownId } from "./close-form";
-import { balanceMove, splitLines } from "./close-send";
+import { balanceMove, noSplitLine, splitLines } from "./close-send";
+import { ownerSplitWords } from "./owner-split";
 
 export {
   askPreview,
@@ -48,11 +50,14 @@ export type SplitCard =
   | { kind: "loading" }
   | { kind: "message"; textKey: TextKey; retry: boolean };
 
-/** What the split card shows. It never blocks Close job. */
-export function splitCard(view: PreviewView): SplitCard {
+/** What the split card shows, in an owner's words with a tech's name. It never blocks Close job. */
+export function splitCard(view: PreviewView, techName: string | null = null): SplitCard {
   switch (view.kind) {
     case "ready":
-      return { kind: "split", ...splitWords(view.preview) };
+      return {
+        kind: "split",
+        ...(techName === null ? splitWords(view.preview) : ownerSplitWords(view.preview, techName)),
+      };
     case "loading":
       return { kind: "loading" };
     case "waiting":
@@ -62,7 +67,11 @@ export function splitCard(view: PreviewView): SplitCard {
     case "offline":
       return { kind: "message", textKey: "close.preview.offline", retry: false };
     case "changed":
-      return { kind: "message", textKey: "close.changed", retry: false };
+      return {
+        kind: "message",
+        textKey: techName === null ? "close.changed" : "close.owner.changed",
+        retry: false,
+      };
   }
 }
 
@@ -70,6 +79,9 @@ const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);
 
 /** The split as the API sent it, no sums here. */
 export function splitWords(preview: ClosePreview): { lines: MoneyLine[]; note: string } {
+  if (hasNoSplit(preview)) {
+    return { lines: [noSplitLine(preview.amountCents)], note: t("close.note.none") };
+  }
   const { techPartsCents, techCutCents, techPercent: percent } = preview;
   const words = { parts: money(techPartsCents), percent, cut: money(techCutCents) };
   const kind = techCutCents < 0 ? "loss" : "cut";

@@ -179,7 +179,7 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a1');
 select is(
   jobs.close_view('00000000-0000-0000-0000-00000000400a', pg_temp.job('c1'), 'done'),
   jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000040a1',
-                     'tech_percent', 30, 'business_percent', 40, 'job_percent', null,
+                     'tech_percent', 30, 'business_percent', 40, 'tech_owns', false, 'job_percent', null,
                      'job_type_percent', null),
   'Given the tech''s arrived job, when it is read for close, then the answer has the tech and both percents'
 );

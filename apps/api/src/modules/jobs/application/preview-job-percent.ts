@@ -48,12 +48,14 @@ export const previewJobPercent =
       return err(found.outcome === "illegal" ? "illegal_status_change" : "not_found");
     }
     const { peek } = found;
-    const followPercent = pickSplitPercent({
+    const follow = {
       jobType: peek.jobTypePercent,
       tech: peek.techPercent,
       business: peek.businessPercent ?? DEFAULT_TECH_PERCENT,
-    });
-    const percent = input.jobPercent ?? peek.jobPercent ?? followPercent;
+      techOwns: peek.techOwns,
+    };
+    const followPercent = pickSplitPercent(follow);
+    const percent = pickSplitPercent({ ...follow, job: input.jobPercent ?? peek.jobPercent });
     return ok({
       jobId: input.jobId,
       jobPercent: peek.jobPercent,

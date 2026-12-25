@@ -9,6 +9,7 @@ import type {
   ListedLedgerEntry,
   Settlement,
 } from "@jovi/shared";
+import type { SplitView } from "../domain/split";
 
 /** A line with the database's own time text, for the next page's cursor. */
 export interface PagedEntry {
@@ -81,15 +82,10 @@ export interface JobsToSettleRepo {
 
 /** The job's tech and percents for a done close; nothing is written. */
 export type PreviewViewOutcome =
-  | {
+  | ({
       outcome: "ready";
       techId: string;
-      techPercent: number | null;
-      businessPercent: number | null;
-      jobPercent: number | null;
-      /** The newest version of the job's type (B298); beats the tech's percent. */
-      jobTypePercent: number | null;
-    }
+    } & SplitView)
   | { outcome: "not_found" | "illegal" };
 
 export interface ClosePreviewRepo {

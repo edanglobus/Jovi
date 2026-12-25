@@ -2,7 +2,7 @@
 // join link and one reads it, so the web invite dialog and the phone join sheet share the format.
 // The token sits after `#`, so it is never in a path or query that servers log (B130).
 import { describe, expect, it } from "vitest";
-import { inviteLink, inviteTokenFrom, inviteWebLink } from "./index";
+import { inviteLink, inviteTokenFrom, inviteTokenIn, inviteWebLink } from "./index";
 
 const TOKEN = "k7Qx9_abc-123k7Qx9_abc-123k7Qx9_abc-123abcd";
 
@@ -69,5 +69,27 @@ describe("inviteTokenFrom", () => {
     expect(same).toBe(TOKEN);
     expect(sameOdd).toBe(odd);
     expect(read).toEqual(others.map(() => null));
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-1950-invite-link-opens
+describe("inviteTokenIn", () => {
+  it("Given a pasted link or the whole message around it, when it is read, then it gives the token; given other text, then null", () => {
+    const link = inviteWebLink("https://app.example.com", TOKEN);
+
+    const read = [
+      link,
+      `  ${link}\n`,
+      `Bright Home invited you to join the team on Servlex: ${link}.`,
+      inviteLink(TOKEN),
+    ].map(inviteTokenIn);
+
+    expect(read).toEqual([TOKEN, TOKEN, TOKEN, TOKEN]);
+    expect(["", "hello", TOKEN, "https://app.example.com/jobs"].map(inviteTokenIn)).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });
