@@ -2,6 +2,8 @@
 
 // One Idempotency-Key per action and body, for both apps (B485).
 export { type ActionKeys, actionKeys } from "./action-keys";
+// Who added a job in the field, the same in both apps (B438).
+export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export { addressWithNote } from "./address";
 export {

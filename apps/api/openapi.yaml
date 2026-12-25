@@ -10064,6 +10064,11 @@ paths:
                         - value
                       additionalProperties: false
                     description: Only the filled fields, in the job type's order; labels of the job's own type row
+                  isOwnNote:
+                    description:
+                      The caller added this job and nobody else changed its notes since. Missing in a copy
+                      saved by an older app
+                    type: boolean
                   customer:
                     type: object
                     properties:
