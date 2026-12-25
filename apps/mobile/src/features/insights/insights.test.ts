@@ -370,11 +370,11 @@ describe("Insights", () => {
     expect(words(part("got-away", odd))).toMatch(/9 jobs.*\$1,401.*\$1,501/s);
   });
 
-  it("Given Insights, then no row or words about unpaid money, estimates or customers to call again show", () => {
+  it("Given Insights, then no row or words about customers to call again show", () => {
     const page = cards(december);
 
     expect(page.parts).toHaveLength(4);
-    expect(words(page)).not.toMatch(/unpaid|estimate|call again|past customers/i);
+    expect(words(page)).not.toMatch(/call again|past customers/i);
   });
 });
 

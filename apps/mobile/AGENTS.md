@@ -61,6 +61,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   All read `getOwnerInsights` through `use-owner-month.ts`; the parts use Insights' own key, so they ask nothing new
 - The API decides numbers, order and titles. Words, rows and sizes come from `ownerInsightWords` in `@jovi/shared`, which the
   web uses too: change a sentence there. Words only the phone says are in `en.ts`
+- Unpaid money and estimates (B593, `money-to-act-on.ts`) are today's under every month: a read of its own with no month in
+  its key, asked only while a month shows. A 403 or 404 takes the card away; a failed read leaves the rest of the page
 
 ## My month and My week (B462, `features/insights`)
 
@@ -134,7 +136,7 @@ npx expo-doctor              # diagnose dependency and config issues
   No `babel.config.js`: Expo's preset adds the worklets plugin
 - `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
   `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
-  (`uniwind-colors.js`, B575)
+  (`uniwind-colors.js`, B575). `buildOpenApi` of `@jovi/shared` is undefined too: only the API writes `openapi.yaml` (B593)
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:

@@ -36,11 +36,16 @@ function uniwindColorFile(from, name) {
   return isOneFile ? join(culori, name.slice("culori/".length)) : undefined;
 }
 
+// What writes `openapi.yaml`: only the API does that, so `buildOpenApi` is undefined on the phone (B593).
+const sharedDoor = join(import.meta.dirname, "../../packages/shared/src/index.ts");
+const isApiWriter = (from, name) => name === "./contract/openapi" && from === sharedDoor;
+
 config.resolver.resolveRequest = (context, name, platform) => {
   const from = context.originModulePath;
   const filePath = uniwindColorFile(from, name);
   if (filePath) return { type: "sourceFile", filePath };
   if (ZOD_LEFT_OUT.includes(name) && fromZod.test(from)) return { type: "empty" };
+  if (isApiWriter(from, name)) return { type: "empty" };
   return resolveAsBefore(context, forZod(from, name), platform);
 };
 

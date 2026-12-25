@@ -11,6 +11,7 @@ import {
   readOf,
   techPhoneOptions,
 } from "../insights";
+import { moneyToActOnCard, moneyToActOnOptions } from "../money-to-act-on";
 import { useReadAgain } from "./use-read-again";
 
 interface Who {
@@ -50,6 +51,21 @@ export function useOwnerMonth(options: Who & { month: string | null; techId?: st
   return { read: readOf(query), isReading: query.isFetching, readAgain };
 }
 
+/** Unpaid money and estimates, asked only while a month shows; null: no card. */
+function useMoneyToActOn({
+  userId,
+  access,
+  earlier,
+  isOn,
+}: Who & Record<"earlier" | "isOn", boolean>) {
+  const { businessId } = access ?? NOWHERE;
+  const isFront = useAppActive();
+  const query = useQuery(
+    moneyToActOnOptions({ call: api.call, userId, businessId, canOpen: isOn, isFront }),
+  );
+  return isOn ? moneyToActOnCard({ read: readOf(query), earlier }) : null;
+}
+
 /** Insights and its months: the arrows ask another one. */
 export function useInsights({ userId, access }: Who) {
   const [asked, setAsked] = useState<{ month: string | null; current: string | null }>({
@@ -64,8 +80,13 @@ export function useInsights({ userId, access }: Who) {
     canAddJob: access?.canAddJob ?? false,
     now: new Date(),
   });
+  const { body } = page;
+  const isMonth = body.kind === "month";
+  const earlier = isMonth && !body.isRunning;
+  const toActOn = useMoneyToActOn({ userId, access, earlier, isOn: isMonth });
   return {
     page,
+    toActOn,
     /** The running month is asked without its name, so its answer is still there. */
     step: (month: string) =>
       setAsked({ month: month === page.running ? null : month, current: page.running }),
