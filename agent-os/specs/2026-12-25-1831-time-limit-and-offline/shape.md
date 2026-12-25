@@ -38,21 +38,21 @@ they are: paused offline, with the page's own offline state. A mutation is never
 It may have worked. Trying again is as safe as after a lost connection today: routes with an idempotency key get the
 same key where the screen keeps it. Most words already claim nothing. These say it did not happen, so they change:
 
-| Key                                   | New words                                                                         |
-| ------------------------------------- | --------------------------------------------------------------------------------- |
-| Web `newJob.offers.offline`           | The job was created, but we can't tell if it was sent: no connection.             |
-| Web `newJob.assign.offline`           | The job was created, but we can't tell if it was assigned: no connection.         |
-| Phone `newJob.offers.offline`         | The job was created, but we can't tell if the offers went out: no connection.     |
-| Phone `newJob.assign.offline`         | The job was created, but we can't tell if {name} got it: no connection.           |
-| Phone `board.cancel.offline`          | No change was confirmed. Reconnect, then check the connection to send it again.   |
-| Phone `customers.edit.offline`        | No connection, so we can't tell if it saved. Try again.                           |
-| Phone `team.join.offlineJoin`         | No connection, so we can't tell if you joined. Try again when you're back online. |
-| Phone `techJob.handBack.offline.body` | Reconnect, then give the job back again. No change was confirmed.                 |
-| Phone `estimates.noInternet`          | No internet. No change was confirmed                                              |
-| Web `ui.noAnswer`, phone `common.noAnswer` | We can't tell if this worked. Check your connection and try again.                 |
-| Web `jobs.cancel.noAnswer`            | We can't tell if it was canceled. Check your connection and try again.            |
-| Web `money.settle.unsure`             | We can't tell if the settlement went through                                      |
-| Phone `money.settle.unsureWith`       | We can't tell if the settlement with {name} went through                          |
+| Key                                        | New words                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------- |
+| Web `newJob.offers.offline`                | The job was created, but we can't tell if it was sent: no connection.             |
+| Web `newJob.assign.offline`                | The job was created, but we can't tell if it was assigned: no connection.         |
+| Phone `newJob.offers.offline`              | The job was created, but we can't tell if the offers went out: no connection.     |
+| Phone `newJob.assign.offline`              | The job was created, but we can't tell if {name} got it: no connection.           |
+| Phone `board.cancel.offline`               | No change was confirmed. Reconnect, then check the connection to send it again.   |
+| Phone `customers.edit.offline`             | No connection, so we can't tell if it saved. Try again.                           |
+| Phone `team.join.offlineJoin`              | No connection, so we can't tell if you joined. Try again when you're back online. |
+| Phone `techJob.handBack.offline.body`      | Reconnect, then give the job back again. No change was confirmed.                 |
+| Phone `estimates.noInternet`               | No internet. No change was confirmed                                              |
+| Web `ui.noAnswer`, phone `common.noAnswer` | We can't tell if this worked. Check your connection and try again.                |
+| Web `jobs.cancel.noAnswer`                 | We can't tell if it was canceled. Check your connection and try again.            |
+| Web `money.settle.unsure`                  | We can't tell if the settlement went through                                      |
+| Phone `money.settle.unsureWith`            | We can't tell if the settlement with {name} went through                          |
 
 The first is one shared line per app: a job edit, a money correction, set up techs and an open settle up on the web; an
 accepted offer (in place of `techJob.acceptOffline`), a notification switch and an open settle up on the phone. The two
