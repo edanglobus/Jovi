@@ -15,7 +15,7 @@ around that wall, so a stolen admin login must not be enough, and the page must 
 - Every admin call also needs a 2-step code (TOTP, Supabase Auth, free) at most 12 hours old: `aal2` and the time of the code in the token
 - The code is set up before the row is added, on two devices
 - The API checks both, and the database functions check both again. Everyone else gets 404
-- The functions answer names, plans and usage only. No customer, job or money, and no "log in as"
+- The functions answer the business's name, its owner's name and email (to know who asked and to write back), plan, usage and changes. No tech, customer, job or money, and no "log in as"
 - Each write needs a reason, adds an append-only row and emails all admins
 
 ## Options not taken

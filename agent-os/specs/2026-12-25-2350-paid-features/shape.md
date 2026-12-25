@@ -123,7 +123,7 @@ At `/admin` in the owner web, a chunk of its own. No link to it anywhere. Four p
 
 **What it can reach**
 
-- Reads: business name, plan, the owner's name and email, usage, changes. **Never** customers, jobs, addresses, money or files, and
+- Reads: business name, plan, the owner's name and email, usage, changes. **Never** techs, customers, jobs, addresses, money or files, and
   there is no "log in as"
 - Writes: a business's plan, a feature for one business, what a plan gives, the switches
 - Each write needs a reason and adds one row to `billing.admin_changes` in the same transaction: who, when, what it was, what it is.
