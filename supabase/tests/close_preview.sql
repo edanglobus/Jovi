@@ -3,7 +3,7 @@
 -- The API calls ledger.close_preview_view as the role jovi_api, with the caller's token claims set.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(15);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%); Ann (30%) and Dan
 -- are its techs, Eve is a disabled tech, Hal only accepts offers. Bob owns Bob Locks.
@@ -163,7 +163,7 @@ select pg_temp.as_owner();
 select is(
   array[(select answer from ann_preview), pg_temp.traces()],
   array[jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a1',
-                           'tech_percent', 30, 'business_percent', 40, 'job_percent', null,
+                           'tech_percent', 30, 'business_percent', 40, 'tech_owns', false, 'job_percent', null,
                            'job_type_percent', null),
         (select traces from before_preview)],
   'Given the tech''s arrived job, when `ledger.close_preview_view` runs, then it answers ready with the tech and the percents, and writes nothing'
@@ -197,7 +197,7 @@ select pg_temp.as_caller('00000000-0000-0000-0000-0000000090a0');
 select is(
   pg_temp.preview('c1'),
   jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a1',
-                     'tech_percent', 30, 'business_percent', 40, 'job_percent', null,
+                     'tech_percent', 30, 'business_percent', 40, 'tech_owns', false, 'job_percent', null,
                      'job_type_percent', null),
   'Given the owner and a tech''s arrived job, when the owner asks for the preview, then it uses that tech''s percent'
 );
@@ -214,6 +214,35 @@ select is(
   (select array[status, coalesce(amount_cents::text, 'none')] from jobs.jobs where id = pg_temp.job('c1')),
   array['arrived', 'none'],
   'Given a preview, when it is answered, then the job is still arrived with no money'
+);
+
+-- An owner who does the job (B641, spec 2026-12-25-2300-owner-no-split)
+
+select pg_temp.walk('d3', '00000000-0000-0000-0000-0000000090a0', array['accepted', 'on_the_way', 'arrived']);
+update identity.memberships set tech_percent = 25 where user_id = '00000000-0000-0000-0000-0000000090a0';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000090a0');
+select is(
+  array[pg_temp.preview('d3'), jobs.close_view('00000000-0000-0000-0000-00000000900a', pg_temp.job('d3'), 'done')],
+  array_fill(jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a0',
+                                'tech_percent', 0, 'business_percent', 40, 'tech_owns', true,
+                                'job_percent', null, 'job_type_percent', null), array[2]),
+  'Given the owner on the job, when they preview or close it, then the answer says the tech owns the business, at 0%'
+);
+select pg_temp.as_owner();
+insert into identity.memberships (business_id, user_id, role_id, tech_percent) values
+  ('00000000-0000-0000-0000-00000000900a', '00000000-0000-0000-0000-0000000090b0', '00000000-0000-0000-0000-0000000090ae', 25);
+select is(
+  identity.split_percents('00000000-0000-0000-0000-00000000900a', '00000000-0000-0000-0000-0000000090b0'),
+  '{"tech_percent": 25, "business_percent": 40, "tech_owns": false}'::jsonb,
+  'Given an owner of another business who is a tech here, then their percent counts as before'
+);
+update jobs.jobs set job_percent = 50, quoted_price_cents = 20000, scheduled_at = '2027-03-02 15:00+00'
+ where id in (pg_temp.job('c1'), pg_temp.job('d3'));
+select is(
+  (select jsonb_object_agg(b.tech_id, b.job_percent)
+     from jobs.booked_in('00000000-0000-0000-0000-00000000900a', '2027-03-01', '2027-04-01') b),
+  '{"00000000-0000-0000-0000-0000000090a0": 0, "00000000-0000-0000-0000-0000000090a1": 50}'::jsonb,
+  'Given a job percent of 50 on an owner''s and on a tech''s booked job, then it counts only for the tech'
 );
 
 -- No lock: a preview asked every few hundred ms must never queue behind or block a real close.

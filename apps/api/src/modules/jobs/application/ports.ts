@@ -38,6 +38,7 @@ import type {
   SavedJobFilters,
   StatusPoint,
 } from "@jovi/shared";
+import type { SplitView } from "../../ledger";
 
 export interface NewJobRow {
   id: string;
@@ -241,14 +242,8 @@ export interface JobStatusRepo {
 }
 
 /** What the split needs, read with the job locked: the tech and the percents (null = unset). */
-export interface CloseView {
+export interface CloseView extends SplitView {
   techId: string;
-  techPercent: number | null;
-  businessPercent: number | null;
-  /** The owner's percent for this one job (B65); beats the other three. */
-  jobPercent: number | null;
-  /** The percent of the newest version of the job's type (B298); beats the tech's. */
-  jobTypePercent: number | null;
 }
 
 export interface CloseMoney {
@@ -370,13 +365,7 @@ export interface CorrectionPreviewRepo {
 }
 
 /** An open job's saved tech share and what the preview splits, read with no lock (B187). */
-export interface JobPercentPeek {
-  jobPercent: number | null;
-  /** The percent of the newest version of the job's type (B298); null: none set. */
-  jobTypePercent: number | null;
-  /** The tech's own percent; null: none, or no tech yet. */
-  techPercent: number | null;
-  businessPercent: number | null;
+export interface JobPercentPeek extends SplitView {
   techName: string | null;
   quotedPriceCents: number | null;
   partsCents: number;

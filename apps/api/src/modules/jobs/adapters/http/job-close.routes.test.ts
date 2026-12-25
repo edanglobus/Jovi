@@ -80,6 +80,7 @@ function viewAnswer(params: readonly unknown[]) {
     business_percent: 40,
     job_percent: jobPercent,
     job_type_percent: null,
+    tech_owns: false,
   };
 }
 

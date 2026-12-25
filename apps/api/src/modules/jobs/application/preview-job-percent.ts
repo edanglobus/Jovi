@@ -52,8 +52,9 @@ export const previewJobPercent =
       jobType: peek.jobTypePercent,
       tech: peek.techPercent,
       business: peek.businessPercent ?? DEFAULT_TECH_PERCENT,
+      techOwns: peek.techOwns,
     });
-    const percent = input.jobPercent ?? peek.jobPercent ?? followPercent;
+    const percent = peek.techOwns ? 0 : (input.jobPercent ?? peek.jobPercent ?? followPercent);
     return ok({
       jobId: input.jobId,
       jobPercent: peek.jobPercent,

@@ -57,6 +57,7 @@ const ready = (techPercent: number | null, businessPercent: number | null, techI
   business_percent: businessPercent,
   job_percent: null,
   job_type_percent: null,
+  tech_owns: false,
 });
 
 /** Answers like ledger.close_preview_view and jobs.close_view (the same check and percents). */
@@ -67,7 +68,7 @@ function viewAnswer(params: readonly unknown[]) {
   if (job === DANS_JOB || job === DELETED_JOB) return { outcome: "not_found" };
   if (NOT_ARRIVED.includes(String(job))) return { outcome: "illegal" };
   if (job === JOB_PERCENT_JOB) return { ...ready(35, 40), job_percent: 50 };
-  if (job === TYPE_JOB) return { ...ready(30, 35), job_type_percent: 40 };
+  if (job === TYPE_JOB) return { ...ready(30, 35), job_type_percent: 40, tech_owns: false };
   if (job === DEFAULT_JOB) return ready(null, 40);
   if (job === NO_PERCENT_JOB) return ready(null, null);
   if (job === OWNER_SEES_JOB) return ready(30, 40);

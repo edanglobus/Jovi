@@ -223,3 +223,11 @@ function viewOf(result: ApiResult<{ preview: ClosePreview }>): PreviewView {
       return { kind: "failed" };
   }
 }
+
+/** An owner did the job: all goes to the business and no balance moves (B641). Words only, the API decides. */
+export const hasNoSplit = (money: {
+  techPercent: number;
+  techShareCents: number;
+  balanceChangeCents: number;
+}): boolean =>
+  money.techPercent === 0 && money.techShareCents === 0 && money.balanceChangeCents === 0;

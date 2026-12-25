@@ -33,7 +33,7 @@ export function Closed({
   return (
     <DonePage
       picture={<MascotCheer size={PICTURE} />}
-      title={t("close.doneTitle")}
+      title={t(summary.kind === "no_split" ? "close.doneNoSplit" : "close.doneTitle")}
       {...(number !== null && { subtitle: t("techJob.number", { number }) })}
       footer={<Button onPress={onDone}>{t("close.nextJob")}</Button>}
       {...insets}

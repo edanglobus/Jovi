@@ -80,6 +80,8 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
   const method = job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : t("jobs.none");
   const techHasIt = paidTo === "tech";
   const yours = techHasIt ? now.businessShareCents : now.businessKeepsCents;
+  // An owner did the job (B641): nothing goes between them and the business.
+  const isNoSplit = !techHasIt && techPercent === 0 && now.techShareCents === 0;
   const techLine = techHasIt ? "jobs.money.keeps" : "jobs.money.youGive";
   return {
     who: t(techHasIt ? "jobs.money.techHasIt" : "jobs.money.youHaveIt", { method, name }),
@@ -88,12 +90,16 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
       ...(partsCents === 0
         ? []
         : [{ key: "parts", label: t("jobs.money.parts"), value: money(partsCents) }]),
-      {
-        key: "share",
-        label: t("jobs.money.share"),
-        value: t("jobs.money.percent", { percent: techPercent }),
-      },
-      { key: "tech", label: t(techLine, { name }), value: money(now.techShareCents) },
+      ...(isNoSplit
+        ? []
+        : [
+            {
+              key: "share",
+              label: t("jobs.money.share"),
+              value: t("jobs.money.percent", { percent: techPercent }),
+            },
+            { key: "tech", label: t(techLine, { name }), value: money(now.techShareCents) },
+          ]),
       {
         key: "you",
         label: techHasIt ? t("jobs.money.givesYou", { name }) : t("jobs.money.youKeep"),

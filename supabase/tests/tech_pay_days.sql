@@ -361,7 +361,7 @@ select is(jsonb_build_array(pg_temp.month_of('nia', '2026-12', b => 'n') -> 'job
   'given a new tech with 2 done jobs here and 40 in another business, next to a tech with 50 here, then `first_jobs` has the 2');
 select is(pg_temp.month_of('zed', '2026-12') - array['months', 'time_zone', 'month', 'is_running', 'through_day',
                                                      'business_percent', 'tech_percent'],
-  '{"jobs_ever": 0, "first_jobs": [], "days": [], "before_days": [], "booked": [], "job_types": []}'::jsonb,
+  '{"jobs_ever": 0, "tech_owns": false, "first_jobs": [], "days": [], "before_days": [], "booked": [], "job_types": []}'::jsonb,
   'given no done job ever, then `first_jobs` and every list are empty');
 
 -- Permissions and privacy.

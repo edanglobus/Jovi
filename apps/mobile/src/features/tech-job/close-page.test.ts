@@ -1,8 +1,9 @@
 // B353, spec 2026-12-22-0900-ux-review: how the one page is wired. Screens and hooks don't load in
 // node, so they are read from disk. What it says and asks: close-form.test.ts, close-preview.test.ts.
+import type { JobClose } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
-import { closedLines } from "./close-send";
+import { closedLines, closedSummary } from "./close-send";
 
 // The app has no @types/node, so type just the fs call we use.
 const fs = (
@@ -63,6 +64,25 @@ describe("Close the job on one page", () => {
       "You keep $72.55",
       "You give the business $112.45",
     ]);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+  it("Given an owner closed their own job, then the business keeps it all, no line is between them, and the title says no split", () => {
+    const summary = closedSummary({
+      result: "done",
+      money: { amountCents: 14000, techPercent: 0, techShareCents: 0, balanceChangeCents: 0 },
+    } as JobClose);
+
+    const lines = summary.kind === "canceled" ? [] : closedLines(summary);
+
+    expect(lines.map(({ label, amount }) => `${label} ${amount}`)).toEqual([
+      "Customer paid $140.00",
+      "The business keeps $140.00",
+    ]);
+    expect(t("close.doneNoSplit")).toBe("Job closed");
+    expect(read("./components/CloseEnd.tsx")).toContain(
+      'summary.kind === "no_split" ? "close.doneNoSplit" : "close.doneTitle"',
+    );
   });
 
   it("Given a closed job, then the split shows at once under the mascot and Next job works right away; a failed, saved or canceled close has no cheer (B543)", () => {

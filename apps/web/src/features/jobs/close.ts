@@ -6,6 +6,7 @@ import {
   type ClosePreview,
   type DoneClose,
   formatMoney,
+  hasNoSplit,
   isGoneCode,
   type JobStatus,
   type MethodPick,
@@ -211,6 +212,13 @@ export function splitWords(
   preview: ClosePreview,
   name: string,
 ): { lines: DrawerLine[]; note: string } {
+  if (hasNoSplit(preview)) {
+    const value = money(preview.businessShareCents);
+    return {
+      lines: [{ key: "you", label: t("jobs.money.youKeep"), value, look: "positive" }],
+      note: t("jobs.close.noteNoSplit"),
+    };
+  }
   const { techShareCents, businessShareCents, partsCents, techPartsCents } = preview;
   const labels = shareLabels(preview.paidTo === "tech", partsCents > techPartsCents);
   return {
