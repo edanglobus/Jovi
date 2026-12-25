@@ -75,8 +75,8 @@ PRs). Functions only:
   it, by the code month drills have (`useAskedDrill`, `drillBody`, `drillChip`). `month` or `view` in the same URL
   wins; any other value is the plain list
 - A row with `waitingEstimateCents` shows it over "Estimate". The row's button and the job panel don't change: the
-  panel's Estimate card is where the owner follows up
-- An answer or a cancel from the panel reads `["jobs"]` again, so the job leaves the list
+  panel has the customer's Call and Text, and the Estimate card
+- An answer on the estimate page or a cancel from the panel reads `["jobs"]` again, so the job leaves the list
 - Empty: today's "No jobs match these filters" with Clear filters
 - Button: `ButtonLink` as "See unpaid jobs", at the card's bottom; none when nothing waits
 - Refusals (#905, B566): no new read and no refusal code here. The list keeps going through `use-jobs-pages.ts`, the card

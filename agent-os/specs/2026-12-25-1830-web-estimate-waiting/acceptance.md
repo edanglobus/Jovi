@@ -48,7 +48,7 @@ Each line becomes one test with the same words, but the "Real browser" line, che
 - [ ] Given it is open, when a view, a filter or a search is picked, then the ask has both and the chip stays
 - [ ] Given `estimates` with another value, then it is the plain list; with `month` or `view` too, then that one wins
 - [ ] Given a row with `waitingEstimateCents`, then its amount is that total over "Estimate", also when it has an unpaid invoice
-- [ ] Given a job of the list is open, when its estimate is approved by hand, then the list is read again
+- [ ] Given a job of the list is open, when it is canceled from its panel, then the list is read again
 - [ ] Given a month drill or `/jobs?view=unpaid`, then it works as before
 - [ ] Real browser, wide and at 393 px: card and chip look as in the pictures, nothing scrolls sideways
 
