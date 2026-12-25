@@ -1,5 +1,7 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+// One Idempotency-Key per action and body, for both apps (B485).
+export { type ActionKeys, actionKeys } from "./action-keys";
 // The apt note joined to the street, the same in both apps (B366).
 export { addressWithNote } from "./address";
 export {
@@ -450,6 +452,7 @@ export {
   getAccountDeletion,
   getBusinessDetails,
   getBusinessSplit,
+  getBusinessTaxRate,
   getBusinessTimeZone,
   getMyLogin,
   googlePlaceSchema,
@@ -818,6 +821,27 @@ export {
   isBlankEstimateLine,
   isJobOpen,
 } from "./estimate-form";
+// What both apps know about a job's estimate, and its calls (B485, moved down from the web).
+export {
+  countingEstimate,
+  type EstimateRefusal,
+  emailMark,
+  estimateNumberText,
+  estimateRefusal,
+  type HeldEstimate,
+  hasMoved,
+  holdsBody,
+  markedEstimate,
+  withVersion,
+} from "./estimate-rules";
+export {
+  type EstimateCalls,
+  type EstimateHandDecision,
+  estimateCalls,
+  type SeenEstimate,
+  saveDraftOver,
+  sendSeenDraft,
+} from "./estimate-writes";
 // Send feedback on both help screens (B328).
 export {
   createFeedbackSteps,

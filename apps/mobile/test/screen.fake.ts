@@ -45,6 +45,10 @@ export const seen = {
     dismissTo: vi.fn(),
     canGoBack: (): boolean => seen.behind,
   },
+  /** What `usePreventRemove` last said: while `on`, going back asks the page instead (B485). */
+  guard: { on: false, ask: (_: { data: { action: unknown } }): void => undefined },
+  /** What a page sends to the navigator itself, e.g. the way back it held up. */
+  dispatch: vi.fn((_action: unknown) => undefined),
   storage: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), remove: vi.fn() },
   /** The phone's secure storage, for features that keep things on it. */
   kept: new Map<string, string>(),
@@ -333,7 +337,12 @@ export const ui = () => ({
   tabBarRoom: () => 0,
 });
 
-const navigation = { addListener: () => () => undefined, setOptions: () => undefined };
+const navigation = {
+  addListener: () => () => undefined,
+  setOptions: () => undefined,
+  dispatch: seen.dispatch,
+  goBack: seen.router.back,
+};
 
 export const expoRouter = () => ({
   useRouter: () => seen.router,
@@ -342,6 +351,21 @@ export const expoRouter = () => ({
   useIsFocused: () => seen.focused,
   useFocusEffect: (run: () => unknown) =>
     useEffect(() => (seen.focused ? run() : undefined), [run, seen.focused]),
+  // As the real one: a plain dispatch would be held up again, only `repeat` goes on.
+  usePreventRemove: (
+    on: boolean,
+    ask: (held: { data: { action: unknown }; repeat: () => void }) => void,
+  ) => {
+    useEffect(() => {
+      seen.guard = {
+        on,
+        ask: ({ data }) => ask({ data, repeat: () => seen.dispatch(data.action) }),
+      };
+      return () => {
+        seen.guard = { on: false, ask: () => undefined };
+      };
+    });
+  },
   useNavigation: () => navigation,
   Redirect: "Redirect",
   Stack: { Screen: () => null },
@@ -447,7 +471,8 @@ const idOf = (type: object) => {
 };
 
 // Props that are words on screen, in the order they are read; `note` is under the content.
-const WORDS = "title titleEnd subtitle lead line body count label value amount error hint words";
+const WORDS =
+  "title titleEnd subtitle lead line body failed count label value amount error hint words";
 const SLOTS = ["start", "end", "action", "labelEnd", "footer", "picture", "children"];
 
 function walk(root: Root, value: unknown, path: string, used: Set<string>): Node[] {
@@ -495,10 +520,10 @@ function walkComponent(
   return walk(root, out, at, used);
 }
 
-// The `action` of these is words with a press, not an element.
-const WITH_ACTION_WORDS = ["SheetPage", "StateCard"];
+// The `action` of a sheet or a state card is words with a press; a group card's is an element.
+const TAKES_WORDS = ["SheetPage", "StateCard"];
 const slotsOf = (type: string) =>
-  WITH_ACTION_WORDS.includes(type) ? SLOTS.filter((name) => name !== "action") : SLOTS;
+  TAKES_WORDS.includes(type) ? SLOTS.filter((name) => name !== "action") : SLOTS;
 
 /** Words with a press that a page or a dialog takes as an object. */
 function actions(type: string, props: Props): Node[] {
@@ -506,7 +531,7 @@ function actions(type: string, props: Props): Node[] {
   const all = [
     back,
     props.back,
-    WITH_ACTION_WORDS.includes(type) ? props.action : null,
+    TAKES_WORDS.includes(type) ? props.action : null,
     props.main,
     props.second,
   ];
@@ -524,7 +549,14 @@ function ownWords(props: Props): string[] {
   const many = [props.items, props.columns].flatMap((list) =>
     Array.isArray(list) ? (list as Props[]).flatMap((one) => [one.label, one.value]) : [],
   );
-  return [...own, ...many.filter((word): word is string => typeof word === "string")];
+  // MoneyLines: only its lines have an amount.
+  const money = (Array.isArray(props.lines) ? (props.lines as Props[]) : []).flatMap((one) =>
+    typeof one.amount === "string" ? [one.label, one.amount] : [],
+  );
+  return [
+    ...own,
+    ...[...many, ...money].filter((word): word is string => typeof word === "string"),
+  ];
 }
 
 function renderRoot(root: Root) {
@@ -580,6 +612,8 @@ function page(root: Root) {
       })),
     );
   return {
+    /** Every part on screen, the inner ones first, for what the words don't say. */
+    all,
     words: () => wordsOf(root.nodes),
     text: () => wordsOf(root.nodes).join(" | "),
     /** True when `value` is read right after `label`. */
@@ -727,6 +761,8 @@ export async function start(now: string) {
   seen.openSettings.mockClear();
   seen.share.mockClear();
   seen.signOut.mockClear();
+  seen.guard = { on: false, ask: () => undefined };
+  seen.dispatch.mockReset();
   seen.appState = "active";
   seen.appListeners.clear();
   seen.openUrl.mockReset().mockImplementation(async () => undefined);

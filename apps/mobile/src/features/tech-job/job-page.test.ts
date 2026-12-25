@@ -115,7 +115,7 @@ describe("the line under the job type", () => {
     const readBack = getJobWork.response.schema.parse(JSON.parse(JSON.stringify(work)));
 
     expect(headLine(readBack, zone, now)).toBe("Sarah Miller · Today 10:30 AM, about 1 hour");
-    expect(jobDetailRows(readBack, zone, now)).toEqual(jobDetailRows(work, zone, now));
+    expect(jobDetailRows(readBack, zone)).toEqual(jobDetailRows(work, zone));
     expect(readBack.job.address).toBe("12 Oak St, Austin, TX 78701");
   });
 });

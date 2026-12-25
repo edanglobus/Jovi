@@ -105,6 +105,7 @@ describe("Me", () => {
     setUnsentSource({
       read: async () => waiting,
       drop,
+      tidy: async () => undefined,
       readAll: async () => ({
         waiting,
         refused: { moves: 0, closes: 0, photos: 0 },

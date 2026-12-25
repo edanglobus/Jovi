@@ -732,6 +732,7 @@ select is(
         'files.start_logo(uuid,uuid,text,text,integer)',
         'files.start_upload(uuid,uuid,uuid,text,text,integer,text,integer,integer,integer)',
         'identity.business_details(uuid)', 'identity.business_split(uuid)',
+        'identity.business_tax_rate(uuid)', -- B597
         'identity.cancel_invite(uuid,uuid)',
         'identity.change_login_email(uuid,text,uuid)', 'identity.change_password(uuid,text,uuid)',
         'identity.check_business_manage(uuid)',

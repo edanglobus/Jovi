@@ -18,6 +18,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { EstimateCard } from "../../estimates";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import { editJobButton, type OwnerJobRow, ownerJobStateCard, ownerJobView } from "../owner-job";
@@ -91,6 +92,7 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
             />
           ))}
         </View>
+        <EstimateCard businessId={businessId} jobId={jobId} status={job.status} />
         {edit ? (
           <Button variant="outline" label={edit.label} onPress={() => router.push(edit.route)} />
         ) : null}
