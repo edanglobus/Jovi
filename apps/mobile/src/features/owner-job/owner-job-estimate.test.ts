@@ -79,3 +79,27 @@ it("Given Owner job, then the Estimate card is after its rows, for this job and 
   expect(techShare).toBeGreaterThan(-1);
   expect(card).toBeGreaterThan(techShare);
 });
+
+// Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B438), "Owner, phone": the head's line.
+const madeBy = async (toStatus: "new" | "accepted", byName: string | null) => {
+  const timeline = [{ fromStatus: null, toStatus, byName, at: "2026-12-22T20:10:00.000Z" }];
+  answers.getJobDetail = { job: { ...job, timeline } };
+  const page = await open(() => jsx(OwnerJobScreen, { businessId: A, jobId: JOB }));
+  return page.words();
+};
+
+it('Given an added job, when Owner job shows it, then the head says "Added by Dani Reyes · Today 2:10 PM"', async () => {
+  expect(await madeBy("accepted", "Dani Reyes")).toContain("Added by Dani Reyes · Today 2:10 PM");
+});
+
+it('Given an added job with no name now, then the head says "Added by a tech"', async () => {
+  expect(await madeBy("accepted", null)).toContain("Added by a tech · Today 2:10 PM");
+});
+
+// Holds today too: a guard for the two above.
+it("Given a job the office made, then the head has no such line", async () => {
+  const shown = await madeBy("new", "Avi Cohen");
+
+  expect(shown).toContain("Lock change");
+  expect(JSON.stringify(shown)).not.toContain("Added by");
+});

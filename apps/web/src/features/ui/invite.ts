@@ -4,6 +4,7 @@ import {
   checkInviteContact,
   createInvite,
   DEFAULT_LOCALE,
+  formatDate,
   getBusinessSplit,
   type InviteChannel,
   type InviteContact,
@@ -123,9 +124,9 @@ export function resendEndText(code: string, name: string): string | null {
   return inviteGoneText(code, name) ?? t("team.again.unsure");
 }
 
-/** "Dec 29" in the browser's zone (these pages read no business time zone). */
-export const inviteDay = (at: string): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { month: "short", day: "numeric" }).format(new Date(at));
+/** "Dec 29" in this time zone: the business's (B603). */
+export const inviteDay = (at: string, timeZone: string): string =>
+  formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" });
 
 /** `POST /v1/invites`. The link comes back once, here; it is never asked again. */
 export const sendInvite = async (businessId: string, invite: NewInvite) =>

@@ -8,6 +8,7 @@ import {
   type SavedExport,
 } from "@jovi/shared";
 import { t } from "../../i18n";
+import { jobHref } from "../ui";
 
 // One locale until the web picks one per user.
 const LOCALE = "en-US";
@@ -32,18 +33,31 @@ export function timeText(createdAt: string, now: Date): string {
 }
 
 /** A row's words and whether it offers Download. */
-export type RowView = { title: string; line: string; download: boolean };
+export type RowView = { title: string; line: string; download: boolean; hint?: string };
 
 /** A row of a category with no button: its words, then the job and business it is about. */
 export function plainRow(item: ClientListedNotification): RowView {
+  const added = item.category === "job_added" ? item.addedJob : null;
   return {
-    title: t(`notifications.category.${item.category}`),
+    title: added?.techName
+      ? t("notifications.addedBy", { name: added.techName })
+      : t(`notifications.category.${item.category}`),
     line: item.jobTitle
       ? t("notifications.jobLine", { job: item.jobTitle, business: item.businessName })
       : item.businessName,
     download: false,
+    ...(added?.customerHasOpenJob && { hint: t("notifications.hasOpenJob") }),
   };
 }
+
+/** Where a press on the row goes: the job a tech added, when Jobs shows its business; else null (B438). */
+export const rowHref = (
+  { category, addedJob, jobId, businessId }: ClientListedNotification,
+  shownBusiness: string | null,
+): string | null =>
+  category === "job_added" && addedJob && jobId && businessId === shownBusiness
+    ? jobHref(jobId)
+    : null;
 
 /** The export a row is about, when it is an `export_ready` row with one. */
 export const exportOf = (item: ClientListedNotification) =>

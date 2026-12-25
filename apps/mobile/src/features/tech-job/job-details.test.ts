@@ -81,6 +81,24 @@ describe("the rows", () => {
     expect(rows).toEqual([{ label: "Note from the office", value: "Ring twice" }]);
   });
 
+  // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601)
+  it.each([
+    [true, "Your note"],
+    [false, "Note from the office"],
+  ])("Given `isOwnNote` is %s, then the phone says %s", (isOwnNote, label) => {
+    const rows = rowsOf({ ...workWith({ notes: "Ring twice" }), isOwnNote });
+
+    expect(rows).toEqual([{ label, value: "Ring twice" }]);
+  });
+
+  it('Given a saved copy with no `isOwnNote`, then it still opens and the phone says "Note from the office"; one that has it keeps "Your note"', () => {
+    const opened = (kept: JobWork) =>
+      rowsOf(getJobWork.response.schema.parse(JSON.parse(JSON.stringify(kept))))[0]?.label;
+
+    expect(opened(fullWork)).toBe("Note from the office");
+    expect(opened({ ...fullWork, isOwnNote: true })).toBe("Your note");
+  });
+
   it('Given custom fields with text, a yes, a no and a number, when its page shows, then they read as saved, "Yes", "No" and plain digits (2008, never 2,008), in the API\'s order', () => {
     const rows = rowsOf(
       workWith({}, [

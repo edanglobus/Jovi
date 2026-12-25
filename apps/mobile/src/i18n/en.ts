@@ -536,6 +536,7 @@ export const en = {
   // What to know before the job (B369)
   "techJob.know": "Know before you go",
   "techJob.know.note": "Note from the office",
+  "techJob.know.ownNote": "Your note",
   "techJob.know.price": "Price told on the phone",
   "techJob.where": "Where",
   "techJob.address": "Address",
@@ -1459,6 +1460,8 @@ export const en = {
   "pastJob.timeline.createdBy": "Created by {name}",
   "pastJob.timeline.withSource": "{line} · {source}",
   "pastJob.timeline.acceptedBy": "Accepted by {name}",
+  "pastJob.timeline.addedBy": "Added by {name}",
+  "pastJob.timeline.addedByTech": "Added by a tech",
   "pastJob.timeline.backToNew": "Needs a tech again",
   "pastJob.timeline.doneReceiptSent": "Done · receipt sent",
   "pastJob.timeline.offered": "Offered",
