@@ -114,7 +114,7 @@
 - Job statuses (B14): a trigger on `jobs.jobs` allows only the legal order (`jobs.is_legal_move`,
   23514 otherwise) and writes a `jobs.job_events` row per change (append-only). Test fixtures
   that need a done job walk it there (accepted, on_the_way, arrived, done), never jump. The one
-  jump is an early close (B508), only inside `jobs.close_job` through the guarded flag `jobs.closing_early`
+  jump is an early close (B508), only inside `jobs.close_job_as` through the guarded flag `jobs.closing_early`
 - Close (B16): `jobs.close_view` locks the job and gives the percents (job, tech, business
   default; B65 `jobs.set_job_percent` also locks the job), the API splits, then
   `jobs.close_job` saves money, part lines (`jobs.job_parts`) and the tech's move through the
@@ -124,6 +124,14 @@
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids
+- Core and door (B662, ADR 0024): `dispatch.accept_offer`, `jobs.move_status`, `dispatch.hand_back` and
+  `jobs.close_job` only check the action, then call their core, the same name with `_as`, which takes the
+  person. What a job shows has cores too (`jobs.sees_customer_as`, `job_answer_as`, `contact_seen_as`,
+  `customer_id_seen_as`, `typed_contacts_as`). Change the rule in the core. Inside a core never read
+  `auth.uid()` or `platform.can`: use the person and `platform.person_can`. A core calls
+  `platform.act_as(person)` before its first write and `platform.act_as(null)` before it answers; the audit
+  log, job events and ledger lines read `platform.acting_user_id()`. It is a table, not a setting: any
+  role can set a setting. All granted to no one
 - Who may close as done from where (B508) is only `jobs.can_close_done` (arrived; accepted or on the
   way with `job.view_all`). Whether a done close sends the receipt and the review request is only
   `jobs.close_tells_customer` (from arrived). Both granted to no one
