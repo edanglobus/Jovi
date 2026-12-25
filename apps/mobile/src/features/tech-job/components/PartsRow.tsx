@@ -8,15 +8,18 @@ import type { ClosePage } from "../hooks/use-close-page";
 import { PartsEditor } from "./PartsEditor";
 
 export function PartsRow({ page }: { page: ClosePage }) {
-  const { form, part, sending, partsOpen: isOpen } = page;
+  const { form, part, sending, techName, partsOpen: isOpen } = page;
   const { lines, totalCents, businessPaidCents } = partsTotals(form.parts);
-  const isAllMine = lines > 0 && businessPaidCents === 0;
+  const isAllTechs = lines > 0 && businessPaidCents === 0;
+  const techsParts = techName
+    ? t("close.owner.partsTheyPaid", { name: techName })
+    : t("close.partsMine");
   const word = isOpen ? "close.partsDone" : lines === 0 ? "close.partsAdd" : "close.partsEdit";
   return (
     <View>
       <ListRow
         icon="briefcase"
-        title={t(isAllMine ? "close.partsMine" : "close.parts")}
+        title={isAllTechs ? techsParts : t("close.parts")}
         line={
           lines === 0
             ? t("close.optional")
@@ -36,6 +39,7 @@ export function PartsRow({ page }: { page: ClosePage }) {
         <PartsEditor
           parts={form.parts}
           part={part}
+          techName={techName}
           disabled={sending}
           onChange={(parts) => page.setForm({ ...form, parts })}
           onPart={page.setPart}

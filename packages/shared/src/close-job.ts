@@ -8,6 +8,7 @@ import {
   type closeJob,
   defaultPaidTo,
   type JobClose,
+  type JobStatus,
   type MoneyParty,
   type PaymentMethod,
 } from "./contract/jobs";
@@ -223,6 +224,18 @@ function viewOf(result: ApiResult<{ preview: ClosePreview }>): PreviewView {
       return { kind: "failed" };
   }
 }
+
+/** For display only, the API checks each call: `job.close` and `job.view_all`. */
+export interface CloseRights {
+  canClose: boolean;
+  canSeeAll: boolean;
+}
+
+/** The one place that says from which status a job closes: before Arrived only for who sees all
+ * jobs (B521), as `jobs.can_close_done` says in the database. */
+export const closeShown = (status: JobStatus, { canClose, canSeeAll }: CloseRights): boolean =>
+  canClose &&
+  (status === "arrived" || (canSeeAll && (status === "accepted" || status === "on_the_way")));
 
 /** An owner did the job: all goes to the business and no balance moves (B641). Words only, the API decides. */
 export const hasNoSplit = (money: {

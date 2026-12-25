@@ -1,7 +1,7 @@
 // After Close job: the API's numbers, never the app's own split (F4), or the close that waits on this
 // phone and sends by itself (F15).
 import { type Cents, formatMoney } from "@jovi/shared";
-import { Button, Card, DonePage, FormNote, MoneyLines, SheetPage } from "@jovi/ui";
+import { Button, Card, DonePage, FormNote, type MoneyLine, MoneyLines, SheetPage } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { MascotCheer } from "../../brand";
@@ -45,10 +45,18 @@ export function Closed({
   );
 }
 
-export function Saved({ body, onDone }: { body: CloseBody; onDone: () => void }) {
+export function Saved({
+  body,
+  button = t("close.backToToday"),
+  onDone,
+}: {
+  body: CloseBody;
+  button?: string;
+  onDone: () => void;
+}) {
   const money = savedMoney(body);
   return (
-    <End title={t("close.savedTitle")} button={t("close.backToToday")} onDone={onDone}>
+    <End title={t("close.savedTitle")} button={button} onDone={onDone}>
       {money ? (
         <FormNote>
           {t("close.savedMoney", {
@@ -58,6 +66,17 @@ export function Saved({ body, onDone }: { body: CloseBody; onDone: () => void })
         </FormNote>
       ) : null}
       <FormNote announce>{t("close.savedBody")}</FormNote>
+    </End>
+  );
+}
+
+/** An owner closed a tech's job (B522): who has what, with no cheer. */
+export function OwnerClosed({ lines, onDone }: { lines: MoneyLine[]; onDone: () => void }) {
+  return (
+    <End title={t("close.owner.closed")} button={t("close.done")} onDone={onDone}>
+      <Card>
+        <MoneyLines lines={lines} />
+      </Card>
     </End>
   );
 }

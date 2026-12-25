@@ -18,13 +18,21 @@ import {
 } from "../close-form";
 import { hasPhotoRow } from "../close-photo";
 import { workKeyFor } from "../moved-job";
+import type { SeenTech } from "../owner-split";
 import type { CloseMode } from "../routes";
 import { useCloseJob } from "./use-close-job";
 import { useClosePhoto } from "./use-close-photo";
 import { useClosePreview } from "./use-close-preview";
 
-export function useClosePage(businessId: string, jobId: string, mode: CloseMode) {
+export function useClosePage(
+  businessId: string,
+  jobId: string,
+  mode: CloseMode,
+  /** Set when an owner closes a tech's job (B522); null: the person closes their own. */
+  seen: SeenTech | null = null,
+) {
   const userId = useSignedIn()?.userId ?? null;
+  const techId = seen?.techId ?? userId;
   const work = useOpenJob(businessId, jobId, userId);
   const { send, outcome, savedBody, clearOutcome } = useCloseJob(businessId, jobId);
   const [form, setForm] = useState(() => ({
@@ -37,19 +45,20 @@ export function useClosePage(businessId: string, jobId: string, mode: CloseMode)
   const [reason, setReason] = useState("");
   const [triedReason, setTriedReason] = useState(false);
   const [askConfirm, setAskConfirm] = useState(false);
-  const preview = useClosePreview(businessId, jobId, form, userId);
+  const preview = useClosePreview(businessId, jobId, form, techId);
   const photo = useClosePhoto();
 
   const sendClose = (confirmed: boolean) => {
     const choice: CloseChoice =
       mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form };
-    const body = closeBody(businessId, choice, confirmed, userId);
+    const body = closeBody(businessId, choice, confirmed, techId);
     if (!body) return;
     const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
     send.mutate({ body, photo: withPhoto, onPhotoLost: photo.lost });
   };
   return {
     number: work?.job.number ?? null,
+    techName: seen?.name ?? null,
     form,
     setForm,
     part,

@@ -18,17 +18,24 @@ import {
 } from "../close-form";
 
 // Built on each render, so the words follow the locale (constants-and-text.md).
-const payers = () =>
-  (["business", "tech"] as const).map((value) => ({ value, label: t(`close.paidBy.${value}`) }));
+const payerName = (payer: PartDraft["paidBy"], techName: string | null) =>
+  payer === "tech" && techName
+    ? t("close.owner.paidIt", { name: techName })
+    : t(`close.paidBy.${payer}`);
+const payers = (techName: string | null) =>
+  (["business", "tech"] as const).map((value) => ({ value, label: payerName(value, techName) }));
 
 export function PartsEditor({
   parts,
   part,
+  techName,
   disabled,
   onChange,
   onPart,
 }: {
   parts: PartDraft[];
+  /** The tech's, when an owner closes (B522); null: the tech closes. */
+  techName: string | null;
   /** The part being typed: the page holds it, so Close job can't lose it. */
   part: TypedPart;
   /** While the close is being sent, nothing changes. */
@@ -44,6 +51,7 @@ export function PartsEditor({
           // biome-ignore lint/suspicious/noArrayIndexKey: see above
           key={index}
           part={line}
+          techName={techName}
           disabled={disabled}
           onCount={(by) => onChange(changeCount(parts, index, by))}
           onRemove={() => onChange(removePart(parts, index))}
@@ -51,6 +59,7 @@ export function PartsEditor({
       ))}
       <AddPart
         part={part}
+        techName={techName}
         disabled={disabled}
         onPart={onPart}
         onAdd={(added) => {
@@ -66,11 +75,13 @@ export function PartsEditor({
 
 function PartLine({
   part,
+  techName,
   disabled,
   onCount,
   onRemove,
 }: {
   part: PartDraft;
+  techName: string | null;
   disabled: boolean;
   onCount: (by: 1 | -1) => void;
   onRemove: () => void;
@@ -80,7 +91,7 @@ function PartLine({
   return (
     <CountRow
       title={name}
-      line={`${each} · ${t(`close.paidBy.${part.paidBy}`)}`}
+      line={`${each} · ${payerName(part.paidBy, techName)}`}
       count={part.count}
       disabled={disabled}
       onLess={() => onCount(-1)}
@@ -99,11 +110,13 @@ function PartLine({
 /** `onAdd` answers false when the line was refused (50 lines, or over the close limit). */
 function AddPart({
   part,
+  techName,
   disabled,
   onPart,
   onAdd,
 }: {
   part: TypedPart;
+  techName: string | null;
   disabled: boolean;
   onPart: (part: TypedPart) => void;
   onAdd: (part: PartDraft) => boolean;
@@ -145,7 +158,7 @@ function AddPart({
       <Segmented
         field
         label={t("close.partPaidBy")}
-        options={payers()}
+        options={payers(techName)}
         value={part.paidBy}
         disabled={disabled}
         onValueChange={(paidBy) => onPart({ ...part, paidBy })}
