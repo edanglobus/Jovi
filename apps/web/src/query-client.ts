@@ -19,5 +19,8 @@ export const createQueryClient = (): QueryClient =>
     }),
     defaultOptions: {
       queries: { retry: (failures, error) => !isRefusal(error) && failures < MORE_TRIES },
+      // Offline a write fails at once and its screen says so. The default waits for the connection
+      // with the button off, then sends it by itself (B604).
+      mutations: { networkMode: "always" },
     },
   });

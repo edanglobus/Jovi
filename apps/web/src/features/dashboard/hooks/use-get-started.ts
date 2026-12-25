@@ -45,8 +45,6 @@ export function useHideGetStarted(businessId: string) {
     onSuccess: close,
     // Refused: the card is not theirs any more.
     onError: (error) => (isGoneCode(codeOf(error)) ? close() : undefined),
-    // Offline it fails at once: nothing waits to be sent later.
-    networkMode: "always",
   });
   return {
     failed: isError,

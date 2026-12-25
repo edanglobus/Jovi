@@ -13,7 +13,12 @@ const Name = ({ row }: { row: TeamRow }) => (
   <DataTableText top={row.name} {...(row.under !== null && { bottom: row.under })} />
 );
 
-const Status = ({ row }: { row: TeamRow }) => <Quiet off={!row.active}>{row.status}</Quiet>;
+const Status = ({ row }: { row: TeamRow }) =>
+  row.offThrough ? (
+    <DataTableText top={row.status} bottom={row.offThrough} />
+  ) : (
+    <Quiet off={!row.active}>{row.status}</Quiet>
+  );
 
 function Owes({ balances, row }: { balances: NonNullable<BalancesView>; row: TeamRow }) {
   const words = owesText(balances, row);
