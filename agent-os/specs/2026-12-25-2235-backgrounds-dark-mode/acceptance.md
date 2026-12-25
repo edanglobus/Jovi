@@ -25,7 +25,7 @@
 - [ ] Given Sky, Sand or Sage, when any page opens, then its colors follow and text, buttons and status colors do not change
 - [ ] Given Bax's street in Light, when Today opens before 17:00 device time, then it is morning and he waves
 - [ ] Given Bax's street in Light, when Today opens from 17:00, then it is evening and he gives a thumbs up
-- [ ] Given Bax's street in Light, when it is night, then the app stays light
+- [ ] Given Bax's street in Light, when Today opens at 23:00, then it is still the evening street and the app's colors are Light
 - [ ] Given Bax's street in Dark, when Today opens at any hour, then it is the night street
 - [ ] Given it is after 17:00 and all jobs of the day are done or canceled, when Today opens, then he sleeps; with one job left he does not
 - [ ] Given a day with many jobs, when Today opens, then the first card starts at the same place as on Clean
