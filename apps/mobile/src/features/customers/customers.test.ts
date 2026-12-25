@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-0157-customer-history (B25, "Phone screens").
 // The app has no component test runner, so these test the feature logic the screens call.
-import type { CustomerListItem, JobListItem } from "@jovi/shared";
+import type { CustomerListItem, JobSearchRow } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   cardJobRow,
@@ -30,7 +30,7 @@ const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem => ({
   ...parts,
 });
 
-const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
+const job = (parts: Partial<JobSearchRow> = {}): JobSearchRow => ({
   id: "0193b6a0-7c00-7000-8000-0000000000c1",
   businessId: KEY_PRO,
   number: 1001,
@@ -48,6 +48,8 @@ const job = (parts: Partial<JobListItem> = {}): JobListItem => ({
   amountCents: 18000,
   paymentMethod: "cash",
   unpaidInvoice: null,
+  quotedPriceCents: null,
+  notes: null,
   ...parts,
 });
 

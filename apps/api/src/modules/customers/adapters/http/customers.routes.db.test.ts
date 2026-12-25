@@ -731,3 +731,121 @@ describe("who added a customer's email (B596)", () => {
     expect(customer.emailAddedBy).toEqual({ name: "Dani Reyes" });
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580). Who stands where is also in
+// supabase/tests/customer_history.sql.
+describe("POST /v1/customers/search by last job against the real database", () => {
+  type Page = { items: { id: string }[]; total: number; nextCursor: string | null };
+
+  const pageOf = async (userId: string, body: unknown) => {
+    const response = await post(userId, "/v1/customers/search", body);
+    expect(response.status).toBe(200);
+    return (await response.json()) as Page;
+  };
+  const savedAt = (customerId: string, at: string) =>
+    db.admin`update customers.customers set created_at = ${at}::text::timestamptz where id = ${customerId}`;
+  const startsAt = (jobId: string, at: string) =>
+    db.admin`update jobs.jobs set scheduled_at = ${at}::text::timestamptz where id = ${jobId}`;
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+  it("Given Ana saved first with a job today, and Ben saved last with a job last week, when the list is asked by last job, then Ana comes before Ben; with no `order`, Ben comes first, as today", async () => {
+    const a = await ownerWithBusiness("+15125553301");
+    const ana = await customerOf(a.businessId, "+15125553381", "Ana", 1);
+    const ben = await customerOf(a.businessId, "+15125553382", "Ben", 1);
+    await savedAt(ana, daysAgo(30));
+    await savedAt(ben, daysAgo(20));
+    await startsAt(await jobFor(a.businessId, a.userId, ana, "new"), daysAgo(0));
+    await startsAt(await jobFor(a.businessId, a.userId, ben, "new"), daysAgo(7));
+
+    const byLastJob = await pageOf(a.userId, { businessId: a.businessId, order: "last_job" });
+    const asToday = await pageOf(a.userId, { businessId: a.businessId });
+
+    expect(byLastJob.items.map((i) => i.id)).toEqual([ana, ben]);
+    expect(asToday.items.map((i) => i.id)).toEqual([ben, ana]);
+  });
+
+  it("Given 5 customers, two with a last job at the same microsecond, when read 2 at a time by last job, then each comes once, in order, and every page has the same `total`", async () => {
+    const a = await ownerWithBusiness("+15125553302");
+    // The last job starts, to the microsecond. Saved in the same order, so today's order is the reverse.
+    const starts = [
+      "2026-03-05T10:00:00.000000Z",
+      "2026-03-03T10:00:00.123456Z",
+      "2026-03-03T10:00:00.123456Z",
+      "2026-03-03T10:00:00.123455Z",
+      "2026-03-01T10:00:00.000000Z",
+    ];
+    const ids: string[] = [];
+    for (const [n, start] of starts.entries()) {
+      const id = await customerOf(a.businessId, `+1512555339${n}`, `Customer ${n}`, 1);
+      await savedAt(id, `2026-01-0${n + 1}T10:00:00Z`);
+      await startsAt(await jobFor(a.businessId, a.userId, id, "new"), start);
+      ids.push(id);
+    }
+    const [first, tieA, tieB, fourth, fifth] = ids as [string, string, string, string, string];
+    const [higher, lower] = [tieA, tieB].sort().reverse() as [string, string];
+
+    const pages: Page[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Page = await pageOf(a.userId, {
+        businessId: a.businessId,
+        order: "last_job",
+        limit: 2,
+        ...(cursor && { cursor }),
+      });
+      pages.push(page);
+      cursor = page.nextCursor;
+    } while (cursor && pages.length < 6);
+
+    expect(pages.flatMap((page) => page.items.map((i) => i.id))).toEqual([
+      first,
+      higher,
+      lower,
+      fourth,
+      fifth,
+    ]);
+    expect(pages.map((page) => page.total)).toEqual([5, 5, 5]);
+  });
+
+  it("Given 10,000 customers with two jobs each, when the owner asks by last job, with no search, by 4 phone digits and by part of a name, then each answer comes in under 1 second", async () => {
+    const owner = await ownerWithBusiness("+15125553303");
+    const typeId = await jobTypeOf(owner.businessId);
+    // Customer 4 (a Lopez) has the lowest id and the only job ahead of now: first by last job only.
+    const booked = "00000000-0000-4000-8000-000000000004";
+    await db.admin.begin(async (tx) => {
+      await tx.unsafe("set local session_replication_role = replica");
+      await tx`
+        insert into customers.customers (id, business_id, phone, name, last_address, job_count)
+        select case when n = 4 then ${booked}::uuid else gen_random_uuid() end, ${owner.businessId},
+               '+1512' || lpad((5550000 + n)::text, 7, '0'),
+               'Customer ' || n || ' ' || (array['Lopez', 'Ray', 'Hill', 'Stone'])[1 + n % 4],
+               n || ' Main St', 2
+          from generate_series(1, 10000) n`;
+      await tx`
+        insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by,
+                               created_at, scheduled_at, status, number, duration_minutes)
+        select gen_random_uuid(), ${owner.businessId}, c.id, ${typeId}, c.last_address,
+               ${owner.userId}::uuid, now() - make_interval(days => 1 + k),
+               case when c.id = ${booked}::uuid then now() + make_interval(days => k)
+                    else now() - make_interval(days => 1 + k) end,
+               'new', 1000 + row_number() over (), 60
+          from customers.customers c, generate_series(1, 2) k
+         where c.business_id = ${owner.businessId}`;
+    });
+    await db.admin`analyze customers.customers`;
+    await db.admin`analyze jobs.jobs`;
+
+    for (const search of [{}, { q: "5550" }, { q: "lopez" }]) {
+      const started = performance.now();
+      const page = await pageOf(owner.userId, {
+        businessId: owner.businessId,
+        order: "last_job",
+        ...search,
+      });
+      const took = performance.now() - started;
+
+      expect(page.items[0]?.id).toBe(booked);
+      expect(took).toBeLessThan(1000);
+    }
+  }, 120_000);
+});
