@@ -50,6 +50,6 @@ Each line becomes one test with the same words, but the "Real browser" line, che
 - [x] Given a row with `waitingEstimateCents`, then its amount is that total over "Estimate", also when it has an unpaid invoice
 - [x] Given a job of the list is open, when it is canceled from its panel, then the list is read again
 - [x] Given a month drill or `/jobs?view=unpaid`, then it works as before
-- [ ] Real browser, wide and at 393 px: card and chip look as in the pictures, nothing scrolls sideways
+- [x] Real browser, wide and at 393 px: card and chip look as in the pictures, nothing scrolls sideways
 
 Out of scope: see `shape.md`.
