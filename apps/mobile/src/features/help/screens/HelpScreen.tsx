@@ -1,21 +1,27 @@
-import { colors, DisclosureRow, GroupCard, IconButton, ListRow, space, textStyles } from "@jovi/ui";
-import { useRouter } from "expo-router";
 import {
-  KeyboardAvoidingView,
-  Linking,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+  colors,
+  DisclosureRow,
+  FormNote,
+  GroupCard,
+  IconButton,
+  ListRow,
+  space,
+  textStyles,
+} from "@jovi/ui";
+import { useRouter } from "expo-router";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { ContactCard } from "../components/ContactCard";
 import type { HelpView } from "../help";
 import { useHelp } from "../hooks/use-help";
 
-function About({ legal, version }: Pick<HelpView, "legal" | "version">) {
+function About({
+  legal,
+  legalFailed,
+  version,
+  onLegal,
+}: Pick<HelpView, "legal" | "legalFailed" | "version"> & { onLegal: (url: string) => void }) {
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -23,14 +29,11 @@ function About({ legal, version }: Pick<HelpView, "legal" | "version">) {
       </Text>
       <GroupCard>
         {legal.map(({ label, url }) => (
-          <ListRow
-            key={url}
-            title={label}
-            onPress={() => void Linking.openURL(url).catch(() => undefined)}
-          />
+          <ListRow key={url} title={label} onPress={() => onLegal(url)} />
         ))}
         <ListRow title={t("me.help.version")} end={<Text style={styles.version}>{version}</Text>} />
       </GroupCard>
+      {legalFailed ? <FormNote tone="error">{legalFailed}</FormNote> : null}
     </View>
   );
 }
@@ -38,7 +41,7 @@ function About({ legal, version }: Pick<HelpView, "legal" | "version">) {
 /** Me > Help (B328, design v0-release/phone-help). */
 export function HelpScreen() {
   const router = useRouter();
-  const { view, setText, send, emailUs } = useHelp();
+  const { view, setText, send, emailUs, openLegal } = useHelp();
   return (
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView
@@ -76,7 +79,12 @@ export function HelpScreen() {
               ))}
             </GroupCard>
           </View>
-          <About legal={view.legal} version={view.version} />
+          <About
+            legal={view.legal}
+            legalFailed={view.legalFailed}
+            version={view.version}
+            onLegal={(url) => void openLegal(url)}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
