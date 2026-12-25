@@ -27,6 +27,8 @@ const DEFAULT_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 const NO_PERCENT_JOB = "0193b6a0-7c00-7000-8000-0000000000c3";
 /** Arrived, Ann's with her percent 30 in the owner's business view. */
 const OWNER_SEES_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
+/** Arrived, the tech is an owner who has a percent of 30 (B641). */
+const OWNERS_OWN_JOB = "0193b6a0-7c00-7000-8000-0000000000c7";
 const DANS_JOB = "0193b6a0-7c00-7000-8000-0000000000d1";
 const DELETED_JOB = "0193b6a0-7c00-7000-8000-0000000000d2";
 const EVES_JOB = "0193b6a0-7c00-7000-8000-0000000000d4";
@@ -72,6 +74,7 @@ function viewAnswer(params: readonly unknown[]) {
   if (job === DEFAULT_JOB) return ready(null, 40);
   if (job === NO_PERCENT_JOB) return ready(null, null);
   if (job === OWNER_SEES_JOB) return ready(30, 40);
+  if (job === OWNERS_OWN_JOB) return { ...ready(30, 40, OLIVE), tech_owns: true };
   return ready(35, 40);
 }
 
@@ -391,6 +394,24 @@ describe("POST /v1/jobs/{jobId}/close-preview permissions", () => {
     expect(response.status).toBe(200);
     expect(await previewOf(response)).toMatchObject({ techPercent: 30, techCutCents: 4800 });
     expect(db.calls[0]?.userId).toBe(OLIVE);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+  it("Given an owner's own job with cash to them and a part they paid, when they ask, then all is the business's and no balance moves", async () => {
+    const { preview } = setup();
+    const cash = { ...body(), paymentMethod: "cash", paidTo: "tech" };
+
+    const shown = await previewOf(await preview(OWNERS_OWN_JOB, cash, "olive"));
+
+    expect(shown).toMatchObject({
+      paidTo: "business",
+      techPercent: 0,
+      techPartsCents: 0,
+      techCutCents: 0,
+      techShareCents: 0,
+      businessShareCents: cash.amountCents,
+      balanceChangeCents: 0,
+    });
   });
 
   it("Given a caller without `job.close`, or a disabled tech, when they ask, then the answer is 403", async () => {

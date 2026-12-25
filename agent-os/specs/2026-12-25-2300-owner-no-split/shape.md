@@ -12,7 +12,7 @@ The job's tech has the business's `owner` role when the job is closed. Then, wha
   stays right with no new column
 
 `identity.split_percents` answers `tech_owns`, so the close, its preview and the tech share preview read it at one
-door, with the job locked. The API applies it in the ledger module (`splitClose`, `pickSplitPercent`). Booked work in
+door, with the job locked. `jobs.booked_in` alone says it in SQL (a job percent of 0), so its answer keeps its shape. The API applies it in the ledger module (`splitClose`, `pickSplitPercent`). Booked work in
 Insights counts the same way.
 
 ## Words
