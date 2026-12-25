@@ -70,10 +70,10 @@ async function put(url: string, file: Blob): Promise<boolean> {
   }
 }
 
-/** Sends the photo; null when the API has it, else the error code. */
+/** Sends the photo of the job as `techId` has it; null when the API has it, else the error code. */
 export async function sendPhoto(
   photo: FinishedPhoto,
-  { businessId, jobId }: { businessId: string; jobId: string },
+  { businessId, jobId, techId }: { businessId: string; jobId: string; techId?: string },
 ): Promise<string | null> {
   const { sessionRun } = getWebAuth();
   const run = sessionRun.current();
@@ -82,6 +82,7 @@ export async function sendPhoto(
       id: photo.id,
       businessId,
       jobId,
+      ...(techId && { techId }),
       kind: KIND,
       mimeType: JPEG,
       sizeBytes: photo.file.size,
