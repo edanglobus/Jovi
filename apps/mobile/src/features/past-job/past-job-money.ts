@@ -2,6 +2,7 @@
 // only words them. Spec: agent-os/specs/2026-12-21-1030-past-job-full
 import {
   type ApiClient,
+  addedByTech,
   type Cents,
   formatMoney,
   formatTime,
@@ -125,6 +126,11 @@ function lineLabel(entry: TimelineEntry, job: Pick<JobDetail, "leadSource">): st
         : by;
     }
     case "accepted":
+      if (addedByTech([entry])) {
+        return entry.byName
+          ? t("pastJob.timeline.addedBy", { name: entry.byName })
+          : t("pastJob.timeline.addedByTech");
+      }
       return entry.byName
         ? t("pastJob.timeline.acceptedBy", { name: entry.byName })
         : t("status.accepted");
