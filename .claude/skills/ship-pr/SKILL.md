@@ -6,7 +6,7 @@ description: Use to commit and open a pull request - branch name, Conventional C
 
 # Ship a PR
 
-1. Not on a branch? `git switch develop && git pull && git switch -c <type>/<short-name>` (types in
+1. Not on a branch? `git switch pre-develop && git pull && git switch -c <type>/<short-name>` (types in
    @agent-os/standards/git/branches-and-commits.md)
 2. `pnpm verify` is green
 3. Commit with Conventional Commits: `feat(jobs): close a job with parts cost`. Lefthook runs

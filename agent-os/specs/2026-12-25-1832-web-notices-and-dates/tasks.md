@@ -1,6 +1,6 @@
 # Tasks: invite dates in the business's zone, and two gaps after a refusal (B603, B605)
 
-Status: in progress
+Status: done
 Spec approved by: Edan (backlog rows and the approved specs named in `acceptance.md`, derived by autopilot) on 2026-12-25
 
 - [x] 1. Save spec documentation
@@ -11,4 +11,4 @@ Spec approved by: Edan (backlog rows and the approved specs named in `acceptance
 - [x] 6. `insights/hooks/use-read.ts`, `use-export.ts`: skip the saved export, drop the late answer (green)
 - [x] 7. The old invite, export and refusal tests pass unchanged
 - [x] 8. `apps/web/AGENTS.md`: the invite's zone, the late answer
-- [ ] 9. `pnpm verify` green, retro done, PR ready
+- [x] 9. `pnpm verify` green, retro done, PR ready
