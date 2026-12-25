@@ -1,8 +1,8 @@
 # Shape: paid features per business
 
 Asked by Edan on 2026-12-25: "i want that every feature that cost us money will have a flag then we can manage it per user and
-add to him if he pay to us". Status: **approved by Edan on 2026-12-25**, with the screens (`design/v4/paid-features`),
-except who may open the admin page (ADR 0025, proposed): that part still waits for his answer. The numbers here are Claude's defaults. They are data, easy to change.
+add to him if he pay to us". Status: **approved by Edan on 2026-12-25**, with the screens (`design/v4/paid-features`)
+and who may open the admin page (ADR 0025). The numbers here are Claude's defaults. They are data, easy to change.
 
 Builds on: "Plans are data, not config" (`global/config.md`), B86, the shared rate limits (B178), the daily email cap (B467),
 the maps port (ADR 0019).
@@ -111,7 +111,7 @@ One rule for every feature with a flag, today's and later ones:
 
 At `/admin` in the owner web, a chunk of its own. No link to it anywhere. Four pages: Businesses, Plans, Switches, History.
 
-**Who may open it** (ADR 0025, Edan decides)
+**Who may open it** (ADR 0025)
 
 - A person in `platform.admins`. Nothing in the app or the API can add one: Edan adds a row by hand in the Supabase SQL editor.
   No email or id of an admin is ever in the repo, which is public
