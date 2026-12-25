@@ -8,9 +8,9 @@ customer panel (`design/v4/side-panel/web-customer.png`, plus B620) and the phon
 
 No new column. The database knows already:
 
-| Email came from                                               | Known by                                                                                                      |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| A close, a new job, a job a tech added, an edit               | the newest `audit.log` row of the customer with `email` in `changed_columns`: its `actor_user_id`             |
+| Email came from                                                | Known by                                                                                                              |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| A close, a new job, a job a tech added, an edit                | the newest `audit.log` row of the customer with `email` in `changed_columns`: its `actor_user_id`                     |
 | An undone add, which put back the email another tech had typed | `jobs.tech_adds`: the live add with `email` in `filled` and this same `customer_email`. The audit row names who undid |
 
 So the add is asked first, then the log. Old emails are covered too: the log is older than the email column.
