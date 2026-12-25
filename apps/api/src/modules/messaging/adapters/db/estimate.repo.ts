@@ -1,5 +1,5 @@
 // Postgres side of EstimateRepo: messaging.estimate_email and settle_estimate_email (migration
-// 20261224080000, B532) and estimate_page (20261224020000, B533). All run with no caller: the outbox
+// 20261224080000, B532), hold_estimate_email (20261226030000, B525) and estimate_page (20261224020000, B533). All run with no caller: the outbox
 // listener, the queue, and the page after the link token checked out.
 import { centsSchema, estimateDecisions } from "@jovi/shared";
 import { z } from "zod";
@@ -93,6 +93,14 @@ export function createEstimateRepo(db: Db): EstimateRepo {
           emailId,
         ]),
       ),
+    holdEmail: async ({ businessId, estimateId, emailId, until }) => {
+      await ask("select messaging.hold_estimate_email($1, $2, $3, $4) as answer", [
+        businessId,
+        estimateId,
+        emailId,
+        until.toISOString(),
+      ]);
+    },
     settleEmail: async ({ businessId, estimateId, emailId, failed }) =>
       settledEmail.parse(
         await ask("select messaging.settle_estimate_email($1, $2, $3, $4) as answer", [

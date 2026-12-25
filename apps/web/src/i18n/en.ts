@@ -927,6 +927,10 @@ export const en = {
   "priced.conflictBody": "Nothing was saved. Your text is still here.",
   "priced.showSaved": "Show the saved one",
   "priced.textStays": "What you typed is still here.",
+  "priced.emailWaits": "The email is waiting",
+  "priced.versionEmailWaits": "Version {version}: the email is waiting",
+  "priced.emailWaitsBody":
+    "Today's email limit is reached. It goes out by itself after {time} on {day}.",
   "priced.problem.itemMissing": "Type what it is",
   "priced.problem.tooLong": "{max} characters at most",
   "priced.problem.characters": "This has characters that can't be used",
@@ -1083,6 +1087,7 @@ export const en = {
   "invoices.pdfFailed": "Couldn't get the PDF. Try again in a moment.",
   "invoices.resend": "Resend",
   "invoices.resent": "Emailing it again to {email}",
+  "invoices.alreadyWaits": "The email is already waiting",
   "invoices.revise": "Make a new version",
   "invoices.revised": "Version {version} is a draft. Check it, then send it.",
   "invoices.pay": "Mark as paid",

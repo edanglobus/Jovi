@@ -107,6 +107,7 @@ function CardBody({
         </div>
       ) : null}
       {mark === "failed" ? <Badge tone="error">{t("estimates.emailFailed")}</Badge> : null}
+      {mark === "waiting" ? <Badge tone="warning">{t("priced.emailWaits")}</Badge> : null}
       {mark === "changed" ? <Badge tone="warning">{t("estimates.emailChangedShort")}</Badge> : null}
       <div>
         <ButtonLink

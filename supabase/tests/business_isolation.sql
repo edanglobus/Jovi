@@ -712,9 +712,10 @@ select is(
         'dispatch.unavailable_techs(uuid)',
         'documents.create_invoice(uuid,uuid,jsonb)',
         'documents.edit_invoice(uuid,uuid,jsonb,timestamp with time zone)', -- B570
+        'documents.hold_invoice_email(uuid,uuid,uuid,timestamp with time zone)', -- B525
         'documents.invoice(uuid,uuid)', 'documents.invoice_inbox(uuid,uuid)', -- B455
         'documents.invoice_pdf(uuid,uuid)',
-        'documents.invoice_to_email(uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
+        'documents.invoice_to_email(uuid,uuid,uuid)', 'documents.job_invoice(uuid,uuid)',
         'documents.pay_invoice(uuid,uuid,text)', 'documents.resend_invoice(uuid,uuid)',
         'documents.revise_invoice(uuid,uuid)',
         'documents.send_invoice(uuid,uuid,text,timestamp with time zone)', -- B570
@@ -829,6 +830,7 @@ select is(
         'messaging.estimate_email(uuid,uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B532, B533
         'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
+        'messaging.hold_estimate_email(uuid,uuid,uuid,timestamp with time zone)', -- B525
         'messaging.keep_push_tickets(uuid,jsonb)',
         'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',

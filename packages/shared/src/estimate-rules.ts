@@ -10,14 +10,20 @@ export type HeldEstimate = { newest: Estimate | null; previous: Estimate | null 
 export const countingEstimate = ({ newest, previous }: HeldEstimate): Estimate | null =>
   previous?.status === "approved" ? previous : newest;
 
-/** What is wrong with its last email (B532); a failed one wins. Only a sent one can be emailed again. */
-export function emailMark(estimate: Estimate | null): "failed" | "changed" | null {
+export type EmailMark = "failed" | "waiting" | "changed";
+
+/**
+ * What is wrong with its last email (B532), or that it waits for the next day (B525); a failed one
+ * wins. Only a sent one can be emailed again, and a waiting one goes out by itself.
+ */
+export function emailMark(estimate: Estimate | null): EmailMark | null {
   if (estimate?.status !== "sent") return null;
   if (estimate.emailFailedAt !== null) return "failed";
+  if (estimate.emailWaitsUntil) return "waiting";
   return estimate.emailChanged ? "changed" : null;
 }
 
-/** The version whose email needs a resend: the one shown, or the one before a draft. */
+/** The version whose email has a mark: the one shown, or the one before a draft. */
 export const markedEstimate = (held: HeldEstimate): Estimate | null =>
   [countingEstimate(held), held.previous].find((one) => one && emailMark(one)) ?? null;
 

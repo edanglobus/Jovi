@@ -36,6 +36,21 @@ describe("shared estimate rules (B485)", () => {
     expect([emailMark(sent), emailMark(null)]).toEqual([null, null]);
   });
 
+  // B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+  it("Given a sent estimate whose email waits, one that also failed, one whose email also changed, and a draft, when `emailMark` is asked, then it gives waiting, failed, waiting and null; a draft over a waiting one finds it", () => {
+    const waiting = { ...sent, emailWaitsUntil: "2026-12-23T00:01:00.000Z" };
+
+    const marks = [
+      waiting,
+      { ...waiting, emailFailedAt: FAILED_AT },
+      { ...waiting, emailChanged: true },
+      { ...draft, emailWaitsUntil: waiting.emailWaitsUntil },
+    ].map(emailMark);
+
+    expect(marks).toEqual(["waiting", "failed", "waiting", null]);
+    expect(markedEstimate({ newest: draft, previous: waiting })).toEqual(waiting);
+  });
+
   it("Given a draft over a version whose email failed, when `markedEstimate` is asked, then it finds the mark on the version before the draft", () => {
     const failed = { ...sent, emailFailedAt: FAILED_AT };
 

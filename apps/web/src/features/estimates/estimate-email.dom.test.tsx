@@ -164,6 +164,49 @@ describe("the banner of a failed or outdated email", () => {
   });
 });
 
+// B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+describe("the banner of an email that waits", () => {
+  const WAITING = /the email is waiting/i;
+  /** 6:01 PM on Dec 22 in Chicago. */
+  const emailWaitsUntil = "2026-12-23T00:01:00.000Z";
+
+  it('Given a waiting estimate, when its page shows, then a warning banner says "The email is waiting" with the day and time in the business\'s zone, and has no Resend', async () => {
+    await openMarked({ emailFailedAt: null, emailWaitsUntil });
+
+    const says = words(bannerOf(WAITING));
+
+    expect(says).toMatch(/today.s email limit is reached/i);
+    expect(says).toMatch(/6:01 PM.*Dec(ember)? 22/);
+    expect(button("Resend")).toBeUndefined();
+    expect([bannerOf(FAILED), bannerOf(CHANGED)]).toEqual([undefined, undefined]);
+  });
+
+  it("Given a draft over a version whose email waits, when the page shows, then the banner names that version", async () => {
+    const first = estimate({ status: "sent", emailWaitsUntil });
+    server.estimates = [first, estimate({ version: 2, previousVersionId: first.id })];
+
+    await open(EstimatePage);
+
+    expect(button("Save draft")).toBeDefined();
+    expect(words(bannerOf(WAITING))).toMatch(/version 1: the email is waiting/i);
+  });
+
+  it("Given a failed estimate, when Resend is pressed and the answer has `emailWaitsUntil`, then the waiting banner takes the failed one's place and no line says it was emailed", async () => {
+    const marked = await openMarked();
+    const waiting = { ...marked, emailFailedAt: null, emailWaitsUntil };
+    server.answers.resendEstimate = () => {
+      server.estimates = [waiting];
+      return { ok: true, value: { estimate: waiting } };
+    };
+
+    await press(inBanner(FAILED, "Resend"));
+
+    expect(bannerOf(WAITING)).toBeDefined();
+    expect(bannerOf(FAILED)).toBeUndefined();
+    expect(news()).not.toMatch(/emailing it again/i);
+  });
+});
+
 describe("no resend", () => {
   it("Given no saved email, a decided estimate or a closed job, when the page shows, then there is no Resend", async () => {
     server.email = null;

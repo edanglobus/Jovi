@@ -3,7 +3,8 @@
 // jobs.send_estimate writes EstimateSent to the outbox and this listener sends after the commit. An
 // unsubscribed address still gets it: the customer asked for this work. How each email ended is settled in
 // the database, which marks a failed one and tells the owner (B532).
-// Specs: agent-os/specs/2026-12-23-1332-estimate-approve-page, 2026-12-23-2155-estimate-email-failed
+// Specs: agent-os/specs/2026-12-23-1332-estimate-approve-page, 2026-12-23-2155-estimate-email-failed,
+// 2026-12-25-1901-email-waits-for-tomorrow
 import { createHash } from "node:crypto";
 import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
@@ -11,6 +12,7 @@ import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
+import { TryLater } from "../../../platform/try-later";
 import {
   composeCustomerEmail,
   type LogoUrl,
@@ -102,7 +104,8 @@ const keyOf = (estimateId: string, emailId: string | null, inbox: string) =>
 /**
  * EstimateSent: one email per send or resend while it can still be decided, only the newest. Throws
  * on a database error or an unavailable provider, so the outbox retries. Over the daily cap (B467) it
- * waits for the next day. Logs ids and reasons only, never the address, a name, the price or the link.
+ * waits for the next day and is marked so (B525). Logs ids and reasons only, never the address, a name,
+ * the price or the link.
  */
 export const sendEstimateEmail =
   ({
@@ -129,6 +132,14 @@ export const sendEstimateEmail =
         count: settled.outcome === "failed" ? settled.notifications : 0,
       });
     };
+    // Only what the owner sees: without it the email waits all the same.
+    const saveWait = async (until: Date) => {
+      try {
+        await estimates.holdEmail({ businessId, estimateId, emailId, until });
+      } catch (error) {
+        log.warn("estimate email wait not saved", { error });
+      }
+    };
     const facts = await estimates.facts(businessId, estimateId, emailId);
     if (facts.outcome === "skipped") {
       log.info("estimate email skipped", { reason: facts.reason });
@@ -151,10 +162,11 @@ export const sendEstimateEmail =
       log.info("estimate email skipped", { reason: prepared.reason });
       return settle(true);
     }
-    await emailCap.takeOrWait({ kind: "estimate", businessId, key });
     try {
+      await emailCap.takeOrWait({ kind: "estimate", businessId, key });
       await email.send(prepared.message);
     } catch (error) {
+      if (error instanceof TryLater) await saveWait(error.at);
       const reason = notRetriedReason(error);
       if (reason === undefined) throw error;
       log.error("estimate email failed", { error, reason });

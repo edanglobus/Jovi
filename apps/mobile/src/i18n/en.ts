@@ -1927,6 +1927,9 @@ export const en = {
   "estimates.leaveAnyway": "Leave without saving",
   "estimates.stillStands": "Version {version} still stands until this one is sent",
   "estimates.emailFailed": "The email didn't go out",
+  "estimates.emailWaits": "The email is waiting",
+  "estimates.emailWaitsBody":
+    "Today's email limit is reached. It goes out by itself after {time} on {day}.",
   "estimates.emailChanged": "The customer's email changed",
   "estimates.emailChangedShort": "Customer's email changed",
   "estimates.emailChangedBody":

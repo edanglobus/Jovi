@@ -58,7 +58,7 @@ fakes and repos until they have it.
   is skipped with `newer_email`. So two resends right after each other, before either is held, are one email too
 - The guard reads the saved column, not the clock: from midnight until the try ends, a Resend still adds nothing
 
-## Database: `20261225233000_email_waits.sql` (newest with open PRs: `20261225230100` in #920)
+## Database: `20261226030000_email_waits.sql` (after `20261226020000` of #929)
 
 `jobs.estimates` and `documents.invoices` gain `email_waits_until timestamptz`: nullable, no backfill, in `audit.columns`
 as not personal. It alone does not move `updated_at` (both `set_updated_at` triggers). Start from the newest text of each:
@@ -72,6 +72,7 @@ as not personal. It alone does not move `updated_at` (both `set_updated_at` trig
 | `jobs.resend_estimate`           | `20261224080000` | while it waits: answers, queues nothing                                                                             |
 | `documents.resend_invoice`       | `20261223221000` | the same, unless `paid_at` or `paid_undone_at` is after `email_asked_at`; a new email clears the mark               |
 | `documents.settle_invoice_email` | `20261223221000` | sent or failed clears the mark                                                                                      |
+| `jobs.mark_estimate_email`       | `20261224080000` | failed clears the mark, also when no try could (parked)                                                             |
 | `documents.invoice_to_email`     | `20261223201000` | dropped and made again with `email_id uuid default null`; answers `newer_email`. Null (the API before): never older |
 
 New, with no caller (42501 with one), `jovi_api` only, `security definer`, `search_path = ''`:

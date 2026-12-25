@@ -18,6 +18,7 @@ import { outsideTransaction } from "../../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../../platform/queue";
 import { createMemoryRateLimits } from "../../../../platform/rate-limit";
 import { createTestEmailCap } from "../../../../platform/testing";
+import { TryLater } from "../../../../platform/try-later";
 import { createMessagingModule } from "../../../messaging";
 import { createDocumentsModule, documentsQueueHandlers } from "../../index";
 
@@ -77,23 +78,32 @@ const ready = (changes: object = {}) => ({
 });
 
 interface LogLine {
+  level: string;
   message: string;
   fields: LogFields;
 }
 
 /** Keeps every line with the fields of its child loggers, so a test reads what would be written. */
 function recordingLogger(lines: LogLine[], bound: LogFields = {}): Logger {
-  const line = (message: string, fields: LogFields = {}) => {
-    lines.push({ message, fields: { ...bound, ...fields } });
-  };
+  const at =
+    (level: string) =>
+    (message: string, fields: LogFields = {}) => {
+      lines.push({ level, message, fields: { ...bound, ...fields } });
+    };
   return {
-    debug: line,
-    info: line,
-    warn: line,
-    error: line,
-    fatal: line,
+    debug: at("debug"),
+    info: at("info"),
+    warn: at("warn"),
+    error: at("error"),
+    fatal: at("fatal"),
     child: (fields) => recordingLogger(lines, { ...bound, ...fields }),
   };
+}
+
+/** The database's answer, or its error. */
+function answered(answer: object | Error) {
+  if (answer instanceof Error) throw answer;
+  return [{ answer }];
 }
 
 function setup() {
@@ -104,15 +114,16 @@ function setup() {
     facts: ready() as object,
     settles: { outcome: "unchanged" } as object | Error,
     refusal: undefined as Error | undefined,
+    holds: { outcome: "held" } as object | Error,
   };
   const db = createFakeDb((text) => {
     if (text.includes("claim_queue")) return due.splice(0, 1);
     if (text.includes("queue_failed")) return [{ state: "waiting" }];
     if (text.includes("invoice_to_email")) return [{ answer: world.facts }];
+    if (text.includes("hold_invoice_email")) return answered(world.holds);
     if (text.includes("settle_invoice_email")) {
       steps.push("settle");
-      if (world.settles instanceof Error) throw world.settles;
-      return [{ answer: world.settles }];
+      return answered(world.settles);
     }
     return [];
   });
@@ -168,13 +179,35 @@ function setup() {
   /** The params of each settle: business, invoice, email, failed. */
   const settled = () =>
     db.calls.filter(({ text }) => text.includes("settle_invoice_email")).map((c) => c.params);
+  /** Each saved wait: business, invoice, email, until. */
+  const held = () =>
+    db.calls
+      .filter(({ text }) => text.includes("hold_invoice_email"))
+      .map(({ params }) => [...params.slice(0, 3), new Date(params[3] as string | Date)]);
+  /** What the queue is told to wait for: item, until. A try is given back. */
+  const later = () =>
+    db.calls.filter(({ text }) => text.includes("queue_later")).map((call) => call.params);
   /** The document a file was built from: the fake writer numbers its files by document. */
   const documentIn = (bytes: Uint8Array | undefined) =>
     pdf.built[Number(new TextDecoder().decode(bytes).replace("%PDF-fake ", "")) - 1];
   const saved = () =>
     files.calls.flatMap((call) => (call.op === "put" ? [documentIn(call.bytes)] : []));
   const emailed = () => sender.sent.map((email) => documentIn(email.attachments?.[0]?.bytes));
-  return { world, runItem, marks, settled, steps, tried, sender, lines, reporter, saved, emailed };
+  return {
+    world,
+    runItem,
+    marks,
+    settled,
+    held,
+    later,
+    steps,
+    tried,
+    sender,
+    lines,
+    reporter,
+    saved,
+    emailed,
+  };
 }
 
 describe("an invoice email that failed for good", () => {
@@ -327,5 +360,44 @@ describe("the paid copy of an invoice", () => {
       expect(body).toContain("The PDF is attached.");
       expect(body).not.toContain("as sent");
     }
+  });
+});
+
+// B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+describe("an invoice email that waits", () => {
+  const until = new Date("2026-12-24T00:01:00.000Z");
+  const WAITS = [[QUEUE_ITEM, until.toISOString()]];
+  const warnings = (lines: LogLine[]) => lines.filter((line) => line.level === "warn");
+
+  it("Given an email that is held back, when the item runs, then its wait is saved once and it still waits; one with room in the day saves none", async () => {
+    const { world, runItem, marks, settled, held, later, lines, sender } = setup();
+    world.refusal = new TryLater(until);
+
+    await runItem(emailItem());
+    const waiting = { held: held(), later: later(), marks: marks(), settled: settled() };
+    world.refusal = undefined;
+    await runItem(emailItem());
+
+    expect(waiting).toEqual({
+      held: [[BUSINESS, INVOICE, EMAIL, until]],
+      later: WAITS,
+      marks: [],
+      settled: [],
+    });
+    expect(warnings(lines)).toEqual([]);
+    expect([sender.sent.length, held().length]).toEqual([1, 1]);
+  });
+
+  it("Given a mark that can't be saved, when an email is held back, then it still waits, no try is spent and one warning is logged without address or name", async () => {
+    const { world, runItem, marks, settled, held, later, lines } = setup();
+    world.refusal = new TryLater(until);
+    world.holds = new Error("db down");
+
+    await runItem(emailItem());
+
+    expect([held().length, later(), marks(), settled()]).toEqual([1, WAITS, [], []]);
+    expect(warnings(lines)).toHaveLength(1);
+    expect(warnings(lines)[0]?.fields).toMatchObject({ invoiceId: INVOICE, emailId: EMAIL });
+    expect(JSON.stringify(lines)).not.toMatch(/carla|example\.com/i);
   });
 });

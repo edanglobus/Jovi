@@ -175,3 +175,4 @@ export { useTypedForm } from "./use-typed-form";
 export { useVisible } from "./use-visible";
 // After a refused read (B566): what the query client can't drop.
 export { useUnlessRefused, useWasRefused, withDay } from "./use-was-refused";
+export { WaitingEmail } from "./WaitingEmail";
