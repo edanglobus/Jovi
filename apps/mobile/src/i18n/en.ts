@@ -15,6 +15,8 @@ export const en = {
   "person.removed": "Removed person",
 
   "common.back": "Back",
+  // No answer to a write: it may have worked (B604).
+  "common.noAnswer": "We can't tell if this worked. Check your connection and try again.",
 
   // A job's status word, the same in both apps (B481).
   ...statusTexts,
@@ -494,9 +496,7 @@ export const en = {
   "techJob.loading": "Loading…",
   "techJob.failed": "We couldn't load this job.",
   "techJob.offline": "No connection. Try again when you're back online.",
-  // Offline (B28): accept needs a connection; closes wait on the phone
-  "techJob.acceptOffline":
-    "Offers paused while offline. Reconnect before accepting: you can't reserve this offer offline.",
+  // Offline (B28): closes wait on the phone
   "techJob.closeSaved": "Close saved on this phone. It sends when you're back online.",
   "techJob.pending.title": "Status update pending",
   "techJob.pending.body": "You marked this job {status}. It will sync when a connection returns.",
@@ -766,6 +766,7 @@ export const en = {
   "money.question.back": "Back",
   "money.settle.failed": "Couldn't complete settlement",
   "money.settle.failedWith": "Couldn't complete settlement with {name}",
+  "money.settle.unsureWith": "We can't tell if the settlement with {name} went through",
   "money.settle.already": "Already settled",
   "money.settle.changed":
     "The balance changed, so this didn't go through. Check the amount and try again.",

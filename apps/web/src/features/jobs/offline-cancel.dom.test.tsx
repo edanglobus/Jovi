@@ -50,7 +50,10 @@ it("Given no connection, when Cancel job is confirmed on the page's own client, 
   await press(inCheck("Cancel job"));
 
   expect(sentTo("cancelJob")).toHaveLength(1);
-  expect(words(cancelCheck())).toContain("Couldn't cancel the job");
+  expect(words(cancelCheck())).toContain(
+    "We can't tell if it was canceled. Check your connection and try again.",
+  );
+  expect(words(cancelCheck())).not.toContain("Couldn't cancel");
   expect(inCheck("Cancel job")?.disabled).toBe(false);
   expect(inCheck("Try again")?.disabled).toBe(false);
 });

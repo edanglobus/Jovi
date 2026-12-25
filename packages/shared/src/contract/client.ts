@@ -6,10 +6,12 @@ import { NoAnswerInTime, withinLimit } from "../within-limit";
 import type { RouteContract } from "./route";
 
 /**
- * How long a call waits for the token, for the answer and for its body, each. Just over the 30 s
+ * How long a call waits for the token and for the answer, each, and for a refusal's body. Just over the 30 s
  * after which Cloud Run ends a request (infra/terraform/modules/api-service): change them together.
  */
 const API_LIMIT_MS = 35_000;
+/** How long a good answer's body may take: a big export file on a slow line. */
+const BODY_LIMIT_MS = 120_000;
 
 type ErrorBody = ApiError["error"];
 
@@ -95,9 +97,13 @@ function buildQuery(query: Record<string, unknown> | undefined): string {
 }
 
 /** Waits for one part of a call. Too late: stops the request and throws `NoAnswerInTime`. */
-async function inTime<T>(work: Promise<T>, stop: AbortController): Promise<T> {
+async function inTime<T>(
+  work: Promise<T>,
+  stop: AbortController,
+  limitMs = API_LIMIT_MS,
+): Promise<T> {
   try {
-    return await withinLimit(work, API_LIMIT_MS);
+    return await withinLimit(work, limitMs);
   } catch (error) {
     if (error instanceof NoAnswerInTime) stop.abort();
     throw error;
@@ -107,7 +113,7 @@ async function inTime<T>(work: Promise<T>, stop: AbortController): Promise<T> {
 /** The body, or undefined when it can't be read. Throws only when it is too late. */
 async function readJson(response: ApiResponse, stop: AbortController): Promise<unknown> {
   try {
-    return await inTime(response.json(), stop);
+    return await inTime(response.json(), stop, response.ok ? BODY_LIMIT_MS : API_LIMIT_MS);
   } catch (error) {
     if (error instanceof NoAnswerInTime) throw error;
     return undefined;

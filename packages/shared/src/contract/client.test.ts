@@ -215,6 +215,7 @@ describe("response.reads (B511)", () => {
 // B604. Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline
 describe("the time limit (B604)", () => {
   const LIMIT_MS = 35_000;
+  const BODY_LIMIT_MS = 120_000;
   const NO_ANSWER = {
     ok: false,
     error: { code: "service_unavailable", message: expect.any(String) },
@@ -275,25 +276,27 @@ describe("the time limit (B604)", () => {
     expect(answer()).toBeUndefined();
   });
 
-  // A guard: it holds today.
   it("Given an answer just inside the limit whose body takes a while more, when the body comes inside its own limit, then the call works", async () => {
     const { begin, fetch, answer } = start();
-    const json = () => comes(LIMIT_MS - 1, { name: "big" });
+    const json = () => comes(BODY_LIMIT_MS - 1, { name: "big" });
     fetch.mockImplementation(() => comes(LIMIT_MS - 1, { ok: true, status: 200, json }));
     begin();
 
-    await pass(2 * LIMIT_MS);
+    await pass(LIMIT_MS + BODY_LIMIT_MS);
 
     expect(answer()).toEqual({ ok: true, value: { name: "big" } });
   });
 
-  it("Given a good answer whose body never comes, when the limit is over, then it ends with `service_unavailable` and no status, and its request is aborted", async () => {
+  it("Given a good answer whose body never comes, when `BODY_LIMIT_MS` is over, then it ends with `service_unavailable` and no status, and its request is aborted", async () => {
     const { begin, fetch, answer, signal } = start();
     fetch.mockImplementation(async () => ({ ok: true, status: 200, json: never }));
     begin();
 
-    await pass(LIMIT_MS);
+    await pass(BODY_LIMIT_MS - 1);
+    const before = answer();
+    await pass(1);
 
+    expect(before).toBeUndefined();
     expect(answer()).toEqual(NO_ANSWER);
     expect(signal()?.aborted).toBe(true);
   });
