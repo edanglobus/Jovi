@@ -904,7 +904,13 @@ export {
   runningChart,
 } from "./insights";
 // Join link for an invite (B103 web, B38 phone).
-export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+export {
+  inviteLink,
+  inviteTokenFrom,
+  inviteTokenIn,
+  inviteWebLink,
+  JOIN_PATH,
+} from "./invite-link";
 // What an invite form and its waiting list decide (B480, moved down from the web).
 export {
   checkInviteContact,

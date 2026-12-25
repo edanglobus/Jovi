@@ -4,7 +4,7 @@
 import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useInvitation, useJoinSheet } from "../hooks/use-join-invite";
-import { inviteTokens, notNow } from "../join-invite";
+import { invitationKey, inviteTokens, notNow } from "../join-invite";
 
 /** Reads the invite, then shows the sheet. onClose: joined (go to Today) or closed. */
 export function JoinSheet({
@@ -26,6 +26,7 @@ export function JoinSheet({
         <ScrollView contentContainerStyle={styles.content}>
           {load.status === "loaded" ? (
             <Loaded
+              key={invitationKey(token)[1]}
               token={token}
               businessName={load.businessName}
               onJoined={() => {
@@ -98,7 +99,13 @@ function Loaded({
       {outcome && outcome.kind !== "joined" ? (
         <StateCard
           inline
-          tone={outcome.kind === "offline" ? "warning" : "danger"}
+          tone={
+            outcome.kind === "already"
+              ? "neutral"
+              : outcome.kind === "offline"
+                ? "warning"
+                : "danger"
+          }
           title={outcome.text}
         />
       ) : null}
@@ -106,7 +113,7 @@ function Loaded({
         variant="accent"
         label={view.join}
         loading={sheet.joining}
-        disabled={outcome?.kind === "gone"}
+        disabled={outcome?.kind === "gone" || outcome?.kind === "already"}
         onPress={() => void join()}
       />
       <Button variant="ghost" label={view.notNow} onPress={onNotNow} />

@@ -93,6 +93,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   `way()`; a failed resend that may have killed it goes through `end()`
 - A refused read (403, `no_business`, 404) is the query's answer, `{ refused: code }`, never its error: TanStack Query keeps the last
   answer through errors, so names and phones would come back
+- `/join` reads the last link with `useLinkingURL`; the phone keeps it, so Join a team opens `/join?paste=1`, which never looks at it
 - After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
 ## Business settings (B476, `features/business-settings`)
