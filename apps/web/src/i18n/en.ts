@@ -951,7 +951,7 @@ export const en = {
   "priced.emailWaits": "The email is waiting",
   "priced.versionEmailWaits": "Version {version}: the email is waiting",
   "priced.emailWaitsBody":
-    "Today's email limit is reached. It goes out by itself after {time} on {day}.",
+    "The email limit is reached. It goes out by itself after {time} on {day}.",
   "priced.problem.itemMissing": "Type what it is",
   "priced.problem.tooLong": "{max} characters at most",
   "priced.problem.characters": "This has characters that can't be used",

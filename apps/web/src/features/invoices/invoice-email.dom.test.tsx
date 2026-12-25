@@ -262,7 +262,7 @@ describe("an email that waits", () => {
 
       const banner = bannerOf(WAITING);
 
-      expect(words(banner)).toMatch(/today.s email limit is reached/i);
+      expect(words(banner)).toMatch(/the email limit is reached/i);
       expect(banner?.querySelector("button")).toBeNull();
       expect(emailBanner()).toBeUndefined();
       expect(pressable()).toContain("Resend");

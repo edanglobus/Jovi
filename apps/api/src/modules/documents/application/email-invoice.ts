@@ -28,6 +28,13 @@ export interface EmailInvoiceDeps {
 
 const samePaid = (a: PaidMark | null, b: PaidMark | null) => a?.on === b?.on && a?.with === b?.with;
 
+/** Why this email must not go out, or null. */
+function whyNotSent(answer: Awaited<ReturnType<InvoicesRepo["toEmail"]>>) {
+  if (answer.outcome === "skipped") return answer.reason;
+  if (answer.invoice.replaced) return "replaced";
+  return answer.invoice.newerEmail ? "newer_email" : null;
+}
+
 /** Marks why the email did not go out. Throws again when the queue must try it later. */
 async function notSent(
   deps: EmailInvoiceDeps,
@@ -64,11 +71,10 @@ export const emailInvoice =
     const { invoiceId, emailId, paid, logoId, paidMark } = payload;
     const log = deps.logger.child({ queueItemId, businessId, invoiceId, emailId });
 
-    const answer = await deps.invoices.toEmail({ businessId, invoiceId, emailId });
-    if (answer.outcome === "skipped") {
-      log.info("invoice email skipped", { reason: answer.reason });
-      return;
-    }
+    const read = () => deps.invoices.toEmail({ businessId, invoiceId, emailId });
+    const skipped = (reason: string) => log.info("invoice email skipped", { reason });
+    const answer = await read();
+    if (answer.outcome === "skipped") return skipped(answer.reason);
     const { invoice } = answer;
     const build = async (mark: PaidMark | null) => {
       const { bytes, missing } = await deps.pdf.write(invoiceDocument(invoice, mark));
@@ -80,13 +86,14 @@ export const emailInvoice =
     signal.throwIfAborted();
     // A replaced version too: people can still open older PDFs.
     await deps.files.save(invoiceFile(businessId, invoiceId), saved, signal);
-    if (invoice.replaced || invoice.newerEmail) {
-      log.info("invoice email skipped", { reason: invoice.replaced ? "replaced" : "newer_email" });
-      return;
-    }
+    const early = whyNotSent(answer);
+    if (early) return skipped(early);
     // From the item, not the row, so an undo between two tries changes nothing.
     const mark = paidMark ?? asSent;
     const emailed = samePaid(mark, asSent) ? saved : await build(mark);
+    // Again right before the send: the PDF and the save take a while.
+    const late = whyNotSent(await read());
+    if (late) return skipped(late);
     signal.throwIfAborted();
     try {
       await deps.sendInvoiceEmail({

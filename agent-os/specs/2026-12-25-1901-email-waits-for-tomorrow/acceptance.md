@@ -26,6 +26,9 @@ Each line becomes one test with the same words.
 - [x] Given a waiting invoice whose time has passed but which is not sent yet, when Resend is asked, then nothing is queued
 - [x] Given a waiting unpaid invoice marked paid since, when Resend is asked, then a new email takes its place and the customer gets only the paid copy
 - [x] Given a waiting paid invoice whose payment was undone since, when Resend is asked, then the customer gets only the unpaid one
+- [x] Given a waiting unpaid email of an invoice marked paid while it was asked for, when Resend is asked, then a paid one takes its place
+- [x] Given a waiting invoice whose email is no longer in the queue, when Resend is asked, then a new one is queued
+- [x] Given an invoice email whose PDF is being made, when a newer one is asked for or the invoice is replaced or erased, then the older is not sent
 - [x] Given two resends of an invoice before either is tried, when the queue runs, then one email goes out and the older is skipped with `newer_email`, its PDF saved
 - [x] Given a failed invoice or estimate on a full day, when it is resent, then `emailFailedAt` is null and `emailWaitsUntil` is set once the email is tried
 - [x] Given an invoice email that went out, when Resend is asked, then a new one is queued as today

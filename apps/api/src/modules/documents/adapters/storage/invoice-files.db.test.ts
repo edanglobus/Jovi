@@ -2048,7 +2048,6 @@ describe("invoice PDF: erase and cleanup", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-23-0850-invoice-pdf-paid-logo
 // B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
 describe("an invoice email that waits for the next day", () => {
   /** One minute past the next UTC midnight. */
@@ -2231,6 +2230,7 @@ describe("an invoice email that waits for the next day", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-23-0850-invoice-pdf-paid-logo
 describe("the paid copy of an invoice", () => {
   /** As if it was sent, and maybe marked paid, at these times. A frozen row, so without its trigger. */
   async function happened(invoiceId: string, times: { sent: string; day: string; paid: string }) {

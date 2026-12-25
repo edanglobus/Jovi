@@ -175,7 +175,7 @@ describe("the banner of an email that waits", () => {
 
     const says = words(bannerOf(WAITING));
 
-    expect(says).toMatch(/today.s email limit is reached/i);
+    expect(says).toMatch(/the email limit is reached/i);
     expect(says).toMatch(/6:01 PM.*Dec(ember)? 22/);
     expect(button("Resend")).toBeUndefined();
     expect([bannerOf(FAILED), bannerOf(CHANGED)]).toEqual([undefined, undefined]);

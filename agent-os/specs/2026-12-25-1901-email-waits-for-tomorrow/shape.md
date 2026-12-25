@@ -55,10 +55,11 @@ fakes and repos until they have it.
 - **Invoice, marked paid or undone since the email was asked for**: the waiting one would say the wrong thing ("due on
   receipt" on a paid invoice). So a new one is queued and takes its place
 - **Only the newest invoice email goes out**, as estimates do: an older one still in the queue saves its PDF, then
-  is skipped with `newer_email`. So two resends right after each other, before either is held, are one email too
+  is skipped with `newer_email`. It is read at the start and again right before the send. So two resends right
+  after each other, before either is held, are one email too
 - The guard reads the saved column, not the clock: from midnight until the try ends, a Resend still adds nothing
 
-## Database: `20261226030000_email_waits.sql` (after `20261226020000` of #929)
+## Database: `20261226130000_email_waits.sql` (after `20261226030000` of #923 and `20261226120000` of #934)
 
 `jobs.estimates` and `documents.invoices` gain `email_waits_until timestamptz`: nullable, no backfill, in `audit.columns`
 as not personal. It alone does not move `updated_at` (both `set_updated_at` triggers). Start from the newest text of each:
@@ -70,7 +71,7 @@ as not personal. It alone does not move `updated_at` (both `set_updated_at` trig
 | `documents.invoice_answer`       | `20261224001000` | answers `email_waits_until`                                                                                         |
 | `jobs.claim_estimate_email`      | `20261224080000` | clears the mark: each try starts clean                                                                              |
 | `jobs.resend_estimate`           | `20261224080000` | while it waits: answers, queues nothing                                                                             |
-| `documents.resend_invoice`       | `20261223221000` | the same, unless `paid_at` or `paid_undone_at` is after `email_asked_at`; a new email clears the mark               |
+| `documents.resend_invoice`       | `20261223221000` | the same, unless `paid_at` or `paid_undone_at` is after `email_asked_at`, or no waiting queue item of that email says the same `paid`; a new email clears the mark|
 | `documents.settle_invoice_email` | `20261223221000` | sent or failed clears the mark                                                                                      |
 | `jobs.mark_estimate_email`       | `20261224080000` | failed clears the mark, also when no try could (parked)                                                             |
 | `documents.invoice_to_email`     | `20261223201000` | dropped and made again with `email_id uuid default null`; answers `newer_email`. Null (the API before): never older |
@@ -98,7 +99,7 @@ New, with no caller (42501 with one), `jovi_api` only, `security definer`, `sear
 | Place                    | Words                                                                                                    |
 | ------------------------ | -------------------------------------------------------------------------------------------------------- |
 | Banner title             | "The email is waiting"; over a draft that fixes a sent version "Version {version}: the email is waiting" |
-| Banner body              | "Today's email limit is reached. It goes out by itself after {time} on {day}."                           |
+| Banner body              | "The email limit is reached. It goes out by itself after {time} on {day}."                           |
 | Drawer card, both papers | Badge "The email is waiting"                                                                             |
 | Invoice Resend pressed   | Line "The email is already waiting" in place of "Emailing it again to {email}"                           |
 
@@ -119,6 +120,7 @@ there. The phone has no invoice screen. Under 1 KB of the 16 KB left; `pnpm veri
 
 ## Known limits
 
+- A Resend in the moment between that second read and the provider's answer still sends both
 - An invoice's history still says "Sent by email" at the send time, as it does for a failed one
 - Emails that already wait when this ships show the mark only if they are held again
 - Email removed while it waits, then the same address added again after the next try skipped it: no mark and no

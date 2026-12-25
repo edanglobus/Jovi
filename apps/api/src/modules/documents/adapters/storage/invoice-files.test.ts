@@ -112,14 +112,20 @@ function setup() {
   /** A test swaps these between two runs. */
   const world = {
     facts: ready() as object,
+    /** What it answers from the second read on, when it changed since the first. */
+    factsAtSend: undefined as object | undefined,
     settles: { outcome: "unchanged" } as object | Error,
     refusal: undefined as Error | undefined,
     holds: { outcome: "held" } as object | Error,
   };
+  let reads = 0;
   const db = createFakeDb((text) => {
     if (text.includes("claim_queue")) return due.splice(0, 1);
     if (text.includes("queue_failed")) return [{ state: "waiting" }];
-    if (text.includes("invoice_to_email")) return [{ answer: world.facts }];
+    if (text.includes("invoice_to_email")) {
+      reads += 1;
+      return [{ answer: (reads > 1 && world.factsAtSend) || world.facts }];
+    }
     if (text.includes("hold_invoice_email")) return answered(world.holds);
     if (text.includes("settle_invoice_email")) {
       steps.push("settle");
@@ -387,6 +393,24 @@ describe("an invoice email that waits", () => {
     expect(warnings(lines)).toEqual([]);
     expect([sender.sent.length, held().length]).toEqual([1, 1]);
   });
+
+  it.each([
+    ["newer_email", ready({ newer_email: true })],
+    ["replaced", ready({ replaced: true })],
+    ["erased", { outcome: "skipped", reason: "erased" }],
+  ])(
+    "Given an invoice email whose PDF is being made, when a newer one is asked for or the invoice is replaced or erased (%s), then the older is not sent",
+    async (reason, atSend) => {
+      const { world, runItem, marks, settled, saved, tried, lines } = setup();
+      world.factsAtSend = atSend;
+
+      await runItem(emailItem());
+
+      expect([tried, settled(), marks()]).toEqual([[], [], ["queue_done"]]);
+      expect(saved()).toHaveLength(1);
+      expect(lines).toMatchObject([{ message: "invoice email skipped", fields: { reason } }]);
+    },
+  );
 
   it("Given a mark that can't be saved, when an email is held back, then it still waits, no try is spent and one warning is logged without address or name", async () => {
     const { world, runItem, marks, settled, held, later, lines } = setup();

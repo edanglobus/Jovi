@@ -4,7 +4,7 @@
 -- Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(17);
 
 -- Fixtures
 
@@ -310,6 +310,33 @@ select is(
   (select array[held, past, resent, pg_temp.queued('invoice', '14')::text] from not_sent_yet),
   array['held', 'ok', 'resent', '1'],
   'Given a waiting invoice whose time has passed but which is not sent yet, when Resend is asked, then nothing is queued'
+);
+
+-- 20: marked paid by a write that began just before the resend but was saved after it.
+select pg_temp.scenario('20');
+create temp table paid_overlap as
+  select pg_temp.hold_newest('invoice', '20') as held, null::text as past, null::text as resent;
+update paid_overlap set past = pg_temp.set_past('invoice', '20',
+  'status = ''paid'', paid_at = email_asked_at - interval ''1 second'', payment_method = ''cash'', '
+  || 'paid_by = created_by');
+update paid_overlap set resent = pg_temp.outcome(pg_temp.ask('1', 'resend', 'invoice', '20'));
+select is(
+  (select array[held, past, resent, pg_temp.queued('invoice', '20')::text,
+                (select q.payload ->> 'paid' from platform.queue q
+                  where q.payload ->> 'emailId' = pg_temp.newest('invoice', '20')::text)] from paid_overlap),
+  array['held', 'ok', 'resent', '2', 'true'],
+  'Given a waiting unpaid email of an invoice marked paid while it was asked for, when Resend is asked, then a paid one takes its place'
+);
+
+select pg_temp.scenario('21');
+create temp table lost as
+  select pg_temp.hold_newest('invoice', '21') as held, pg_temp.newest('invoice', '21') as email, null::text as resent;
+delete from platform.queue q where q.payload ->> 'emailId' = (select email::text from lost);
+update lost set resent = pg_temp.outcome(pg_temp.ask('1', 'resend', 'invoice', '21'));
+select is(
+  (select array[held, resent, pg_temp.queued('invoice', '21')::text, pg_temp.on_row('invoice', '21')] from lost),
+  array['held', 'resent', '1', 'null'],
+  'Given a waiting invoice whose email is no longer in the queue, when Resend is asked, then a new one is queued'
 );
 
 -- Permissions --------------------------------------------------------------------------------------

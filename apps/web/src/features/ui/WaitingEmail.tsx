@@ -3,7 +3,7 @@ import { t } from "../../i18n";
 import { Banner } from "./Banner";
 
 /**
- * Today's email limit holds back the email of an estimate or invoice (B525). No Resend: it goes out by
+ * An email limit (ours or the provider's) holds back the email of an estimate or invoice (B525). No Resend: it goes out by
  * itself. `version`: the one it is about, when the page shows a draft over it.
  */
 export function WaitingEmail({

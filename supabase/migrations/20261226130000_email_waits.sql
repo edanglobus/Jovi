@@ -175,7 +175,9 @@ begin
   if identity.business_for_email(resend_estimate.business) ->> 'address' is null then
     return jsonb_build_object('outcome', 'no_business_address');
   end if;
-  -- The saved time, not the clock: until its next try ends, the waiting one is the email.
+  -- The saved time, not the clock: until its next try ends, the waiting one is the email. The mark can't
+  -- outlive it: each try clears it first, an event given up on settles it as failed, and one skipped
+  -- before that is of an estimate the checks above refuse for good.
   if current.email_failed_at is null
      and (current.email_waits_until is not null
           or messaging.still_sent_to(job_row.business_id, job_row.customer_id, current.emailed_inbox)) then
@@ -211,9 +213,16 @@ begin
     return jsonb_build_object('outcome', 'sent_as_paid');
   end if;
   -- The saved time, not the clock: until its next try ends, the waiting one is the email. But marked
-  -- paid or undone since, it would say the wrong thing: a new one takes its place.
+  -- paid or undone since, it would say the wrong thing: a new one takes its place. The item is read
+  -- too: times are those of a transaction's start, so a Mark paid that overlaps a resend can look
+  -- older than it, and an item that is gone sends nothing.
   if current.email_waits_until is not null
-     and coalesce(greatest(current.paid_at, current.paid_undone_at) <= current.email_asked_at, true) then
+     and coalesce(greatest(current.paid_at, current.paid_undone_at) <= current.email_asked_at, true)
+     and exists (select 1 from platform.queue q
+                  where q.business_id = current.business_id and q.kind = 'documents.email_invoice'
+                    and q.state = 'waiting'
+                    and q.payload ->> 'emailId' = current.last_email_id::text
+                    and (q.payload ->> 'paid')::boolean = (current.status = 'paid')) then
     return jsonb_build_object('outcome', 'resent', 'invoice', documents.invoice_answer(current, job_now));
   end if;
   update documents.invoices i

@@ -1,6 +1,6 @@
 # Tasks: the owner sees an email that waits (B525)
 
-Status: approved
+Status: done
 Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-25
 The picks in `shape.md` under "Our defaults" are ours
 
@@ -11,8 +11,8 @@ The picks in `shape.md` under "Our defaults" are ours
       A test that counts a send and its resends as separate emails must run the queue between them
 - [x] 5. Red, shared, web and phone: `estimate-rules`, `estimate-email.dom`, `invoice-email.dom`, both job drawer tests,
       `estimate-send` and `estimate-card`
-- [x] 6. Migration `20261226030000_email_waits.sql`. Look again for a newer one in open PRs first
+- [x] 6. Migration `20261226130000_email_waits.sql`. Look again for a newer one in open PRs first
 - [x] 7. API: `holdEmail` in both repos and ports, `estimate-email.ts`, `email-invoice.ts`
 - [x] 8. `emailMark`, web banners, badges and words, then the phone's words
 - [x] 9. Docs: `supabase/AGENTS.md`, and `standards/api/events.md` when its text on `TryLater` changes
-- [ ] 10. Reviews (code, spec, security, db), `pnpm verify`, `pnpm test:db`, retro, PR ready
+- [x] 10. Reviews (code, spec, security, db), `pnpm verify`, `pnpm test:db`, retro, PR ready
