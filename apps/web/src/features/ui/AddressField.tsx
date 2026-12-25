@@ -2,7 +2,7 @@
 // business (B82, B626, B620).
 import type { CustomerProperty } from "@jovi/shared";
 import { Input, type InputProps } from "@jovi/ui/web";
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { t } from "../../i18n";
 import { useSuggestions } from "./address-suggest";
 import { text } from "./styles";
@@ -28,6 +28,9 @@ const choiceStyle: CSSProperties = {
   cursor: "pointer",
 };
 
+/** Keeps the field while a row is pressed: a hint that shows when it is left would move the list under the press. */
+const keepField = (event: MouseEvent) => event.preventDefault();
+
 /** The customer's properties to pick from, by their names. */
 function Properties({
   choices,
@@ -41,7 +44,12 @@ function Properties({
     <ul aria-label={t("ui.address.properties")} style={listStyle}>
       {choices.map(({ label, address }) => (
         <li key={`${label} ${address}`}>
-          <button type="button" onClick={() => onPick(address)} style={choiceStyle}>
+          <button
+            type="button"
+            onMouseDown={keepField}
+            onClick={() => onPick(address)}
+            style={choiceStyle}
+          >
             {label ? t("ui.address.property", { label, address }) : address}
           </button>
         </li>
@@ -86,6 +94,7 @@ export function AddressField({
                 <button
                   type="button"
                   data-place={placeId}
+                  onMouseDown={keepField}
                   onClick={() => onPick({ text: full, placeId })}
                   style={choiceStyle}
                 >

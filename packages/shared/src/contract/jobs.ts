@@ -1372,6 +1372,52 @@ export const todayTechSchema = z.object({
 
 export type TodayTech = z.infer<typeof todayTechSchema>;
 
+const boardSchema = z.object({
+  /** IANA zone of the business; days follow it, never the phone's or the server's. */
+  timeZone: z.string(),
+  /** The business's today, `yyyy-mm-dd`. */
+  day: z.iso.date(),
+  /** Live jobs whose time has come: not taken yet, or taken and not closed. */
+  openNow: z.array(boardJobSchema),
+  /** Not closed and scheduled later today. */
+  today: z.array(boardJobSchema),
+  /** Done or canceled today. */
+  closed: z.array(boardJobSchema),
+  /** Sum of amounts of jobs done today. */
+  revenueCents: z.int(),
+  needsYou: z
+    .array(todayItemSchema)
+    .max(MAX_NEEDS_YOU)
+    .describe(
+      "Late, no tech, not closed, question, balance; the oldest first, balances by tech name",
+    ),
+  needsYouCount: z.int().min(0).describe("Every row under Needs you, past the listed ones too"),
+  /** Invoices that wait to be paid. Beside `needsYou`: an app fails on a reason it doesn't know. */
+  unpaid: z
+    .object({
+      invoices: z.int().min(1),
+      totalCents: z.int().min(0).describe("What the customers owe, tax too"),
+    })
+    .nullable()
+    .describe(
+      "Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or without job.close. Not in needsYou or needsYouCount",
+    ),
+  techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
+  totals: z
+    .object({
+      jobs: z.int().min(0),
+      done: z.int().min(0),
+      inProgress: z.int().min(0).describe("On the way or arrived"),
+      bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
+      techsOweCents: z
+        .int()
+        .nullable()
+        .describe("Null without both balance.view_all and balance.view_own"),
+    })
+    .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
+  settleUpOn: z.iso.date().describe("The next settle-up date; today on that weekday (B195)"),
+});
+
 export const getBoard = defineRoute({
   id: "getBoard",
   method: "get",
@@ -1383,51 +1429,9 @@ export const getBoard = defineRoute({
   query: z.object({ businessId: z.uuid() }),
   response: {
     status: 200,
-    schema: z.object({
-      /** IANA zone of the business; days follow it, never the phone's or the server's. */
-      timeZone: z.string(),
-      /** The business's today, `yyyy-mm-dd`. */
-      day: z.iso.date(),
-      /** Live jobs whose time has come: not taken yet, or taken and not closed. */
-      openNow: z.array(boardJobSchema),
-      /** Not closed and scheduled later today. */
-      today: z.array(boardJobSchema),
-      /** Done or canceled today. */
-      closed: z.array(boardJobSchema),
-      /** Sum of amounts of jobs done today. */
-      revenueCents: z.int(),
-      needsYou: z
-        .array(todayItemSchema)
-        .max(MAX_NEEDS_YOU)
-        .describe(
-          "Late, no tech, not closed, question, balance; the oldest first, balances by tech name",
-        ),
-      needsYouCount: z.int().min(0).describe("Every row under Needs you, past the listed ones too"),
-      /** Invoices that wait to be paid. Beside `needsYou`: an app fails on a reason it doesn't know. */
-      unpaid: z
-        .object({
-          invoices: z.int().min(1),
-          totalCents: z.int().min(0).describe("What the customers owe, tax too"),
-        })
-        .nullable()
-        .describe(
-          "Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or without job.close. Not in needsYou or needsYouCount",
-        ),
-      techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
-      totals: z
-        .object({
-          jobs: z.int().min(0),
-          done: z.int().min(0),
-          inProgress: z.int().min(0).describe("On the way or arrived"),
-          bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
-          techsOweCents: z
-            .int()
-            .nullable()
-            .describe("Null without both balance.view_all and balance.view_own"),
-        })
-        .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
-      settleUpOn: z.iso.date().describe("The next settle-up date; today on that weekday (B195)"),
-    }),
+    schema: boardSchema,
+    // An API older than the app has no `unpaid` yet (B640).
+    reads: boardSchema.extend({ unpaid: boardSchema.shape.unpaid.default(null) }),
   },
   errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
 });
