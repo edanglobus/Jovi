@@ -8,4 +8,4 @@ Spec approved by: Edan (backlog rows, same rule as B552 and B571, derived by aut
 - [x] 3. Contract: `identity`, `jobs`, `files`; `pnpm contract`
 - [x] 4. Shared: `business-settings-rules.ts`, `auth/email-login.ts`
 - [x] 5. API place search and the apps: clean where `shape.md` says
-- [ ] 6. `pnpm verify` green, reviewers (code, security), retro
+- [x] 6. `pnpm verify` green, reviewers (code, security), retro

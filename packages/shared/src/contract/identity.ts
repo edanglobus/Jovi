@@ -1104,7 +1104,10 @@ export const signUp = defineRoute({
   ],
 });
 
-/** Email or username, as typed. The limits and answers never say if it is known. */
+/**
+ * A login name as typed: email or username, has "@" means email. The API lower cases it. The limits
+ * and answers never say if it is known.
+ */
 const loginNameSchema = cleanLine(z.string().trim().min(1).max(254));
 
 export const requestPasswordReset = defineRoute({
@@ -1180,8 +1183,6 @@ export const usernameSchema = z
         "Use 3 to 30 letters, digits, '.' or '_', with at least one letter",
       ),
   );
-
-/** A login name as typed: email or username, has "@" means email. Trimmed and lower cased by the API. */
 
 /** A password as sent to log in or prove the current one. Over 128 is refused before hashing. */
 const currentPasswordSchema = z.string().min(1).max(1024);
