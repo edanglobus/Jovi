@@ -13,5 +13,5 @@ Spec approved by: Edan on 2026-12-22 (parent spec `2026-12-22-2200-tech-web-acco
 - [x] 8. Shared rule, then web: `detail.ts`, `JobDetails`, `NotificationRow`, `drill.ts`, `use-jobs.ts`
 - [x] 9. Phone: `owner-job.ts`, `past-job-money.ts`, `job-details.ts`; measure the bundle
 - [x] 10. `apps/web/AGENTS.md`, `supabase/AGENTS.md`
-- [ ] 11. Look at the built pages, wide and at 393 px
+- [x] 11. Look at the built pages, wide and at 393 px
 - [ ] 12. `pnpm verify` green, reviewers (code, spec, security, db), retro, PR ready

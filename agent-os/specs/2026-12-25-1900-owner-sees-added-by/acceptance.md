@@ -31,7 +31,7 @@ Each line becomes one test with the same words, but the "Real browser" line, che
 - [x] Given `job` is not an id, or `month`, `view` or `estimates` is there too, then no job opens
 - [x] Given that panel is open, when Jobs shows another business, then the URL is `/jobs` and the new business is never asked for the job
 - [x] Given the job is gone or can't be read, then a banner says so with Try again, and the list shows
-- [ ] Real browser, wide and at 393 px: Details and the notice look right, nothing scrolls sideways
+- [x] Real browser, wide and at 393 px: Details and the notice look right, nothing scrolls sideways
 
 ## Owner, phone
 
