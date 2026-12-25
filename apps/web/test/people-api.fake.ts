@@ -9,6 +9,7 @@ import {
   type ListedBalance,
   type RouteContract,
   type TeamMember,
+  type TimeOff,
   uuidv7,
 } from "@jovi/shared";
 import { useSyncExternalStore } from "react";
@@ -63,6 +64,8 @@ export const world = {
   jobs: [] as JobsTableRow[],
   members: {} as Record<string, TeamMember[]>,
   balances: {} as Record<string, ListedBalance[]>,
+  /** Every business's days off (B624); the tests keep them in business A. */
+  timeOff: [] as TimeOff[],
   /** Routes that fail now, with their code. */
   fails: {} as Record<string, string>,
 };
@@ -92,6 +95,7 @@ export const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
   percentInUse: 40,
   openJobs: 0,
   loginEmail: null,
+  notes: null,
   ...parts,
 });
 export const mike = () =>
@@ -391,11 +395,35 @@ function setMember(input: Input, parts: Partial<TeamMember>) {
   return { businessId, userId };
 }
 
+const teamCare = {
+  listTimeOff: ({ query }: Input) =>
+    ok({ timeOff: world.timeOff.filter((one) => one.lastDay >= String(query?.from)) }),
+  addTimeOff: ({ body }: Input) => {
+    const days = body as TimeOff;
+    const overlaps = world.timeOff.some(
+      (one) =>
+        one.userId === days.userId && one.firstDay <= days.lastDay && days.firstDay <= one.lastDay,
+    );
+    if (overlaps) return failed("time_off_overlaps");
+    world.timeOff = [...world.timeOff, days];
+    return ok({ timeOff: days });
+  },
+  removeTimeOff: ({ params }: Input) => {
+    world.timeOff = world.timeOff.filter((one) => one.id !== params?.timeOffId);
+    return ok({ timeOffId: params?.timeOffId });
+  },
+  setMemberNotes: (input: Input) => {
+    const notes = String(input.body?.notes).trim() || null;
+    return ok({ member: { ...setMember(input, { notes }), notes } });
+  },
+};
+
 /** Call after `setUp` of jobs-page.fake: Sarah with four jobs, James, Dani and Mike in business A. */
 export function fillWorld() {
   drift.length = 0;
   waiting.clear();
   world.fails = {};
+  world.timeOff = [];
   world.customers = [
     customer(),
     customer({
@@ -480,6 +508,7 @@ export function fillWorld() {
           owner: auth.businesses[id]?.includes("team.manage") === true,
         })),
       }),
+    ...teamCare,
     listPastMembers: () => ok({ pastMembers: [] }),
     getBusinessSplit: ({ params }: Input) =>
       ok({ split: { businessId: params?.businessId, defaultTechPercent: inviteWorld.split } }),

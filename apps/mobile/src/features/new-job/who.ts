@@ -11,6 +11,7 @@ import {
   type TodayTech,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import { offThroughText } from "../time-off";
 import type { NewJobDraft, Who } from "./form";
 
 export type { Who } from "./form";
@@ -169,12 +170,14 @@ function freeText(freeUntil: string | null, timeZone: string): string {
 /** "Free", "Free until 5:15 PM", "On a job now", "Not taking offers". */
 function techLine(tech: TodayTech, timeZone: string): string {
   if (tech.now) return t("newJob.tech.onJob");
+  if (tech.offUntil) return offThroughText(tech.offUntil);
   if (!tech.available) return t("newJob.tech.off");
   return freeText(tech.freeUntil, timeZone);
 }
 
 /** The same at the chosen time: "Free", "Free until 5:15 PM", "Busy then", "Not taking offers". */
 function techThenLine(then: TechFreeAt, timeZone: string): string {
+  if (then.offUntil) return offThroughText(then.offUntil);
   if (!then.isFree) return t("whoTakesIt.busyThen");
   if (then.takesOffers === false) return t("newJob.tech.off");
   return freeText(then.freeUntil, timeZone);

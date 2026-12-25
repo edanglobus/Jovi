@@ -1,5 +1,6 @@
 // The Team page's API calls through the web's typed client. A failure throws its error code.
 import {
+  addTimeOff,
   cancelInvite,
   disableMember,
   enableMember,
@@ -8,9 +9,12 @@ import {
   listInvites,
   listMembers,
   listPastMembers,
+  removeTimeOff,
   searchJobs,
   searchJobsTable,
+  setMemberNotes,
   setMemberPercent,
+  type TimeOff,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -84,6 +88,17 @@ export const setPercent = async (businessId: string, userId: string, techPercent
   valueOrThrow(
     await getApi().call(setMemberPercent, { body: { businessId, userId, techPercent } }),
   );
+
+/** Blank clears them (B624). */
+export const saveNotes = async (businessId: string, userId: string, notes: string) =>
+  valueOrThrow(await getApi().call(setMemberNotes, { body: { businessId, userId, notes } })).member;
+
+/** The id is ours, so sending the same days again saves them once. */
+export const saveDaysOff = async (businessId: string, timeOff: TimeOff) =>
+  valueOrThrow(await getApi().call(addTimeOff, { params: { businessId }, body: timeOff })).timeOff;
+
+export const removeDaysOff = async (businessId: string, timeOffId: string) =>
+  valueOrThrow(await getApi().call(removeTimeOff, { params: { businessId, timeOffId } }));
 
 export const turnOff = async (businessId: string, userId: string) =>
   valueOrThrow(await getApi().call(disableMember, { body: { businessId, userId } }));

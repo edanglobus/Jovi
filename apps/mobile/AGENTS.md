@@ -87,6 +87,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Team and invites (B480, `features/team`)
 
+- A tech's page (B624, `/team/tech/<id>`): share and notes go with one Save, days off are saved at once. Any screen that shows days off reads
+  `useTimeOff` from here; the words and rules load in vitest from `features/time-off`. A day or time picker is `features/picker-field`
 - `team.ts` reads and words the page, `invite-flow.ts` holds the sheet's steps and calls, `invite-view.ts` its words. The rules
   both apps share are in `@jovi/shared` (`invite-rules.ts`)
 - The join link lives only in the flow's state: never in the view, a query, a route, storage or a log. A new way to send it goes in

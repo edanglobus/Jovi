@@ -107,7 +107,7 @@ function waitingRow({ id, name, line, tone, again, spoken, href }: WaitingRow) {
   );
 }
 
-function techRow({ id, avatar, name, line, percent }: TechRow) {
+function techRow({ id, avatar, name, line, percent, href }: TechRow) {
   return (
     <ListRow
       key={id}
@@ -115,6 +115,7 @@ function techRow({ id, avatar, name, line, percent }: TechRow) {
       title={name}
       {...(line && { line })}
       amount={percent}
+      onPress={() => router.push(href)}
     />
   );
 }

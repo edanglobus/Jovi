@@ -796,6 +796,14 @@ export {
   sentFeedbackSchema,
   supportRoutes,
 } from "./contract/support";
+export {
+  addTimeOff,
+  listTimeOff,
+  MAX_MEMBER_NOTES,
+  removeTimeOff,
+  setMemberNotes,
+  type TimeOff,
+} from "./contract/team";
 // A pasted text, made clean before it is sent (B524).
 export { cleanLines, oneLine } from "./control-characters";
 export {
@@ -1017,6 +1025,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
+export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
   radius,
