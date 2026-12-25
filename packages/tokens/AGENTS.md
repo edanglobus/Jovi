@@ -13,6 +13,8 @@ no React, no Node API outside `scripts/` and tests (`pnpm boundaries`).
   `src/styles.css` in `@jovi/ui` says the same two names for classes; a test keeps them equal
 - `src/contrast-pairs.ts`: every text/background pair the design uses. Add a pair before a screen
   uses it; `pnpm test` fails a pair under WCAG AA (4.5:1 text, 3:1 non-text)
+- `text/placeholder` is Figma's value, but it fails AA (about 2.7:1 on white): don't use it for text. Placeholders
+  take `text/quaternary` (B444)
 - `legacy` is the v3 set screens still use through `@jovi/shared` until B355 deletes it. No new value unless Edan
   asks for a look before then (`accentFill`, the soft blue button)
 - Export new things through `src/index.ts`
