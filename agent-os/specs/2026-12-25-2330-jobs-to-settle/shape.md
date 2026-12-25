@@ -24,9 +24,10 @@ Money gets one row, "14 jobs to settle", that opens the list. Money itself keeps
 - Order: pay to set, customers (oldest first), then techs by the size of the balance; jobs newest first, 2 shown, then "4 more jobs"
 - A customer waiting more than 7 days is amber, the same age as Needs you on Today
 - People who left or work by link are in it while something is open. A job the owner did alone has no split and is never under a tech
-- A canceled job with an unpaid invoice stays out, as today (B591)
+- A canceled or not done job with an unpaid invoice is not listed; Unpaid and Insights still count it (B591)
 - Nothing open: "All settled", one green line. A group with nothing is not shown
-- Today, the Unpaid view in Jobs and the Insights card stay. They use the same rule for Unpaid, so the numbers agree
+- Today, the Unpaid view in Jobs and the Insights card stay. They use the same rule for Unpaid, but also count jobs that
+  are not done, so their total can be higher
 
 ## Contract (`packages/shared/src/contract/ledger.ts`)
 
@@ -34,9 +35,9 @@ Money gets one row, "14 jobs to settle", that opens the list. Money itself keeps
 group is left out. Answer: the three counts, the totals, and the groups with their jobs (customer name, job type, day, amount in
 cents, which side owes, and for customers the invoice and its age). The API counts and sums; the apps only show. Errors: 400, 403, 404.
 
-- At most 50 jobs per group, with the full count. A tech's further lines come from `listLedgerEntries`, customers' from the Unpaid view
+- At most 50 jobs per group, with the full count. Past 50, a tech's group links to the tech's page in Money, customers' to the Unpaid view
 - Read in one snapshot, so a settle-up in between can't make the titles and the jobs disagree
-- The buttons use today's routes: `closeSettlement` with the balance the owner saw, mark paid, and set pay (B665)
+- The buttons use today's routes: `closeSettlement` with the balance the owner saw (hidden without `settlement.manage`), mark paid, and set pay (B665)
 - `kind` of a group is open text for the app: an older app skips a group it doesn't know
 
 ## Out of scope

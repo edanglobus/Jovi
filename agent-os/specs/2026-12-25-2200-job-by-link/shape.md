@@ -128,7 +128,9 @@ its own: two that type the same phone are never told or joined. A phone of an ac
 
 - "Ask for an invite" on the closed page marks the person in Team. The owner decides, because a member gets offers and may count for the plan
 - The owner's normal invite carries the person. When they join, past jobs show in their account, and the open balance
-  moves with two ledger lines of a new kind, `moved`, that sum to zero, under both people's settle-up locks taken in id order. No old line changes
+  moves with two ledger lines of a new kind, `moved`, that sum to zero, under both people's settle-up locks taken in id order. No old line changes.
+  Installed apps fail on a kind they don't know, so a release that shows an unknown kind as a plain line goes out before B660 writes one,
+  and the migration widens `entries_kind_check`
 - They can't join while they hold an open job by link: the page says to finish it first
 - A later correction of a past job goes to the joined account, not to the old person
 - Joining by an invite is the only way: the same phone or name never links anyone
