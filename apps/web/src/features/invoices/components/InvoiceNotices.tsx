@@ -1,11 +1,19 @@
 import { t } from "../../../i18n";
-import { Banner, ConflictBanner } from "../../ui";
+import { Banner, ConflictBanner, WaitingEmail } from "../../ui";
 import type { InvoiceActions } from "../hooks/use-invoice-actions";
 import { fixedBy, type HeldInvoice, pdfSaysPaid } from "../invoices";
 import { NoticeLine } from "./NoticeLine";
 
-/** What the person must know before the paper: how an action went, a failed email, an older version. */
-export function InvoiceNotices({ view, held }: { view: InvoiceActions; held: HeldInvoice }) {
+/** What the person must know before the paper: how an action went, a failed or waiting email, an older version. */
+export function InvoiceNotices({
+  view,
+  held,
+  timeZone,
+}: {
+  view: InvoiceActions;
+  held: HeldInvoice;
+  timeZone: string;
+}) {
   const { shown, notice, canAct } = view;
   const fixed = fixedBy(held, shown);
   return (
@@ -40,6 +48,12 @@ export function InvoiceNotices({ view, held }: { view: InvoiceActions; held: Hel
             disabled: !canAct,
           }}
         />
+      ) : null}
+      {shown.emailWaitsUntil ? (
+        <WaitingEmail until={shown.emailWaitsUntil} timeZone={timeZone} />
+      ) : null}
+      {fixed?.emailWaitsUntil ? (
+        <WaitingEmail until={fixed.emailWaitsUntil} timeZone={timeZone} version={fixed.version} />
       ) : null}
       {fixed?.status === "sent" ? (
         <Banner type="info" title={t("invoices.stillStands", { version: fixed.version })} body="" />

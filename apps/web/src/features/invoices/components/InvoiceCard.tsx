@@ -15,7 +15,7 @@ const row = {
 } as const;
 
 /**
- * The job drawer's Invoice card (B336): number, status, total and a failed email, and one link to
+ * The job drawer's Invoice card (B336): number, status, total and a failed or waiting email, and one link to
  * the page; with no invoice yet a link to where one is made (B562). Its own read, so a failure stays
  * in the card. Only for who has `job.close` (display only).
  */
@@ -57,7 +57,9 @@ export function InvoiceCard({
 function Shown({ held, jobId }: { held: HeldInvoice; jobId: string }) {
   const { current } = held;
   if (!current) return null;
-  const hasFailedEmail = current.emailFailedAt ?? fixedBy(held, current)?.emailFailedAt;
+  const fixed = fixedBy(held, current);
+  const hasFailedEmail = current.emailFailedAt ?? fixed?.emailFailedAt;
+  const hasWaitingEmail = current.emailWaitsUntil ?? fixed?.emailWaitsUntil;
   return (
     <DrawerSection title={t("invoices.card")}>
       <div style={{ ...row, ...text("body") }}>
@@ -72,6 +74,7 @@ function Shown({ held, jobId }: { held: HeldInvoice; jobId: string }) {
         </span>
       </div>
       {hasFailedEmail ? <Badge tone="error">{t("invoices.emailFailed")}</Badge> : null}
+      {hasWaitingEmail ? <Badge tone="warning">{t("priced.emailWaits")}</Badge> : null}
       <PageLink jobId={jobId} label={t("invoices.view")} />
     </DrawerSection>
   );

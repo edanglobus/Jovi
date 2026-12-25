@@ -204,6 +204,15 @@ describe("send again", () => {
     },
   );
 
+  // B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+  it('Given a waiting estimate, when its screen shows, then the line where a failure shows says "The email is waiting", with no Resend', async () => {
+    const page = await openAs("sent", { emailWaitsUntil: "2026-12-23T00:01:00.000Z" });
+
+    expect(page.text()).toContain("The email is waiting");
+    expect(page.text()).not.toMatch(/email changed|didn't go out/);
+    expect(isOff(page, "Resend")).toBeUndefined();
+  });
+
   it("Given a sent estimate with no mark, when the page shows, then there is no Resend", async () => {
     const page = await openAs("sent");
 

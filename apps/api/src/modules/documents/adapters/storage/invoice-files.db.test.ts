@@ -4,7 +4,7 @@
 // 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap,
 // 2026-12-23-1721-invoice-went-out-paid, 2026-12-24-0040-clean-after-deploy,
-// 2026-12-24-0040-invoice-pdf-name
+// 2026-12-24-0040-invoice-pdf-name, 2026-12-25-1901-email-waits-for-tomorrow
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -1039,6 +1039,8 @@ describe("invoice resend", () => {
     const world = makeWorld();
     const s = await shop(world);
     const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+    // Between the two, as only the newest email of an invoice goes out (B525).
+    await runQueue(world);
     await answer(await resend(s, s.owner, invoice.id));
 
     await runQueue(world);
@@ -2043,6 +2045,188 @@ describe("invoice PDF: erase and cleanup", () => {
     await db.admin`select platform.re_erase()`;
 
     expect(await cleanup(s)).toEqual(filesOf(s, invoice.id));
+  });
+});
+
+// B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+describe("an invoice email that waits for the next day", () => {
+  /** One minute past the next UTC midnight. */
+  const nextDay = () => {
+    const now = new Date();
+    return new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 1),
+    ).toISOString();
+  };
+  const waitOf = ({ emailFailedAt, emailWaitsUntil }: Invoice) => ({
+    emailFailedAt,
+    emailWaitsUntil,
+  });
+  const NOTHING = { emailFailedAt: null, emailWaitsUntil: null };
+  const waits = () => ({ emailFailedAt: null, emailWaitsUntil: nextDay() });
+  /** Every waiting email is tried once while the provider answers this. */
+  async function triedWhile(world: World, reason: "quota" | "rejected") {
+    const { send: works } = world.email;
+    world.email.send = async () => {
+      throw new EmailSendFailed(reason, 429);
+    };
+    await runQueue(world);
+    world.email.send = works;
+  }
+  /** A sent invoice held back by Resend's quota, which has room again after. */
+  async function waitingInvoice(s: Shop) {
+    const made = await sent(s);
+    await triedWhile(s.world, "quota");
+    return made;
+  }
+  /** Counts one email, then the day's total is set to the cap. */
+  async function fullDay(s: Shop) {
+    await mailed(s);
+    await db.admin`update platform.rate_limit_counters set hits = 40 where name = 'email_total'`;
+  }
+  /** What the emails of one invoice say about the money, in order. */
+  const said = (world: World) =>
+    world.invoiceMails().map((mail) => (/ paid\. Thank you/.test(mail.text) ? "paid" : "due"));
+
+  it("Given a full day, when an invoice is sent and the queue runs, then `getInvoice` and `getJobInvoice` answer `emailWaitsUntil` one minute past the next UTC midnight", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await fullDay(s);
+
+    const { jobId, invoice } = await sent(s);
+    await runQueue(world);
+
+    expect(waitOf(invoice)).toEqual(NOTHING);
+    expect(waitOf(await byId(s, invoice.id))).toEqual(waits());
+    expect(waitOf(await ofJob(s, jobId))).toEqual(waits());
+  });
+
+  it("Given Resend's quota is used up, when an invoice email is tried, then it has `emailWaitsUntil` too", async () => {
+    const s = await shop(makeWorld());
+
+    const { invoice } = await waitingInvoice(s);
+
+    expect(waitOf(await byId(s, invoice.id))).toEqual(waits());
+  });
+
+  it("Given a waiting email, when it goes out the next day, then `emailWaitsUntil` and `emailFailedAt` are null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await waitingInvoice(s);
+    const before = await byId(s, invoice.id);
+
+    await runQueue(world);
+
+    expect(before.emailWaitsUntil).not.toBeNull();
+    expect(world.invoiceMails()).toHaveLength(1);
+    expect(waitOf(await byId(s, invoice.id))).toEqual(NOTHING);
+  });
+
+  it("Given a waiting email, when it fails for good the next day, then `emailFailedAt` is set, `emailWaitsUntil` is null and the owner is told once", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await waitingInvoice(s);
+    const before = await byId(s, invoice.id);
+
+    await triedWhile(world, "rejected");
+    await runQueue(world);
+
+    expect(before.emailWaitsUntil).not.toBeNull();
+    expect(waitOf(await byId(s, invoice.id))).toEqual({
+      emailFailedAt: expect.any(String),
+      emailWaitsUntil: null,
+    });
+    const told = await db.admin`
+      select user_id from messaging.notifications
+       where job_id = ${jobId} and category = 'invoice_email_failed'`;
+    expect(told.map((row) => row.user_id)).toEqual([s.owner.userId]);
+  });
+
+  it("Given a waiting invoice, when Resend is asked twice with two keys, then both answer 200 with the mark, nothing is queued, and one email goes out the next day", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await waitingInvoice(s);
+
+    const answers = [
+      await answer(await resend(s, s.owner, invoice.id)),
+      await answer(await resend(s, s.owner, invoice.id)),
+    ];
+    const queued = (await items(s)).length;
+    await runQueue(world);
+
+    expect(answers.map(waitOf)).toEqual([waits(), waits()]);
+    expect(queued).toBe(1);
+    expect(world.invoiceMails()).toHaveLength(1);
+  });
+
+  it("Given a waiting unpaid invoice marked paid since, when Resend is asked, then a new email takes its place and the customer gets only the paid copy", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await waitingInvoice(s);
+    await markPaid(s, invoice.id);
+
+    const resent = await answer(await resend(s, s.owner, invoice.id));
+    const queued = (await items(s)).length;
+    await runQueue(world);
+
+    expect(waitOf(resent)).toEqual(NOTHING);
+    expect(queued).toBe(2);
+    expect(said(world)).toEqual(["paid"]);
+  });
+
+  it("Given a waiting paid invoice whose payment was undone since, when Resend is asked, then the customer gets only the unpaid one", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    await markPaid(s, invoice.id);
+    await answer(await resend(s, s.owner, invoice.id));
+    await triedWhile(world, "quota");
+    await undoPaid(s, invoice.id);
+
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(said(world)).toEqual(["due"]);
+  });
+
+  it("Given two resends of an invoice before either is tried, when the queue runs, then one email goes out and the older is skipped with `newer_email`, its PDF saved", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await mailed(s);
+    const before = { mails: world.invoiceMails().length, puts: world.puts().length };
+    await answer(await resend(s, s.owner, invoice.id));
+    await answer(await resend(s, s.owner, invoice.id));
+    const [, older, newest] = await items(s);
+
+    await runQueue(world);
+
+    expect(before).toEqual({ mails: 1, puts: 1 });
+    expect(world.puts()).toHaveLength(3);
+    expect(
+      world
+        .invoiceMails()
+        .slice(1)
+        .map((mail) => mail.idempotencyKey),
+    ).toEqual([`invoice-${newest?.payload.emailId}`]);
+    const skipped = world.lines.filter((line) => line.includes("newer_email"));
+    expect(skipped).toHaveLength(1);
+    // By its queue item: the logger hides emailId.
+    expect(skipped[0]).toContain(older?.id);
+  });
+
+  it("Given a failed invoice on a full day, when it is resent, then `emailFailedAt` is null and `emailWaitsUntil` is set once the email is tried", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    await triedWhile(world, "rejected");
+    const failed = await byId(s, invoice.id);
+    await fullDay(s);
+
+    const resent = await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(failed.emailFailedAt).toEqual(expect.any(String));
+    expect(waitOf(resent)).toEqual(NOTHING);
+    expect(waitOf(await byId(s, invoice.id))).toEqual(waits());
   });
 });
 
