@@ -1,12 +1,14 @@
 // Spec: agent-os/specs/2026-12-25-1946-phone-insights-cards (B593): the card with unpaid money and estimates. The real
 // routes, screens and hooks run on a fake API, so nothing is assumed of money-to-act-on.ts but what the page shows.
 import { getMoneyToActOn, type MoneyToActOn, type OwnerInsights } from "@jovi/shared";
+import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   backToFront,
   bad,
   fakeRoutes,
   good,
+  held,
   leave,
   never,
   open,
@@ -112,6 +114,13 @@ const monthAsks = () => api.asked("getOwnerInsights");
 const answerMoney = (answer: () => unknown) => {
   api.routes.getMoneyToActOn = answer;
 };
+/** What the phone still holds of the card's read. */
+const moneyInMemory = () =>
+  (seen.client as QueryClient)
+    .getQueryCache()
+    .getAll()
+    .filter(({ queryKey }) => queryKey.includes("toActOn"))
+    .map(({ state }) => state.data ?? null);
 const answerMonth = (value: OwnerInsights) => {
   api.routes.getOwnerInsights = () => good(value);
 };
@@ -461,6 +470,38 @@ describe("permissions", () => {
         expect(text).toContain(KEPT);
         expect(text).not.toMatch(/unpaid|estimate|\$1,240|\$860/i);
       }
+    },
+  );
+
+  it.each([
+    ["permission_denied", 403],
+    ["not_found", 404],
+  ] as const)(
+    "Given the month is refused, then the card's numbers leave memory, and a month that is back starts the card again (%s)",
+    async (code, status) => {
+      const page = await open(InsightsRoute);
+      const before = cardOf(page);
+      const late = held();
+
+      // The card's read is on its way when the month is refused, and answers after.
+      answerMoney(late.route);
+      api.routes.getOwnerInsights = () => bad(code, status);
+      await backToFront("screen");
+      const asked = asks().length;
+      late.answer(good(moneyOf()));
+      await settle();
+      const refused = { card: cardOf(page), text: page.text(), asked: asks().length };
+      const kept = JSON.stringify(moneyInMemory());
+      answerMoney(never);
+      answerMonth(decemberValue());
+      await backToFront("screen");
+
+      expect(before?.rows).toEqual(ROWS);
+      expect(refused).toMatchObject({ card: null, asked });
+      expect(refused.text).toContain("You can't see Insights here");
+      expect(kept).not.toContain("totalCents");
+      expect(page.text()).toContain(KEPT);
+      expect(cardOf(page)?.rows).toEqual([{ title: "Loading your numbers…", line: undefined }]);
     },
   );
 
