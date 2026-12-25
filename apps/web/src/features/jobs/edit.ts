@@ -12,8 +12,12 @@ import {
   type FreeTech,
   isGoneCode,
   type JobDetail,
+  type JobEditExtras,
   type JobStatus,
   type JobType,
+  jobEditExtraChanges,
+  jobEditExtras,
+  type LeadSource,
   type TypedFields,
   typedFieldsOf,
   typedFieldValues,
@@ -32,6 +36,8 @@ export const canEditJob = (status: JobStatus, permissions: readonly string[]): b
   permissions.includes("job.view_all");
 
 export interface EditDraft {
+  /** The job as the form opened: only what the person changed since is sent, never an older read's rest. */
+  from: JobDetail;
   jobTypeId: string;
   /** UTC; null = a Now job left untouched. */
   scheduledAt: string | null;
@@ -39,13 +45,17 @@ export interface EditDraft {
   durationMinutes: number | null;
   /** The job type's own fields, as typed. */
   customFields: TypedFields;
+  /** Address, price, notes, Urgent and where they found us (B628). */
+  extras: JobEditExtras;
 }
 
 export const startEdit = (job: JobDetail): EditDraft => ({
+  from: job,
   jobTypeId: job.jobTypeId,
   scheduledAt: job.scheduledAt,
   durationMinutes: job.durationMinutes,
   customFields: typedFieldsOf(job.customFieldList),
+  extras: jobEditExtras(job),
 });
 
 /** Another job type starts again from that type's length and empty fields; the same one keeps the picks. */
@@ -57,6 +67,11 @@ export const withJobType = (draft: EditDraft, jobTypeId: string): EditDraft =>
 export const withField = (draft: EditDraft, key: string, value: string | boolean): EditDraft => ({
   ...draft,
   customFields: { ...draft.customFields, [key]: value },
+});
+
+export const withExtras = (draft: EditDraft, extras: Partial<JobEditExtras>): EditDraft => ({
+  ...draft,
+  extras: { ...draft.extras, ...extras },
 });
 
 /** The picked type's fields; none for a type that is archived or still loading. */
@@ -79,16 +94,19 @@ export interface EditBody {
   customFields?: CustomFields;
   scheduledAt?: string;
   durationMinutes?: number;
+  address?: string;
+  placeId?: string;
+  quotedPriceCents?: number | null;
+  urgent?: boolean;
+  notes?: string | null;
+  leadSource?: LeadSource | null;
   /** Only after the owner saw Tech busy. */
   allowOverlap?: boolean;
 }
 
-/** Only what differs from the saved job; null when nothing does. `fields`: the picked type's. */
-export function editBody(
-  job: JobDetail,
-  draft: EditDraft,
-  fields: readonly FieldDefinition[],
-): EditBody | null {
+/** Only what the person changed; null when nothing. `fields`: the picked type's. */
+export function editBody(draft: EditDraft, fields: readonly FieldDefinition[]): EditBody | null {
+  const job = draft.from;
   const typeChanged = draft.jobTypeId !== job.jobTypeId;
   const body: EditBody = { businessId: job.businessId };
   const customFields = typedFieldValues(draft.customFields, fields);
@@ -108,11 +126,19 @@ export function editBody(
   ) {
     body.durationMinutes = draft.durationMinutes;
   }
+  Object.assign(body, jobEditExtraChanges(job, draft.extras));
   return Object.keys(body).length > 1 ? body : null;
 }
 
 /** A field of the job type stands under its own path. */
-export type EditPlace = "jobType" | "startTime" | "length" | `customFields.${string}`;
+export type EditPlace =
+  | "jobType"
+  | "startTime"
+  | "length"
+  | "address"
+  | "quotedPriceCents"
+  | "notes"
+  | `customFields.${string}`;
 
 /** Where a 400's message shows, by its body path; null: in the drawer's banner. */
 export function problemField(path: string): EditPlace | null {
@@ -120,6 +146,7 @@ export function problemField(path: string): EditPlace | null {
   if (path === "jobTypeId" || path === "customFields") return "jobType";
   if (path === "scheduledAt") return "startTime";
   if (path === "durationMinutes") return "length";
+  if (path === "address" || path === "quotedPriceCents" || path === "notes") return path;
   return null;
 }
 
@@ -174,7 +201,7 @@ export function movedTime(
   ).toISOString();
 }
 
-/** The Job card's line: who holds it, and that offered jobs get the new time. */
+/** The Job card's line: who holds it, and that offered jobs get the changes. */
 export const jobLine = (job: JobDetail): string =>
   job.techName
     ? t("jobs.edit.jobLine", { number: job.number, name: job.techName })
