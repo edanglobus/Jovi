@@ -1,6 +1,6 @@
 # 0024 A person can do jobs without a login
 
-Status: proposed (waits for Edan's yes to spec 2026-12-25-2200-job-by-link)
+Status: accepted (Edan, 2026-12-25, with spec 2026-12-25-2200-job-by-link)
 Date: 2026-12-25
 
 ## Context

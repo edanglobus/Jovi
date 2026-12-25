@@ -85,7 +85,7 @@
 ## Pay agreed later
 
 - [ ] Given a job sent with Agree later, when any page of the tech shows it, then it says the pay is not agreed yet, never a default percent
-- [ ] Given it is closed with $150.00 in cash with the tech and $12.00 of own parts, when balances are read, then nothing changed and Money shows it under Pay to set
+- [ ] Given it is closed with $150.00 in cash with the tech and $12.00 of own parts, when balances are read, then nothing changed and Jobs to settle shows it under Pay to set
 - [ ] Given the owner then sets 50%, when it is saved, then there is one ledger line, the tech owes $69.00 and the page shows they keep $81.00
 - [ ] Given the owner sets the pay before the close, when it is closed, then it is a normal job
 - [ ] Given Set pay twice at once, with the same or another percent, when both arrive, then there is one ledger line

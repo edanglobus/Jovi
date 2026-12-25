@@ -5,7 +5,8 @@ business that doesnt work with the app, like on whatapp or sms or what ever". He
 He then said "that is good" to the 4 digits, and asked for "an option to send open job , without specific phone
 number, and also open job with out specific precetage (will settle down after)". Then: "make the link ui and ux best as you can
 it is also a door to attract new customer to the app".
-Status: **screens wait for his approval**. Figma page 08, section 429:6589. The numbers and rules here are
+Status: **approved by Edan on 2026-12-25** ("the designs for the link looking great"), pictures in `design/v4/job-by-link`. He added a list of
+all jobs with open money: `2026-12-25-2330-jobs-to-settle`. The numbers and rules here are
 Claude's defaults, easy to change.
 
 Builds on: offers and first accept wins (F2), `2026-12-22-2345-invite-channels` (own WhatsApp and Messages),
@@ -115,7 +116,7 @@ its own: two that type the same phone are never told or joined. A phone of an ac
   receipt, and **no ledger line is written**. No balance is wrong meanwhile, because the job is in none
 - The owner sets the pay any time, before or after the close: a percent or a fixed amount. After the close that writes the one
   ledger line, with the same split as every job. The tech sees it on the page
-- Until then the job stands under "Pay to set" in Money ("Sam has $150.00", not in the total) and needs the owner on Today and in Jobs.
+- Until then the job stands under "Pay to set" in Jobs to settle (B669, not in the totals) and needs the owner on Today and in Jobs.
   Settle up works for the rest and says one job waits. Insights counts the income and leaves the job out of profit, with a note
 - Correcting the amount before the pay is set writes no ledger line. A wrong pay can be set again until it is settled up: a correction line with the
   difference. After that the owner corrects the job as any other, on the next settle-up. The page's 30 days start when the pay is set
@@ -208,7 +209,7 @@ second link can hang under the first. Until then the business that accepts updat
 ## For Edan
 
 - Money later: a business could run everyone by link and pay for no techs. Default: free now, decide with the prices (V1)
-- Open link: the owner picks (default), or the first to ask gets it. The second is faster, but a stranger with the link could get a customer's address
+- Open link: the owner picks. This is a default, he didn't answer that question; the screens he approved show it. The other way, the first to ask gets it, is faster, but a stranger with the link could get a customer's address
 - The roadmap has job transfer between businesses in V2. This brings its first half forward
 
 ## Out of scope
