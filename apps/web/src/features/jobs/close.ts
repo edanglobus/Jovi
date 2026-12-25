@@ -6,8 +6,8 @@ import {
   type ClosePreview,
   type DoneClose,
   formatMoney,
+  hasNoSplit,
   isGoneCode,
-  type JobStatus,
   type MethodPick,
   type MoneyParty,
   needsPartsConfirm,
@@ -20,17 +20,7 @@ import type { DrawerLine } from "@jovi/ui/web";
 import { t } from "../../i18n";
 import { correctionCents, isNetworkFailure } from "../ui";
 
-/** For display only, the API checks each call: `job.close` and `job.view_all`. */
-export interface CloseRights {
-  canClose: boolean;
-  canSeeAll: boolean;
-}
-
-/** The one place that says from which status a job closes: before Arrived only for who sees all
- * jobs (B521), as `jobs.can_close_done` says in the database. */
-export const closeShown = (status: JobStatus, { canClose, canSeeAll }: CloseRights): boolean =>
-  canClose &&
-  (status === "arrived" || (canSeeAll && (status === "accepted" || status === "on_the_way")));
+export { type CloseRights, closeShown } from "@jovi/shared";
 
 const money = (cents: number) => formatMoney(cents as Cents);
 
@@ -211,6 +201,14 @@ export function splitWords(
   preview: ClosePreview,
   name: string,
 ): { lines: DrawerLine[]; note: string } {
+  if (hasNoSplit(preview)) {
+    // The whole amount, parts and all: not what is left after them.
+    const value = money(preview.businessShareCents);
+    return {
+      lines: [{ key: "you", label: t("jobs.close.toYourBusiness"), value, look: "positive" }],
+      note: t("jobs.close.noteNoSplit"),
+    };
+  }
   const { techShareCents, businessShareCents, partsCents, techPartsCents } = preview;
   const labels = shareLabels(preview.paidTo === "tech", partsCents > techPartsCents);
   return {

@@ -1,13 +1,15 @@
 // Queue handler of 'documents.email_invoice' (B410): builds the PDF of a sent invoice, saves it,
 // then emails it. The save comes first, so what the customer has is always on file. How the email
 // ended is settled on the invoice (B451). The saved PDF is always the invoice as it was sent; one
-// marked paid later is emailed as a paid copy, which is never saved (B452).
+// marked paid later is emailed as a paid copy, which is never saved (B452). One held back by the daily
+// limit is marked as waiting (B525).
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0321-invoice-email-failed,
-// 2026-12-23-0850-invoice-pdf-paid-logo
+// 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-25-1901-email-waits-for-tomorrow
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
 import type { QueueRun } from "../../../platform/queue";
+import { TryLater } from "../../../platform/try-later";
 import type { InvoiceEmail } from "../../messaging";
 import { invoiceDocument, type PaidMark, paidWhenSent } from "./invoice-document";
 import { invoiceFile } from "./invoice-file";
@@ -16,7 +18,7 @@ import type { EmailInvoicePayload } from "./queue-kinds";
 import { settleFailedEmail } from "./settle-failed-email";
 
 export interface EmailInvoiceDeps {
-  invoices: Pick<InvoicesRepo, "toEmail" | "settleEmail">;
+  invoices: Pick<InvoicesRepo, "toEmail" | "holdEmail" | "settleEmail">;
   pdf: PdfPort;
   files: InvoiceFileWriter;
   sendInvoiceEmail: (email: InvoiceEmail) => Promise<void>;
@@ -25,6 +27,37 @@ export interface EmailInvoiceDeps {
 }
 
 const samePaid = (a: PaidMark | null, b: PaidMark | null) => a?.on === b?.on && a?.with === b?.with;
+
+/** Why this email must not go out, or null. */
+function whyNotSent(answer: Awaited<ReturnType<InvoicesRepo["toEmail"]>>) {
+  if (answer.outcome === "skipped") return answer.reason;
+  if (answer.invoice.replaced) return "replaced";
+  return answer.invoice.newerEmail ? "newer_email" : null;
+}
+
+/** Marks why the email did not go out. Throws again when the queue must try it later. */
+async function notSent(
+  deps: EmailInvoiceDeps,
+  item: Parameters<QueueRun<EmailInvoicePayload>>[0],
+  log: Logger,
+  error: unknown,
+) {
+  const { id: queueItemId, businessId, payload } = item;
+  const { invoiceId, emailId } = payload;
+  if (error instanceof TryLater) {
+    // Only what the owner sees: without it the email waits all the same.
+    try {
+      await deps.invoices.holdEmail({ businessId, invoiceId, emailId, until: error.at });
+    } catch (failure) {
+      log.warn("invoice email wait not saved", { error: failure });
+    }
+  }
+  const reason = notRetriedReason(error);
+  if (reason === undefined) throw error;
+  log.error("invoice email failed", { error, reason });
+  deps.errorReporter.capture(error, { queueItemId, businessId, invoiceId, emailId, reason });
+  await settleFailedEmail(deps)(item);
+}
 
 /**
  * Idempotent: a retry saves the same bytes to the same path and sends with the same key and
@@ -36,14 +69,12 @@ export const emailInvoice =
   async (item, { signal }) => {
     const { id: queueItemId, businessId, payload } = item;
     const { invoiceId, emailId, paid, logoId, paidMark } = payload;
-    const ids = { queueItemId, businessId, invoiceId, emailId };
-    const log = deps.logger.child(ids);
+    const log = deps.logger.child({ queueItemId, businessId, invoiceId, emailId });
 
-    const answer = await deps.invoices.toEmail({ businessId, invoiceId });
-    if (answer.outcome === "skipped") {
-      log.info("invoice email skipped", { reason: answer.reason });
-      return;
-    }
+    const read = () => deps.invoices.toEmail({ businessId, invoiceId, emailId });
+    const skipped = (reason: string) => log.info("invoice email skipped", { reason });
+    const answer = await read();
+    if (answer.outcome === "skipped") return skipped(answer.reason);
     const { invoice } = answer;
     const build = async (mark: PaidMark | null) => {
       const { bytes, missing } = await deps.pdf.write(invoiceDocument(invoice, mark));
@@ -55,13 +86,14 @@ export const emailInvoice =
     signal.throwIfAborted();
     // A replaced version too: people can still open older PDFs.
     await deps.files.save(invoiceFile(businessId, invoiceId), saved, signal);
-    if (invoice.replaced) {
-      log.info("invoice email skipped", { reason: "replaced" });
-      return;
-    }
+    const early = whyNotSent(answer);
+    if (early) return skipped(early);
     // From the item, not the row, so an undo between two tries changes nothing.
     const mark = paidMark ?? asSent;
     const emailed = samePaid(mark, asSent) ? saved : await build(mark);
+    // Again right before the send: the PDF and the save take a while.
+    const late = whyNotSent(await read());
+    if (late) return skipped(late);
     signal.throwIfAborted();
     try {
       await deps.sendInvoiceEmail({
@@ -75,12 +107,7 @@ export const emailInvoice =
         pdf: emailed,
       });
     } catch (error) {
-      const reason = notRetriedReason(error);
-      if (reason === undefined) throw error;
-      log.error("invoice email failed", { error, reason });
-      deps.errorReporter.capture(error, { ...ids, reason });
-      await settleFailedEmail(deps)(item);
-      return;
+      return notSent(deps, item, log, error);
     }
     log.info("invoice email sent", { reason: "sent" });
     // Clears the mark of an earlier try. An error here sends again with the same key: one email.

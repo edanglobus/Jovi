@@ -1,21 +1,38 @@
 import { emailMark } from "@jovi/shared";
 import { t } from "../../../i18n";
-import { Banner } from "../../ui";
+import { Banner, WaitingEmail } from "../../ui";
 import type { EstimateEditor } from "../hooks/use-estimate-editor";
 
-/**
- * The email of a sent estimate failed, or went to an address that is not saved any more, with Resend
- * (B532). Over a draft it names the version before it.
- */
-export function EmailBanner({
-  editor: { marked, shown, busy, canResend, onResend },
-  hasNoEmail,
-  online,
-}: {
+interface Props {
   editor: EstimateEditor;
   hasNoEmail: boolean;
   online: boolean;
-}) {
+  timeZone: string;
+}
+
+/**
+ * The email of a sent estimate failed, or went to an address that is not saved any more, with Resend
+ * (B532), or it waits for the next day (B525). Over a draft it names the version before it.
+ */
+export function EmailBanner({ timeZone, ...props }: Props) {
+  const { marked, shown } = props.editor;
+  if (!marked?.emailWaitsUntil || emailMark(marked) !== "waiting") {
+    return <ResendBanner {...props} />;
+  }
+  return (
+    <WaitingEmail
+      until={marked.emailWaitsUntil}
+      timeZone={timeZone}
+      version={marked.id === shown?.id ? undefined : marked.version}
+    />
+  );
+}
+
+function ResendBanner({
+  editor: { marked, shown, busy, canResend, onResend },
+  hasNoEmail,
+  online,
+}: Omit<Props, "timeZone">) {
   const mark = emailMark(marked);
   if (!marked || !mark) return null;
   const isFailed = mark === "failed";

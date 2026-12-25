@@ -39,6 +39,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
+- An owner closes a tech's job (B522) on the tech's close page: `CloseJobScreen` with `owner`, the words in
+  `tech-job/owner-split.ts`. Owner job can't import Tech job (circular), so `app/owner-job/close` hands the page in
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
@@ -63,6 +65,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   All read `getOwnerInsights` through `use-owner-month.ts`; the parts use Insights' own key, so they ask nothing new
 - The API decides numbers, order and titles. Words, rows and sizes come from `ownerInsightWords` in `@jovi/shared`, which the
   web uses too: change a sentence there. Words only the phone says are in `en.ts`
+- Unpaid money and estimates (B593, `money-to-act-on.ts`) are today's under every month: a read of its own with no month in
+  its key, asked only while a month shows. A 403 or 404 takes the card away; a failed read leaves the rest of the page
 
 ## My month and My week (B462, `features/insights`)
 
@@ -97,6 +101,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   `way()`; a failed resend that may have killed it goes through `end()`
 - A refused read (403, `no_business`, 404) is the query's answer, `{ refused: code }`, never its error: TanStack Query keeps the last
   answer through errors, so names and phones would come back
+- `/join` reads the last link with `useLinkingURL`; the phone keeps it, so Join a team opens `/join?paste=1`, which never looks at it
 - After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
 ## Business settings (B476, `features/business-settings`)

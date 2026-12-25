@@ -1,6 +1,6 @@
 // Owner job (design S.4 owner-job-given-back-default): one open job's header, and the Status,
 // Price and Tech share rows; the Tech share row opens the sheet (S.5). What shows is decided in
-// ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929);
+// ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job;
 // the dispatch buttons are another item.
 import {
   LegacyButton as Button,
@@ -21,7 +21,13 @@ import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
-import { editJobButton, type OwnerJobRow, ownerJobStateCard, ownerJobView } from "../owner-job";
+import {
+  closeJobButton,
+  editJobButton,
+  type OwnerJobRow,
+  ownerJobStateCard,
+  ownerJobView,
+} from "../owner-job";
 
 export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const router = useRouter();
@@ -57,7 +63,9 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
   }
 
   const view = ownerJobView(job, share.followPercent, { timeZone, now: new Date() });
-  const edit = editJobButton(job, signedIn?.businesses ?? {});
+  const businesses = signedIn?.businesses ?? {};
+  const edit = editJobButton(job, businesses);
+  const close = closeJobButton(job, businesses);
   return (
     <SafeAreaView style={styles.screen}>
       {back}
@@ -90,6 +98,13 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
           ))}
         </View>
         <EstimateCard businessId={businessId} jobId={jobId} status={job.status} />
+        {close ? (
+          <Button
+            variant={close.isMain ? "accent" : "outline"}
+            label={close.label}
+            onPress={() => router.push(close.route)}
+          />
+        ) : null}
         {edit ? (
           <Button variant="outline" label={edit.label} onPress={() => router.push(edit.route)} />
         ) : null}

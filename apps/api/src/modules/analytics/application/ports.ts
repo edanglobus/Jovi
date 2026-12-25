@@ -170,6 +170,8 @@ export interface OwnMonthSums
   > {
   /** Their own percent now; null: none set. */
   techPercent: number | null;
+  /** They own the business: a close gives them no share (B641). */
+  techOwns: boolean;
   /** Only days with a closed job. */
   days: OwnDay[];
   /** The whole month before. */

@@ -85,6 +85,7 @@ const december = {
   through_day: 22,
   tech_percent: 35 as number | null,
   business_percent: 40 as number | null,
+  tech_owns: false,
   days: [day(5, 14350, 2), day(17, 0, 0, 1), day(18, 30150, 3)],
   // The whole month before.
   before_days: [day(10, 10000, 1, 1), day(25, 4000, 1)],
@@ -345,6 +346,11 @@ describe("GET /v1/insights/own-month: month before, expected and months", () => 
     ];
 
     expect(percents).toEqual([35, 0, 40, DEFAULT_TECH_PERCENT]);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+  it("given an owner who does jobs, then `techPercent` is 0 whatever is set", async () => {
+    expect((await readMonth({ ...december, tech_owns: true })).techPercent).toBe(0);
   });
 });
 

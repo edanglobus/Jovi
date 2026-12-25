@@ -97,6 +97,7 @@ export function invoice(parts: Partial<Invoice> = {}): Invoice {
     updatedAt: MADE_AT,
     sentAt: isDraft ? null : EMAILED_AT,
     emailFailedAt: null,
+    emailWaitsUntil: null,
     paidAt: status === "paid" ? PAID_AT : null,
     paymentMethod: status === "paid" ? "cash" : null,
     wentOutPaid: false,
@@ -231,6 +232,7 @@ addRoutes({
       change(found.previousVersionId, {
         status: "replaced",
         emailFailedAt: null,
+        emailWaitsUntil: null,
         wentOutPaid: false,
       });
     }
@@ -368,9 +370,10 @@ const regions = () => [
 ];
 /** What the live regions say. */
 export const news = () => regions().map(words).filter(Boolean).join(" ");
+/** The banner with these words. */
+export const bannerOf = (text: RegExp) => regions().find((one) => text.test(words(one)));
 /** The banner about an email that didn't go out. */
-export const emailBanner = () =>
-  regions().find((one) => /email (didn.t|did not) go out/i.test(words(one)));
+export const emailBanner = () => bannerOf(/email (didn.t|did not) go out/i);
 export const inBanner = (name: string) => {
   const banner = emailBanner();
   return banner ? named(banner, name) : undefined;

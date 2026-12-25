@@ -15,7 +15,7 @@ import {
   TextLink,
 } from "@jovi/ui/web";
 import { useState } from "react";
-import { t } from "../../../i18n";
+import { personName, t } from "../../../i18n";
 import { headStatus } from "../../jobs";
 import { ContactLinks, phoneText, useNow, useOpenNewJob } from "../../ui";
 import {
@@ -67,6 +67,20 @@ function Numbers({
   );
 }
 
+/** Their email, and the tech who typed it (B596). */
+function Email({ card: { email, emailAddedBy } }: { card: CustomerCard }) {
+  return (
+    <>
+      {email}
+      {emailAddedBy ? (
+        <span className="block text-text-tertiary">
+          {t("jobs.detail.addedBy", { name: personName(emailAddedBy.name) })}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function Details({ customer, card }: { customer: DrawerCustomer; card: CustomerCard | undefined }) {
   const { company, phone, lastAddress } = customer;
   const facts: DrawerFact[] = [
@@ -76,7 +90,7 @@ function Details({ customer, card }: { customer: DrawerCustomer; card: CustomerC
       label: t("jobs.panel.phone"),
       value: <TextLink href={callUrl(phone)}>{phoneText(phone)}</TextLink>,
     },
-    ...(card?.email ? [{ label: t("customers.email"), value: card.email }] : []),
+    ...(card?.email ? [{ label: t("customers.email"), value: <Email card={card} /> }] : []),
   ];
   return (
     <DrawerSection title={t("jobs.panel.details")}>

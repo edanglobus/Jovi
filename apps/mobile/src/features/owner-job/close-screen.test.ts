@@ -1,0 +1,295 @@
+// Spec: agent-os/specs/2026-12-26-0500-phone-owner-close (B522): an owner closes a tech's job, on the real
+// page. The photo and the saved list have their own tests; here the close goes straight to the API.
+import { closeJob, type JobStatus, previewJobClose } from "@jovi/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  bad,
+  fakeRoutes,
+  good,
+  leave,
+  open,
+  type Page,
+  seen,
+  settle,
+  signInAs,
+  start,
+} from "../../../test/screen.fake";
+import { CloseJobScreen } from "../tech-job";
+import { closeJobButton } from "./owner-job";
+import { OwnerJobCloseScreen } from "./screens/OwnerJobCloseScreen";
+import { OwnerJobScreen } from "./screens/OwnerJobScreen";
+
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("expo-crypto", () => ({ randomUUID: () => "0193b6a0-7c00-7000-8000-0000000000ff" }));
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", () => ({
+  useLockedSheetInsets: () => ({}),
+  onAccountWipe: () => undefined,
+  setWaitingCount: () => undefined,
+  setUnsentSource: () => undefined,
+}));
+vi.mock("../brand", () => ({ MascotCheer: "MascotCheer" }));
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("../estimates", () => ({ EstimateCard: () => null }));
+vi.mock("../tech-job/hooks/phone-location", () => ({ phoneLocation: {} }));
+vi.mock("../photos", () => ({ photoErrorCodes: [], prepareLimits: {} }));
+vi.mock("../my-schedule", () => ({
+  useWorkBusinesses: () => ({ businesses: undefined }),
+  dropEarlierRow: async () => undefined,
+}));
+/** The phone's saved list; null: the close goes straight to the API. */
+const phone = vi.hoisted(() => ({ list: null as unknown }));
+vi.mock("../tech-job/hooks/use-close-outbox", async (original) => ({
+  ...(await original<object>()),
+  useCloseOutbox: () => phone.list,
+}));
+vi.mock("../tech-job/hooks/use-close-photo", () => ({
+  useClosePhoto: () => ({ state: { kind: "none" }, takeForClose: () => null }),
+}));
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+const OWNER = "0193b6a0-7c00-7000-8000-0000000000a9";
+const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
+const MIKE = "0193b6a0-7c00-7000-8000-0000000000d2";
+const ACTIONS = ["job.view_all", "job.close"] as const;
+
+let tech: { techId: string; techName: string | null };
+let api: ReturnType<typeof fakeRoutes>;
+
+const arrived = {
+  id: JOB,
+  businessId: BUSINESS,
+  number: 1047,
+  status: "arrived",
+  jobType: { name: "Lockout", icon: "lock" },
+  address: "12 Oak St",
+  scheduledAt: "2026-12-25T15:00:00.000Z",
+  createdAt: "2026-12-25T14:00:00.000Z",
+  durationMinutes: 60,
+  quotedPriceCents: null,
+  jobPercent: null,
+  customer: null,
+  customFieldList: [],
+  timeline: [],
+  openOffers: [],
+};
+
+/** 100 to split, 35% to the tech. */
+const split = (paidTo: string) => ({
+  amountCents: 10_000,
+  partsCents: 0,
+  techPercent: 35,
+  techShareCents: 3_500,
+  businessShareCents: 6_500,
+  balanceChangeCents: paidTo === "tech" ? -6_500 : 3_500,
+  paidTo,
+});
+const paidTo = (input: { body?: Record<string, unknown> }) => String(input.body?.paidTo);
+
+beforeEach(async () => {
+  await start("2026-12-25T16:00:00.000Z");
+  signInAs(OWNER);
+  phone.list = null;
+  tech = { techId: DANI, techName: "Dani Levi" };
+  api = fakeRoutes({
+    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getJobDetail: () => good({ job: { ...arrived, ...tech } }),
+    previewJobPercent: () => good({ preview: {} }),
+    previewJobClose: (input) =>
+      good({ preview: { ...split(paidTo(input)), techPartsCents: 0, techCutCents: 3_500 } }),
+    closeJob: (input) =>
+      good({
+        close: {
+          jobId: JOB,
+          result: "done",
+          money: { ...split(paidTo(input)), parts: [], paymentMethod: "cash" },
+        },
+      }),
+  });
+});
+afterEach(async () => {
+  await leave();
+  vi.useRealTimers();
+});
+
+const openPage = () =>
+  open(() => OwnerJobCloseScreen({ businessId: BUSINESS, jobId: JOB, closePage: CloseJobScreen }));
+const choices = (page: Page) =>
+  page
+    .parts("Segmented")
+    .map(({ options }) => (options as { label: string }[]).map(({ label }) => label));
+async function fill(page: Page, how: string) {
+  const amount = page.parts("AmountInput")[0];
+  (amount?.onChangeText as ((text: string) => void) | undefined)?.("$100");
+  await settle();
+  const method = page.parts("Segmented")[0];
+  (method?.onValueChange as ((how: string) => void) | undefined)?.(how);
+  // The split is asked a moment after the last change.
+  await settle();
+  await settle(1_000);
+}
+
+describe("an owner closes a tech's job on the phone", () => {
+  it("Given a tech's job, then the page has its number and speaks of the tech by name, with no email to fill", async () => {
+    const page = await openPage();
+    await fill(page, "cash");
+
+    expect(page.text()).toContain("#1047");
+    expect(choices(page).at(-1)).toEqual(["Dani Levi has it", "The business has it"]);
+    expect(page.text()).not.toMatch(/You keep|I have it|I paid/);
+    expect(page.field("Customer email (optional)")).toBeUndefined();
+  });
+
+  it("Given an amount and a method, then the split is the API's, in the owner's words, for the tech the owner saw", async () => {
+    const page = await openPage();
+    await fill(page, "cash");
+    const cash = page.text();
+    await fill(page, "card");
+
+    expect(cash).toContain("Dani Levi keeps | $35.00 | Dani Levi gives you | $65.00");
+    expect(cash).toContain("Dani Levi gets 35%: $35.00");
+    expect(page.text()).toContain("You give Dani Levi | $35.00 | You keep | $65.00");
+    expect(
+      api.asked("previewJobClose").map(({ body }) => previewJobClose.body.parse(body)),
+    ).toEqual(
+      expect.arrayContaining([expect.objectContaining({ amountCents: 10_000, techId: DANI })]),
+    );
+  });
+
+  it("Given another tech takes the job behind the page, then the close still names the tech the owner saw", async () => {
+    const page = await openPage();
+    await fill(page, "cash");
+    tech = { techId: MIKE, techName: "Mike Tan" };
+    await (seen.client as { invalidateQueries: () => Promise<void> }).invalidateQueries();
+    await settle();
+    await page.press("Close job · $100.00");
+
+    expect(api.asked("closeJob").map(({ body }) => closeJob.body.parse(body))).toMatchObject([
+      { result: "done", techId: DANI, amountCents: 10_000, paidTo: "tech" },
+    ]);
+  });
+
+  it("Given it closed, then the page says who has what, the job reads again, and Done goes back", async () => {
+    const page = await openPage();
+    await fill(page, "cash");
+    const client = seen.client as { setQueryData: (key: unknown[], data: unknown) => void } & {
+      getQueryState: (key: unknown[]) => { isInvalidated: boolean };
+    };
+    // Lists that are not open now: Jobs, the calendar and Today must not show the job as open.
+    const lists = [["jobsSearch"], ["calendar"], ["today"]];
+    for (const list of lists) client.setQueryData(list, {});
+    const before = api.asked("getJobDetail").length;
+    await page.press("Close job · $100.00");
+    const words = page.text();
+    await page.press("Done");
+
+    expect(words).toContain("Job closed");
+    expect(words).toContain("Customer paid | $100.00 | Dani Levi keeps | $35.00");
+    expect(api.asked("getJobDetail").length).toBeGreaterThan(before);
+    expect(lists.map((list) => client.getQueryState(list).isInvalidated)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(seen.router.back).toHaveBeenCalled();
+    expect(page.has("MascotCheer")).toBe(false);
+  });
+
+  it("Given the API says the job changed, then the page says so and leads back", async () => {
+    api.routes.closeJob = () => bad("job_tech_changed", 409);
+    const page = await openPage();
+    await fill(page, "cash");
+    await page.press("Close job · $100.00");
+
+    expect(page.text()).toContain("This job changed. Nothing was saved from here.");
+    expect(page.canPress("Back to the job")).toBe(true);
+  });
+
+  it("Given no network, then the close waits on the phone with the tech's id, and Done goes back", async () => {
+    const saved: { body: unknown }[] = [];
+    const outbox = {
+      save: async (action: { body: unknown }) => void saved.push(action),
+      list: async () => [],
+      snapshot: () => [],
+      rounds: { run: async () => ({}) },
+      device: null,
+    };
+    phone.list = { outbox, items: [], ready: true, broken: 0 };
+    api.routes.closeJob = () => bad("service_unavailable", 503);
+    const page = await openPage();
+    await fill(page, "cash");
+    await page.press("Close job · $100.00");
+    const words = page.text();
+    await page.press("Done");
+
+    expect(words).toContain("Close saved on this phone");
+    expect(words).not.toContain("Today");
+    expect(saved).toMatchObject([{ kind: "close", jobId: JOB, body: { techId: DANI } }]);
+    expect(seen.router.back).toHaveBeenCalled();
+  });
+
+  it("Given the owner's own job, then the page speaks to them as a tech", async () => {
+    tech = { techId: OWNER, techName: "Olive" };
+    const page = await openPage();
+    await fill(page, "cash");
+
+    expect(choices(page).at(-1)).toEqual(["I have it", "The business has it"]);
+    expect(page.text()).toContain("You keep");
+    expect(page.text()).toContain("#1047");
+  });
+});
+
+describe("Close job on the owner job page", () => {
+  it("Given a tech's job, when the owner presses Close job, then the close page opens for it", async () => {
+    seen.businesses = { [BUSINESS]: [...ACTIONS] };
+    const page = await open(() => OwnerJobScreen({ businessId: BUSINESS, jobId: JOB }));
+    await page.press("Close job");
+
+    expect(seen.router.push).toHaveBeenCalledWith({
+      pathname: "/owner-job/close/[jobId]",
+      params: { jobId: JOB, businessId: BUSINESS },
+    });
+  });
+
+  const job = (status: JobStatus, techId: string | null = DANI) => ({
+    id: JOB,
+    businessId: BUSINESS,
+    status,
+    techId,
+  });
+  const owner = { [BUSINESS]: [...ACTIONS] };
+
+  it("Given a job a tech holds, then Close job shows from Accepted on, as the main button once Arrived", () => {
+    const main = (["accepted", "on_the_way", "arrived"] as const).map(
+      (status) => closeJobButton(job(status), owner)?.isMain,
+    );
+
+    expect(main).toEqual([false, false, true]);
+    expect(closeJobButton(job("arrived"), owner)?.route).toEqual({
+      pathname: "/owner-job/close/[jobId]",
+      params: { jobId: JOB, businessId: BUSINESS },
+    });
+  });
+
+  it("Given a new, offered, done or canceled job, no tech, or no `job.close`, then it does not", () => {
+    const shown = [
+      ...(["new", "offered", "done", "canceled"] as const).map((one) =>
+        closeJobButton(job(one), owner),
+      ),
+      closeJobButton(job("arrived", null), owner),
+      closeJobButton(job("arrived"), { [BUSINESS]: ["job.view_all"] }),
+      closeJobButton(job("accepted"), { [BUSINESS]: ["job.close"] }),
+    ];
+
+    expect(shown).toEqual(shown.map(() => null));
+  });
+});

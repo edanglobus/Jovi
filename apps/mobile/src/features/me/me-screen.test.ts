@@ -66,6 +66,7 @@ describe("Me", () => {
       "Account",
       "Notifications",
       "Notification settings",
+      "Join a team",
       "Help",
       "Customers",
       "Sign out",
@@ -86,6 +87,7 @@ describe("Me", () => {
     ["Account", "/login-security"],
     ["Notifications", "/notifications"],
     ["Notification settings", "/notifications/settings"],
+    ["Join a team", "/join?paste=1"],
     ["Help", "/help"],
     ["Customers", "/customers"],
   ])(
@@ -137,6 +139,7 @@ describe("Permissions", () => {
       "Account",
       "Notifications",
       "Notification settings",
+      "Join a team",
       "Help",
     ]);
   });

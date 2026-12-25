@@ -85,11 +85,9 @@ describe("POST /v1/customers/lookup against the real database", () => {
 });
 
 /** A technician of the business, added as an invite would. */
-async function techOf(businessId: string, phone: string) {
+async function techOf(businessId: string, phone: string, name = "Tech") {
   const userId = await db.signUp(phone);
-  await db.admin`
-    insert into identity.users (id, phone, name) values (${userId}, ${phone}, 'Tech')
-    on conflict (id) do nothing`;
+  await db.admin`update identity.users set name = ${name} where id = ${userId}`;
   await db.admin`
     insert into identity.memberships (business_id, user_id, role_id, active)
     select ${businessId}, ${userId}, id, true from identity.roles
@@ -687,5 +685,49 @@ describe("GET /v1/customers/{customerId} money, last job and since when (B502)",
     expect(answers.map((answer) => answer.status)).toEqual([403, 404, 404, 403]);
     const texts = await Promise.all(answers.map((answer) => answer.text()));
     expect(texts.join()).not.toMatch(/spentCents|Carla|createdAt/);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596). Who counts is in
+// supabase/tests/customer_email_added_by.sql.
+describe("who added a customer's email (B596)", () => {
+  it('Given Dani closed a job with an email, when Olive opens the customer, then `emailAddedBy` is `{ name: "Dani Reyes" }`', async () => {
+    const olive = await ownerWithBusiness("+15125555961");
+    const dani = await techOf(olive.businessId, "+15125555962", "Dani Reyes");
+    const carla = await customerOf(olive.businessId, "+15125555991", "Carla", 1);
+    const job = randomUUID();
+    await db.admin`
+      insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id)
+      values (${job}, ${olive.businessId}, ${carla}, ${await jobTypeOf(olive.businessId)},
+              '9 Oak Ave, Austin', ${olive.userId}, 'arrived', ${dani})`;
+    const closed = await db.app().request(`/v1/jobs/${job}/close`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${(await db.tokenFor(dani)).bearer}`,
+        "idempotency-key": randomUUID(),
+      },
+      body: JSON.stringify({
+        businessId: olive.businessId,
+        result: "done",
+        amountCents: 18000,
+        parts: [],
+        paymentMethod: "cash",
+        customerEmail: "typed@example.com",
+      }),
+    });
+    expect(closed.status, await closed.clone().text()).toBe(200);
+    const { bearer } = await db.tokenFor(olive.userId);
+
+    const response = await db
+      .app()
+      .request(`/v1/customers/${carla}?businessId=${olive.businessId}`, {
+        headers: { authorization: `Bearer ${bearer}` },
+      });
+
+    expect(response.status).toBe(200);
+    const { customer } = (await response.json()) as { customer: CustomerCard };
+    expect(customer.email).toBe("typed@example.com");
+    expect(customer.emailAddedBy).toEqual({ name: "Dani Reyes" });
   });
 });

@@ -9,6 +9,7 @@ const peekAnswer = z.discriminatedUnion("outcome", [
       outcome: z.literal("ready"),
       job_percent: z.int().nullable(),
       job_type_percent: z.int().nullable(),
+      tech_owns: z.boolean(),
       tech_percent: z.int().nullable(),
       business_percent: z.int().nullable(),
       tech_name: z.string().nullable(),
@@ -21,6 +22,7 @@ const peekAnswer = z.discriminatedUnion("outcome", [
         peek: {
           jobPercent: v.job_percent,
           jobTypePercent: v.job_type_percent,
+          techOwns: v.tech_owns,
           techPercent: v.tech_percent,
           businessPercent: v.business_percent,
           techName: v.tech_name,

@@ -3,6 +3,7 @@
 import { tokens } from "@jovi/shared";
 import {
   BarList,
+  Button,
   ChartCard,
   ColumnChart,
   FormNote,
@@ -18,8 +19,15 @@ import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { OwnerMonthBody } from "../insights";
+import type { MoneyToActOnCard } from "../money-to-act-on";
 
-export function OwnerCards({ body }: { body: OwnerMonthBody }) {
+interface OwnerCardsProps {
+  body: OwnerMonthBody;
+  toActOn: MoneyToActOnCard | null;
+  onReadAgain: () => void;
+}
+
+export function OwnerCards({ body, toActOn, onReadAgain }: OwnerCardsProps) {
   const { stale, kept, numbers, went, jobTypes, techs, busy, parts } = body;
   return (
     <>
@@ -28,6 +36,7 @@ export function OwnerCards({ body }: { body: OwnerMonthBody }) {
         <RunningChart {...kept.chart} />
       </ChartCard>
       {numbers ? <StatStrip items={numbers} /> : null}
+      {toActOn ? <ToActOn card={toActOn} onReadAgain={onReadAgain} /> : null}
       <ChartCard topic={went.topic} title={went.title}>
         <ColumnChart isStacked columns={went.columns} legend={went.legend} />
       </ChartCard>
@@ -51,6 +60,28 @@ export function OwnerCards({ body }: { body: OwnerMonthBody }) {
         </GroupCard>
       ) : null}
     </>
+  );
+}
+
+/** Its rows open nothing yet (B592, B589). */
+function ToActOn({ card, onReadAgain }: { card: MoneyToActOnCard; onReadAgain: () => void }) {
+  const { title, rows, note, retry } = card;
+  return (
+    <GroupCard {...(title && { title })} {...(note && { note })}>
+      {rows.map(({ id, ...row }) => (
+        <ListRow
+          key={id}
+          {...row}
+          {...(retry && {
+            end: (
+              <Button variant="secondary" size="sm" onPress={onReadAgain}>
+                {retry}
+              </Button>
+            ),
+          })}
+        />
+      ))}
+    </GroupCard>
   );
 }
 

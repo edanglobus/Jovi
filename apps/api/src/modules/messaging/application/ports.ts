@@ -253,6 +253,13 @@ export interface EstimateRepo {
     estimateId: string,
     emailId: string | null,
   ): Promise<EstimateEmailFacts>;
+  /** The daily limit holds that email back until then (B525). */
+  holdEmail(email: {
+    businessId: string;
+    estimateId: string;
+    emailId: string | null;
+    until: Date;
+  }): Promise<void>;
   /** How that email ended (B532). Safe to repeat: only a change marks the estimate and tells. */
   settleEmail(email: {
     businessId: string;

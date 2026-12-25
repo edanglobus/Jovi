@@ -111,7 +111,7 @@ function Loaded({
     <>
       <Page footer={bar}>
         <EstimateHead view={view} job={job} email={email} />
-        <EmailProblem {...parts} />
+        <EmailProblem {...parts} timeZone={timeZone} />
         {isEditing && held.previous?.status === "sent" ? (
           <FormNote>{t("estimates.stillStands", { version: held.previous.version })}</FormNote>
         ) : null}
