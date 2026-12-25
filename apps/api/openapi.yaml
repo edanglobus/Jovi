@@ -2177,6 +2177,13 @@ paths:
                           type:
                             - string
                             - "null"
+                        notes:
+                          description:
+                            The team's private notes about them (B624); a tech never reads them, who manages the
+                            team does
+                          type:
+                            - string
+                            - "null"
                       required:
                         - userId
                         - name
@@ -2190,6 +2197,7 @@ paths:
                         - percentInUse
                         - openJobs
                         - loginEmail
+                        - notes
                       additionalProperties: false
                 required:
                   - members
@@ -10203,6 +10211,11 @@ paths:
                         - value
                       additionalProperties: false
                     description: Only the filled fields, in the job type's order; labels of the job's own type row
+                  isOwnNote:
+                    description:
+                      The caller added this job and nobody else changed its notes since. Missing in a copy
+                      saved by an older app
+                    type: boolean
                   customer:
                     type: object
                     properties:
@@ -11392,7 +11405,7 @@ paths:
                             - "null"
                         available:
                           type: boolean
-                          description: False when the tech takes no offers now (B75)
+                          description: False when the tech takes no offers now (B75), or is off today (B624)
                         now:
                           anyOf:
                             - type: object
@@ -11497,6 +11510,11 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                             - type: "null"
                           description: Start of the next accepted job today; null when none, or when on a job
+                        offUntil:
+                          description: "Only when they are off that day: their last day off, a calendar day of the business"
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                       required:
                         - id
                         - name
@@ -11963,6 +11981,11 @@ paths:
                               - start
                               - minutes
                             additionalProperties: false
+                        offUntil:
+                          description: "Only when they are off that day: their last day off, a calendar day of the business"
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                       required:
                         - id
                         - name
@@ -17963,7 +17986,9 @@ paths:
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         isFree:
                           type: boolean
-                          description: No other taken job overlaps the time, by the assignJob rule
+                          description:
+                            No other taken job overlaps the time, by the assignJob rule, and they are not off that
+                            day
                         freeUntil:
                           anyOf:
                             - type: string
@@ -17978,6 +18003,11 @@ paths:
                           type:
                             - boolean
                             - "null"
+                        offUntil:
+                          description: "Only when they are off that day: their last day off, a calendar day of the business"
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                       required:
                         - techId
                         - isFree
@@ -28615,6 +28645,452 @@ paths:
 
             storage_unavailable: Storage could not be reached, or is not set up here (staging,
             prod). Nothing was signed; retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/members/notes:
+    post:
+      operationId: setMemberNotes
+      summary:
+        Save the team's private notes about a person; blank clears them. A tech never reads them;
+        who manages the team does
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: team.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                userId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                notes:
+                  type: string
+                  maxLength: 2000
+              required:
+                - businessId
+                - userId
+                - notes
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  member:
+                    type: object
+                    properties:
+                      userId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      notes:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - userId
+                      - notes
+                    additionalProperties: false
+                required:
+                  - member
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller or the person is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/businesses/{businessId}/time-off:
+    get:
+      operationId: listTimeOff
+      summary:
+        "The team's days off that end on `from` or later, by first day, unpaged. Only shown: a job
+        can still be given to a person who is off"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: job.view_all
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            description: A calendar day of the business
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeOff:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        userId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        firstDay:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        lastDay:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      required:
+                        - id
+                        - userId
+                        - firstDay
+                        - lastDay
+                      additionalProperties: false
+                required:
+                  - timeOff
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks job.view_all
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: addTimeOff
+      summary:
+        "Add days off for a person. `id` is made by the client: sending the same request again
+        answers the saved one"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: team.manage
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                userId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                firstDay:
+                  type: string
+                  format: date
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                lastDay:
+                  type: string
+                  format: date
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+              required:
+                - id
+                - userId
+                - firstDay
+                - lastDay
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timeOff:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      userId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      firstDay:
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      lastDay:
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                    required:
+                      - id
+                      - userId
+                      - firstDay
+                      - lastDay
+                    additionalProperties: false
+                required:
+                  - timeOff
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller or the person is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: |-
+            time_off_overlaps: The person is already off on one of these days
+
+            time_off_id_taken: Other days off have this id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/businesses/{businessId}/time-off/{timeOffId}:
+    delete:
+      operationId: removeTimeOff
+      summary: "Remove days off. Already removed: also 204"
+      tags:
+        - identity
+      security:
+        - bearer: []
+      x-permission: team.manage
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: timeOffId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "204":
+          description: Done, no body
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks team.manage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
           content:
             application/json:
               schema:

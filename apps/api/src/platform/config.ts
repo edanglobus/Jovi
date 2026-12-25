@@ -78,7 +78,7 @@ const configFields = z.object({
   WEB_DIR: optionalEnv(z.string().min(1)),
   // "Stay logged in for 30 days" on the hosted web (B118). Off until the GoTrue hand check
   // (spec 2026-12-15-0555-web-session-hardening) passed on that environment's project.
-  WEB_STAY_LOGGED_IN: z.enum(["on", "off"]).default("off"),
+  WEB_STAY_LOGGED_IN: optionalEnv(z.enum(["on", "off"])).transform((value) => value ?? "off"),
   // The app's page in each store, for the join page (B478). Not set: no button for it.
   APP_STORE_URL: optionalEnv(storeUrlSchema),
   PLAY_STORE_URL: optionalEnv(storeUrlSchema),

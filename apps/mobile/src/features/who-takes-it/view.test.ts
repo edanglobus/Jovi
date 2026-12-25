@@ -78,6 +78,17 @@ describe("the list", () => {
     expect(lineOf(view, DANI)).toBe("Busy 2:30 to 4:00 PM");
   });
 
+  // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+  it("Given a tech who is off that day, then they come after who is free, say until when, and can still be picked", () => {
+    const view = list(free({ ...carlos, offUntil: "2027-01-02" }, mike));
+
+    expect(view.rows.map(({ name, tone, assign }) => [name, tone, assign.disabled])).toEqual([
+      ["Mike Tan", "neutral", false],
+      ["Carlos Mendez", "warning", false],
+    ]);
+    expect(view.rows[1]?.line).toBe("Off through Jan 2");
+  });
+
   it('Given a free tech, then the line says "Free at 3:00 · 1 job today"; for a "now" job "Free now"; for another day "1 job that day"', () => {
     const none = tech(MIKE, "Mike Tan", { jobsThatDay: 0 });
     const onTheDay = freeTechs([carlos, none], { start: "2026-12-24T21:00:00.000Z" });

@@ -1032,6 +1032,13 @@ export const getJobWork = defineRoute({
       job: jobSchema,
       jobType: z.object({ name: z.string(), icon: z.string() }),
       customFieldList: customFieldListSchema,
+      // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601)
+      isOwnNote: z
+        .boolean()
+        .optional()
+        .describe(
+          "The caller added this job and nobody else changed its notes since. Missing in a copy saved by an older app",
+        ),
       customer: workContactSchema,
     }),
   },
@@ -1338,12 +1345,20 @@ export const todayItemSchema = z.discriminatedUnion("reason", [
 
 export type TodayItem = z.infer<typeof todayItemSchema>;
 
+/** Only on a tech who is off that day: they are not free and get no offer, but can be assigned (B624). */
+export const offUntilSchema = z.iso
+  .date()
+  .optional()
+  .describe("Only when they are off that day: their last day off, a calendar day of the business");
+
 /** One tech on Today: on a job now, or free. */
 export const todayTechSchema = z.object({
   id: z.uuid(),
   name: z.string().nullable(),
   phone: z.string().nullable().describe("Null without team.manage, or when none is saved"),
-  available: z.boolean().describe("False when the tech takes no offers now (B75)"),
+  available: z
+    .boolean()
+    .describe("False when the tech takes no offers now (B75), or is off today (B624)"),
   now: z
     .object({ job: boardJobSchema, start: z.iso.datetime() })
     .nullable()
@@ -1352,6 +1367,7 @@ export const todayTechSchema = z.object({
     .datetime()
     .nullable()
     .describe("Start of the next accepted job today; null when none, or when on a job"),
+  offUntil: offUntilSchema,
 });
 
 export type TodayTech = z.infer<typeof todayTechSchema>;
@@ -1555,6 +1571,7 @@ export const freeTechSchema = z.object({
     ),
   /** Same ids assign answers in 409 tech_busy; ordered by start. */
   clashes: z.array(techClashSchema),
+  offUntil: offUntilSchema,
 });
 
 export type FreeTech = z.infer<typeof freeTechSchema>;
