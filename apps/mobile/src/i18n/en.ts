@@ -1288,6 +1288,7 @@ export const en = {
   "customers.newJobFor": "New job for {name}",
   "customers.newJob": "New job",
   "customers.company": "Company",
+  "customers.emailAddedBy": "Email, added by {name}",
   "customers.properties": "Properties",
   "customers.properties.hint": "Add each place you work at for this customer.",
   "customers.property": "Property {number}",
@@ -1977,6 +1978,9 @@ export const en = {
   "estimates.leaveAnyway": "Leave without saving",
   "estimates.stillStands": "Version {version} still stands until this one is sent",
   "estimates.emailFailed": "The email didn't go out",
+  "estimates.emailWaits": "The email is waiting",
+  "estimates.emailWaitsBody":
+    "The email limit is reached. It goes out by itself after {time} on {day}.",
   "estimates.emailChanged": "The customer's email changed",
   "estimates.emailChangedShort": "Customer's email changed",
   "estimates.emailChangedBody":

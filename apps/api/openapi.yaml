@@ -5427,6 +5427,22 @@ paths:
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                         description: UTC. When the customer was first saved
+                      emailAddedBy:
+                        description:
+                          Who typed the email, when they can't create jobs here (a tech); null when the office
+                          did or there is no email. Missing from an older API
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                description: null when they were erased
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                            additionalProperties: false
+                          - type: "null"
                     required:
                       - id
                       - businessId
@@ -5664,6 +5680,22 @@ paths:
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                         description: UTC. When the customer was first saved
+                      emailAddedBy:
+                        description:
+                          Who typed the email, when they can't create jobs here (a tech); null when the office
+                          did or there is no email. Missing from an older API
+                        anyOf:
+                          - type: object
+                            properties:
+                              name:
+                                description: null when they were erased
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - name
+                            additionalProperties: false
+                          - type: "null"
                     required:
                       - id
                       - businessId
@@ -14055,6 +14087,16 @@ paths:
                           (until that fails too), and once the customer can't answer any more
                           (decided, expired, replaced, job closed). Always null to a technician who
                           added the job: the owner sees it (B532)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       emailChanged:
                         type: boolean
                         description:
@@ -14106,6 +14148,7 @@ paths:
                       - sentAt
                       - validUntil
                       - emailFailedAt
+                      - emailWaitsUntil
                       - emailChanged
                       - decidedAt
                       - decidedHow
@@ -14349,6 +14392,16 @@ paths:
                           (until that fails too), and once the customer can't answer any more
                           (decided, expired, replaced, job closed). Always null to a technician who
                           added the job: the owner sees it (B532)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       emailChanged:
                         type: boolean
                         description:
@@ -14400,6 +14453,7 @@ paths:
                       - sentAt
                       - validUntil
                       - emailFailedAt
+                      - emailWaitsUntil
                       - emailChanged
                       - decidedAt
                       - decidedHow
@@ -14614,6 +14668,16 @@ paths:
                           (until that fails too), and once the customer can't answer any more
                           (decided, expired, replaced, job closed). Always null to a technician who
                           added the job: the owner sees it (B532)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       emailChanged:
                         type: boolean
                         description:
@@ -14665,6 +14729,7 @@ paths:
                       - sentAt
                       - validUntil
                       - emailFailedAt
+                      - emailWaitsUntil
                       - emailChanged
                       - decidedAt
                       - decidedHow
@@ -14929,6 +14994,16 @@ paths:
                           (until that fails too), and once the customer can't answer any more
                           (decided, expired, replaced, job closed). Always null to a technician who
                           added the job: the owner sees it (B532)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       emailChanged:
                         type: boolean
                         description:
@@ -14980,6 +15055,7 @@ paths:
                       - sentAt
                       - validUntil
                       - emailFailedAt
+                      - emailWaitsUntil
                       - emailChanged
                       - decidedAt
                       - decidedHow
@@ -15239,6 +15315,16 @@ paths:
                           (until that fails too), and once the customer can't answer any more
                           (decided, expired, replaced, job closed). Always null to a technician who
                           added the job: the owner sees it (B532)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       emailChanged:
                         type: boolean
                         description:
@@ -15290,6 +15376,7 @@ paths:
                       - sentAt
                       - validUntil
                       - emailFailedAt
+                      - emailWaitsUntil
                       - emailChanged
                       - decidedAt
                       - decidedHow
@@ -15400,8 +15487,9 @@ paths:
       operationId: resendEstimate
       summary:
         Email a sent estimate again, to the customer's saved email now, when its last email failed
-        (emailFailedAt) or that email changed since (emailChanged). Else no second email goes out
-        and it answers the estimate as it is. Lines, price and validUntil stay
+        (emailFailedAt) or that email changed since (emailChanged). Else no second email goes out,
+        also while one waits for the next day (emailWaitsUntil), and it answers the estimate as it
+        is. Lines, price and validUntil stay
       tags:
         - jobs
       security:
@@ -15565,6 +15653,16 @@ paths:
                           (until that fails too), and once the customer can't answer any more
                           (decided, expired, replaced, job closed). Always null to a technician who
                           added the job: the owner sees it (B532)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       emailChanged:
                         type: boolean
                         description:
@@ -15616,6 +15714,7 @@ paths:
                       - sentAt
                       - validUntil
                       - emailFailedAt
+                      - emailWaitsUntil
                       - emailChanged
                       - decidedAt
                       - decidedHow
@@ -15890,6 +15989,16 @@ paths:
                           (until that fails too), and once the customer can't answer any more
                           (decided, expired, replaced, job closed). Always null to a technician who
                           added the job: the owner sees it (B532)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       emailChanged:
                         type: boolean
                         description:
@@ -15941,6 +16050,7 @@ paths:
                       - sentAt
                       - validUntil
                       - emailFailedAt
+                      - emailWaitsUntil
                       - emailChanged
                       - decidedAt
                       - decidedHow
@@ -16226,6 +16336,16 @@ paths:
                           (until that fails too), and once the customer can't answer any more
                           (decided, expired, replaced, job closed). Always null to a technician who
                           added the job: the owner sees it (B532)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       emailChanged:
                         type: boolean
                         description:
@@ -16277,6 +16397,7 @@ paths:
                       - sentAt
                       - validUntil
                       - emailFailedAt
+                      - emailWaitsUntil
                       - emailChanged
                       - decidedAt
                       - decidedHow
@@ -29508,6 +29629,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29554,6 +29685,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid
@@ -29862,6 +29994,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -29908,6 +30050,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid
@@ -30185,6 +30328,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -30231,6 +30384,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid
@@ -30553,6 +30707,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -30599,6 +30763,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid
@@ -30934,6 +31099,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -30980,6 +31155,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid
@@ -31319,6 +31495,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -31365,6 +31551,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid
@@ -31696,6 +31883,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -31742,6 +31939,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid
@@ -32060,6 +32258,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -32106,6 +32314,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid
@@ -32187,10 +32396,11 @@ paths:
   /v1/invoices/{invoiceId}/resend:
     post:
       operationId: resendInvoice
-      summary:
-        Email a sent or paid invoice again to the address it was sent to. A paid one goes with a
-        PDF that says when and how it was paid; getInvoicePdf still answers the PDF as it was sent.
-        For another address make a new version
+      summary: "Email a sent or paid invoice again to the address it was sent to. No second email is
+        queued while one waits for the next day (emailWaitsUntil), unless it was marked paid or that
+        was undone since: then a new one takes its place. A paid one goes with a PDF that says when
+        and how it was paid; getInvoicePdf still answers the PDF as it was sent. For another address
+        make a new version"
       tags:
         - documents
       security:
@@ -32418,6 +32628,16 @@ paths:
                           Null while it is being tried, once it goes out, after a resend (until that
                           fails too), once replaced and after an erase. Always null to a technician
                           who added the job: the owner sees it (B451)"
+                      emailWaitsUntil:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                        description:
+                          "When today's email limit holds its last email back: it goes out by itself after this
+                          time, so offer no resend. Null when nothing waits, and once that time has
+                          passed. Always null to a technician who added the job (B525)"
                       paidAt:
                         anyOf:
                           - type: string
@@ -32464,6 +32684,7 @@ paths:
                       - updatedAt
                       - sentAt
                       - emailFailedAt
+                      - emailWaitsUntil
                       - paidAt
                       - paymentMethod
                       - wentOutPaid

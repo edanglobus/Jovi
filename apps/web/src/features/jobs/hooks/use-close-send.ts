@@ -46,7 +46,10 @@ export function useCloseSend({ onPhotoSent, onClosed, onFailed }: Landing) {
   /** The photo, then the close; null when the job closed. */
   async function sendAll(send: CloseSend): Promise<FailedStep | null> {
     if (send.photo && !send.photo.sent) {
-      const code = await sendPhoto(send.photo, send);
+      const { businessId, jobId, close } = send;
+      const code = await sendPhoto(send.photo, { businessId, jobId, techId: close.techId });
+      // The job moved on, the photo did not fail: said as the close says it (B648).
+      if (code === "job_tech_changed") return { step: "close", code: "illegal_status_change" };
       if (code !== null) return { step: "photo", code };
       onPhotoSent(send.photo.id);
     }

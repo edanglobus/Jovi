@@ -57,7 +57,7 @@ export type Person = Pick<
   "id" | "businessId" | "name" | "company" | "phone" | "lastAddress"
 > &
   /** Only on the whole card. */
-  Partial<Pick<CustomerCard, "email" | "properties">>;
+  Partial<Pick<CustomerCard, "email" | "emailAddedBy" | "properties">>;
 
 export const world = {
   customers: [] as Person[],
@@ -474,7 +474,10 @@ export function fillWorld() {
     },
     editCustomer: ({ params, body }: Input) => {
       const one = world.customers.find((each) => each.id === params?.customerId);
-      return one ? cardOf(Object.assign(one, body)) : failed("not_found");
+      if (!one) return failed("not_found");
+      // The owner's own email has no "Added by" (B596).
+      const typed = body && "email" in body ? { emailAddedBy: null } : {};
+      return cardOf(Object.assign(one, body, typed));
     },
     searchJobs,
     getJobDetail,
