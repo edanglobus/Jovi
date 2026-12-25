@@ -1,7 +1,7 @@
 # Send a job by link (Ledger v4.4, approved 2026-12-25)
 
-Edan on 2026-12-25: "the designs for the link looking great". He asked for one more thing, a list of the jobs that still
-have open money (`phone-12`, `phone-13`, `web-6`, the row in `phone-7`): **those wait for his yes**. Figma page "08 New look · v4", section
+Edan on 2026-12-25: "the designs for the link looking great". He then asked for one list of the jobs that
+still have open money (`phone-12`, `phone-13`, `web-6`, the row in `phone-7`) and approved it the same day. Figma page "08 New look · v4", section
 429:6589, file https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules:
 `agent-os/specs/2026-12-25-2200-job-by-link` and `agent-os/specs/2026-12-25-2330-jobs-to-settle`.
 

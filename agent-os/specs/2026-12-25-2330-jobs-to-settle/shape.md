@@ -1,7 +1,7 @@
 # Shape: jobs to settle
 
 Asked by Edan on 2026-12-25: "the unsetteled job will be aggregated that the user will see what jobs he still have to
-settle down payment with the tech / customer". Status: **screens wait for his yes** (`design/v4/job-by-link`: `phone-7`,
+settle down payment with the tech / customer". Status: **approved by Edan on 2026-12-25** (`design/v4/job-by-link`: `phone-7`,
 `phone-12`, `phone-13`, `web-6`). For all jobs, not only jobs by link.
 
 Builds on: `2026-12-15-0630-owner-balances`, `2026-12-14-0700-settlement`, `2026-12-24-0141-unpaid-in-job-lists` (the word Unpaid),
