@@ -47,7 +47,8 @@ export async function keepPhoto(
 /** Puts a kept photo in the action list; when that fails the kept file is deleted. */
 export async function queuePhoto(
   kept: Pick<KeptPhoto, "attachmentId" | "uri" | "mimeType" | "sizeBytes" | "sha256">,
-  where: { businessId: string; jobId: string },
+  /** `techId`: whose job it was seen as; none: the person's own. */
+  where: { businessId: string; jobId: string; techId?: string | undefined },
   deps: { queue: Pick<ActionQueue, "save">; device: PhotoDevice },
 ): Promise<PhotoResult<SavedPhoto["body"]>> {
   const body: SavedPhoto["body"] = {
@@ -60,6 +61,7 @@ export async function queuePhoto(
     mimeType: kept.mimeType,
     sizeBytes: kept.sizeBytes,
     sha256: kept.sha256,
+    ...(where.techId && { techId: where.techId }),
   };
   try {
     await deps.queue.save({

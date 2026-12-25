@@ -130,7 +130,7 @@ export function nextAction(form: CloseForm, part: TypedPart): "part_waits" | "co
 export type CloseChoice = { kind: "done"; form: CloseForm } | { kind: "canceled"; reason: string };
 
 /**
- * The person signed in, as the tech the job was seen for (B572): the API refuses the close when the
+ * The tech the job was seen for: the person signed in (B572), or the one an owner closes for (B522): the API refuses the close when the
  * job is someone else's by then. Null is signed out only, and leaves the field out.
  */
 export const ownId = (userId: string | null) => (userId === null ? {} : { techId: userId });

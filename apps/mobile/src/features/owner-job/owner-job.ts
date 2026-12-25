@@ -7,6 +7,7 @@ import {
   type BusinessActions,
   businessClock,
   type Cents,
+  closeShown,
   formatMoney,
   formatTime,
   type JobDetail,
@@ -14,7 +15,7 @@ import {
   statusWord,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { ownerJobEditRoute } from "./routes";
+import { ownerJobCloseRoute, ownerJobEditRoute } from "./routes";
 
 const LOCALE = "en-US";
 
@@ -170,4 +171,25 @@ export function editJobButton(
   const canCreate = businesses[job.businessId]?.includes("job.create") ?? false;
   if (!OPEN.includes(job.status) || !canCreate) return null;
   return { label: t("ownerJob.editJob"), route: ownerJobEditRoute(job.id, job.businessId) };
+}
+
+/**
+ * Close job (B522): a job a tech holds, by the web's rule (`closeShown`). The main button once the tech
+ * arrived; before that the next step is usually the tech's. Display only; the API checks. Else null.
+ */
+export function closeJobButton(
+  job: Pick<JobDetail, "id" | "businessId" | "status" | "techId">,
+  businesses: BusinessActions,
+): { label: string; isMain: boolean; route: ReturnType<typeof ownerJobCloseRoute> } | null {
+  const actions = businesses[job.businessId] ?? [];
+  const rights = {
+    canClose: actions.includes("job.close"),
+    canSeeAll: actions.includes("job.view_all"),
+  };
+  if (job.techId === null || !closeShown(job.status, rights)) return null;
+  return {
+    label: t("ownerJob.closeJob"),
+    isMain: job.status === "arrived",
+    route: ownerJobCloseRoute(job.id, job.businessId),
+  };
 }

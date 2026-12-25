@@ -8,6 +8,7 @@ import {
   closeJob,
   closeKey,
   closeOutcome,
+  closeShown,
   doneCloseBody,
   donePreviewBody,
   fitLongEdge,
@@ -187,5 +188,19 @@ describe("the text of a part name", () => {
     const added = names.map((name) => addPart([], typed(name)));
 
     expect(added).toEqual([[], [], []]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0500-phone-owner-close (B522): one rule for web and phone.
+describe("when Close job shows", () => {
+  const all = ["new", "offered", "accepted", "on_the_way", "arrived", "done", "canceled"] as const;
+
+  it("Given each status, then who sees all jobs closes from Accepted on, others from Arrived", () => {
+    const shown = (canClose: boolean, canSeeAll: boolean) =>
+      all.filter((status) => closeShown(status, { canClose, canSeeAll }));
+
+    expect(shown(true, true)).toEqual(["accepted", "on_the_way", "arrived"]);
+    expect(shown(true, false)).toEqual(["arrived"]);
+    expect(shown(false, true)).toEqual([]);
   });
 });
