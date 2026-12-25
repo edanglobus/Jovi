@@ -105,3 +105,33 @@ describe("personName", () => {
     expect(found).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+describe("words after a write with no answer", () => {
+  it("Given a new job that was created and whose send or assign got no answer, then the phone says it can't tell if it went out", () => {
+    const said = [t("newJob.offers.offline"), t("newJob.assign.offline", { name: "Mike" })];
+
+    expect(said).toEqual([
+      "The job was created, but we can't tell if the offers went out: no connection.",
+      "The job was created, but we can't tell if Mike got it: no connection.",
+    ]);
+  });
+
+  it("Given a cancel, a customer edit, a join, a hand back or an estimate save on the phone with no answer, then the words of `shape.md` show and none says that nothing was sent or saved", () => {
+    const said = [
+      t("board.cancel.offline"),
+      t("customers.edit.offline"),
+      t("team.join.offlineJoin"),
+      t("techJob.handBack.offline.body"),
+      t("estimates.noInternet"),
+    ];
+
+    expect(said).toEqual([
+      "No change was confirmed. Reconnect, then check the connection to send it again.",
+      "No connection, so we can't tell if it saved. Try again.",
+      "No connection, so we can't tell if you joined. Try again when you're back online.",
+      "Reconnect, then give the job back again. No change was confirmed.",
+      "No internet. No change was confirmed",
+    ]);
+  });
+});

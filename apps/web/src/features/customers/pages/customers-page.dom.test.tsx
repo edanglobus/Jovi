@@ -2,7 +2,7 @@
 // Permissions). The whole page with its hooks in happy-dom: what it asks the API as the owner
 // types and presses. No network: getApi is a fake; the signed in person is a fake.
 // The business time zone comes from getCalendar (America/Chicago, UTC-6 in December).
-// Assumed markup: the search box is an <input> with placeholder "Search name, phone or address";
+// Assumed markup: the search box is an <input> with placeholder "Search name, company, phone or address";
 // B348: more pages come with "Show more customers"; body rows are `<tr>` of a `DataTable` with an open
 // button (`data-row-open`, `aria-current` when open); the customer drawer is the shared panel of @jovi/ui/web (B469:
 // role="region" beside the page, "dialog" over it; title in <h2>, × with aria-label "Close"); loading is the shared LoadingState
@@ -101,6 +101,7 @@ const customer = (parts: Partial<CustomerListItem> = {}): CustomerListItem => {
     id: `0193b6a0-7c00-7000-8000-${String(next).padStart(12, "0")}`,
     businessId: A,
     name: "Tom Becker",
+    company: null,
     phone: "+17185550199",
     pastJobCount: 3,
     spentCents: 136_650,
@@ -228,7 +229,9 @@ const inDialog = (name: string) => {
   return panel ? named(panel, name) : undefined;
 };
 const searchBox = () =>
-  host.querySelector<HTMLInputElement>('input[placeholder="Search name, phone or address"]');
+  host.querySelector<HTMLInputElement>(
+    'input[placeholder="Search name, company, phone or address"]',
+  );
 const rowOf = (text: string) =>
   [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")].find((row) =>
     words(row).includes(text),

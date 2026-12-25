@@ -108,12 +108,37 @@ describe("settle flow", () => {
     expect(reloads()).toBe(1);
   });
 
-  it('Given another failure, when it arrives, then it reads "Couldn\'t complete settlement"', async () => {
+  it('Given another failure, when it arrives, then it reads "Couldn\'t complete settlement" and balances are read again', async () => {
     const { flow, reloads } = setup([failure("internal", 500)]);
 
     const outcome = await flow.confirm();
 
     expect(outcome).toEqual({ kind: "failed", text: "Couldn't complete settlement" });
-    expect(reloads()).toBe(0);
+    expect(reloads()).toBe(1);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+  it("Given a settle up with no answer, then it says we can't tell if it worked, and balances are read again without waiting for them", async () => {
+    let reads = 0;
+    const flow = settleFlow({
+      businessId: A,
+      techId: dani,
+      techName: "Dani",
+      balanceCents: -41650,
+      call: async () => ({ ok: false, error: { code: "service_unavailable", message: "x" } }),
+      newKey: () => "key-1",
+      reload: () => {
+        reads += 1;
+        return new Promise(() => undefined);
+      },
+    });
+
+    const outcome = await flow.confirm();
+
+    expect(outcome).toEqual({
+      kind: "unsure",
+      text: "We can't tell if this worked. Check your connection and try again.",
+    });
+    expect(reads).toBe(1);
   });
 });

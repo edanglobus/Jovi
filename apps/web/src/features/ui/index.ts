@@ -5,6 +5,7 @@ import "./ui.css";
 // Typed money: moved down to shared for the estimate form (B334).
 export { centsOfText } from "@jovi/shared";
 export { Icon, type IconName } from "@jovi/ui/web";
+export { AddressField, type AddressPick } from "./AddressField";
 // Calendar and job drawer assign (B263): moved down from both features.
 export {
   assignErrorReason,
@@ -163,6 +164,8 @@ export { EXAMPLE_WORDS, exampleShares } from "./tech-share";
 export { ConflictBanner, LeaveCheck } from "./Unsaved";
 export { useActionKeys } from "./use-action-keys";
 export { useDebouncedSearch } from "./use-debounced-search";
+// The correction preview's debounce, moved down from jobs (B241).
+export { useFieldFocus } from "./use-field-focus";
 export { type InviteView, useInvite } from "./use-invite";
 export { useLeaveCheck } from "./use-leave-check";
 export { msToNextMinute, useNow } from "./use-now";
@@ -170,7 +173,6 @@ export { useOneAction } from "./use-one-action";
 export { useOpenerFocus } from "./use-opener-focus";
 // Customers and Team (B469): back to the row after a job in the same panel.
 export { useReturnFocus } from "./use-return-focus";
-// The correction preview's debounce, moved down from jobs (B241).
 export { useSettled } from "./use-settled";
 // The estimate and the invoice form (B562).
 export { useTypedForm } from "./use-typed-form";

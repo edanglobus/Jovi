@@ -39,6 +39,8 @@ export const sarah: CustomerLookup = {
   pastJobCount: 3,
   lastAddress: "12 Oak St, Austin, TX 78701",
   email: null,
+  company: null,
+  properties: [],
   lastJobAmountCents: 18000,
 };
 

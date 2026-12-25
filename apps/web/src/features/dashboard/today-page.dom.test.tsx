@@ -1151,7 +1151,7 @@ describe("today your techs", () => {
 describe("today's schedule", () => {
   /** One job on the board and on today's calendar. */
   function planned(
-    shared: Pick<CalendarJob, "status" | "techId" | "start">,
+    shared: Pick<CalendarJob, "status" | "techId" | "start" | "plannedStart">,
     parts: { board?: Parameters<typeof boardJob>[0]; quoted?: number | null } = {},
   ) {
     const job = boardJob({ ...parts.board, status: shared.status, techId: shared.techId });
@@ -1220,6 +1220,22 @@ describe("today's schedule", () => {
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
+  // Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B627)
+  it("Given a job done today that was planned for a later day, then its row says that day", async () => {
+    hold([
+      planned({
+        status: "done",
+        techId: MIKE,
+        start: "2026-12-22T15:00:00Z",
+        plannedStart: "2026-12-27T15:00:00Z",
+      }),
+    ]);
+
+    await open();
+
+    expect(rows(SCHEDULE).map(words)).toEqual([expect.stringContaining("Originally Dec 27")]);
+  });
+
   it("Given accepted, on the way and arrived jobs, when Today's schedule shows, then they say Accepted, On the way and Arrived; the rest Needs a tech or Done", async () => {
     const statuses = ["new", "offered", "accepted", "on_the_way", "arrived", "done"] as const;
     hold(

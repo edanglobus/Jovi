@@ -9,9 +9,9 @@ import { backupCode } from "./code.mjs";
 
 const work = mkdtempSync(join(tmpdir(), "jovi-code-test-"));
 after(() => rmSync(work, { recursive: true, force: true }));
-// A git hook sets GIT_DIR for this repo; these repos are their own.
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
-const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
+// A git hook sets GIT_DIR for this repo; these repos, and the copy under test, are their own.
+for (const key of Object.keys(process.env)) if (key.startsWith("GIT_")) delete process.env[key];
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
 
 describe("weekly code copy", () => {
   it("Given a repository, when the weekly copy runs, then a bundle with every branch and tag is stored and can be cloned", async () => {

@@ -8,6 +8,7 @@ import {
   startWebSession,
   WEB_SESSION_HEADER,
   type WebAccess,
+  withinLimit as waitWithin,
 } from "@jovi/shared";
 
 /** What a refresh answered: a new access token, "ended" (422: log in again) or "failed" (retry). */
@@ -27,14 +28,9 @@ export interface WebSessionApi {
 /** How long a log in or log out waits for one answer, so that a hung call holds no button. */
 const LIMIT_MS = 10 * 1000;
 
-/** Throws when `work` has not answered in time. What it still does later is the caller's to drop. */
-export function withinLimit<T>(work: Promise<T>, limitMs = LIMIT_MS): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("No answer in time")), limitMs);
-  });
-  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
-}
+/** The shared `withinLimit`, with the web's log in limit when none is given. */
+export const withinLimit = <T>(work: Promise<T>, limitMs = LIMIT_MS): Promise<T> =>
+  waitWithin(work, limitMs);
 
 /** The page's own origin; the tests' node has no `location`. */
 const sameOrigin = () =>

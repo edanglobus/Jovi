@@ -814,6 +814,7 @@ select is(
         'jobs.send_estimate(uuid,uuid,timestamp with time zone)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
         'jobs.undo_own_job(uuid,uuid)',
+        'jobs.usual_area(uuid)',
         'jobs.work_view(uuid,uuid)',
         'ledger.ask_fix(uuid,uuid,text,text)',
         'ledger.balances(uuid)', 'ledger.close_preview_view(uuid,uuid)', 'ledger.close_settlement(uuid,uuid,bigint)',

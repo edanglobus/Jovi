@@ -477,7 +477,7 @@ and a line here.
 ## App builds (`eas-build.yml`)
 
 The app is linked to the Expo project `jovi-app` (account `jovi.app`, project id in `apps/mobile/app.json`,
-not a secret). `apps/mobile/eas.json` has three profiles, each reading the EAS environment of the
+not a secret). `apps/mobile/eas.json` has four profiles, each reading the EAS environment of the
 same name for its `EXPO_PUBLIC_*` values (EAS builds on Expo's servers, so GitHub variables never
 reach the app):
 
@@ -485,7 +485,15 @@ reach the app):
 | ------------- | --------------- | -------------------------------------------------------------- |
 | `development` | development     | Dev build with `expo-dev-client`, installed from a link        |
 | `preview`     | preview         | Testers' build: Android APK, iOS ad hoc, installed from a link |
+| `testflight`  | preview         | Testers' build for iPhone, sent to TestFlight                  |
 | `production`  | production      | Store build (AAB, IPA), build number counted on EAS (`remote`) |
+
+**Two apps** (B630, `apps/mobile/app.config.ts`): `APP_VARIANT` in the profile says which. `dev` (every profile but
+`production`, and when not set) is "Servlex Dev", id `app.jovi.mobile.dev`, dark icon. `store` is `app.json`
+as it is. The store id `app.jovi.mobile` is a placeholder: settle it with the final name before the first
+`production` build, as it can't change after a release. EAS commands run by hand for the store app need
+`APP_VARIANT=store` too. EAS keeps signing keys per id, so the dev app's first Android build runs from a computer
+(below), and an APK made before B630 stays as a second app: delete it.
 
 Run it by hand: Actions > EAS build > Run workflow, branch `develop`, pick profile and platform. It
 only queues the build (`--no-wait`); watch it on expo.dev. GitHub env `dev` holds the secret
@@ -512,6 +520,11 @@ What each kind of build needs:
   from a computer (`eas build -p ios --profile preview`) so EAS can make the certificate and
   profile with the Apple login. After that CI builds work; a newly added iPhone needs
   `--refresh-ad-hoc-provisioning-profile` or one more local build
+- **TestFlight (`testflight`)**: the same account, no iPhone to register. From a computer, in `apps/mobile`:
+  `eas build -p ios --profile testflight --auto-submit` (yes to the certificate, profile, push key and App Store
+  Connect key). It makes the app record "Servlex Dev" too. Testers in an **internal** group (people added in Users
+  and Access, up to 100) need no Apple review; an **external** group does. A build works for 90 days. To let CI send
+  builds later, put the app's Apple ID number as `ascAppId` in `submit.testflight.ios`
 - **iOS simulator**: no Apple account, but only on a Mac (not used yet)
 - **Store (production)**: Apple as above plus the app record in App Store Connect (TestFlight);
   Google Play Console account ($25 once, identity check can take days) with the app created

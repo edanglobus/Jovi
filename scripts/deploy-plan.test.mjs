@@ -8,6 +8,9 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { assertOnBranch, imageTags, planDeploy, treeOf } from "./deploy-plan.mjs";
 
+// A git hook in a worktree sets GIT_DIR, and these repos would then write into this one.
+for (const key of Object.keys(process.env)) if (key.startsWith("GIT_")) delete process.env[key];
+
 const SHA = "a".repeat(40);
 
 describe("which environments a run deploys", () => {

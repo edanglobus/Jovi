@@ -220,9 +220,13 @@ export function fillFromCustomer(draft: NewJobDraft, customer: Customer): NewJob
   return { ...withStreet(draft, address), customerName: name };
 }
 
+/** Is it their last address, or one of their properties (B620)? */
+const isTheirs = (street: string, customer: Customer): boolean =>
+  isLastAddress(street, customer) || customer.properties.some(({ address }) => address === street);
+
 /** Takes out the customer's name, and their address with the apt note that belongs to it. */
 const withoutCustomer = (draft: NewJobDraft, customer: Customer): NewJobDraft => ({
-  ...(isLastAddress(draft.street, customer) ? { ...withStreet(draft, ""), aptNote: "" } : draft),
+  ...(isTheirs(draft.street, customer) ? { ...withStreet(draft, ""), aptNote: "" } : draft),
   customerName: draft.customerName === customer.name ? "" : draft.customerName,
 });
 

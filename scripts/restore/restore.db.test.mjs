@@ -499,7 +499,7 @@ describe("restore end to end", () => {
     psql(
       copy,
       `set session_replication_role = replica;
-       update customers.customers set phone = '+15551118303', name = 'Eli Moss', last_address = '3 Bay St', deleted_at = null where id = '${eli}';
+       update customers.customers set phone = '+15551118303', name = 'Eli Moss', company = 'Moss LLC', properties = '[{"label": null, "address": "3 Bay St"}]', last_address = '3 Bay St', deleted_at = null where id = '${eli}';
        update identity.users set name = 'Ray Vee', phone = '+15550018302', deleted_at = null where id = '${ray}';
        update identity.memberships set active = true, deleted_at = null where user_id = '${ray}';
        update identity.users set name = 'Una Yu', phone = '+15550018303', username = 'una.b357', deleted_at = null where id = '${una}';`,
@@ -521,7 +521,7 @@ describe("restore end to end", () => {
     assert.equal(
       psql(
         copy,
-        `select concat_ws('|', phone, name, last_address, (deleted_at is not null)::text) from customers.customers where id = '${eli}'`,
+        `select concat_ws('|', phone, name, company, nullif(properties, '[]'), last_address, (deleted_at is not null)::text) from customers.customers where id = '${eli}'`,
       ),
       "true",
     );

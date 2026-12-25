@@ -112,36 +112,42 @@ function useUrlCustomer() {
   return { selectedId, select, closeCustomer, openJobId, setOpenJobId };
 }
 
-/** The open customer: a row of the list, else getCustomer's answer; `gone` after a 404. */
+/** The open customer: a row of the list, else getCustomer's answer; `gone` after a 404. `card` is the
+ * answer itself: the rows have no email or properties (B620). */
 function useOpenCustomer(
   businessId: string | null,
   page: CustomerSearchPage | undefined,
   selectedId: string | null,
   listRefused: boolean,
-): { open: DrawerCustomer | undefined; gone: boolean } {
+) {
   const onPage = page?.items.find((customer) => customer.id === selectedId);
-  // Not in the list (opened from the URL): asked once on its own.
   const single = useQuery({
     queryKey: ["customers", "one", businessId, selectedId],
     queryFn: () => readCustomer(businessId as string, selectedId as string),
-    enabled: businessId !== null && selectedId !== null && page !== undefined && !onPage,
+    enabled: businessId !== null && selectedId !== null && page !== undefined,
     retry: false,
     gcTime: 0,
   });
   const code = single.isError ? codeOf(single.error) : null;
   const refused = listRefused || (!onPage && isGoneCode(code));
-  const read = onPage ?? (single.data?.id === selectedId ? single.data : undefined);
+  const card = !isGoneCode(code) && single.data?.id === selectedId ? single.data : undefined;
+  const read = onPage ?? card;
   // A new job can move them to a page not loaded yet: they stay open while they are asked for on their own.
   const [held, setHeld] = useState<DrawerCustomer | undefined>(undefined);
   const open = refused ? undefined : (read ?? (held?.id === selectedId ? held : undefined));
   if (open !== held) setHeld(open);
-  return { open, gone: !onPage && code === "not_found" };
+  // Refused is not a failure to try again: the list says that itself.
+  const retryCard =
+    single.isError && !card && !isGoneCode(code) ? () => void single.refetch() : undefined;
+  return { open, card, retryCard, gone: !onPage && code === "not_found" };
 }
 
 export function useCustomers() {
   const queryClient = useQueryClient();
   const businesses = useBusinesses();
   const businessId = customersBusiness(businesses);
+  const may = (action: "customer.edit" | "job.create") =>
+    (businesses[businessId ?? ""] ?? []).includes(action);
   const online = useOnline();
   const day = useBusinessDay(businessId);
   const { timeZone } = day;
@@ -184,7 +190,7 @@ export function useCustomers() {
   const wasRefused = useWasRefused(withDay(query, day), businessId);
   const pages = wasRefused ? undefined : query.data?.pages;
   const page = useMemo(() => heldPage(pages ?? []), [pages]);
-  const { open, gone } = useOpenCustomer(businessId, page, selectedId, wasRefused);
+  const { open, card, retryCard, gone } = useOpenCustomer(businessId, page, selectedId, wasRefused);
   const jobs = useCustomerJobs(businessId, open?.id ?? null);
 
   const state: CustomersPageState =
@@ -228,7 +234,10 @@ export function useCustomers() {
     gone,
     jobs,
     onSearch: setSearch,
-    canAddJob: businessId !== null && (businesses[businessId]?.includes("job.create") ?? false),
+    card,
+    onRetryCard: retryCard,
+    canEdit: may("customer.edit"),
+    canAddJob: may("job.create"),
     job,
     openJobId,
     returnTo: focus.returnTo,
