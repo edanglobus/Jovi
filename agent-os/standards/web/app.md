@@ -16,7 +16,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `import.meta.env` in `src/`. A fact of the build itself (its commit) comes from `src/build-info.ts` (B328)
 - **`public/config.json`** is committed with safe local values (every url empty = off). Each
   deployed environment serves its own file in its place (B107). It is public: never a secret
-- **Server data** through TanStack Query; the API decides, the web shows
+- **Server data** through TanStack Query; the API decides, the web shows. Offline a read waits for the
+  connection; a write fails at once and is never sent later by itself (`src/query-client.ts`, B604)
 - **Text** through `t()`. Words fit any service business. A long document (Terms, Privacy) is data in its
   feature's `content/`, loaded with its page, not in `en.ts` (B325)
 - **Styles** use the CSS variables in `src/styles/tokens.css` (`var(--color-accent)`), made from
