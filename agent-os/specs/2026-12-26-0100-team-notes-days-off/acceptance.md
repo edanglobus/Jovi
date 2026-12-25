@@ -21,3 +21,9 @@
 - [x] Given the days off or the business's time zone can't be read, then the page says so with Try again, and the rest works
 - [x] Given no `job.view_all`, then the page has no days off
 - [x] Given notes or days not saved yet, then opening a job in the web panel, closing it, or saving the phone page does not lose them
+
+## Room in the phone app
+
+- [x] Given a contract file, when the phone app is built, then its docs are gone, and its codes, schemas and checks stay
+- [x] Given any other file, then its words stay
+- [x] Given the shared package's door, then the phone gets nothing for openapi.yaml's writer, and no phone code reads the docs

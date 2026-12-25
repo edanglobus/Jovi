@@ -29,3 +29,9 @@ calendar. When it can't be read, everything else works and no day off shows ther
 
 - A tech asking for days off in the app, and the owner saying yes or no: a flow of its own, recommended to Edan
 - Half days
+
+## Room in the phone app
+
+This change passed the phone bundle's fixed limit by 20 KB. The limit stays: the API's docs (route summaries, `when`
+lines, `.describe()` texts and the openapi.yaml writer) are left out of the phone app, 85 KB. Nothing there reads them
+(`apps/mobile/without-api-docs.js`).
