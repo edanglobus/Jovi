@@ -64,17 +64,17 @@ fakes and repos until they have it.
 `jobs.estimates` and `documents.invoices` gain `email_waits_until timestamptz`: nullable, no backfill, in `audit.columns`
 as not personal. It alone does not move `updated_at` (both `set_updated_at` triggers). Start from the newest text of each:
 
-| Function                         | Newest in        | Change                                                                                                              |
-| -------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `documents.keep_invoice_frozen`  | `20261223221000` | lets the column move (`jobs.keep_estimate_frozen` does already)                                                     |
-| `jobs.estimate_email_state`      | `20261224080000` | answers `email_waits_until`, and `email_changed` by the rule above                                                  |
-| `documents.invoice_answer`       | `20261224001000` | answers `email_waits_until`                                                                                         |
-| `jobs.claim_estimate_email`      | `20261224080000` | clears the mark: each try starts clean                                                                              |
-| `jobs.resend_estimate`           | `20261224080000` | while it waits: answers, queues nothing                                                                             |
-| `documents.resend_invoice`       | `20261223221000` | the same, unless `paid_at` or `paid_undone_at` is after `email_asked_at`, or no waiting queue item of that email says the same `paid`; a new email clears the mark|
-| `documents.settle_invoice_email` | `20261223221000` | sent or failed clears the mark                                                                                      |
-| `jobs.mark_estimate_email`       | `20261224080000` | failed clears the mark, also when no try could (parked)                                                             |
-| `documents.invoice_to_email`     | `20261223201000` | dropped and made again with `email_id uuid default null`; answers `newer_email`. Null (the API before): never older |
+| Function                         | Newest in        | Change                                                                                                                                                             |
+| -------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `documents.keep_invoice_frozen`  | `20261223221000` | lets the column move (`jobs.keep_estimate_frozen` does already)                                                                                                    |
+| `jobs.estimate_email_state`      | `20261224080000` | answers `email_waits_until`, and `email_changed` by the rule above                                                                                                 |
+| `documents.invoice_answer`       | `20261224001000` | answers `email_waits_until`                                                                                                                                        |
+| `jobs.claim_estimate_email`      | `20261224080000` | clears the mark: each try starts clean                                                                                                                             |
+| `jobs.resend_estimate`           | `20261224080000` | while it waits: answers, queues nothing                                                                                                                            |
+| `documents.resend_invoice`       | `20261223221000` | the same, unless `paid_at` or `paid_undone_at` is after `email_asked_at`, or no waiting queue item of that email says the same `paid`; a new email clears the mark |
+| `documents.settle_invoice_email` | `20261223221000` | sent or failed clears the mark                                                                                                                                     |
+| `jobs.mark_estimate_email`       | `20261224080000` | failed clears the mark, also when no try could (parked)                                                                                                            |
+| `documents.invoice_to_email`     | `20261223201000` | dropped and made again with `email_id uuid default null`; answers `newer_email`. Null (the API before): never older                                                |
 
 New, with no caller (42501 with one), `jovi_api` only, `security definer`, `search_path = ''`:
 
@@ -99,7 +99,7 @@ New, with no caller (42501 with one), `jovi_api` only, `security definer`, `sear
 | Place                    | Words                                                                                                    |
 | ------------------------ | -------------------------------------------------------------------------------------------------------- |
 | Banner title             | "The email is waiting"; over a draft that fixes a sent version "Version {version}: the email is waiting" |
-| Banner body              | "The email limit is reached. It goes out by itself after {time} on {day}."                           |
+| Banner body              | "The email limit is reached. It goes out by itself after {time} on {day}."                               |
 | Drawer card, both papers | Badge "The email is waiting"                                                                             |
 | Invoice Resend pressed   | Line "The email is already waiting" in place of "Emailing it again to {email}"                           |
 
