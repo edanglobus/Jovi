@@ -2,7 +2,13 @@
 // then the banner. A job list above EXPORT_INSTANT_MAX_JOBS goes to the queue instead, and its
 // state is asked every EXPORT_POLL_MS while the tab shows and the browser is online (B303). A list
 // that grew past the count before the export ran (instant 422 `export_too_large`) is queued too (B312).
-import { codeOf, EXPORT_INSTANT_MAX_JOBS, type JobFilters, type SavedExport } from "@jovi/shared";
+import {
+  codeOf,
+  EXPORT_INSTANT_MAX_JOBS,
+  isGoneCode,
+  type JobFilters,
+  type SavedExport,
+} from "@jovi/shared";
 import {
   type Mutation,
   type MutationState,
@@ -17,6 +23,7 @@ import { NOTIFICATIONS_KEY } from "../../notifications";
 import { downloadFile, useVisible } from "../../ui";
 import { countJobs, queueExport, readCompareExport, readExport, readSavedExport } from "../api";
 import { EXPORT_POLL_MS, exportBanner, queuedBanner } from "../insights";
+import { EXPORT_READ } from "./use-read";
 
 /** Two months of one business (Compare, B239); else the job list's filters. */
 export type CompareBody = { businessId: string; month: string; with: string };
@@ -72,7 +79,7 @@ function downloaded(asked: ExportRun, answer: Awaited<ReturnType<typeof readAsk>
 /** A queued export's state in the query cache, by its own business (never the page's). */
 const savedKey = (saved: SavedExport | null) => [
   "insights",
-  "export",
+  EXPORT_READ,
   saved?.businessId ?? null,
   "saved",
   saved?.id ?? null,
@@ -81,9 +88,11 @@ const savedKey = (saved: SavedExport | null) => [
 const queuedOf = (run: Run | undefined) =>
   run?.state.data?.kind === "queued" ? run.state.data.saved : null;
 
-/** The queued export's latest state: the poll's, else the queue's answer. */
-const savedState = (client: QueryClient, saved: SavedExport) =>
-  client.getQueryData<SavedExport>(savedKey(saved))?.state ?? saved.state;
+/** The queued export's latest state: the poll's, else the queue's answer. A refused poll won't get a file. */
+const savedState = (client: QueryClient, saved: SavedExport): SavedExport["state"] => {
+  const poll = client.getQueryState<SavedExport>(savedKey(saved));
+  return isGoneCode(codeOf(poll?.error)) ? "failed" : (poll?.data?.state ?? saved.state);
+};
 
 /** A queued export still building stays in view across a year, month or business change. */
 const stillBuilding = (client: QueryClient, run: Run) => {
@@ -134,7 +143,9 @@ function useSavedExport(saved: SavedExport | null, online: boolean) {
     refetchInterval: (shown) =>
       (shown.state.data?.state ?? "building") === "building" ? EXPORT_POLL_MS : false,
   });
-  return saved ? { ...saved, state: query.data?.state ?? saved.state } : null;
+  if (saved === null) return null;
+  if (isGoneCode(codeOf(query.error))) return { ...saved, state: "failed" as const };
+  return { ...saved, state: query.data?.state ?? saved.state };
 }
 
 /**

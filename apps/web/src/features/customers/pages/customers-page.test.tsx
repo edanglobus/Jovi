@@ -29,6 +29,7 @@ const customer = (parts: Partial<CustomerListItem> = {}): CustomerListItem => {
     id: `0193b6a0-7c00-7000-8000-${String(next).padStart(12, "0")}`,
     businessId: BUSINESS,
     name: "Maria Gonzalez-Whitfield",
+    company: null,
     phone: "+17185550142",
     pastJobCount: 6,
     spentCents: 124_000,
@@ -128,7 +129,7 @@ describe("customers page table", () => {
 
     const [row] = tableRows(page({ page: answer([bare]) }));
 
-    expect(row).toContain("(718) 555-0142");
+    expect(row).toContain("718-555-0142");
     expect(row).not.toContain("No name");
     expect(row?.filter((word) => word === "—")).toHaveLength(1);
     expect(row).toContain("0");

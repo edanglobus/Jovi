@@ -21,7 +21,7 @@ describe("@jovi/ui/web Input", () => {
     expect(attr(hidden, "label", "for")).toBe(attr(hidden, "input", "id"));
   });
 
-  it("Given the input, then it is 40 px high, radius 8, border-border-strong, with a focus:border-border-brand ring and placeholder:text-text-placeholder", () => {
+  it("Given the input, then it is 40 px high, radius 8, border-border-strong, with a focus:border-border-brand ring and placeholder:text-text-quaternary", () => {
     const input = html(<Input label="Name" />).match(/<input[^>]*>/)?.[0] ?? "";
     for (const name of [
       "h-10",
@@ -30,11 +30,20 @@ describe("@jovi/ui/web Input", () => {
       "focus:border-border-brand",
       "focus:ring-4",
       "focus:ring-focus-ring",
-      "placeholder:text-text-placeholder",
+      "placeholder:text-text-quaternary",
       "box-border",
     ]) {
       expect(input, name).toContain(name);
     }
+  });
+
+  it("Given the web Input, then its placeholder is text-text-quaternary, not text-text-placeholder", () => {
+    const out = html(<Input label="Search" placeholder="Search jobs" />);
+
+    const input = out.match(/<input[^>]*>/)?.[0] ?? "";
+
+    expect(input).toContain("placeholder:text-text-quaternary");
+    expect(input).not.toContain("text-text-placeholder");
   });
 
   it('Given icon="search", then the icon sits at the start and the text is padded past it', () => {

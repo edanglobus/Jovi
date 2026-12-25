@@ -1,4 +1,5 @@
-import { Button, colors, FormNote, Icon, Input, radius, space, textStyles } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, FormNote, Icon, Input } from "@jovi/ui";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -10,7 +11,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { DeleteCode, DeleteLines, UnsentWork } from "../components/DeleteAccountParts";
+import { DeleteLines, UnsentWork } from "../components/DeleteAccountParts";
+import { EmailedCode } from "../components/EmailedCode";
 import { useDeleteAccount } from "../hooks/use-delete-account";
 
 /** Design: v4/v0-release/phone-delete-account.png (B324). The code step has no picture: it is the
@@ -26,7 +28,7 @@ export function DeleteAccountScreen() {
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.icon}>
-            <Icon name="x" color={colors.danger} />
+            <Icon name="x" color={status.danger} />
           </View>
           <View style={styles.copy}>
             <Text accessibilityRole="header" style={styles.title}>
@@ -35,7 +37,7 @@ export function DeleteAccountScreen() {
             {view.body ? <Text style={styles.body}>{view.body}</Text> : null}
           </View>
           {view.isLoading ? (
-            <ActivityIndicator accessibilityLabel={t("me.delete.loading")} color={colors.ink} />
+            <ActivityIndicator accessibilityLabel={t("me.delete.loading")} color={text.primary} />
           ) : null}
           <DeleteLines lines={view.lines} isWarning={view.blocked} />
           {view.unsent ? (
@@ -58,8 +60,8 @@ export function DeleteAccountScreen() {
             />
           ) : null}
           {view.code ? (
-            <DeleteCode
-              code={view.code}
+            <EmailedCode
+              {...view.code}
               hasError={view.message !== null}
               isBusy={isBusy}
               onChange={flow.typeCode}
@@ -92,18 +94,20 @@ export function DeleteAccountScreen() {
   );
 }
 
+const { bg, status, text } = tokens.color.semantic;
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  content: { gap: space.lg, padding: space.xl },
+  screen: { flex: 1, backgroundColor: bg.surface },
+  content: { gap: tokens.space[4], padding: tokens.space[5] },
   icon: {
     width: 48,
     height: 48,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.full,
-    backgroundColor: colors.dangerSoft,
+    borderRadius: tokens.radius.full,
+    backgroundColor: status.dangerBg,
   },
-  copy: { gap: space.sm },
-  title: { ...textStyles.title1, color: colors.ink },
-  body: { ...textStyles.body, color: colors.inkMuted },
+  copy: { gap: tokens.space[2] },
+  title: { ...tokens.text.heading2, color: text.primary },
+  body: { ...tokens.text.body, color: text.secondary },
 });

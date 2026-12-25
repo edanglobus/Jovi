@@ -1,10 +1,14 @@
 // The checks before something that can't be taken back (B334).
-import { type EstimateDecision, type HandDecisionWay, handDecisionWays } from "@jovi/shared";
+import {
+  type EstimateDecision,
+  estimateNumberText,
+  type HandDecisionWay,
+  handDecisionWays,
+} from "@jovi/shared";
 import { Button, Dialog, FormNote, Segmented } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
 import { centsText } from "../../ui";
-import { numberText } from "../estimates";
 import type { EstimateEditor } from "../hooks/use-estimate-editor";
 
 type Check = NonNullable<EstimateEditor["check"]>;
@@ -49,7 +53,7 @@ function Confirm({
 }
 
 const names = ({ estimate }: Check) => ({
-  number: numberText(estimate),
+  number: estimateNumberText(estimate),
   total: centsText(estimate.totalCents),
 });
 

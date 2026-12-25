@@ -86,6 +86,9 @@ export function mountPasswordLoginRoutes(app: Hono<AppEnv>, deps: PasswordLoginR
   mountRoute(app, requestEmailChangeRoute, async ({ caller, body, c }) => {
     const result = await deps.requestEmailChange(caller, body, limitAddress(c), scopeOf(c));
     if (result.ok) return codeSent;
+    if (result.error === "email_change_per_user") {
+      throw rateLimited(result.error, result.retryAfterSeconds);
+    }
     if (isLoginError(result.error)) throw loginError(result.error);
     throw sendError(result.error);
   });

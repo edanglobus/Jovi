@@ -46,9 +46,7 @@ export function JobTypeSheet({
               title={card.title}
               body={card.body}
               action={
-                card.action
-                  ? { label: card.action.label, variant: "accent", onPress: () => read.refetch() }
-                  : null
+                card.action ? { label: card.action.label, onPress: () => read.refetch() } : null
               }
             />
           ) : (

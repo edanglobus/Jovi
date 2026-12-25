@@ -3,7 +3,7 @@
 -- What the tech reads afterwards is in apps/api own-jobs.routes.db.test.ts, on a real database.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 -- Short ids: u('a', '1') a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql immutable as $$
@@ -338,6 +338,16 @@ select results_eq(
            ('customers.lock_customer', 'none'), ('customers.unfill_for_job', 'none'),
            ('jobs.keep_saved_email', 'none'), ('files.remove_job_files', 'none')$$,
   'Given the inner functions, then nobody can run them; the API runs only the add, the undo and the notice'
+);
+
+-- Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601)
+select results_eq(
+  $$select coalesce((select bool_or(has_function_privilege(r, p.oid, 'EXECUTE'))::text
+                       from pg_proc p, unnest(array['anon', 'authenticated', 'jovi_api', 'service_role']) r
+                      where p.oid = to_regprocedure('jobs.is_own_note(jobs.jobs)')), 'missing'),
+           pg_temp.api('2', 'select to_jsonb(jobs.is_own_note(null::jobs.jobs))') ->> 'sqlstate'$$,
+  $$values ('false', '42501')$$,
+  'Given a signed-in person or `jovi_api` at the database, when they call `jobs.is_own_note`, then it is refused'
 );
 
 select * from finish();

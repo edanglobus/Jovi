@@ -9,11 +9,11 @@ import {
 } from "@jovi/shared";
 import { t } from "../../i18n";
 
-/** The phone's own zone: "Today" is the tech's today. */
-export const phoneZone: DateFormat = {
+/** The phone's own zone right now: "Today" is the tech's today, also after they travel (B556). */
+export const phoneZone = (): DateFormat => ({
   locale: DEFAULT_LOCALE,
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-};
+});
 
 /** The day of a time in the zone, as YYYY-MM-DD, to tell the phone's today. */
 const dayOf = (at: string | Date, timeZone: string): string =>

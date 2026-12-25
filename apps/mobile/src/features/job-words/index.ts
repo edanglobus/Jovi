@@ -7,6 +7,7 @@ export {
   lateLine,
   moneyText,
   noTechLine,
+  originalText,
   spanText,
   spanWords,
   timeText,

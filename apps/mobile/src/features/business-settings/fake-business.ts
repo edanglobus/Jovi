@@ -84,6 +84,7 @@ export const member = (name: string, parts: Partial<TeamMember> = {}): TeamMembe
   percentInUse: parts.techPercent ?? 35,
   openJobs: 0,
   loginEmail: null,
+  notes: null,
   ...parts,
 });
 export const ownerMember = (parts: Partial<TeamMember> = {}) =>

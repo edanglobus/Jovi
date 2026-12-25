@@ -8,6 +8,7 @@ import { Linking, StyleSheet, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import { EstimateCard } from "../../estimates";
 import { askCanceled } from "../canceled";
 import { jobCloseState } from "../close-outbox";
 import { CanceledJob } from "../components/CanceledJob";
@@ -108,6 +109,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         </GroupCard>
       ) : null}
       <JobDetails work={work.data} />
+      <EstimateCard businessId={businessId} jobId={jobId} status={status} />
       <JobWhere address={job.address} />
       <JobActions
         customerCanceled={customerCanceled}

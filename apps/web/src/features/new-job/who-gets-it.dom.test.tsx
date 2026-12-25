@@ -152,11 +152,39 @@ describe("When", () => {
     expect(bodyOf("createJob")).toMatchObject({ scheduledAt: "2026-12-19T20:00:00.000Z" });
   });
 
+  // Spec: agent-os/specs/2026-12-25-1700-qa-form-fixes (B625)
+  it("Given Pick a day, then Day and Time say what to pick; when the job is sent without them, then each says it again as its problem, which goes once it is picked", async () => {
+    await open();
+    await fillJob();
+    await pick("when", "Pick a day");
+    const shown = [input("day")?.textContent, clean(field("when"))];
+    const problems = () =>
+      [...(field("when")?.querySelectorAll("[data-error]") ?? [])].map((one) => clean(one));
+
+    await pressMain();
+    const both = problems();
+    await type("day", "2026-12-19");
+    const half = problems();
+    await pressMain();
+    const still = asked("createJob").length;
+    await type("time", "14:00");
+    const none = problems();
+    await pressMain();
+
+    expect(shown[0]).toBe("Pick a day");
+    expect(shown[1]).toContain("Pick a time");
+    expect(both).toEqual(["Pick a day", "Pick a time"]);
+    expect(half).toEqual(["Pick a time"]);
+    expect([still, none]).toEqual([0, []]);
+    expect(bodyOf("createJob")).toMatchObject({ scheduledAt: "2026-12-19T20:00:00.000Z" });
+  });
+
   it('Given a time that has passed, or a Later today draft from yesterday, then "Pick a time later than now" shows and nothing is sent', async () => {
     await open();
     await fillJob();
     await pick("when", "Later today");
-    await type("time", "08:00");
+    await type("time", "09:15");
+    vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
     await pressMain();
     const past = errorOf("scheduledAt");
     await pressButton("Cancel");
@@ -439,7 +467,7 @@ describe("Sending and drafts", () => {
       await settle();
 
       expect(during).not.toBeNull();
-      expect(shownIn("phone")).toBe("(718) 555-0142");
+      expect(shownIn("phone")).toBe("718-555-0142");
       if (way === "Escape") await pressEscape();
       else await pressButton(way);
       expect(panel()).toBeNull();
@@ -470,7 +498,7 @@ describe("Sending and drafts", () => {
     await pick("who", "Me");
     await pressMain();
     const warned = text();
-    await type("phone", "(718) 555-0199");
+    await type("phone", "718-555-0199");
     const cleared = text();
     await pressMain();
 
@@ -495,7 +523,7 @@ describe("Sending and drafts", () => {
     await pressMain();
     await pressMain();
 
-    expect(shownIn("phone")).toBe("(718) 555-0142");
+    expect(shownIn("phone")).toBe("718-555-0142");
     expect(shownIn("notes")).toBe("Dog in the yard");
     expect(bodyOf("createJob", 1)?.id).toBe(bodyOf("createJob", 0)?.id);
     expect(asked("createJob")).toHaveLength(2);
@@ -545,7 +573,7 @@ describe("Sending and drafts", () => {
 
     await open();
 
-    expect(shownIn("phone")).toBe("(718) 555-0142");
+    expect(shownIn("phone")).toBe("718-555-0142");
     expect(shownIn("customerName")).toBe("Maria Lopez");
     expect(shownIn("price")).toBe("150");
     expect(shownIn("notes")).toBe("Dog");
@@ -871,7 +899,8 @@ describe("All free techs, later", () => {
     await afterPause();
     const whole = [who(), askedFree().length] as const;
 
-    await type("time", "08:00");
+    vi.setSystemTime(new Date("2026-12-18T20:30:00Z"));
+    await type("customerName", "Maria");
     await afterPause();
 
     expect(noTime).toEqual([expect.stringContaining(CHECK_LATER), 0]);
@@ -1064,6 +1093,15 @@ describe("One tech, later", () => {
     await openOneTech();
 
     expect(rows()).toEqual([...FREE_ROWS, "Bo Busy Busy then", "Fay Off Not taking offers"]);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+  it("Given a tech who is off that day, then the list says until when", async () => {
+    api.answers.listTechsFreeAt = () =>
+      freeAt({ techId: MIKE, isFree: false, offUntil: "2027-01-02" });
+    await openOneTech();
+
+    expect(rows().join()).toContain("Off through Jan 2");
   });
 
   it('Given a tech who is "Busy then", when they are picked and sent, then `assignJob` goes with `allowOverlap` false and `tech_busy` shows its dialog', async () => {

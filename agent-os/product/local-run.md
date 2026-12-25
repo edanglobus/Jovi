@@ -7,6 +7,9 @@ Built in B246. Tested on Linux with Docker; on Windows use PowerShell and Docker
 
 1. Install Node 22, Git and Docker Desktop (keep Docker running). For the phone: Expo Go
 2. `corepack enable`, clone the repo, `git checkout pre-develop`, `pnpm install`
+   On Windows clone into a folder OneDrive does not sync, like `C:\dev\jovi`, never the Desktop:
+   OneDrive marks the package files and Metro stops with `EINVAL: invalid argument, readlink`.
+   Already there? Delete `node_modules` in the new clone and run `pnpm install` again
 3. `cp .env.example .env` (PowerShell: `copy .env.example .env`). The example already holds the
    local values, including the fixed public key every local Supabase uses
 

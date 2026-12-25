@@ -109,8 +109,15 @@ const techRow = z
     available: z.boolean(),
     now: z.object({ job: boardRow, start: utc }).nullable(),
     free_until: utc.nullable(),
+    off_until: z.string().nullish(),
   })
-  .transform(({ free_until, ...tech }): TodayTech => ({ ...tech, freeUntil: free_until }));
+  .transform(
+    ({ free_until, off_until, ...tech }): TodayTech => ({
+      ...tech,
+      freeUntil: free_until,
+      ...(off_until && { offUntil: off_until }),
+    }),
+  );
 
 const boardAnswer = z
   .object({

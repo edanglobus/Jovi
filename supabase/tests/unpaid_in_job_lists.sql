@@ -6,7 +6,7 @@
 -- hot_query_plans.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000564' || tag)::uuid
@@ -82,6 +82,12 @@ create function pg_temp.old_table() returns jsonb language sql as $$
                          null, null, null, null, null, false, null, null, null, null, null, 25,
                          null, null, null)
 $$;
+-- The 28 of the version before B594 (waiting_of_last, last and null by default): an app that knows unpaid.
+create function pg_temp.table_before_b594() returns jsonb language sql as $$
+  select jobs.jobs_table(pg_temp.id('00a'), null, null, null, null, null, null, null, null, null, null,
+                         null, null, null, null, null, false, null, null, null, null, null, 25,
+                         null, null, null, null, true)
+$$;
 -- One function per list, with the new arguments last: an overload would leave two doors.
 create function pg_temp.arguments(fn text) returns text language sql as $$
   select string_agg(p.pronargs || ' arguments', ',') from pg_proc p
@@ -107,8 +113,19 @@ select is(
                      a #>> '{groups,0,total_cents}', a #>> '{totals,paid_cents}',
                      a #>> '{totals,still_to_do_cents}', a ->> 'needs_you_jobs')
       from pg_temp.old_table() a),
-  '28 arguments: c01 can wait 5 true 9500 9500 0 0',
+  '29 arguments: c01 can wait 5 true 9500 9500 0 0',
   'Given `jobs.jobs_table` called with the arguments of the version before, then it answers as before'
+);
+-- Spec: agent-os/specs/2026-12-25-1830-web-estimate-waiting. This job has no estimate, so it is listed only
+-- when the filter is off.
+select is(
+  pg_temp.arguments('jobs_table') || ': ' || (
+    select concat_ws(' ', right(a #>> '{items,0,id}', 3), a #>> '{items,0,needs_you}',
+                     a #>> '{groups,0,total_cents}', a #>> '{totals,unpaid_cents}',
+                     a #>> '{totals,still_to_do_cents}', a ->> 'needs_you_jobs')
+      from pg_temp.table_before_b594() a),
+  '29 arguments: c01 unpaid 10284 10284 0 1',
+  'Given `jobs.jobs_table` called with the arguments of the version before the estimate filter, then it answers as before'
 );
 -- Both lists show one row, so the app of the version before can read it whatever is added to it.
 select is(

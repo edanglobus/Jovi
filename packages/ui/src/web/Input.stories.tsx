@@ -27,7 +27,7 @@ export const States: StoryObj = {
         autoFocus
       />
       <Input label="Customer name" placeholder="Dana Rosen" />
-      <Input label="Phone" defaultValue="(555) 010-2030" />
+      <Input label="Phone" defaultValue="555-010-2030" />
       <Input label="Amount" defaultValue="12x" error="Enter a number" />
       <Input label="Business ID" defaultValue="JV-2041" disabled />
     </div>

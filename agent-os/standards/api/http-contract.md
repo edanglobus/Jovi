@@ -74,6 +74,11 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   `schema`: the API stays strict
 - The answer is checked after the handler ran, so a wrong shape on a write is a 500 after the save.
   Route tests always check the answer; a write the app may retry is `idempotent`
+- The apps' client (`createApiClient`) waits 35 s (`API_LIMIT_MS`) for the token and for the answer, each, and 120 s
+  (`BODY_LIMIT_MS`) for a good answer's body, then answers `service_unavailable` with no `status`, as with no
+  network (B604): a write may still have worked, so its words never say that nothing was sent or saved
+  (`ui.noAnswer` on the web, `common.noAnswer` on the phone). Cloud Run ends a request at 30 s
+  (`infra/terraform/modules/api-service`): change it and the 35 s together
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
   List each route-specific code in `errors: [{ status, code, when }]`. Common codes (400, 401,
   403, 413 for a body over 256 KiB, 500) are added by `errorsOf` in `contract/openapi.ts`
@@ -137,5 +142,7 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - All business routes under `/v1`. Adding a route, an optional field or an answer field is fine
 - Removing or renaming a field, making a field required, or changing its meaning is breaking:
   it needs `/v2` for that route, and old app versions keep working on `/v1`
+- A new required answer field breaks a new app on an older API (a phone build before the deploy): give the
+  route a `reads` with a default for it, as `getBoard` does for `unpaid`
 - A new value in an answer's enum breaks old apps (the whole answer fails), unless the route's
   `reads` takes values it does not know, as `listNotifications` does

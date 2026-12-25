@@ -8,6 +8,7 @@ import {
   businessTimeToUtc,
   type Cents,
   DEFAULT_LOCALE,
+  formatDate,
   formatMoney,
   formatTime,
   type JobListItem,
@@ -17,15 +18,8 @@ import {
   weekStart,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import {
-  type JobsDrill,
-  type PageState,
-  pageState,
-  type QueryView,
-  searchText,
-  type ZoneState,
-} from "../ui";
-import { drillBody } from "./drill";
+import { heldState, type PageState, type QueryView, searchText, type ZoneState } from "../ui";
+import { drillBody, type PageDrill } from "./drill";
 
 /** Jobs per page (spec: 25, server paging). */
 export const JOBS_PAGE_SIZE = 25;
@@ -188,8 +182,8 @@ export function searchBody(ask: {
   cursor: string | undefined;
   now: Date;
   timeZone: string;
-  /** B266: a This month drill from the URL. Its one value wins over a pick of the same filter. */
-  drill?: JobsDrill | null;
+  /** B266: a drill from the URL. Its one value wins over a pick of the same filter. */
+  drill?: PageDrill | null;
   /** Rows to ask for, when not one page (`olderLimit`). */
   limit?: number;
 }): JobsTableSearch {
@@ -231,6 +225,17 @@ const isToday = (at: string, timeZone: string, now: Date): boolean =>
 const clockTime = (at: string, timeZone: string) =>
   formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
 
+/** "Originally Dec 27" on a job that was done before its planned day (B627), else null. */
+export const originalText = (
+  { plannedStart }: Pick<JobListItem, "plannedStart">,
+  timeZone: string,
+): string | null =>
+  plannedStart ? t("jobs.originally", { date: monthDay(plannedStart, timeZone) }) : null;
+
+/** "Dec 24" */
+export const monthDay = (at: string, timeZone: string): string =>
+  formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" });
+
 /** "Today, 3:00 PM", else "Dec 12, 10:00 AM". */
 export const dayTime = (at: string, timeZone: string, now: Date): string =>
   isToday(at, timeZone, now)
@@ -250,9 +255,6 @@ export const totalText = (job: { status: JobStatus; amountCents: number | null }
 /** The page's states: the shared ones, a held list after a failed reload, and no business. */
 export type JobsPageState = PageState | "stale" | "no_access";
 
-const lostAccess = (errorCode: string | null) =>
-  errorCode === "not_found" || errorCode === "permission_denied";
-
 /**
  * Which state the page shows. Loading until the business time zone is known, the error state
  * when it can't be read. A failed reload keeps the held list (offline banner for no connection,
@@ -261,7 +263,5 @@ const lostAccess = (errorCode: string | null) =>
 export function jobsState(query: QueryView, zone: ZoneState = "known"): JobsPageState {
   if (zone === "failed") return "error";
   if (zone === "loading") return "loading";
-  if (lostAccess(query.errorCode)) return "error";
-  const state = pageState(query);
-  return state === "error" && query.hasData ? "stale" : state;
+  return heldState(query);
 }

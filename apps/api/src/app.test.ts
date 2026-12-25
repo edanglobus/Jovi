@@ -142,6 +142,7 @@ describe("vendor ports outside transactions (B175)", () => {
               outcome: "started",
               bucket: "job-media",
               path: `${BUSINESS}/${JOB}/${PHOTO}`,
+              tech_id: null,
             },
           },
         ];

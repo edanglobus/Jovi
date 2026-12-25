@@ -6,7 +6,6 @@ import { jobDetailRows, jobWorkReadOptions } from "./job-details";
 import { screenState } from "./screen-state";
 
 const zone = { locale: "en-US", timeZone: "America/New_York" };
-const now = new Date("2026-12-23T14:00:00.000Z");
 
 const emptyJob: Job = {
   id: "0193b6a0-7c00-7000-8000-0000000000c1",
@@ -54,12 +53,16 @@ const fullRows = [
 ];
 
 /** What the page draws; a row's key is not on screen. */
-const rowsOf = (work: JobWork, at = zone, when = now) =>
-  jobDetailRows(work, at, when).map(({ label, value }) => ({ label, value }));
-const valuesOf = (work: JobWork, at = zone, when = now) =>
-  rowsOf(work, at, when).map((row) => row.value);
+const rowsOf = (work: JobWork, at = zone) =>
+  jobDetailRows(work, at).map(({ label, value }) => ({ label, value }));
+const valuesOf = (work: JobWork, at = zone) => rowsOf(work, at).map((row) => row.value);
 
 describe("the rows", () => {
+  // Spec: agent-os/specs/2026-12-24-0643-phone-estimates (B556)
+  it("Given `jobDetailRows`, then it takes the job and the zone only", () => {
+    expect(jobDetailRows).toHaveLength(2);
+  });
+
   it("Given a job with a time, notes, custom fields and a quoted price, when its page shows, then there is one row each but the time, in that order, with its label and value", () => {
     const rows = rowsOf(fullWork);
 
@@ -76,6 +79,24 @@ describe("the rows", () => {
     const rows = rowsOf(workWith({ notes: "Ring twice" }));
 
     expect(rows).toEqual([{ label: "Note from the office", value: "Ring twice" }]);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601)
+  it.each([
+    [true, "Your note"],
+    [false, "Note from the office"],
+  ])("Given `isOwnNote` is %s, then the phone says %s", (isOwnNote, label) => {
+    const rows = rowsOf({ ...workWith({ notes: "Ring twice" }), isOwnNote });
+
+    expect(rows).toEqual([{ label, value: "Ring twice" }]);
+  });
+
+  it('Given a saved copy with no `isOwnNote`, then it still opens and the phone says "Note from the office"; one that has it keeps "Your note"', () => {
+    const opened = (kept: JobWork) =>
+      rowsOf(getJobWork.response.schema.parse(JSON.parse(JSON.stringify(kept))))[0]?.label;
+
+    expect(opened(fullWork)).toBe("Note from the office");
+    expect(opened({ ...fullWork, isOwnNote: true })).toBe("Your note");
   });
 
   it('Given custom fields with text, a yes, a no and a number, when its page shows, then they read as saved, "Yes", "No" and plain digits (2008, never 2,008), in the API\'s order', () => {

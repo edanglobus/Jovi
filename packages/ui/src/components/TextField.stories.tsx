@@ -15,7 +15,7 @@ export const States: StoryObj = {
     <View style={{ gap: space.lg, width: 340 }}>
       <TextField label="Customer name" placeholder="Maria Lopez" helper="Helper text" />
       <TextField label="Customer name" value="Maria Lopez" helper="Helper text" />
-      <TextField label="Phone number" prefix="+1" value="(555) 214-0198" />
+      <TextField label="Phone number" prefix="+1" value="555-214-0198" />
       <TextField label="Phone number" prefix="+1" value="555" error="Enter a valid US number" />
       <TextField label="Customer name" value="Maria Lopez" editable={false} />
       <TextField

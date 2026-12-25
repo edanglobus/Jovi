@@ -50,7 +50,7 @@ repeat gets the first answer.
   "Customer canceled"), its reason and Dismiss
 - **Accept offline**: the offer screen says "Offers paused while offline. Reconnect before
   accepting: you can't reserve this offer offline." (design Job offer Offline), stays on the
-  offer and saves nothing. Accept is never queued. A one-line message like the other answers on
+  offer and saves nothing. (Since B604 the words are `common.noAnswer`: it may have worked.) Accept is never queued. A one-line message like the other answers on
   that screen, not the design's full card and "Check connection" button (B94 brings the
   offline bar)
 - **No network library**: a failed fetch already answers `service_unavailable`; retrying on

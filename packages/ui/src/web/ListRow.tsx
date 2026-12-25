@@ -25,12 +25,18 @@ export type ListRowProps = {
   amount?: string | null;
   /** Colors the amount: good news green, bad news red. The words must say it too. */
   amountTone?: NewsTone;
+  /** Opens the row: a press anywhere on it but on its `end` buttons. The title is the button. */
+  onOpen?: (() => void) | undefined;
 };
 
 const LINE_TONES: Record<ListRowTone, string> = {
   neutral: "text-text-tertiary",
   warning: "text-status-warning",
 };
+
+/** The title's press area is the whole row, so the row holds one button and not a list of them. */
+const ROW_BUTTON =
+  "m-0 cursor-pointer border-0 bg-transparent p-0 text-start text-inherit [font:inherit] outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-4 focus-visible:after:ring-inset focus-visible:after:ring-focus-ring";
 
 function Amount({ tone, children }: { tone: NewsTone | undefined; children: string | null }) {
   return (
@@ -45,6 +51,40 @@ function Amount({ tone, children }: { tone: NewsTone | undefined; children: stri
   );
 }
 
+function Title({ onOpen, children }: { onOpen: ListRowProps["onOpen"]; children: string }) {
+  if (!onOpen) return children;
+  return (
+    <button type="button" className={ROW_BUTTON} onClick={onOpen}>
+      {children}
+    </button>
+  );
+}
+
+/** Badge, buttons and money. In a row that opens they lie over its press area: only their own
+ * buttons take a press, the rest opens the row. */
+function RowEnd({
+  end,
+  amount,
+  amountTone,
+  onOpen,
+}: {
+  [K in "end" | "amount" | "amountTone" | "onOpen"]: ListRowProps[K];
+}) {
+  if (!end && amount === undefined) return null;
+  return (
+    <div
+      className={cn(
+        "ms-auto flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1",
+        onOpen &&
+          "pointer-events-none relative z-10 [&_a]:pointer-events-auto [&_button]:pointer-events-auto",
+      )}
+    >
+      {end}
+      {amount === undefined ? null : <Amount tone={amountTone}>{amount}</Amount>}
+    </div>
+  );
+}
+
 export function ListRow({
   title,
   line,
@@ -55,6 +95,7 @@ export function ListRow({
   end,
   amount,
   amountTone,
+  onOpen,
 }: ListRowProps) {
   const timed = time !== undefined;
   return (
@@ -62,6 +103,7 @@ export function ListRow({
       className={cn(
         "m-0 box-border flex flex-wrap items-center gap-x-4 gap-y-2 border-0 border-t border-solid border-border-default px-4 @min-[400px]:px-6",
         timed ? "py-3.5" : "py-[11px]",
+        onOpen && "relative hover:bg-bg-hover",
       )}
     >
       {timed ? (
@@ -93,16 +135,11 @@ export function ListRow({
             timed ? "text-body-small" : "text-body",
           )}
         >
-          {title}
+          <Title onOpen={onOpen}>{title}</Title>
         </p>
         {line ? <p className={cn("m-0 text-body-small", LINE_TONES[tone])}>{line}</p> : null}
       </div>
-      {end || amount !== undefined ? (
-        <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
-          {end}
-          {amount === undefined ? null : <Amount tone={amountTone}>{amount}</Amount>}
-        </div>
-      ) : null}
+      <RowEnd {...{ end, amount, amountTone, onOpen }} />
     </li>
   );
 }

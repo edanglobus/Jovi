@@ -1,6 +1,6 @@
 // Phone, Name and Address of New job and Add a job. A known number fills the other two, and its line takes the name.
-import { isLastAddress } from "@jovi/shared";
-import { Input, TextLink } from "@jovi/ui";
+import { isLastAddress, isOddPhone, lacksStreetNumber } from "@jovi/shared";
+import { Input, PhoneInput, TextLink } from "@jovi/ui";
 import { type ReactNode, useState } from "react";
 import { t } from "../../../i18n";
 import { customerChipText, showsName } from "../customer-chip";
@@ -25,24 +25,25 @@ export function CustomerRows({
 }) {
   const { errors, customer, addresses } = form;
   const [isNameKept, setNameKept] = useState(false);
+  const [isAddressLeft, setAddressLeft] = useState(true);
+  const isTown = (isAddressLeft || draft.picked !== null) && lacksStreetNumber(draft.street);
   const keepName = () => setNameKept(true);
   const isNameShown =
     showsName({ name: draft.customerName, customer, isKeptOpen: isNameKept }) ||
     errors.customerName !== undefined;
   return (
     <>
-      <Input
+      <PhoneInput
         label={t("newJob.phone")}
         value={draft.phone}
         onChangeText={form.typePhone}
+        {...(isOddPhone(draft.phone) && { hint: t("newJob.phone.odd") })}
         {...(customer && { hint: customerChipText(customer) })}
         hintEnd={
           isNameShown ? undefined : <TextLink onPress={keepName}>{t("newJob.changeName")}</TextLink>
         }
         error={errors.phone}
-        keyboardType="phone-pad"
         textContentType="telephoneNumber"
-        ltr
       />
       {warning}
       {isNameShown ? (
@@ -60,6 +61,9 @@ export function CustomerRows({
         label={t("newJob.address")}
         value={draft.street}
         onChangeText={form.typeStreet}
+        onFocus={() => setAddressLeft(false)}
+        onBlur={() => setAddressLeft(true)}
+        {...(isTown && { hint: t("newJob.address.noNumber") })}
         {...(isLastAddress(draft.street, customer) && { hint: t("newJob.address.lastUsed") })}
         error={errors.address}
         textContentType="fullStreetAddress"

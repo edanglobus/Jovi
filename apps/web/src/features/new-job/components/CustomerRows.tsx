@@ -1,23 +1,24 @@
 // The first rows of New job: phone and name side by side, then the address with its suggestions.
-import { DrawerPair, Input } from "@jovi/ui/web";
+import { isOddPhone, lacksStreetNumber, propertyChoices } from "@jovi/shared";
+import { DrawerPair, Input, PhoneInput } from "@jovi/ui/web";
+import { useState } from "react";
 import { t } from "../../../i18n";
-import { foundLine, isLastAddress } from "../form";
+import { AddressField } from "../../ui";
+import { foundLine, isKnownAddress, isLastAddress } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { suggestion, suggestionList } from "./looks";
 
 export function PhoneAndName({ form }: { form: NewJobForm }) {
   const { draft, errors, customer } = form;
   return (
     <DrawerPair>
       <div data-field="phone">
-        <Input
+        <PhoneInput
           name="phone"
-          type="tel"
-          inputMode="tel"
           autoComplete="off"
           label={t("newJob.phone")}
           value={draft.phone}
-          onChange={(event) => form.setField("phone", event.target.value)}
+          onValueChange={(phone) => form.setField("phone", phone)}
+          {...(isOddPhone(draft.phone) && { hint: t("newJob.phone.odd") })}
           {...(customer && { hint: foundLine(customer) })}
           error={errors.phone}
           errorPath="phone"
@@ -39,38 +40,27 @@ export function PhoneAndName({ form }: { form: NewJobForm }) {
 }
 
 export function Address({ form }: { form: NewJobForm }) {
-  const { draft, errors, customer, suggestions } = form;
+  const { businessId, draft, errors, customer } = form;
+  const [isLeft, setLeft] = useState(true);
+  const isTown = (isLeft || draft.picked !== null) && lacksStreetNumber(draft.address);
   return (
     <div data-field="address">
-      <Input
+      <AddressField
         name="address"
-        autoComplete="off"
         label={t("newJob.address")}
+        businessId={businessId}
         value={draft.address}
-        onChange={(event) => form.setAddress(event.target.value)}
+        isKnown={isKnownAddress(draft, customer)}
+        properties={propertyChoices(draft.address, customer)}
+        onType={form.setAddress}
+        onPick={form.pick}
+        onFocus={() => setLeft(false)}
+        onBlur={() => setLeft(true)}
+        {...(isTown && { hint: t("newJob.address.noNumber") })}
         {...(isLastAddress(draft, customer) && { hint: t("newJob.address.lastUsed") })}
         error={errors.address}
         errorPath="address"
       />
-      {suggestions.length > 0 ? (
-        <ul aria-label={t("newJob.address.suggestions")} style={suggestionList}>
-          {suggestions.map((one) => {
-            const full = one.secondaryText ? `${one.mainText}, ${one.secondaryText}` : one.mainText;
-            return (
-              <li key={one.placeId}>
-                <button
-                  type="button"
-                  data-place={one.placeId}
-                  onClick={() => form.pick({ text: full, placeId: one.placeId })}
-                  style={suggestion}
-                >
-                  {full}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
     </div>
   );
 }

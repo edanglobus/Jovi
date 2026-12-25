@@ -159,12 +159,12 @@ select jobs.save_place('00000000-0000-0000-0000-00000020900a', pg_temp.job(2),
   '{"city": "Austin", "postal_code": "78701", "lat": 30.2672, "lng": -97.7431}'::jsonb);
 select dispatch.send_offers('00000000-0000-0000-0000-00000020900a', pg_temp.job(1),
   array['00000000-0000-0000-0000-0000002090a1', '00000000-0000-0000-0000-0000002090a3',
-        '00000000-0000-0000-0000-0000002090a4']::uuid[]);
+        '00000000-0000-0000-0000-0000002090a4']::uuid[], null);
 select dispatch.send_offers('00000000-0000-0000-0000-00000020900a', pg_temp.job(n),
-  array['00000000-0000-0000-0000-0000002090a1']::uuid[])
+  array['00000000-0000-0000-0000-0000002090a1']::uuid[], null)
   from generate_series(2, 8) n where n not in (4, 8);
 select dispatch.send_offers('00000000-0000-0000-0000-00000020900a', pg_temp.job(n),
-  array['00000000-0000-0000-0000-0000002090a1', '00000000-0000-0000-0000-0000002090a4']::uuid[])
+  array['00000000-0000-0000-0000-0000002090a1', '00000000-0000-0000-0000-0000002090a4']::uuid[], null)
   from generate_series(4, 8, 4) n;
 reset role;
 insert into dispatch.job_offers (business_id, job_id, tech_id, sent_by) values
@@ -265,7 +265,7 @@ update dispatch.job_offers set answer = 'taken', answered_at = now()
  where job_id = pg_temp.job(8) and tech_id = '00000000-0000-0000-0000-0000002090a1';
 select pg_temp.as_caller('00000000-0000-0000-0000-0000002090a0');
 select dispatch.send_offers('00000000-0000-0000-0000-00000020900a', pg_temp.job(8),
-  array['00000000-0000-0000-0000-0000002090a1']::uuid[]);
+  array['00000000-0000-0000-0000-0000002090a1']::uuid[], null);
 select pg_temp.as_caller('00000000-0000-0000-0000-0000002090a1');
 select set_config('test.resent', pg_temp.point(pg_temp.job(8)), true);
 select is(

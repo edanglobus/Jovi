@@ -259,7 +259,7 @@ describe("create account form (B275)", () => {
 
   it('Given a leaked password, when "Email me a code" is pressed, then the line shows under the password, no code step opens and every field is kept', async () => {
     await openCreateAccount({ auth: { signUpCode: LEAKED_ANSWER } });
-    await fillForm({ phone: "(555) 214-0198" });
+    await fillForm({ phone: "555-214-0198" });
 
     await press("Email me a code");
 
@@ -269,7 +269,7 @@ describe("create account form (B275)", () => {
     expect(formValues()).toEqual({
       name: NAME,
       email: EMAIL,
-      phone: "(555) 214-0198",
+      phone: "555-214-0198",
       password: PASSWORD,
     });
   });
@@ -282,7 +282,7 @@ describe("create account form (B275)", () => {
     "Given the API answers %s, when a code is asked, then the matching line shows and the form stays with every field kept",
     async (_case, answer, line) => {
       await openCreateAccount({ auth: { signUpCode: answer } });
-      await fillForm({ phone: "(555) 214-0198" });
+      await fillForm({ phone: "555-214-0198" });
 
       await press("Email me a code");
 
@@ -291,7 +291,7 @@ describe("create account form (B275)", () => {
       expect(formValues()).toEqual({
         name: NAME,
         email: EMAIL,
-        phone: "(555) 214-0198",
+        phone: "555-214-0198",
         password: PASSWORD,
       });
     },
@@ -386,7 +386,7 @@ describe("code step (B275)", () => {
     const { passwordCalls, page, tab, local, webSessionCalls, auth } = await openCreateAccount({
       config: STAY_LOGGED_IN,
     });
-    await toCodeStep({ name: ` ${NAME} `, email: "Owner@Example.COM", phone: "(555) 214-0198" });
+    await toCodeStep({ name: ` ${NAME} `, email: "Owner@Example.COM", phone: "555-214-0198" });
 
     await createAccountWith(CODE);
 
@@ -444,7 +444,7 @@ describe("code step (B275)", () => {
           },
         },
       });
-      await toCodeStep({ phone: "(555) 214-0198" });
+      await toCodeStep({ phone: "555-214-0198" });
 
       await createAccountWith(CODE);
 
@@ -453,7 +453,7 @@ describe("code step (B275)", () => {
       expect(codeInput()).toBeNull();
       expect(field("Your name")?.value).toBe(NAME);
       expect(field("Email")?.value).toBe(EMAIL);
-      expect(field("Phone (optional)")?.value).toBe("(555) 214-0198");
+      expect(field("Phone (optional)")?.value).toBe("555-214-0198");
       expect(page()).toBe("log_in");
     },
   );
@@ -484,7 +484,7 @@ describe("code step (B275)", () => {
 
   it('Given the code step, when "Edit" is pressed, then the form shows with every field kept', async () => {
     await openCreateAccount();
-    await toCodeStep({ phone: "(555) 214-0198" });
+    await toCodeStep({ phone: "555-214-0198" });
 
     await press("Edit");
 
@@ -492,7 +492,7 @@ describe("code step (B275)", () => {
     expect(formValues()).toEqual({
       name: NAME,
       email: EMAIL,
-      phone: "(555) 214-0198",
+      phone: "555-214-0198",
       password: PASSWORD,
     });
   });

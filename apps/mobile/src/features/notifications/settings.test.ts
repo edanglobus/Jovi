@@ -153,7 +153,7 @@ describe("changeAction", () => {
     const before = all();
     const shown = applyChange(before, "job_reminder", false);
 
-    for (const code of ["category_locked", "internal_error", "service_unavailable"]) {
+    for (const code of ["category_locked", "internal_error"]) {
       const outcome = changeAction(before, A, "job_reminder", false)?.answer(
         { ok: false, error: { code, message: "x" } } as never,
         shown,
@@ -163,6 +163,19 @@ describe("changeAction", () => {
       expect(outcome?.message).toBe("Not saved. Try again.");
     }
     expect(shown).not.toEqual(before);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+  it("Given a notification switch with no answer, then it goes back and says we can't tell if it worked", () => {
+    const outcome = changeAction(all(), A, "job_reminder", false)?.answer(
+      { ok: false, error: { code: "service_unavailable", message: "x" } } as never,
+      applyChange(all(), "job_reminder", false),
+    );
+
+    expect(outcome).toEqual({
+      settings: all(),
+      message: "We can't tell if this worked. Check your connection and try again.",
+    });
   });
 
   it("Given two quick changes that both fail, when the answers come, then each puts back only its own switch", () => {

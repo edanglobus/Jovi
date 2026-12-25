@@ -6,7 +6,7 @@ import { checkPhone, zoneText } from "./business-details";
 
 describe("the words of Settings, Business", () => {
   it('Given a blank, a US or an international phone, then `checkPhone` has no line; given "12", then "Enter a valid phone number."', () => {
-    const right = ["", "  ", "(214) 555-0142", "+44 20 7946 0958"].map(checkPhone);
+    const right = ["", "  ", "214-555-0142", "+44 20 7946 0958"].map(checkPhone);
     const wrong = checkPhone("12").phone;
 
     expect(right).toEqual([{}, {}, {}, {}]);

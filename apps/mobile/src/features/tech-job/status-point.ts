@@ -95,9 +95,18 @@ export function toStatusPoint(raw: RawPoint): StatusPoint | undefined {
   return withAccuracy.success ? withAccuracy.data : point.data;
 }
 
-export function moveBody(businessId: string, status: MovableStatus, location?: StatusPoint) {
-  return location ? { businessId, status, location } : { businessId, status };
-}
+/** `userId`: the person signed in, so a job that went to someone else is not moved (B577). */
+export const moveBody = (
+  businessId: string,
+  status: MovableStatus,
+  userId: string | null,
+  location?: StatusPoint,
+) => ({
+  businessId,
+  status,
+  ...(userId !== null && { techId: userId }),
+  ...(location && { location }),
+});
 
 async function sendWithPoint(phone: PhoneLocation): Promise<MovePlan> {
   const raw = await readWithin(phone, READING_TIMEOUT_MS);

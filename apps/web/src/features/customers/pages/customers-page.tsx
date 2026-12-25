@@ -1,4 +1,4 @@
-import type { CustomerSearchPage } from "@jovi/shared";
+import type { CustomerCard, CustomerSearchPage } from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { JobPanel, type JobPanelView, LateAssigns } from "../../jobs";
@@ -33,6 +33,12 @@ type PanelProps = {
   gone?: boolean;
   /** The open customer's jobs; only read while `selectedId` is set. */
   jobs?: CustomerJobsView;
+  /** B620: the open customer's whole card, once it was read. */
+  card?: CustomerCard | undefined;
+  /** The card could not be read: asks again. */
+  onRetryCard?: (() => void) | undefined;
+  /** Shows Edit (display only with `customer.edit`). */
+  canEdit?: boolean;
   /** Shows New job for them (display only with `job.create`). */
   canAddJob?: boolean;
   /** B469: one of their jobs, open in the same panel while `openJobId` is set. */
@@ -182,6 +188,9 @@ export function CustomersPanel(props: PanelProps) {
           customer={open}
           jobs={props.jobs}
           timeZone={props.timeZone}
+          card={props.card}
+          onRetryCard={props.onRetryCard}
+          canEdit={props.canEdit}
           canAddJob={props.canAddJob}
           onOpenJob={props.onOpenJob}
           returnTo={props.returnTo}

@@ -1,7 +1,7 @@
 // Create account by email, then the emailed code (B275). Thin: the steps are `sign-up-steps.ts`,
 // the state `use-create-account.ts`. Look: design/v4/login (B449).
 import { LEGAL_PAGES } from "@jovi/shared";
-import { Button, FormNote, Input, TextLink } from "@jovi/ui/web";
+import { Button, FormNote, Input, PhoneInput, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { LOG_IN_PATH } from "../auth-gate";
 import { AuthPage } from "../components/AuthPage";
@@ -71,12 +71,11 @@ function SignUpFormFields({ step, signUp }: { step: SignUpFormStep; signUp: Crea
         autoComplete="email"
         error={lineText(step.lines.email)}
       />
-      <Input
+      <PhoneInput
         label={t("signUp.phone")}
         size="lg"
         value={form.phone}
-        onChange={(event) => signUp.setPhone(event.target.value)}
-        type="tel"
+        onValueChange={signUp.setPhone}
         autoComplete="tel"
         hint={t("signUp.phoneHelper")}
         error={lineText(step.lines.phone)}

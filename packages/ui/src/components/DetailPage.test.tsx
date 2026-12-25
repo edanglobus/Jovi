@@ -10,10 +10,14 @@ vi.mock("react-native", async (load) => {
   const real = await load<{ ScrollView: React.ElementType }>();
   return {
     ...real,
-    ScrollView: (props: object) => createElement(real.ScrollView, { ...props, testID: "scroll" }),
+    ScrollView: (props: object) => {
+      scrolls.props = { ...props };
+      return createElement(real.ScrollView, { ...props, testID: "scroll" });
+    },
   };
 });
 
+const scrolls = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
 const CONTENT = "Content";
 const FOOTER = "Footer";
 const insets = { top: 59, bottom: 34 };
@@ -41,6 +45,21 @@ describe("@jovi/ui DetailPage", () => {
     );
 
     expect(page()?.childElementCount).toBe(withFooter - 1);
+    view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0643-phone-estimates (B485)
+  it("Given `DetailPage` with fields, then a field stays over the keyboard and a button works at the first press while typing", () => {
+    const view = mount(
+      <DetailPage title="Estimate" onBack={vi.fn()} backLabel="Back" insets={insets}>
+        <Badge>{CONTENT}</Badge>
+      </DetailPage>,
+    );
+
+    expect(scrolls.props).toMatchObject({
+      automaticallyAdjustKeyboardInsets: true,
+      keyboardShouldPersistTaps: "handled",
+    });
     view.done();
   });
 

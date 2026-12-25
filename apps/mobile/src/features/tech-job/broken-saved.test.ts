@@ -4,6 +4,7 @@
 import { type ApiResult, closeJob, type Job, type JobClose } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import type { PhotoDevice } from "../photos";
 import {
   type ActionQueue,
   type CloseStorage,
@@ -16,6 +17,7 @@ import {
   QUEUE_KEY_PREFIX,
   queueSummary,
   readUnsent,
+  tidyPhotos,
 } from "./close-outbox";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -520,5 +522,93 @@ describe("permissions", () => {
     const sent = await sendAll(createActionQueue(storage, ANN));
 
     expect(sent).toEqual(["close:key-1"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B578)
+describe("the picture file of an entry", () => {
+  const WAITING = "0193b6a0-7c00-7000-8000-0000000000d2";
+  const REFUSED = "0193b6a0-7c00-7000-8000-0000000000d3";
+  const LOST = "0193b6a0-7c00-7000-8000-0000000000d9";
+  const photo = (id: string, notSent: { code: string; message: string } | null = null) => ({
+    ...close(id, 1),
+    kind: "photo" as const,
+    body: {
+      businessId: BUSINESS,
+      jobId: JOB,
+      attachmentId: id,
+      kind: "photo",
+      fileName: `${id}.jpg`,
+      mimeType: "image/jpeg",
+      sizeBytes: 10,
+      sha256: "a".repeat(64),
+    },
+    notSent,
+  });
+  /** The kept files of one person, by id; only what a tidy may use. */
+  const keptFiles = (...ids: string[]) => {
+    const left = new Set(ids.map((id) => `${id}.jpg`));
+    const device = {
+      keptNames: async () => [...left],
+      keptUri: (name: string) => `file:///document/photos/${ANN}/${name}`,
+      remove: async (uri: string) => {
+        left.delete(uri.slice(uri.lastIndexOf("/") + 1));
+      },
+    } as Partial<PhotoDevice> as PhotoDevice;
+    return { device, idsLeft: () => [...left].map((name) => name.replace(".jpg", "")) };
+  };
+
+  it("Given files named by a waiting, a refused and a broken entry, when the phone tidies, then all three stay", async () => {
+    const broken = { ...photo(PHOTO), body: { ...photo(PHOTO).body, sha256: "short" } };
+    const { storage } = memoryStorage({
+      [LIST]: [photo(WAITING), photo(REFUSED, { code: "not_found", message: "no" }), broken],
+    });
+    const queue = createActionQueue(storage, ANN);
+    const { device, idsLeft } = keptFiles(WAITING, REFUSED, PHOTO, LOST);
+
+    await tidyPhotos(queue, device);
+
+    expect(queue.brokenCount()).toBe(1);
+    expect(idsLeft()).toEqual([WAITING, REFUSED, PHOTO]);
+  });
+
+  const { fileName: _, ...oldBody } = photo(PHOTO).body;
+  const fileUri = `file:///var/app-1/Documents/photos/${ANN}/${PHOTO}.jpg`;
+  it.each([
+    [
+      "a broken entry of an older build with the whole `fileUri`",
+      [{ ...photo(PHOTO), body: { ...oldBody, sizeBytes: 0, fileUri } }],
+    ],
+    [
+      "a text cut short that still has the name",
+      JSON.stringify([photo(PHOTO)]).split(',"mimeType"')[0] ?? "",
+    ],
+  ])("Given %s, when the phone tidies, then its file stays", async (_, saved) => {
+    const queue = createActionQueue(memoryStorage({ [LIST]: saved }).storage, ANN);
+    const { device, idsLeft } = keptFiles(PHOTO, LOST);
+
+    await tidyPhotos(queue, device);
+
+    expect(queue.brokenCount()).toBe(1);
+    expect(idsLeft()).toEqual([PHOTO]);
+  });
+
+  it("Given a list that can't be read (locked keychain), when the phone tidies, then no file is deleted", async () => {
+    const { storage } = memoryStorage({ [LIST]: [photo(WAITING)] });
+    const { getItem } = storage;
+    storage.getItem = async () => {
+      throw new Error("keychain locked");
+    };
+    const queue = createActionQueue(storage, ANN);
+    const { device, idsLeft } = keptFiles(WAITING, LOST);
+
+    // Throwing or not is up to the tidy; its callers do not stop for it.
+    await Promise.resolve(tidyPhotos(queue, device)).catch(() => undefined);
+    const whileLocked = idsLeft();
+    storage.getItem = getItem;
+    await tidyPhotos(queue, device);
+
+    expect(whileLocked).toEqual([WAITING, LOST]);
+    expect(idsLeft()).toEqual([WAITING]);
   });
 });
