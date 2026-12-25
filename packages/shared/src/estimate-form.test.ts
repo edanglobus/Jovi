@@ -40,6 +40,7 @@ const saved = (status: EstimateStatus = "draft"): Estimate => ({
   sentAt: null,
   validUntil: null,
   emailFailedAt: null,
+  emailWaitsUntil: null,
   emailChanged: false,
   decidedAt: null,
   decidedHow: null,

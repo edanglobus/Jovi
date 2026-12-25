@@ -178,7 +178,11 @@ export function useInvoiceActions({
 
   const sendAgain = async (invoice: Invoice) => {
     const answer = await write(actionOver("resend", invoice), invoice, resend);
-    await finish(answer, done(t("invoices.resent", { email: answer.sentTo ?? "" })));
+    // Still waiting for the next day: nothing new was queued (B525).
+    const said: InvoiceNotice = answer.emailWaitsUntil
+      ? { kind: "refused", line: t("invoices.alreadyWaits") }
+      : done(t("invoices.resent", { email: answer.sentTo ?? "" }));
+    await finish(answer, said);
   };
 
   const revise = async (invoice: Invoice) => {

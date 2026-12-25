@@ -115,6 +115,7 @@ export function estimate(
     sentAt: sent ? SENT_AT : null,
     validUntil: sent ? VALID_UNTIL : null,
     emailFailedAt: null,
+    emailWaitsUntil: null,
     emailChanged: false,
     decidedAt: null,
     decidedHow: null,
