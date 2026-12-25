@@ -1734,7 +1734,7 @@ describe("jobs page cancel reason (B227)", () => {
       expect(drawerText()).toContain("This job is no longer available.");
     });
 
-    it('Given no answer or any other failure, when the cancel ends, then the dialog says "Couldn\'t cancel the job" with Try again, and Try again sends the same call', async () => {
+    it('Given no answer, when the cancel ends, then the dialog says "We can\'t tell if it was canceled" with Try again, and Try again sends the same call', async () => {
       api.answers.cancelJob = () => failed("service_unavailable");
       await openCancel();
 
@@ -1742,7 +1742,7 @@ describe("jobs page cancel reason (B227)", () => {
       const text = words(cancelDialog() as HTMLElement);
       await press(inCancel("Try again"));
 
-      expect(text).toContain("Couldn't cancel the job");
+      expect(text).toContain("We can't tell if it was canceled.");
       expect(sentTo("cancelJob")).toHaveLength(2);
       expect(sentTo("cancelJob")[1]).toEqual(sentTo("cancelJob")[0]);
     });

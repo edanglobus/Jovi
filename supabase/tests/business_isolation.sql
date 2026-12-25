@@ -268,6 +268,12 @@ insert into messaging.email_suppressions (business_id, email_hash) values
 insert into dispatch.availability (business_id, tech_id, available)
   select m.business_id, m.user_id, false from identity.memberships m
    where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into identity.member_notes (business_id, user_id, notes)
+  select m.business_id, m.user_id, 'Private' from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into identity.time_off (id, business_id, user_id, first_day, last_day, created_by)
+  select gen_random_uuid(), m.business_id, m.user_id, '2027-01-04', '2027-01-08', m.user_id from identity.memberships m
+   where m.business_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 insert into platform.idempotency_keys (business_id, user_id, key, request_hash, answer) values
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), repeat('a', 64), '{}'),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1', gen_random_uuid(), repeat('a', 64), '{}');
@@ -731,6 +737,7 @@ select is(
         'files.stale_files(uuid,integer)',
         'files.start_logo(uuid,uuid,text,text,integer)',
         'files.start_upload(uuid,uuid,uuid,text,text,integer,text,integer,integer,integer)',
+        'identity.add_time_off(uuid,uuid,uuid,date,date)',
         'identity.business_details(uuid)', 'identity.business_split(uuid)',
         'identity.business_tax_rate(uuid)', -- B597
         'identity.cancel_invite(uuid,uuid)',
@@ -748,6 +755,7 @@ select is(
         'identity.email_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.enable_member(uuid,uuid)', 'identity.erase_member(uuid,uuid)',
         'identity.join_invite(bytea)', 'identity.leave_business(uuid)',
+        'identity.list_time_off(uuid,date)',
         'identity.login_attempt_forget(uuid[])',
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
         'identity.login_attempts_clear(text[])', 'identity.login_email_of(uuid)',
@@ -760,9 +768,11 @@ select is(
         'identity.pending_invites(uuid)', 'identity.phone_is_removed(text)',
         'identity.preview_invite(bytea)',
         'identity.remember_web_session(uuid,uuid)',
+        'identity.remove_time_off(uuid,uuid)',
         'identity.resend_invite(uuid,uuid,text,text,text,bytea)', -- B477
         'identity.save_login_email(uuid,text)', 'identity.save_username(uuid,text,text,uuid)',
         'identity.set_business_split(uuid,smallint)',
+        'identity.set_member_notes(uuid,uuid,text)',
         'identity.set_member_percent(uuid,uuid,smallint,boolean)',
         'identity.sign_up_account(uuid,text,text,text,text)',
         'identity.sms_add_code(text,text,text,timestamp with time zone,timestamp with time zone)',

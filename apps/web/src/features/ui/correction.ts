@@ -13,6 +13,7 @@ import {
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { t } from "../../i18n";
+import { isNetworkFailure } from "./assign";
 
 /** The typed new amount in cents, or null when blank, not money, or above a close's limit. */
 export function correctionCents(text: string): number | null {
@@ -32,7 +33,9 @@ const isOver = (code: string | null) => code === "illegal_status_change" || isGo
 
 /** A failed save's words. */
 export const correctionErrorText = (code: string | null): string =>
-  isOver(code) ? t("ui.correct.gone") : t("ui.correct.failed");
+  isOver(code)
+    ? t("ui.correct.gone")
+    : t(isNetworkFailure(code) ? "ui.noAnswer" : "ui.correct.failed");
 
 /** A done job's saved money and the split for a new amount (B240). Writes nothing. */
 export const readCorrectionPreview = async (

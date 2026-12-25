@@ -11,6 +11,10 @@ const config = withUniwindConfig(getDefaultConfig(import.meta.dirname), {
   dtsFile: "../../packages/ui/src/uniwind-types.d.ts",
 });
 
+// The API's docs stay out of the phone app (B624).
+config.transformer.babelTransformerPath = join(import.meta.dirname, "without-api-docs.js");
+const fromShared = /[\\/]packages[\\/]shared[\\/]src[\\/]index\.ts$/;
+
 const resolveAsBefore = config.resolver.resolveRequest;
 const fromZod = /[\\/]node_modules[\\/]zod[\\/]/;
 
@@ -40,6 +44,8 @@ config.resolver.resolveRequest = (context, name, platform) => {
   const from = context.originModulePath;
   const filePath = uniwindColorFile(from, name);
   if (filePath) return { type: "sourceFile", filePath };
+  // `buildOpenApi` writes openapi.yaml: undefined on the phone.
+  if (name === "./contract/openapi" && fromShared.test(from)) return { type: "empty" };
   if (ZOD_LEFT_OUT.includes(name) && fromZod.test(from)) return { type: "empty" };
   return resolveAsBefore(context, forZod(from, name), platform);
 };

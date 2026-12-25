@@ -17,6 +17,7 @@ import type {
   PastMember,
   PendingInvite,
   TeamMember,
+  TimeOff,
   TradePack,
   TradePackKey,
 } from "@jovi/shared";
@@ -216,6 +217,26 @@ export interface MembersRepo {
   list(userId: string, businessId: string): Promise<TeamMember[]>;
   /** Techs who left on their own, newest left first, erased ones without name or phone. */
   listPast(userId: string, businessId: string): Promise<PastMember[]>;
+}
+
+export type AddTimeOffOutcome =
+  | { outcome: "saved"; timeOff: TimeOff }
+  | { outcome: "not_found" | "overlaps" | "id_taken" };
+
+/** What the team keeps about a person: private notes and days off (B624). */
+export interface TeamCareRepo {
+  /** Blank clears them. Null: the person is not on the team. */
+  setNotes(
+    userId: string,
+    businessId: string,
+    memberId: string,
+    notes: string,
+  ): Promise<{ userId: string; notes: string | null } | null>;
+  /** Days off that end on `from` or later. */
+  listTimeOff(userId: string, businessId: string, from: string): Promise<TimeOff[]>;
+  /** The same id with the same days again answers the saved one. */
+  addTimeOff(userId: string, businessId: string, timeOff: TimeOff): Promise<AddTimeOffOutcome>;
+  removeTimeOff(userId: string, businessId: string, timeOffId: string): Promise<void>;
 }
 
 export type SetMemberPercentOutcome =

@@ -358,8 +358,8 @@ select is(
                         jsonb_object_keys(c) k where name = 'monday')
     || ' | ' || (select ((answer - 'job')::text ~* 'carla|\+1555|main st|elm st|rekey|lock|amount|cents|phone|address|customer')::text
                    from answers where name = 'monday'),
-  'job,job_id,minutes,start,techs,time_zone | clashes,current,free_from,free_until,id,jobs_that_day,name,overlap_minutes | job_id,minutes,start | false',
-  'Given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times, jobs that day and clash job ids and times: no customer, address, phone, money or job type'
+  'job,job_id,minutes,start,techs,time_zone | clashes,current,free_from,free_until,id,jobs_that_day,name,off_until,overlap_minutes | job_id,minutes,start | false',
+  'Given any tech in the answer, when it is read, then it has only id, name, current, overlap minutes, free times, days off, jobs that day and clash job ids and times: no customer, address, phone, money or job type'
 );
 
 -- Errors

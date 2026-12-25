@@ -1095,6 +1095,15 @@ describe("One tech, later", () => {
     expect(rows()).toEqual([...FREE_ROWS, "Bo Busy Busy then", "Fay Off Not taking offers"]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+  it("Given a tech who is off that day, then the list says until when", async () => {
+    api.answers.listTechsFreeAt = () =>
+      freeAt({ techId: MIKE, isFree: false, offUntil: "2027-01-02" });
+    await openOneTech();
+
+    expect(rows().join()).toContain("Off through Jan 2");
+  });
+
   it('Given a tech who is "Busy then", when they are picked and sent, then `assignJob` goes with `allowOverlap` false and `tech_busy` shows its dialog', async () => {
     api.answers.assignJob = () => failed("tech_busy", [{ path: "busyJobIds", message: B }]);
     await openOneTech();

@@ -59,6 +59,7 @@ export const member = (n: number, parts: Partial<TeamMember> = {}): TeamMember =
   percentInUse: 35,
   openJobs: 0,
   loginEmail: null,
+  notes: null,
   ...parts,
 });
 export const avi = member(0, { name: "Avi Cohen", roleKey: "owner", manages: true });

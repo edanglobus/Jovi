@@ -1,0 +1,173 @@
+// Spec: agent-os/specs/2026-12-26-0300-edit-whole-job (B628): the parts of Edit job a person types in.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeRoutes, good, leave, open, seen, start } from "../../../test/screen.fake";
+import { JobExtras } from "./components/JobExtras";
+import { OwnerJobEditScreen } from "./screens/OwnerJobEditScreen";
+
+const pick = vi.hoisted(() => ({
+  onPick: (_: { street: string; placeId: string | null }): void => undefined,
+}));
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
+vi.mock("../calendar", () => ({ calendarKey: (businessId: string) => ["calendar", businessId] }));
+vi.mock("./components/JobTypeSheet", () => ({ JobTypeSheet: () => null }));
+vi.mock("../new-job", () => ({
+  CustomFieldInput: () => null,
+  LengthChips: () => null,
+  useJobTypes: () => ({ data: [] }),
+  AddressSuggestions: () => null,
+  useAddressSuggestions: (input: typeof pick) => {
+    pick.onPick = input.onPick;
+    return { rows: [], type: () => undefined, pick: () => undefined };
+  },
+}));
+
+const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+const extras = {
+  address: "412 Elm St" as string | null,
+  placeId: null,
+  notes: "Gate code 4" as string | null,
+  price: "130",
+  urgent: false,
+  leadSource: null,
+};
+const onEdit = vi.fn();
+const show = (parts: Partial<typeof extras> = {}, fieldErrors = {}) =>
+  open(
+    () =>
+      JobExtras({
+        businessId: BUSINESS,
+        view: { extras: { ...extras, ...parts }, fieldErrors },
+        onEdit,
+      }),
+    {},
+  );
+
+beforeEach(async () => {
+  await start("2026-12-20T15:41:00.000Z");
+  onEdit.mockClear();
+});
+afterEach(async () => {
+  await leave();
+  vi.useRealTimers();
+});
+
+describe("address, price, notes and Urgent on the phone's Edit job", () => {
+  it("Given a job, then they show what is saved, and typing or picking says what changed", async () => {
+    const page = await show();
+    const shown = ["Address", "Price", "Notes for the tech"].map((one) => page.field(one)?.value);
+    await page.type("Address", "9 oak");
+    pick.onPick({ street: "9 Oak Ave", placeId: "p9" });
+    await page.type("Price", "150");
+
+    expect(shown).toEqual(["412 Elm St", "130", "Gate code 4"]);
+    expect(onEdit.mock.calls.map(([change]) => change)).toEqual([
+      { address: "9 oak", placeId: null },
+      { address: "9 Oak Ave", placeId: "p9" },
+      { price: "150" },
+    ]);
+  });
+
+  it("Given a problem, then it is under its field; given no customer, then no address or notes", async () => {
+    const wrong = await show({}, { quotedPriceCents: "Enter an amount" });
+    const said = wrong.field("Price")?.error;
+    const hidden = await show({ address: null, notes: null });
+
+    expect(said).toBe("Enter an amount");
+    expect(hidden.field("Address")).toBeUndefined();
+    expect(hidden.field("Notes for the tech")).toBeUndefined();
+    expect(hidden.field("Price")?.value).toBe("130");
+  });
+});
+
+describe("Edit job on the phone, the whole page", () => {
+  const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
+  const job = {
+    id: JOB,
+    number: 1047,
+    businessId: BUSINESS,
+    status: "new",
+    urgent: false,
+    scheduledAt: "2026-12-20T22:30:00.000Z",
+    createdAt: "2026-12-20T14:00:00.000Z",
+    jobTypeId: "0193b6a0-7c00-7000-8000-0000000000e1",
+    durationMinutes: 90,
+    jobType: { name: "AC service call", priceMinCents: null, priceMaxCents: null },
+    techId: null,
+    techName: null,
+    quotedPriceCents: 13_000,
+    leadSource: null,
+    customer: { id: "c", name: "Maria", phone: null, address: "412 Elm St", notes: "Gate code 4" },
+    customFieldList: [],
+  };
+  const openPage = async (editJob: () => unknown) => {
+    const api = fakeRoutes({
+      getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+      getJobDetail: () => good({ job }),
+      previewJobPercent: () => good({ preview: {} }),
+      editJob,
+    });
+    return {
+      api,
+      page: await open(() => OwnerJobEditScreen({ businessId: BUSINESS, jobId: JOB })),
+    };
+  };
+
+  it("Given a saved job, then the page shows its address, price, notes and Urgent; given all change, then those are sent and the page closes", async () => {
+    const { api, page } = await openPage(() => good({ job: {}, techNotified: false }));
+    const shown = ["Address", "Price", "Notes for the tech"].map((one) => page.field(one)?.value);
+    await page.type("Address", "9 oak");
+    pick.onPick({ street: "9 Oak Ave", placeId: "p9" });
+    await page.type("Price", "150.50");
+    await page.type("Notes for the tech", "");
+    const [urgent] = page.parts("Checkbox");
+    (urgent?.onCheckedChange as ((on: boolean) => void) | undefined)?.(true);
+    await page.pick("Referral");
+    await page.press("Save changes");
+
+    expect(shown).toEqual(["412 Elm St", "130", "Gate code 4"]);
+    expect(api.asked("editJob").map((one) => one.body)).toEqual([
+      {
+        businessId: BUSINESS,
+        address: "9 Oak Ave",
+        placeId: "p9",
+        quotedPriceCents: 15_050,
+        notes: null,
+        urgent: true,
+        leadSource: "referral",
+      },
+    ]);
+    expect(seen.router.back).toHaveBeenCalled();
+  });
+
+  it("Given the API refuses the address, the price and the notes, then its words show under each", async () => {
+    const { page } = await openPage(() => ({
+      ok: false,
+      status: 400,
+      error: {
+        code: "validation_failed",
+        message: "",
+        details: ["address", "quotedPriceCents", "notes"].map((path) => ({
+          path,
+          message: `Wrong ${path}`,
+        })),
+      },
+    }));
+    await page.type("Price", "150");
+    await page.press("Save changes");
+
+    expect(["Address", "Price", "Notes for the tech"].map((one) => page.field(one)?.error)).toEqual(
+      ["Wrong address", "Wrong quotedPriceCents", "Wrong notes"],
+    );
+  });
+});
