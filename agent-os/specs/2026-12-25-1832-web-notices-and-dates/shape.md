@@ -33,6 +33,9 @@ One rule holds (B465): a refusal drops every other answer held of that business.
   answer that finds a higher count is not returned: the same fetch asks again, and the card keeps loading
 - **Don't reset reads on their way** that hold nothing. When several cards are refused at the same time, each would
   restart the others without end. A refused read only adds to the count and is held, so the asking ends
+- **A replaced reload** runs on. If its old ask is refused after the card's newer ask was answered, that newer answer is
+  dropped too. An ask a reset starts holds no data, so no refusal resets it: the asking ends
+- **A card that left the screen**: its late answer is forgotten, not held and not asked again
 - Counts live beside the query client (a `WeakMap`), so a new session starts clean
 
 **Done in #905, not again here**: a refused poll stops, says "Export didn't finish" and turns Export back on.

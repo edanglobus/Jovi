@@ -34,6 +34,9 @@ function countRefusal(client: QueryClient, businessId: string | null) {
  * also gets `not_found`), so nothing stays; what is on screen is asked again. A held refusal has
  * nothing to hide and stays, and so does the queued export. A first answer on its way is not reset (reads
  * refused together would restart each other without end): it is dropped when it lands, and asked again (B605).
+ * A replaced read runs on, and its late refusal drops its own card's newer answer too. No loop: a reset needs a
+ * good answer held, and the ask it starts holds none, so no refusal replaces that ask; refused, it is held and stays.
+ * The signal is touched only after the answer: a read that uses it earlier is stopped when its card leaves the screen.
  */
 async function readOrDrop<T>(context: QueryFunctionContext, read: Read<T>): Promise<T | Refused> {
   const { client } = context;
@@ -43,20 +46,25 @@ async function readOrDrop<T>(context: QueryFunctionContext, read: Read<T>): Prom
   const answer = await orRefused(queryFn);
   if (isRefused(answer)) {
     countRefusal(client, businessId);
+    const replaced = context.signal.aborted;
     void client.resetQueries({
       queryKey: [root],
       predicate: ({ queryKey: other, queryHash, state }) =>
         other[2] === businessId &&
         other[1] !== EXPORT_READ &&
-        queryHash !== hashKey(queryKey) &&
+        (replaced || queryHash !== hashKey(queryKey)) &&
         state.data !== undefined &&
         !isRefused(state.data),
     });
     return answer;
   }
   if (refusalsOf(client, businessId) === before) return answer;
-  // A reset read runs on with nobody waiting: only a live one asks again. The signal is touched only
-  // here, as a read that uses it is stopped when its card leaves the screen.
+  // Its card left the screen: forget the read (this aborts it), so the old answer is neither held nor asked again.
+  client.removeQueries({
+    queryKey,
+    exact: true,
+    predicate: (query) => query.getObserversCount() === 0,
+  });
   return context.signal.aborted ? answer : readOrDrop(context, read);
 }
 
