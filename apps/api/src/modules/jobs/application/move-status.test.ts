@@ -47,19 +47,21 @@ describe("moveStatus", () => {
       jobId: JOB,
       status: "on_the_way",
       location,
+      techId: ANN,
     });
     expect(result).toEqual({ ok: true, value: { job } });
-    expect(calls).toEqual([[ANN, BUSINESS, JOB, "on_the_way", location]]);
+    expect(calls).toEqual([[ANN, BUSINESS, JOB, "on_the_way", location, ANN]]);
   });
 
-  it("given no point, when the tech moves the job, then the repo gets null", async () => {
+  it("given no point and no techId, when the tech moves the job, then the repo gets null and no tech to check", async () => {
     const { statuses, calls } = fakeRepo({ outcome: "moved", job });
     await moveStatus({ statuses })(ANN, { businessId: BUSINESS, jobId: JOB, status: "arrived" });
-    expect(calls[0]?.[4]).toBeNull();
+    expect(calls[0]?.slice(4)).toEqual([null, undefined]);
   });
 
   it.each([
     ["illegal", "illegal_status_change"],
+    ["job_tech_changed", "job_tech_changed"],
     ["not_found", "not_found"],
   ] as const)(
     "given the database answers %s, when the tech moves the job, then the error is %s",

@@ -4,7 +4,7 @@
 -- Calls go through pg_temp helpers that catch errors, so each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(17);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000501' || lpad(s, 6, '0'))::uuid
@@ -120,10 +120,6 @@ create function pg_temp.send(name text, job integer, techs uuid[], only_who text
   insert into answers values (name, pg_temp.try(format('select dispatch.send_offers(%L, %L, %L::uuid[], %L::text)',
     pg_temp.key_pro(), pg_temp.job(job), techs, only_who)))
 $$;
-create function pg_temp.send3(name text, job integer, techs uuid[]) returns void language sql as $$
-  insert into answers values (name, pg_temp.try(format('select dispatch.send_offers(%L, %L, %L::uuid[])',
-    pg_temp.key_pro(), pg_temp.job(job), techs)))
-$$;
 create function pg_temp.answer(name text) returns jsonb language sql as $$
   select a.answer from answers a where a.name = answer.name
 $$;
@@ -176,14 +172,14 @@ select pg_temp.set_all_on();
 select pg_temp.send('not_a_tech', 7,
   array[pg_temp.dani(), pg_temp.nobody(), pg_temp.gone(), pg_temp.tom()], 'taking_offers');
 
-select pg_temp.send3('before_decline', 8, array[pg_temp.dani()]);
+select pg_temp.send('before_decline', 8, array[pg_temp.dani()], null);
 select pg_temp.as_owner();
 update dispatch.job_offers set answer = 'declined', answered_at = now(), sent_at = sent_at - interval '12 minutes'
  where job_id = pg_temp.job(8);
 select pg_temp.as_caller(pg_temp.olive());
 select pg_temp.send('declined', 8, array[pg_temp.dani(), pg_temp.mike()], 'taking_offers');
 
-select pg_temp.send3('first_fresh', 9, array[pg_temp.dani()]);
+select pg_temp.send('first_fresh', 9, array[pg_temp.dani()], null);
 select pg_temp.notify(9);
 insert into kept values ('sent_at', pg_temp.sent_at(9, pg_temp.dani())::text),
                         ('pushes', pg_temp.pushes(9, pg_temp.dani())::text);
@@ -195,7 +191,7 @@ select pg_temp.send('twice', 10,
   array[pg_temp.dani(), pg_temp.carlos(), pg_temp.dani(), pg_temp.carlos()], 'taking_offers');
 select pg_temp.set_all_on();
 
-select pg_temp.send3('first_earlier', 11, array[pg_temp.dani()]);
+select pg_temp.send('first_earlier', 11, array[pg_temp.dani()], null);
 select pg_temp.send('later', 11, array[pg_temp.mike()], 'taking_offers');
 
 select pg_temp.send('all_skipped', 12, array[pg_temp.dani(), pg_temp.mike()], 'free');
@@ -208,7 +204,6 @@ select pg_temp.as_owner();
 select pg_temp.busy(14, pg_temp.mike(), 0);
 select pg_temp.as_caller(pg_temp.olive());
 select pg_temp.send('old_all', 14, null, null);
-select pg_temp.send3('three_args', 15, array[pg_temp.dani()]);
 
 -- Permissions.
 select pg_temp.as_caller(pg_temp.dani());
@@ -361,16 +356,6 @@ select is(
   'Given no `only` and no list, then everyone else who takes offers is asked, busy or not, and `skipped` is empty'
 );
 
-select is(
-  jsonb_build_array(pg_temp.answer('three_args') -> 'outcome',
-    pg_temp.answer('three_args') -> 'job' -> 'status',
-    to_jsonb(pg_temp.offers(15))),
-  jsonb_build_array(to_jsonb('sent'::text),
-    to_jsonb('offered'::text),
-    to_jsonb(array['a1 open']::text[])),
-  'Given the 3-argument `dispatch.send_offers`, then it still answers as before'
-);
-
 -- Permissions
 
 select is(
@@ -392,15 +377,15 @@ select is(
   'Given a caller with `job.assign` but not `job.view_all`, when the send has no list, then a tech who takes no offers is not in `skipped`; given they listed that tech, then it is'
 );
 
--- has_function_privilege raises on a missing function, so look the two up first.
+-- has_function_privilege raises on a missing function, so look it up first.
 select is(
   (select coalesce(jsonb_agg(jsonb_build_array(p.pronargs,
             has_function_privilege('jovi_api', p.oid, 'execute'),
             has_function_privilege('anon', p.oid, 'execute'),
             has_function_privilege('authenticated', p.oid, 'execute')) order by p.pronargs), '[]'::jsonb)
      from pg_proc p where p.pronamespace = 'dispatch'::regnamespace and p.proname = 'send_offers'),
-  '[[3, true, false, false], [4, true, false, false]]'::jsonb,
-  'Given `jovi_api`, then it may run both functions; given `anon` or `authenticated`, then neither'
+  '[[4, true, false, false]]'::jsonb,
+  'Given `jovi_api`, then it may run the function; given `anon` or `authenticated`, then they may not'
 );
 
 select * from finish();

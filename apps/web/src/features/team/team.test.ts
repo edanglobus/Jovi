@@ -68,7 +68,7 @@ describe("team list", () => {
     ]);
   });
 
-  it('Given a member, when the row shows, then it reads the name with the phone as "(347) 555-0101" under it and the status Active or Disabled; an owner has the role before the phone', () => {
+  it('Given a member, when the row shows, then it reads the name with the phone as "347-555-0101" under it and the status Active or Disabled; an owner has the role before the phone', () => {
     const active = member({ name: "Dani Levi", phone: "+13475550101" });
     const off = member({
       name: "Sam Hill",
@@ -80,11 +80,11 @@ describe("team list", () => {
 
     expect(one).toMatchObject({
       name: "Dani Levi",
-      under: "(347) 555-0101",
+      under: "347-555-0101",
       status: "Active",
     });
     expect(two).toMatchObject({ name: "Sam Hill", status: "Disabled" });
-    expect(boss).toMatchObject({ name: "Avi Cohen", under: "Owner · (718) 555-0100" });
+    expect(boss).toMatchObject({ name: "Avi Cohen", under: "Owner · 718-555-0100" });
   });
 
   it("Given a member with no name, when the row shows, then the phone stands in the name's place", () => {
@@ -92,7 +92,7 @@ describe("team list", () => {
 
     const [row] = teamRows([nameless]);
 
-    expect(row).toMatchObject({ name: "(347) 555-0109", under: null });
+    expect(row).toMatchObject({ name: "347-555-0109", under: null });
   });
 
   it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given a member who manages the business, then it reads "—"', () => {
@@ -152,7 +152,7 @@ describe("team search", () => {
 
   it.each([
     ["  ", ["Dani 2", "Mike Ortiz", "No Phone"]],
-    ["(347) 555-0102", ["Mike Ortiz"]],
+    ["347-555-0102", ["Mike Ortiz"]],
     ["+1 347", ["Dani 2", "Mike Ortiz"]],
     ["dani 2", ["Dani 2"]],
     ["KEYS.ex", ["Dani 2"]],

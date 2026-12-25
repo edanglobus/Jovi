@@ -10,6 +10,7 @@ import {
   Input,
   ListRow,
   NoteBox,
+  PhoneInput,
   Segmented,
   ShareChoices,
   SheetPage,
@@ -65,7 +66,6 @@ export function InviteSheet(props: Props) {
   );
 }
 
-const PHONE_FIELD = { keyboardType: "phone-pad", ltr: true } as const;
 const EMAIL_FIELD = {
   keyboardType: "email-address",
   autoCapitalize: "none",
@@ -75,6 +75,7 @@ const EMAIL_FIELD = {
 
 function Fields({ view, flow }: PartProps) {
   const { name, sendBy, contact, share, message } = view;
+  const ContactInput = contact?.kind === "email" ? Input : PhoneInput;
   return (
     <>
       {name ? (
@@ -91,13 +92,13 @@ function Fields({ view, flow }: PartProps) {
       ) : null}
       {sendBy ? <Segmented field {...sendBy} onValueChange={flow.pickChannel} /> : null}
       {contact ? (
-        <Input
+        <ContactInput
           key={contact.kind}
           label={contact.label}
           value={contact.value}
           onChangeText={flow.setContact}
           autoComplete="off"
-          {...(contact.kind === "email" ? EMAIL_FIELD : PHONE_FIELD)}
+          {...(contact.kind === "email" && EMAIL_FIELD)}
           {...(contact.error && { error: contact.error })}
         />
       ) : null}

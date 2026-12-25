@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-19-0215-receipt-photo-size (B237: start is asked with the photo's kind)
+// Specs: agent-os/specs/2026-12-19-0215-receipt-photo-size (B237: start is asked with the photo's kind),
+// agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577: and with its `techId`)
 import { describe, expect, it } from "vitest";
 import { fakePhotoDevice, plainJpeg } from "./fake-photo-device";
 import { type PhotoSenders, type StartPhotoBody, sendPhoto } from "./send-photo";
@@ -45,5 +46,27 @@ describe("send", () => {
     await sendPhoto({ ...base, kind: "photo" }, senders, device);
 
     expect(starts.map((s) => s.kind)).toEqual(["photo"]);
+  });
+
+  it("Given a kept photo with a `techId`, when it is sent, then start is asked with that id", async () => {
+    const { device, starts, senders } = setup();
+
+    await sendPhoto({ ...base, kind: "photo", techId: ANN }, senders, device);
+
+    expect(starts.map((s) => s.techId)).toEqual([ANN]);
+  });
+
+  it("Given start answers 409 `job_tech_changed`, when a photo is sent, then it failed with that code and nothing is uploaded", async () => {
+    const { device, senders } = setup();
+    const error = { code: "job_tech_changed", message: "no" };
+    const refusing = {
+      ...senders,
+      start: async () => ({ ok: false as const, status: 409, error }),
+    };
+
+    const answer = await sendPhoto({ ...base, kind: "photo" }, refusing, device);
+
+    expect(answer).toEqual({ kind: "failed", error });
+    expect(device.puts).toEqual([]);
   });
 });

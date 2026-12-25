@@ -6,7 +6,6 @@ import { jobDetailRows, jobWorkReadOptions } from "./job-details";
 import { screenState } from "./screen-state";
 
 const zone = { locale: "en-US", timeZone: "America/New_York" };
-const now = new Date("2026-12-23T14:00:00.000Z");
 
 const emptyJob: Job = {
   id: "0193b6a0-7c00-7000-8000-0000000000c1",
@@ -54,12 +53,16 @@ const fullRows = [
 ];
 
 /** What the page draws; a row's key is not on screen. */
-const rowsOf = (work: JobWork, at = zone, when = now) =>
-  jobDetailRows(work, at, when).map(({ label, value }) => ({ label, value }));
-const valuesOf = (work: JobWork, at = zone, when = now) =>
-  rowsOf(work, at, when).map((row) => row.value);
+const rowsOf = (work: JobWork, at = zone) =>
+  jobDetailRows(work, at).map(({ label, value }) => ({ label, value }));
+const valuesOf = (work: JobWork, at = zone) => rowsOf(work, at).map((row) => row.value);
 
 describe("the rows", () => {
+  // Spec: agent-os/specs/2026-12-24-0643-phone-estimates (B556)
+  it("Given `jobDetailRows`, then it takes the job and the zone only", () => {
+    expect(jobDetailRows).toHaveLength(2);
+  });
+
   it("Given a job with a time, notes, custom fields and a quoted price, when its page shows, then there is one row each but the time, in that order, with its label and value", () => {
     const rows = rowsOf(fullWork);
 

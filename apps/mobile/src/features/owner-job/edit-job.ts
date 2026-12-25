@@ -1,7 +1,7 @@
 // Edit job (B273, design E.1 owner-job-edit-job-default): the owner changes a job's time and
 // length. Sends only what differs from the saved job; the API decides (editJob, B85, B204).
 // Spec: agent-os/specs/2026-12-20-2250-owner-job-edit
-// B311 (design 252:9008): the job type sheet. A new type sends jobTypeId with customFields {};
+// B311 (design 252:9008): the job type sheet. A new type sends jobTypeId with its fields (B622);
 // its length follows the type unless Length is picked after it.
 // Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button
 import {
@@ -11,10 +11,15 @@ import {
   type CallInput,
   DEFAULT_LOCALE,
   editJob,
+  type FieldDefinition,
   formatTime,
   type JobDetail,
   type JobType,
   jobLengthMinutesSchema,
+  type TypedFields,
+  typedFieldProblems,
+  typedFieldsOf,
+  typedFieldValues,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import {
@@ -52,7 +57,11 @@ export interface EditJobView {
   jobTypeId: string;
   jobType: { name: string; line: string };
   jobTypeSheetOpen: boolean;
-  /** A 400 on jobTypeId or customFields.<key>, shown under the job type card. */
+  /** What is typed in the job type's own fields (B622). */
+  customFields: TypedFields;
+  /** Problems of those fields, by request path. */
+  fieldErrors: Readonly<Record<string, string>>;
+  /** A 400 on jobTypeId, or on a field that is not on the screen, shown under the job type card. */
   jobTypeProblem: string | null;
   date: string;
   startTime: string;
@@ -107,7 +116,10 @@ export function createEditJobFlow(options: {
   /** Length picked after a type change: sent; else the API gives the new type's length. */
   let lengthPicked = false;
   let sheetOpen = false;
+  let customFields = typedFieldsOf(job.customFieldList);
   let fieldErrors: Record<string, string> = {};
+  /** The fields on the screen at the last save. */
+  let shownFields: readonly FieldDefinition[] = [];
   let sent: EditBody | null = null;
 
   async function send(body: EditBody): Promise<EditOutcome> {
@@ -116,6 +128,24 @@ export function createEditJobFlow(options: {
     const outcome = outcomeOf(await call(editJob, { params: { jobId: job.id }, body }), at);
     fieldErrors = outcome.kind === "invalid" ? outcome.fieldErrors : {};
     return outcome;
+  }
+
+  /** What Save sends of the job type and its fields: the API takes both or none. */
+  function typeChange(fields: readonly FieldDefinition[]): Partial<EditBody> {
+    const typed = typedFieldValues(customFields, fields);
+    const saved = typedFieldValues(typedFieldsOf(job.customFieldList), fields);
+    const isChanged = pickedType !== null || fields.some(({ key }) => typed[key] !== saved[key]);
+    return isChanged ? { jobTypeId: pickedType?.id ?? job.jobTypeId, customFields: typed } : {};
+  }
+
+  /** What stops a send, by field path. */
+  function problemsOf(change: Partial<EditBody>): Record<string, string> {
+    // Untouched fields are not sent, so an older job may lack one its type asks for now.
+    if (change.jobTypeId === undefined) return {};
+    const problems = typedFieldProblems(customFields, shownFields);
+    return Object.fromEntries(
+      Object.entries(problems).map(([path, problem]) => [path, t(`newJob.problem.${problem}`)]),
+    );
   }
 
   return {
@@ -139,7 +169,9 @@ export function createEditJobFlow(options: {
           }),
         },
         jobTypeSheetOpen: sheetOpen,
-        jobTypeProblem: jobTypeProblem(fieldErrors),
+        customFields,
+        fieldErrors,
+        jobTypeProblem: jobTypeProblem(fieldErrors, shownFields),
         date: dateText(shown, now, timeZone),
         startTime: formatTime(shown, { locale: DEFAULT_LOCALE, timeZone }),
         startTimeProblem: fieldErrors.scheduledAt ?? null,
@@ -184,24 +216,37 @@ export function createEditJobFlow(options: {
       durationMinutes = own ? job.durationMinutes : type.durationMinutes;
       lengthPicked = false;
       otherOpen = false;
+      customFields = own ? typedFieldsOf(job.customFieldList) : {};
       fieldErrors = Object.fromEntries(
         Object.entries(fieldErrors).filter(([path]) => !isJobTypePath(path)),
       );
     },
-    async save(): Promise<EditOutcome> {
+    typeField(key: string, value: string | boolean) {
+      customFields = { ...customFields, [key]: value };
+      const { [`customFields.${key}`]: _, ...others } = fieldErrors;
+      fieldErrors = others;
+    },
+    /** `fields`: the shown job type's own, once its list is read. */
+    async save(fields: readonly FieldDefinition[] = []): Promise<EditOutcome> {
+      shownFields = fields;
       if (!jobLengthMinutesSchema.safeParse(durationMinutes).success) {
         fieldErrors = { durationMinutes: t("newJob.problem.lengthInvalid") };
         return { kind: "invalid", fieldErrors };
       }
       const timeChanged = scheduledAt !== null && scheduledAt !== job.scheduledAt;
       const lengthChanged = pickedType ? lengthPicked : durationMinutes !== job.durationMinutes;
-      if (!pickedType && !timeChanged && !lengthChanged) return { kind: "unchanged" };
-      return send({
-        businessId: job.businessId,
-        ...(pickedType ? { jobTypeId: pickedType.id, customFields: {} } : {}),
+      const change: Partial<EditBody> = {
+        ...typeChange(fields),
         ...(timeChanged ? { scheduledAt } : {}),
         ...(lengthChanged ? { durationMinutes } : {}),
-      });
+      };
+      if (Object.keys(change).length === 0) return { kind: "unchanged" };
+      const problems = problemsOf(change);
+      if (Object.keys(problems).length > 0) {
+        fieldErrors = problems;
+        return { kind: "invalid", fieldErrors };
+      }
+      return send({ businessId: job.businessId, ...change });
     },
     /** After the overlap dialog: the same fields again, with allowOverlap. */
     saveAnyway(): Promise<EditOutcome> {
@@ -219,11 +264,16 @@ export function createEditJobFlow(options: {
 
 export type EditJobFlow = ReturnType<typeof createEditJobFlow>;
 
-const isJobTypePath = (path: string) => path === "jobTypeId" || path.startsWith("customFields.");
+const isJobTypePath = (path: string) => path === "jobTypeId" || path.startsWith("customFields");
 
-/** The job type card's problem: the job type's, else the first custom field's. */
-function jobTypeProblem(fieldErrors: Record<string, string>): string | null {
-  const path = Object.keys(fieldErrors).find(isJobTypePath);
+/** The job type's problem, or one of a field this phone's list of types doesn't have (an older read). */
+function jobTypeProblem(
+  fieldErrors: Record<string, string>,
+  shown: readonly FieldDefinition[],
+): string | null {
+  const path = Object.keys(fieldErrors).find(
+    (one) => isJobTypePath(one) && !shown.some(({ key }) => one === `customFields.${key}`),
+  );
   return path === undefined ? null : (fieldErrors[path] ?? null);
 }
 

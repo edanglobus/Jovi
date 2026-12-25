@@ -278,7 +278,7 @@ select results_eq(
 
 select pg_temp.as_caller(pg_temp.u('a0'));
 create temp table invite_answer as select pg_temp.call(format(
-  'select identity.create_invite(%L, %L, %L, null::smallint, sha256(%L::bytea))',
+  'select identity.create_invite(%L, null, %L, null, %L, null::smallint, sha256(%L::bytea))',
   pg_temp.b('a'), '+15550011099', 'Tia', 'tia-link')) as answer;
 select pg_temp.as_owner();
 select results_eq(

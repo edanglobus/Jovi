@@ -85,7 +85,7 @@ describe("Rows", () => {
     ]);
     expect(says("Logo")).toContain("bright-home-logo.png");
     expect(says("Name")).toContain("Bright Home Services");
-    expect(says("Phone")).toContain("(214) 555-0142");
+    expect(says("Phone")).toContain("214-555-0142");
     expect(says("Address")).toContain("1910 Greenville Ave, Dallas, TX 75206");
     expect(says("Google reviews")).toContain("Bright Home Services, Dallas");
     expect(says("Google reviews")).toContain("1910 Greenville Ave, Dallas, TX");
@@ -488,7 +488,7 @@ describe("Preview", () => {
     const box = preview();
 
     expect(words(box)).toContain("Bright Home Services");
-    expect(words(box)).toContain("(214) 555-0142");
+    expect(words(box)).toContain("214-555-0142");
     expect(words(box)).toContain("$300");
     expect(box?.querySelector("img")?.getAttribute("src")).toBe(world.logo?.url);
     const total = [...(box?.querySelectorAll("*") ?? [])].find((one) => words(one) === "$300");
@@ -506,7 +506,7 @@ describe("Preview", () => {
 
   it.each([
     ["Name", "Bright Home Locks", "Bright Home Locks", "Bright Home Services"],
-    ["Phone", "(214) 555-0188", "(214) 555-0188", "(214) 555-0142"],
+    ["Phone", "214-555-0188", "214-555-0188", "214-555-0142"],
   ])(
     "Given a name or phone is typed (%s), then the preview shows it before Save; given Cancel, then the saved one is back",
     async (title, typed, wanted, saved) => {

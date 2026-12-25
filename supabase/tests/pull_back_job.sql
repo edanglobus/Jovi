@@ -187,7 +187,7 @@ select results_eq(
 );
 
 select results_eq(
-  $$values (pg_temp.run(pg_temp.olive(), 'select dispatch.send_offers($1, $2, null)', pg_temp.key_pro(), 'c1') ->> 'outcome',
+  $$values (pg_temp.run(pg_temp.olive(), 'select dispatch.send_offers($1, $2, null, null)', pg_temp.key_pro(), 'c1') ->> 'outcome',
             pg_temp.offer_answer('c1', pg_temp.ann()), pg_temp.offer_answer('c1', pg_temp.dan()))$$,
   $$values ('sent', 'open', 'open')$$,
   'Given a pulled-back job, when the owner sends it to everyone again, then Ann and Dan get open offers again'

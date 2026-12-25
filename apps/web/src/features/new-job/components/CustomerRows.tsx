@@ -1,5 +1,5 @@
 // The first rows of New job: phone and name side by side, then the address with its suggestions.
-import { DrawerPair, Input } from "@jovi/ui/web";
+import { DrawerPair, Input, PhoneInput } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { foundLine, isLastAddress } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
@@ -10,14 +10,12 @@ export function PhoneAndName({ form }: { form: NewJobForm }) {
   return (
     <DrawerPair>
       <div data-field="phone">
-        <Input
+        <PhoneInput
           name="phone"
-          type="tel"
-          inputMode="tel"
           autoComplete="off"
           label={t("newJob.phone")}
           value={draft.phone}
-          onChange={(event) => form.setField("phone", event.target.value)}
+          onValueChange={(phone) => form.setField("phone", phone)}
           {...(customer && { hint: foundLine(customer) })}
           error={errors.phone}
           errorPath="phone"

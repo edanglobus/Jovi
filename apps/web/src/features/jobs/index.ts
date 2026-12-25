@@ -2,13 +2,14 @@
 // The calendar says a status, a time and a button in the same words (B504): `headStatus`, `spanText`,
 // `spanSince`, `callTech`.
 // Any page can open a job in its own panel (B469): `useJobPanel`, `JobPanel` and `LateAssigns`.
+export { type CloseRights, closeShown } from "./close";
 export { JobPanel } from "./components/JobPanel";
 export { LateAssigns } from "./components/LateAssigns";
 export { jobsSearch } from "./drill";
 export { type JobPanelView, useJobPanel } from "./hooks/use-job-panel";
 // The calendar's and Today's assigns that failed late (B470), for `LateAssigns`.
 export { type LateAssign, useLateAssigns } from "./hooks/use-late-assigns";
-export type { LateFailure } from "./hooks/use-late-failures";
+export { type LateFailure, lateOnce } from "./hooks/use-late-failures";
 export { jobTitle } from "./jobs";
 export { JobsPage } from "./pages/jobs-page";
 export { callTech, headStatus, spanSince, spanText } from "./table";

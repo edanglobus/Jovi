@@ -42,6 +42,15 @@ describe("@jovi/ui Input", () => {
     view.done();
   });
 
+  // Spec: agent-os/specs/2026-12-24-0643-phone-estimates (B485)
+  it("Given an Input with an accessibilityLabel, then the short label is drawn and the longer one names the field", () => {
+    const view = mount(<Input label="Price" accessibilityLabel="Price of Smart lock" />);
+
+    expect(view.host.textContent).toBe("Price");
+    expect(field(view.host).getAttribute("aria-label")).toBe("Price of Smart lock");
+    view.done();
+  });
+
   it("Given error, then the text is under the field and the error is read with the field, after the caller's own hint", () => {
     const view = mount(
       <Input label="Phone" accessibilityHint="Ten digits" error="Enter a phone number" />,

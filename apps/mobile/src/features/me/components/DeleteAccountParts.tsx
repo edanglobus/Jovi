@@ -1,17 +1,7 @@
-// Pieces of the delete screen (B324): what is erased or blocks, work not sent yet, the code.
-import {
-  Button,
-  CodeBoxes,
-  colors,
-  FormNote,
-  Icon,
-  radius,
-  space,
-  TextLink,
-  textStyles,
-} from "@jovi/ui";
+// Pieces of the delete screen (B324): what is erased or blocks, work not sent yet.
+import { tokens } from "@jovi/shared";
+import { Button, Icon } from "@jovi/ui";
 import { StyleSheet, Text, View } from "react-native";
-import { t } from "../../../i18n";
 import type { DeleteAccountView } from "../delete-account";
 
 /** The soft card with a line each: a check for what will happen, a warning for what blocks. */
@@ -25,7 +15,7 @@ export function DeleteLines({ lines, isWarning }: { lines: string[]; isWarning: 
           <View>
             <Icon
               name={isWarning ? "warning" : "check"}
-              color={isWarning ? colors.warning : colors.inkMuted}
+              color={isWarning ? status.warning : text.tertiary}
             />
           </View>
           <Text style={styles.text}>{line}</Text>
@@ -55,42 +45,15 @@ export function UnsentWork({
   );
 }
 
-export function DeleteCode({
-  code: { digits, sentTo, resend },
-  hasError,
-  isBusy,
-  onChange,
-  onResend,
-}: {
-  code: NonNullable<DeleteAccountView["code"]>;
-  hasError: boolean;
-  isBusy: boolean;
-  onChange: (typed: string) => void;
-  /** Null while a new code may not be asked for (a delete with no answer). */
-  onResend: (() => void) | null;
-}) {
-  return (
-    <View style={styles.code}>
-      <Text style={styles.text}>{sentTo}</Text>
-      <CodeBoxes
-        digits={digits}
-        onChange={onChange}
-        hasError={hasError}
-        editable={!isBusy}
-        accessibilityLabel={t("me.login.emailCode.label")}
-      />
-      {onResend === null ? null : resend.wait ? (
-        <FormNote>{t("me.login.emailCode.resendIn", { time: resend.wait })}</FormNote>
-      ) : (
-        <TextLink onPress={onResend}>{resend.label}</TextLink>
-      )}
-    </View>
-  );
-}
+const { bg, status, text } = tokens.color.semantic;
 
 const styles = StyleSheet.create({
-  card: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.soft },
-  line: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
-  text: { ...textStyles.callout, color: colors.ink, flexShrink: 1 },
-  code: { gap: space.lg },
+  card: {
+    gap: tokens.space[3],
+    padding: tokens.space[4],
+    borderRadius: tokens.radius.sheet,
+    backgroundColor: bg.page,
+  },
+  line: { flexDirection: "row", alignItems: "flex-start", gap: tokens.space[3] },
+  text: { ...tokens.text.body, color: text.secondary, flexShrink: 1 },
 });

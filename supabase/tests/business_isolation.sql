@@ -705,7 +705,7 @@ select is(
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.pull_back_job(uuid,uuid)',
-        'dispatch.send_offers(uuid,uuid,uuid[])', 'dispatch.send_offers(uuid,uuid,uuid[],text)',
+        'dispatch.send_offers(uuid,uuid,uuid[],text)',
         'dispatch.set_availability(uuid,boolean)',
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
@@ -732,11 +732,11 @@ select is(
         'files.start_logo(uuid,uuid,text,text,integer)',
         'files.start_upload(uuid,uuid,uuid,text,text,integer,text,integer,integer,integer)',
         'identity.business_details(uuid)', 'identity.business_split(uuid)',
+        'identity.business_tax_rate(uuid)', -- B597
         'identity.cancel_invite(uuid,uuid)',
         'identity.change_login_email(uuid,text,uuid)', 'identity.change_password(uuid,text,uuid)',
         'identity.check_business_manage(uuid)',
         'identity.create_business(uuid,text,text,smallint,text)',
-        'identity.create_invite(uuid,text,text,smallint,bytea)',
         'identity.create_invite(uuid,text,text,text,text,smallint,bytea)', -- B477
         'identity.delete_my_account(boolean)', 'identity.disable_member(uuid,uuid)',
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone,uuid)',
@@ -759,7 +759,7 @@ select is(
         'identity.past_members(uuid)',
         'identity.pending_invites(uuid)', 'identity.phone_is_removed(text)',
         'identity.preview_invite(bytea)',
-        'identity.remember_web_session(uuid,uuid)', 'identity.resend_invite(uuid,uuid,bytea)',
+        'identity.remember_web_session(uuid,uuid)',
         'identity.resend_invite(uuid,uuid,text,text,text,bytea)', -- B477
         'identity.save_login_email(uuid,text)', 'identity.save_username(uuid,text,text,uuid)',
         'identity.set_business_split(uuid,smallint)',

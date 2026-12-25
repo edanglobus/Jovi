@@ -35,7 +35,13 @@ const read = (path: string, dir: URL) => {
 
 const BRIGHT_HOME = "0193b6a0-7c00-7000-8000-00000000000a";
 const FAST_FIX = "0193b6a0-7c00-7000-8000-00000000000b";
-const OWNER = ["team.manage", "settlement.manage", "export.run", "job.view_all"] as const;
+const OWNER = [
+  "team.manage",
+  "settlement.manage",
+  "export.run",
+  "job.view_all",
+  "job.close",
+] as const;
 const TECH = ["job.accept", "balance.view_own"] as const;
 const SUPPORT = "support@example.com";
 
@@ -140,22 +146,30 @@ afterEach(() => {
 });
 
 describe("Common questions (B328)", () => {
-  it("Given an owner, then the phone lists invite, split, settle and offline", () => {
+  it("Given an owner, then the phone lists invite, split, settle, estimate (B539) and offline", () => {
     const phone = setUp();
 
     const { questions } = phone.help.view();
 
-    expect(questions.map((one) => one.key)).toEqual(["invite", "split", "settle", "offline"]);
+    expect(questions.map((one) => one.key)).toEqual([
+      "invite",
+      "split",
+      "settle",
+      "estimate",
+      "offline",
+    ]);
     expect(questions.map((one) => one.question)).toEqual([
       "How do I invite a tech?",
       "How is the money split worked out?",
       "How do I settle up with a tech?",
+      "How do I send an estimate?",
       "Can I close a job without internet?",
     ]);
     expect(questions.map((one) => one.answer)).toEqual([
       expect.stringMatching(/^Go to Me, tap your business, then Invite a tech\./),
       expect.stringMatching(/^Parts are paid back first/),
       expect.stringMatching(/tap Close week/),
+      expect.stringMatching(/^Open the job/),
       expect.stringMatching(/^Yes, if the job is already open on your phone\./),
     ]);
     expect(read("screens/HelpScreen.tsx", new URL("./", import.meta.url))).toContain(
@@ -181,14 +195,29 @@ describe("Common questions (B328)", () => {
     expect(invite?.answer).not.toContain("only for that number");
   });
 
-  it(`Given every question and answer, then none names a trade or an estimate (the phone can't send one yet), and none says "${PRODUCT_NAME}"`, () => {
+  // Spec: agent-os/specs/2026-12-24-0643-phone-estimates (B539)
+  it("Given a person with `job.close`, when Help opens on the phone, then \"How do I send an estimate?\" shows, and its answer names the phone's own buttons; without `job.close` it doesn't show", () => {
+    const tech = setUp({ businesses: { [BRIGHT_HOME]: [...TECH, "job.close"] } });
+    const without = setUp({ businesses: { [BRIGHT_HOME]: TECH } });
+
+    const estimate = tech.help.view().questions.find((one) => one.key === "estimate");
+
+    expect(questionKeys(tech)).toEqual(["split", "estimate", "offline"]);
+    expect(estimate?.question).toBe("How do I send an estimate?");
+    for (const button of ["Create estimate", "Save draft", "Send by email"]) {
+      expect(estimate?.answer).toContain(button);
+    }
+    expect(allText(without)).not.toMatch(/estimate/i);
+  });
+
+  it(`Given every question and answer, then none names a trade, and none says "${PRODUCT_NAME}"`, () => {
     const phone = setUp();
 
     const texts = phone.help.view().questions.flatMap((one) => [one.question, one.answer]);
 
-    expect(texts).toHaveLength(8);
+    expect(texts).toHaveLength(10);
     for (const words of texts) {
-      expect(words).not.toMatch(/locksmith|\blocks?\b|rekey|plumb|electric|hvac|clean|estimate/i);
+      expect(words).not.toMatch(/locksmith|\blocks?\b|rekey|plumb|electric|hvac|clean/i);
       expect(words).not.toContain(PRODUCT_NAME);
       expect(words).not.toContain("Jovi");
     }
@@ -456,7 +485,7 @@ describe("Version, Terms and Privacy (B328)", () => {
 });
 
 describe("Permissions (B328)", () => {
-  it("Given a tech on the phone, then Help opens, only split and offline are listed, and they can send feedback", async () => {
+  it("Given a tech without `job.close` on the phone, then Help opens, only split and offline are listed, and they can send feedback", async () => {
     const phone = setUp({ businesses: { [BRIGHT_HOME]: TECH } });
 
     await phone.write("Hello");
@@ -469,7 +498,7 @@ describe("Permissions (B328)", () => {
   it("Given a person who is a tech in A and owner of B, then the owner questions show", () => {
     const phone = setUp({ businesses: { [BRIGHT_HOME]: TECH, [FAST_FIX]: OWNER } });
 
-    expect(questionKeys(phone)).toEqual(["invite", "split", "settle", "offline"]);
+    expect(questionKeys(phone)).toEqual(["invite", "split", "settle", "estimate", "offline"]);
   });
 
   it("Given a person with no business on the phone, then Help opens without Send feedback", () => {

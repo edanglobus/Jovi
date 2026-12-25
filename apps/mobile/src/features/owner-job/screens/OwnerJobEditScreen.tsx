@@ -17,7 +17,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { pickerDate } from "../../job-time";
-import { LengthChips } from "../../new-job";
+import { CustomFieldInput, LengthChips } from "../../new-job";
 import { JobTypeSheet } from "../components/JobTypeSheet";
 import { PickerField } from "../components/PickerField";
 import { editOverlapDialog } from "../edit-job";
@@ -81,6 +81,15 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
           </Pressable>
           {view.jobTypeProblem ? <Text style={styles.error}>{view.jobTypeProblem}</Text> : null}
         </View>
+        {form.fields.map((field) => (
+          <CustomFieldInput
+            key={field.key}
+            field={field}
+            value={view.customFields[field.key]}
+            error={view.fieldErrors[`customFields.${field.key}`]}
+            onChange={(value) => form.typeField(field.key, value)}
+          />
+        ))}
         <PickerField
           label={t("ownerJob.edit.date")}
           text={view.date}

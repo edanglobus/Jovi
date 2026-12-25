@@ -131,7 +131,7 @@ describe("web Team v4 rows", () => {
     );
   });
 
-  it('Given a tech, then the row reads the name over "(347) 555-0101"; with no name the phone once; given someone who manages, then "Owner · (347) 555-0101" is under the name, or "Owner" with no phone', async () => {
+  it('Given a tech, then the row reads the name over "347-555-0101"; with no name the phone once; given someone who manages, then "Owner · 347-555-0101" is under the name, or "Owner" with no phone', async () => {
     setTeam(
       sam(),
       sam({ userId: DANI, name: null, phone: "+13475550102" }),
@@ -141,13 +141,13 @@ describe("web Team v4 rows", () => {
 
     await openPage("/team");
 
-    const first = ["Sam Hill", "(347) 555-0102", "Olga Owner", "Pat Partner"].map(
+    const first = ["Sam Hill", "347-555-0102", "Olga Owner", "Pat Partner"].map(
       (name) => cellsOf(pageRow(name))[0],
     );
     expect(first).toEqual([
-      ["Sam Hill", "(347) 555-0101"],
-      ["(347) 555-0102"],
-      ["Olga Owner", "Owner · (347) 555-0199"],
+      ["Sam Hill", "347-555-0101"],
+      ["347-555-0102"],
+      ["Olga Owner", "Owner · 347-555-0199"],
       ["Pat Partner", "Owner"],
     ]);
   });
@@ -236,8 +236,8 @@ describe("web Team v4 rows", () => {
 
     expect(table).toBeNull();
     expect(said).toEqual([
-      ["Olga Owner", "Owner · (347) 555-0199", "—", "—", "Active"],
-      ["Dani Reyes", "(512) 555-0142", "$412.45", "40%", "Active"],
+      ["Olga Owner", "Owner · 347-555-0199", "—", "—", "Active"],
+      ["Dani Reyes", "512-555-0142", "$412.45", "40%", "Active"],
     ]);
     expect(openerOf(cardOf("Olga Owner"))).toBeNull();
     expect(afterBoss).toBe(0);
@@ -365,8 +365,8 @@ describe("web Team v4 permissions", () => {
     await openPage("/team");
 
     expect([lines(cardOf("Olga Owner")), lines(cardOf("Dani Reyes"))]).toEqual([
-      ["Olga Owner", "Owner · (347) 555-0199", "—", "Active"],
-      ["Dani Reyes", "(512) 555-0142", "40%", "Active"],
+      ["Olga Owner", "Owner · 347-555-0199", "—", "Active"],
+      ["Dani Reyes", "512-555-0142", "40%", "Active"],
     ]);
     expect(sentTo("listBalances")).toEqual([]);
   });
@@ -409,7 +409,7 @@ describe("web Team v4 permissions", () => {
           await share("Business default").press();
           await press(inDialog("Save share"));
         }
-        const left = ["Avi Cohen", "Dani", "(512) 555-0142", "$412.45"].filter((one) =>
+        const left = ["Avi Cohen", "Dani", "512-555-0142", "$412.45"].filter((one) =>
           shown().includes(one),
         );
         seen.push({ route, code, before, left });
@@ -431,7 +431,7 @@ describe("web Team v4 permissions", () => {
 
       expect(before).toEqual(["$412.45"]);
       expect(memberNames()).toEqual(["Avi Cohen", "Dani Reyes", "Mike Tan"]);
-      expect(words(members())).toContain("(512) 555-0142");
+      expect(words(members())).toContain("512-555-0142");
       expect(shown()).not.toContain("$");
     },
   );

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { type BusinessForm, checkBusiness } from "./business-steps";
 
-const RIGHT: BusinessForm = { name: "Key Pro", phone: "(512) 555-0163" };
+const RIGHT: BusinessForm = { name: "Key Pro", phone: "512-555-0163" };
 
 function linesOf(form: Partial<BusinessForm>) {
   const { name, phone } = checkBusiness({ ...RIGHT, ...form });

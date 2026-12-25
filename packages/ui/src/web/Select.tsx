@@ -5,7 +5,12 @@ import { cn } from "./cn";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 
-export type SelectOption = { value: string; label: string };
+export type SelectOption = {
+  value: string;
+  label: string;
+  /** A title over it and the options after it with the same one. */
+  group?: string;
+};
 
 export type SelectProps = Omit<
   SelectHTMLAttributes<HTMLSelectElement>,
@@ -20,6 +25,31 @@ export type SelectProps = Omit<
   /** The request field the error is about (`data-error` on its line). */
   errorPath?: string;
 };
+
+const optionOf = ({ value, label }: SelectOption) => (
+  <option key={value} value={value}>
+    {label}
+  </option>
+);
+
+/** The options in order; neighbours with one group stand under its title. */
+function Options({ options }: { options: readonly SelectOption[] }) {
+  const parts: { group: string | undefined; options: SelectOption[] }[] = [];
+  for (const option of options) {
+    const last = parts.at(-1);
+    if (last && last.group === option.group) last.options.push(option);
+    else parts.push({ group: option.group, options: [option] });
+  }
+  return parts.map(({ group, options: inPart }) =>
+    group === undefined ? (
+      inPart.map(optionOf)
+    ) : (
+      <optgroup key={group} label={group}>
+        {inPart.map(optionOf)}
+      </optgroup>
+    ),
+  );
+}
 
 export function Select({
   label,
@@ -51,11 +81,7 @@ export function Select({
           )}
           {...props}
         >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          <Options options={options} />
         </select>
         {/* The forward chevron turned down; it mirrors in right-to-left, so it turns the other way. */}
         <span

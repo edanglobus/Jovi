@@ -30,15 +30,24 @@ const SECOND_MS = 1000;
 /** The most rows one page may have: jobs that start in the same second are few. */
 const ROWS_LIMIT = 100;
 
-/** The job's row in the Jobs table, for its side panel; null when it is no longer at that time. */
-export const readJobRow = async (businessId: string, { id, start }: CalendarJob) => {
-  const to = new Date(Date.parse(start) + SECOND_MS).toISOString();
+/** A job a side panel can open: what it says until its row is read, and what finds that row. */
+export type SideJob = Pick<CalendarJob, "id" | "customerName" | "jobType"> &
+  ({ number: number } | { start: string });
+
+/** One search finds it: by its number, else by its start (the calendar has no number). */
+function rowFilter(job: SideJob) {
+  if ("number" in job) return { q: `#${job.number}` };
+  return { from: job.start, to: new Date(Date.parse(job.start) + SECOND_MS).toISOString() };
+}
+
+/** The job's row in the Jobs table, for its side panel; null when it is no longer found there. */
+export const readJobRow = async (businessId: string, job: SideJob) => {
   const page = valueOrThrow(
     await getApi().call(searchJobsTable, {
-      body: { businessId, from: start, to, limit: ROWS_LIMIT },
+      body: { businessId, ...rowFilter(job), limit: ROWS_LIMIT },
     }),
   );
-  return page.items.find((row) => row.id === id) ?? null;
+  return page.items.find((row) => row.id === job.id) ?? null;
 };
 
 /** Who is free for the job's time, free first (the drawer's tech list). The API names an erased

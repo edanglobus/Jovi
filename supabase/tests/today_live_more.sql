@@ -113,7 +113,7 @@ $$;
 -- The calls the API makes.
 create function pg_temp.send(job text, variadic techs text[]) returns text language sql as $$
   select dispatch.send_offers(pg_temp.id('0a'), pg_temp.id(job),
-                              array(select pg_temp.id(t) from unnest(techs) t)) ->> 'outcome'
+                              array(select pg_temp.id(t) from unnest(techs) t), null) ->> 'outcome'
 $$;
 create function pg_temp.pass(job text) returns text language sql as $$
   select dispatch.decline_offer(pg_temp.id('0a'), pg_temp.id(job)) ->> 'outcome'

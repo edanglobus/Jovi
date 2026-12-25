@@ -351,9 +351,9 @@ const TECHS = "Your techs";
 const SCHEDULE = "Today's schedule";
 
 const nameOf = (one: Element) => one.getAttribute("aria-label") ?? words(one);
-const controls = (scope: Element | null | undefined) => [
-  ...(scope?.querySelectorAll<HTMLElement>("a, button") ?? []),
-];
+/** What sits at a row's end; the title that opens the job is in today-job.dom.test.tsx. */
+const controls = (scope: Element | null | undefined) =>
+  [...(scope?.querySelectorAll<HTMLElement>("a, button") ?? [])].filter((one) => !one.closest("p"));
 /** A link or button by its words or its name. */
 const control = (scope: Element | null | undefined, name: string) =>
   controls(scope).find((one) => nameOf(one) === name || words(one) === name);
@@ -529,7 +529,7 @@ describe("today needs you", () => {
     const expected = [
       ["James Carter · Rekey", "Mike is 41 min late", "Call Mike"],
       ["Kevin Brooks · Car key", "3:00 PM · Needs a tech", "Assign"],
-      ["2 jobs not closed", "From yesterday · Mike", "Review"],
+      ["2 jobs not closed", "From yesterday · Mike", "See all"],
       ["Dani has a question", "Sarah Miller · Lockout", "Review"],
       ["Dani owes $310.00", "6 jobs since Fri, Dec 18", "Settle up"],
     ];
@@ -549,7 +549,7 @@ describe("today needs you", () => {
 
     expect(controls(card(NEEDS)).map(nameOf)).toEqual([
       "Assign: Kevin Brooks · Car key",
-      "Review: 2 jobs not closed",
+      "See all: 2 jobs not closed",
       "Review: Dani has a question",
       "Settle up: Dani owes $310.00",
     ]);
@@ -888,18 +888,18 @@ describe("today needs you", () => {
     expect(techRow(CARLOS)).toBeDefined();
   });
 
-  it("Given jobs not closed, then the title counts them, the line says since when and names the tech only when there is one, and Review goes to `/jobs`", async () => {
+  it("Given jobs not closed, then the title counts them, the line says since when and names the tech only when there is one, and See all goes to `/jobs`", async () => {
     world.board = () => ok(needing([notClosedItem()]));
     await open();
     const two = words(row(NEEDS, "2 jobs not closed"));
-    const review = hrefOf(control(rows(NEEDS)[0], "Review"));
+    const all = hrefOf(control(rows(NEEDS)[0], "See all"));
     world.board = () =>
       ok(needing([notClosedItem({ jobs: 1, sinceDay: "2026-12-18", techName: null })]));
 
     await openAgain();
 
     expect(two).toContain("From yesterday · Mike");
-    expect(review).toBe("/jobs");
+    expect(all).toBe("/jobs");
     const one = words(row(NEEDS, "1 job not closed"));
     expect(one).toContain("Dec 18");
     expect(one).not.toContain("Mike");
@@ -1524,7 +1524,7 @@ describe("today permissions", () => {
 
     expect(callsOf("getBoard")[0]?.query?.businessId).toBe(A);
     expect(rows(NEEDS).map((one) => controls(one).map((each) => words(each)))).toEqual([
-      ["Review"],
+      ["See all"],
       [],
       [],
     ]);

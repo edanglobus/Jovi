@@ -194,7 +194,7 @@ select pg_temp.keep('retry_before_rejoin', pg_temp.erase(pg_temp.olivia(), pg_te
 
 -- 3. Olivia invites Dani's phone again and Dani joins.
 select pg_temp.keep('invite', pg_temp.call(pg_temp.olivia(),
-  format('select identity.create_invite(%L, %L, %L, 30::smallint, %L::bytea)',
+  format('select identity.create_invite(%L, null, %L, null, %L, 30::smallint, %L::bytea)',
          pg_temp.a(), '+15552840011', 'Dani', sha256('dani-284-again'))));
 select pg_temp.keep('join', pg_temp.call(pg_temp.dani(),
   format('select identity.join_invite(%L::bytea)', sha256('dani-284-again'))));

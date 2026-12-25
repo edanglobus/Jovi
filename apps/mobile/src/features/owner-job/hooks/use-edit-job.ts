@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { api } from "../../auth";
 import { calendarKey } from "../../calendar";
+import { useJobTypes } from "../../new-job";
 import {
   createEditJobFlow,
   type EditJobFlow,
@@ -24,6 +25,7 @@ export function useEditJob(businessId: string, jobId: string, onDone: () => void
   const owner = useOwnerJob(businessId, jobId);
   const client = useQueryClient();
   const { job, timeZone } = owner;
+  const jobTypes = useJobTypes(businessId);
   // One flow from the first loaded job: the owner's picks live in it (a read again keeps them),
   // a bump shows them.
   const [flow, setFlow] = useState<EditJobFlow>();
@@ -102,7 +104,13 @@ export function useEditJob(businessId: string, jobId: string, onDone: () => void
       shown();
     };
 
+  const typeId = flow?.view(new Date()).jobTypeId;
+  const fields = jobTypes.data?.find((type) => type.id === typeId)?.fields ?? [];
+
   return {
+    /** The shown job type's own fields (B622). */
+    fields,
+    typeField: change((key: string, value: string | boolean) => flow?.typeField(key, value)),
     state: owner.state,
     refetch: owner.refetch,
     job,
@@ -116,7 +124,7 @@ export function useEditJob(businessId: string, jobId: string, onDone: () => void
     openJobTypes: change(() => flow?.openJobTypes()),
     closeJobTypes: change(() => flow?.closeJobTypes()),
     pickJobType: change((type: PickedType) => flow?.pickJobType(type)),
-    save: () => (flow ? run(flow.save) : undefined),
+    save: () => (flow ? run(() => flow.save(fields)) : undefined),
     saveAnyway: () => (flow ? run(flow.saveAnyway) : undefined),
     changeTime: change(() => {
       flow?.changeTime();

@@ -1,6 +1,6 @@
 // Phone, Name and Address of New job and Add a job. A known number fills the other two, and its line takes the name.
 import { isLastAddress } from "@jovi/shared";
-import { Input, TextLink } from "@jovi/ui";
+import { Input, PhoneInput, TextLink } from "@jovi/ui";
 import { type ReactNode, useState } from "react";
 import { t } from "../../../i18n";
 import { customerChipText, showsName } from "../customer-chip";
@@ -31,7 +31,7 @@ export function CustomerRows({
     errors.customerName !== undefined;
   return (
     <>
-      <Input
+      <PhoneInput
         label={t("newJob.phone")}
         value={draft.phone}
         onChangeText={form.typePhone}
@@ -40,9 +40,7 @@ export function CustomerRows({
           isNameShown ? undefined : <TextLink onPress={keepName}>{t("newJob.changeName")}</TextLink>
         }
         error={errors.phone}
-        keyboardType="phone-pad"
         textContentType="telephoneNumber"
-        ltr
       />
       {warning}
       {isNameShown ? (

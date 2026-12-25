@@ -92,7 +92,7 @@ const sentTo = (fake: ReturnType<typeof fakeCall>, route: string) =>
 const noneUnavailable = { listUnavailableTechs: [ok({ techIds: [] })] };
 const draft = {
   ...withWho(emptyDraft(JOB), "pick"),
-  phone: "(555) 123-4567",
+  phone: "555-123-4567",
   street: "1 Main St",
   jobTypeId: OUTLET,
 };

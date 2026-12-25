@@ -1,7 +1,7 @@
 // The fields of the edit pages with no picture of their own (B476): name and phone, address, Google
 // reviews and time zone. Words, values and errors come from ../edit.ts.
 import { BUSINESS_NAME_MAX_LENGTH, type GooglePlace } from "@jovi/shared";
-import { Button, FormNote, GroupCard, Input, ListRow } from "@jovi/ui";
+import { Button, FormNote, GroupCard, Input, ListRow, PhoneInput } from "@jovi/ui";
 import { t } from "../../../i18n";
 import type { FieldErrors, ReadyView, Typed } from "../edit";
 
@@ -28,11 +28,9 @@ export function ContactFields({ view, onChange }: FieldsProps<"contact">) {
         onChangeText={(name) => onChange({ name })}
         {...errorOf(errors, "name")}
       />
-      <Input
+      <PhoneInput
         label={t("businessSettings.contact.phone")}
         value={values.phone}
-        keyboardType="phone-pad"
-        ltr
         disabled={locked}
         onChangeText={(phone) => onChange({ phone })}
         {...errorOf(errors, "phone")}

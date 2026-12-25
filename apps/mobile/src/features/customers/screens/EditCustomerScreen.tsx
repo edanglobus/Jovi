@@ -1,13 +1,13 @@
 // The Edit sheet of one customer (B507): name, phone, email and address. What is sent and what an
 // answer means is in ../customer-edit.ts. With no customer.edit in this business nothing is asked.
 import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, type CustomerCard } from "@jovi/shared";
-import { Button, FormNote, Input, SheetPage } from "@jovi/ui";
+import { Button, FormNote, Input, PhoneInput, SheetPage } from "@jovi/ui";
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
+import { backOr } from "../../shell";
 import { CustomersNote } from "../components/CustomersNote";
 import type { EditField } from "../customer-edit";
 import { customersScreenState, mayIn } from "../customers";
@@ -28,7 +28,7 @@ export function EditCustomerScreen({ businessId, customerId }: Ids) {
   return <Opened key={signedIn.userId} businessId={businessId} customerId={customerId} />;
 }
 
-const closeSheet = () => (router.canGoBack() ? router.back() : router.replace(customersRoute));
+const closeSheet = () => backOr(customersRoute);
 
 function Sheet({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
@@ -79,7 +79,7 @@ const FIELDS = [
   {
     field: "phone",
     label: "newJob.phone",
-    input: { ...PLAIN, keyboardType: "phone-pad", ltr: true },
+    input: PLAIN,
   },
   {
     field: "email",
@@ -113,16 +113,19 @@ function EditFields({ customer, onRefused }: { customer: CustomerCard; onRefused
         </>
       }
     >
-      {FIELDS.map(({ field, label, input }) => (
-        <Input
-          key={field}
-          {...input}
-          label={t(label)}
-          value={form[field]}
-          onChangeText={(text) => type(field, text)}
-          {...(problems[field] && { error: problems[field] })}
-        />
-      ))}
+      {FIELDS.map(({ field, label, input }) => {
+        const Field = field === "phone" ? PhoneInput : Input;
+        return (
+          <Field
+            key={field}
+            {...input}
+            label={t(label)}
+            value={form[field]}
+            onChangeText={(text) => type(field, text)}
+            {...(problems[field] && { error: problems[field] })}
+          />
+        );
+      })}
     </Sheet>
   );
 }

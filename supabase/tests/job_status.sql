@@ -113,7 +113,7 @@ $$;
 -- Olive gives c1 to Ann directly; c2 goes to Dan through an offer he accepts.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000030a0');
 select dispatch.assign_job('00000000-0000-0000-0000-00000000300a', pg_temp.job('c1'), '00000000-0000-0000-0000-0000000030a1');
-select dispatch.send_offers('00000000-0000-0000-0000-00000000300a', pg_temp.job('c2'), array['00000000-0000-0000-0000-0000000030a3']::uuid[]);
+select dispatch.send_offers('00000000-0000-0000-0000-00000000300a', pg_temp.job('c2'), array['00000000-0000-0000-0000-0000000030a3']::uuid[], null);
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000030a3');
 select dispatch.accept_offer('00000000-0000-0000-0000-00000000300a', pg_temp.job('c2'));
 reset role;

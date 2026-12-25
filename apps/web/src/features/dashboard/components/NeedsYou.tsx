@@ -1,9 +1,12 @@
 import { type Board, callUrl, type TodayItem } from "@jovi/shared";
 import { Button, ButtonLink, EmptyRow, GroupCard, ListRow } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
+import { type CloseRights, closeShown } from "../../jobs";
 import { moneyQuestionsHref, moneySettleHref } from "../../money";
 import { AppLink, UNPAID_JOBS_HREF } from "../../ui";
+import type { OpenTodayJob } from "../hooks/use-today-job";
 import { needText, unpaidText } from "../today";
+import { CloseButton } from "./CloseButton";
 
 /** Which buttons the person gets. Display only: the API decides. */
 export interface NeedsYouRights {
@@ -11,12 +14,16 @@ export interface NeedsYouRights {
   /** The business Money shows, when it is this one, so its questions can open; else null. */
   money: string | null;
   settle: boolean;
+  close: CloseRights;
 }
 
 type NoTechItem = Extract<TodayItem, { reason: "no_tech" }>;
 
 const keyOf = (item: TodayItem) =>
   `${item.reason}-${item.reason === "balance" ? item.techId : item.job.id}`;
+
+/** A question and a balance are Money's: their button goes there. */
+const opensJob = (item: TodayItem) => item.reason !== "balance" && item.reason !== "question";
 
 function LinkTo({ href, label, name }: { href: string; label: string; name: string }) {
   return (
@@ -38,16 +45,18 @@ const named = (button: string, title: string) => ({
   name: t("dashboard.needsYou.buttonFor", { button, title }),
 });
 
-/** The row's one button, or none when the person can't do it. */
+/** The row's button, or none when the person can't do it. */
 function NeedButton({
   item,
   title,
   can,
   onAssign,
+  onOpenJob,
 }: {
   item: TodayItem;
   title: string;
   can: NeedsYouRights;
+  onOpenJob: OpenTodayJob;
   onAssign: (item: NoTechItem) => void;
 }) {
   const assign = named(t("dashboard.needsYou.assign"), title);
@@ -66,7 +75,17 @@ function NeedButton({
         </Button>
       ) : null;
     case "not_closed":
-      return <LinkTo href="/jobs" {...review} />;
+      return (
+        <>
+          {/* The row is about the oldest one: closed, the next takes its place. */}
+          {item.jobs > 1 ? (
+            <LinkTo href="/jobs" {...named(t("dashboard.needsYou.seeAll"), title)} />
+          ) : null}
+          {closeShown(item.job.status, can.close) ? (
+            <CloseButton title={title} onClick={() => onOpenJob(item.job.id, "close")} />
+          ) : null}
+        </>
+      );
     case "question":
       return can.money ? <LinkTo href={moneyQuestionsHref(can.money)} {...review} /> : null;
     case "balance":
@@ -97,10 +116,12 @@ export function NeedsYou({
   now,
   can,
   onAssign,
+  onOpenJob,
 }: {
   board: Board;
   now: Date;
   can: NeedsYouRights;
+  onOpenJob: OpenTodayJob;
   onAssign: (item: NoTechItem) => void;
 }) {
   const { needsYou, needsYouCount, unpaid } = board;
@@ -127,7 +148,8 @@ export function NeedsYou({
             title={title}
             line={line}
             tone={urgent ? "warning" : "neutral"}
-            end={<NeedButton item={item} title={title} can={can} onAssign={onAssign} />}
+            onOpen={opensJob(item) ? () => onOpenJob(item.job.id) : undefined}
+            end={<NeedButton {...{ item, title, can, onAssign, onOpenJob }} />}
           />
         );
       })}

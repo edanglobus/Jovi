@@ -70,7 +70,7 @@ describe("customerRow", () => {
     const unnamed = customerRow(item({ name: null }), "America/Chicago", NOW);
 
     expect(named).toEqual({ title: "Maria Lopez", line: "Lockout, Dec 11", end: "4 jobs" });
-    expect(unnamed.title).toBe("(555) 123-4567");
+    expect(unnamed.title).toBe("555-123-4567");
   });
 });
 

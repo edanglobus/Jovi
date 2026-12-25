@@ -5,6 +5,12 @@ import { useState } from "react";
 /** One of the page's banners for a call that failed after its panel closed. */
 export type LateFailure = { jobId: string; title: string; reason: string; onClose: () => void };
 
+/** Two panels of one page can fail for the same job: one line for it. */
+export function lateOnce(first: LateFailure[], second: LateFailure[]): LateFailure[] {
+  const said = new Set(first.map((one) => `${one.jobId} ${one.title}`));
+  return [...first, ...second.filter((one) => !said.has(`${one.jobId} ${one.title}`))];
+}
+
 type Send = { businessId: string; jobId: string };
 type Late<S> = { code: string | null; send: S };
 

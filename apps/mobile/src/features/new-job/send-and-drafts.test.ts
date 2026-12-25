@@ -52,7 +52,7 @@ const jobFor = (draft: NewJobDraft) => ({ jobType: lockout, can, ...sendTo(view(
 /** Every field of the form filled in. */
 const full: NewJobDraft = {
   ...emptyDraft(JOB),
-  phone: "(512) 201-4410",
+  phone: "512-201-4410",
   customerName: " Sarah Miller ",
   customerEmail: "sarah@example.com",
   street: "12 Oak St, Austin",
@@ -248,13 +248,13 @@ describe("Sending and drafts", () => {
   describe("another customer's number typed over the first", () => {
     const randomBytes = (n: number) => new Uint8Array(n).fill(7);
     const ofSarah = fillFromCustomer(
-      { ...emptyDraft(JOB), phone: "(512) 201-4410", aptNote: "Gate 42", notes: "Dog" },
+      { ...emptyDraft(JOB), phone: "512-201-4410", aptNote: "Gate 42", notes: "Dog" },
       sarah,
     );
 
     it("Given a known customer filled in the name and address, when another number is typed, then both and the apt note of that address go, and the rest stays", () => {
       const half = withPhone(ofSarah, "(512) 201-44", { known: sarah, randomBytes });
-      const other = withPhone(half, "(718) 555-0142", { known: sarah, randomBytes });
+      const other = withPhone(half, "718-555-0142", { known: sarah, randomBytes });
 
       // Half a number may still become the same one.
       expect(half).toEqual({ ...ofSarah, phone: "(512) 201-44" });
@@ -264,7 +264,7 @@ describe("Sending and drafts", () => {
       });
       expect(other).toEqual({
         ...ofSarah,
-        phone: "(718) 555-0142",
+        phone: "718-555-0142",
         customerName: "",
         street: "",
         aptNote: "",
@@ -274,9 +274,9 @@ describe("Sending and drafts", () => {
     it("Given a name or address the owner typed, when another number is typed, then it stays, with its apt note", () => {
       const typed = { ...ofSarah, customerName: "Sara's mom", street: "9 Elm St" };
 
-      const other = withPhone(typed, "(718) 555-0142", { known: sarah, randomBytes });
+      const other = withPhone(typed, "718-555-0142", { known: sarah, randomBytes });
 
-      expect(other).toEqual({ ...typed, phone: "(718) 555-0142" });
+      expect(other).toEqual({ ...typed, phone: "718-555-0142" });
     });
 
     it("Given a send with no answer, when another customer's number is typed, then the next send has a new job id; the same number keeps it, also after the draft was saved and loaded", async () => {
@@ -285,8 +285,8 @@ describe("Sending and drafts", () => {
       const sent = (await store.load()) as NewJobDraft;
 
       const same = withPhone(sent, "512-201-4410", { known: null, randomBytes });
-      const other = withPhone(sent, "(718) 555-0142", { known: null, randomBytes });
-      const unsent = withPhone(filled(), "(718) 555-0142", { known: null, randomBytes });
+      const other = withPhone(sent, "718-555-0142", { known: null, randomBytes });
+      const unsent = withPhone(filled(), "718-555-0142", { known: null, randomBytes });
 
       expect([same.id, unsent.id]).toEqual([JOB, JOB]);
       expect(other.id).toMatch(/070707070707$/);
@@ -383,7 +383,7 @@ describe("New job from a customer card over a saved draft", () => {
   });
 
   it("Given the same, when the card is of the number in the draft, then everything typed and the job id stay", () => {
-    // Typed as "(512) 201-4410", the card has E.164.
+    // Typed as "512-201-4410", the card has E.164.
     const card = {
       businessId: A,
       phone: sarah.phone,

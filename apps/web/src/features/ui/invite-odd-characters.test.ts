@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { checkInvite, EMPTY_INVITE } from "./invite";
 
-const form = (name: string) => ({ ...EMPTY_INVITE, name, phone: "(512) 555-0163" });
+const form = (name: string) => ({ ...EMPTY_INVITE, name, phone: "512-555-0163" });
 
 describe("invite name (B571)", () => {
   it("Given a business, invite or sign up name with a tab or half an emoji inside, when the app builds the body, then it is one clean line the contract accepts", () => {

@@ -228,7 +228,7 @@ async function press(target: HTMLElement | undefined | null) {
 
 async function fill() {
   await press(button("Invite a tech"));
-  type(field("Mobile phone"), "(929) 555-0133");
+  type(field("Mobile phone"), "929-555-0133");
   type(field("Name"), "Carlos Ruiz");
   await settle();
 }
@@ -302,15 +302,15 @@ describe("team page list", () => {
     expect(shown()).toContain("3 techs");
   });
 
-  it('Given a member, when the row shows, then it reads the name with the phone as "(347) 555-0101" under it, and the status Active or Disabled; an owner has the role before the phone', async () => {
+  it('Given a member, when the row shows, then it reads the name with the phone as "347-555-0101" under it, and the status Active or Disabled; an owner has the role before the phone', async () => {
     await open();
 
     const dani = words(rowOf("Dani Levi"));
     const sam = words(rowOf("Sam Hill"));
 
-    expect(dani.indexOf("Dani Levi")).toBeLessThan(dani.indexOf("(347) 555-0101"));
+    expect(dani.indexOf("Dani Levi")).toBeLessThan(dani.indexOf("347-555-0101"));
     expect(dani).toContain("Active");
-    expect(words(rowOf("Avi Cohen"))).toContain("Owner · (718) 555-0100");
+    expect(words(rowOf("Avi Cohen"))).toContain("Owner · 718-555-0100");
     expect(sam).toContain("Disabled");
     expect(sam).not.toContain("Active");
   });
@@ -323,7 +323,7 @@ describe("team page list", () => {
 
     await open();
 
-    expect(words(rows()[1]?.querySelector("td")).startsWith("(347) 555-0109")).toBe(true);
+    expect(words(rows()[1]?.querySelector("td")).startsWith("347-555-0109")).toBe(true);
   });
 
   it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given a member who manages the business, then it reads "—"', async () => {
@@ -421,7 +421,7 @@ describe("team page permissions", () => {
 
     expect(before).toBe(true);
     expect(callsOf("listMembers").length).toBeGreaterThan(1);
-    for (const old of ["Avi Cohen", "Dani Levi", "(347) 555-0101", "Rosa Lima", "(929) 555-0144"]) {
+    for (const old of ["Avi Cohen", "Dani Levi", "347-555-0101", "Rosa Lima", "929-555-0144"]) {
       expect(shown()).not.toContain(old);
     }
   });
@@ -435,7 +435,7 @@ describe("team page permissions", () => {
     await press(sendButton());
 
     expect(before).toBe(true);
-    for (const old of ["Avi Cohen", "Dani Levi", "(347) 555-0101", "Rosa Lima", "(929) 555-0144"]) {
+    for (const old of ["Avi Cohen", "Dani Levi", "347-555-0101", "Rosa Lima", "929-555-0144"]) {
       expect(shown()).not.toContain(old);
     }
   });

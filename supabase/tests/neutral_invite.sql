@@ -45,7 +45,7 @@ select set_config('request.jwt.claims',
 set local role jovi_api;
 
 create temp table answers as
-  select p.who, identity.create_invite('00000000-0000-0000-0000-00000000450a', p.phone, 'Typed Name',
+  select p.who, identity.create_invite('00000000-0000-0000-0000-00000000450a', null, p.phone, null, 'Typed Name',
            null, sha256(convert_to(p.who, 'UTF8'))) as answer
     from (values ('tia', '+15550004540'), ('ann', '+15550004511'), ('rex', '+15550004533'),
                  ('bob', '+15550004520'), ('sam', '+15550004535')) p(who, phone);

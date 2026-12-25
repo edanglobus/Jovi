@@ -27,7 +27,7 @@ const methodWords: Record<PaymentMethod, string> = {
 const dayText = (day: string) =>
   formatDate(`${day}T00:00:00Z`, { locale: "en-US", timeZone: "UTC", show: "date" });
 
-/** "(512) 555-0100", as in the design. */
+/** "512-555-0100", as in the design. */
 const phoneText = (phone: string) => formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
 
 function addressLines({

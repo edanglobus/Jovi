@@ -2,10 +2,11 @@
 // ["jobs"] query reads again. What is sent and shown comes from ../edit.ts.
 // A save refused after its form went is said on the job, or on the page (`late`, B550).
 // Spec: agent-os/specs/2026-12-20-2250-owner-job-edit
-import { businessClock, type JobDetail } from "@jovi/shared";
+import { businessClock, type JobDetail, typedFieldProblems } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { t } from "../../../i18n";
+import { problemText } from "../../new-job";
 import { editTheJob, jobTypesQuery, readCalendarDay } from "../api";
 import {
   canEditJob,
@@ -15,10 +16,12 @@ import {
   editAnswer,
   editBody,
   editBusyText,
+  editFields,
   lateEditReason,
   shownLength,
   shownTime,
   startEdit,
+  withField,
   withJobType,
   withLength,
   withStart,
@@ -152,6 +155,8 @@ export function useEditJob(
     job: open ? job : null,
     draft: open ? draft : null,
     jobTypes,
+    /** The picked job type's own fields. */
+    fields: draft ? editFields(draft, jobTypes) : [],
     problems,
     banner,
     busy,
@@ -170,11 +175,23 @@ export function useEditJob(
     },
     onCancel: close,
     onJobType: (jobTypeId: string) => draft && change(withJobType(draft, jobTypeId), "jobType"),
+    onField: (key: string, value: string | boolean) =>
+      draft && change(withField(draft, key, value), `customFields.${key}`),
     onLength: (minutes: number) => draft && change(withLength(draft, minutes), "length"),
     onStart: (scheduledAt: string) => draft && change(withStart(draft, scheduledAt), "startTime"),
     shownTime: () => (job && draft ? shownTime(draft, job) : null),
     onSave: (timeZone: string) => {
-      const body = job && draft ? editBody(job, draft) : null;
+      if (!job || !draft) return;
+      const fields = editFields(draft, jobTypes);
+      const body = editBody(job, draft, fields);
+      // Untouched fields are not sent, so an older job may lack one its type asks for now.
+      const missing = body?.customFields
+        ? Object.entries(typedFieldProblems(draft.customFields, fields))
+        : [];
+      if (missing.length > 0) {
+        setProblems(Object.fromEntries(missing.map(([path, one]) => [path, problemText(one)])));
+        return;
+      }
       if (body === null) close();
       else void send(body, timeZone);
     },
