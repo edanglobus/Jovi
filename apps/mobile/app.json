@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.jovi.mobile",
+      "config": { "usesNonExemptEncryption": false },
       "entitlements": {
         "com.apple.developer.usernotifications.time-sensitive": true
       }

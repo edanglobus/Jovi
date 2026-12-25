@@ -5,6 +5,8 @@ Name **Servlex** and icon A approved by Edan on 2026-12-22 (Figma page "08 New l
 
 - **App icon** (`app-icon.svg`, `app-icon-1024.png`): a white S on the brand blue gradient. The S is
   a road and the dot is the job at its end. Never add text or a transparent background (App Store rule)
+- **Test app** ("Servlex Dev", B630): the same mark, dark with a yellow dot, so nobody opens the wrong app.
+  Drawn from the same file by `scripts/brand-icons.mjs`
 - **Name**: Inter Semi Bold beside the icon, written "Servlex", drawn by `Logo` in `@jovi/ui`
 - **In the apps**: always `AppLogo` from `features/brand` (web and phone have their own), with
   `collapsed` for the icon alone. Never a letter in a square, never a second copy of the picture.
