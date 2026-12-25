@@ -1184,7 +1184,6 @@ export const en = {
   "customers.drawer.error": "Jobs couldn't load",
   "customers.company": "Company",
   "customers.email": "Email",
-  "customers.emailAddedBy": "Added by {name}",
   "customers.properties": "Properties",
   "customers.property": "Property {number}",
   "customers.edit": "Edit",

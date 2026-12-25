@@ -8,9 +8,9 @@ customer panel (`design/v4/side-panel/web-customer.png`, plus B620) and the phon
 
 No new column. The database knows already:
 
-| Email came from                                                | Known by                                                                                                              |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| A close, a new job, a job a tech added, an edit                | the newest `audit.log` row of the customer with `email` in `changed_columns`: its `actor_user_id`                     |
+| Email came from                                                | Known by                                                                                                                                                                 |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A close, a new job, a job a tech added, an edit                | the newest `audit.log` row of the customer with `email` in `changed_columns`: its `actor_user_id`                                                                        |
 | An undone add, which put back the email another tech had typed | the `audit.log` row of that tech's `jobs.tech_adds` whose `filled` gained `email`, not older than the customer's row: its `added_by`. The customer's row names who undid |
 
 So the add is asked first, then the customer's row. From the log, not from `filled` as it is now: the owner saving that same

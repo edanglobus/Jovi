@@ -74,7 +74,7 @@ function Email({ card: { email, emailAddedBy } }: { card: CustomerCard }) {
       {email}
       {emailAddedBy ? (
         <span className="block text-text-tertiary">
-          {t("customers.emailAddedBy", { name: personName(emailAddedBy.name) })}
+          {t("jobs.detail.addedBy", { name: personName(emailAddedBy.name) })}
         </span>
       ) : null}
     </>

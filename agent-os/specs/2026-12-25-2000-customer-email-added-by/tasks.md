@@ -12,5 +12,5 @@ Traces: backlog row B596; `2026-12-24-0620-customer-email-after-close` ("What st
 - [x] 4. Green, API: `customers.repo.ts` (`cardFields`, `toCard`)
 - [x] 5. Green, apps: `CustomerDrawer`, `customerFacts`, the two texts; measure the bundle
 - [x] 6. `supabase/AGENTS.md`: one line next to B496
-- [ ] 7. Look at the web panel, wide and at 393 px
+- [x] 7. Look at the web panel, wide and at 393 px (built app, real API and database)
 - [ ] 8. `pnpm verify` and `test:db` green, reviewers (code, spec, security, db), retro, PR ready
