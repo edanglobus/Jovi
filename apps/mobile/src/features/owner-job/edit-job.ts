@@ -4,6 +4,8 @@
 // B311 (design 252:9008): the job type sheet. A new type sends jobTypeId with its fields (B622);
 // its length follows the type unless Length is picked after it.
 // Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button
+// B628: the address, price, notes and Urgent too; the rules are shared with the web.
+// Spec: agent-os/specs/2026-12-26-0300-edit-whole-job
 import {
   type ApiResult,
   businessClock,
@@ -14,7 +16,11 @@ import {
   type FieldDefinition,
   formatTime,
   type JobDetail,
+  type JobEditExtras,
   type JobType,
+  jobEditExtraChanges,
+  jobEditExtraProblems,
+  jobEditExtras,
   jobLengthMinutesSchema,
   type TypedFields,
   typedFieldProblems,
@@ -59,7 +65,9 @@ export interface EditJobView {
   jobTypeSheetOpen: boolean;
   /** What is typed in the job type's own fields (B622). */
   customFields: TypedFields;
-  /** Problems of those fields, by request path. */
+  /** Address, price, notes and Urgent. */
+  extras: JobEditExtras;
+  /** Problems of those fields and the extras, by request path. */
   fieldErrors: Readonly<Record<string, string>>;
   /** A 400 on jobTypeId, or on a field that is not on the screen, shown under the job type card. */
   jobTypeProblem: string | null;
@@ -117,6 +125,7 @@ export function createEditJobFlow(options: {
   let lengthPicked = false;
   let sheetOpen = false;
   let customFields = typedFieldsOf(job.customFieldList);
+  let extras = jobEditExtras(job);
   let fieldErrors: Record<string, string> = {};
   /** The fields on the screen at the last save. */
   let shownFields: readonly FieldDefinition[] = [];
@@ -140,9 +149,11 @@ export function createEditJobFlow(options: {
 
   /** What stops a send, by field path. */
   function problemsOf(change: Partial<EditBody>): Record<string, string> {
-    // Untouched fields are not sent, so an older job may lack one its type asks for now.
-    if (change.jobTypeId === undefined) return {};
-    const problems = typedFieldProblems(customFields, shownFields);
+    const problems = {
+      ...jobEditExtraProblems(extras),
+      // Untouched fields are not sent, so an older job may lack one its type asks for now.
+      ...(change.jobTypeId !== undefined && typedFieldProblems(customFields, shownFields)),
+    };
     return Object.fromEntries(
       Object.entries(problems).map(([path, problem]) => [path, t(`newJob.problem.${problem}`)]),
     );
@@ -170,6 +181,7 @@ export function createEditJobFlow(options: {
         },
         jobTypeSheetOpen: sheetOpen,
         customFields,
+        extras,
         fieldErrors,
         jobTypeProblem: jobTypeProblem(fieldErrors, shownFields),
         date: dateText(shown, now, timeZone),
@@ -226,6 +238,13 @@ export function createEditJobFlow(options: {
       const { [`customFields.${key}`]: _, ...others } = fieldErrors;
       fieldErrors = others;
     },
+    editExtras(next: Partial<JobEditExtras>) {
+      extras = { ...extras, ...next };
+      const typed = Object.keys(next).map((key) => (key === "price" ? "quotedPriceCents" : key));
+      fieldErrors = Object.fromEntries(
+        Object.entries(fieldErrors).filter(([path]) => !typed.includes(path)),
+      );
+    },
     /** `fields`: the shown job type's own, once its list is read. */
     async save(fields: readonly FieldDefinition[] = []): Promise<EditOutcome> {
       shownFields = fields;
@@ -239,13 +258,14 @@ export function createEditJobFlow(options: {
         ...typeChange(fields),
         ...(timeChanged ? { scheduledAt } : {}),
         ...(lengthChanged ? { durationMinutes } : {}),
+        ...jobEditExtraChanges(job, extras),
       };
-      if (Object.keys(change).length === 0) return { kind: "unchanged" };
       const problems = problemsOf(change);
       if (Object.keys(problems).length > 0) {
         fieldErrors = problems;
         return { kind: "invalid", fieldErrors };
       }
+      if (Object.keys(change).length === 0) return { kind: "unchanged" };
       return send({ businessId: job.businessId, ...change });
     },
     /** After the overlap dialog: the same fields again, with allowOverlap. */
