@@ -620,6 +620,7 @@ conflict). New rows go at the bottom of this table.
 | B626 | Address suggestions near the business first, in every address field                                                                                                                                             | Web, Mobile  | B82                | blocked | In work on issue #914                                                              |
 | B627 | A job closed before its day shows on the day it closed, with the day it was planned for                                                                                                                         | Web, Mobile  | B521               | blocked | In work on issue #914                                                              |
 | B628 | UX fixes found in the same review                                                                                                                                                                               | Web, Mobile  | none               | blocked | In work on issue #914                                                              |
+| B630 | A test app of its own, "Servlex Dev": own id, name and icon beside the store app, and a `testflight` build profile                                                                                              | Mobile       | none               | done    |                                                                                    |
 
 Rules for editing this file:
 
