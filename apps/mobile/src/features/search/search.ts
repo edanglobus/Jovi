@@ -191,6 +191,20 @@ export function saveName(picks: SearchPicks): string {
     .join(" · ");
 }
 
+/** The contract's longest name of a set. */
+const MAX_SAVE_NAME = 60;
+
+/** `saveName` that fits: only the tech's name is cut, the other picks stay (B649). */
+function cutSaveName(picks: SearchPicks): string {
+  const { tech } = picks;
+  if (!tech) return saveName(picks);
+  const full = oneLine(tech.name);
+  const named = (name: string) => saveName({ ...picks, tech: { ...tech, name } });
+  const over = named(full).length - MAX_SAVE_NAME;
+  // oneLine again: it drops half an emoji and a space left by the cut.
+  return named(over > 0 ? `${oneLine(full.slice(0, -over - 1))}…` : full);
+}
+
 /** The picks as saved: the date stays relative, never fixed bounds. */
 export function savedFiltersOf(picks: SearchPicks): SavedJobFilters {
   return {
@@ -222,7 +236,7 @@ export function saveToggle(
 ): { label: string; on: boolean; saved: boolean } | null {
   if (pickedCount(picks) === 0) return null;
   const saved = isSaved(picks, sets);
-  return { label: t("search.saveAs", { name: saveName(picks) }), on: saved, saved };
+  return { label: t("search.saveAs", { name: cutSaveName(picks) }), on: saved, saved };
 }
 
 export type SaveSet = (body: {
@@ -251,7 +265,7 @@ async function savePicks(
   try {
     const saved = await save({
       businessId: ctx.businessId,
-      name: saveName(picks),
+      name: cutSaveName(picks),
       filters: savedFiltersOf(picks),
     });
     if (saved.ok) return null;

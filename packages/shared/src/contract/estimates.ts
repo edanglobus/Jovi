@@ -110,6 +110,12 @@ export const estimateSchema = z.object({
     .describe(
       "When its last email failed for good: the provider refused it, or every try failed. Null while it is being tried, once it goes out, after resendEstimate (until that fails too), and once the customer can't answer any more (decided, expired, replaced, job closed). Always null to a technician who added the job: the owner sees it (B532)",
     ),
+  emailWaitsUntil: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "When today's email limit holds its last email back: it goes out by itself after this time, so offer no resend. Null when nothing waits, and once that time has passed. Always null to a technician who added the job (B525)",
+    ),
   emailChanged: z
     .boolean()
     .describe(
@@ -303,7 +309,7 @@ export const resendEstimate = defineRoute({
   path: "/v1/estimates/{estimateId}/resend",
   tag: "jobs",
   summary:
-    "Email a sent estimate again, to the customer's saved email now, when its last email failed (emailFailedAt) or that email changed since (emailChanged). Else no second email goes out and it answers the estimate as it is. Lines, price and validUntil stay",
+    "Email a sent estimate again, to the customer's saved email now, when its last email failed (emailFailedAt) or that email changed since (emailChanged). Else no second email goes out, also while one waits for the next day (emailWaitsUntil), and it answers the estimate as it is. Lines, price and validUntil stay",
   access: "job.close",
   idempotent: true,
   params: z.object({ estimateId: z.uuid() }),

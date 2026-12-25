@@ -86,8 +86,10 @@ export interface InvoicesRepo {
     userId: string,
     input: OneInvoice,
   ): Promise<Result<InvoiceFile & { number: number }, InvoiceRefusal>>;
-  /** For the queue handler, with no caller. */
-  toEmail(input: OneInvoice): Promise<InvoiceToEmailAnswer>;
+  /** For the queue handler, with no caller. emailId: which email this is; only the newest goes out. */
+  toEmail(input: OneInvoice & { emailId: string }): Promise<InvoiceToEmailAnswer>;
+  /** For the queue handler, with no caller: the newest email waits until then (B525). */
+  holdEmail(input: OneInvoice & { emailId: string; until: Date }): Promise<void>;
   /** For the queue handlers, with no caller: how this email ended (B451). A failed newest email marks
    * the invoice and tells the owner once; one that went out clears the mark. */
   settleEmail(input: OneInvoice & { emailId: string; failed: boolean }): Promise<SettledEmail>;
@@ -110,6 +112,8 @@ export interface InvoiceToEmail {
   number: number;
   /** A newer version was sent since: its PDF is kept as history, not emailed. */
   replaced: boolean;
+  /** Another email was asked for since: only that one goes out (B525). */
+  newerEmail: boolean;
   /** `yyyy-mm-dd`, the send day in the business's time zone. */
   issuedOn: string;
   sentAt: string;

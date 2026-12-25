@@ -22,7 +22,14 @@ type ErrorBody = ApiError["error"];
 export type ApiResult<T> =
   | { ok: true; value: T }
   /** `cause`: the thrown error behind a network failure or a time limit, for the app's error report. */
-  | { ok: false; error: ErrorBody; status?: number; cause?: unknown };
+  | {
+      ok: false;
+      error: ErrorBody;
+      status?: number;
+      cause?: unknown;
+      /** From `Retry-After`: seconds until it is worth asking again. */
+      retryAfterSeconds?: number;
+    };
 
 type Input<S> = S extends z.ZodType ? z.input<S> : never;
 type Output<R extends RouteContract> = R["response"] extends { reads: infer S extends z.ZodType }
@@ -52,6 +59,8 @@ export interface ApiRequest {
 export interface ApiResponse {
   ok: boolean;
   status: number;
+  /** Optional, so a simple fake fits. */
+  headers?: { get(name: string): string | null };
   json(): Promise<unknown>;
 }
 
@@ -118,6 +127,16 @@ async function readJson(response: ApiResponse, stop: AbortController): Promise<u
     if (error instanceof NoAnswerInTime) throw error;
     return undefined;
   }
+}
+
+/**
+ * Only a whole number of seconds above 0. `Retry-After` may also be a date, which our API never
+ * sends, and over 9 digits is no real wait.
+ */
+function retryAfter({ headers }: ApiResponse): { retryAfterSeconds?: number } {
+  const text = headers?.get("retry-after") ?? "";
+  const seconds = /^\d{1,9}$/.test(text) ? Number(text) : 0;
+  return seconds > 0 ? { retryAfterSeconds: seconds } : {};
 }
 
 type Parts = { params: Record<string, unknown>; query: Record<string, unknown> | undefined };
@@ -202,7 +221,8 @@ export function createApiClient(options: ApiClientOptions) {
       if (response.status === 401) options.onUnauthorized(token);
       // The refusal is known: a body that is too late takes only its code and words.
       const body = await readJson(response, stop).catch(() => undefined);
-      return { ok: false, status: response.status, error: parseApiError(body) };
+      const error = parseApiError(body);
+      return { ok: false, status: response.status, error, ...retryAfter(response) };
     }
     return readAnswer<Output<R>>(route, response, stop);
   }

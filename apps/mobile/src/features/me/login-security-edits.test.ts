@@ -12,7 +12,7 @@ import {
   type RouteContract,
 } from "@jovi/shared";
 import { QueryClient } from "@tanstack/react-query";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, leave, open, start } from "../../../test/screen.fake";
 import AccountRoute from "../../app/login-security";
 import { createChangeEmailForm, createEmailChangeCodeForm } from "./change-email-form";
@@ -735,6 +735,82 @@ const editScreens = {
 };
 const kept = (run: { view: { fields: FieldView[] }; typed: string[] }) =>
   expect(run.view.fields.map((f) => f.value)).toEqual(run.typed);
+
+// Spec: agent-os/specs/2026-12-25-1947-help-and-email-limit
+describe("Email changes on the phone (B647)", () => {
+  const { env } = (
+    globalThis as unknown as { process: { env: Record<string, string | undefined> } }
+  ).process;
+  const zoneBefore = env.TZ;
+  /** Dec 25, 3:19:30 PM in New York, the phone's own zone here. */
+  const AT = new Date("2026-12-25T20:19:30Z");
+  const DAY_SECONDS = 24 * 60 * 60;
+  const FEW_MINUTES = "Too many tries. Wait a few minutes, then try again.";
+  const limited = (seconds: number, code = "rate_limited"): Answer => {
+    const wait = { retryAfterSeconds: seconds };
+    return { ...fail(429, code), ...wait };
+  };
+  const ask = async (answer: Answer) => {
+    const { form, onSent } = emailForm([answer], createEmailChangeDraft(), fakeClock(AT));
+    await typeEmail(form);
+    return { view: form.view(), onSent };
+  };
+  /** "Send a new code" pressed at `AT`, with the digits typed. */
+  const askAgain = async (answer: Answer) => {
+    const { form, clock, calls } = await codeStep([answer]);
+    clock.move((AT.getTime() - clock.now().getTime()) / 1000);
+    form.change(CODE);
+    await form.resend();
+    expect(calls.map((one) => one.id)).toEqual(["requestEmailChange"]);
+    return form.view();
+  };
+
+  beforeEach(() => {
+    env.TZ = "America/New_York";
+  });
+  afterEach(() => {
+    if (zoneBefore === undefined) delete env.TZ;
+    else env.TZ = zoneBefore;
+  });
+
+  it('Given it is Dec 25, 3:19:30 PM on the phone and the API answers 429 with a wait of 24 hours, when an email change is asked for, then "Too many tries. Try again on Dec 26 at 3:20 PM." shows and the new email is kept', async () => {
+    const { view, onSent } = await ask(limited(DAY_SECONDS));
+
+    expect(view.message).toBe("Too many tries. Try again on Dec 26 at 3:20 PM.");
+    expect(fieldOf(view, "email").value.trim()).toBe(NEW_EMAIL);
+    expect(onSent).not.toHaveBeenCalled();
+  });
+
+  it('Given the same answer to "Send a new code", then the same line shows on the code page and the typed digits stay', async () => {
+    const view = await askAgain(limited(DAY_SECONDS));
+
+    expect(view.message).toBe("Too many tries. Try again on Dec 26 at 3:20 PM.");
+    expect(view.digits).toBe(CODE);
+  });
+
+  it("Given a wait that ends on a whole minute, then that minute shows, not the next one", async () => {
+    const { view } = await ask(limited(30));
+
+    expect(view.message).toBe("Too many tries. Try again on Dec 25 at 3:20 PM.");
+  });
+
+  // A guard: it holds today.
+  it('Given a 429 `rate_limited` with no wait, then "Too many tries. Wait a few minutes, then try again." shows as before', async () => {
+    const first = await ask(fail(429, "rate_limited"));
+    const again = await askAgain(fail(429, "rate_limited"));
+
+    expect([first.view.message, again.message]).toEqual([FEW_MINUTES, FEW_MINUTES]);
+  });
+
+  // A guard: it holds today. The answer has a wait too, so the code picks the words, not the number.
+  it("Given a `resend_too_soon` answer, then its own words show as before", async () => {
+    const first = await ask(limited(20, "resend_too_soon"));
+    const again = await askAgain(limited(20, "resend_too_soon"));
+
+    const words = "Wait a few seconds, then try again.";
+    expect([first.view.message, again.message]).toEqual([words, words]);
+  });
+});
 
 describe("Every edit screen (B278)", () => {
   it("Given a `login_failed` answer, when it shows, then every password field is emptied to be typed again, and the username or new email is kept (D5)", async () => {

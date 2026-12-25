@@ -1,7 +1,7 @@
 // What the close screen does with the answer (F4). The numbers shown are the API's, never the
 // app's own split. Spec: agent-os/specs/2026-12-14-1620-close-job-screens
 // What an answer means moved down to @jovi/shared, for the web too (B321).
-import { type Cents, formatMoney, type JobClose } from "@jovi/shared";
+import { type Cents, formatMoney, hasNoSplit, type JobClose } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { t } from "../../i18n";
 
@@ -10,6 +10,7 @@ export { type CloseOutcome, closeOutcome } from "@jovi/shared";
 export type BalanceMove = { kind: "owed_to_you" | "you_owe" | "none"; cents: Cents };
 
 export type ClosedSummary =
+  | { kind: "no_split"; paidCents: Cents }
   | { kind: "done"; paidCents: Cents; keepCents: Cents; move: BalanceMove }
   | { kind: "canceled" };
 
@@ -22,6 +23,9 @@ export function balanceMove(cents: number): BalanceMove {
 
 export function closedSummary(close: JobClose): ClosedSummary {
   if (!close.money) return { kind: "canceled" };
+  if (hasNoSplit(close.money)) {
+    return { kind: "no_split", paidCents: close.money.amountCents as Cents };
+  }
   return {
     kind: "done",
     paidCents: close.money.amountCents as Cents,
@@ -46,7 +50,17 @@ export function splitLines(keepCents: number, move: BalanceMove): MoneyLine[] {
   ];
 }
 
-export const closedLines = (summary: Extract<ClosedSummary, { kind: "done" }>): MoneyLine[] => [
+/** An owner did the job: one line with the whole amount, parts and all; nothing goes between them and the business (B641). */
+export const noSplitLine = (amountCents: number): MoneyLine => ({
+  key: "business",
+  label: t("close.toBusiness"),
+  amount: formatMoney(amountCents as Cents),
+  look: "positive",
+});
+
+export const closedLines = (summary: Exclude<ClosedSummary, { kind: "canceled" }>): MoneyLine[] => [
   { key: "paid", label: t("close.paid"), amount: formatMoney(summary.paidCents) },
-  ...splitLines(summary.keepCents, summary.move),
+  ...(summary.kind === "no_split"
+    ? [noSplitLine(summary.paidCents)]
+    : splitLines(summary.keepCents, summary.move)),
 ];

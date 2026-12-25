@@ -3,7 +3,13 @@
 import { type ApiClient, setUsername, usernameSchema } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { t } from "../../i18n";
-import { callSafely, createEditState, type EditButton, type EditFieldView } from "./edit-form";
+import {
+  callSafely,
+  createEditState,
+  type EditButton,
+  type EditFieldView,
+  editMessageKey,
+} from "./edit-form";
 import { myLoginKey } from "./login-security";
 
 type FieldKey = "username" | "password";
@@ -74,7 +80,7 @@ export function createChangeUsernameForm(deps: {
         state.values.password = "";
         state.mark("password", "me.login.edit.passwordWrong");
       } else if (code === "username_taken") state.mark("username", "me.login.changeUsername.taken");
-      else state.say(code);
+      else state.say(t(editMessageKey(code)));
       state.setSending(false);
     },
   };

@@ -5,6 +5,7 @@ import {
   A,
   address,
   badge,
+  bannerOf,
   button,
   cached,
   cardOf,
@@ -247,5 +248,49 @@ describe("failed email", () => {
     expect(badge()).toBe("Unpaid");
     expect(button("See version 2")).toBeDefined();
     expect(shown()).toContain(EMAIL);
+  });
+});
+
+// B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+describe("an email that waits", () => {
+  const WAITING = /the email is waiting/i;
+  const waiting = { emailWaitsUntil: "2026-12-23T00:01:00.000Z" };
+
+  it('Given a waiting invoice, when its page shows, then a warning banner says "The email is waiting" and has no Resend; the invoice\'s own Resend stays', async () => {
+    for (const status of ["sent", "paid"] as const) {
+      await openWith(InvoicePage, invoice({ status, ...waiting }));
+
+      const banner = bannerOf(WAITING);
+
+      expect(words(banner)).toMatch(/the email limit is reached/i);
+      expect(banner?.querySelector("button")).toBeNull();
+      expect(emailBanner()).toBeUndefined();
+      expect(pressable()).toContain("Resend");
+    }
+  });
+
+  it("Given a business in Texas and a wait until 00:01 UTC, when the banner shows, then it says 6:01 PM of the day before that UTC day", async () => {
+    await openWith(InvoicePage, invoice(waiting));
+
+    expect(words(bannerOf(WAITING))).toMatch(/6:01 PM.*Dec(ember)? 22/);
+  });
+
+  it("Given a draft over a version whose email waits, when the page shows, then the banner names that version", async () => {
+    const first = invoice(waiting);
+
+    await openWith(InvoicePage, first, draftOver(first));
+
+    expect(badge()).toBe("Draft");
+    expect(words(bannerOf(WAITING))).toMatch(/version 1: the email is waiting/i);
+  });
+
+  it('Given a waiting invoice, when Resend is pressed and the answer still has the mark, then the line says "The email is already waiting"', async () => {
+    await openWith(InvoicePage, invoice(waiting));
+
+    await press(button("Resend"));
+
+    expect(sentTo("resendInvoice")).toHaveLength(1);
+    expect(news()).toContain("The email is already waiting");
+    expect(news()).not.toMatch(/emailing it again/i);
   });
 });

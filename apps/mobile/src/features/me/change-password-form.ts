@@ -2,7 +2,13 @@
 // API keeps this session and ends the others (the notice says so).
 import { type ApiClient, changePassword } from "@jovi/shared";
 import { t } from "../../i18n";
-import { callSafely, createEditState, type EditButton, type EditFieldView } from "./edit-form";
+import {
+  callSafely,
+  createEditState,
+  type EditButton,
+  type EditFieldView,
+  editMessageKey,
+} from "./edit-form";
 
 type FieldKey = "current" | "new";
 
@@ -63,7 +69,7 @@ export function createChangePasswordForm(deps: {
         state.mark("current", "me.login.edit.passwordWrong");
       } else if (code === "password_rejected")
         state.mark("new", "me.login.changePassword.rejected");
-      else state.say(code);
+      else state.say(t(editMessageKey(code)));
       state.setSending(false);
     },
   };

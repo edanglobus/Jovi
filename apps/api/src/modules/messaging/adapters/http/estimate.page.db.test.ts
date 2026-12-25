@@ -4,7 +4,8 @@
 // supabase/tests/estimate_approve_page.sql, the daily cap in platform/email-cap.db.test.ts.
 // Spec: agent-os/specs/2026-12-23-1332-estimate-approve-page, and for a corrected email (B533)
 // agent-os/specs/2026-12-23-2046-estimate-link-email, for one that failed or is resent (B532)
-// agent-os/specs/2026-12-23-2155-estimate-email-failed
+// agent-os/specs/2026-12-23-2155-estimate-email-failed, for one that waits for the next day (B525)
+// agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Estimate, ListedNotification, NotificationSetting } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -54,13 +55,14 @@ function makeWorld(database = pool) {
   const email = createFakeEmailSender();
   const push = createFakePushSender();
   const lines: string[] = [];
-  const provider = { down: false, refuses: false };
+  const provider = { down: false, refuses: false, quota: false };
   const app = db.app({
     db: database,
     email: {
       send: async (message: EmailMessage) => {
         if (provider.down) throw new EmailSendFailed("unavailable", 503);
         if (provider.refuses) throw new EmailSendFailed("rejected", 422);
+        if (provider.quota) throw new EmailSendFailed("quota", 429);
         return email.send(message);
       },
     },
@@ -1299,37 +1301,54 @@ describe("estimate link after the email is corrected (B533)", () => {
   });
 });
 
+const resend = (s: Shop, id: string, who: Person = s.olive, key?: string) =>
+  callAs(s.world, who, "POST", `/v1/estimates/${id}/resend`, { businessId: s.businessId }, key);
+const readAs = async (s: Shop, id: string, who: Person = s.olive) =>
+  estimateOf(await callAs(s.world, who, "GET", `/v1/estimates/${id}?businessId=${s.businessId}`));
+const marksOf = ({ emailFailedAt, emailChanged }: Estimate) => ({ emailFailedAt, emailChanged });
+const NO_MARK = { emailFailedAt: null, emailChanged: false };
+const mailedTo = (world: World) => world.mails().map((mail) => mail.to);
+const toldOwner = async (s: Shop, jobId: string) => {
+  const rows = await db.admin`
+    select user_id from messaging.notifications
+     where job_id = ${jobId} and category = 'estimate_email_failed'`;
+  return rows.map((row) => (row.user_id === s.olive.userId ? "olive" : "someone else"));
+};
+/** Sent while the provider refuses: its answer already has the mark. */
+async function failedFor(s: Shop) {
+  const jobId = await newJob(s);
+  s.world.provider.refuses = true;
+  const estimate = await sentFor(s, jobId);
+  s.world.provider.refuses = false;
+  expect(estimate.emailFailedAt).not.toBeNull();
+  expect(Date.now() - Date.parse(estimate.emailFailedAt ?? "")).toBeLessThan(10_000);
+  return { jobId, estimate };
+}
+/** A job Ann added herself, with Sarah's email. */
+async function addedByAnn(s: Shop) {
+  const jobId = randomUUID();
+  await expectStatus(
+    await callAs(s.world, s.ann, "POST", "/v1/own-jobs", {
+      id: jobId,
+      businessId: s.businessId,
+      phone: nextPhone(),
+      customerEmail: SARAH,
+      address: "12 Oak St, Austin",
+      jobTypeId: await jobTypeOf(s),
+      customFields: {},
+    }),
+    201,
+  );
+  return jobId;
+}
+
 // B532: an estimate email that failed for good, or went to an address that is not saved any more.
 // Spec: agent-os/specs/2026-12-23-2155-estimate-email-failed
 describe("resend of a failed or outdated estimate email (B532)", () => {
-  const resend = (s: Shop, id: string, who: Person = s.olive, key?: string) =>
-    callAs(s.world, who, "POST", `/v1/estimates/${id}/resend`, { businessId: s.businessId }, key);
-  const readAs = async (s: Shop, id: string, who: Person = s.olive) =>
-    estimateOf(await callAs(s.world, who, "GET", `/v1/estimates/${id}?businessId=${s.businessId}`));
-  const marksOf = ({ emailFailedAt, emailChanged }: Estimate) => ({ emailFailedAt, emailChanged });
-  const NO_MARK = { emailFailedAt: null, emailChanged: false };
-  const mailedTo = (world: World) => world.mails().map((mail) => mail.to);
-  const toldOwner = async (s: Shop, jobId: string) => {
-    const rows = await db.admin`
-      select user_id from messaging.notifications
-       where job_id = ${jobId} and category = 'estimate_email_failed'`;
-    return rows.map((row) => (row.user_id === s.olive.userId ? "olive" : "someone else"));
-  };
   async function refusedWith(response: Response, status: number, code: string) {
     await expectStatus(response, status);
     expect(((await response.json()) as ApiError).error.code).toBe(code);
   }
-  /** Sent while the provider refuses: its answer already has the mark. */
-  async function failedFor(s: Shop) {
-    const jobId = await newJob(s);
-    s.world.provider.refuses = true;
-    const estimate = await sentFor(s, jobId);
-    s.world.provider.refuses = false;
-    expect(estimate.emailFailedAt).not.toBeNull();
-    expect(Date.now() - Date.parse(estimate.emailFailedAt ?? "")).toBeLessThan(10_000);
-    return { jobId, estimate };
-  }
-
   it("Given a failed email, when it is resent, then one email goes out, the mark is null, and status, `updatedAt` and `validUntil` stay; when that fails too, there is one more notice", async () => {
     const world = makeWorld();
     const s = await shop(world);
@@ -1507,19 +1526,7 @@ describe("resend of a failed or outdated estimate email (B532)", () => {
   it("Given a tech who added the job, when the email failed or was corrected, then they read null and false, also when they resend it, and the owner the marks", async () => {
     const world = makeWorld();
     const s = await shop(world);
-    const jobId = randomUUID();
-    await expectStatus(
-      await callAs(world, s.ann, "POST", "/v1/own-jobs", {
-        id: jobId,
-        businessId: s.businessId,
-        phone: nextPhone(),
-        customerEmail: SARAH,
-        address: "12 Oak St, Austin",
-        jobTypeId: await jobTypeOf(s),
-        customFields: {},
-      }),
-      201,
-    );
+    const jobId = await addedByAnn(s);
     const draft = await draftFor(s, jobId);
     world.provider.refuses = true;
     const sentByAnn = await estimateOf(await send(s, draft.id, s.ann));
@@ -1579,6 +1586,145 @@ describe("resend of a failed or outdated estimate email (B532)", () => {
       expect(log).not.toContain(email);
       expect(log).not.toContain(createHash("sha256").update(email).digest("hex"));
     }
+  });
+});
+
+// B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+describe("an estimate email that waits for the next day (B525)", () => {
+  /** One minute past the next UTC midnight. */
+  const nextDay = () => {
+    const now = new Date();
+    return new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 1),
+    ).toISOString();
+  };
+  const waitOf = ({ emailFailedAt, emailWaitsUntil }: Estimate) => ({
+    emailFailedAt,
+    emailWaitsUntil,
+  });
+  const NOTHING = { emailFailedAt: null, emailWaitsUntil: null };
+  const waits = () => ({ emailFailedAt: null, emailWaitsUntil: nextDay() });
+  /** Another customer's estimate opens the day's count, which is then set to the cap. */
+  async function fullDay(s: Shop) {
+    await sent(s, { email: "first@example.com" });
+    await db.admin`update platform.rate_limit_counters set hits = 40 where name = 'email_total'`;
+  }
+  /** Sent while Resend's quota is used up; the quota has room again after. */
+  async function waitingFor(s: Shop) {
+    const jobId = await newJob(s);
+    s.world.provider.quota = true;
+    const estimate = await sentFor(s, jobId);
+    s.world.provider.quota = false;
+    expect(mailedTo(s.world)).toEqual([]);
+    return { jobId, estimate };
+  }
+
+  it("Given a full day, when an estimate is sent, then the answer has `emailWaitsUntil` one minute past the next UTC midnight and `emailFailedAt` null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    await fullDay(s);
+
+    const estimate = await sentFor(s, await newJob(s));
+
+    expect(waitOf(estimate)).toEqual(waits());
+    expect(await readAs(s, estimate.id)).toEqual(estimate);
+    expect(mailedTo(world)).toEqual(["first@example.com"]);
+  });
+
+  it("Given Resend's quota is used up, when an estimate email is tried, then it has `emailWaitsUntil` too", async () => {
+    const s = await shop(makeWorld());
+
+    const { estimate } = await waitingFor(s);
+
+    expect(waitOf(estimate)).toEqual(waits());
+  });
+
+  it("Given a waiting email, when it goes out the next day, then `emailWaitsUntil` and `emailFailedAt` are null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { estimate } = await waitingFor(s);
+
+    await runDue(world);
+
+    expect(estimate.emailWaitsUntil).not.toBeNull();
+    expect(mailedTo(world)).toEqual([SARAH]);
+    expect(waitOf(await readAs(s, estimate.id))).toEqual(NOTHING);
+  });
+
+  it("Given a waiting email, when it fails for good the next day, then `emailFailedAt` is set, `emailWaitsUntil` is null and the owner is told once", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate } = await waitingFor(s);
+    world.provider.refuses = true;
+
+    await runDue(world);
+    await runDue(world);
+
+    expect(estimate.emailWaitsUntil).not.toBeNull();
+    expect(waitOf(await readAs(s, estimate.id))).toEqual({
+      emailFailedAt: expect.any(String),
+      emailWaitsUntil: null,
+    });
+    expect(await toldOwner(s, jobId)).toEqual(["olive"]);
+  });
+
+  it("Given a waiting estimate, when Resend is asked, then it answers 200 with the mark, no event is added, and one email goes out the next day", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { estimate } = await waitingFor(s);
+
+    const resent = await estimateOf(await resend(s, estimate.id));
+    const queued = (await events(s, "EstimateSent")).length;
+    await runDue(world);
+
+    expect(resent).toEqual(estimate);
+    expect(waitOf(resent)).toEqual(waits());
+    expect(queued).toBe(1);
+    expect(mailedTo(world)).toEqual([SARAH]);
+  });
+
+  it("Given a waiting estimate whose customer's email changed, when it is read, then `emailChanged` is false; a Resend adds nothing, and the one email goes to the new address", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, estimate } = await waitingFor(s);
+    await correct(s, jobId);
+
+    const seen = await readAs(s, estimate.id);
+    const resent = await estimateOf(await resend(s, estimate.id));
+    const queued = (await events(s, "EstimateSent")).length;
+    await runDue(world);
+
+    for (const one of [seen, resent]) {
+      expect({ ...waitOf(one), changed: one.emailChanged }).toEqual({ ...waits(), changed: false });
+    }
+    expect(queued).toBe(1);
+    expect(mailedTo(world)).toEqual([NEW]);
+  });
+
+  it("Given a failed estimate on a full day, when it is resent, then `emailFailedAt` is null and `emailWaitsUntil` is set once the email is tried", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { estimate } = await failedFor(s);
+    await fullDay(s);
+
+    // A resend tries the email before it answers.
+    const resent = await estimateOf(await resend(s, estimate.id));
+
+    expect(waitOf(resent)).toEqual(waits());
+  });
+
+  it("Given the tech who added the job, when they read, send or resend its estimate, then `emailWaitsUntil` is null, and the owner reads it", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const draft = await draftFor(s, await addedByAnn(s));
+    world.provider.quota = true;
+
+    const sentByAnn = await estimateOf(await send(s, draft.id, s.ann));
+    const readByAnn = await readAs(s, draft.id, s.ann);
+    const resentByAnn = await estimateOf(await resend(s, draft.id, s.ann));
+
+    expect([sentByAnn, readByAnn, resentByAnn].map(waitOf)).toEqual([NOTHING, NOTHING, NOTHING]);
+    expect(waitOf(await readAs(s, draft.id))).toEqual(waits());
   });
 });
 

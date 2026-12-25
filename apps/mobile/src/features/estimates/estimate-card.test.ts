@@ -82,6 +82,8 @@ describe("the Estimate card on a job", () => {
   it.each([
     ["email failed", { emailFailedAt: FAILED_AT }, "The email didn't go out"],
     ["customer's email changed", { emailChanged: true }, "Customer's email changed"],
+    // B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+    ["email waits", { emailWaitsUntil: "2026-12-23T00:01:00.000Z" }, "The email is waiting"],
   ])(
     "Given a sent estimate whose %s, when the card shows, then it says so",
     async (_, mark, line) => {

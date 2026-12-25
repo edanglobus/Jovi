@@ -155,6 +155,37 @@ describe("customer email in customerSchema (B124)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+describe("emailAddedBy on the customer card (B596)", () => {
+  it("Given a card with no `emailAddedBy` (an older API), then the contract still takes it; given one, then it is kept", () => {
+    const older = {
+      id: CARLA,
+      businessId: BUSINESS,
+      phone: "+15551234567",
+      name: "Carla",
+      company: null,
+      properties: [],
+      pastJobCount: 2,
+      lastAddress: null,
+      email: "carla@example.com",
+      spentCents: 0,
+      lastJob: null,
+      createdAt: "2026-12-15T16:00:00.000Z",
+    };
+    const cards = [
+      older,
+      { ...older, emailAddedBy: null },
+      { ...older, emailAddedBy: { name: null } },
+      { ...older, emailAddedBy: { name: "Dani Reyes" } },
+    ];
+
+    const parsed = cards.map((card) => customerCardSchema.safeParse(card).data);
+
+    expect(parsed).toEqual(cards);
+    expect(Object.keys(customerSchema.shape)).not.toContain("emailAddedBy");
+  });
+});
+
 // Spec: agent-os/specs/2026-12-19-0425-customer-email-field (B133, #310)
 describe("getJobWork customer email contract", () => {
   it("Given a getJobWork answer whose customer has email null, when it is checked, then it is accepted", () => {

@@ -1,20 +1,29 @@
-// Invitation screen (design 210:9005), opened by a jovi://join#t= link. Not signed in: names the
+// Invitation screen (design 210:9005), opened by a jovi://join#t= link, or by Join a team (`paste`),
+// which asks for the link first. Not signed in: names the
 // business and offers log in or create account, keeping the token in memory. Signed in: the Join
 // sheet. No inviter name or percent (#539). Words come from ../join-invite.ts.
 import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSignedIn } from "../../auth";
 import { JoinSheet } from "../components/JoinSheet";
+import { PasteInvite } from "../components/PasteInvite";
 import { useInvitation, useOpenedInviteToken } from "../hooks/use-join-invite";
 import { inviteTokens, notNow, startSignIn } from "../join-invite";
 
 export function InvitationScreen() {
   const router = useRouter();
   const signedIn = useSignedIn();
-  const token = useOpenedInviteToken();
+  // The phone keeps the last link, so Join a team never looks at it. The pasted token stays here.
+  const isPasting = useLocalSearchParams<{ paste?: string }>().paste !== undefined;
+  const opened = useOpenedInviteToken();
+  const [pasted, setPasted] = useState<string | null>(null);
+  const token = isPasting ? pasted : opened;
   const home = () => router.replace("/");
+
+  if (isPasting && !token) return <PasteInvite onToken={setPasted} />;
 
   if (signedIn && token) {
     return (

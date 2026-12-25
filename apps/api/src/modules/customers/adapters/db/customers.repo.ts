@@ -2,7 +2,7 @@
 // customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
 // B25; search last address and last job 20261215064100, B105; by_id money
 // and last job 20261223223000, B502), customers.edit (20261223230000, B503).
-// Company and properties: 20261225230000 (B620).
+// Company and properties: 20261225230000 (B620). Who typed the email: 20261226140000 (B596).
 import {
   type Customer,
   type CustomerCard,
@@ -124,13 +124,19 @@ const searchAnswer = z
   .transform((a): CustomerSearchRows => a);
 
 /** The card: customers.by_id and customers.edit answer the same fields. */
-const cardFields = { ...customerFields, ...moneyFields, created_at: utcTime };
+const cardFields = {
+  ...customerFields,
+  ...moneyFields,
+  created_at: utcTime,
+  email_added_by: z.object({ name: z.string().nullable() }).nullable(),
+};
 
 const toCard = (c: z.infer<z.ZodObject<typeof cardFields>>): CustomerCard => ({
   ...toCustomer(c),
   spentCents: c.spent_cents,
   lastJob: c.last_job,
   createdAt: c.created_at,
+  emailAddedBy: c.email_added_by,
 });
 
 const byIdAnswer = z.discriminatedUnion("outcome", [
