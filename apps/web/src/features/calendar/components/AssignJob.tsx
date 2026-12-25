@@ -1,10 +1,10 @@
 // The Assign drawer for one job, outside the calendar page (B346, Today's Assign). It reads the
 // calendar of the job's own day for what the drawer needs.
 import type { Calendar, CalendarJob } from "@jovi/shared";
-import { Drawer } from "@jovi/ui/web";
-import { useState } from "react";
+import { Button, Drawer } from "@jovi/ui/web";
+import { useEffect, useState } from "react";
 import { t } from "../../../i18n";
-import { Button, muted, text } from "../../ui";
+import { muted, text } from "../../ui";
 import { drawerKind } from "../assign";
 import { type AssignStart, useAssign } from "../hooks/use-assign";
 import { useCalendar } from "../hooks/use-calendar";
@@ -28,11 +28,18 @@ export interface AssignJobProps {
 }
 
 export function AssignJob({ jobId, day, title, ...open }: AssignJobProps) {
-  const { calendar, state, retry } = useCalendar("day", day);
+  const { calendar, state, isRefused, retry } = useCalendar("day", day);
   // Kept once found: a tech may take the job, or its time may move, while the drawer is open.
   const [job, setJob] = useState<CalendarJob | null>(null);
   const found = calendar?.jobs.find((one) => one.id === jobId && drawerKind(one.status) !== null);
   if (!job && found) setJob(found);
+  // The kept job has the customer's name and address, so a refused day closes the drawer.
+  const isLost = job !== null && isRefused;
+  const { onClose } = open;
+  useEffect(() => {
+    if (isLost) onClose();
+  }, [isLost, onClose]);
+  if (isLost) return null;
   if (job) {
     return <OpenJob job={job} calendar={calendar} {...open} />;
   }
@@ -57,7 +64,7 @@ export function AssignJob({ jobId, day, title, ...open }: AssignJobProps) {
           <p style={{ ...text("subhead"), ...muted, margin: 0, flex: 1 }}>
             {t("calendar.assign.cantOpen")}
           </p>
-          <Button variant="ghost" onPress={retry}>
+          <Button variant="secondary" size="sm" onClick={() => retry()}>
             {t("calendar.assign.tryAgain")}
           </Button>
         </div>

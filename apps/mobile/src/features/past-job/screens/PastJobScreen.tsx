@@ -50,11 +50,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
           tone={card.tone}
           title={card.title}
           body={card.body}
-          action={
-            card.action
-              ? { label: card.action.label, variant: "accent", onPress: past.refetch }
-              : null
-          }
+          action={card.action ? { label: card.action.label, onPress: past.refetch } : null}
         />
       </SafeAreaView>
     );

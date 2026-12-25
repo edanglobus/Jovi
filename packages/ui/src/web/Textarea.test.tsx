@@ -24,6 +24,15 @@ describe("@jovi/ui/web Textarea", () => {
     expect(id).toBeTruthy();
     expect(out.match(/<textarea[^>]*>/)?.[0]).toContain(`aria-describedby="${id}"`);
   });
+
+  it("Given the web Textarea, then its placeholder is text-text-quaternary, not text-text-placeholder", () => {
+    const out = renderToStaticMarkup(<Textarea label="Note" placeholder="Add a note" />);
+
+    const field = out.match(/<textarea[^>]*>/)?.[0] ?? "";
+
+    expect(field).toContain("placeholder:text-text-quaternary");
+    expect(field).not.toContain("text-text-placeholder");
+  });
 });
 
 describe("@jovi/ui/web Input align", () => {

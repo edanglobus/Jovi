@@ -194,7 +194,8 @@ describe("a view that drops done jobs", () => {
     await press(inPanel("Back to the job"));
 
     expect(said.text).toContain(CHANGED);
-    expect(said.amount).toBe("130.00");
+    // The quote is the job's own amount, so it goes too (B566); a typed one stays (jobs-after-refusal).
+    expect(said.amount).toBe("");
     expect(panel()).not.toContain("5 Hill Dr");
   });
 
@@ -601,27 +602,32 @@ describe("the parts question", () => {
     expect(words(question())).toContain(CHANGED);
   });
 
-  it("Given Close anyway is on its way, when it fails, then Try again sends the same yes; given the quote changed the amount meanwhile, then it asks again and sends nothing", async () => {
-    const sent = () => sentTo("closeJob").map(({ input }) => input.body);
-    const sendAnyway = async (quotedPriceCents: number) => {
-      const row = await filled();
-      await addPart("Safe", "200.00", 1, "tech");
-      await press(closeButton());
-      const answer = holdClose();
-      api.sent.length = 0;
-      await press(named(document.body, "Close anyway"));
-      api.answers.getJobDetail = detailsOf([row], { quotedPriceCents });
-      await readAgain();
-      await answer(failed("rate_limited"));
-      await press(inPanel("Try again"));
-    };
+  const YES = { amountCents: 13_000, confirmPartsAboveAmount: true };
+  const sent = () => sentTo("closeJob").map(({ input }) => input.body);
+  /** Close anyway on its way while the job is read with this quote; it fails, and Try again is pressed. */
+  const sendAnyway = async (quotedPriceCents: number) => {
+    const row = await filled();
+    await addPart("Safe", "200.00", 1, "tech");
+    await press(closeButton());
+    const answer = holdClose();
+    api.sent.length = 0;
+    await press(named(document.body, "Close anyway"));
+    api.answers.getJobDetail = detailsOf([row], { quotedPriceCents });
+    await readAgain();
+    await answer(failed("rate_limited"));
+    await press(inPanel("Try again"));
+  };
+
+  it("Given Close anyway is on its way, when it fails, then Try again sends the same yes", async () => {
     await sendAnyway(13_000);
-    const same = sent();
+
+    expect(sent()).toMatchObject([YES, YES]);
+  });
+
+  it("Given Close anyway is on its way and the quote changed the amount meanwhile, when it fails, then Try again asks again and sends nothing", async () => {
     await sendAnyway(15_000);
 
-    const yes = { amountCents: 13_000, confirmPartsAboveAmount: true };
-    expect(same).toMatchObject([yes, yes]);
-    expect(sent()).toMatchObject([yes]);
+    expect(sent()).toMatchObject([YES]);
     expect(words(document.body)).toContain("Are you sure?");
   });
 });

@@ -49,6 +49,13 @@ function adapter(userId: string): PhotoDevice {
       if (file.exists) file.delete();
     },
     keptUri: (name) => keptPhotoUri(name, folder().uri),
+    async keptNames() {
+      const dir = folder();
+      // No folder until the first photo is kept.
+      const names = dir.exists ? dir.list().map((entry) => entry.name) : [];
+      // By name: the phone may list the folder under another path (iOS: /private/var for /var).
+      return names.filter((name) => keptPhotoUri(name, dir.uri) !== null);
+    },
     exists: async (uri) => new File(uri).exists,
     sha256: async (bytes) =>
       hex(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, bytes as BufferSource)),

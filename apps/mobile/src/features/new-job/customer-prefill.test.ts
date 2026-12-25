@@ -36,7 +36,7 @@ const lockout: JobType = {
 
 const savedDraft: NewJobDraft = {
   ...emptyDraft(JOB),
-  phone: "(555) 123-4567",
+  phone: "555-123-4567",
   customerName: "Carla",
   street: "9 Oak Ave",
   aptNote: "Apt 4B",
@@ -130,6 +130,8 @@ describe("New job filled from the customer", () => {
       pastJobCount: 3,
       lastAddress: "1 Old Rd, Queens",
       email: null,
+      company: null,
+      properties: [],
       lastJobAmountCents: 18000,
     };
 

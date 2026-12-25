@@ -7,6 +7,7 @@
 // B510 lines (a failed email change send): agent-os/specs/2026-12-23-1231-email-change-same-answer
 // B555 lines (the safe reason): agent-os/specs/2026-12-23-2047-links-out-of-logs
 // B411 lines on the email change and the shared IP cap: agent-os/specs/2026-12-22-2104-email-code-caps
+// B585 lines (5 email changes a day per person): agent-os/specs/2026-12-24-0641-email-change-limit
 //
 // What these tests need from the build (written red first):
 // - AppDeps `loginAttempts` (the lockout store) and `reservedNamesHmacSecret`
@@ -1714,5 +1715,125 @@ describe("A login code when Resend's quota is used up (B526)", () => {
 
     expect(quota.answer).toEqual(down.answer);
     expect(quota.reasons).toEqual(["quota"]);
+  });
+});
+
+describe("A limit on email changes per person (B585)", () => {
+  const OLD = "sam@example.com";
+  const TAKEN = "dani@example.com";
+  const DAY = 24 * HOUR;
+  /** More than an hour apart, so the 30 s, address and IP limits never refuse. */
+  const GAP = 70 * MINUTE;
+
+  /** Sam asks for a change to each address in turn, the first one at NOW. */
+  async function askedFor(addresses: string[]) {
+    const app = setup();
+    const sam = await app.person(OLD);
+    const dani = await app.person(TAKEN);
+    const statuses: number[] = [];
+    for (const [i, address] of addresses.entries()) {
+      at(NOW + i * GAP);
+      statuses.push((await app.askEmailChange(sam, address)).status);
+    }
+    return { ...app, sam, dani, statuses };
+  }
+  const free = (count: number) => Array.from({ length: count }, (_, i) => `new${i}@example.com`);
+  const allAsked = (count: number) => Array(count).fill(202);
+
+  it("Given a person who asked for 5 email changes in 24 hours, each to another address and more than an hour apart, when they ask for a 6th, then the answer is 429 `rate_limited` with `Retry-After` until the 24 hours end, and no email goes out", async () => {
+    const { sam, askEmailChange, email, statuses } = await askedFor(free(5));
+    at(NOW + 5 * GAP);
+    const sentBefore = email.sent.length;
+
+    const sixth = await askEmailChange(sam, "sixth@example.com");
+
+    expect(statuses).toEqual(allAsked(5));
+    expect(sixth.status).toBe(429);
+    expect((await errorOf(sixth)).code).toBe("rate_limited");
+    expect(sixth.headers.get("retry-after")).toBe(String((DAY - 5 * GAP) / 1000));
+    expect(email.sent).toHaveLength(sentBefore);
+  });
+
+  it("Given a person at that limit, when 24 hours have passed since the first one, then they can ask again and the code goes out", async () => {
+    const { sam, askEmailChange, email } = await askedFor(free(5));
+    at(NOW + DAY - 1000);
+    const tooSoon = await askEmailChange(sam, "again@example.com");
+    at(NOW + DAY);
+    const sentBefore = email.sent.length;
+
+    const response = await askEmailChange(sam, "again@example.com");
+
+    expect(tooSoon.status).toBe(429);
+    expect(response.status).toBe(202);
+    const sent = email.sent.slice(sentBefore);
+    expect(sent.map((m) => m.to)).toEqual(["again@example.com"]);
+    expect(sent[0]?.text).toMatch(CODE);
+  });
+
+  it("Given a person at that limit, when they ask for a free and a taken address, then both get the same 429", async () => {
+    const { sam, askEmailChange } = await askedFor(free(5));
+    at(NOW + 5 * GAP);
+
+    const toFree = await askEmailChange(sam, "sixth@example.com");
+    const toTaken = await askEmailChange(sam, TAKEN);
+
+    expect(toFree.status).toBe(429);
+    expect(toTaken.headers.get("retry-after")).toBe(toFree.headers.get("retry-after"));
+    expect(await sameShape(toTaken)).toEqual(await sameShape(toFree));
+  });
+
+  it("Given a person who asked for 4 changes to taken addresses and 1 to a free one, when they ask again, then it is refused: both kinds count", async () => {
+    const { sam, askEmailChange, statuses } = await askedFor([
+      ...Array<string>(4).fill(TAKEN),
+      "new@example.com",
+    ]);
+    at(NOW + 5 * GAP);
+
+    const response = await askEmailChange(sam, "sixth@example.com");
+
+    expect(statuses).toEqual(allAsked(5));
+    expect(response.status).toBe(429);
+    expect((await errorOf(response)).code).toBe("rate_limited");
+  });
+
+  it("Given a person who asked for the 5th change, when they type its code, then the email changes and the notice goes to the old address", async () => {
+    const { sam, askEmailChange, confirmEmailChange, lastCode, email } = await askedFor(free(5));
+    const fifth = "new4@example.com";
+    // At the limit now: a new change is refused, the code of the 5th still works.
+    const sixth = await askEmailChange(sam, "sixth@example.com");
+
+    const response = await confirmEmailChange(sam, fifth, lastCode(fifth));
+
+    expect(sixth.status).toBe(429);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: fifth, username: null });
+    expect(email.sent.filter((m) => m.to === OLD && !CODE.test(m.text))).toHaveLength(1);
+  });
+
+  it("Given a person at the limit, when another person of the same business asks for an email change, then they get 202", async () => {
+    const { sam, dani, askEmailChange } = await askedFor(free(5));
+    at(NOW + 5 * GAP);
+
+    const refused = await askEmailChange(sam, "sixth@example.com");
+    const other = await askEmailChange(dani, "dani-new@example.com");
+
+    expect(refused.status).toBe(429);
+    expect(other.status).toBe(202);
+  });
+
+  it("Given 5 email change requests with a wrong current password, when the 15 minute lockout is over and the person gives the right one, then all 5 of their changes are left", async () => {
+    const { person, askEmailChange } = setup();
+    const sam = await person(OLD);
+    const wrong: number[] = [];
+    for (const address of free(5)) wrong.push((await askEmailChange(sam, address, WRONG)).status);
+
+    const right: number[] = [];
+    for (const [i, address] of [...free(5), "sixth@example.com"].entries()) {
+      at(NOW + 16 * MINUTE + i * GAP);
+      right.push((await askEmailChange(sam, address)).status);
+    }
+
+    expect(wrong).toEqual(Array(5).fill(422));
+    expect(right).toEqual([...allAsked(5), 429]);
   });
 });

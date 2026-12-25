@@ -1,23 +1,22 @@
 // The Tech share and Team rows (B474), plain so they are tested without a browser. It is money: a tech
 // with their own share keeps it when the default changes, so the rows always say who.
-import type { PendingInvite, TeamMember } from "@jovi/shared";
+import { type PendingInvite, shareFacts, type TeamMember } from "@jovi/shared";
 import { t } from "../../i18n";
 import { EXAMPLE_WORDS, exampleShares, phoneText } from "../ui";
 
 const activeTechs = (members: readonly TeamMember[]) =>
   members.filter((member) => member.active && !member.manages);
 
-/** Active techs with their own share, also one equal to the default: it stays when the default moves. */
-const setShares = (members: readonly TeamMember[]): { name: string; percent: number }[] =>
-  activeTechs(members).flatMap(({ name, phone, techPercent }) =>
-    techPercent === null
-      ? []
-      : [{ name: name || phoneText(phone) || t("settings.share.unnamed"), percent: techPercent }],
-  );
+type SetShare = ReturnType<typeof shareFacts>["setShares"][number];
+
+const nameAndPercent = ({ name, phone, techPercent }: SetShare) => ({
+  name: name || phoneText(phone) || t("settings.share.unnamed"),
+  percent: techPercent,
+});
 
 /** The closed row's second line. No team read: nothing, never that no one has a set share. */
 export function setSharesText(members: readonly TeamMember[] | undefined): string | undefined {
-  const own = setShares(members ?? []);
+  const own = shareFacts(members ?? []).setShares.map(nameAndPercent);
   const [first] = own;
   if (!first) return undefined;
   return own.length === 1
@@ -25,19 +24,15 @@ export function setSharesText(members: readonly TeamMember[] | undefined): strin
     : t("settings.share.manySet", { count: own.length });
 }
 
-/** An owner can take jobs too, and gets the default at close until they have a percent of their own. */
-const ownerFollows = (members: readonly TeamMember[]) =>
-  members.some((one) => one.active && one.manages && one.takesJobs && one.techPercent === null);
-
 function countsAndKeeps(members: readonly TeamMember[] | undefined): string {
   if (!members) return `${t("settings.share.fromNowOn")} ${t("settings.share.unknown")}`;
-  const own = setShares(members);
+  const { setShares, everyTechSet, ownerFollows } = shareFacts(members);
+  const own = setShares.map(nameAndPercent);
   const [first] = own;
   if (!first) return t("settings.share.fromNowOn");
-  const isEveryTechSet = own.length === activeTechs(members).length;
-  const counts = !isEveryTechSet
+  const counts = !everyTechSet
     ? t("settings.share.fromNowOn")
-    : ownerFollows(members)
+    : ownerFollows
       ? t("settings.share.newInvitesAndOwner")
       : t("settings.share.newInvites");
   const keeps =

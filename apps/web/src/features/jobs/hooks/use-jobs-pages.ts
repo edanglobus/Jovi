@@ -3,8 +3,9 @@
 import { codeOf, type JobsTablePage, type JobsTableSearch, onePage } from "@jovi/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { type JobsDrill, type useBusinessDay, useOnline } from "../../ui";
+import { type useBusinessDay, useOnline, useWasRefused, withDay } from "../../ui";
 import { readJobs } from "../api";
+import type { PageDrill } from "../drill";
 import {
   type DateFilter,
   JOBS_PAGE_SIZE,
@@ -21,7 +22,7 @@ type Ask = {
   day: ReturnType<typeof useBusinessDay>;
   filters: JobFilters;
   q: string | undefined;
-  drill: JobsDrill | null;
+  drill: PageDrill | null;
   /** Rows of page one after `onPastDate`; null asks a usual page. */
   firstLimit: number | null;
   /** Older jobs past Last 7 days: drop the filter's start and ask page one with this many rows. */
@@ -39,6 +40,8 @@ export interface JobsPages {
   noJobsYet: boolean;
   /** Show older jobs; null when there are none. */
   older: { onLoad: () => void; loading: boolean } | null;
+  /** True from a refusal until the next good read: no copy of a job may show. */
+  wasRefused: boolean;
   retry: () => void;
 }
 
@@ -51,6 +54,23 @@ function useShownDate(
   const [shown, setShown] = useState(asked);
   if (isRead && shown !== asked) setShown(asked);
   return isRead ? asked : shown;
+}
+
+type RowsQuery = {
+  data: { pages: JobsTablePage[] } | undefined;
+  error: unknown;
+  isPlaceholderData: boolean;
+};
+
+/** The rows on screen. Once refused, none held and none of the filter before, until they are read again. */
+function useRows(query: RowsQuery, businessId: string | null, isPastDate: boolean) {
+  const wasRefused = useWasRefused(query, businessId);
+  // The rows shown when the date filter went: they stay if the longer list can't load.
+  const [held, setHeld] = useState<JobsTablePage | undefined>(undefined);
+  if (wasRefused && held) setHeld(undefined);
+  const pages = wasRefused ? undefined : query.data?.pages;
+  const read = useMemo(() => onePage(pages ?? []), [pages]);
+  return { read, page: read ?? (isPastDate ? held : undefined), wasRefused, setHeld };
 }
 
 export function useJobsPages(ask: Ask): JobsPages {
@@ -89,10 +109,11 @@ export function useJobsPages(ask: Ask): JobsPages {
     gcTime: 0,
   });
 
-  // The rows shown when the date filter went: they stay if the longer list can't load.
-  const [held, setHeld] = useState<JobsTablePage | undefined>(undefined);
-  const read = useMemo(() => onePage(query.data?.pages ?? []), [query.data]);
-  const page = read ?? (firstLimit === null ? undefined : held);
+  const { read, page, wasRefused, setHeld } = useRows(
+    withDay(query, day),
+    businessId,
+    firstLimit !== null,
+  );
 
   const shownDate = useShownDate(ask.filters.date, query);
 
@@ -101,7 +122,7 @@ export function useJobsPages(ask: Ask): JobsPages {
       ? "no_access"
       : jobsState(
           {
-            isPending: query.isPending,
+            isPending: page === undefined,
             hasData: page !== undefined,
             isEmpty: page?.items.length === 0,
             errorCode: query.error ? (codeOf(query.error) ?? "internal") : null,
@@ -133,6 +154,7 @@ export function useJobsPages(ask: Ask): JobsPages {
     shownDate,
     state,
     noJobsYet,
+    wasRefused,
     older: page && (hasMore || pastDate || loadingPastDate) ? { onLoad, loading } : null,
     retry: () => {
       if (day.zone === "failed") day.retry();

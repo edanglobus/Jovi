@@ -69,6 +69,7 @@ function stubInvites(
   answer: InviteAnswer | undefined,
   held: Promise<void>,
   again: ApiAnswer | undefined,
+  expiresAt: string,
 ) {
   const other = fetch.getMockImplementation();
   const invite = async (body: Record<string, unknown>) => {
@@ -86,7 +87,7 @@ function stubInvites(
         channel: body.channel ?? null,
         name: body.name,
         techPercent: body.techPercent ?? 35,
-        expiresAt: "2026-12-26T18:00:00.000Z",
+        expiresAt,
       },
       token: TOKEN,
       link: LINK,
@@ -101,6 +102,10 @@ function stubInvites(
     if (path === "/v1/me/businesses") {
       const businesses = Object.entries(NAMES).map(([id, name]) => ({ id, name, owner: true }));
       return json(200, { businesses });
+    }
+    if (path === "/v1/calendar") {
+      const day = { from: "2026-12-19", days: 1, techs: [], jobs: [] };
+      return json(200, { timeZone: "America/Chicago", ...day });
     }
     const businessId = /^\/v1\/businesses\/([^/]+)\/split$/.exec(path)?.[1];
     return businessId ? json(200, { split: { businessId, defaultTechPercent: 35 } }) : null;
@@ -137,6 +142,7 @@ afterEach(() => {
   host.remove();
   clearWays();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -172,7 +178,7 @@ const note = (label: string) =>
   words(document.getElementById(field(label).getAttribute("aria-describedby") ?? ""));
 
 async function fill(parts: { phone?: string; name?: string } = {}) {
-  await act(async () => type(field("Mobile phone"), parts.phone ?? "(347) 555-0112"));
+  await act(async () => type(field("Mobile phone"), parts.phone ?? "347-555-0112"));
   await act(async () => type(field("Name"), parts.name ?? "Dani Levi"));
 }
 const wayRadios = () => [...host.querySelectorAll<HTMLElement>('[role="radio"]')];
@@ -213,6 +219,8 @@ interface OpenOptions {
   invite?: InviteAnswer;
   /** What a resend answers. Default: no answer. */
   again?: ApiAnswer;
+  /** When the link of a new invite ends. */
+  expiresAt?: string;
   /** Where the router starts. Default the step 3 path. */
   at?: string;
 }
@@ -226,7 +234,8 @@ async function open(options: OpenOptions = {}) {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  stubInvites(browser.fetch, options.invite, held, options.again);
+  const expiresAt = options.expiresAt ?? "2026-12-26T18:00:00.000Z";
+  stubInvites(browser.fetch, options.invite, held, options.again, expiresAt);
   const { auth } = await loadPage(CONFIGURED);
   const { authClient, sessionStore } = auth.getWebAuth();
   await act(async () => {
@@ -336,9 +345,9 @@ describe("skip (B290)", () => {
 });
 
 describe("send (B290)", () => {
-  it('Given phone "(347) 555-0112", name " Dani Levi " and a share of 36% only for Dani, when "Open Messages" is pressed, then `POST /v1/invites` gets the business id, channel `text`, phone "+13475550112", name "Dani Levi" and techPercent 36', async () => {
+  it('Given phone "347-555-0112", name " Dani Levi " and a share of 36% only for Dani, when "Open Messages" is pressed, then `POST /v1/invites` gets the business id, channel `text`, phone "+13475550112", name "Dani Levi" and techPercent 36', async () => {
     const page = await openLoaded();
-    await fill({ phone: "(347) 555-0112", name: " Dani Levi " });
+    await fill({ phone: "347-555-0112", name: " Dani Levi " });
     await pickOwnShare();
 
     await press(SEND);
@@ -433,6 +442,18 @@ describe("after the invite (B290)", () => {
     ]);
     await press("Continue");
     await atReady(page);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-1832-web-notices-and-dates (B603).
+  it("Given setup's invite step, when the invite is ready, then its date is the business's day too", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    // 11 PM on Dec 29 in Chicago, where the business is.
+    await openLoaded({ expiresAt: "2026-12-30T05:00:00.000Z" });
+    await fill();
+
+    await press(SEND);
+
+    await vi.waitFor(() => expect(text()).toContain("Waiting to join · works until Dec 29"));
   });
 
   it('Given the ready state, when "Copy the link" is pressed, then the link is copied and it reads "Copied"', async () => {

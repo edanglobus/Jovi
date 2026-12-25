@@ -22,6 +22,8 @@ export interface SuggestInput {
   text: string;
   sessionToken: string;
   kind?: PlaceKind | undefined;
+  /** The closest to it come first (B626). */
+  near?: { lat: number; lng: number } | undefined;
 }
 
 export interface MapsProvider {

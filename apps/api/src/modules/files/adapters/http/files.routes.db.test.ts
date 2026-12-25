@@ -1781,3 +1781,111 @@ describe("try again after a lost answer (B500)", () => {
     expect((await rowsOf(body.id))[0]?.state).toBe("pending");
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577). Al is the spec's Mike.
+describe("a photo is for the tech the person saw (B577)", () => {
+  const giveToMike = async (s: Shop, jobId: string) => {
+    const given = await send(s.app, s.olive.bearer, "POST", `/v1/jobs/${jobId}/take-back`, {
+      businessId: s.businessId,
+      techId: s.al.userId,
+      allowOverlap: true,
+    });
+    expect(given.status, await given.clone().text()).toBe(200);
+  };
+  const expectRefused = async (response: Response, code: string) => {
+    expect(response.status, await response.clone().text()).toBe(409);
+    expect(await codeOf(response)).toBe(code);
+  };
+
+  it("Given Olive's own job, when she starts a photo with her id as `techId`, then she gets a link", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.olive);
+    const body = photo(s, jobId, { techId: s.olive.userId });
+
+    const response = await start(s, s.olive, body);
+
+    expect(response.status, await response.clone().text()).toBe(201);
+    expect((await rowsOf(body.id))[0]?.state).toBe("pending");
+  });
+
+  it("Given a job that is Mike's now, or nobody's, when Olive starts a photo with her id, then 409 `job_tech_changed`, no row is saved and nothing is signed", async () => {
+    const s = await shop();
+    const mikes = await job(s, s.olive);
+    await giveToMike(s, mikes);
+    const nobodys = await job(s);
+
+    for (const jobId of [mikes, nobodys]) {
+      const body = photo(s, jobId, { techId: s.olive.userId });
+      const response = await start(s, s.olive, body);
+
+      await expectRefused(response, "job_tech_changed");
+      expect(await rowsOf(body.id)).toHaveLength(0);
+    }
+    expect(s.storage.calls).toEqual([]);
+  });
+
+  it("Given Mike's job, when Olive starts a photo with no `techId`, then she gets a link, as today", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.al);
+
+    const response = await start(s, s.olive, photo(s, jobId));
+
+    expect(response.status, await response.clone().text()).toBe(201);
+  });
+
+  it("Given Olive's pending photo of a job that went to Mike, when she starts it again with her id, then 409 `job_tech_changed` and the row stays pending", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.olive);
+    const body = photo(s, jobId, { techId: s.olive.userId });
+    expect((await start(s, s.olive, body)).status).toBe(201);
+    await giveToMike(s, jobId);
+
+    const again = await start(s, s.olive, body);
+
+    await expectRefused(again, "job_tech_changed");
+    expect((await rowsOf(body.id)).map((row) => row.state)).toEqual(["pending"]);
+  });
+
+  it("Given Olive's finished photo of a job that went to Mike, when she starts it again with her id, then 409 `attachment_id_taken`, and finish answers the photo", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.olive);
+    const id = await finishedPhoto(s, s.olive, jobId);
+    await giveToMike(s, jobId);
+
+    const again = await start(s, s.olive, photo(s, jobId, { id, techId: s.olive.userId }));
+    const finished = await finish(s, s.olive, id);
+
+    await expectRefused(again, "attachment_id_taken");
+    expect(finished.status, await finished.clone().text()).toBe(200);
+    expect(await finished.json()).toMatchObject({ attachment: { id } });
+  });
+
+  it("Given Ann (no `job.view_all`) and Mike's job, when she starts a photo with her own id or Mike's, then 404", async () => {
+    const s = await shop();
+    const jobId = await job(s, s.al);
+
+    for (const techId of [s.ann.userId, s.al.userId]) {
+      const response = await start(s, s.ann, photo(s, jobId, { techId }));
+
+      expect(response.status, await response.clone().text()).toBe(404);
+      expect(await codeOf(response)).toBe("not_found");
+    }
+  });
+
+  it("Given a job of another business, when Olive starts a photo with a `techId`, then 404", async () => {
+    const s = await shop();
+    const other = await shop();
+    const jobId = await job(other, other.ann);
+    const bodies = [
+      photo(s, jobId, { techId: s.olive.userId }),
+      photo(other, jobId, { techId: other.ann.userId }),
+    ];
+
+    for (const body of bodies) {
+      const response = await start(s, s.olive, body);
+
+      expect(response.status, await response.clone().text()).toBe(404);
+      expect(await codeOf(response)).toBe("not_found");
+    }
+  });
+});

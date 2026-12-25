@@ -18,8 +18,8 @@ import {
 import { personName, t } from "../../i18n";
 import {
   firstBusinessWith,
+  heldState,
   type PageState,
-  pageState,
   type QueryView,
   viewAllBusiness,
   type ZoneState,
@@ -213,8 +213,6 @@ export const amountText = (cents: number): string => money(cents);
 /** The page's states: the shared ones, a held list after a failed reload, and no business. */
 export type MoneyState = PageState | "stale" | "no_access";
 
-const GONE = new Set(["not_found", "permission_denied"]);
-
 /**
  * Which state the page shows. Loading until the business time zone is known, the error state
  * when it can't be read. A failed reload keeps the held balances (offline banner for no
@@ -228,7 +226,5 @@ export function moneyState(
   if (businessId === null) return "no_access";
   if (zone === "failed") return "error";
   if (zone === "loading") return "loading";
-  if (query.errorCode !== null && GONE.has(query.errorCode)) return "error";
-  const state = pageState(query);
-  return state === "error" && query.hasData ? "stale" : state;
+  return heldState(query);
 }

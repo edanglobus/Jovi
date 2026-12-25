@@ -153,14 +153,14 @@ describe("edit", () => {
     const sheet = await openSheet();
 
     await sheet.type("Name", "Maria Diaz");
-    await sheet.type("Phone", "(555) 999-0000");
+    await sheet.type("Phone", "555-999-0000");
     await sheet.press("Save");
 
     expect(sheet.field("Phone")?.error).toBe("Another customer has this phone");
     expect(sheet.field("Name")?.value).toBe("Maria Diaz");
-    expect(sheet.field("Phone")?.value).toBe("(555) 999-0000");
+    expect(sheet.field("Phone")?.value).toBe("555-999-0000");
     expect(closed()).toBe(0);
-    await sheet.type("Phone", "(555) 999-0001");
+    await sheet.type("Phone", "555-999-0001");
     expect(sheet.field("Phone")?.error).toBeFalsy();
   });
 
@@ -287,6 +287,51 @@ describe("edit", () => {
       ...logs.map((spy) => spy.mock.calls),
     ]);
     expect(out).not.toMatch(/Maria|5551234567|123-4567|example\.com/);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2300-clients-companies-properties (B620)
+describe("company and properties", () => {
+  const OAK = { label: "Oak building", address: "12 Oak St" };
+
+  it("Given a company and a new property, when Save is pressed, then both are sent", async () => {
+    const sheet = await openSheet();
+
+    await sheet.type("Company", "Lopez Homes");
+    await sheet.press("Add a property");
+    await sheet.type("Property 1 name", "Oak building");
+    await sheet.type("Property 1 address", "12 Oak St");
+    await sheet.press("Save");
+
+    expect(sent().map((input) => input.body)).toEqual([
+      { businessId: A, company: "Lopez Homes", properties: [OAK] },
+    ]);
+    expect(closed()).toBe(1);
+  });
+
+  it("Given a property with a name and no address, then nothing is sent and its address says so", async () => {
+    const sheet = await openSheet();
+
+    await sheet.press("Add a property");
+    await sheet.type("Property 1 name", "Oak building");
+    await sheet.press("Save");
+
+    expect(sent()).toEqual([]);
+    expect(sheet.field("Property 1 address")?.error).toBe("Enter this property's address.");
+  });
+
+  it("Given a saved property, when it is removed, then the list is sent without it; the customer page shows the company and each property", async () => {
+    api.world.customer = card({ company: "Lopez Homes", properties: [OAK] });
+    const page = await openPage();
+    expect(page.words()).toEqual(
+      expect.arrayContaining(["Company", "Lopez Homes", "Oak building", "12 Oak St"]),
+    );
+    const sheet = await openSheet();
+
+    await sheet.press("Remove property 1");
+    await sheet.press("Save");
+
+    expect(sent().map((input) => input.body)).toEqual([{ businessId: A, properties: [] }]);
   });
 });
 

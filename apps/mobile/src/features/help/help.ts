@@ -32,6 +32,8 @@ export interface HelpView {
     error: string | null;
   } | null;
   legal: { label: string; url: string }[];
+  /** No app opened the last row tapped. */
+  legalFailed: string | null;
   version: string;
 }
 
@@ -90,9 +92,17 @@ export function createHelp(deps: {
   });
   const listeners = new Set<() => void>();
   let hasNoEmailApp = false;
+  let failedLegalUrl: string | null = null;
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
   const setNoEmailApp = (next: boolean) => {
     hasNoEmailApp = next;
-    for (const listener of listeners) listener();
+    changed();
+  };
+  const setFailedLegalUrl = (next: string | null) => {
+    failedLegalUrl = next;
+    changed();
   };
 
   function feedbackView(): HelpView["feedback"] {
@@ -112,8 +122,8 @@ export function createHelp(deps: {
   return {
     view: (): HelpView => ({
       questions: helpQuestions("phone", deps.businesses).flatMap((key) =>
-        // Both are on the web only.
-        key === "export" || key === "estimate"
+        // On the web only.
+        key === "export"
           ? []
           : [
               {
@@ -132,6 +142,7 @@ export function createHelp(deps: {
         : null,
       feedback: feedbackView(),
       legal: legalRows(deps.apiUrl),
+      legalFailed: failedLegalUrl ? t("me.help.legalFailed", { address: failedLegalUrl }) : null,
       version: versionText(app.version, app.build),
     }),
     subscribe(listener: () => void): () => void {
@@ -151,6 +162,14 @@ export function createHelp(deps: {
         await deps.openUrl(`mailto:${supportEmail}`);
       } catch {
         setNoEmailApp(true);
+      }
+    },
+    async openLegal(url: string): Promise<void> {
+      setFailedLegalUrl(null);
+      try {
+        await deps.openUrl(url);
+      } catch {
+        setFailedLegalUrl(url);
       }
     },
   };

@@ -89,6 +89,31 @@ describe("Close the job: the split", () => {
     });
   });
 
+  // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
+  it("Given an owner's own job, then it all goes to the business; a tech whose share is 0 but who holds the money still gives it", () => {
+    const none = { techPercent: 0, techPartsCents: 0, techCutCents: 0, techShareCents: 0 };
+    const own = preview({
+      ...none,
+      paidTo: "business",
+      businessShareCents: 20000,
+      balanceChangeCents: 0,
+    });
+    const holds = preview({ ...none, businessShareCents: 20000, balanceChangeCents: -20000 });
+
+    const cards = [own, holds].map((one) => splitCard({ kind: "ready", preview: one }));
+
+    expect(cards[0]).toEqual({
+      kind: "split",
+      lines: [
+        { key: "business", label: "Goes to the business", amount: "$200.00", look: "positive" },
+      ],
+      note: "No split: all of it goes to the business.",
+    });
+    expect(cards[1]).toMatchObject({
+      lines: [{ label: "You keep" }, { label: "You give the business", amount: "$200.00" }],
+    });
+  });
+
   it("Given two previews were asked and the older answer comes last, when it arrives, then it is dropped and the newest form's answer shows", () => {
     const older = askPreview(startPreview(), previewBody(businessId, filledForm(), null));
     const newer = askPreview(
@@ -209,6 +234,11 @@ describe("You keep and You give (B353)", () => {
       "This job changed or is no longer yours.",
     );
     expect(form).toEqual(filledForm());
+    // An owner who closes a tech's job (B522): it never was theirs.
+    const forOwner = splitCard(gone.view, "Dani");
+    expect(forOwner.kind === "message" && t(forOwner.textKey)).toBe(
+      "This job changed. Nothing was saved from here.",
+    );
   });
 });
 

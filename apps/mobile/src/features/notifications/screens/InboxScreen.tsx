@@ -1,14 +1,15 @@
-// The notification center (design 150:7968): one list across businesses, newest first.
-import { colors, radius, space, textStyles } from "@jovi/ui";
-import { useRouter } from "expo-router";
-import { FlatList, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+// The notification center (B74): one list across businesses, newest first.
+import { tokens } from "@jovi/shared";
+import { Badge, CardPart, FormNote, ListRow } from "@jovi/ui";
+import { router } from "expo-router";
+import { FlatList, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { Header } from "../components/Header";
-import { NotificationRow } from "../components/NotificationRow";
+import { LoadNote } from "../components/LoadNote";
+import { NothingNew } from "../components/NothingNew";
+import { NotificationsPage } from "../components/NotificationsPage";
 import { OffBanner } from "../components/OffBanner";
-import { StateBox } from "../components/StateBox";
 import { useExportFile } from "../hooks/use-export-file";
 import { useNotifications } from "../hooks/use-notifications";
 import { exportOpenWords, exportTapAction, type InboxRow, inboxRows, tapAction } from "../inbox";
@@ -16,9 +17,14 @@ import { exportOpenWords, exportTapAction, type InboxRow, inboxRows, tapAction }
 // The phone's zone: the inbox spans businesses, so no one business zone fits.
 const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+const titleLine = (state: string, count: number) => {
+  if (state === "ready") return t("notifications.unread", { count });
+  return state === "empty" ? t("notifications.nothingNew") : undefined;
+};
+
 export function InboxScreen() {
-  const router = useRouter();
   const businesses = useSignedIn()?.businesses ?? {};
+  const { bottom } = useSafeAreaInsets();
   const { query, list, view, markRead } = useNotifications();
   const zone = phoneZone();
   const { exportReads, open } = useExportFile(list, zone);
@@ -26,58 +32,67 @@ export function InboxScreen() {
   // A failed open shows its words once; the next tap clears them and tries again.
   const openWords = open.data ? exportOpenWords(open.data) : null;
 
-  const tap = ({ id, notification: n }: InboxRow) => {
+  /** What a press does; undefined when it would do nothing. */
+  const pressOf = ({ id, notification: n }: InboxRow): (() => void) | undefined => {
     if (n.category === "export_ready") {
       const action = exportTapAction(n, n.exportId ? exportReads.get(n.exportId) : undefined);
-      if (action.markRead) void markRead(id);
-      if (action.openExport) open.mutate(action.openExport);
-      else open.reset();
-      return;
+      if (!action.markRead && !action.openExport) return undefined;
+      return () => {
+        if (action.markRead) void markRead(id);
+        if (action.openExport) open.mutate(action.openExport);
+        else open.reset();
+      };
     }
     const action = tapAction(n, businesses);
-    if (action.markRead) void markRead(id);
-    if (action.open) router.push(action.open);
+    if (!action.markRead && !action.open) return undefined;
+    return () => {
+      if (action.markRead) void markRead(id);
+      if (action.open) router.push(action.open);
+    };
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <Header
-        title={t("notifications.title")}
-        below={view.state === "ready" ? t("notifications.unread", { count: unreadCount }) : ""}
-      />
+    <NotificationsPage
+      title={t("notifications.title")}
+      subtitle={titleLine(view.state, unreadCount)}
+    >
       <OffBanner />
-      {openWords ? (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.notice}>
-          {openWords}
-        </Text>
-      ) : null}
-      {view.state === "ready" ? (
-        <FlatList
-          data={rows}
-          keyExtractor={(row) => row.id}
-          contentContainerStyle={styles.list}
-          ItemSeparatorComponent={() => <View style={styles.line} />}
-          onEndReached={() => {
-            if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
-          }}
-          renderItem={({ item }) => <NotificationRow row={item} onPress={() => tap(item)} />}
-        />
-      ) : (
-        <StateBox state={view.state} onRetry={() => void query.refetch()} />
-      )}
-    </SafeAreaView>
+      {openWords ? <FormNote announce>{openWords}</FormNote> : null}
+      <FlatList
+        style={styles.list}
+        data={rows}
+        keyExtractor={(row) => row.id}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            {view.state === "empty" ? <NothingNew /> : null}
+            {view.state === "ready" || view.state === "empty" ? null : (
+              <LoadNote state={view.state} onRetry={() => void query.refetch()} />
+            )}
+          </View>
+        }
+        onEndReached={() => {
+          if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+        }}
+        renderItem={({ item, index }) => (
+          <CardPart isFirst={index === 0} isLast={index === rows.length - 1}>
+            <ListRow
+              title={item.title}
+              line={`${item.subtitle}, ${item.time}`}
+              end={item.unread ? <Badge tone="info">{t("notifications.new")}</Badge> : undefined}
+              onPress={pressOf(item)}
+            />
+          </CardPart>
+        )}
+      />
+    </NotificationsPage>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, gap: space.lg },
-  list: {
-    marginHorizontal: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    overflow: "hidden",
-  },
-  line: { height: 1, backgroundColor: colors.separator },
-  notice: { ...textStyles.callout, color: colors.inkMuted, marginHorizontal: space.lg },
+  // Out to the page's edges, so a card keeps its shadow.
+  list: { marginHorizontal: -tokens.space[4] },
+  // No gap: it would cut the card between its rows.
+  content: { paddingHorizontal: tokens.space[4] },
+  empty: { gap: tokens.space[4] },
 });

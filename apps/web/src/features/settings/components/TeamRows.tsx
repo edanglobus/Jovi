@@ -1,8 +1,8 @@
 // The Tech share and Team rows (B474).
-import type { TeamMember } from "@jovi/shared";
+import { shareOf, type TeamMember } from "@jovi/shared";
 import { useId } from "react";
 import { t } from "../../../i18n";
-import { AppLink, ShareField, ShareStep, shareOf } from "../../ui";
+import { AppLink, ShareField, ShareStep } from "../../ui";
 import type { FieldErrors } from "../business-details";
 import type { OpenRow, Rows } from "../hooks/use-open-row";
 import { type SaveAnswer, useRowForm } from "../hooks/use-row-form";

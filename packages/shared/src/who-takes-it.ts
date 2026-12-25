@@ -14,8 +14,9 @@ import type { FieldProblem } from "./errors";
 export const waitsForTech = (status: JobStatus): boolean =>
   status === "new" || status === "offered";
 
-/** Free for the job's time, and not the one who holds it. */
-export const isFreeTech = (tech: FreeTech): boolean => !tech.current && tech.overlapMinutes === 0;
+/** Free for the job's time, not off that day, and not the one who holds it. */
+export const isFreeTech = (tech: FreeTech): boolean =>
+  !tech.current && tech.overlapMinutes === 0 && tech.offUntil === undefined;
 
 /** Free techs first, else in the API's order. */
 export const freeFirst = (techs: readonly FreeTech[]): FreeTech[] => [

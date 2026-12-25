@@ -64,9 +64,9 @@ grant execute on function pg_temp.hash(text) to jovi_api;
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
 create temp table tia_invite as select identity.create_invite(
-  '00000000-0000-0000-0000-00000000080a', '+15550000831', 'Tia', 45::smallint, pg_temp.hash('tia-1')) as answer;
+  '00000000-0000-0000-0000-00000000080a', null, '+15550000831', null, 'Tia', 45::smallint, pg_temp.hash('tia-1')) as answer;
 create temp table ted_invite as select identity.create_invite(
-  '00000000-0000-0000-0000-00000000080a', '+15550000832', 'Ted', null, pg_temp.hash('ted-1')) as answer;
+  '00000000-0000-0000-0000-00000000080a', null, '+15550000832', null, 'Ted', null, pg_temp.hash('ted-1')) as answer;
 reset role;
 
 select results_eq(
@@ -85,7 +85,7 @@ select is(
 );
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
-select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000832', 'Ted', 50::smallint, pg_temp.hash('ted-2'));
+select identity.create_invite('00000000-0000-0000-0000-00000000080a', null, '+15550000832', null, 'Ted', 50::smallint, pg_temp.hash('ted-2'));
 reset role;
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c2');
 create temp table ted_old as select identity.join_invite(pg_temp.hash('ted-1')) as answer;
@@ -101,7 +101,7 @@ select results_eq(
 create temp table invites_before as select count(*) n from identity.invites;
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
 create temp table ann_invite as select identity.create_invite(
-  '00000000-0000-0000-0000-00000000080a', '+15550000811', 'Ann', null, pg_temp.hash('ann-1')) as answer;
+  '00000000-0000-0000-0000-00000000080a', null, '+15550000811', null, 'Ann', null, pg_temp.hash('ann-1')) as answer;
 reset role;
 select results_eq(
   $$select answer ->> 'outcome', (select count(*) from identity.invites) - (select n from invites_before)
@@ -112,7 +112,7 @@ select results_eq(
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a1');
 select throws_ok(
-  $$select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000899', 'Zed', null, pg_temp.hash('z-1'))$$,
+  $$select identity.create_invite('00000000-0000-0000-0000-00000000080a', null, '+15550000899', null, 'Zed', null, pg_temp.hash('z-1'))$$,
   '42501', null,
   'Given a tech of the business, when they invite a phone, then the database rejects it'
 );
@@ -120,7 +120,7 @@ reset role;
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008b0');
 select throws_ok(
-  $$select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000899', 'Zed', null, pg_temp.hash('z-2'))$$,
+  $$select identity.create_invite('00000000-0000-0000-0000-00000000080a', null, '+15550000899', null, 'Zed', null, pg_temp.hash('z-2'))$$,
   '42501', null,
   'Given an owner of another business, when they invite a phone into this one, then the database rejects it'
 );
@@ -188,7 +188,7 @@ select results_eq(
 
 -- Rex was removed; Olive invites him back, and the invite is 8 days old.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
-select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000833', 'Rex', null, pg_temp.hash('rex-1'));
+select identity.create_invite('00000000-0000-0000-0000-00000000080a', null, '+15550000833', null, 'Rex', null, pg_temp.hash('rex-1'));
 reset role;
 update identity.invites set created_at = now() - interval '8 days', expires_at = now() - interval '1 day'
  where token_hash = pg_temp.hash('rex-1');
@@ -206,7 +206,7 @@ select results_eq(
 
 -- Olive invites Bob's number; Ted joins with that token (B38: no phone match).
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
-select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000820', 'Bob', null, pg_temp.hash('bob-1'));
+select identity.create_invite('00000000-0000-0000-0000-00000000080a', null, '+15550000820', null, 'Bob', null, pg_temp.hash('bob-1'));
 reset role;
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c2');
 create temp table ted_wrong as select identity.join_invite(pg_temp.hash('bob-1')) as answer;
@@ -229,7 +229,7 @@ reset role;
 -- Nia has no verified phone; Olive invites her number.
 update auth.users set phone = '+15550000834' where id = '00000000-0000-0000-0000-0000000008c4';
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
-select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000834', 'Nia', null, pg_temp.hash('nia-1'));
+select identity.create_invite('00000000-0000-0000-0000-00000000080a', null, '+15550000834', null, 'Nia', null, pg_temp.hash('nia-1'));
 reset role;
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c4');
 create temp table nia_join as select identity.join_invite(pg_temp.hash('nia-1')) as answer;
@@ -253,8 +253,8 @@ insert into identity.users (id, phone, name) values
 insert into identity.memberships (business_id, user_id, role_id, active) values
   ('00000000-0000-0000-0000-00000000080a', '00000000-0000-0000-0000-0000000008c5', '00000000-0000-0000-0000-0000000008ad', false);
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008a0');
-select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000835', 'Dee', 30::smallint, pg_temp.hash('dee-1'));
-select identity.create_invite('00000000-0000-0000-0000-00000000080a', '+15550000836', 'Ray', null, pg_temp.hash('ray-1'));
+select identity.create_invite('00000000-0000-0000-0000-00000000080a', null, '+15550000835', null, 'Dee', 30::smallint, pg_temp.hash('dee-1'));
+select identity.create_invite('00000000-0000-0000-0000-00000000080a', null, '+15550000836', null, 'Ray', null, pg_temp.hash('ray-1'));
 reset role;
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c5');
 select identity.join_invite(pg_temp.hash('dee-1'));
@@ -286,7 +286,7 @@ select results_eq(
 
 -- Bob invites Ted, then Bob Locks is removed.
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008b0');
-select identity.create_invite('00000000-0000-0000-0000-00000000080b', '+15550000832', 'Ted', null, pg_temp.hash('ted-b'));
+select identity.create_invite('00000000-0000-0000-0000-00000000080b', null, '+15550000832', null, 'Ted', null, pg_temp.hash('ted-b'));
 reset role;
 update identity.businesses set deleted_at = now() where id = '00000000-0000-0000-0000-00000000080b';
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000008c2');
@@ -312,7 +312,7 @@ reset role;
 
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
-     from unnest(array['identity.create_invite(uuid,text,text,smallint,bytea)',
+     from unnest(array['identity.create_invite(uuid,text,text,text,text,smallint,bytea)',
                        'identity.join_invite(bytea)']) f
     cross join (values ('anon'), ('authenticated'), ('public'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE') <> (r = 'jovi_api')),

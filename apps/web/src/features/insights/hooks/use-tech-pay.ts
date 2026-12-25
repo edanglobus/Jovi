@@ -1,13 +1,14 @@
 // The month's tech pay and its Excel file (B235), asked beside the month's numbers with the same
 // business and month. A new business or month is a new ask, so the old lines are never kept.
-import { type BusinessActions, codeOf } from "@jovi/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import type { BusinessActions } from "@jovi/shared";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { downloadFile } from "../../ui";
 import { readTechPay, readTechPayExport } from "../api";
 import { breakdownsView } from "../breakdowns";
 import { type InsightsState, insightsQuery } from "../insights";
 import { mayExportTechPay, techPayBanner, techPayFileName } from "../tech-pay";
+import { useRead } from "./use-read";
 
 type Ask = { businessId: string; month: string };
 
@@ -53,18 +54,12 @@ export function useTechPay(
   online: boolean,
   businesses: BusinessActions,
 ) {
-  const query = useQuery({
+  const query = useRead({
     queryKey: ["insights", "tech-pay", businessId, month],
     queryFn: () => readTechPay(insightsQuery(businessId as string, month)),
     enabled: businessId !== null,
-    staleTime: 0,
   });
-  const errorCode = query.error ? (codeOf(query.error) ?? "internal") : null;
-  const view = breakdownsView(page, {
-    isPending: query.isPending,
-    hasData: query.data !== undefined,
-    errorCode,
-  });
+  const view = breakdownsView(page, query);
   const pay = view === "ready" ? query.data : undefined;
   const exporter = useTechPayExport(businessId, pay?.month ?? null);
   const canExport = online && pay !== undefined && pay.techs.length > 0 && !exporter.exporting;
@@ -75,9 +70,7 @@ export function useTechPay(
     techPayExporting: exporter.exporting,
     canExportTechPay: canExport,
     techPayBanner: exporter.banner,
-    onRetryTechPay: () => {
-      void query.refetch();
-    },
+    onRetryTechPay: query.refetch,
     onExportTechPay: () => {
       if (canExport && businessId) exporter.start({ businessId, month: pay.month });
     },

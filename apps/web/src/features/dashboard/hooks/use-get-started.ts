@@ -1,11 +1,10 @@
 // The get started checklist beside the board (B330): its own read, so Today never waits for it, and
 // Hide. Rules in ../get-started.ts.
-import type { GetStarted } from "@jovi/shared";
+import { type GetStarted, isGoneCode } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
 import { useVisible } from "../../ui";
 import { codeOf, readGetStarted, sendHideGetStarted } from "../api";
-import { lostAccess } from "../dashboard";
 import { GET_STARTED_REFRESH_MS, getStartedKey, isOver, mayGetStarted } from "../get-started";
 
 /** The checklist while its card shows, else null: loading, failed, hidden, done or not theirs. */
@@ -19,7 +18,7 @@ export function useGetStarted(businessId: string | null): GetStarted | null {
     enabled: ({ state }) => allowed && !isOver(state.data, codeOf(state.error)),
     refetchInterval: visible ? GET_STARTED_REFRESH_MS : false,
     // The app tries a failed read again; a refused one stays refused.
-    retry: (count, failure) => count < 3 && !lostAccess(codeOf(failure)),
+    retry: (count, failure) => count < 3 && !isGoneCode(codeOf(failure)),
     staleTime: 0,
     // A new visit asks again.
     gcTime: 0,
@@ -45,9 +44,7 @@ export function useHideGetStarted(businessId: string) {
     mutationFn: () => sendHideGetStarted(businessId),
     onSuccess: close,
     // Refused: the card is not theirs any more.
-    onError: (error) => (lostAccess(codeOf(error)) ? close() : undefined),
-    // Offline it fails at once: nothing waits to be sent later.
-    networkMode: "always",
+    onError: (error) => (isGoneCode(codeOf(error)) ? close() : undefined),
   });
   return {
     failed: isError,

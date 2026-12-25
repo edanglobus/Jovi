@@ -57,7 +57,7 @@ export const WithBack: StoryObj = {
         end={<Button size="md">Invite</Button>}
       >
         <GroupCard>
-          <ListRow avatar="Dani Reyes" title="Dani Reyes" line="(512) 555-0142" amount="35%" />
+          <ListRow avatar="Dani Reyes" title="Dani Reyes" line="512-555-0142" amount="35%" />
         </GroupCard>
       </TabPage>
     </View>

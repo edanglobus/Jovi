@@ -6,13 +6,18 @@ import {
   type BusinessActions,
   type Cents,
   formatMoney,
+  inviteDaysLeft,
+  isInviteExpired,
+  offDayText,
+  offOn,
   type PastMember,
   type PendingInvite,
   type TeamMember,
+  type TimeOff,
 } from "@jovi/shared";
 import type { DataTableTextProps } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { isExpired, isRefused, type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
+import { type PageState, pageState, phoneText, viewAllBusiness } from "../ui";
 
 /** The business the page shows: the first by id with team.manage. Display only, the API decides. */
 export const teamBusiness = (businesses: BusinessActions): string | null =>
@@ -25,6 +30,8 @@ export type TeamRow = {
   under: string | null;
   share: string;
   status: string;
+  /** "through Dec 28" for a tech who is off today (B624). */
+  offThrough: string | null;
   active: boolean;
   /** A tech's row opens the member drawer; those who manage have no action. */
   opens: boolean;
@@ -39,7 +46,11 @@ function underName(member: TeamMember, phone: string): string | null {
   return shown ? t("team.rolePhone", { role: member.roleName, phone: shown }) : member.roleName;
 }
 
-function memberRow(member: TeamMember): TeamRow {
+type DaysOff = { timeOff: TimeOff[] | undefined; today: string | null } | undefined;
+
+function memberRow(member: TeamMember, daysOff: DaysOff): TeamRow {
+  const { timeOff = [], today = null } = daysOff ?? {};
+  const off = member.active && today !== null ? offOn(timeOff, member.userId, today) : null;
   const phone = phoneText(member.phone);
   return {
     key: member.userId,
@@ -51,14 +62,20 @@ function memberRow(member: TeamMember): TeamRow {
       : member.techPercent === null
         ? t("team.shareDefault", { percent: member.percentInUse })
         : percentText(member.techPercent),
-    status: member.active ? t("team.status.active") : t("team.status.disabled"),
+    status: off
+      ? t("team.status.off")
+      : member.active
+        ? t("team.status.active")
+        : t("team.status.disabled"),
+    offThrough: off && t("team.status.offThrough", { day: offDayText(off.lastDay) }),
     active: member.active,
     opens: !member.manages,
   };
 }
 
 /** Members in API order. */
-export const teamRows = (members: TeamMember[]): TeamRow[] => members.map(memberRow);
+export const teamRows = (members: TeamMember[], daysOff?: DaysOff): TeamRow[] =>
+  members.map((member) => memberRow(member, daysOff));
 
 export type WaitingRow = {
   invite: PendingInvite;
@@ -76,24 +93,19 @@ const WAYS = {
   whatsapp: "team.way.whatsapp",
   email: "team.way.email",
 } as const;
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** `useNow` moves once a minute: an invite made since then is not "8 days left". */
-const NOW_STEP_MS = 60 * 1000;
 
 /** The invites nobody used yet, in API order (newest first). */
 export const waitingRows = (invites: PendingInvite[], now: Date): WaitingRow[] =>
   invites.map((invite) => {
     // An installed phone app says no channel: its owner shared the link.
     const way = t(invite.channel === null ? "team.way.link" : WAYS[invite.channel]);
-    const expired = isExpired(invite, now);
-    const left = Date.parse(invite.expiresAt) - now.getTime() - NOW_STEP_MS;
-    const count = Math.max(1, Math.ceil(left / DAY_MS));
+    const expired = isInviteExpired(invite, now);
     return {
       invite,
       contact: invite.email ?? phoneText(invite.phone),
       share: percentText(invite.techPercent),
       sentBy: expired ? t("team.waiting.expired", { way }) : way,
-      daysLeft: expired ? null : t("team.waiting.days", { count }),
+      daysLeft: expired ? null : t("team.waiting.days", { count: inviteDaysLeft(invite, now) }),
     };
   });
 
@@ -151,10 +163,6 @@ export function techCount(all: TeamMember[], shown: TeamMember[], search: string
 /** No tech yet and no invite out: the page asks the owner to add their first tech. */
 export const needsFirstTech = (members: TeamMember[], invites: PendingInvite[]): boolean =>
   invites.length === 0 && members.every((member) => member.manages);
-
-/** Access is gone (403, 404): nothing read before may stay on screen. */
-export const isGone = (code: string | null): boolean =>
-  code !== null && (isRefused(code) || code === "not_found");
 
 export type TeamPageState = PageState | "no_access";
 

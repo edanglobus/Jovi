@@ -148,7 +148,7 @@ describe("saving", () => {
     [
       "phone",
       async (screen: Awaited<ReturnType<typeof filled>>) => {
-        await screen.type(t("newJob.phone"), "(512) 201-4411");
+        await screen.type(t("newJob.phone"), "512-201-4411");
       },
     ],
     [

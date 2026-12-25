@@ -9,7 +9,7 @@
 // - percentBody(choice) -> the techPercent to send: a number, or null for the default (features/ui, B308)
 // - openJobLine(job, timeZone) -> "#10047 · AC service call · Dec 18, 4:30 PM"
 // - memberErrorText(code) -> the short reason of a failed action
-import type { JobListItem, TeamMember } from "@jovi/shared";
+import type { JobListItem, JobsTableRow, TeamMember } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { percentBody, stepPercent } from "../ui";
 import {
@@ -21,6 +21,7 @@ import {
   pickCustom,
   shareChanged,
   shareChoiceOf,
+  todayLine,
 } from "./member";
 
 const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
@@ -36,6 +37,7 @@ const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
   percentInUse: 40,
   openJobs: 0,
   loginEmail: null,
+  notes: null,
   ...parts,
 });
 
@@ -100,6 +102,13 @@ describe("member drawer save", () => {
     expect(percentBody({ kind: "custom", percent: 41 })).toBe(41);
     expect(percentBody({ kind: "default" })).toBeNull();
   });
+});
+
+// Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B627)
+it("Given a job of today that was planned for a later day, then the tech's row says that day", () => {
+  const early = { ...job(), plannedStart: "2026-12-21T16:00:00.000Z" } as JobsTableRow;
+
+  expect(todayLine(early, "America/Chicago")).toMatch(/ · 4:30 PM · Originally Dec 21$/);
 });
 
 describe("turn off confirm", () => {

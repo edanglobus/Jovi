@@ -1,3 +1,4 @@
+import { typedPhone } from "@jovi/shared";
 import { Button, FormNote, TextField } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
@@ -13,7 +14,7 @@ export function PhoneNumberScreen() {
         prefix="+1"
         ltr
         value={phone.typed}
-        onChangeText={phone.change}
+        onChangeText={(text) => phone.change(typedPhone(text))}
         error={phone.error}
         keyboardType="phone-pad"
         textContentType="telephoneNumber"

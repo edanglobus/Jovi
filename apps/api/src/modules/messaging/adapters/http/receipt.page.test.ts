@@ -116,7 +116,7 @@ const shownText = (html: string) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 
-const showsPhone = (html: string) => /\(512\) 555-0100|\+15125550100/.test(html);
+const showsPhone = (html: string) => /512-555-0100|\+15125550100/.test(html);
 
 /** A token that is not ours in each way the spec names. */
 function badTokens() {
@@ -225,7 +225,7 @@ describe("receipt page", () => {
       "$222.00",
       "40%",
       "5551260001",
-      "(555) 126-0001",
+      "555-126-0001",
       "maria@example.com",
     ]) {
       expect(html, secret).not.toContain(secret);

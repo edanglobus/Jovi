@@ -103,8 +103,8 @@ describe("acceptOutcome", () => {
     expect(step).toEqual({ outcome: { kind: "accept_offline" }, work: null, open: null });
   });
 
-  it("Given an offline answer, when the offer screen shows it, then Accept gets the offers-paused text and Pass the plain offline text", () => {
-    expect(offlineText({ kind: "accept_offline" })).toBe("techJob.acceptOffline");
+  it("Given an offline answer, when the offer screen shows it, then Accept gets the no answer text and Pass the plain offline text", () => {
+    expect(offlineText({ kind: "accept_offline" })).toBe("common.noAnswer");
     expect(offlineText({ kind: "offline" })).toBe("techJob.offline");
     expect(offlineText({ kind: "taken" })).toBeNull();
     expect(offlineText(null)).toBeNull();

@@ -5,6 +5,7 @@ import "./ui.css";
 // Typed money: moved down to shared for the estimate form (B334).
 export { centsOfText } from "@jovi/shared";
 export { Icon, type IconName } from "@jovi/ui/web";
+export { AddressField, type AddressPick } from "./AddressField";
 // Calendar and job drawer assign (B263): moved down from both features.
 export {
   assignErrorReason,
@@ -41,6 +42,7 @@ export {
   saveCorrection,
 } from "./correction";
 export { customerEmailQuery } from "./customer-email";
+export { DayField, TimeField, timeOptions } from "./DayTimeFields";
 // My account downloads a file too (B324): moved down from insights. Signed links: from notifications (B336).
 export { downloadFile, downloadLink } from "./download";
 export { EmptyState } from "./EmptyState";
@@ -53,11 +55,9 @@ export {
   checkInvite,
   EMPTY_INVITE,
   type InviteForm,
-  inviteDay,
   inviteErrorText,
   inviteGoneText,
   inviteMessage,
-  isExpired,
   isRefused,
   messageText,
   readSplit,
@@ -95,8 +95,10 @@ export {
   drillKey,
   drillMonthName,
   drillValueName,
+  ESTIMATES_WAITING_HREF,
   hourName,
   type JobsDrill,
+  jobHref,
   jobsDrillHref,
   jobsDrillSearch,
   UNPAID_JOBS_HREF,
@@ -125,7 +127,7 @@ export { PanelCheck, type PanelCheckProps } from "./PanelCheck";
 export { PercentStepper } from "./PercentStepper";
 export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
 export { PricedItems, TaxAndNote } from "./PricedFields";
-export { type PageState, pageState, type QueryView, showsData } from "./page-state";
+export { heldState, type PageState, pageState, type QueryView, showsData } from "./page-state";
 export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
 // Team (B103): moved down from customers.
@@ -157,10 +159,13 @@ export {
 } from "./styles";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
-export { EXAMPLE_WORDS, exampleShares, shareOf } from "./tech-share";
+export { EXAMPLE_WORDS, exampleShares } from "./tech-share";
+export { daysOffText, offThroughText, useTimeOff } from "./time-off";
 export { ConflictBanner, LeaveCheck } from "./Unsaved";
 export { useActionKeys } from "./use-action-keys";
 export { useDebouncedSearch } from "./use-debounced-search";
+// The correction preview's debounce, moved down from jobs (B241).
+export { useFieldFocus } from "./use-field-focus";
 export { type InviteView, useInvite } from "./use-invite";
 export { useLeaveCheck } from "./use-leave-check";
 export { msToNextMinute, useNow } from "./use-now";
@@ -168,8 +173,10 @@ export { useOneAction } from "./use-one-action";
 export { useOpenerFocus } from "./use-opener-focus";
 // Customers and Team (B469): back to the row after a job in the same panel.
 export { useReturnFocus } from "./use-return-focus";
-// The correction preview's debounce, moved down from jobs (B241).
 export { useSettled } from "./use-settled";
 // The estimate and the invoice form (B562).
 export { useTypedForm } from "./use-typed-form";
 export { useVisible } from "./use-visible";
+// After a refused read (B566): what the query client can't drop.
+export { useUnlessRefused, useWasRefused, withDay } from "./use-was-refused";
+export { WaitingEmail } from "./WaitingEmail";

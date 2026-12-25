@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { newJobRoute } from "../../new-job";
+import { backOr } from "../../shell";
 import { CustomerContact } from "../components/CustomerContact";
 import { CustomersNote } from "../components/CustomersNote";
 import { Fact, FactNumbers } from "../components/Facts";
@@ -33,8 +34,6 @@ export function CustomerScreen({ businessId, customerId }: Ids) {
   );
 }
 
-const backToList = () => (router.canGoBack() ? router.back() : router.replace(customersRoute));
-
 type PageProps = { title: string; subtitle?: string; onEdit?: (() => void) | null };
 
 function Page({ title, subtitle, onEdit, children }: PageProps & { children: ReactNode }) {
@@ -43,7 +42,7 @@ function Page({ title, subtitle, onEdit, children }: PageProps & { children: Rea
     <TabPage
       title={title}
       {...(subtitle && { subtitle })}
-      back={{ label: t("customers.title"), onPress: backToList }}
+      back={{ label: t("customers.title"), onPress: () => backOr(customersRoute) }}
       end={onEdit ? <TextLink onPress={onEdit}>{t("customers.edit")}</TextLink> : null}
       topInset={top}
     >
@@ -94,6 +93,9 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
               {facts.contacts.map((contact) => (
                 <Fact key={contact.label} {...contact} />
               ))}
+              {facts.properties.map(({ id, ...property }) => (
+                <Fact key={id} {...property} />
+              ))}
             </GroupCard>
           </View>
         }
@@ -110,7 +112,7 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
 function NewJob({ customer }: { customer: CustomerCard }) {
   return (
     <Button icon="plus" onPress={() => router.push(newJobRoute(customer.businessId, customer))}>
-      {newJobButtonLabel(customer.name)}
+      {newJobButtonLabel(customer)}
     </Button>
   );
 }

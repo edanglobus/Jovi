@@ -21,7 +21,7 @@ function sheet() {
     close: () => undefined,
   });
   flow.open();
-  flow.setContact("(512) 555-0163");
+  flow.setContact("512-555-0163");
   return { flow, api };
 }
 

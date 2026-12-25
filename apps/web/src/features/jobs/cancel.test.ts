@@ -182,10 +182,21 @@ describe("web cancel reason (B227) answers", () => {
     });
   });
 
-  it('Given no answer or any other failure, when the cancel ends, then the dialog says "Couldn\'t cancel the job" with Try again', () => {
-    const outcomes = [null, "service_unavailable", "internal_error", "validation_failed"].map(
-      (code) => cancelFailure(code),
-    );
+  // Spec: agent-os/specs/2026-12-25-1831-time-limit-and-offline (B604)
+  it.each([null, "service_unavailable"])(
+    "Given no answer (%s), when the cancel ends, then the dialog says it can't tell if it was canceled, with Try again",
+    (code) => {
+      expect(cancelFailure(code)).toEqual({
+        message: "We can't tell if it was canceled. Check your connection and try again.",
+        closes: false,
+        readAgain: false,
+        tryAgain: true,
+      });
+    },
+  );
+
+  it('Given any other failure, when the cancel ends, then the dialog says "Couldn\'t cancel the job" with Try again', () => {
+    const outcomes = ["internal_error", "validation_failed"].map((code) => cancelFailure(code));
 
     for (const outcome of outcomes) {
       expect(outcome).toMatchObject({

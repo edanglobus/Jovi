@@ -147,7 +147,7 @@ describe("Accept job on Today", () => {
     expect(today.cards()).toEqual(both);
     expect(today.offers.view(mine)).toEqual({
       busy: false,
-      problem: t("techJob.acceptOffline"),
+      problem: t("common.noAnswer"),
     });
     expect(today.offers.view(other).problem).toBeNull();
     // The network is back, and still only the one try went out.

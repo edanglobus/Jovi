@@ -54,6 +54,7 @@ function ownMonthOf(sums: OwnMonthSums): OwnMonth {
     techPercent: pickSplitPercent({
       tech: sums.techPercent,
       business: sums.businessPercent ?? DEFAULT_TECH_PERCENT,
+      techOwns: sums.techOwns,
     }),
     numbers: ownNumbersOf(sums.days),
     before: before && {

@@ -147,7 +147,7 @@ describe("Tech share, open", () => {
 
     await openRow();
 
-    expect(says(ROW)).toMatch(/\(312\) 555-0142[^.]*40%/);
+    expect(says(ROW)).toMatch(/312-555-0142[^.]*40%/);
     expect(says(ROW)).toMatch(/A tech\b[^.]*30%/i);
   });
 

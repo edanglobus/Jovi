@@ -1,6 +1,7 @@
 // Phone HeadCard (design/v4/ux-review/phone-tech-job.png): the top of a page about one thing. How far
 // it is, what it is, and the quick actions.
 import { tokens } from "@jovi/tokens";
+import type { ReactNode } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import type { IconName } from "../icons/names";
 import { usePressScale } from "../motion/use-press-scale";
@@ -21,6 +22,8 @@ export type HeadCardAction = { label: string; icon: IconName; onPress: () => voi
 export type HeadCardProps = {
   steps?: HeadCardSteps | undefined;
   title: string;
+  /** Across from the title; under it when large text leaves no room (a Badge). */
+  end?: ReactNode;
   /** One line under the title. */
   line?: string;
   actions?: HeadCardAction[];
@@ -88,16 +91,19 @@ function Action({ label, icon, onPress, roomy }: HeadCardAction & { roomy: boole
   );
 }
 
-export function HeadCard({ steps, title, line, actions = [] }: HeadCardProps) {
+export function HeadCard({ steps, title, end, line, actions = [] }: HeadCardProps) {
   const roomy = useRoomy();
   return (
     <Card>
       <View className="gap-4">
         {steps ? <Steps steps={steps} roomy={roomy} /> : null}
         <View className="gap-0.5">
-          <Text role="heading" className="font-sans text-heading-2 text-text-primary">
-            {title}
-          </Text>
+          <View className="flex-row flex-wrap items-center justify-between gap-x-3">
+            <Text role="heading" className="shrink font-sans text-heading-2 text-text-primary">
+              {title}
+            </Text>
+            {end}
+          </View>
           {line ? <Text className="font-sans text-body text-text-tertiary">{line}</Text> : null}
         </View>
         {actions.length > 0 ? (

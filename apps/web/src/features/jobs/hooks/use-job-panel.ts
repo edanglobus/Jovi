@@ -31,7 +31,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const businesses = useBusinesses();
   const detail = useJobDetail(businessId, selectedId);
   // The list may drop the job while its panel is open.
-  const selected = useOpenJob(businessId, selectedId, listed, listedAt, detail);
+  const selected = useOpenJob(businessId, selectedId, listed, listedAt, detail, timeZone);
   // The open business's actions, for display only; the API checks each call.
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   const correction = useCorrection(businessId, selected, actions);
@@ -41,7 +41,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
 
   // B374: Who can take it, Send and Resend; `job.assign` is for display only, the API checks each call.
   const canAssign = actions.includes("job.assign");
-  const resend = useResend(businessId, selectedId);
+  const resend = useResend(businessId, selected ?? null);
   const choose = useChooseTech(
     businessId,
     selected ?? null,
@@ -50,7 +50,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const sendFree = useSendFree(businessId, selected ?? null);
   // B227: Cancel job; `job.cancel` is for display only, the API decides.
   const canCancel = actions.includes("job.cancel");
-  const cancel = useCancel(businessId, selectedId, selected?.techName ?? null);
+  const cancel = useCancel(businessId, selected ?? null);
   const userId = useUserId();
   // B273: Edit job; `job.create` is for display only, the API decides.
   const edit = useEditJob(businessId, selectedId, detail, actions);
@@ -78,8 +78,16 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     /** Holds `customer.view`: a job with no customer is then an erased one. */
     canSeeCustomer: actions.includes("customer.view"),
     userId,
-    /** Assigns, sends, closes, corrections and edits that failed after their panel closed: for `LateAssigns`. */
-    late: [...choose.late, ...sendFree.late, ...close.late, ...correction.late, ...edit.late],
+    /** Every call that failed after its panel closed: for `LateAssigns`. */
+    late: [
+      ...choose.late,
+      ...sendFree.late,
+      ...resend.late,
+      ...cancel.late,
+      ...close.late,
+      ...correction.late,
+      ...edit.late,
+    ],
   };
 }
 

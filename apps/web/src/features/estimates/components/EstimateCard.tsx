@@ -1,18 +1,18 @@
-import { isJobOpen, type JobStatus } from "@jovi/shared";
+import type { HeldEstimate } from "@jovi/shared";
+import {
+  countingEstimate,
+  emailMark,
+  estimateNumberText,
+  isJobOpen,
+  type JobStatus,
+  markedEstimate,
+} from "@jovi/shared";
 import { Badge, Button, ButtonLink, DrawerSection } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { AppLink, centsText, muted, text } from "../../ui";
 import { estimateQuery } from "../api";
-import {
-  countingEstimate,
-  emailMark,
-  estimateHref,
-  type HeldEstimate,
-  markedEstimate,
-  numberText,
-  STATUS_TONES,
-} from "../estimates";
+import { estimateHref, STATUS_TONES } from "../estimates";
 
 const row = {
   display: "flex",
@@ -96,7 +96,7 @@ function CardBody({
       {estimate ? (
         <div style={{ ...row, ...text("body") }}>
           <span style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
-            {numberText(estimate)}{" "}
+            {estimateNumberText(estimate)}{" "}
             <Badge tone={STATUS_TONES[estimate.status]}>
               {t(`estimates.status.${estimate.status}`)}
             </Badge>
@@ -107,6 +107,7 @@ function CardBody({
         </div>
       ) : null}
       {mark === "failed" ? <Badge tone="error">{t("estimates.emailFailed")}</Badge> : null}
+      {mark === "waiting" ? <Badge tone="warning">{t("priced.emailWaits")}</Badge> : null}
       {mark === "changed" ? <Badge tone="warning">{t("estimates.emailChangedShort")}</Badge> : null}
       <div>
         <ButtonLink

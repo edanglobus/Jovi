@@ -130,7 +130,7 @@ describe("the customer", () => {
     const full = await openMaria();
 
     const rows = [
-      full.reads("Phone", "(555) 123-4567"),
+      full.reads("Phone", "555-123-4567"),
       full.reads("Email", "maria@example.com"),
       full.reads("Address", "2100 Ross Ave"),
     ];
@@ -140,9 +140,35 @@ describe("the customer", () => {
     await leave();
     api.world.customer = card({ email: null, lastAddress: null });
     const bare = await openMaria();
-    expect(bare.reads("Phone", "(555) 123-4567")).toBe(true);
+    expect(bare.reads("Phone", "555-123-4567")).toBe(true);
     expect(bare.words()).not.toContain("Email");
     expect(bare.words()).not.toContain("Address");
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+  it.each([
+    ["Dani Reyes", "Email, added by Dani Reyes"],
+    [null, "Email, added by Removed person"],
+  ])(
+    'Given `emailAddedBy` has a name (%s), then the email\'s label is "%s"',
+    async (name, label) => {
+      api.world.customer = card({ emailAddedBy: { name } });
+
+      const page = await openMaria();
+
+      expect(page.reads(label, "maria@example.com")).toBe(true);
+      expect(page.words()).not.toContain("Email");
+    },
+  );
+
+  it('Given `emailAddedBy` is null or missing, then the label is "Email"', async () => {
+    for (const parts of [{ emailAddedBy: null }, {}]) {
+      api.world.customer = card(parts);
+      const page = await openMaria();
+
+      expect(page.reads("Email", "maria@example.com")).toBe(true);
+      await leave();
+    }
   });
 
   it("Given a customer with more jobs than one page, when the list is scrolled, then the rest load, and a job on both pages shows once", async () => {

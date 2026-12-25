@@ -6,26 +6,27 @@ import {
   codeOf,
   DEFAULT_TECH_PERCENT,
   type InviteChannel,
+  type InviteContact,
+  inviteAppUrl,
+  inviteWays,
+  isInviteExpired,
   type PendingInvite,
-  smsUrl,
-  whatsAppUrl,
 } from "@jovi/shared";
 import type { DrawerActionRow } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "../../i18n";
+import { browserTimeZone, useBusinessDay } from "./business-day";
 import { firstNameOf } from "./first-name";
 import {
   checkContact,
   checkInvite,
   EMPTY_INVITE,
-  type InviteContact,
   type InviteErrors,
   type InviteForm,
   inviteDay,
   inviteErrorText,
   inviteMessage,
-  isExpired,
   isRefused,
   type NewInvite,
   resendEndText,
@@ -93,25 +94,24 @@ const INVITED_BY = {
   link: "team.waiting.byLink",
 } as const;
 /** "Invited by email on Dec 14. The link expired on Dec 21." */
-function waitingLine(invite: PendingInvite): string {
-  const ends = isExpired(invite, new Date()) ? "team.waiting.ended" : "team.waiting.ends";
-  const sent = t(INVITED_BY[invite.channel ?? "link"], { date: inviteDay(invite.sentAt) });
-  return `${sent} ${t(ends, { date: inviteDay(invite.expiresAt) })}`;
+function waitingLine(invite: PendingInvite, timeZone: string | null): string {
+  if (timeZone === null) return "";
+  const ends = isInviteExpired(invite, new Date()) ? "team.waiting.ended" : "team.waiting.ends";
+  const sent = t(INVITED_BY[invite.channel ?? "link"], {
+    date: inviteDay(invite.sentAt, timeZone),
+  });
+  return `${sent} ${t(ends, { date: inviteDay(invite.expiresAt, timeZone) })}`;
 }
 
-const waitingUntil = (made: Made) =>
-  t("team.ready.until", { date: inviteDay(made.invite.expiresAt) });
+const waitingUntil = (made: Made, timeZone: string | null) =>
+  timeZone === null
+    ? ""
+    : t("team.ready.until", { date: inviteDay(made.invite.expiresAt, timeZone) });
 
 function readyLine({ invite, emailSent }: Made): string {
   if (invite.channel !== "email") return t("team.ready.line", { name: firstNameOf(invite.name) });
   if (emailSent === false) return t("team.ready.emailFailed");
   return t("team.ready.emailSent", { email: invite.email ?? "" });
-}
-
-/** The address that opens the app of this way with the message typed; null for email. */
-function openUrl(channel: InviteChannel, phone: string | null, message: string): string | null {
-  if (phone === null || channel === "email") return null;
-  return channel === "text" ? smsUrl(phone, message) : whatsAppUrl(phone, message);
 }
 
 /** WhatsApp opens in a tab. A browser lets one open only in the press, so it opens empty then. */
@@ -145,7 +145,6 @@ const OTHER = {
   email: "team.other.email",
 } as const;
 const ICONS = { text: "message", whatsapp: "chat", email: "mail" } as const;
-const CHANNELS = ["text", "whatsapp", "email"] as const;
 
 /** The default share and the business's name; null until read, or when the read fails. */
 function useInviteFacts(businessId: string | null) {
@@ -157,16 +156,26 @@ function useInviteFacts(businessId: string | null) {
   };
 }
 
+/** The zone of an invite's dates (B603). Null until read, so a wrong day never shows first. */
+function useInviteZone(businessId: string | null): string | null {
+  const { timeZone, zone } = useBusinessDay(businessId);
+  return zone === "failed" ? browserTimeZone() : timeZone;
+}
+
 /** The title and the line under it. */
-function headOf({ step, made, form }: State, invite: PendingInvite | null) {
+function headOf(
+  { step, made, form }: State,
+  invite: PendingInvite | null,
+  timeZone: string | null,
+) {
   if (step === "form") return { title: t("team.inviteTech"), line: t("team.invite.line") };
   if (step === "ended") return { title: form.name, line: "" };
   if (made === null) {
-    return { title: invite?.name ?? "", line: invite ? waitingLine(invite) : "" };
+    return { title: invite?.name ?? "", line: invite ? waitingLine(invite, timeZone) : "" };
   }
   return step === "ready"
     ? { title: t("team.ready.title"), line: readyLine(made) }
-    : { title: made.invite.name, line: waitingUntil(made) };
+    : { title: made.invite.name, line: waitingUntil(made, timeZone) };
 }
 
 export type InviteOptions = {
@@ -202,6 +211,7 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
   useEffect(() => drop, [businessId]);
 
   const { defaultPercent, businessName } = useInviteFacts(businessId);
+  const timeZone = useInviteZone(businessId);
   const { step, form, made, busy } = state;
   const isDone = step === "ready" || step === "ended";
   const set = (parts: Partial<State>) => setState((now) => ({ ...now, ...parts }));
@@ -231,7 +241,7 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
   function onMade(answer: Made, tab: Window | null) {
     set({ step: "ready", busy: false, made: answer });
     const { channel, phone } = answer.invite;
-    const url = openUrl(channel ?? "text", phone, inviteMessage(businessName, answer.link));
+    const url = inviteAppUrl(channel ?? "text", phone, inviteMessage(businessName, answer.link));
     if (url === null) return;
     if (channel === "whatsapp") tab?.location.replace(url);
     else follow(url);
@@ -296,7 +306,7 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
   function wayOf(channel: InviteChannel, { invite: ready, link }: Made): DrawerActionRow {
     const icon = ICONS[channel];
     const label = t((ready.channel === channel ? AGAIN : OTHER)[channel]);
-    const href = openUrl(channel, ready.phone, inviteMessage(businessName, link));
+    const href = inviteAppUrl(channel, ready.phone, inviteMessage(businessName, link));
     if (href) return { icon, label, href, newTab: channel === "whatsapp" };
     const { email } = ready;
     return {
@@ -313,9 +323,8 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
   }
 
   function waysOf(now: Made): DrawerActionRow[] {
-    const used = now.invite.channel ?? "text";
     const ways: DrawerActionRow[] = [
-      ...[used, ...CHANNELS.filter((one) => one !== used)].map((channel) => wayOf(channel, now)),
+      ...inviteWays(now.invite.channel ?? "text").map((channel) => wayOf(channel, now)),
       {
         icon: "link",
         label: t(state.copy === "copied" ? "team.ready.copied" : "team.ready.copy"),
@@ -333,7 +342,7 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
     step,
     /** Nothing more to send here: the caller's Done. */
     isDone,
-    ...headOf(state, invite),
+    ...headOf(state, invite, timeZone),
     /** Back to the ready step, whose link still works. */
     onBack: step === "again" && made && !busy ? () => set({ step: "ready", failed: null }) : null,
     /** A waiting invite as it was opened, so it can still be canceled here. */
@@ -350,7 +359,7 @@ export function useInvite({ businessId, invite = null, start, onChanged, onLost 
     ready: isReady
       ? {
           name: made.invite.name,
-          line: waitingUntil(made),
+          line: waitingUntil(made, timeZone),
           ways: waysOf(made),
           /** To copy by hand, when the browser refused. */
           link: state.copy === "refused" ? made.link : null,

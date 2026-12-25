@@ -70,7 +70,11 @@ function GetTheApp() {
     <NoticeCard
       heading="section"
       title={t("join.noApp")}
-      steps={[t(hasStores ? "join.step.get" : "join.step.ask"), t("join.step.back")]}
+      steps={[
+        t(hasStores ? "join.step.get" : "join.step.ask"),
+        t("join.step.back"),
+        t("join.step.paste"),
+      ]}
     >
       {hasStores
         ? stores.map(({ name, href }) => (

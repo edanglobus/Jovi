@@ -2,8 +2,9 @@
 // reasons, the line under the title, the call and what each answer means. Plain so it is tested
 // in node; the dialog and hook only show and send. The API decides what may be canceled.
 // Spec: agent-os/specs/2026-12-18-2041-web-cancel-reason
-import { cleanLines, type JobStatus } from "@jovi/shared";
+import { cleanLines, isGoneCode, type JobStatus } from "@jovi/shared";
 import { t } from "../../i18n";
+import { isNetworkFailure } from "../ui";
 
 /** The API's reason limit (cancelJob: trimmed, 1 to 300). */
 export const CANCEL_OTHER_MAX = 300;
@@ -74,8 +75,22 @@ export function cancelFailure(code: string | null): CancelFailure {
   if (code === "illegal_status_change") {
     return { message: t("jobs.cancel.closed"), closes: false, readAgain: true, tryAgain: false };
   }
-  if (code === "permission_denied") {
+  if (isGoneCode(code)) {
     return { message: t("jobs.cancel.refused"), closes: false, readAgain: true, tryAgain: false };
   }
-  return { message: t("jobs.cancel.failed"), closes: false, readAgain: false, tryAgain: true };
+  const message = t(isNetworkFailure(code) ? "jobs.cancel.noAnswer" : "jobs.cancel.failed");
+  return { message, closes: false, readAgain: false, tryAgain: true };
+}
+
+/** A cancel refused after its dialog went (B587): names the job and why. One that may have worked says to look. */
+export function lateCancel(job: string, code: string | null): { title: string; reason: string } {
+  return { title: t("jobs.cancel.lateFailed", { job }), reason: lateReason(code) };
+}
+
+function lateReason(code: string | null): string {
+  if (code === "not_found") return t("jobs.cancel.gone");
+  if (code === "illegal_status_change") return t("jobs.cancel.closed");
+  if (isGoneCode(code)) return t("jobs.cancel.refused");
+  if (isNetworkFailure(code)) return t("jobs.cancel.lateNoAnswer");
+  return t(code === "internal_error" ? "jobs.cancel.lateMaybe" : "jobs.cancel.lateOther");
 }

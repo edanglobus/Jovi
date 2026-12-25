@@ -138,6 +138,8 @@ describe("the Estimate card in the job drawer", () => {
   it.each([
     ["failed", { emailFailedAt: FAILED_AT }, /email didn.t go out/i],
     ["changed", { emailChanged: true }, /customer.s email changed/i],
+    // B525. Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
+    ["waits", { emailWaitsUntil: "2026-12-23T00:01:00.000Z" }, /the email is waiting/i],
   ])(
     "Given each mark on the web's drawer card (%s), also on the version before a draft, when it shows, then it says which",
     async (_name, mark, says) => {

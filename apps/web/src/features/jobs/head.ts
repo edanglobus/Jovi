@@ -1,7 +1,7 @@
 // The head of the job panel in words (B374): who it is, and the line under it. Spec: agent-os/specs/2026-12-23-0011-web-side-panel-job
 import { isJobOpen, type JobDetail, type JobListItem } from "@jovi/shared";
 import { t } from "../../i18n";
-import { dayTime, jobTechName } from "./jobs";
+import { dayTime, jobTechName, monthDay } from "./jobs";
 
 const HOUR = 60;
 
@@ -30,6 +30,15 @@ export const panelTitle = (
   detail: HeadDetail,
 ): string => customerName(job, detail) ?? job.jobType.name;
 
+/** "Closed on Dec 24 · Originally scheduled for Dec 27" when it was done early (B627), else its start. */
+const whenFact = ({ start, plannedStart }: JobListItem, timeZone: string, now: Date): string =>
+  plannedStart
+    ? t("jobs.panel.closedEarly", {
+        closed: monthDay(start, timeZone),
+        planned: monthDay(plannedStart, timeZone),
+      })
+    : dayTime(start, timeZone, now);
+
 /** "Car key · Today, 3:00 PM · about 1 hr · Dani Reyes"; the length only while the job is open. */
 export function panelFacts(
   job: JobListItem,
@@ -39,7 +48,7 @@ export function panelFacts(
 ): string {
   return [
     customerName(job, detail) === null ? null : job.jobType.name,
-    dayTime(job.start, timeZone, now),
+    whenFact(job, timeZone, now),
     detail && isJobOpen(job.status) ? aboutLength(detail.durationMinutes) : null,
     jobTechName(job),
   ]

@@ -1,15 +1,14 @@
 // The customers list (B507, design/v4/calendar-customers/phone-customers.png): how many, search, and
 // a row per customer. What it says is in ../customers.ts, what it reads in ../customers-read.ts.
 import { tokens } from "@jovi/shared";
-import { FormNote, GroupCard, TabPage } from "@jovi/ui";
-import { router } from "expo-router";
+import { CardPart, FormNote, GroupCard, ListRow, TabPage } from "@jovi/ui";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { createSearchBox, SearchBox } from "../../search";
-import { CustomerPart } from "../components/CustomerPart";
+import { backOr } from "../../shell";
 import { CustomersNote } from "../components/CustomersNote";
 import { NoCustomers } from "../components/NoCustomers";
 import { RetryLine } from "../components/RetryLine";
@@ -24,15 +23,13 @@ export function CustomersScreen({ onOpenCustomer }: Props) {
   return <Customers key={signedIn.userId} onOpenCustomer={onOpenCustomer} />;
 }
 
-const backToMe = () => (router.canGoBack() ? router.back() : router.replace("/me"));
-
 function Page({ subtitle, children }: { subtitle?: string | undefined; children: ReactNode }) {
   const { top } = useSafeAreaInsets();
   return (
     <TabPage
       title={t("customers.title")}
       {...(subtitle && { subtitle })}
-      back={{ label: t("tabs.me"), onPress: backToMe }}
+      back={{ label: t("tabs.me"), onPress: () => backOr("/me") }}
       topInset={top}
     >
       {children}
@@ -101,11 +98,13 @@ function Customers({ onOpenCustomer }: Props) {
           const { title, line, end } = customerRow(item, timeZones[item.businessId], now);
           const onPress = () => onOpenCustomer(item.businessId, item.id);
           return (
-            <CustomerPart
-              row={{ title, ...(line && { line }), amount: end, onPress }}
+            <CardPart
+              title={index === 0 ? t("customers.newest") : undefined}
               isFirst={index === 0}
               isLast={index === items.length - 1}
-            />
+            >
+              <ListRow title={title} {...(line && { line })} amount={end} onPress={onPress} />
+            </CardPart>
           );
         }}
         onEndReached={() => {

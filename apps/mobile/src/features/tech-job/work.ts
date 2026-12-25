@@ -67,10 +67,12 @@ export type MoveOutcome =
   | { kind: "offline" }
   | { kind: "failed"; error: { code: string; message: string } };
 
+const readAgain = new Set(["illegal_status_change", "job_tech_changed", "not_found"]);
+
 export function moveOutcome(result: ApiResult<unknown>): MoveOutcome {
   if (result.ok) return { kind: "moved" };
   const { code, message } = result.error;
-  if (code === "illegal_status_change" || code === "not_found") return { kind: "reload" };
+  if (readAgain.has(code)) return { kind: "reload" };
   if (code === "service_unavailable") return { kind: "offline" };
   return { kind: "failed", error: { code, message } };
 }

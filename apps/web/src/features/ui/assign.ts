@@ -2,9 +2,16 @@
 // button, the Tech busy words and the "Couldn't assign the job" banner. Plain, tested in node.
 // Words keep their `calendar.assign.*` keys.
 // Spec: agent-os/specs/2026-12-18-2131-shared-assign-helpers
-import { businessClock, type CalendarJob, type FreeTech } from "@jovi/shared";
+import {
+  businessClock,
+  type CalendarJob,
+  type FreeTech,
+  isFreeTech,
+  isGoneCode,
+} from "@jovi/shared";
 import { t } from "../../i18n";
 import type { PillTone } from "./Pill";
+import { offThroughText } from "./time-off";
 
 const MINUTE_MS = 60_000;
 
@@ -69,6 +76,15 @@ export function techRow(tech: FreeTech, view: JobsView): TechRow {
       pickable: false,
     };
   }
+  if (tech.offUntil) {
+    return {
+      ...base,
+      detail: offThroughText(tech.offUntil),
+      pill: t("tech.off"),
+      tone: "warning",
+      pickable: true,
+    };
+  }
   if (tech.overlapMinutes > 0) {
     return {
       ...base,
@@ -91,15 +107,13 @@ export function techRow(tech: FreeTech, view: JobsView): TechRow {
   return { ...base, detail, pill: t("calendar.assign.free"), tone: "success", pickable: true };
 }
 
-const isFree = (tech: FreeTech) => !tech.current && tech.overlapMinutes === 0;
-
 /** One row per tech, free first, else in the API's order. */
 export const techRows = (
   techs: readonly FreeTech[],
   timeZone: string,
   jobs: readonly CalendarJob[] = [],
 ): TechRow[] =>
-  [...techs.filter(isFree), ...techs.filter((tech) => !isFree(tech))].map((tech) =>
+  [...techs.filter(isFreeTech), ...techs.filter((tech) => !isFreeTech(tech))].map((tech) =>
     techRow(tech, { timeZone, jobs }),
   );
 
@@ -154,7 +168,7 @@ export function busyText(input: {
           ...words,
           range: rangeText(clash.start, clash.minutes, timeZone),
         });
-  const free = input.techs.filter((one) => one.id !== tech.id && isFree(one));
+  const free = input.techs.filter((one) => one.id !== tech.id && isFreeTech(one));
   return {
     title: t("calendar.assign.busyTitle", { name: tech.name }),
     body,
@@ -176,7 +190,7 @@ export function assignErrorReason(code: string | null): string {
     return t("calendar.assign.failedChanged");
   }
   if (code === "validation_failed") return t("calendar.assign.failedTech");
-  if (code === "not_found" || code === "permission_denied") return t("calendar.assign.failedGone");
+  if (isGoneCode(code)) return t("calendar.assign.failedGone");
   if (isNetworkFailure(code)) return t("calendar.assign.failedNetwork");
   return t("calendar.assign.failedOther");
 }

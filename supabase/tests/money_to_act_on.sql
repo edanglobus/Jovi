@@ -7,7 +7,7 @@
 -- Ages, sums and titles: apps/api/src/modules/analytics/domain/money-to-act-on.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as $$
   select md5('b463 ' || name)::uuid
@@ -251,6 +251,15 @@ select ok(coalesce(pg_temp.runs('jovi_api', 'analytics.money_to_act_on(uuid,inte
                  from unnest(array['jovi_api', 'authenticated', 'anon', 'service_role']) r,
                       unnest(array['documents.unpaid_sent(uuid)', 'jobs.last_estimates(uuid,integer)']) f),
   'given the database, then only `jovi_api` can run `analytics.money_to_act_on`, and no role can run the two doors');
+-- Spec: agent-os/specs/2026-12-25-1830-web-estimate-waiting (B594): the Jobs table joins the door on job_id.
+select is(
+  (select jsonb_agg(jsonb_build_array(
+            pg_get_function_result(p.oid) ~ '\mjob_id uuid\M',
+            (select count(*) from unnest(array['jovi_api', 'authenticated', 'anon', 'service_role']) r
+              where has_function_privilege(r, p.oid, 'execute'))))
+     from pg_proc p where p.pronamespace = 'jobs'::regnamespace and p.proname = 'last_estimates'),
+  '[[true, 0]]'::jsonb,
+  'given a signed-in person or `jovi_api` at the database, when they call `jobs.last_estimates` (one door, that now says the job), then it is refused');
 select ok(count(*) = 1
           and bool_and(p.prosrc !~* '\m(from|join)\s+(jobs|documents|identity|customers|ledger|dispatch|files|messaging)\.\w+\M(?!\s*\()'),
   'given another module''s schema, then analytics functions call its definer functions and read none of its tables')

@@ -7,9 +7,11 @@ import {
   getMoneyToActOn,
   getMonthInsights,
   getOwnerInsights,
+  getReturningCustomers,
   getTechPay,
   type JobFilters,
   listBalances,
+  listCallAgain,
   listHistoryMonths,
   listMembers,
   listMyBusinesses,
@@ -33,6 +35,14 @@ export const readOwnerInsights = async (query: {
 /** What is unpaid and the last estimates, as of today (B463). */
 export const readMoneyToActOn = async (query: { businessId: string }) =>
   valueOrThrow(await getApi().call(getMoneyToActOn, { query }));
+
+/** The customers who come back, for one month (B465). */
+export const readReturningCustomers = async (query: { businessId: string; month?: string }) =>
+  valueOrThrow(await getApi().call(getReturningCustomers, { query }));
+
+/** Good customers who went quiet, as of today (B465). */
+export const readCallAgain = async (query: { businessId: string }) =>
+  valueOrThrow(await getApi().call(listCallAgain, { query }));
 
 export const readBalances = async (query: { businessId: string }) =>
   valueOrThrow(await getApi().call(listBalances, { query })).balances;

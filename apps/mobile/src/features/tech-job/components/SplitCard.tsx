@@ -5,8 +5,16 @@ import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { type PreviewView, splitCard } from "../close-preview";
 
-export function SplitCard({ view, onRetry }: { view: PreviewView; onRetry: () => void }) {
-  const card = splitCard(view);
+export function SplitCard({
+  view,
+  techName,
+  onRetry,
+}: {
+  view: PreviewView;
+  techName: string | null;
+  onRetry: () => void;
+}) {
+  const card = splitCard(view, techName);
   return (
     <Card aria-live="polite">
       {card.kind === "split" ? <MoneyLines lines={card.lines} note={card.note} /> : null}

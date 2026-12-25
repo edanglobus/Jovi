@@ -97,6 +97,17 @@ export const insightTexts = {
   "insights.allJobsToGo": "{count} closed jobs and this page can compare",
   "insights.everyJobCounts": "Every closed job counts. You see what you kept from the first one.",
   "insights.jobTypesToCome": "Which jobs bring the most",
+  // Money to act on (B463, B593)
+  "insights.nothingUnpaid": "Nobody owes you money",
+  "insights.becameJobs": {
+    one: "1 of your last {counted} became a job",
+    other: "{count} of your last {counted} became jobs",
+  },
+  "insights.oneEstimate.became_job": "Your one estimate became a job",
+  "insights.oneEstimate.waiting": "Your one estimate is waiting",
+  "insights.oneEstimate.declined": "Your one estimate was declined",
+  "insights.noEstimates": "No estimates sent yet",
+  "insights.toActOnError": "Unpaid money and estimates couldn't load",
   "insights.unassigned": "Unassigned",
   "insights.jobsCount": { one: "{count} job", other: "{count} jobs" },
   "insights.notSet": "Not set",

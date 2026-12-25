@@ -71,7 +71,7 @@ describe("the waiting list", () => {
     const order = team && waitingList()?.compareDocumentPosition(team);
     expect(waitingRows().map(words)).toEqual([
       expect.stringMatching(/Tom Nguyen ?tom@example\.com ?40% ?Email ?7 days left/),
-      expect.stringMatching(/Luis Perez ?\(512\) 555-0163 ?35% ?WhatsApp ?5 days left/),
+      expect.stringMatching(/Luis Perez ?512-555-0163 ?35% ?WhatsApp ?5 days left/),
     ]);
     expect(team).not.toBe(waitingList());
     expect(order).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -157,7 +157,7 @@ describe("the waiting list", () => {
     expect(panelWords()).toContain("Did the message to Tom go out?");
     expect(readText(browser.texts[0]).body).toContain(String(inviteWorld.rows.at(-1)?.link));
     expect(waitingRows().map(words)).toEqual([
-      expect.stringMatching(/Tom Nguyen ?\(512\) 555-0163 ?35% ?Text ?7 days left/),
+      expect.stringMatching(/Tom Nguyen ?512-555-0163 ?35% ?Text ?7 days left/),
     ]);
   });
 

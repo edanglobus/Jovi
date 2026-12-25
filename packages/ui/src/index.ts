@@ -6,6 +6,7 @@ export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
 export { BarList, type BarListProps, type BarListRow } from "./components/BarList";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
+export { CardPart, type CardPartProps } from "./components/CardPart";
 export { ChartCard, type ChartCardProps } from "./components/ChartCard";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { type Choice, ChoiceChips } from "./components/ChoiceChips";
@@ -76,8 +77,10 @@ export {
 } from "./components/NumberColumns";
 export { OutlineChart, type OutlineChartProps } from "./components/OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
+export { PageSection, type PageSectionProps } from "./components/PageSection";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { PeekOver, type PeekOverProps } from "./components/PeekOver";
+export { PhoneInput, type PhoneInputProps } from "./components/PhoneInput";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export {
   RunningChart,

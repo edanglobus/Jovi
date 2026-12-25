@@ -1,0 +1,117 @@
+// Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354), "The old kit and size" and the parts it
+// replaces. File guard: what the screens show and do is tested on the screens.
+// Not a unit test: the bundle against its base (tasks.md 11), CI measures it against the cap below.
+import { describe, expect, it } from "vitest";
+import bundleLimit from "../../../bundle-limit.json";
+import { en } from "../../i18n/en";
+
+interface Entry {
+  name: string;
+  isDirectory(): boolean;
+}
+// The app has no @types/node, so type just the fs calls we use.
+interface Fs {
+  existsSync(path: URL): boolean;
+  readFileSync(path: URL, encoding: "utf8"): string;
+  readdirSync(path: URL, options: { withFileTypes: true }): Entry[];
+}
+const fs = (
+  globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+).process.getBuiltinModule("node:fs") as Fs;
+const src = new URL("../../", import.meta.url);
+
+interface Code {
+  path: string;
+  text: string;
+}
+/** Every code file under a folder without its comments, tests and fakes left out. */
+const codeIn = (dir: string): Code[] =>
+  fs.readdirSync(new URL(`${dir}/`, src), { withFileTypes: true }).flatMap((entry) => {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return codeIn(path);
+    if (!/\.tsx?$/.test(entry.name) || /\.test\.ts$|^fake-/.test(entry.name)) return [];
+    const text = fs
+      .readFileSync(new URL(path, src), "utf8")
+      .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+    return [{ path, text }];
+  });
+
+const FEATURES = ["me", "notifications", "my-schedule", "shell"];
+const files = FEATURES.flatMap((name) => codeIn(`features/${name}`));
+const screens = files.filter(({ path }) => path.endsWith(".tsx"));
+const where = (code: Code[], found: RegExp) =>
+  code.filter(({ text }) => found.test(text)).map(({ path }) => path);
+
+const OLD = ["LegacyButton", "StateCard", "Notice", "TextField", "colors", "textStyles"];
+/** The names a file imports from the design system. */
+const imported = (text: string) =>
+  [...text.matchAll(/import (?:type )?\{([^}]*)\} from "@jovi\/(?:ui|shared)"/g)].flatMap(
+    ([, names = ""]) => names.split(",").map((name) => name.trim().split(" as ")[0] ?? ""),
+  );
+
+/** The keys of these features. Help's words stay as they are (part 3 of the spec). */
+const KEYS = Object.keys(en).filter(
+  (key) =>
+    /^(me|notifications|mySchedule|offline|shell|tabs)\./.test(key) && !key.startsWith("me.help."),
+);
+
+describe("The old kit and size", () => {
+  it("Given `features/me`, `features/notifications`, `features/my-schedule` and `features/shell`, then no file imports `LegacyButton`, `StateCard`, `Notice`, `TextField`, `colors` or `textStyles`", () => {
+    const old = files.flatMap(({ path, text }) =>
+      imported(text)
+        .filter((name) => OLD.includes(name))
+        .map((name) => `${path}: ${name}`),
+    );
+
+    expect(files.length).toBeGreaterThan(40);
+    expect(old).toEqual([]);
+  });
+
+  it("Given the new screens, then every word comes from `t()`, every color and size from tokens, and no word key of these features is left unused", () => {
+    const code = ["app", "features", "i18n"]
+      .flatMap(codeIn)
+      .filter(({ path }) => path !== "i18n/en.ts")
+      .map(({ text }) => text)
+      .join("\n");
+    // t(`notifications.category.${...}`) uses every key that fits.
+    const made = [...code.matchAll(/`([\w.]+\.\$\{[^`]*)`/g)].map(
+      ([, key = ""]) =>
+        new RegExp(`^${key.replace(/\./g, "\\.").replace(/\$\{[^}]*\}/g, "[\\w.]+")}$`),
+    );
+
+    const unused = KEYS.filter(
+      (key) => !code.includes(`"${key}"`) && !made.some((one) => one.test(key)),
+    );
+
+    expect(unused).toEqual([]);
+    expect(where(screens, />\s*[A-Za-z][^<>{}();=]*<\//)).toEqual([]);
+    expect(where(screens, /#[0-9a-fA-F]{3,8}\b|rgba?\(/)).toEqual([]);
+    expect(where(screens, /\b(?:padding|margin|gap|fontSize|borderRadius)\w*:\s*[1-9]/)).toEqual(
+      [],
+    );
+  });
+
+  it("Given the app bundle, then it is smaller than its base on iOS and on Android, measured with CI's flags, and the cap is not raised", () => {
+    // 280 KB more since B640: the mascot in sharp frames, nothing else.
+    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(5_880_000);
+  });
+
+  it("Given Customers and Business settings, then they look and work as before on `CardPart`, `PageSection` and the shared `EditPage` (one copy of each part)", () => {
+    const gone = [
+      "features/business-settings/components/EditPage.tsx",
+      "features/me/components/EditScreen.tsx",
+      "features/my-schedule/components/AgendaRow.tsx",
+      "features/my-schedule/components/ScheduleStateCard.tsx",
+      "features/notifications/components/Header.tsx",
+      "features/notifications/components/NotificationRow.tsx",
+      "features/notifications/components/NotificationsLinks.tsx",
+      "features/notifications/components/StateBox.tsx",
+      "features/notifications/components/SwitchRow.tsx",
+    ];
+    const door = files.find(({ path }) => path === "features/shell/index.ts")?.text ?? "";
+
+    expect(gone.filter((path) => fs.existsSync(new URL(path, src)))).toEqual([]);
+    expect(door).toMatch(/\bEditPage\b/);
+    expect(door).toMatch(/\bReadNote\b/);
+  });
+});

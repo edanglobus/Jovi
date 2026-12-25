@@ -45,6 +45,8 @@ function setup(refuse = false) {
             last_address: "4 Pine St, Austin",
             job_count: 2,
             email: null,
+            company: null,
+            properties: [],
             last_job_amount_cents: null,
           },
         },
@@ -62,6 +64,8 @@ function setup(refuse = false) {
           last_address: "9 Oak Ave, Austin",
           job_count: 3,
           email: null,
+          company: null,
+          properties: [],
           last_job_amount_cents: 18000,
         },
       },
@@ -103,6 +107,8 @@ const carla = {
   name: "Carla",
   pastJobCount: 3,
   email: null,
+  company: null,
+  properties: [],
   lastAddress: "9 Oak Ave, Austin",
   lastJobAmountCents: 18000,
 };
@@ -289,6 +295,7 @@ describe("customer history (B25)", () => {
     id: customerId(n),
     business_id: BUSINESS,
     name: "Maria Lopez",
+    company: null,
     phone: "+15551234567",
     past_job_count: 4,
     spent_cents: 22550,
@@ -307,9 +314,12 @@ describe("customer history (B25)", () => {
     last_address: "2100 Ross Ave",
     job_count: 4,
     email: null,
+    company: null,
+    properties: [],
     spent_cents: 22550,
     last_job: { start: "2026-12-11T16:00:00.123456+00:00", job_type: "Lockout" },
     created_at: createdOf(1),
+    email_added_by: null,
   });
 
   function setup(rows: Record<string, unknown>[] = [row(1)], total = rows.length) {
@@ -358,6 +368,7 @@ describe("customer history (B25)", () => {
         id: customerId(1),
         businessId: BUSINESS,
         name: "Maria Lopez",
+        company: null,
         phone: "+15551234567",
         pastJobCount: 4,
         spentCents: 22550,
@@ -594,9 +605,12 @@ describe("customer history (B25)", () => {
         lastAddress: "2100 Ross Ave",
         pastJobCount: 4,
         email: null,
+        company: null,
+        properties: [],
         spentCents: 22550,
         lastJob: { start: "2026-12-11T16:00:00.123Z", jobType: "Lockout" },
         createdAt: "2026-12-14T19:00:00.123Z",
+        emailAddedBy: null,
       });
       expect(db.calls[0]?.text).toContain("customers.by_id(");
       expect(db.calls[0]?.params).toEqual([BUSINESS, MARIA]);
@@ -719,9 +733,12 @@ describe("customer email (B124)", () => {
     job_count: 1,
     last_job_amount_cents: null,
     email,
+    company: null,
+    properties: [],
     spent_cents: 0,
     last_job: null,
     created_at: "2026-12-14T19:00:00.123456+00:00",
+    email_added_by: null,
   });
 
   /** customers.find_by_phone and customers.by_id both answer Dana with this email. */

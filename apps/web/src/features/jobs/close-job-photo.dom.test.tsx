@@ -9,7 +9,12 @@ import {
   CLOSER,
   closeAnswers,
   closeButton,
+  closed,
+  field,
+  fill,
   inPanel,
+  isOff,
+  ME,
   omar,
   openJob,
   panel,
@@ -23,15 +28,18 @@ import {
   A,
   api,
   auth,
+  detailsOf,
   dialog,
   failed,
   host,
   open,
+  page,
   press,
   sentTo,
   setUp,
   tearDown,
   wait,
+  words,
 } from "../../../test/jobs-page.fake";
 import { JobsPage } from ".";
 
@@ -121,11 +129,12 @@ async function settlePhoto() {
   }
 }
 
-async function filled() {
-  await openJob(<JobsPage />, omar());
+async function filled(parts: Parameters<typeof omar>[0] = {}) {
+  const row = await openJob(<JobsPage />, omar(parts));
   await startClose();
   await pick("Cash");
   await wait(400);
+  return row;
 }
 
 async function choose(name = "IMG_4000.jpg", type = "image/jpeg") {
@@ -248,9 +257,12 @@ describe("photo", () => {
     expect(sentTo("closeJob")).toHaveLength(1);
   });
 
-  it("Given the finish gets no answer or a 5xx, then the form says the photo may already be saved and the job isn't closed, and Try again finishes the same photo", async () => {
-    for (const code of ["service_unavailable", "internal_error"]) {
-      api.sent.length = 0;
+  it.each([
+    ["no answer", "service_unavailable"],
+    ["a 5xx", "internal_error"],
+  ])(
+    "Given the finish gets %s, then the form says the photo may already be saved and the job isn't closed, and Try again finishes the same photo",
+    async (_answer, code) => {
       api.answers.finishAttachmentUpload = () => failed(code);
       await filled();
       await choose();
@@ -263,13 +275,12 @@ describe("photo", () => {
       await press(inPanel("Try again"));
       await settlePhoto();
 
-      expect(said, code).toContain("The photo may already be saved");
-      expect(said, code).toContain("the job isn't closed");
-      expect(closes, code).toBe(0);
-      expect(sentTo("closeJob"), code).toHaveLength(1);
-      api.answers.startAttachmentUpload = uploadStarted;
-    }
-  });
+      expect(said).toContain("The photo may already be saved");
+      expect(said).toContain("the job isn't closed");
+      expect(closes).toBe(0);
+      expect(sentTo("closeJob")).toHaveLength(1);
+    },
+  );
 
   it("Given the panel was closed and the finish gets no answer, then the page says the photo may already be saved", async () => {
     let answer: (value: unknown) => void = () => undefined;
@@ -372,4 +383,146 @@ describe("photo: try again after a lost answer", () => {
       expect(sentTo("closeJob")).toEqual([]);
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-24-1100-web-no-business (B566).
+describe("photo: refused", () => {
+  it.each(["permission_denied", "no_business"])(
+    "Given a close's photo gets %s, then there is no Try again and the jobs are read again",
+    async (code) => {
+      api.answers.startAttachmentUpload = () => failed(code);
+      await filled();
+      await choose();
+      const before = [api.asked.length, sentTo("getJobDetail").length];
+
+      await send();
+
+      const after = [api.asked.length, sentTo("getJobDetail").length];
+      expect(panel()).toContain("Couldn't send the photo");
+      expect(panel()).toContain("You can't add photos to this job.");
+      expect(inPanel("Try again")).toBeUndefined();
+      expect(sentTo("closeJob")).toEqual([]);
+      expect(after.map((count, at) => count > (before[at] ?? 0))).toEqual([true, true]);
+    },
+  );
+});
+
+// Spec: agent-os/specs/2026-12-25-2001-close-photo-tech-and-long-filter (B648).
+describe("photo: whose job it was", () => {
+  const MIKE = { techId: "0193b6a0-7c00-7000-8000-0000000000b7", techName: "Mike" };
+  const CHANGED = "This job changed. Nothing was saved from here.";
+  const techIdsOf = (route: string) =>
+    sentTo(route).map(({ input }) => (input.body as { techId?: string }).techId);
+  /** The web still shows Dani; from this answer on the job reads as Mike's. */
+  const refusedForMike = (row: ReturnType<typeof omar>) => {
+    const now = { ...row, ...MIKE };
+    api.table = () => page([now]);
+    api.answers.getJobDetail = detailsOf([now]);
+    return failed("job_tech_changed");
+  };
+  const refusedPhoto = async () => {
+    const row = await filled();
+    await fill("Customer paid", "150.25");
+    await choose("door.jpg");
+    api.answers.startAttachmentUpload = () => refusedForMike(row);
+    const reads = sentTo("getJobDetail").length;
+    await send();
+    return { reads };
+  };
+  const openAgainAndSend = async () => {
+    await press(backLink());
+    await startClose();
+    await pick("Cash");
+    await wait(400);
+    await send();
+  };
+
+  it("Given a close form opened on Dani's job with a photo, when the job is closed, then the photo's start and `closeJob` both have Dani's id as `techId`", async () => {
+    const row = await filled();
+    await choose();
+
+    await send();
+
+    expect(row.techId).toEqual(expect.any(String));
+    expect(techIdsOf("closeJob")).toEqual([row.techId]);
+    expect(techIdsOf("startAttachmentUpload")).toEqual([row.techId]);
+  });
+
+  it("Given Olive's own job, when she closes it with a photo, then the photo's start has her id as `techId`", async () => {
+    auth.userId = ME;
+    await filled({ techId: ME, techName: "Olive" });
+    await choose();
+
+    await send();
+
+    expect(techIdsOf("startAttachmentUpload")).toEqual([ME]);
+  });
+
+  it("Given the web still shows Dani, when the photo's start answers 409 `job_tech_changed`, then nothing is uploaded, `closeJob` is not sent and the job is read again", async () => {
+    const { reads } = await refusedPhoto();
+
+    expect(sentTo("startAttachmentUpload")).toHaveLength(1);
+    expect(puts).toEqual([]);
+    expect(sentTo("finishAttachmentUpload")).toEqual([]);
+    expect(sentTo("closeJob")).toEqual([]);
+    expect(sentTo("getJobDetail").length).toBeGreaterThan(reads);
+  });
+
+  it('Given that answer, when the job reads as Mike\'s, then the form says the job changed and "Mike has this job now.", what was typed stays, the button is off and it does not say the photo failed', async () => {
+    await refusedPhoto();
+
+    expect(panel()).toContain(CHANGED);
+    expect(panel()).toContain("Mike has this job now.");
+    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(panel()).toContain("door.jpg");
+    expect(isOff(closeButton())).toBe(true);
+    expect(panel()).not.toContain("Couldn't send the photo");
+  });
+
+  it("Given that answer after the panel closed, then the page's banner names the job and says it changed", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const row = await filled();
+    await choose();
+    api.answers.startAttachmentUpload = () => new Promise((resolve) => (answer = resolve));
+    await press(closeButton());
+    await press(inPanel("Close"));
+
+    answer(refusedForMike(row));
+    await wait(50);
+
+    const banner = words(host.querySelector('[role="alert"]'));
+    expect(banner).toContain(`${row.jobType.name} · #${row.number}`);
+    expect(banner).toContain(CHANGED);
+  });
+
+  it("Given that answer, when the form is opened again for Mike and sent, then the same photo starts with Mike's id and the job closes", async () => {
+    await refusedPhoto();
+    api.answers.startAttachmentUpload = uploadStarted;
+
+    await openAgainAndSend();
+
+    const [first, second] = sentTo("startAttachmentUpload").map(({ input }) => input.body);
+    expect(second).toEqual({ ...first, techId: MIKE.techId });
+    expect(puts).toHaveLength(1);
+    expect(techIdsOf("closeJob")).toEqual([MIKE.techId]);
+    expect(panel()).toContain("Job closed");
+  });
+
+  it("Given a photo that had landed (`attachment_id_taken`), when `closeJob` answers 409 `job_tech_changed`, then the form says the job changed and the photo is not sent again", async () => {
+    const row = await filled();
+    await choose();
+    api.answers.startAttachmentUpload = () => failed("attachment_id_taken");
+    api.answers.closeJob = () => refusedForMike(row);
+
+    await send();
+    const said = panel();
+    api.answers.closeJob = closed;
+    await openAgainAndSend();
+
+    expect(said).toContain(CHANGED);
+    expect(said).toContain("Mike has this job now.");
+    expect(sentTo("startAttachmentUpload")).toHaveLength(1);
+    expect(puts).toEqual([]);
+    expect(techIdsOf("closeJob")).toEqual([row.techId, MIKE.techId]);
+  });
 });

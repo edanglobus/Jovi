@@ -9,11 +9,12 @@ import {
   type CalendarJob,
   type CalendarView,
   DEFAULT_LOCALE,
+  isGoneCode,
   placeBlock,
   weekStart,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { type PageState, pageState, type QueryView } from "../ui";
+import { heldState, type PageState, type QueryView } from "../ui";
 
 export {
   type CalendarView,
@@ -148,14 +149,11 @@ export const browserDay = (now: Date): string =>
 /** How often the calendar asks again while it shows (spec: 15 s, as the phone). */
 export const CALENDAR_REFRESH_MS = 15_000;
 
-const lostAccess = (errorCode: string | null) =>
-  errorCode === "not_found" || errorCode === "permission_denied";
-
 /** Ask again only while the tab is visible and access is not gone. */
 export const refreshEvery = (view: {
   visible: boolean;
   errorCode: string | null;
-}): number | false => (view.visible && !lostAccess(view.errorCode) ? CALENDAR_REFRESH_MS : false);
+}): number | false => (view.visible && !isGoneCode(view.errorCode) ? CALENDAR_REFRESH_MS : false);
 
 /** The page's states: the shared ones, a held day after a failed reload, and no business. */
 export type CalendarPageState = PageState | "stale" | "no_access";
@@ -164,8 +162,4 @@ export type CalendarPageState = PageState | "stale" | "no_access";
  * Which state the calendar shows. A failed reload keeps the held day (offline banner for no
  * connection, stale banner for any other failure), unless access is gone (403, 404).
  */
-export function calendarState(query: QueryView): CalendarPageState {
-  if (lostAccess(query.errorCode)) return "error";
-  const state = pageState(query);
-  return state === "error" && query.hasData ? "stale" : state;
-}
+export const calendarState = (query: QueryView): CalendarPageState => heldState(query);

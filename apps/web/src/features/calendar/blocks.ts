@@ -2,11 +2,15 @@
 // heads, the Week's cards and the line under the title. `@jovi/ui/web` draws it.
 // Spec: agent-os/specs/2026-12-23-1500-web-calendar-v4
 import {
+  addDays,
   businessClock,
   type Calendar,
   type CalendarJob,
   lateNote,
+  offDayText,
+  offWithin,
   statusWord,
+  type TimeOff,
   type TodayTech,
 } from "@jovi/shared";
 import {
@@ -19,8 +23,8 @@ import {
   isShortCalendarBlock,
 } from "@jovi/ui/web";
 import { t } from "../../i18n";
-import { callTech, headStatus, spanSince, spanText } from "../jobs";
-import { timeText } from "../ui";
+import { callTech, headStatus, originalText, spanSince, spanText } from "../jobs";
+import { daysOffText, timeText } from "../ui";
 import { drawerKind, type PreviewBlock } from "./assign";
 import {
   type CalendarView,
@@ -51,14 +55,24 @@ export interface JobActions {
   opener: (job: CalendarJob) => (() => void) | undefined;
 }
 
-type Seen = { calendar: Calendar; now: Date };
+type Seen = {
+  calendar: Calendar;
+  now: Date;
+  /** The team's days off (B624); undefined while not known. */
+  timeOff?: TimeOff[] | undefined;
+};
 
 /** The customer; with no name (or no `customer.view`), the job type. */
-export const jobName = (job: CalendarJob): string => job.customerName ?? job.jobType.name;
+export const jobName = (job: Pick<CalendarJob, "customerName" | "jobType">): string =>
+  job.customerName ?? job.jobType.name;
 
 /** "Rekey, 2 locks, 5 Hill Dr", without what the title already says or the person may not see. */
 const jobLine = (job: CalendarJob): string =>
   [job.customerName ? job.jobType.name : "", job.address].filter((part) => part !== "").join(", ");
+
+/** Its line, after "Originally Dec 27" when it was done early (B627): the end of a line is cut. */
+const fullLine = (job: CalendarJob, timeZone: string): string =>
+  [originalText(job, timeZone), jobLine(job)].filter(Boolean).join(" · ");
 
 const isLate = (job: CalendarJob, now: Date) => lateNote(job, now)?.kind === "late";
 
@@ -135,7 +149,7 @@ function blockOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarBlo
     id: job.id,
     ...placeBlock(job, calendar.from, calendar.timeZone),
     title: jobName(job),
-    line: jobLine(job),
+    line: fullLine(job, calendar.timeZone),
     status: { ...headStatus(job), words: dayStatus(job, seen) },
     look: dayLook(job),
     late: lateText(job, seen),
@@ -181,9 +195,23 @@ function techNowText(tech: TodayTech, { calendar, now }: Seen): string {
     : t("calendar.tech.freeNow");
 }
 
+/** The tech's days off in the days shown: "off through Dec 28" in a day, "off Dec 24 to Dec 28" in a week. */
+function offText({ techId }: DayColumn, { calendar, timeOff = [] }: Seen): string | null {
+  if (techId === null) return null;
+  const { from, days } = calendar;
+  const off = offWithin(timeOff, techId, { from, to: addDays(from, days - 1) });
+  const [first] = off;
+  if (!first) return null;
+  return days === 1
+    ? t("calendar.tech.offThrough", { day: offDayText(first.lastDay) })
+    : t("calendar.tech.offDays", { days: off.map(daysOffText).join(", ") });
+}
+
 function headLine(column: DayColumn, techsNow: TodayTech[] | undefined, seen: Seen): string {
   const tech = techsNow?.find((one) => one.id === column.techId);
   const jobs = jobsText(column.jobs.length);
+  const off = tech?.now ? null : offText(column, seen);
+  if (off) return `${jobs}, ${off}`;
   return tech ? `${jobs}, ${techNowText(tech, seen)}` : jobs;
 }
 
@@ -239,7 +267,9 @@ function cardOf(job: CalendarJob, { calendar, now }: Seen, actions: JobActions):
   return {
     id: job.id,
     title: jobName(job),
-    time: timeText(new Date(job.start), calendar.timeZone),
+    time: [timeText(new Date(job.start), calendar.timeZone), originalText(job, calendar.timeZone)]
+      .filter((part) => part !== null)
+      .join(" · "),
     status: headStatus(job),
     look: look === "active" ? "taken" : look,
     late: isLate(job, now) ? t("calendar.job.late") : undefined,
@@ -253,7 +283,7 @@ export const weekView = (seen: Seen, actions: JobActions): CalendarWeekRow[] =>
   dayColumns(seen.calendar).map((column) => ({
     id: idOf(column),
     name: column.name,
-    line: jobsText(column.jobs.length),
+    line: headLine(column, undefined, seen),
     isPerson: column.techId !== null,
     days: weekDays({ ...seen.calendar, jobs: column.jobs }).map(({ jobs }) =>
       jobs.map((job) => cardOf(job, seen, actions)),

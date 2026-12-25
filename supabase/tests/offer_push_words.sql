@@ -105,7 +105,7 @@ create temp table answers (name text primary key, answer jsonb);
 grant all on answers to public;
 
 select pg_temp.as_caller(pg_temp.olive());
-select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c' || n), array[pg_temp.ann(), pg_temp.dan()])
+select dispatch.send_offers(pg_temp.key_pro(), pg_temp.job('c' || n), array[pg_temp.ann(), pg_temp.dan()], null)
   from generate_series(1, 3) n;
 insert into answers values ('city', pg_temp.notify(pg_temp.key_pro(), pg_temp.job('c1')));
 insert into answers values ('zip', pg_temp.notify(pg_temp.key_pro(), pg_temp.job('c2')));

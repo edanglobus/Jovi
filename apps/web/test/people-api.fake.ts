@@ -3,11 +3,13 @@
 // reads every question and answer with its route's contract schema, so it can't drift. No app imports:
 // `vi.mock` loads this file. Never shipped.
 import {
+  type CustomerCard,
   type CustomerListItem,
   type JobsTableRow,
   type ListedBalance,
   type RouteContract,
   type TeamMember,
+  type TimeOff,
   uuidv7,
 } from "@jovi/shared";
 import { useSyncExternalStore } from "react";
@@ -39,18 +41,31 @@ export const SARAH_PHONE = "+15122014410";
 export const SARAH_ADDRESS = "12 Oak St, Austin, TX 78701";
 export const DANI_PHONE = "+15125550142";
 /** The owner: every action but `team.erase`. */
-export const EVERY = [...CLOSER, "balance.view_own", "balance.view_all", "settlement.manage"];
+export const EVERY = [
+  ...CLOSER,
+  "customer.edit",
+  "balance.view_own",
+  "balance.view_all",
+  "settlement.manage",
+];
 export const without = (...actions: string[]) => EVERY.filter((one) => !actions.includes(one));
 
 type Input = Record<string, Record<string, unknown>>;
 type Answer = { ok: true; value: unknown } | { ok: false; error: { code: string } };
-export type Person = Pick<CustomerListItem, "id" | "businessId" | "name" | "phone" | "lastAddress">;
+export type Person = Pick<
+  CustomerListItem,
+  "id" | "businessId" | "name" | "company" | "phone" | "lastAddress"
+> &
+  /** Only on the whole card. */
+  Partial<Pick<CustomerCard, "email" | "emailAddedBy" | "properties">>;
 
 export const world = {
   customers: [] as Person[],
   jobs: [] as JobsTableRow[],
   members: {} as Record<string, TeamMember[]>,
   balances: {} as Record<string, ListedBalance[]>,
+  /** Every business's days off (B624); the tests keep them in business A. */
+  timeOff: [] as TimeOff[],
   /** Routes that fail now, with their code. */
   fails: {} as Record<string, string>,
 };
@@ -61,6 +76,7 @@ export const customer = (parts: Partial<Person> = {}): Person => ({
   id: SARAH,
   businessId: A,
   name: "Sarah Miller",
+  company: null,
   phone: SARAH_PHONE,
   lastAddress: SARAH_ADDRESS,
   ...parts,
@@ -79,6 +95,7 @@ export const member = (parts: Partial<TeamMember> = {}): TeamMember => ({
   percentInUse: 40,
   openJobs: 0,
   loginEmail: null,
+  notes: null,
   ...parts,
 });
 export const mike = () =>
@@ -294,6 +311,20 @@ function searchJobs({ body = {} }: Input) {
   });
 }
 
+/** The whole customer, as getCustomer and editCustomer answer it. */
+const cardOf = (one: Person) =>
+  ok({
+    customer: {
+      email: null,
+      properties: [],
+      ...one,
+      pastJobCount: 0,
+      spentCents: 0,
+      lastJob: null,
+      createdAt: "2026-03-10T16:00:00.000Z",
+    },
+  });
+
 function searchCustomers({ body = {} }: Input) {
   const items = world.customers
     .filter((one) => one.businessId === body.businessId)
@@ -364,11 +395,35 @@ function setMember(input: Input, parts: Partial<TeamMember>) {
   return { businessId, userId };
 }
 
+const teamCare = {
+  listTimeOff: ({ query }: Input) =>
+    ok({ timeOff: world.timeOff.filter((one) => one.lastDay >= String(query?.from)) }),
+  addTimeOff: ({ body }: Input) => {
+    const days = body as TimeOff;
+    const overlaps = world.timeOff.some(
+      (one) =>
+        one.userId === days.userId && one.firstDay <= days.lastDay && days.firstDay <= one.lastDay,
+    );
+    if (overlaps) return failed("time_off_overlaps");
+    world.timeOff = [...world.timeOff, days];
+    return ok({ timeOff: days });
+  },
+  removeTimeOff: ({ params }: Input) => {
+    world.timeOff = world.timeOff.filter((one) => one.id !== params?.timeOffId);
+    return ok({ timeOffId: params?.timeOffId });
+  },
+  setMemberNotes: (input: Input) => {
+    const notes = String(input.body?.notes).trim() || null;
+    return ok({ member: { ...setMember(input, { notes }), notes } });
+  },
+};
+
 /** Call after `setUp` of jobs-page.fake: Sarah with four jobs, James, Dani and Mike in business A. */
 export function fillWorld() {
   drift.length = 0;
   waiting.clear();
   world.fails = {};
+  world.timeOff = [];
   world.customers = [
     customer(),
     customer({
@@ -415,7 +470,14 @@ export function fillWorld() {
       const one = world.customers.find(
         (each) => each.id === params?.customerId && each.businessId === query?.businessId,
       );
-      return one ? ok({ customer: { ...one, pastJobCount: 0, email: null } }) : failed("not_found");
+      return one ? cardOf(one) : failed("not_found");
+    },
+    editCustomer: ({ params, body }: Input) => {
+      const one = world.customers.find((each) => each.id === params?.customerId);
+      if (!one) return failed("not_found");
+      // The owner's own email has no "Added by" (B596).
+      const typed = body && "email" in body ? { emailAddedBy: null } : {};
+      return cardOf(Object.assign(one, body, typed));
     },
     searchJobs,
     getJobDetail,
@@ -449,6 +511,7 @@ export function fillWorld() {
           owner: auth.businesses[id]?.includes("team.manage") === true,
         })),
       }),
+    ...teamCare,
     listPastMembers: () => ok({ pastMembers: [] }),
     getBusinessSplit: ({ params }: Input) =>
       ok({ split: { businessId: params?.businessId, defaultTechPercent: inviteWorld.split } }),

@@ -40,7 +40,7 @@ const owner = (parts: Partial<TeamMember> = {}) => member("Marcus", { manages: t
 describe("name and address", () => {
   it("accepts a name that is not blank and a phone that is blank or real", () => {
     const names = ["Key Pro", "  "].map(isBusinessName);
-    const phones = ["", "(512) 555-0142", "12"].map(isBusinessPhone);
+    const phones = ["", "512-555-0142", "12"].map(isBusinessPhone);
 
     expect(names).toEqual([true, false]);
     expect(phones).toEqual([true, true, false]);

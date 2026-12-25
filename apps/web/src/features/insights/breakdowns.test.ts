@@ -31,7 +31,7 @@ describe("breakdowns state", () => {
     expect(view).toBe("none");
   });
 
-  it.each(["permission_denied", "not_found"])(
+  it.each(["permission_denied", "not_found", "no_business"])(
     "Given the breakdowns answer %s with breakdowns held, when This month shows, then the held breakdowns no longer show",
     (code) => {
       const query = { isPending: false, hasData: true, errorCode: code };

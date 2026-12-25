@@ -4,9 +4,11 @@
 // B198: the given-back banner. Spec: agent-os/specs/2026-12-19-0410-give-back-reason
 // B311: the Edit job button. Spec: agent-os/specs/2026-12-21-0104-phone-owner-job-edit-button
 import {
+  addedByTech,
   type BusinessActions,
   businessClock,
   type Cents,
+  closeShown,
   formatMoney,
   formatTime,
   type JobDetail,
@@ -14,7 +16,7 @@ import {
   statusWord,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { ownerJobEditRoute } from "./routes";
+import { ownerJobCloseRoute, ownerJobEditRoute } from "./routes";
 
 const LOCALE = "en-US";
 
@@ -41,6 +43,8 @@ export interface OwnerJobView {
   header: string;
   jobType: string;
   customerLine: string;
+  /** "Added by Dani Reyes · Today 2:10 PM" on a job a tech added (B438); else null. */
+  addedLine: string | null;
   rows: OwnerJobRow[];
   /** The latest hand-back's words while the job waits for a tech again; else null. */
   givenBack: { title: string; line: string } | null;
@@ -67,6 +71,15 @@ function whenOf(
     timeZone: ctx.timeZone,
   }).format(new Date(at));
   return t("ownerJob.onDay", { day, time });
+}
+
+function addedLine({ timeline }: JobDetail, ctx: OwnerJobContext): string | null {
+  const added = addedByTech(timeline);
+  if (!added) return null;
+  const by = added.name
+    ? t("pastJob.timeline.addedBy", { name: added.name })
+    : t("pastJob.timeline.addedByTech");
+  return `${by} · ${whenOf(added.at, ctx)}`;
 }
 
 export function ownerJobView(
@@ -101,6 +114,7 @@ export function ownerJobView(
     customerLine: customer
       ? [customer.name, customer.address].filter((part) => part).join(" · ")
       : "",
+    addedLine: addedLine(job, ctx),
     rows,
     givenBack: given && {
       title:
@@ -170,4 +184,25 @@ export function editJobButton(
   const canCreate = businesses[job.businessId]?.includes("job.create") ?? false;
   if (!OPEN.includes(job.status) || !canCreate) return null;
   return { label: t("ownerJob.editJob"), route: ownerJobEditRoute(job.id, job.businessId) };
+}
+
+/**
+ * Close job (B522): a job a tech holds, by the web's rule (`closeShown`). The main button once the tech
+ * arrived; before that the next step is usually the tech's. Display only; the API checks. Else null.
+ */
+export function closeJobButton(
+  job: Pick<JobDetail, "id" | "businessId" | "status" | "techId">,
+  businesses: BusinessActions,
+): { label: string; isMain: boolean; route: ReturnType<typeof ownerJobCloseRoute> } | null {
+  const actions = businesses[job.businessId] ?? [];
+  const rights = {
+    canClose: actions.includes("job.close"),
+    canSeeAll: actions.includes("job.view_all"),
+  };
+  if (job.techId === null || !closeShown(job.status, rights)) return null;
+  return {
+    label: t("ownerJob.closeJob"),
+    isMain: job.status === "arrived",
+    route: ownerJobCloseRoute(job.id, job.businessId),
+  };
 }

@@ -48,11 +48,9 @@ async function ownerWithBusiness(phone: string) {
 }
 
 /** A technician of the business, added as an invite would. */
-async function techOf(businessId: string, phone: string) {
+async function techOf(businessId: string, phone: string, name = "Tech") {
   const userId = await db.signUp(phone);
-  await db.admin`
-    insert into identity.users (id, phone, name) values (${userId}, ${phone}, 'Tech')
-    on conflict (id) do nothing`;
+  await db.admin`update identity.users set name = ${name} where id = ${userId}`;
   await db.admin`
     insert into identity.memberships (business_id, user_id, role_id, active)
     select ${businessId}, ${userId}, id, true from identity.roles
@@ -116,6 +114,36 @@ describe("PATCH /v1/customers/{customerId} against the real database", () => {
     expect(JSON.stringify(logged)).not.toMatch(
       /Carla|512555609|new@example|old@example|New St|Oak Ave/i,
     );
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2300-clients-companies-properties (B620)
+  it("Given an owner, when they save a company and properties, then the card has them, a search by either finds the customer, and the audit log has no value", async () => {
+    const a = await ownerWithBusiness("+15125556003");
+    const carla = await customerOf(a.businessId, "+15125556291", "Carla");
+    const properties = [
+      { label: "Oak building", address: "12 Oak St" },
+      { label: null, address: "40 Pine Rd" },
+    ];
+
+    const response = await edit(a.userId, carla, {
+      businessId: a.businessId,
+      company: "Ruiz Homes",
+      properties,
+    });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const { customer } = (await response.json()) as { customer: CustomerCard };
+    expect(customer).toMatchObject({ name: "Carla", company: "Ruiz Homes", properties });
+    for (const q of ["ruiz ho", "pine rd"]) {
+      const found = await send(a.userId, "POST", "/v1/customers/search", {
+        businessId: a.businessId,
+        q,
+      });
+      expect(await found.json()).toMatchObject({ items: [{ id: carla, company: "Ruiz Homes" }] });
+    }
+    const logged = await db.admin`
+      select * from audit.log where table_name = 'customers.customers' and row_id = ${carla}`;
+    expect(JSON.stringify(logged)).not.toMatch(/Ruiz|Oak building|Pine Rd/);
   });
 
   it("Given a phone another customer of the business has, when it is saved with a new name, then the answer is 409 and nothing changes", async () => {
@@ -278,6 +306,32 @@ describe("PATCH /v1/customers/{customerId} against the real database", () => {
     });
     return { id, answer };
   }
+
+  // Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+  it("Given a customer whose email Dani typed, when Olive changes the email, then the answer has `emailAddedBy` null; a new name keeps Dani's", async () => {
+    const olive = await ownerWithBusiness("+15125555971");
+    const dani = await techOf(olive.businessId, "+15125555972", "Dani Reyes");
+    const added = await addJob(dani, olive.businessId, "+15125555992", "Carla");
+    expect(added.answer.status, await added.answer.clone().text()).toBe(201);
+    const [row] = await db.admin<{ id: string }[]>`
+      select id from customers.customers where business_id = ${olive.businessId}`;
+    const change = async (fields: Record<string, unknown>) => {
+      const answer = await edit(olive.userId, row?.id as string, {
+        businessId: olive.businessId,
+        ...fields,
+      });
+      return ((await answer.json()) as { customer: CustomerCard }).customer;
+    };
+
+    const renamed = await change({ name: "Carla Ruiz" });
+    const replaced = await change({ email: "real@example.com" });
+
+    expect(renamed).toMatchObject({
+      email: "typed@example.com",
+      emailAddedBy: { name: "Dani Reyes" },
+    });
+    expect(replaced).toMatchObject({ email: "real@example.com", emailAddedBy: null });
+  });
 
   // Both wait at the customer's row, so they run at once, in the order given.
   it.each([

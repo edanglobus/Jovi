@@ -13,6 +13,8 @@ import {
 } from "./status-point";
 import { afterMove } from "./work";
 
+const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
+const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const POINT: RawPoint = { lat: 40.7, lng: -74, accuracyMeters: 12 };
 
 interface Fake extends PhoneLocation {
@@ -191,16 +193,31 @@ describe("toStatusPoint", () => {
 
 describe("moveBody", () => {
   it("Given a move sent with a point, when the body is built, then the point goes only in that job's move body for its own business", () => {
-    expect(moveBody("b1", "on_the_way", POINT)).toEqual({
+    expect(moveBody("b1", "on_the_way", ANN, POINT)).toEqual({
       businessId: "b1",
       status: "on_the_way",
+      techId: ANN,
       location: POINT,
     });
   });
 
   it("Given a move with no point, when the body is built, then it has no location key", () => {
-    expect(moveBody("b1", "arrived", undefined)).toEqual({ businessId: "b1", status: "arrived" });
-    expect("location" in moveBody("b1", "arrived", undefined)).toBe(false);
+    const body = moveBody("b1", "arrived", ANN, undefined);
+
+    expect(body).toEqual({ businessId: "b1", status: "arrived", techId: ANN });
+    expect("location" in body).toBe(false);
+  });
+
+  // Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B577)
+  it("Given Olive's own job, when she taps the next step, then the body has her id as `techId`, with and without a point", () => {
+    const withPoint = moveBody("b1", "on_the_way", OLIVE, POINT);
+    const without = moveBody("b1", "on_the_way", OLIVE);
+
+    expect([withPoint.techId, without.techId]).toEqual([OLIVE, OLIVE]);
+  });
+
+  it("Given nobody signed in, when the body is built, then it has no `techId` key", () => {
+    expect("techId" in moveBody("b1", "arrived", null)).toBe(false);
   });
 });
 

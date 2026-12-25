@@ -194,7 +194,7 @@ describe("web Team v4 past members", () => {
     );
     expect(headersOf(table).slice(0, 3)).toEqual(["Person", "Left", "What stays"]);
     expect(cellsOf(pageRow("Jordan Hayes")).slice(0, 3)).toEqual([
-      ["Jordan Hayes", "(347) 555-0188"],
+      ["Jordan Hayes", "347-555-0188"],
       ["Left on their own, Dec 3"],
       ["38 jobs"],
     ]);
@@ -216,7 +216,7 @@ describe("web Team v4 past members", () => {
     await press(named(card, "Erase Jordan's data"));
 
     expect(host.querySelector("table")).toBeNull();
-    for (const fact of ["(347) 555-0188", "Left on their own, Dec 3", "38 jobs", "Erase data"]) {
+    for (const fact of ["347-555-0188", "Left on their own, Dec 3", "38 jobs", "Erase data"]) {
       expect(words(card)).toContain(fact);
     }
     expect(words(gone)).toContain("9 jobs · erased Nov 1");

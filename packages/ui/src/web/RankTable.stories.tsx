@@ -69,3 +69,36 @@ export const WideAndNarrow: StoryObj = {
     </div>
   ),
 };
+
+const customers = (
+  <ChartCard topic="Your best customers" title="Hill Country Rentals used you 9 times">
+    <RankTable
+      nameOnTop
+      columns={["Customer", "Jobs", "Last job", "Charged"]}
+      rows={[
+        {
+          id: "hill",
+          label: "Hill Country Rentals and Property Management",
+          avatar: "Hill Country",
+          cells: [{ text: "9" }, { text: "September 2025", quiet: true }, { text: "$123,456" }],
+        },
+        {
+          id: "ben",
+          label: "Ben Carter",
+          avatar: "Ben Carter",
+          cells: [{ text: "3" }, { text: "November", quiet: true }, { text: "$610" }],
+        },
+      ]}
+    />
+  </ChartCard>
+);
+
+/** The name over three long numbers when narrow (Figma 375:7339). */
+export const NameOnTop: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-6 bg-bg-page p-6 font-sans">
+      <div className="w-[546px]">{customers}</div>
+      <div className="w-[340px]">{customers}</div>
+    </div>
+  ),
+};

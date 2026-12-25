@@ -4,7 +4,7 @@
 //   startEdit(job): the draft { jobTypeId, scheduledAt, durationMinutes } from the saved job;
 //     durationMinutes null means "follows the job type" (untouched after a type change)
 //   withJobType(draft, jobTypeId) / withLength(draft, minutes) / withStart(draft, scheduledAt)
-//   editBody(job, draft): only what differs from the saved job, or null when nothing does
+//   editBody(draft): only what differs from the job as the form opened, or null when nothing does
 //   problemField(path): where a 400 message shows ("jobType" | "startTime" | "length" | null)
 //   editLengthChips(draft, job, jobTypes): New job's chips for the shown length
 import type { JobDetail, JobType } from "@jovi/shared";
@@ -15,6 +15,7 @@ import {
   editLengthChips,
   problemField,
   startEdit,
+  withField,
   withJobType,
   withLength,
   withStart,
@@ -110,7 +111,7 @@ describe("Web Edit job: what is sent", () => {
   it("Given the owner picks Lockout and does not touch Length, when they click Save changes, then editJob is sent with `jobTypeId` (Lockout), `customFields` {} and no `durationMinutes`", () => {
     const draft = withJobType(startEdit(job()), LOCKOUT);
 
-    const body = editBody(job(), draft);
+    const body = editBody(draft, []);
 
     expect(body).toEqual({ businessId: BUSINESS, jobTypeId: LOCKOUT, customFields: {} });
   });
@@ -118,7 +119,7 @@ describe("Web Edit job: what is sent", () => {
   it("Given the owner picks Lockout then clicks 2 h, when they click Save changes, then editJob is sent with `jobTypeId`, `customFields` {} and `durationMinutes` 120", () => {
     const draft = withLength(withJobType(startEdit(job()), LOCKOUT), 120);
 
-    const body = editBody(job(), draft);
+    const body = editBody(draft, []);
 
     expect(body).toEqual({
       businessId: BUSINESS,
@@ -131,7 +132,7 @@ describe("Web Edit job: what is sent", () => {
   it("Given the owner changes the start time to 5:00 PM, when they click Save changes, then editJob is sent with only `scheduledAt` (5:00 PM in the business zone, as UTC)", () => {
     const draft = withStart(startEdit(job()), FIVE_PM);
 
-    const body = editBody(job(), draft);
+    const body = editBody(draft, []);
 
     expect(body).toEqual({ businessId: BUSINESS, scheduledAt: FIVE_PM });
   });
@@ -139,15 +140,28 @@ describe("Web Edit job: what is sent", () => {
   it("Given the owner changes nothing, when they click Save changes, then nothing is sent and the drawer shows the job again", () => {
     const draft = startEdit(job());
 
-    const body = editBody(job(), draft);
+    const body = editBody(draft, []);
 
     expect(body).toBeNull();
   });
 
-  it("Given a job type with a required custom field, when the save answers 400 with path `customFields.<key>`, then its message shows under Job type and the drawer stays in Edit job", () => {
+  it("Given only the text of the job's own field changed, then the type and all its fields are sent; unchanged, nothing is", () => {
+    const what = { key: "what", label: "What is the job?", type: "text", required: true } as const;
+    const saved = job({ customFieldList: [{ key: "what", label: what.label, value: "Gate" }] });
+    const draft = startEdit(saved);
+
+    expect(editBody(draft, [what])).toBeNull();
+    expect(editBody(withField(draft, "what", "Gate hinge"), [what])).toEqual({
+      businessId: BUSINESS,
+      jobTypeId: AC,
+      customFields: { what: "Gate hinge" },
+    });
+  });
+
+  it("Given a job type with a required custom field, when the save answers 400 with path `customFields.<key>`, then it stands under that field, and one on jobTypeId under Job type", () => {
     const places = [problemField("customFields.key_code"), problemField("jobTypeId")];
 
-    expect(places).toEqual(["jobType", "jobType"]);
+    expect(places).toEqual(["customFields.key_code", "jobType"]);
   });
 
   it("Given the save answers 400 with path `durationMinutes`, when it comes back, then its message shows under Length", () => {

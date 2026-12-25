@@ -109,6 +109,12 @@ describe("Past job header", () => {
     });
   });
 
+  it("Given a job done before its planned day, then the header says both days (B627)", () => {
+    const header = pastJobHeader({ ...job(), scheduledAt: "2026-12-03T18:00:00.000Z" }, ZONE);
+
+    expect(header.closedLine).toBe("Nov 30 · closed by Dani · Originally scheduled for Dec 3");
+  });
+
   it("Given the job detail is loading or fails, when Past job shows, then the loading or error card shows with Try again", () => {
     const loading = pastJobState({ isPending: true, data: undefined, offline: false });
     const failed = pastJobState({ isPending: false, data: undefined, offline: false });
@@ -544,6 +550,30 @@ describe("Past job Timeline card (B316)", () => {
     const lines = timelineLines(detail, ZONE);
 
     expect(labels(lines)).toEqual(["Offered", "Needs a tech again", "Accepted by Dani"]);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B438)
+  it('Given an added job that is done, then Past job\'s first history line says "Added by Dani Reyes"; one accepted from an offer still says "Accepted by"', () => {
+    const at = (hour: number) => `2026-11-30T${hour}:00:00.000Z`;
+    const detail = job({
+      timeline: [
+        { fromStatus: null, toStatus: "accepted", byName: "Dani Reyes", at: at(14) },
+        { fromStatus: "accepted", toStatus: "new", byName: "Dani Reyes", at: at(15) },
+        { fromStatus: "new", toStatus: "offered", byName: "Avi", at: at(16) },
+        { fromStatus: "offered", toStatus: "accepted", byName: "Mike", at: at(17) },
+        { fromStatus: "arrived", toStatus: "done", byName: "Mike", at: at(18) },
+      ],
+    });
+
+    const lines = timelineLines(detail, ZONE);
+
+    expect(labels(lines)).toEqual([
+      "Added by Dani Reyes",
+      "Needs a tech again",
+      "Offered",
+      "Accepted by Mike",
+      "Done",
+    ]);
   });
 
   it("Given the cards of Past job, when it shows, then the order is header, read-only note, Close photo, Money, Timeline", () => {

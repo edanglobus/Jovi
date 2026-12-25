@@ -815,7 +815,7 @@ describe("jobs page job detail (B157)", () => {
     expect(api.detailAsked).toEqual([{ jobId: row.id, businessId: A }]);
     expect(words(dialog()?.querySelector("h2") as Element)).toBe("John Reed");
     for (const part of [
-      "(347) 555-0190",
+      "347-555-0190",
       "7101 Shore Rd, Bay Ridge 11209",
       "No hot water since last night. Has a dog.",
       "Google",
@@ -873,7 +873,7 @@ describe("jobs page job detail (B157)", () => {
     }
     expect(api.detailAsked.length).toBe(asked + 1);
     expect(words(dialog() as HTMLElement)).toContain("John Reed");
-    expect(words(dialog() as HTMLElement)).toContain("(347) 555-0190");
+    expect(words(dialog() as HTMLElement)).toContain("347-555-0190");
   });
 
   // Spec: agent-os/specs/2026-12-22-2003-job-drawer-custom-fields (B370). B374: the fields are in
@@ -943,7 +943,7 @@ describe("jobs page job detail (B157)", () => {
 
       expect(links).toEqual([
         ["tel:+13475550190", "Call"],
-        ["tel:+13475550190", "(347) 555-0190"],
+        ["tel:+13475550190", "347-555-0190"],
       ]);
       expect(words(dialog()?.querySelector("h2") as Element)).toBe("John Reed");
     });
@@ -960,7 +960,7 @@ describe("jobs page job detail (B157)", () => {
         await press(rowOf("Water heater repair"));
         seen.push([
           words(dialog()?.querySelector("h2") as Element),
-          detailWords().includes("(347) 555-0190"),
+          detailWords().includes("347-555-0190"),
         ]);
       }
 
@@ -1734,7 +1734,7 @@ describe("jobs page cancel reason (B227)", () => {
       expect(drawerText()).toContain("This job is no longer available.");
     });
 
-    it('Given no answer or any other failure, when the cancel ends, then the dialog says "Couldn\'t cancel the job" with Try again, and Try again sends the same call', async () => {
+    it('Given no answer, when the cancel ends, then the dialog says "We can\'t tell if it was canceled" with Try again, and Try again sends the same call', async () => {
       api.answers.cancelJob = () => failed("service_unavailable");
       await openCancel();
 
@@ -1742,7 +1742,7 @@ describe("jobs page cancel reason (B227)", () => {
       const text = words(cancelDialog() as HTMLElement);
       await press(inCancel("Try again"));
 
-      expect(text).toContain("Couldn't cancel the job");
+      expect(text).toContain("We can't tell if it was canceled.");
       expect(sentTo("cancelJob")).toHaveLength(2);
       expect(sentTo("cancelJob")[1]).toEqual(sentTo("cancelJob")[0]);
     });

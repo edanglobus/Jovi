@@ -16,5 +16,8 @@ export const simpleJobType = (
   fields: [],
 });
 
-/** Ends every filled pack, so a call that fits nothing else still gets a job. */
-export const otherJobType = simpleJobType("other", "Other", "wrench", 60);
+/** Ends every filled pack, so a call that fits nothing else still gets a job. It asks what the job is (B622). */
+export const otherJobType: JobTypeTemplate = {
+  ...simpleJobType("other", "Other", "wrench", 60),
+  fields: [{ key: "what", label: "What is the job?", type: "text", required: true }],
+};

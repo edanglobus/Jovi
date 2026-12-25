@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-23-1931-web-customers-team-v4 (B348): Shared parts. Customers and
 // Team are drawn with `@jovi/ui/web`, so the old parts can go.
 // Spec: agent-os/specs/2026-12-24-0140-web-panel-checks (B490): so are the buttons of Jobs.
+// Spec: agent-os/specs/2026-12-24-0732-web-last-old-buttons (B588): and of Money, Notifications and Calendar.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
@@ -38,6 +39,17 @@ it("Given the files of Customers and Team, then none imports `Table`, `PagingFoo
 
 it("Given the files of Jobs, then none imports `Button`, `buttonStyle` or `offStyle` from `features/ui`", () => {
   const files = sourcesUnder(`${features}jobs`);
+
+  const old = oldImports(files, /^(Button|buttonStyle|offStyle)$/);
+
+  expect(files.length).toBeGreaterThan(10);
+  expect(old).toEqual([]);
+});
+
+it("Given the files of Money, Notifications and Calendar, then none imports `Button`, `buttonStyle` or `offStyle` from `features/ui`", () => {
+  const files = ["money", "notifications", "calendar"].flatMap((name) =>
+    sourcesUnder(`${features}${name}`),
+  );
 
   const old = oldImports(files, /^(Button|buttonStyle|offStyle)$/);
 

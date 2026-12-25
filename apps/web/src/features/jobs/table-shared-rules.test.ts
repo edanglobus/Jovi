@@ -1,10 +1,10 @@
 // Spec: agent-os/specs/2026-12-23-1646-phone-jobs-v4 (B505), "Shared parts". The table's own tests
 // stay unchanged; this one says its page and group rules are the ones the phone uses.
 import { readFileSync } from "node:fs";
-import type { JobsTablePage } from "@jovi/shared";
+import type { JobsTablePage, JobsTableRow } from "@jovi/shared";
 import * as shared from "@jovi/shared";
 import { expect, it, vi } from "vitest";
-import { bandsOf } from "./table";
+import { bandsOf, whenText } from "./table";
 
 vi.mock("@jovi/shared", async (load) => {
   const real = await load<Record<string, unknown>>();
@@ -41,4 +41,21 @@ it("Given the web's Jobs table, then it uses the shared page and group rules", (
   expect(shared.jobsDayText).toHaveBeenCalled();
   expect(shared.onePage, "shared has onePage").toBeTypeOf("function");
   expect(code, "no second copy").not.toMatch(/function onePage\b/);
+});
+
+// Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B627)
+it("Given a job done before its planned day, then When says the day it was planned for", () => {
+  const early = {
+    status: "done",
+    day: "2026-12-24",
+    start: "2026-12-24T22:00:00.000Z",
+    plannedStart: "2026-12-27T16:00:00.000Z",
+    needsYou: null,
+    lateSince: null,
+  } as unknown as JobsTableRow;
+
+  const when = whenText(early, "America/Chicago", new Date("2026-12-25T18:00:00.000Z"));
+
+  expect(when.cell).toEqual({ top: "4:00 PM", bottom: "Originally Dec 27" });
+  expect(when.short).toBe("4:00 PM · Thu, Dec 24 · Originally Dec 27");
 });

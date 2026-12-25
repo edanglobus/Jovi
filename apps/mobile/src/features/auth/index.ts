@@ -10,6 +10,7 @@ export {
   refreshSession,
   sessionStore,
 } from "./app-auth";
+export { PasswordField } from "./components/form-parts";
 export { type DeviceStorage, deviceStorage } from "./device-storage";
 export { signOut, useOffline, useShellScreen, useSignedIn } from "./hooks/use-session";
 export { CreateAccountScreen } from "./screens/CreateAccountScreen";
