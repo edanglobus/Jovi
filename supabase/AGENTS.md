@@ -129,13 +129,14 @@
   `job` move per job. Money routes claim their key with `platform.claim_idempotency_key` in the
   same transaction. Ids in fixtures like `...0040a1` fail the API's zod `z.uuid()`: smoke the
   repo against a local DB with real v4 ids
-- Core and door (B662, ADR 0024): `dispatch.accept_offer`, `jobs.move_status`, `dispatch.hand_back` and
-  `jobs.close_job` only check the action, then call their core, the same name with `_as`, which takes the
+- Core and door (B662, ADR 0024): `dispatch.accept_offer`, `jobs.move_status`, `dispatch.hand_back`,
+  `jobs.close_view` and `jobs.close_job` only check the action, then call their core, the same name with `_as`, which takes the
   person. What a job shows has cores too (`jobs.sees_customer_as`, `job_answer_as`, `contact_seen_as`,
   `customer_id_seen_as`, `typed_contacts_as`). Change the rule in the core. Inside a core never read
   `auth.uid()` or `platform.can`: use the person and `platform.person_can`. A core calls
-  `platform.act_as(person)` before its first write and `platform.act_as(null)` before it answers; the audit
-  log, job events and ledger lines read `platform.acting_user_id()`. It is a table, not a setting: any
+  `platform.act_as(person)` before its first write and `platform.stop_acting()` before it answers. A new
+  core starts with `platform.need_person(person)` (22004 on null), else null counts as the caller or as the
+  holder of a job with no tech. The audit log, job events and ledger lines read `platform.acting_user_id()`. It is a table, not a setting: any
   role can set a setting. All granted to no one
 - Who may close as done from where (B508) is only `jobs.can_close_done` (arrived; accepted or on the
   way with `job.view_all`). Whether a done close sends the receipt and the review request is only
@@ -190,7 +191,7 @@
   take `seen_at` like `jobs.decide_estimate_by_hand` (B417), compared under the job's lock: another
   `updated_at` answers `estimate_changed`, null skips the check. The same for
   `documents.edit_invoice` and `documents.send_invoice` (B570), with `invoice_changed`
-- Own job before the lock (B553): `jobs.move_status`, `jobs.close_check` and `jobs.estimate_job` have the
+- Own job before the lock (B553): `jobs.move_status_as`, `jobs.close_check_as` and `jobs.estimate_job` have the
   own-job rule in the `where` of the lock. Keep it there when you replace one
 - Who sees a job's customer (B433): only `jobs.sees_customer(job, see_customers)`, granted to no one:
   `customer.view` in its business, or the caller's own job while accepted, on the way or arrived;

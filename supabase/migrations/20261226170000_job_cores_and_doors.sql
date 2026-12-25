@@ -16,19 +16,37 @@ create unlogged table platform.acting_person (
 alter table platform.acting_person enable row level security;
 revoke all on platform.acting_person from public, anon, authenticated, service_role, jovi_api;
 
--- From here the writes of this transaction are this person's; null ends it. A core calls it right
--- before its first write and with null after its last one. Writes nothing when the caller is the
--- person, as in the app. Cores never call each other between the two. Granted to no one.
+-- Answers the person, refuses null (22004): a core that forgot its person must not go on as the caller, or as the
+-- holder of a job with no tech. Every *_as asks it first, bar the two that tell who sees what (below).
+-- Granted to no one.
+create function platform.need_person(person uuid) returns uuid
+language plpgsql immutable set search_path = '' as $$
+begin
+  if need_person.person is null then
+    raise exception 'a core needs the person it acts for' using errcode = 'null_value_not_allowed';
+  end if;
+  return need_person.person;
+end
+$$;
+
+-- From here the writes of this transaction are this person's, until platform.stop_acting(). A core
+-- calls it right before its first write. Writes nothing when the caller is the person, as in the app.
+-- Cores never call each other between the two. Granted to no one.
 create function platform.act_as(person uuid) returns void
 language plpgsql set search_path = '' as $$
 begin
-  if act_as.person is null then
-    delete from platform.acting_person a where a.txid = pg_catalog.pg_current_xact_id();
-  elsif act_as.person is distinct from auth.uid() then
+  perform platform.need_person(act_as.person);
+  if act_as.person is distinct from auth.uid() then
     insert into platform.acting_person (txid, person)
     values (pg_catalog.pg_current_xact_id(), act_as.person);
   end if;
 end
+$$;
+
+-- Ends platform.act_as: a core calls it after its last write. Granted to no one.
+create function platform.stop_acting() returns void
+language sql set search_path = '' as $$
+  delete from platform.acting_person a where a.txid = pg_catalog.pg_current_xact_id()
 $$;
 
 -- Who a write is by: the person a core acts for, else the caller. Never for a permission check.
@@ -141,7 +159,8 @@ $$;
 -- The core of jobs.sees_customer: true when this person may see the customer of this job (name, phone,
 -- email, address, notes, custom fields, who a document is billed to): customer.view in its business,
 -- or their own open job. see_customers is platform.person_business_ids_with(person, 'customer.view'),
--- read once by the caller. The status decides, not closed_at. No `set`, so a list can inline it.
+-- read once by the caller. The status decides, not closed_at. A null person holds no job. No `set`, so
+-- a list can inline it.
 create function jobs.sees_customer_as(job jobs.jobs, person uuid, see_customers uuid[]) returns boolean
 language sql stable as $$
   select coalesce(job.business_id = any (see_customers), false)
@@ -156,7 +175,8 @@ language sql stable as $$
 $$;
 
 -- The one rule: the jobs whose saved customer is hidden from this person, with what they typed. Jobs
--- they added, in businesses where they lack customer.view (read live). No `set`, so a query inlines it.
+-- they added, in businesses where they lack customer.view (read live). A null person finds none, which
+-- reads as "nothing hidden": ask platform.need_person first. No `set`, so a query inlines it.
 create function jobs.typed_contacts_as(person uuid)
 returns table (business_id uuid, job_id uuid, name text, email text)
 language sql stable as $$
@@ -177,7 +197,8 @@ $$;
 -- jobs, or one from before, would tell).
 create function jobs.customer_id_seen_as(job jobs.jobs, person uuid) returns uuid
 language sql stable set search_path = '' as $$
-  select case when exists (select 1 from jobs.typed_contacts_as(person) t
+  select case when platform.need_person(person) is null then null
+              when exists (select 1 from jobs.typed_contacts_as(person) t
                             where t.business_id = job.business_id and t.job_id = job.id)
               then '00000000-0000-0000-0000-000000000000'::uuid else job.customer_id end
 $$;
@@ -193,7 +214,8 @@ $$;
 -- before (jobs.sees_customer_as).
 create function jobs.contact_seen_as(job jobs.jobs, person uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  select case when t.job_id is not null
+  select case when platform.need_person(person) is null then null
+              when t.job_id is not null
               then jsonb_build_object('name', t.name, 'phone', c.saved -> 'phone', 'email', t.email)
               else c.saved || jsonb_build_object(
                      'email', customers.email_of(job.business_id, job.customer_id)) end
@@ -212,6 +234,7 @@ $$;
 -- jobs.held_contact, which only accept called.
 create function jobs.held_contact_as(business uuid, job uuid, person uuid) returns jsonb
 language sql stable set search_path = '' as $$
+  select platform.need_person(held_contact_as.person);
   select jobs.contact_seen_as(j, held_contact_as.person) - 'email' from jobs.jobs j
    where j.business_id = held_contact_as.business and j.id = held_contact_as.job and j.deleted_at is null
      and j.tech_id = held_contact_as.person
@@ -220,6 +243,7 @@ $$;
 -- The job as this person may see it, for the answer of a write.
 create function jobs.job_answer_as(saved jobs.jobs, person uuid) returns jsonb
 language sql stable set search_path = '' as $$
+  select platform.need_person(job_answer_as.person);
   select jsonb_build_object('id', saved.id, 'business_id', saved.business_id,
     'number', saved.number,
     'customer_id', jobs.customer_id_seen_as(saved, person), 'job_type_id', saved.job_type_id, 'status', saved.status,
@@ -249,6 +273,7 @@ $$;
 -- is the job as `person` may see it.
 create function jobs.give_to_as(job uuid, tech uuid, from_statuses text[], person uuid) returns jsonb
 language sql set search_path = '' as $$
+  select platform.need_person(give_to_as.person);
   update jobs.jobs j set status = 'accepted', tech_id = give_to_as.tech, accepted_at = now()
    where j.id = give_to_as.job and j.deleted_at is null and j.status = any (give_to_as.from_statuses)
   returning jobs.job_answer_as(j, give_to_as.person);
@@ -267,6 +292,7 @@ language plpgsql set search_path = '' as $$
 declare
   mine dispatch.job_offers;
 begin
+  perform platform.need_person(offer_as.person);
   if jobs.dispatch_view(offer_as.business, offer_as.job) is null then
     return mine;
   end if;
@@ -316,7 +342,7 @@ begin
   if given is null then
     update dispatch.job_offers o set answer = 'taken', answered_at = now()
      where o.id = mine.id and o.answer is null;
-    perform platform.act_as(null);
+    perform platform.stop_acting();
     return jsonb_build_object('outcome', 'taken');
   end if;
 
@@ -325,7 +351,7 @@ begin
        set answer = case when o.id = mine.id then 'accepted' else 'taken' end, answered_at = now()
      where o.job_id = accept_offer_as.job and o.answer is null;
     perform messaging.notify_job_taken(accept_offer_as.business, accept_offer_as.job, accept_offer_as.person);
-    perform platform.act_as(null);
+    perform platform.stop_acting();
   end if;
   return jsonb_build_object('outcome', 'accepted', 'job', given,
     'customer', jobs.held_contact_as(accept_offer_as.business, accept_offer_as.job, accept_offer_as.person));
@@ -358,6 +384,7 @@ language plpgsql set search_path = '' as $$
 declare
   current jobs.jobs;
 begin
+  perform platform.need_person(move_status_as.person);
   if move_status_as.to_status is null or move_status_as.to_status not in ('on_the_way', 'arrived') then
     raise exception 'a job moves here only to on_the_way or arrived, not %', move_status_as.to_status
       using errcode = 'invalid_parameter_value';
@@ -384,7 +411,7 @@ begin
   update jobs.jobs j set status = move_status_as.to_status where j.id = move_status_as.job
     returning * into current;
   perform set_config('jobs.event_point', '', true);
-  perform platform.act_as(null);
+  perform platform.stop_acting();
   return jsonb_build_object('outcome', 'moved', 'job', jobs.job_answer_as(current, move_status_as.person));
 end
 $$;
@@ -417,6 +444,7 @@ declare
   current jsonb;
   was text;
 begin
+  perform platform.need_person(hand_back_as.person);
   if hand_back_as.reason is null or char_length(btrim(hand_back_as.reason)) not between 1 and 300 then
     raise exception 'a hand-back needs a reason of 1 to 300 characters'
       using errcode = 'invalid_parameter_value';
@@ -428,7 +456,7 @@ begin
   perform platform.act_as(hand_back_as.person);
   was := jobs.take_back(hand_back_as.job, hand_back_as.person, array['accepted', 'on_the_way']);
   if was is null then
-    perform platform.act_as(null);
+    perform platform.stop_acting();
     return jsonb_build_object('outcome', 'illegal');
   end if;
 
@@ -437,7 +465,7 @@ begin
   update dispatch.job_offers o set answer = 'handed_back', answered_at = now()
    where o.job_id = hand_back_as.job and o.tech_id = hand_back_as.person and o.answer = 'accepted';
   perform messaging.notify_hand_back(hand_back_as.business, hand_back_as.job, hand_back_as.person);
-  perform platform.act_as(null);
+  perform platform.stop_acting();
   return jsonb_build_object('outcome', 'handed_back');
 end
 $$;
@@ -464,6 +492,7 @@ language plpgsql set search_path = '' as $$
 declare
   current jobs.jobs;
 begin
+  perform platform.need_person(close_check_as.person);
   if close_check_as.result is null or close_check_as.result not in ('done', 'customer_canceled') then
     raise exception 'a close is done or customer_canceled, not %', close_check_as.result
       using errcode = 'invalid_parameter_value';
@@ -487,17 +516,42 @@ begin
 end
 $$;
 
--- As 20261224060000, for a caller who may close jobs here (the split before a close asks it).
-create or replace function jobs.close_check(business uuid, job uuid, result text) returns jsonb
+-- The core of the step before a close: what the split needs, with the job locked. Answers {outcome}:
+-- ready {tech_id, tech_percent, business_percent, job_percent, job_type_percent} | not_found |
+-- illegal. Checks no action: its door does. Granted to no one.
+create function jobs.close_view_as(business uuid, job uuid, person uuid, result text) returns jsonb
+language plpgsql set search_path = '' as $$
+declare
+  checked jsonb := jobs.close_check_as(close_view_as.business, close_view_as.job, close_view_as.person,
+                                       close_view_as.result);
+begin
+  if checked ->> 'outcome' <> 'ok' then
+    return checked;
+  end if;
+  -- close_check_as locked the row, so these are the percents the close will use.
+  return (select jsonb_build_object('outcome', 'ready', 'tech_id', checked -> 'tech_id',
+                                    'job_percent', j.job_percent,
+                                    'job_type_percent',
+                                    jobs.job_type_percent(j.business_id, j.job_type_id))
+            from jobs.jobs j where j.id = close_view_as.job)
+         || identity.split_percents(close_view_as.business, (checked ->> 'tech_id')::uuid);
+end
+$$;
+
+-- As 20261220190000, for a caller who may close jobs here.
+create or replace function jobs.close_view(business uuid, job uuid, result text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not platform.can(close_check.business, 'job.close') then
+  if not platform.can(close_view.business, 'job.close') then
     raise exception 'only someone who closes jobs can close one'
       using errcode = 'insufficient_privilege';
   end if;
-  return jobs.close_check_as(close_check.business, close_check.job, auth.uid(), close_check.result);
+  return jobs.close_view_as(close_view.business, close_view.job, auth.uid(), close_view.result);
 end
 $$;
+
+-- Only close_view and close_job called it; both cores ask jobs.close_check_as.
+drop function jobs.close_check(uuid, uuid, text);
 
 -- The core of close: saves the result, money, part lines and the ledger move. Answers {outcome}: closed
 -- {job, close} | not_found | illegal. Checks no action: its door does. Granted to no one.
@@ -555,7 +609,7 @@ begin
      where j.id = close_job_as.job
     returning * into saved;
   end if;
-  perform platform.act_as(null);
+  perform platform.stop_acting();
   return jsonb_build_object('outcome', 'closed', 'job', jobs.job_answer_as(saved, close_job_as.person),
                             'close', jobs.close_answer(saved));
 end
@@ -592,7 +646,7 @@ $$;
 
 -- The cores and helpers are granted to no one: only the doors (as their owner) run them.
 revoke execute on function
-  platform.act_as(uuid), platform.acting_user_id(), platform.person_business_ids_with(uuid, text),
+  platform.need_person(uuid), platform.act_as(uuid), platform.stop_acting(), platform.acting_user_id(), platform.person_business_ids_with(uuid, text),
   jobs.sees_customer_as(jobs.jobs, uuid, uuid[]), jobs.typed_contacts_as(uuid),
   jobs.customer_id_seen_as(jobs.jobs, uuid), jobs.contact_seen_as(jobs.jobs, uuid),
   jobs.held_contact_as(uuid, uuid, uuid), jobs.job_answer_as(jobs.jobs, uuid),
@@ -600,5 +654,6 @@ revoke execute on function
   dispatch.accept_offer_as(uuid, uuid, uuid),
   jobs.move_status_as(uuid, uuid, uuid, text, double precision, double precision, double precision),
   dispatch.hand_back_as(uuid, uuid, uuid, text), jobs.close_check_as(uuid, uuid, uuid, text),
+  jobs.close_view_as(uuid, uuid, uuid, text),
   jobs.close_job_as(uuid, uuid, uuid, text, jsonb, text)
   from public, anon, authenticated, jovi_api, service_role;

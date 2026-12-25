@@ -4,7 +4,7 @@
 -- A core is called here by the database owner with no token claims, as a page function will.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(34);
 
 -- Fixtures. Olive owns Key Pro; Ann and Dan are its techs. Pat has no membership (stands in for
 -- an outside tech). Bob owns Bob Locks.
@@ -207,6 +207,12 @@ language sql as $$
   select format('select jobs.close_job_as(%L, %L, %L, %L, %L, %L)',
                 pg_temp.biz(), pg_temp.id(n), pg_temp.id(who), result, money, why)
 $$;
+create function pg_temp.view_door(n text, result text) returns text language sql as $$
+  select format('select jobs.close_view(%L, %L, %L)', pg_temp.biz(), pg_temp.id(n), result)
+$$;
+create function pg_temp.view_core(n text, who text, result text) returns text language sql as $$
+  select format('select jobs.close_view_as(%L, %L, %L, %L)', pg_temp.biz(), pg_temp.id(n), pg_temp.id(who), result)
+$$;
 
 -- c1 is offered to Ann and Dan through the door; c2 to Pat by hand (send_offers takes members).
 select pg_temp.as_caller(pg_temp.id('a0'));
@@ -239,6 +245,7 @@ create function pg_temp.cores() returns table (f text) language sql as $$
   values ('dispatch.accept_offer_as(uuid,uuid,uuid)'),
          ('jobs.move_status_as(uuid,uuid,uuid,text,double precision,double precision,double precision)'),
          ('dispatch.hand_back_as(uuid,uuid,uuid,text)'),
+         ('jobs.close_view_as(uuid,uuid,uuid,text)'),
          ('jobs.close_job_as(uuid,uuid,uuid,text,jsonb,text)'),
          ('jobs.sees_customer_as(jobs.jobs,uuid,uuid[])')
 $$;
@@ -313,6 +320,65 @@ select is(
   array['error 22023', 'error 22023', 'error 22023', 'error 22023'],
   'Given a bad status, reason, result or missing money, when a core gets it, then it refuses as the door does'
 );
+
+-- The percents before a close.
+select is(
+  array[
+    pg_temp.dry(null, pg_temp.view_core('c6', 'a1', 'done')),
+    pg_temp.dry(null, pg_temp.view_core('c7', 'a0', 'done')),
+    pg_temp.dry(null, pg_temp.view_core('c7', 'a1', 'done')),
+    pg_temp.dry(null, pg_temp.view_core('c6', 'a3', 'done')),
+    pg_temp.dry(null, pg_temp.view_core('c6', 'a1', 'finished'))],
+  array[
+    pg_temp.dry(pg_temp.id('a1'), pg_temp.view_door('c6', 'done')),
+    pg_temp.dry(pg_temp.id('a0'), pg_temp.view_door('c7', 'done')),
+    pg_temp.dry(pg_temp.id('a1'), pg_temp.view_door('c7', 'done')),
+    pg_temp.dry(pg_temp.id('a3'), pg_temp.view_door('c6', 'done')),
+    pg_temp.dry(pg_temp.id('a1'), pg_temp.view_door('c6', 'finished'))],
+  'Given a job ready to close, closed early, not ready, not theirs or with a bad result, when the percents are read by the core, then the answer is the same as through the door'
+);
+select is(
+  (select array[a ->> 'outcome', right(a ->> 'tech_id', 2), a ->> 'business_percent']
+     from pg_temp.try(pg_temp.view_core('c9', 'a9', 'done')) a),
+  array['ready', 'a9', '40'],
+  'Given a person with no membership who arrived at their job, when the core reads the percents, then they come back ready for the split'
+);
+
+-- A forgotten person (null). c0 has no tech: null must not count as its holder.
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
+  values (pg_temp.id('c0'), pg_temp.biz(), pg_temp.id('f1'), pg_temp.id('e1'), '1 Main St, Austin', pg_temp.id('a0'));
+insert into fixtures select id from audit.log;
+create function pg_temp.no_person() returns table (statement text) language sql as $$
+  select pg_temp.accept_core('c1', null)
+  union all select format('select to_jsonb(dispatch.offer_as(%L, %L, null))', pg_temp.biz(), pg_temp.id('c1'))
+  union all select pg_temp.move_core('c0', null, 'on_the_way')
+  union all select pg_temp.back_core('c5', null, 'Flat tire')
+  union all select format('select jobs.close_check_as(%L, %L, null, %L)', pg_temp.biz(), pg_temp.id('c0'), 'done')
+  union all select pg_temp.view_core('c0', null, 'done')
+  union all select pg_temp.close_core('c0', null, 'done', pg_temp.money(), null)
+  union all select format('select jobs.give_to_as(%L, %L, %L, null)', pg_temp.id('c0'), pg_temp.id('a1'), '{new}')
+  union all select format('select jobs.held_contact_as(%L, %L, null)', pg_temp.biz(), pg_temp.id('c6'))
+  union all select format('select jobs.%s(j, null) from jobs.jobs j where j.id = %L', f, pg_temp.id('c6'))
+    from unnest(array['job_answer_as', 'contact_seen_as']) f
+  union all select format('select to_jsonb(jobs.customer_id_seen_as(j, null)) from jobs.jobs j where j.id = %L', pg_temp.id('c6'))
+  union all select 'select to_jsonb(platform.act_as(null)::text)'
+$$;
+select pg_temp.mark();
+select is(
+  (select array_agg(statement || ' -> ' || coalesce(a ->> 'error', a::text))
+     from (select statement, pg_temp.try(statement) a from pg_temp.no_person()) x
+    where a ->> 'error' is distinct from '22004'),
+  null,
+  'Given no person is passed, when any core runs, then it refuses (22004), also for a job with no tech'
+);
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('a0'), 'role', 'authenticated')::text, true);
+select is(
+  (select array_agg(statement) from pg_temp.no_person()
+    where pg_temp.try(statement) ->> 'error' is distinct from '22004') || pg_temp.actors(),
+  null,
+  'Given no person is passed and there is a caller, when any core runs, then it refuses and nothing is logged as the caller'
+);
+select pg_temp.no_caller();
 
 -- The person, not the caller: Bob's claims are set, Ann's and Pat's ids are passed.
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('b0'), 'role', 'authenticated')::text, true);
@@ -389,7 +455,7 @@ select is(
       select p from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
        where has_table_privilege(r, 'platform.acting_person', p)
       union all
-      select f from unnest(array['platform.act_as(uuid)', 'platform.acting_user_id()']) f
+      select f from unnest(array['platform.act_as(uuid)', 'platform.stop_acting()', 'platform.acting_user_id()']) f
        where has_function_privilege(r, f, 'EXECUTE')) x(what)),
   null,
   'Given the person a core acts for, when grants are checked, then no app role can read it, write it or run the functions that set and read it'
