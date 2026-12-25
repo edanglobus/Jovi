@@ -308,6 +308,12 @@ export function withSlot(
 export const isLastAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
   isLastAddressOf(draft.address, customer);
 
+/** Picked from the list, or one the customer has: nothing to suggest for it. */
+export const isKnownAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
+  draft.picked !== null ||
+  isLastAddress(draft, customer) ||
+  (customer?.properties.some(({ address }) => address === draft.address) ?? false);
+
 /** Under the phone: "4 past jobs, last $185.00", the count alone, or "New customer". */
 export function foundLine({ pastJobCount, lastJobAmountCents }: CustomerLookup): string {
   if (pastJobCount === 0) return t("newJob.found.new");

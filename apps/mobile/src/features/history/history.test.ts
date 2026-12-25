@@ -102,6 +102,14 @@ describe("history list", () => {
       amount: "$180",
     });
   });
+
+  it("Given a job done before its planned day, then its row says both days (B627)", () => {
+    const early = { ...(page().items[0] as JobListItem), plannedStart: "2026-11-17T18:00:00.000Z" };
+
+    const row = historyRow(early, ctx.timeZone);
+
+    expect(row.subtitle).toBe("Maria Lopez · Mike · Nov 14 · Originally Nov 17");
+  });
 });
 
 describe("history filter sheet", () => {

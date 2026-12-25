@@ -118,6 +118,36 @@ describe("PATCH /v1/customers/{customerId} against the real database", () => {
     );
   });
 
+  // Spec: agent-os/specs/2026-12-25-2300-clients-companies-properties (B620)
+  it("Given an owner, when they save a company and properties, then the card has them, a search by either finds the customer, and the audit log has no value", async () => {
+    const a = await ownerWithBusiness("+15125556003");
+    const carla = await customerOf(a.businessId, "+15125556291", "Carla");
+    const properties = [
+      { label: "Oak building", address: "12 Oak St" },
+      { label: null, address: "40 Pine Rd" },
+    ];
+
+    const response = await edit(a.userId, carla, {
+      businessId: a.businessId,
+      company: "Ruiz Homes",
+      properties,
+    });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const { customer } = (await response.json()) as { customer: CustomerCard };
+    expect(customer).toMatchObject({ name: "Carla", company: "Ruiz Homes", properties });
+    for (const q of ["ruiz ho", "pine rd"]) {
+      const found = await send(a.userId, "POST", "/v1/customers/search", {
+        businessId: a.businessId,
+        q,
+      });
+      expect(await found.json()).toMatchObject({ items: [{ id: carla, company: "Ruiz Homes" }] });
+    }
+    const logged = await db.admin`
+      select * from audit.log where table_name = 'customers.customers' and row_id = ${carla}`;
+    expect(JSON.stringify(logged)).not.toMatch(/Ruiz|Oak building|Pine Rd/);
+  });
+
   it("Given a phone another customer of the business has, when it is saved with a new name, then the answer is 409 and nothing changes", async () => {
     const a = await ownerWithBusiness("+15125556002");
     const carla = await customerOf(a.businessId, "+15125556191", "Carla");

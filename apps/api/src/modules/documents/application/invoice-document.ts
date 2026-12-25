@@ -1,12 +1,6 @@
 // The invoice PDF in words (B410): only frozen values, so the same invoice and
 // paid mark always give the same document. No customer email or phone: a tech may open it (B124).
-import {
-  formatDate,
-  formatMoney,
-  formatUsPhone,
-  type PaymentMethod,
-  type PhoneE164,
-} from "@jovi/shared";
+import { formatDate, formatMoney, type PaymentMethod, usPhoneText } from "@jovi/shared";
 import type { InvoiceDocument, InvoiceToEmail } from "./ports";
 
 /** The day (`yyyy-mm-dd`, the business's own) and the method a PDF says it was paid. */
@@ -27,9 +21,6 @@ const methodWords: Record<PaymentMethod, string> = {
 const dayText = (day: string) =>
   formatDate(`${day}T00:00:00Z`, { locale: "en-US", timeZone: "UTC", show: "date" });
 
-/** "512-555-0100", as in the design. */
-const phoneText = (phone: string) => formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
-
 function addressLines({
   street,
   unit,
@@ -47,7 +38,7 @@ export const paidWhenSent = ({ issuedOn, paidWith }: InvoiceToEmail): PaidMark |
 export function invoiceDocument(invoice: InvoiceToEmail, paid: PaidMark | null): InvoiceDocument {
   const { business } = invoice;
   const date = dayText(invoice.issuedOn);
-  const phone = business.phone && phoneText(business.phone);
+  const phone = business.phone && usPhoneText(business.phone);
   const tax = {
     label: `Tax ${invoice.taxBasisPoints / 100}%`,
     value: formatMoney(invoice.taxCents),

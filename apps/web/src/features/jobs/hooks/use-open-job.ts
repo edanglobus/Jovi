@@ -1,23 +1,33 @@
 // The open job's row (B321). It stays while its panel is open, also when a view or filter drops it
 // from the list (a closed job leaves In progress): then, or when the detail read later has another
 // status, its detail and saved money keep it current.
-import type { JobDetail, JobListItem } from "@jovi/shared";
+import { type JobDetail, type JobListItem, shownStart } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { readJobMoney } from "../api";
 import type { JobDetailView } from "./use-job-detail";
 
 /** The held row with what the detail says now. */
-const current = (row: JobListItem, job: JobDetail): JobListItem => ({
-  ...row,
-  status: job.status,
-  urgent: job.urgent,
-  jobType: { name: job.jobType.name, icon: job.jobType.icon },
-  techId: job.techId,
-  techName: job.techName,
-  start: job.scheduledAt ?? row.start,
-  closedAt: job.timeline.findLast((step) => step.toStatus === "done")?.at ?? row.closedAt,
-});
+function current(
+  { plannedStart, ...row }: JobListItem,
+  job: JobDetail,
+  timeZone: string | null,
+): JobListItem {
+  const closedAt = job.timeline.findLast((step) => step.toStatus === "done")?.at ?? row.closedAt;
+  const planned = job.scheduledAt ?? plannedStart ?? row.start;
+  return {
+    ...row,
+    status: job.status,
+    urgent: job.urgent,
+    jobType: { name: job.jobType.name, icon: job.jobType.icon },
+    techId: job.techId,
+    techName: job.techName,
+    ...(timeZone === null
+      ? { start: planned }
+      : shownStart({ status: job.status, plannedStart: planned, closedAt }, timeZone)),
+    closedAt,
+  };
+}
 
 /** The row on screen, and when it was read as it is now. */
 type Held = { row: JobListItem; readAt: number };
@@ -29,6 +39,7 @@ export function useOpenJob(
   listed: JobListItem | undefined,
   listedAt: number,
   detail: JobDetailView,
+  timeZone: string | null,
 ): JobListItem | undefined {
   const [held, setHeld] = useState<Held | undefined>(undefined);
   const row = listed ?? (held?.row.id === selectedId ? held.row : undefined);
@@ -55,5 +66,5 @@ export function useOpenJob(
   if (row && detail.state !== "ready" && detail.refused) return { ...row, customerName: null };
   if (row === undefined || job === null) return row;
   const { amountCents, paymentMethod } = money.data ?? row;
-  return { ...current(row, job), amountCents, paymentMethod };
+  return { ...current(row, job, timeZone), amountCents, paymentMethod };
 }

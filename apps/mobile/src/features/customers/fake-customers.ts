@@ -15,6 +15,7 @@ export const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem =>
   id: MARIA,
   businessId: A,
   name: "Maria Lopez",
+  company: null,
   phone: "+15551234567",
   pastJobCount: 4,
   spentCents: 68000,
@@ -26,6 +27,7 @@ export const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem =>
 export const card = (parts: Partial<CustomerCard> = {}): CustomerCard => ({
   ...item(),
   email: "maria@example.com",
+  properties: [],
   createdAt: "2026-03-10T16:00:00.000Z",
   ...parts,
 });

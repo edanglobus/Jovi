@@ -29,7 +29,7 @@ import type {
 } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import { firstNameOf } from "../ui";
-import { type DateFilter, jobTechName, jobTitle } from "./jobs";
+import { type DateFilter, jobTechName, jobTitle, originalText } from "./jobs";
 
 const DOT = " · ";
 const MINUTE_MS = 60_000;
@@ -140,8 +140,11 @@ export function whenText(job: JobsTableRow, timeZone: string, now: Date): WhenTe
     note?.kind === "on_the_way"
       ? t("status.on_the_way_for", { time: spanSince(note.since, now) })
       : null;
-  const line = joined([joined([date ?? t("jobs.band.today"), hurry], ", "), driving], DOT);
-  const shortLine = joined([joined([date, hurry], ", ") || null, driving], DOT);
+  // A group is headed by its day, so there is room for the day it was planned for.
+  const original = originalText(job, timeZone);
+  const line =
+    original ?? joined([joined([date ?? t("jobs.band.today"), hurry], ", "), driving], DOT);
+  const shortLine = joined([joined([date, hurry], ", ") || null, driving, original], DOT);
   return {
     cell: { top: time, bottom: line, ...(late && { tone: "error" }) },
     short: shortLine ? `${time}${DOT}${shortLine}` : time,

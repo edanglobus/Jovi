@@ -118,6 +118,7 @@ const customerRow = (owner: Owner) => ({
   id: owner.businessId.replace(/.$/, "1"),
   businessId: owner.businessId,
   name: owner.customer,
+  company: null,
   phone: "+17185550199",
   pastJobCount: 3,
   spentCents: owner.amountCents,

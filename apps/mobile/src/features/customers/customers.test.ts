@@ -21,6 +21,7 @@ const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem => ({
   id: CUSTOMER,
   businessId: KEY_PRO,
   name: "Maria Lopez",
+  company: null,
   phone: "+15551234567",
   pastJobCount: 4,
   spentCents: 22550,
@@ -89,6 +90,16 @@ describe("cardJobRow", () => {
     expect(canceled.line).toBe("Dec 14, Mike, Canceled");
   });
 
+  it("Given a job done before its planned day, then its line says both days (B627)", () => {
+    const row = cardJobRow(
+      job({ status: "done", plannedStart: "2026-12-17T21:00:00.000Z" }),
+      "America/Chicago",
+      NOW,
+    );
+
+    expect(row.line).toBe("Dec 14, Mike, Done, Originally Dec 17");
+  });
+
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). `dot` is the Badge's look.
   it("Given a customer's open job, when the customer card shows it, then it has the job's own word and dot, never Open", () => {
     const statuses = ["new", "offered", "accepted", "on_the_way", "arrived"] as const;
@@ -126,7 +137,7 @@ describe("newJobButtonLabel", () => {
   it('Given the customer "Tom Becker", when the card shows, then the button reads "New job for Tom"', () => {
     const name = "Tom Becker";
 
-    const label = newJobButtonLabel(name);
+    const label = newJobButtonLabel({ name, company: "Becker LLC" });
 
     expect(label).toBe("New job for Tom");
   });
@@ -134,10 +145,11 @@ describe("newJobButtonLabel", () => {
   it('Given a customer with no name, when the card shows, then the button reads "New job"', () => {
     const noName = null;
 
-    const label = newJobButtonLabel(noName);
+    const label = newJobButtonLabel({ name: noName, company: null });
 
     expect(label).toBe("New job");
-    expect(newJobButtonLabel("   ")).toBe("New job");
+    expect(newJobButtonLabel({ name: "   ", company: null })).toBe("New job");
+    expect(newJobButtonLabel({ name: null, company: "Becker LLC" })).toBe("New job for Becker LLC");
   });
 });
 

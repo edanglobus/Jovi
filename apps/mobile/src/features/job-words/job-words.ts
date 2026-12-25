@@ -6,6 +6,7 @@ import {
   formatDate,
   formatMoney,
   formatTime,
+  type JobListItem,
   lateNote,
   minutesSince,
   spanOf,
@@ -18,6 +19,13 @@ export const commas = (parts: readonly (string | null)[]): string =>
 /** "Dec 21" in the business's zone. */
 export const dayText = (at: string, timeZone: string): string =>
   formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" });
+
+/** "Originally Dec 27" on a job that was done before its planned day (B627), else null. */
+export const originalText = (
+  { plannedStart }: Pick<JobListItem, "plannedStart">,
+  timeZone: string,
+): string | null =>
+  plannedStart ? t("jobs.originally", { date: dayText(plannedStart, timeZone) }) : null;
 
 /** "3:00 PM" in the business's zone. */
 export const timeText = (at: string, timeZone: string): string =>

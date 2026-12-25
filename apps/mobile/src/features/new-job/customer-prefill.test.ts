@@ -130,6 +130,8 @@ describe("New job filled from the customer", () => {
       pastJobCount: 3,
       lastAddress: "1 Old Rd, Queens",
       email: null,
+      company: null,
+      properties: [],
       lastJobAmountCents: 18000,
     };
 

@@ -109,6 +109,12 @@ describe("Past job header", () => {
     });
   });
 
+  it("Given a job done before its planned day, then the header says both days (B627)", () => {
+    const header = pastJobHeader({ ...job(), scheduledAt: "2026-12-03T18:00:00.000Z" }, ZONE);
+
+    expect(header.closedLine).toBe("Nov 30 · closed by Dani · Originally scheduled for Dec 3");
+  });
+
   it("Given the job detail is loading or fails, when Past job shows, then the loading or error card shows with Try again", () => {
     const loading = pastJobState({ isPending: true, data: undefined, offline: false });
     const failed = pastJobState({ isPending: false, data: undefined, offline: false });
