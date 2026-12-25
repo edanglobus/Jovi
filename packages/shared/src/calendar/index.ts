@@ -11,6 +11,7 @@ export {
   nowLine,
   placeBlock,
   shiftDay,
+  shownStart,
   WEEK_MONDAY_FIRST,
   weekDays,
   weekStart,

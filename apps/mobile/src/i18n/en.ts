@@ -1403,6 +1403,8 @@ export const en = {
   "pastJob.back": "History",
   "pastJob.title": "{jobType} #{number}",
   "pastJob.closedBy": "{day} · closed by {name}",
+  "jobs.originally": "Originally {date}",
+  "pastJob.originally": "{line} · Originally scheduled for {date}",
   "pastJob.closed": "{day} · closed",
   "pastJob.readOnly": "Read-only. Closed jobs can't be edited; ask the owner to reopen.",
   "pastJob.loading": "Loading the job…",

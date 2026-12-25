@@ -1,0 +1,71 @@
+// Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B626)
+import { describe, expect, it, vi } from "vitest";
+import { createNearPoint } from "./near-point";
+import type { AddressFinder, Point, UsualAreas } from "./ports";
+
+const OWNER = "0193b6a0-7c00-7000-8000-0000000000a0";
+const SHOP = "0193b6a0-7c00-7000-8000-00000000000a";
+const AUSTIN: Point = { lat: 30.26, lng: -97.74 };
+
+function setup(area: Awaited<ReturnType<UsualAreas["of"]>>, isMapsDown = false) {
+  const time = { now: 0 };
+  const of = vi.fn<UsualAreas["of"]>(async () => area);
+  const suggest = vi.fn<AddressFinder["suggest"]>(async () =>
+    isMapsDown
+      ? { ok: false, error: "unavailable" }
+      : { ok: true, value: [{ placeId: "p1", mainText: "9 Oak Ave", secondaryText: null }] },
+  );
+  const resolve = vi.fn<AddressFinder["resolve"]>(async () => ({
+    ok: true,
+    value: { text: "9 Oak Ave, Austin", ...AUSTIN, city: "Austin", postalCode: "78701" },
+  }));
+  const near = createNearPoint({
+    addresses: { suggest, resolve },
+    areas: { of },
+    now: () => time.now,
+  });
+  return { time, of, suggest, resolve, near: () => near(OWNER, SHOP) };
+}
+
+describe("the point suggestions are near", () => {
+  it("Given picked addresses, then it is their middle, read once in ten minutes and with no paid call", async () => {
+    const { time, of, suggest, near } = setup({ point: AUSTIN, text: null });
+
+    const first = await near();
+    await near();
+    const readsInside = of.mock.calls.length;
+    time.now = 11 * 60_000;
+    await near();
+
+    expect(first).toEqual(AUSTIN);
+    expect([readsInside, of.mock.calls.length]).toEqual([1, 2]);
+    expect(suggest).not.toHaveBeenCalled();
+  });
+
+  it("Given only a text, then it is looked up once, also for two asks at the same time", async () => {
+    const { suggest, resolve, near } = setup({ point: null, text: "Austin, TX" });
+
+    const both = await Promise.all([near(), near()]);
+
+    expect(both).toEqual([AUSTIN, AUSTIN]);
+    expect(suggest).toHaveBeenCalledOnce();
+    expect(suggest.mock.calls[0]?.[0].text).toBe("Austin, TX");
+    expect(resolve).toHaveBeenCalledOnce();
+  });
+
+  it("Given nothing is known, or the address service is down, then there is no point", async () => {
+    const unknown = await setup({ point: null, text: null }).near();
+    const down = await setup({ point: null, text: "Austin, TX" }, true).near();
+
+    expect([unknown, down]).toEqual([null, null]);
+  });
+
+  it("Given the read fails, then there is no point, and the next ask reads again", async () => {
+    const { of, near } = setup({ point: AUSTIN, text: null });
+    of.mockRejectedValueOnce(new Error("connection lost"));
+
+    const answers = [await near(), await near()];
+
+    expect(answers).toEqual([null, AUSTIN]);
+  });
+});

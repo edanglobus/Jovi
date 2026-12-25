@@ -2,7 +2,8 @@
 // Permissions) and agent-os/specs/2026-12-23-1500-web-calendar-v4 (titles). Page logic in plain .ts,
 // tested in node.
 import type { Calendar, CalendarJob } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { dayView } from "./blocks";
 import {
   businessToday,
   CALENDAR_REFRESH_MS,
@@ -44,6 +45,18 @@ const calendar = (jobs: CalendarJob[] = []): Calendar => ({
     { id: DANI, name: "Dani" },
   ],
   jobs,
+});
+
+// Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B627)
+it("Given a job done before its planned day, then its block says that day in its gray line", () => {
+  const early = job({ status: "done", plannedStart: "2026-12-14T16:00:00.000Z" });
+  const now = new Date("2026-12-11T20:00:00.000Z");
+  const seen = { calendar: calendar([early]), now, techsNow: undefined, preview: null };
+
+  const view = dayView(seen, { opener: () => undefined, onOpen: vi.fn() }, null as never);
+
+  const lines = view.flatMap((column) => column.blocks.map((block) => block.line));
+  expect(lines).toEqual(["Originally Dec 14 · 1 Main St"]);
 });
 
 const query = (parts: Partial<Parameters<typeof calendarState>[0]> = {}) => ({

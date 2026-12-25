@@ -89,6 +89,16 @@ describe("cardJobRow", () => {
     expect(canceled.line).toBe("Dec 14, Mike, Canceled");
   });
 
+  it("Given a job done before its planned day, then its line says both days (B627)", () => {
+    const row = cardJobRow(
+      job({ status: "done", plannedStart: "2026-12-17T21:00:00.000Z" }),
+      "America/Chicago",
+      NOW,
+    );
+
+    expect(row.line).toBe("Dec 14, Mike, Done, Originally Dec 17");
+  });
+
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481). `dot` is the Badge's look.
   it("Given a customer's open job, when the customer card shows it, then it has the job's own word and dot, never Open", () => {
     const statuses = ["new", "offered", "accepted", "on_the_way", "arrived"] as const;

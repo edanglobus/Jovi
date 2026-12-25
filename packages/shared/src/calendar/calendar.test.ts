@@ -2,7 +2,7 @@
 // calendar.test.ts stays where it is and must pass unchanged once the phone file re-exports.
 import { describe, expect, it } from "vitest";
 import type { CalendarJob } from "../contract/jobs";
-import { businessClock, lanes, nowLine, placeBlock, shiftDay } from "./index";
+import { businessClock, lanes, nowLine, placeBlock, shiftDay, shownStart } from "./index";
 
 const CHICAGO = "America/Chicago";
 
@@ -94,5 +94,28 @@ describe("shared calendar time", () => {
 
     expect(typeof shared.placeBlock).toBe("function");
     expect(typeof shared.lanes).toBe("function");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B627). The same rule is in jobs.shown_start.
+describe("where a job stands", () => {
+  const plannedStart = "2026-12-27T16:00:00.000Z";
+  const closedAt = "2026-12-24T22:00:00.000Z";
+
+  it("Given a job done on an earlier day, then it stands at its close and keeps its planned start", () => {
+    const shown = shownStart({ status: "done", plannedStart, closedAt }, CHICAGO);
+
+    expect(shown).toEqual({ start: closedAt, plannedStart });
+  });
+
+  it.each([
+    ["canceled early", "canceled", closedAt],
+    ["still open", "accepted", null],
+    ["done late", "done", "2026-12-28T16:00:00.000Z"],
+    ["done earlier the same day", "done", "2026-12-27T12:00:00.000Z"],
+  ] as const)("Given a job %s, then it stands at its planned start", (_, status, closed) => {
+    const shown = shownStart({ status, plannedStart, closedAt: closed }, CHICAGO);
+
+    expect(shown).toEqual({ start: plannedStart });
   });
 });

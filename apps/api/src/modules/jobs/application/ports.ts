@@ -542,11 +542,21 @@ export type AddressLookupFailure = "not_allowed" | "unavailable";
 
 export type AddressLookup<T> = { ok: true; value: T } | { ok: false; error: AddressLookupFailure };
 
+export type Point = Pick<AddressPlace, "lat" | "lng">;
+
+/** Where a business works (B626): the middle of its picked addresses, else a text to look up. */
+export interface UsualAreas {
+  /** Needs job.create or job.add_own, else 42501. */
+  of(userId: string, businessId: string): Promise<{ point: Point | null; text: string | null }>;
+}
+
 /** Address search for a new job (spec 2026-12-15-0156-address-autocomplete), the maps port as jobs uses it. */
 export interface AddressFinder {
+  /** With `near`, the closest come first. */
   suggest(input: {
     text: string;
     sessionToken: string;
+    near?: Point | undefined;
   }): Promise<AddressLookup<AddressSuggestion[]>>;
   /** value null: the place is unknown. */
   resolve(input: {

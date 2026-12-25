@@ -15,6 +15,7 @@ import {
   statusWord,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import { commas, originalText } from "../job-words";
 
 type Businesses = Readonly<Record<string, readonly string[]>>;
 
@@ -127,11 +128,12 @@ export function cardJobRow(job: JobListItem, timeZone: string, now: Date) {
     dayText(job.start, timeZone, now),
     ...(job.techId ? [personName(job.techName)] : []),
     t(`status.${statusWord(job.status)}`),
+    originalText(job, timeZone),
   ];
   const isPaid = job.status === "done" && job.amountCents !== null;
   return {
     title: t("search.rowTitle", { type: job.jobType.name, number: job.number }),
-    line: parts.join(", "),
+    line: commas(parts),
     amount: isPaid ? money(job.amountCents ?? 0) : undefined,
   };
 }

@@ -541,6 +541,16 @@ describe("permissions", () => {
     expect(rows[1]).toMatchObject({ amount: "$185", button: null, opens: null });
   });
 
+  it("Given a job done before its planned day, then its row says that day too, in both lists (B627)", () => {
+    const early = { status: "done", plannedStart: "2026-12-13T21:00:00.000Z" } as const;
+
+    const [own] = ownRows([{ ...mine, ...early }], { ...view(tech), timeZone: ctx.timeZone });
+    const shared = rowOf(job({ ...early, needsYou: null }));
+
+    expect(own?.line).toBe("Dec 10, 3:00 PM, Done, Originally Dec 13");
+    expect(shared?.line).toContain("Done, Originally Dec 13");
+  });
+
   it("Given `job.view_all` in business A only, when business B shows, then the tech's list shows", () => {
     const both = { [A]: OWNER, [B]: TECH } as BusinessActions;
     const onB = { ...ctx, businessId: B };

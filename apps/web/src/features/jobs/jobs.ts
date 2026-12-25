@@ -8,6 +8,7 @@ import {
   businessTimeToUtc,
   type Cents,
   DEFAULT_LOCALE,
+  formatDate,
   formatMoney,
   formatTime,
   type JobListItem,
@@ -230,6 +231,17 @@ const isToday = (at: string, timeZone: string, now: Date): boolean =>
 
 const clockTime = (at: string, timeZone: string) =>
   formatTime(at, { locale: DEFAULT_LOCALE, timeZone });
+
+/** "Originally Dec 27" on a job that was done before its planned day (B627), else null. */
+export const originalText = (
+  { plannedStart }: Pick<JobListItem, "plannedStart">,
+  timeZone: string,
+): string | null =>
+  plannedStart ? t("jobs.originally", { date: monthDay(plannedStart, timeZone) }) : null;
+
+/** "Dec 24" */
+export const monthDay = (at: string, timeZone: string): string =>
+  formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" });
 
 /** "Today, 3:00 PM", else "Dec 12, 10:00 AM". */
 export const dayTime = (at: string, timeZone: string, now: Date): string =>

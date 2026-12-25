@@ -1331,3 +1331,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-25 [web] (B625) a time list that leaves out passed hours makes tests pass or fail by the clock -> set the clock in the test (`vi.setSystemTime`), never pick "a time" from today
 - 2026-12-25 [web] (B623) `font-[inherit]` in Tailwind sets the font family, so a button in a title lost its weight; only a screenshot showed it -> `[font:inherit]`
 - 2026-12-25 [local] the Vite dev server serves a `config.json` with no API or Supabase address and the API refuses its origin -> in a Playwright check fulfil `/config.json`, forward `/v1/**` to :8080 without `origin`, and put a session in `sessionStorage` `sb-127-auth-token`
+- 2026-12-25 [db] (B627) a job's place in a list is `jobs.shown_start`, never `job_start` alone: a list, its date filter and its day group must use the same one, or a row stands under a day that its filter leaves out

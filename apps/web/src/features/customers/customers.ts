@@ -18,6 +18,7 @@ import {
 } from "@jovi/shared";
 import type { DataTableTextProps, DrawerStat } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
+import { originalText } from "../jobs";
 import {
   firstBusinessWith,
   type PageState,
@@ -177,7 +178,9 @@ export function statsOf(
 export const jobLine = (job: JobListItem, timeZone: string): string =>
   t("customers.drawer.jobLine", {
     number: job.number,
-    date: shortDate(job.start, timeZone),
+    date: [shortDate(job.start, timeZone), originalText(job, timeZone)]
+      .filter((part) => part !== null)
+      .join(" · "),
     tech: job.techId ? personName(job.techName) : t("customers.drawer.noTech"),
   });
 
