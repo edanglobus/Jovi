@@ -39,6 +39,8 @@ for each job status.
 
 `empty-states/` has what each screen shows before there is any data, web and phone.
 
+`backgrounds/` has the approved backgrounds, dark mode and the Appearance page, web and phone.
+
 `bax/` has the approved character: 15 screens, poses and moving pictures. Its web log in wins over `login/web-log-in.png`.
 
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move
