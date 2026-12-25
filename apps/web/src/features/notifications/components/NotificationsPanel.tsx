@@ -3,6 +3,7 @@ import { t } from "../../../i18n";
 import { muted, text, useNow } from "../../ui";
 import { useNotifications } from "../hooks/use-notifications";
 import { timeText } from "../notifications";
+import { NothingNew } from "./NothingNew";
 import { NotificationRow } from "./NotificationRow";
 
 /** The open panel under the bell: the first page of notices, newest first (design 254:12789). */
@@ -34,9 +35,7 @@ export function NotificationsPanel({ id, onClose }: { id: string; onClose: () =>
       {state === "loading" ? (
         <p style={{ ...muted, padding: "var(--space-lg)" }}>{t("notifications.loading")}</p>
       ) : null}
-      {state === "empty" ? (
-        <p style={{ ...muted, padding: "var(--space-lg)" }}>{t("notifications.empty")}</p>
-      ) : null}
+      {state === "empty" ? <NothingNew /> : null}
       {state === "error" ? (
         <div style={{ padding: "var(--space-lg)" }}>
           <p style={{ ...muted, marginBlockEnd: "var(--space-md)" }}>{t("notifications.failed")}</p>
