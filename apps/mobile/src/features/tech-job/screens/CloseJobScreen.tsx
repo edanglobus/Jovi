@@ -16,15 +16,19 @@ export function CloseJobScreen({
   businessId,
   jobId,
   mode,
+  number = null,
   owner = null,
 }: {
   businessId: string;
   jobId: string;
   mode: CloseMode;
-  owner?: { tech: SeenTech; number: number; onLeave: () => void } | null;
+  /** The job's number, when opened from another page than the job page, which holds it. */
+  number?: number | null;
+  owner?: { tech: SeenTech; onLeave: () => void } | null;
 }) {
   const router = useRouter();
-  const page = useClosePage(businessId, jobId, mode, owner?.tech ?? null);
+  const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null);
+  const page = { ...open, number: number ?? open.number };
   const businessName = useBusinessName(businessId);
   const leave = owner?.onLeave ?? (() => router.dismissTo("/today"));
 
@@ -44,7 +48,7 @@ export function CloseJobScreen({
   }
   return (
     <CloseForm
-      page={owner ? { ...page, number: owner.number } : page}
+      page={page}
       mode={mode}
       businessName={businessName}
       onBack={owner?.onLeave ?? (() => router.back())}

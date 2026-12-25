@@ -17,6 +17,7 @@ import {
 import { CloseJobScreen } from "../tech-job";
 import { closeJobButton } from "./owner-job";
 import { OwnerJobCloseScreen } from "./screens/OwnerJobCloseScreen";
+import { OwnerJobScreen } from "./screens/OwnerJobScreen";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
@@ -37,7 +38,7 @@ vi.mock("../brand", () => ({ MascotCheer: "MascotCheer" }));
 vi.mock("react-native-safe-area-context", async () =>
   (await import("../../../test/screen.fake")).safeArea(),
 );
-vi.mock("../estimates", () => ({}));
+vi.mock("../estimates", () => ({ EstimateCard: () => null }));
 vi.mock("../tech-job/hooks/phone-location", () => ({ phoneLocation: {} }));
 vi.mock("../photos", () => ({ photoErrorCodes: [], prepareLimits: {} }));
 vi.mock("../my-schedule", () => ({
@@ -64,6 +65,24 @@ const ACTIONS = ["job.view_all", "job.close"] as const;
 let tech: { techId: string; techName: string | null };
 let api: ReturnType<typeof fakeRoutes>;
 
+const arrived = {
+  id: JOB,
+  businessId: BUSINESS,
+  number: 1047,
+  status: "arrived",
+  jobType: { name: "Lockout", icon: "lock" },
+  address: "12 Oak St",
+  scheduledAt: "2026-12-25T15:00:00.000Z",
+  createdAt: "2026-12-25T14:00:00.000Z",
+  durationMinutes: 60,
+  quotedPriceCents: null,
+  jobPercent: null,
+  customer: null,
+  customFieldList: [],
+  timeline: [],
+  openOffers: [],
+};
+
 /** 100 to split, 35% to the tech. */
 const split = (paidTo: string) => ({
   amountCents: 10_000,
@@ -83,8 +102,7 @@ beforeEach(async () => {
   tech = { techId: DANI, techName: "Dani Levi" };
   api = fakeRoutes({
     getMonthInsights: () => good({ timeZone: "America/Chicago" }),
-    getJobDetail: () =>
-      good({ job: { id: JOB, businessId: BUSINESS, number: 1047, status: "arrived", ...tech } }),
+    getJobDetail: () => good({ job: { ...arrived, ...tech } }),
     previewJobPercent: () => good({ preview: {} }),
     previewJobClose: (input) =>
       good({ preview: { ...split(paidTo(input)), techPartsCents: 0, techCutCents: 3_500 } }),
@@ -163,6 +181,12 @@ describe("an owner closes a tech's job on the phone", () => {
   it("Given it closed, then the page says who has what, the job reads again, and Done goes back", async () => {
     const page = await openPage();
     await fill(page, "cash");
+    const client = seen.client as { setQueryData: (key: unknown[], data: unknown) => void } & {
+      getQueryState: (key: unknown[]) => { isInvalidated: boolean };
+    };
+    // Lists that are not open now: Jobs, the calendar and Today must not show the job as open.
+    const lists = [["jobsSearch"], ["calendar"], ["today"]];
+    for (const list of lists) client.setQueryData(list, {});
     const before = api.asked("getJobDetail").length;
     await page.press("Close job · $100.00");
     const words = page.text();
@@ -171,6 +195,11 @@ describe("an owner closes a tech's job on the phone", () => {
     expect(words).toContain("Job closed");
     expect(words).toContain("Customer paid | $100.00 | Dani Levi keeps | $35.00");
     expect(api.asked("getJobDetail").length).toBeGreaterThan(before);
+    expect(lists.map((list) => client.getQueryState(list).isInvalidated)).toEqual([
+      true,
+      true,
+      true,
+    ]);
     expect(seen.router.back).toHaveBeenCalled();
     expect(page.has("MascotCheer")).toBe(false);
   });
@@ -215,10 +244,22 @@ describe("an owner closes a tech's job on the phone", () => {
 
     expect(choices(page).at(-1)).toEqual(["I have it", "The business has it"]);
     expect(page.text()).toContain("You keep");
+    expect(page.text()).toContain("#1047");
   });
 });
 
 describe("Close job on the owner job page", () => {
+  it("Given a tech's job, when the owner presses Close job, then the close page opens for it", async () => {
+    seen.businesses = { [BUSINESS]: [...ACTIONS] };
+    const page = await open(() => OwnerJobScreen({ businessId: BUSINESS, jobId: JOB }));
+    await page.press("Close job");
+
+    expect(seen.router.push).toHaveBeenCalledWith({
+      pathname: "/owner-job/close/[jobId]",
+      params: { jobId: JOB, businessId: BUSINESS },
+    });
+  });
+
   const job = (status: JobStatus, techId: string | null = DANI) => ({
     id: JOB,
     businessId: BUSINESS,

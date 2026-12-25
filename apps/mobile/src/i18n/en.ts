@@ -519,6 +519,7 @@ export const en = {
   "shell.leftOut.body":
     "You belong to more businesses than the app can load at once. Jobs from some of them are missing here.",
   "outbox.dismiss": "Dismiss",
+  "outbox.anotherTech": "Another tech has this job now.",
   "techJob.retry": "Try again",
   // {status} is a status word: "Step 2 of 4, On the way"
   "techJob.step": "Step {step} of {total}, {status}",

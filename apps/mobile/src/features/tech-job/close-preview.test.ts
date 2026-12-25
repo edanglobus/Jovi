@@ -209,6 +209,11 @@ describe("You keep and You give (B353)", () => {
       "This job changed or is no longer yours.",
     );
     expect(form).toEqual(filledForm());
+    // An owner who closes a tech's job (B522): it never was theirs.
+    const forOwner = splitCard(gone.view, "Dani");
+    expect(forOwner.kind === "message" && t(forOwner.textKey)).toBe(
+      "This job changed. Nothing was saved from here.",
+    );
   });
 });
 

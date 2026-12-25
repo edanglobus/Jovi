@@ -15,8 +15,9 @@ export type ClosePage = ComponentType<{
   businessId: string;
   jobId: string;
   mode: "done";
+  number: number;
   /** Null: the person closes their own job. */
-  owner: { tech: { techId: string; name: string }; number: number; onLeave: () => void } | null;
+  owner: { tech: { techId: string; name: string }; onLeave: () => void } | null;
 }>;
 
 export function OwnerJobCloseScreen({
@@ -80,7 +81,8 @@ function Page({
       businessId={job.businessId}
       jobId={job.id}
       mode="done"
-      owner={isOwn ? null : { tech, number: job.number, onLeave }}
+      number={job.number}
+      owner={isOwn ? null : { tech, onLeave }}
     />
   );
 }
