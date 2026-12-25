@@ -34,6 +34,18 @@ export function toE164(input: string): Result<PhoneE164, PhoneError> {
   return ok(`+1${national}` as PhoneE164);
 }
 
+/**
+ * What a phone field shows for typed or pasted text: a US number as "718-555-0142", grouped as it grows.
+ * Another country's number, letters or too many digits stay as typed, so a mistake is never hidden.
+ */
+export function typedPhone(text: string): string {
+  const compact = text.replace(separators, "");
+  const national = /^(?:\+?1)?([2-9]\d{9})$/.exec(compact)?.[1] ?? compact;
+  // A leading 1 may still grow into 1 and ten digits: wait for them.
+  if (!/^[02-9]\d{0,9}$/.test(national)) return compact === "" ? "" : text;
+  return [national.slice(0, 3), national.slice(3, 6), national.slice(6)].filter(Boolean).join("-");
+}
+
 /** Opens the dialer with this number. */
 export const callUrl = (phone: string): string => `tel:${phone}`;
 

@@ -130,7 +130,7 @@ describe("the customer", () => {
     const full = await openMaria();
 
     const rows = [
-      full.reads("Phone", "(555) 123-4567"),
+      full.reads("Phone", "555-123-4567"),
       full.reads("Email", "maria@example.com"),
       full.reads("Address", "2100 Ross Ave"),
     ];
@@ -140,7 +140,7 @@ describe("the customer", () => {
     await leave();
     api.world.customer = card({ email: null, lastAddress: null });
     const bare = await openMaria();
-    expect(bare.reads("Phone", "(555) 123-4567")).toBe(true);
+    expect(bare.reads("Phone", "555-123-4567")).toBe(true);
     expect(bare.words()).not.toContain("Email");
     expect(bare.words()).not.toContain("Address");
   });

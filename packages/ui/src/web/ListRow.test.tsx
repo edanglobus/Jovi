@@ -39,6 +39,16 @@ describe("@jovi/ui/web ListRow", () => {
     expect(shownText(out)).toEqual(["DR", "Dana Rosen"]);
   });
 
+  it("Given `onOpen`, then the title is the row's one button over the whole row, and a button at the end stays above it", () => {
+    const end = <button type="button">Close job</button>;
+    const out = html(<ListRow title="James" line="Rekey" end={end} onOpen={() => undefined} />);
+    const still = html(<ListRow title="James" line="Rekey" />);
+
+    expect(out).toMatch(/<button type="button" class="[^"]*after:inset-0[^"]*">James<\/button>/);
+    expect(out).toMatch(/class="[^"]*z-10[^"]*"><button type="button">Close job/);
+    expect(still).not.toContain("<button");
+  });
+
   it("Given an amount, then it shows last with even digits; null keeps its place empty; left out, no place", () => {
     const priced = html(<ListRow title="James" end="Done" amount="$240.00" />);
     const none = html(<ListRow title="James" end="Done" amount={null} />);

@@ -17,7 +17,7 @@ export const couldntChange = (row: { jobType: { name: string }; number: number }
 export async function saveNewTime() {
   await press(inDialog("Edit job"));
   const start = dialog()?.querySelector<HTMLSelectElement>('select[name="startTime"]');
-  const early = [...(start?.options ?? [])].find((one) => words(one) === "7:30 AM");
+  const early = [...(start?.options ?? [])].find((one) => words(one) === "11:30 PM");
   if (!start || !early) throw new Error("No start time to pick");
   act(() => {
     start.value = early.value;

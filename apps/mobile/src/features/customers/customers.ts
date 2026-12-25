@@ -29,7 +29,7 @@ export const mayIn = (
 export const showCustomersButton = (businesses: Businesses): boolean =>
   Object.keys(businesses).some((id) => mayIn(businesses, id, "customer.view"));
 
-/** "(555) 123-4567": the design shows US phones without the +1. */
+/** "555-123-4567": the design shows US phones without the +1. */
 export const phoneText = (phone: string): string =>
   formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
 

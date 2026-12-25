@@ -1,7 +1,7 @@
 // The Edit sheet of one customer (B507): name, phone, email and address. What is sent and what an
 // answer means is in ../customer-edit.ts. With no customer.edit in this business nothing is asked.
 import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, type CustomerCard } from "@jovi/shared";
-import { Button, FormNote, Input, SheetPage } from "@jovi/ui";
+import { Button, FormNote, Input, PhoneInput, SheetPage } from "@jovi/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -79,7 +79,7 @@ const FIELDS = [
   {
     field: "phone",
     label: "newJob.phone",
-    input: { ...PLAIN, keyboardType: "phone-pad", ltr: true },
+    input: PLAIN,
   },
   {
     field: "email",
@@ -113,16 +113,19 @@ function EditFields({ customer, onRefused }: { customer: CustomerCard; onRefused
         </>
       }
     >
-      {FIELDS.map(({ field, label, input }) => (
-        <Input
-          key={field}
-          {...input}
-          label={t(label)}
-          value={form[field]}
-          onChangeText={(text) => type(field, text)}
-          {...(problems[field] && { error: problems[field] })}
-        />
-      ))}
+      {FIELDS.map(({ field, label, input }) => {
+        const Field = field === "phone" ? PhoneInput : Input;
+        return (
+          <Field
+            key={field}
+            {...input}
+            label={t(label)}
+            value={form[field]}
+            onChangeText={(text) => type(field, text)}
+            {...(problems[field] && { error: problems[field] })}
+          />
+        );
+      })}
     </Sheet>
   );
 }

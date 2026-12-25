@@ -110,7 +110,7 @@ export const inviteFactsOptions = (options: {
   });
 };
 
-/** "(512) 555-0163": no +1. */
+/** "512-555-0163": no +1. */
 export const phoneText = (phone: string | null): string =>
   phone === null ? "" : formatUsPhone(phone as PhoneE164).replace(/^\+1 /, "");
 

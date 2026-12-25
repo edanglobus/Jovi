@@ -1,44 +1,19 @@
-// When on the New job drawer (B81, B380): a typed day and time is the business's wall time, never the
-// browser's, and goes to the API as UTC. Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
+// When on the New job drawer (B81, B625): a picked day and time is the business's wall time, never the
+// browser's, and goes to the API as UTC. Spec: agent-os/specs/2026-12-25-1700-qa-form-fixes
 import { businessClock, businessTimeToUtc } from "@jovi/shared";
 
-const pad = (value: number) => String(value).padStart(2, "0");
-const INPUT = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/;
-
-const asInput = ({ day, minute }: { day: string; minute: number }) =>
-  `${day}T${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
-
-/** "2026-12-19T14:00" in the business zone, as UTC; null when nothing (or nothing valid) is picked. */
-export function scheduledAtFromInput(value: string, timeZone: string): string | null {
-  const match = INPUT.exec(value);
-  if (!match) return null;
-  const [, day, hours, minutes] = match as unknown as [string, string, string, string];
-  return businessTimeToUtc(day, Number(hours) * 60 + Number(minutes), timeZone).toISOString();
-}
-
-/** A picked UTC time as the input shows it, in the business zone. */
-export const inputValue = (scheduledAt: string, timeZone: string): string =>
-  asInput(businessClock(new Date(scheduledAt), timeZone));
-
-/** The earliest the input offers: the business's now. */
-export const inputMinimum = (now: Date, timeZone: string): string =>
-  asInput(businessClock(now, timeZone));
-
-/** The day and time boxes, as typed; one may be empty. */
+/** The day and the minute since midnight; one may not be picked yet. */
 export interface DayTime {
   day: string;
-  time: string;
+  minute: number | null;
 }
 
-export const noDayTime: DayTime = { day: "", time: "" };
+export const noDayTime: DayTime = { day: "", minute: null };
 
-/** A picked UTC time in the two boxes. */
-export function dayTimeOf(scheduledAt: string | null, timeZone: string | null): DayTime | null {
-  if (!scheduledAt || !timeZone) return null;
-  const [day = "", time = ""] = inputValue(scheduledAt, timeZone).split("T");
-  return { day, time };
-}
+/** A picked UTC time as its day and minute in the business zone. */
+export const dayTimeOf = (scheduledAt: string | null, timeZone: string | null): DayTime | null =>
+  scheduledAt && timeZone ? businessClock(new Date(scheduledAt), timeZone) : null;
 
-/** Both boxes as UTC; null while one is empty. */
-export const scheduledAtOf = ({ day, time }: DayTime, timeZone: string): string | null =>
-  scheduledAtFromInput(`${day}T${time}`, timeZone);
+/** Both as UTC; null while one is missing. */
+export const scheduledAtOf = ({ day, minute }: DayTime, timeZone: string): string | null =>
+  day === "" || minute === null ? null : businessTimeToUtc(day, minute, timeZone).toISOString();

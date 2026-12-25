@@ -57,7 +57,7 @@ const maria: CustomerLookup = {
 
 const filled = (parts: Partial<NewJobDraft> = {}): NewJobDraft => ({
   ...emptyDraft(JOB),
-  phone: "(718) 555-0142",
+  phone: "718-555-0142",
   address: "412 7th Ave",
   jobTypeId: AC,
   customFields: { unit: "Honda Civic 2019" },
@@ -101,13 +101,13 @@ describe("New job form (F1)", () => {
     expect(foundLine({ ...maria, pastJobCount: 1 })).toBe("1 past job, last $180.00");
   });
 
-  it("Given (718) 555-0142 or 7185550142, when it is looked up or sent, then both go as +17185550142", () => {
+  it("Given 718-555-0142 or 7185550142, when it is looked up or sent, then both go as +17185550142", () => {
     const body = toCreateBody(filled({ phone: "7185550142" }), {
       businessId: A,
       jobType: acType,
     });
 
-    expect(lookupPhone("(718) 555-0142")).toBe("+17185550142");
+    expect(lookupPhone("718-555-0142")).toBe("+17185550142");
     expect(lookupPhone("7185550142")).toBe("+17185550142");
     expect(lookupPhone("718555")).toBeNull();
     expect(body.phone).toBe("+17185550142");

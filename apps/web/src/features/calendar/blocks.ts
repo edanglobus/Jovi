@@ -54,7 +54,8 @@ export interface JobActions {
 type Seen = { calendar: Calendar; now: Date };
 
 /** The customer; with no name (or no `customer.view`), the job type. */
-export const jobName = (job: CalendarJob): string => job.customerName ?? job.jobType.name;
+export const jobName = (job: Pick<CalendarJob, "customerName" | "jobType">): string =>
+  job.customerName ?? job.jobType.name;
 
 /** "Rekey, 2 locks, 5 Hill Dr", without what the title already says or the person may not see. */
 const jobLine = (job: CalendarJob): string =>

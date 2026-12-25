@@ -904,7 +904,7 @@ type Page = Awaited<ReturnType<typeof read>>;
 /** Whose estimate it was, and nothing of the estimate, the customer or why it closed. */
 function expectClosed({ status, html }: Page) {
   expect(status, html).toBe(410);
-  for (const words of ["not open anymore", "Bright Home Services", "(512) 555-0100"]) {
+  for (const words of ["not open anymore", "Bright Home Services", "512-555-0100"]) {
     expect(html).toContain(words);
   }
   expect(html).not.toMatch(

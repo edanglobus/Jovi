@@ -172,7 +172,7 @@ const note = (label: string) =>
   words(document.getElementById(field(label).getAttribute("aria-describedby") ?? ""));
 
 async function fill(parts: { phone?: string; name?: string } = {}) {
-  await act(async () => type(field("Mobile phone"), parts.phone ?? "(347) 555-0112"));
+  await act(async () => type(field("Mobile phone"), parts.phone ?? "347-555-0112"));
   await act(async () => type(field("Name"), parts.name ?? "Dani Levi"));
 }
 const wayRadios = () => [...host.querySelectorAll<HTMLElement>('[role="radio"]')];
@@ -336,9 +336,9 @@ describe("skip (B290)", () => {
 });
 
 describe("send (B290)", () => {
-  it('Given phone "(347) 555-0112", name " Dani Levi " and a share of 36% only for Dani, when "Open Messages" is pressed, then `POST /v1/invites` gets the business id, channel `text`, phone "+13475550112", name "Dani Levi" and techPercent 36', async () => {
+  it('Given phone "347-555-0112", name " Dani Levi " and a share of 36% only for Dani, when "Open Messages" is pressed, then `POST /v1/invites` gets the business id, channel `text`, phone "+13475550112", name "Dani Levi" and techPercent 36', async () => {
     const page = await openLoaded();
-    await fill({ phone: "(347) 555-0112", name: " Dani Levi " });
+    await fill({ phone: "347-555-0112", name: " Dani Levi " });
     await pickOwnShare();
 
     await press(SEND);

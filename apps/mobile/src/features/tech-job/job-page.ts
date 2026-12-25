@@ -1,5 +1,5 @@
 // The top of the tech's job page (B378): the four steps and the line under the job type.
-import type { DateFormat, JobStatus, JobWork } from "@jovi/shared";
+import { type DateFormat, type JobStatus, type JobWork, typedPhone } from "@jovi/shared";
 import { t } from "../../i18n";
 import { lengthText } from "../job-time";
 import { whenText } from "./when";
@@ -30,7 +30,7 @@ export function jobSteps(status: JobStatus): JobSteps | null {
 
 /** "Sarah Miller · Today 10:30 AM, about 1 hour". No time: only who. No name: the phone number. */
 export function headLine({ job, customer }: JobWork, zone: DateFormat, now: Date): string {
-  const who = customer.name ?? customer.phone;
+  const who = customer.name ?? (customer.phone && typedPhone(customer.phone));
   if (job.scheduledAt === null) return who;
   return t("techJob.headLine", {
     customer: who,

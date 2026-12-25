@@ -160,7 +160,7 @@ describe("the list", () => {
     const list = await open(ListRoute);
 
     expect(list.rows().map(({ title, end }) => [title, end])).toEqual([
-      ["(555) 123-4567", "4 jobs"],
+      ["555-123-4567", "4 jobs"],
       ["Maria Lopez", "1 job"],
     ]);
   });

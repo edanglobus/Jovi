@@ -2,7 +2,7 @@ import type { Calendar, CalendarJob } from "@jovi/shared";
 import { DRAWER_ROOM, EmptyNote } from "@jovi/ui/web";
 import { useState } from "react";
 import { t } from "../../../i18n";
-import { LateAssigns } from "../../jobs";
+import { LateAssigns, lateOnce } from "../../jobs";
 import { EmptyState, ErrorState, LoadingState, PageHeader, useNow } from "../../ui";
 import { countLine } from "../blocks";
 import {
@@ -50,12 +50,7 @@ export function CalendarPage() {
     calendar,
   );
 
-  // The job's panel can fail an assign late too: one line for one job.
-  const said = new Set(assign.late.map((one) => `${one.jobId} ${one.title}`));
-  const late = [
-    ...assign.late,
-    ...side.panel.late.filter((one) => !said.has(`${one.jobId} ${one.title}`)),
-  ];
+  const late = lateOnce(assign.late, side.panel.late);
 
   if (state === "no_access") {
     return (

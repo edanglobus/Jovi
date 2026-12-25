@@ -50,7 +50,7 @@ describe("see an invoice", () => {
       "Bright Home Services",
       "100 Congress Ave",
       "Austin, TX 78701",
-      "(512) 555-0100",
+      "512-555-0100",
       "Sarah Miller",
       "77 Billing Rd, Austin, TX 78701",
       "Rekey cylinder",

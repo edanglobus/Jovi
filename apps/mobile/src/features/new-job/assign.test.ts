@@ -40,7 +40,7 @@ const slotParams = { businessId: BUSINESS, scheduledAt: FIVE_PM, techId: MIKE, t
 
 const mikesJob: NewJobDraft = {
   ...emptyDraft(JOB),
-  phone: "(555) 123-4567",
+  phone: "555-123-4567",
   street: "1 Main St",
   jobTypeId: OUTLET,
   when: "scheduled",
@@ -134,7 +134,7 @@ describe("New job from a slot", () => {
   it("Given a saved draft with a phone and address, when New job opens from a slot, then the draft's When and tech are replaced by the slot's and the phone and address stay", () => {
     const saved: NewJobDraft = {
       ...emptyDraft(JOB),
-      phone: "(555) 123-4567",
+      phone: "555-123-4567",
       street: "1 Main St",
       when: "scheduled",
       scheduledAt: "2026-12-12T15:00:00.000Z",
@@ -144,7 +144,7 @@ describe("New job from a slot", () => {
     const draft = draftFromSlot(saved, slotParams);
 
     expect(draft).toMatchObject({
-      phone: "(555) 123-4567",
+      phone: "555-123-4567",
       street: "1 Main St",
       when: "scheduled",
       scheduledAt: FIVE_PM,
@@ -318,7 +318,7 @@ describe("Permissions on New job", () => {
     const flow = createAssignFlow({ call: api.call, businessId: OTHER_BUSINESS });
 
     await flow.create(
-      { ...draft, phone: "(555) 123-4567", street: "1 Main St", jobTypeId: OUTLET },
+      { ...draft, phone: "555-123-4567", street: "1 Main St", jobTypeId: OUTLET },
       { jobType: outletRepair },
     );
 

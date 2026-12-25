@@ -322,7 +322,7 @@ const UI_PARTS = (
   "CompareTable CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
   "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows " +
-  "PageSection PasswordInput PeekOver ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
+  "PageSection PasswordInput PeekOver PhoneInput ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
 ).split(" ");
 
@@ -585,7 +585,7 @@ const flat = (nodes: Node[]): Exclude<Node, string>[] =>
 const wordsOf = (nodes: Node[]): string[] =>
   nodes.flatMap((node) => (typeof node === "string" ? [node] : wordsOf(node.kids)));
 
-const FIELDS = ["Input", "PasswordInput", "TextField"];
+const FIELDS = ["Input", "PasswordInput", "PhoneInput", "TextField"];
 const OLD = ["LegacyButton", "StateCard", "Notice", "TextField"];
 
 export type Page = ReturnType<typeof page>;

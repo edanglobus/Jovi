@@ -104,8 +104,8 @@ describe("the line under the job type", () => {
     const neither = headLine(workWith({ scheduledAt: null }, null), zone, now);
 
     expect(noTime).toBe("Sarah Miller");
-    expect(noName).toBe("+15555550100 · Today 10:30 AM, about 1 hour");
-    expect(neither).toBe("+15555550100");
+    expect(noName).toBe("555-555-0100 · Today 10:30 AM, about 1 hour");
+    expect(neither).toBe("555-555-0100");
   });
 
   it("Given a job kept offline, then the same line, rows and address show from the saved copy", () => {

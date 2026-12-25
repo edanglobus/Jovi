@@ -19,6 +19,8 @@ import {
   leadSources,
   oneLine,
   toE164,
+  typedFieldProblems,
+  typedFieldValues,
   uuidv7,
   type When,
   whenChoices,
@@ -149,25 +151,8 @@ export function lookupPhone(phone: string): string | null {
   return parsed.ok ? parsed.value : null;
 }
 
-const isNumber = (value: string | boolean) =>
-  typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim());
-
 /** "$1,250.50" -> 125050 cents; blank -> null; not money -> undefined. */
 const priceCents = (price: string): number | null | undefined => centsOfText(price);
-
-function customFieldProblems(draft: NewJobDraft, jobType: JobType | undefined) {
-  const problems: Record<string, FormProblem> = {};
-  for (const field of jobType?.fields ?? []) {
-    const value = draft.customFields[field.key];
-    const path = `customFields.${field.key}`;
-    if (blank(value)) {
-      if (field.required) problems[path] = "required";
-    } else if (field.type === "number" && value !== undefined && !isNumber(value)) {
-      problems[path] = "numberInvalid";
-    }
-  }
-  return problems;
-}
 
 /** What blocks sending, by field path. Empty: the form may be sent. */
 export function formProblems(
@@ -182,7 +167,7 @@ export function formProblems(
   if (draft.jobTypeId === null) problems.jobTypeId = "required";
   // Picked, but not in the loaded list (still loading, failed, or gone since the draft).
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
-  Object.assign(problems, customFieldProblems(draft, jobType));
+  Object.assign(problems, typedFieldProblems(draft.customFields, jobType?.fields ?? []));
   if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
   if (
     draft.durationMinutes !== null &&
@@ -338,18 +323,6 @@ export function usualPrice(jobType: JobType | undefined): string {
   return priceRangeText(jobType.priceMinCents, jobType.priceMaxCents);
 }
 
-/** Only this job type's fields, blanks left out, numbers as numbers. */
-function customFieldValues(draft: NewJobDraft, jobType: JobType) {
-  const values: Record<string, string | number | boolean> = {};
-  for (const field of jobType.fields) {
-    const value = draft.customFields[field.key];
-    if (value === undefined || blank(value)) continue;
-    if (typeof value !== "string") values[field.key] = value;
-    else values[field.key] = field.type === "number" ? Number(value.trim()) : oneLine(value);
-  }
-  return values;
-}
-
 const optional = (value: string) => (blank(value) ? undefined : value.trim());
 
 /** The Create job body. Call after formProblems is empty. */
@@ -362,7 +335,7 @@ export function toCreateBody(
   const body: CallInput<typeof createJob>["body"] = {
     id: draft.id,
     businessId: options.businessId,
-    // Sent as E.164, so "(718) 555-0142" and "7185550142" are one customer (F1).
+    // Sent as E.164, so "718-555-0142" and "7185550142" are one customer (F1).
     phone: lookupPhone(draft.phone) ?? draft.phone,
     customerName: optional(oneLine(draft.customerName)),
     customerEmail: optional(draft.email),
@@ -374,7 +347,7 @@ export function toCreateBody(
     urgent: draft.urgent,
     leadSource: draft.leadSource ?? undefined,
     notes: optional(cleanLines(draft.notes)),
-    customFields: customFieldValues(draft, options.jobType),
+    customFields: typedFieldValues(draft.customFields, options.jobType.fields),
     // Always the shown length, so the job is booked for what the owner saw.
     durationMinutes: draftLength(draft, options.jobType),
     allowOpenJob: options.allowOpenJob ?? false,
@@ -386,6 +359,23 @@ export function toCreateBody(
     Object.entries(body).filter(([, value]) => value !== undefined),
   ) as typeof body;
 }
+
+/** Draft fields whose problem has another request field. */
+const PATHS: Partial<Record<keyof NewJobDraft, string>> = {
+  price: "quotedPriceCents",
+  email: "customerEmail",
+  when: "scheduledAt",
+};
+
+/** The request fields a change of the draft touched. */
+export const changedPaths = (from: NewJobDraft, to: NewJobDraft): string[] => [
+  ...(Object.keys(to) as (keyof NewJobDraft)[])
+    .filter((key) => from[key] !== to[key])
+    .map((key) => PATHS[key] ?? key),
+  ...Object.keys(to.customFields)
+    .filter((key) => from.customFields[key] !== to.customFields[key])
+    .map((key) => `customFields.${key}`),
+];
 
 /** The API's 400 details, one message per field path (the first one wins). */
 export function fieldErrorsFrom(details: readonly FieldProblem[] | undefined): FieldErrors {
