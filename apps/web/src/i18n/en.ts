@@ -701,6 +701,13 @@ export const en = {
   "jobs.panel.notTold.theCustomer": "the customer",
   "jobs.panel.notTold.theCustomerFirst": "The customer",
   "jobs.panel.notTold.theTech": "the tech",
+  // A done job's emails that wait or failed (B692). One that waits alone uses priced.emailWaitsBody.
+  "jobs.panel.emails.title": "Emails",
+  "jobs.panel.emails.receiptWaits": "The receipt email is waiting",
+  "jobs.panel.emails.reviewWaits": "The review request is waiting",
+  "jobs.panel.emails.receiptFailed": "The receipt email didn't go out",
+  "jobs.panel.emails.bothWait":
+    "The email limit is reached. They go out by themselves after {time} on {day}.",
   "jobs.who.title": "Who can take it",
   "jobs.who.at": "At {time}",
   "jobs.who.assign": "Assign",
@@ -2041,7 +2048,17 @@ export const en = {
   "settings.tab.business": "Business",
   "settings.tab.jobTypes": "Job types",
   "settings.tab.account": "My account",
+  "settings.tab.appearance": "Appearance",
   "settings.tab.help": "Help",
+  // Appearance (B672, design/v4/backgrounds/web-appearance)
+  "settings.appearance.look": "Look",
+  "settings.appearance.lookLine":
+    "Light is easiest to read in daylight. Dark is easier on your eyes at night.",
+  "settings.appearance.look.light": "Light",
+  "settings.appearance.look.dark": "Dark",
+  "settings.appearance.look.device": "Same as computer",
+  "settings.appearance.onlyYou":
+    "Only you see this, on this computer. Your customers and your team don't.",
   // Help (B328, design v0-release/web-help). Never a promise of how soon we answer
   "settings.help.questions": "Common questions",
   "settings.help.q.invite": "How do I invite a tech?",

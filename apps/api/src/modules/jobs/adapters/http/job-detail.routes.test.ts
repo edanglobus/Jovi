@@ -5,6 +5,7 @@
 // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297): declinedTechIds
 // Spec: agent-os/specs/2026-12-20-2130-web-price-range-row (B310): jobType price range
 // Spec: agent-os/specs/2026-12-20-2250-owner-job-edit (B273): jobTypeId and the two lengths
+// Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits (B692): when its emails wait or failed
 import { readFileSync } from "node:fs";
 import type { ApiError } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
@@ -28,6 +29,7 @@ const CUSTOMER = "0193b6a0-7c00-7000-8000-0000000000d1";
 const GIVEN_BACK_JOB = "0193b6a0-7c00-7000-8000-0000000000c4";
 const LEFT_TECH_JOB = "0193b6a0-7c00-7000-8000-0000000000c5";
 const CARL = "0193b6a0-7c00-7000-8000-0000000000a4";
+const WAITING_JOB = "0193b6a0-7c00-7000-8000-0000000000c6";
 const REKEY = "0193b6a0-7c00-7000-8000-0000000000e1";
 const REASON = "Customer asked to move it to next week.";
 
@@ -79,6 +81,9 @@ const savedDetail = {
   declined_tech_ids: [],
   given_back: null,
   customer_not_told: true,
+  receipt_waits_until: null,
+  receipt_failed_at: null,
+  review_request_waits_until: null,
   timeline: [
     { from_status: null, to_status: "new", by_name: "Olive", at: "2026-12-18T14:36:00+00:00" },
     {
@@ -130,12 +135,22 @@ const leftTechDetail = {
   given_back: { ...givenBackDetail.given_back, tech_name: null },
 };
 
+/** Done; both of its emails wait for the next UTC day. */
+const waitingDetail = {
+  ...savedDetail,
+  id: WAITING_JOB,
+  status: "done",
+  receipt_waits_until: "2026-12-27T00:01:00+00:00",
+  review_request_waits_until: "2026-12-27T00:01:00+00:00",
+};
+
 const savedDetails: Record<string, unknown> = {
   [JOB]: savedDetail,
   [OFFERED_JOB]: offeredDetail,
   [BARE_JOB]: bareDetail,
   [GIVEN_BACK_JOB]: givenBackDetail,
   [LEFT_TECH_JOB]: leftTechDetail,
+  [WAITING_JOB]: waitingDetail,
 };
 
 function setup() {
@@ -204,6 +219,9 @@ describe("GET /v1/jobs/{jobId}", () => {
         declinedTechIds: [],
         givenBack: null,
         customerNotTold: true,
+        receiptWaitsUntil: null,
+        receiptFailedAt: null,
+        reviewRequestWaitsUntil: null,
         timeline: [
           { fromStatus: null, toStatus: "new", byName: "Olive", at: "2026-12-18T14:36:00.000Z" },
           {
@@ -470,5 +488,40 @@ describe("GET /v1/jobs/{jobId}", () => {
     const shown = answer.schema.properties.job;
     expect(shown.required).toEqual(expect.arrayContaining(["jobTypeId", "durationMinutes"]));
     expect(shown.properties.jobType.required).toEqual(expect.arrayContaining(["durationMinutes"]));
+  });
+});
+
+describe("GET /v1/jobs/{jobId} of a done job whose emails wait (B692)", () => {
+  const marks = {
+    receiptWaitsUntil: "2026-12-27T00:01:00.000Z",
+    receiptFailedAt: null,
+    reviewRequestWaitsUntil: "2026-12-27T00:01:00.000Z",
+  };
+
+  it("Given a tech, when they ask for the detail, then they are refused as before; the owner reads when the emails go out", async () => {
+    const { get, db } = setup();
+
+    const refused = await get(WAITING_JOB, BUSINESS, "tech");
+    const askedForTech = db.calls.length;
+    const shown = await get(WAITING_JOB);
+
+    expect(refused.status).toBe(403);
+    const text = await refused.text();
+    expect(JSON.parse(text).error.code).toBe("permission_denied");
+    expect(text).not.toMatch(/waitsUntil|failedAt/i);
+    expect(askedForTech).toBe(0);
+    expect(shown.status).toBe(200);
+    expect(((await shown.json()) as { job: unknown }).job).toMatchObject(marks);
+  });
+
+  it("Given an owner of business B, when they read A's job, then 404; its own owner reads when the emails go out", async () => {
+    const { get } = setup();
+
+    const refused = await get(WAITING_JOB, BUSINESS, "otherOwner");
+    const shown = await get(WAITING_JOB);
+
+    expect(refused.status).toBe(404);
+    expect(await refused.text()).not.toMatch(/waitsUntil|failedAt/i);
+    expect(((await shown.json()) as { job: unknown }).job).toMatchObject(marks);
   });
 });

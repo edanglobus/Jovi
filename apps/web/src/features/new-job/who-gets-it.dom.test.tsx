@@ -63,7 +63,7 @@ import {
   writes,
 } from "../../../test/new-job.fake";
 import { type NewJobCustomer, useOpenNewJob } from "../ui";
-import { clearDrafts } from "./draft-store";
+import { clearDrafts } from "./clear-drafts";
 
 import { loadNewJob } from "./index";
 

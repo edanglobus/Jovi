@@ -9,7 +9,7 @@ const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const REKEY = "0193b6a0-7c00-7000-8000-0000000000e1";
 
-const savedRow = (jobType: Record<string, unknown>) => ({
+const savedRow = (jobType: Record<string, unknown>, parts: Record<string, unknown> = {}) => ({
   id: JOB,
   business_id: BUSINESS,
   number: 1043,
@@ -31,11 +31,16 @@ const savedRow = (jobType: Record<string, unknown>) => ({
   declined_tech_ids: [],
   given_back: null,
   customer_not_told: false,
+  receipt_waits_until: null,
+  receipt_failed_at: null,
+  review_request_waits_until: null,
   timeline: [],
+  ...parts,
 });
 
-const viewOf = async (jobType: Record<string, unknown>) => {
-  const db = createFakeDb(() => [{ answer: { outcome: "found", job: savedRow(jobType) } }]);
+const viewOf = async (jobType: Record<string, unknown>, parts?: Record<string, unknown>) => {
+  const job = savedRow(jobType, parts);
+  const db = createFakeDb(() => [{ answer: { outcome: "found", job } }]);
   return createJobDetailRepo(db).view(OLIVE, BUSINESS, JOB);
 };
 
@@ -86,6 +91,38 @@ describe("job detail repo (B273)", () => {
       jobTypeId: REKEY,
       durationMinutes: 90,
       jobType: { durationMinutes: 60 },
+    });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits (B692)
+describe("job detail repo (B692)", () => {
+  const rekey = {
+    name: "Rekey",
+    icon: "key",
+    price_min_cents: null,
+    price_max_cents: null,
+    duration_minutes: 60,
+  };
+
+  it("Given a done job whose emails wait or failed, when the repo maps it, then the three times are UTC, each in its own field, and null stays null", async () => {
+    const marked = await viewOf(rekey, {
+      status: "done",
+      receipt_waits_until: "2026-12-27T00:01:00+00:00",
+      receipt_failed_at: "2026-12-26T08:10:00.123456+00:00",
+      review_request_waits_until: "2026-12-28T00:01:00+00:00",
+    });
+    const unmarked = await viewOf(rekey);
+
+    expect(marked.outcome === "found" && marked.job).toMatchObject({
+      receiptWaitsUntil: "2026-12-27T00:01:00.000Z",
+      receiptFailedAt: "2026-12-26T08:10:00.123Z",
+      reviewRequestWaitsUntil: "2026-12-28T00:01:00.000Z",
+    });
+    expect(unmarked.outcome === "found" && unmarked.job).toMatchObject({
+      receiptWaitsUntil: null,
+      receiptFailedAt: null,
+      reviewRequestWaitsUntil: null,
     });
   });
 });

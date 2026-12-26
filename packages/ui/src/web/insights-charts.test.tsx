@@ -51,10 +51,10 @@ describe("chart parts without the new props", () => {
     );
 
     expect(withoutColors(card)).toMatchInlineSnapshot(
-      `"<section aria-labelledby="_R_0_" class="@container m-0 box-border min-w-0 rounded-sheet border font-sans shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_5%,transparent)]"><div class="flex flex-col gap-5 p-4 @min-[400px]:p-6"><div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 font-sans"><div class="min-w-0 flex-1 basis-60 wrap-anywhere"><h2 id="_R_0_" class="m-0 text-body font-[600]">By weekday</h2><p class="m-0 text-body-small">Saturday paid the most</p></div></div><p>Chart</p></div></section>"`,
+      `"<section aria-labelledby="_R_0_" class="@container m-0 box-border min-w-0 rounded-sheet border font-sans shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_5%,transparent)] dark:shadow-none"><div class="flex flex-col gap-5 p-4 @min-[400px]:p-6"><div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 font-sans"><div class="min-w-0 flex-1 basis-60 wrap-anywhere"><h2 id="_R_0_" class="m-0 text-body font-[600]">By weekday</h2><p class="m-0 text-body-small">Saturday paid the most</p></div></div><p>Chart</p></div></section>"`,
     );
     expect(withoutColors(strip)).toMatchInlineSnapshot(
-      `"<div class="@container m-0 box-border rounded-sheet border font-sans shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_5%,transparent)]"><dl class="m-0 grid gap-x-6 gap-y-4 px-4 py-4 @min-[280px]:grid-cols-2 @min-[400px]:px-6 @min-[640px]:auto-cols-fr @min-[640px]:grid-flow-col @min-[640px]:grid-cols-none"><div class="min-w-0"><dt class="m-0 text-body-small">Jobs today</dt><dd title="4" class="m-0 mt-0.5 truncate text-heading-2 tabular-nums">4</dd><dd class="m-0 text-body-small">1 done</dd></div></dl></div>"`,
+      `"<div class="@container m-0 box-border rounded-sheet border font-sans shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_5%,transparent)] dark:shadow-none"><dl class="m-0 grid gap-x-6 gap-y-4 px-4 py-4 @min-[280px]:grid-cols-2 @min-[400px]:px-6 @min-[640px]:auto-cols-fr @min-[640px]:grid-flow-col @min-[640px]:grid-cols-none"><div class="min-w-0"><dt class="m-0 text-body-small">Jobs today</dt><dd title="4" class="m-0 mt-0.5 truncate text-heading-2 tabular-nums">4</dd><dd class="m-0 text-body-small">1 done</dd></div></dl></div>"`,
     );
   });
 });

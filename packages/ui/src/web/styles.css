@@ -4,7 +4,23 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "@jovi/tokens/theme.css" layer(theme);
+@import "@jovi/tokens/looks.css";
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* `dark:` follows `data-look` on <html> (B672), never the computer. Not inside a box marked light, as
+   the receipt preview is. The browser's own parts (lists, scroll bars) follow the look too. */
+@custom-variant dark (
+  &:where([data-look="dark"], [data-look="dark"] *):where(
+    :not([data-look="light"], [data-look="light"] *)
+  )
+);
+
+[data-look="light"] {
+  color-scheme: light;
+}
+[data-look="dark"] {
+  color-scheme: dark;
+}
 
 /* Only the door's own files make classes: no scan of the app (its words would make junk
    classes), and Vite skips node_modules, where the workspace link lives. */

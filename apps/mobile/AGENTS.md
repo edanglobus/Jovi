@@ -54,6 +54,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   or an invoice reads it again. Settle up is Money's own desk (`use-settle.ts`), one for the whole app: a test signs in after it
   starts, or the desk keeps the last test's query client. Mark paid is `MarkPaidCheck` from `features/invoices`: show it to open it;
   a test mocks that door with `invoices()` of `test/screen.fake.ts`
+- Settling from old balances (B711): `savedView` (`features/money/saved.ts`) is the one rule for "old" (offline, or the last read
+  failed for any reason). A screen that settles shows `SavedLine` and gives `canSend` to its button and to `SettleConfirm`
 
 ## Today (B352, `features/today`)
 

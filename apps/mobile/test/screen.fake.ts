@@ -781,6 +781,23 @@ export async function backToFront(what: "screen" | "app") {
   }
 }
 
+/**
+ * The phone is in this time zone now; call it again for a trip. A formatter that is given no zone uses
+ * the phone's, as on a phone. End the test with `vi.unstubAllGlobals()`.
+ */
+export function phoneIn(timeZone: string) {
+  vi.unstubAllGlobals();
+  // It is called with and without `new`.
+  type Args = [string?, Intl.DateTimeFormatOptions?];
+  const make = (Real: typeof Intl.DateTimeFormat, [locale, options]: Args) =>
+    new Real(locale, { timeZone, ...options });
+  const DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+    construct: (real, args) => make(real, args as Args),
+    apply: (real, _, args) => make(real, args as Args),
+  });
+  vi.stubGlobal("Intl", Object.create(Intl, { DateTimeFormat: { value: DateTimeFormat } }));
+}
+
 export async function start(now: string) {
   const { QueryClient } = await vi.importActual<Query>("@tanstack/react-query");
   vi.useFakeTimers({ now: new Date(now) });

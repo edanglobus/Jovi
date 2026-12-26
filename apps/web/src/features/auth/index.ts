@@ -3,6 +3,7 @@
 export { CREATE_ACCOUNT_PATH, LOG_IN_PATH } from "./auth-gate";
 export { AuthGate } from "./components/AuthGate";
 export { LogOutCard } from "./components/LogOutCard";
+export { useIsLightPage } from "./hooks/use-is-light-page";
 export { useLogOut } from "./hooks/use-log-out";
 export { useOnce } from "./hooks/use-once";
 export { useBusinesses, useUserId } from "./hooks/use-session";

@@ -3,7 +3,8 @@
 // Spec: agent-os/specs/2026-12-15-1520-monthly-archive-web; export: 2026-12-15-1700-archive-export
 import { type HistoryMonth, type JobFilters, monthBounds } from "@jovi/shared";
 import { t } from "../../i18n";
-import { difference, insightsHref, jobCount, monthName, showNumber } from "./insights";
+import { difference, jobCount, monthName, showNumber } from "./insights";
+import { insightsHref } from "./url";
 
 /** A year, or every month answered. */
 export type ArchiveYear = number | "all";
@@ -39,10 +40,6 @@ export function archiveYear(search: Record<string, unknown>, years: number[]): A
   if (year !== null && years.includes(year)) return year;
   return years[0] ?? "all";
 }
-
-/** The route's search: only a number or a string; `archiveYear` checks it. */
-export const archiveSearch = (search: Record<string, unknown>): { year?: number | string } =>
-  typeof search.year === "number" || typeof search.year === "string" ? { year: search.year } : {};
 
 /** One chip per year (newest first), then All time. */
 export const yearChips = (years: number[], pressed: ArchiveYear): YearChip[] =>

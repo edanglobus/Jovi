@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-14-2205-web-login (Owners only). The root guard's choice per page and path.
 // Spec: agent-os/specs/2026-12-19-0905-web-create-account (Links, Setup page) for /create-account and set_up.
 import { describe, expect, it } from "vitest";
-import { CREATE_ACCOUNT_PATH, gateFor, LOG_IN_PATH } from "./auth-gate";
+import { CREATE_ACCOUNT_PATH, gateFor, isLightPage, LOG_IN_PATH } from "./auth-gate";
 
 describe("gateFor", () => {
   it("Given a signed-out person, when they open any owner page, then they go to log in", () => {
@@ -54,5 +54,50 @@ describe("gateFor", () => {
     const gates = paths.map((path) => gateFor("set_up", path));
 
     expect(gates).toEqual(paths.map(() => "set_up"));
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Look, B672).
+describe("isLightPage (B672)", () => {
+  it("Given Dark, when log in or create account opens, then it is light", () => {
+    const paths = [LOG_IN_PATH, CREATE_ACCOUNT_PATH];
+
+    const isLight = paths.map((path) => [
+      isLightPage("log_in", path),
+      isLightPage("loading", path),
+    ]);
+
+    expect(isLight).toEqual(paths.map(() => [true, true]));
+  });
+
+  it.each(["/join", "/terms", "/privacy"])(
+    "Given Dark, when `%s` opens, signed in or not or still loading, then it is light",
+    (path) => {
+      const pages = ["loading", "log_in", "owner", "set_up", "use_phone_app"] as const;
+
+      const isLight = pages.map((page) => isLightPage(page, path));
+
+      expect(isLight).toEqual(pages.map(() => true));
+    },
+  );
+
+  it("Given no one signed in, when any page's address opens, then it is light: log in comes", () => {
+    const paths = ["/", "/jobs", "/settings/appearance", "/no/such/page"];
+
+    const isLight = paths.map((path) => isLightPage("log_in", path));
+
+    expect(isLight).toEqual(paths.map(() => true));
+  });
+
+  it("Given Dark, when a page after log in opens (the app, setup, use the phone app), then it is not kept light, nor while the session is still being read", () => {
+    const pages = [
+      isLightPage("owner", "/"),
+      isLightPage("owner", "/settings/appearance"),
+      isLightPage("set_up", "/setup/business"),
+      isLightPage("use_phone_app", "/"),
+      isLightPage("loading", "/jobs"),
+    ];
+
+    expect(pages).toEqual(pages.map(() => false));
   });
 });
