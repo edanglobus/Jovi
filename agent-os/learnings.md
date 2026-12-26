@@ -1536,3 +1536,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [api] (#1009) a port wrapper that copies `reader.on` once misses a later change -> pass it on with a getter
 - 2026-12-26 [docs] (#1009) Biome formats tables in `.md` too, and the pre-commit hook did not catch it: only `pnpm verify` did -> run `biome check --write` on changed spec files before verify
 - 2026-12-26 [api] (#1009) a new file in `apps/api/src/integrations/*` fails the web test `legal.dom.test.tsx` until it is listed in `COMPANY_OF` -> add it there (null when no vendor) with the file
+- 2026-12-26 [db] in plpgsql, `on conflict (provider)` with an argument also named `provider` is "ambiguous", and only when it runs -> put `#variable_conflict use_column` in that function (`connections.save`)

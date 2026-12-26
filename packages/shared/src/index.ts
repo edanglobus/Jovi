@@ -335,6 +335,21 @@ export {
   createApiClient,
 } from "./contract/client";
 export {
+  type AppGroup,
+  appGroups,
+  type Connection,
+  connectIntegration,
+  connectionRoutes,
+  connectionSchema,
+  disconnectIntegration,
+  finishIntegration,
+  type Integration,
+  integrationSchema,
+  listIntegrations,
+  startIntegration,
+  updateConnection,
+} from "./contract/connections";
+export {
   CUSTOMER_ADDRESS_MAX,
   CUSTOMER_NAME_MAX,
   CUSTOMER_PROPERTIES_MAX,

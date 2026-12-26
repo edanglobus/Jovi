@@ -40,6 +40,11 @@ import {
 } from "./modules/analytics";
 import { createBillingModule, subscribeBilling } from "./modules/billing";
 import {
+  type AppEntry,
+  createConnectionsModule,
+  mountConnectionRoutes,
+} from "./modules/connections";
+import {
   createCustomersModule,
   mountCustomerEditRoutes,
   mountCustomerRoutes,
@@ -174,6 +179,12 @@ export interface AppDeps {
   reservedNamesHmacSecret?: string;
   /** Unsubscribe link key and public base (platform/config emailLinks). Not set (tests): emailLinks({}). */
   emailLinks?: EmailLinks;
+  /** The apps people can connect. Not set: none. */
+  connectedApps?: readonly AppEntry[];
+  /** CONNECTIONS_KEY. Not set: no app can be connected. */
+  connectionsKey?: string | undefined;
+  /** INTEGRATIONS_OFF: ids of apps stopped for now. */
+  integrationsOff?: readonly string[];
   /** SUPPORT_EMAIL, where help-screen feedback goes (B327). Not set: saved, not emailed. */
   supportEmail?: string | undefined;
   /** Not set: counts in this process only (server.ts passes the Postgres store with a database). */
@@ -225,6 +236,24 @@ function vendorPorts(deps: AppDeps, db: Db) {
         createSessionMinter({}, { db, logger: deps.logger, errorReporter: deps.errorReporter }),
     ),
   };
+}
+
+/** The connected apps, each with its calls refused inside a transaction like every vendor port. */
+function connectionsModule(
+  deps: AppDeps,
+  shared: { db: Db; rateLimits: RateLimits; publicApiUrl: string },
+) {
+  return createConnectionsModule({
+    ...shared,
+    apps: (deps.connectedApps ?? []).map((entry) => ({
+      ...entry,
+      connector: outsideTransaction(entry.id, entry.connector),
+    })),
+    sealingKeys: deps.connectionsKey,
+    off: deps.integrationsOff ?? [],
+    logger: deps.logger,
+    sleep: deps.sleep,
+  });
 }
 
 /** Builds the HTTP app. Kept apart from server.ts so tests can call it without a port. */
@@ -414,6 +443,8 @@ export function createApp(deps: AppDeps) {
   });
   mountSupportRoutes(app, support);
   subscribeSupport(events, support);
+  const connections = connectionsModule(deps, { db, rateLimits, publicApiUrl: links.publicApiUrl });
+  mountConnectionRoutes(app, connections);
   // A paid feature used up its day (B679): an email to us, not to a business.
   subscribeBilling(events, {
     email: patientEmail,
@@ -448,5 +479,5 @@ export function createApp(deps: AppDeps) {
   });
 
   // server.ts starts the outbox and queue timers; tests start none.
-  return Object.assign(app, { outbox, queue });
+  return Object.assign(app, { outbox, queue, connections });
 }

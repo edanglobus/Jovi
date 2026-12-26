@@ -30,6 +30,7 @@ export default {
         "support",
         "documents",
         "billing",
+        "connections",
         "release",
       ],
     ],

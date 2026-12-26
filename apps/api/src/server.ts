@@ -85,6 +85,10 @@ const app = createApp({
   limitsHmacSecret: config.LIMITS_HMAC_SECRET,
   reservedNamesHmacSecret: config.RESERVED_NAMES_HMAC_SECRET,
   emailLinks: emailLinks(config),
+  // The first real app comes with its own spec: until then the list is empty.
+  connectedApps: [],
+  connectionsKey: config.CONNECTIONS_KEY,
+  integrationsOff: config.INTEGRATIONS_OFF?.split(",") ?? [],
   supportEmail: config.SUPPORT_EMAIL,
   // Shared by every instance whenever there is a database (B178); else the memory store.
   ...(config.DATABASE_URL

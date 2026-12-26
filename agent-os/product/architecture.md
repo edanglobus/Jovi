@@ -31,19 +31,23 @@ agent-os/              Product, standards, specs, decisions, learnings
 
 ## Modules
 
-| Module    | Owns                                             | Publishes                                                                                        |
-| --------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                                                                                  |
-| customers | customers, addresses, history                    | CustomerCreated                                                                                  |
-| jobs      | job types, create, status, close, estimates      | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (B126, B717)  |
-| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                            |
-| ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                 |
-| messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)     |
-| analytics | monthly totals, insights, export                 | nothing (listens only); queue item export_jobs (B173)                                            |
-| files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                      |
-| support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                     |
-| documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451) |
-| billing   | plans, paid features, what was used (B677)       | PaidFeatureDayFull (outbox; its own listener emails SUPPORT_EMAIL, B679)                         |
+| Module      | Owns                                                   | Publishes                                                                                        |
+| ----------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| identity    | businesses, users, roles, permissions, invites         | TechnicianAdded                                                                                  |
+| customers   | customers, addresses, history                          | CustomerCreated                                                                                  |
+| jobs        | job types, create, status, close, estimates            | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (B126, B717)  |
+| dispatch    | offers to techs, accept, fallback                      | OffersSent, JobAccepted, OfferExpired                                                            |
+| ledger      | split, balances, settlements (append-only)             | SettlementClosed                                                                                 |
+| messaging   | notification center, settings, push, email             | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)     |
+| analytics   | monthly totals, insights, export                       | nothing (listens only); queue item export_jobs (B173)                                            |
+| files       | job files (photos, receipts): rows, signed links       | nothing yet                                                                                      |
+| support     | feedback from the help screen (B327)                   | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                     |
+| documents   | invoices: lines, versions, paid mark, undo, PDF        | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451) |
+| billing     | plans, paid features, what was used (B677)             | PaidFeatureDayFull (outbox; its own listener emails SUPPORT_EMAIL, B679)                         |
+| connections | accounts at other apps: connect, sealed secrets, renew | ConnectionReady, ConnectionBroken (outbox, no listener yet)                                      |
+
+`connections` knows no app by name and no job: `app.ts` gives it the list of apps (ADR 0027), other modules get a working
+secret with `connections.use(id, call)`. Triggers on `identity.memberships` and `identity.businesses` end the accounts of who leaves.
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
