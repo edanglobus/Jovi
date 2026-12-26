@@ -36,9 +36,14 @@ export type CloseAsk = "changed" | "parts";
 export const startTax = (job: Pick<HeldJob, "startTaxBasisPoints">): number | null =>
   job.startTaxBasisPoints || null;
 
-/** A tax the tech did not touch follows the job; a typed one stays. */
+/** A tax the tech did not touch follows the job; a typed one stays, but only on a job that has a tax. */
+export const keepsTypedTax = (
+  typed: number | null | undefined,
+  began: number | null,
+  job: HeldJob,
+): boolean => startTax(job) !== null && (typed || null) !== began;
 const taxFor = (form: CloseForm, job: HeldJob) =>
-  (form.tax || null) === form.start_tax ? startTax(job) : form.tax || null;
+  keepsTypedTax(form.tax, form.start_tax, job) ? form.tax || null : startTax(job);
 
 const partsOf = (form: CloseForm): PartLine[] =>
   form.parts > 0

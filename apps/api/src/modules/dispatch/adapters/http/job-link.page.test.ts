@@ -1455,6 +1455,7 @@ const barOf = (html: string) => html.slice(html.indexOf('class="bar"'));
 
 const ERRORS = {
   amount: "Type what the customer paid, like 150.00.",
+  price: "Type the price before tax, like 150.00.",
   method: "Pick how they paid.",
   paid_to: "Pick who has the money.",
   parts: "Type the cost, like 12.00.",
@@ -1486,9 +1487,8 @@ describe("job link page: the close form (B656)", () => {
     const head = await readPage(
       app.request(`/j/${TOKEN}/close`, { method: "HEAD", headers: withCookie(COOKIE) }),
     );
-    const restored = await readPage(app.request(`/j/${TOKEN}/close/check`));
 
-    expect([status, head.status, restored.status]).toEqual([200, 200, 404]);
+    expect([status, head.status]).toEqual([200, 200]);
     expect(inputOf(html, "amount")).not.toMatch(/\bvalue="[^"]/);
     expect(inputOf(html, "parts")).not.toMatch(/\bvalue="[^"]/);
     expect([picked(html, "method"), picked(html, "paid_to")]).toEqual([[], []]);
@@ -1499,6 +1499,42 @@ describe("job link page: the close form (B656)", () => {
     expect(html).not.toMatch(CUSTOMER);
     expect(db.calls).toHaveLength(2);
     expect(callsOf("job_link_page")).toEqual(Array(2).fill(["system", hash(TOKEN), hash(COOKIE)]));
+  });
+
+  it("Given a tab with the check that the browser opens again, when it asks for that address, then 303 to the form; a token of another shape gets its page", async () => {
+    const { app, db } = setup({ page: arrived() });
+
+    const restored = await readPage(app.request(CLOSE_PATHS.check));
+    const misshapen = await readPage(app.request(`/j/${TOKEN.slice(1)}/close/check`));
+
+    expect([restored.status, restored.headers.get("location")]).toEqual([303, CLOSE_PATHS.close]);
+    expect(misshapen.status).toBe(404);
+    expect(misshapen.shown).toContain("This link does not work");
+    expect(db.calls).toEqual([]);
+  });
+
+  it("Given Back from the check, when the browser shows the form, then it may fill in again what was typed", async () => {
+    const { app } = setup({ page: arrived({ start_tax_basis_points: 825 }) });
+
+    const { html } = await openForm(app);
+
+    // With autocomplete="off" a browser empties the field on Back.
+    for (const name of ["amount", "tax", "parts"]) {
+      expect(inputOf(html, name)).not.toContain("autocomplete");
+    }
+  });
+
+  it("Given a job with no rate, when a tax is sent by hand, then the check and the form have none", async () => {
+    const { app } = setup({ page: arrived() });
+    const body = wire({ ...PAID, parts: "", tax: "9", start_tax: "825" });
+
+    const checked = await post(app, CLOSE_PATHS.check, body);
+    const back = await pressOn(app, checked, "Change");
+
+    expect(checked.shown).toContain("Customer paid $150.00 in cash");
+    expect(checked.shown).not.toMatch(/\bTax\b/);
+    expect(back.shown).toContain("Customer paid");
+    expect(back.shown).not.toMatch(/\btax\b/i);
   });
 
   it("Given a job with no rate and a business with none, when the form opens, then it asks what `page-4` asks", async () => {
@@ -1616,10 +1652,13 @@ describe("job link page: the close form (B656)", () => {
       const answers = [];
       for (const path of Object.values(CLOSE_PATHS)) answers.push(await send(app, { path, body }));
 
+      // The job has a tax, so the amount is the price before it.
+      const words = field === "amount" ? ERRORS.price : ERRORS[field];
       for (const { status, html, shown } of answers) {
         expect(status).toBe(400);
-        expect(shown).toContain(ERRORS[field]);
-        expect(fieldOfError(html, ERRORS[field])).toBe(field);
+        expect(shown).toContain(words);
+        expect(shown).not.toContain(ERRORS.amount);
+        expect(fieldOfError(html, words)).toBe(field);
         expect(focused(html)).toEqual([field]);
         const { [field]: _bad, ...kept } = good;
         expect(Object.fromEntries(pressButton(html, SEE).body)).toMatchObject(kept);
@@ -1695,6 +1734,21 @@ describe("job link page: the check (B656)", () => {
     expect(buttons(barOf(html)).trim()).toBe("Close job");
     expect(pressButton(html, "Close job").path).toBe(CLOSE_PATHS.close);
     expect(saved).toEqual([]);
+  });
+
+  // Close job stands where See what you keep was. The real presses were tried in Chromium.
+  it("Given a double tap on See what you keep, when the check shows, then its button takes no tap for a moment, also with reduced motion", async () => {
+    const { app } = setup({ page: arrived() });
+
+    const form = await openForm(app);
+    const { html } = await check(app);
+
+    expect(barOf(html)).toMatch(/<button\b[^>]*class="wait"/);
+    expect(barOf(form.html)).not.toContain('class="wait"');
+    expect(cssOf(html)).toContain(
+      ".wait{animation:wait .6s}@keyframes wait{from,to{pointer-events:none}}",
+    );
+    expect(cssOf(html)).not.toContain("prefers-reduced-motion");
   });
 
   it("Given each way to pay, when the check shows, then it says which", async () => {
@@ -1879,6 +1933,15 @@ describe("job link page: closed (B656)", () => {
     for (const { status, headers } of answers) {
       expect([status, headers.get("location")]).toEqual([303, `/j/${TOKEN}`]);
     }
+    // A page the browser keeps in memory still has the customer. Cookies stay: they open the money.
+    expect(answers.map(({ headers }) => headers.get("clear-site-data"))).toEqual([
+      '"cache"',
+      '"cache"',
+    ]);
+    expect([before, after].map(({ headers }) => headers.get("clear-site-data"))).toEqual([
+      null,
+      null,
+    ]);
     expect(saved).toEqual([
       expect.objectContaining({
         amount_cents: 15_000,

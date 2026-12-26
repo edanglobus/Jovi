@@ -13,7 +13,7 @@ import { pageRoutes } from "./routes";
 const TOKEN = `${"aB3_-".repeat(8)}xyz`;
 
 describe("the pages behind a job's link", () => {
-  it("Given the nine pages, when the pages the API serves are read, then each is in them", () => {
+  it("Given the ten pages, when the pages the API serves are read, then each is in them", () => {
     const served = pageRoutes as readonly unknown[];
 
     expect(dispatchPages.map((page) => `${page.method} ${page.path}`)).toEqual([
@@ -24,6 +24,7 @@ describe("the pages behind a job's link", () => {
       "get /j/{token}/give-back",
       "post /j/{token}/give-back",
       "get /j/{token}/close",
+      "get /j/{token}/close/check",
       "post /j/{token}/close/check",
       "post /j/{token}/close",
     ]);

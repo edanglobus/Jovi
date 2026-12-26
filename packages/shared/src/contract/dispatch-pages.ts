@@ -132,6 +132,15 @@ export const showCloseJobLink = definePage({
   params: jobLinkPageParams,
 });
 
+export const reopenCheckJobLink = definePage({
+  id: "reopenCheckJobLink",
+  method: "get",
+  path: "/j/{token}/close/check",
+  tag: "dispatch",
+  summary: "A tab with the check that the browser opens again: goes to the form. Changes nothing",
+  params: jobLinkPageParams,
+});
+
 export const checkCloseJobLink = definePage({
   id: "checkCloseJobLink",
   method: "post",
@@ -160,6 +169,7 @@ export const dispatchPages = [
   showGiveBack,
   giveBackJobLink,
   showCloseJobLink,
+  reopenCheckJobLink,
   checkCloseJobLink,
   closeJobLink,
 ] as const;

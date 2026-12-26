@@ -412,6 +412,7 @@ export {
   jobLinkStatusFormSchema,
   jobLinkTokenSchema,
   moveJobLink,
+  reopenCheckJobLink,
   showCloseJobLink,
   showGiveBack,
   showJobLink,

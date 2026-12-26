@@ -289,6 +289,9 @@ describe("the money", () => {
     { start: 825, form: TAX, rate: 825, cents: 1_238 },
     { start: null, form: {}, rate: null, cents: null },
     { start: 0, form: {}, rate: null, cents: null },
+    // Sent by hand: the form has no Tax then.
+    { start: null, form: { tax: "9", start_tax: "" }, rate: null, cents: null },
+    { start: 0, form: { tax: "9", start_tax: "825" }, rate: null, cents: null },
   ])(
     "Given a job with its own rate, none but a saved one, or neither, when the form starts, then its tax is the job's, the saved one, or none; a job's own 0 beats the saved one ($start)",
     async ({ start, form: tax, rate, cents }) => {

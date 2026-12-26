@@ -18,6 +18,7 @@ import {
   jobLinkTokenSchema,
   MAX_PAGE_BODY_BYTES,
   moveJobLink,
+  reopenCheckJobLink,
   showCloseJobLink,
   showGiveBack,
   showJobLink,
@@ -301,6 +302,11 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
     ),
   );
 
+  // A tab the browser opens again asks for the check with GET, and its numbers are gone.
+  app.get(toHonoPath(reopenCheckJobLink.path), (c) =>
+    withToken(c, async (token) => seePage(c, `/j/${token}/close`)),
+  );
+
   app.post(toHonoPath(checkCloseJobLink.path), (c) =>
     withPress(c, async (token) => {
       const { typed, form, wrong } = await readCloseForm(c);
@@ -323,6 +329,8 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
       }
       const isConfirmed = (await formValue(c, "confirm_parts")) !== null;
       const closed = await page.close(token, cookie, form.data, seen.data, isConfirmed);
+      // Back must not show the customer from the browser's memory. Not "cookies": ours opens the money.
+      if (closed.view.state === "done") c.header("Clear-Site-Data", '"cache"');
       return showCheck(c, token, closed, typed);
     }),
   );

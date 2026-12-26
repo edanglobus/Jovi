@@ -14,7 +14,12 @@ import {
   taxRateText,
 } from "@jovi/shared";
 import { escapeHtml } from "../../../../platform/html";
-import { type CloseAsk, type CloseCheck, startTax } from "../../application/job-link-close";
+import {
+  type CloseAsk,
+  type CloseCheck,
+  keepsTypedTax,
+  startTax,
+} from "../../application/job-link-close";
 import { startOf } from "../../application/link-message";
 import type { ClosedMoney, HeldJob } from "../../application/ports";
 import type { ShownJob } from "./job-link-details.html";
@@ -59,6 +64,7 @@ const text = {
     paid_to: "Pick who has the money.",
     parts: "Type the cost, like 12.00.",
   },
+  wrongPrice: "Type the price before tax, like 150.00.",
   change: "Change",
   right: "Is this right?",
   changed: "Something changed. Check the numbers again.",
@@ -113,6 +119,9 @@ const style = [
   ".closed{padding:0;border-color:#BFE5D5}.closed .top{background:#E6F4EE}.closed .when{display:flex;align-items:center;gap:.5rem;color:#0B7A55;font-weight:600}",
   ".closed h1{margin:.75rem 0 0;font-size:1.125rem;font-weight:500;line-height:1.3;letter-spacing:0}.closed h1 b{display:block;font-size:2.875rem;font-weight:600;line-height:1.15;letter-spacing:-.02em}",
   ".closed .sum{margin:0 1.25rem;padding:.25rem 0;border-top:2px dashed #BFE5D5}.gone{padding:0 .5rem;line-height:1.4;font-size:.9375rem}",
+  // Close job stands where See what you keep was: the second tap of a double tap must not close the job
+  // with the numbers unread. Nothing moves, so it is there with reduced motion too.
+  ".wait{animation:wait .6s}@keyframes wait{from,to{pointer-events:none}}",
   // "Venmo" and "$100,000.00" stay whole on the smallest phone.
   "@media(max-width:22.5rem){.form .card{padding:1rem}.form .switch label{font-size:.8125rem}.keeps dd{font-size:1.375rem}.closed h1 b{font-size:2.375rem}}",
 ].join("");
@@ -132,18 +141,19 @@ const taxOfJob = (job: HeldJob) => {
   const rate = startTax(job);
   return { tax: taxRateText(rate), start_tax: rate === null ? "" : String(rate) };
 };
-/** A tax the tech did not touch follows the job, as in the check. */
+/** The tax of the check: typed, or the job's. */
 function withTax(typed: TypedClose, job: HeldJob): TypedClose {
   const start = jobLinkCloseFormSchema.shape.start_tax.parse(typed.start_tax);
-  const isTouched = (taxRateOfText(typed.tax) || null) !== start;
-  return { ...typed, ...(isTouched ? { start_tax: String(start ?? "") } : taxOfJob(job)) };
+  const isKept = keepsTypedTax(taxRateOfText(typed.tax), start, job);
+  return { ...typed, ...(isKept ? { start_tax: String(start ?? "") } : taxOfJob(job)) };
 }
 
 /** What a field needs to show its error. The first wrong one has the focus. */
 interface Errors {
   of: (name: keyof typeof text.wrong) => { line: string; ids: string; mark: string; focus: string };
 }
-function errorsOf(wrong: ReadonlySet<CloseField>): Errors {
+function errorsOf(wrong: ReadonlySet<CloseField>, hasTax: boolean): Errors {
+  const words = hasTax ? { ...text.wrong, amount: text.wrongPrice } : text.wrong;
   const [first] = (["amount", "tax", "method", "paid_to", "parts"] as const).filter((name) =>
     wrong.has(name),
   );
@@ -151,7 +161,7 @@ function errorsOf(wrong: ReadonlySet<CloseField>): Errors {
     of: (name) =>
       wrong.has(name)
         ? {
-            line: `<p class="error" id="${name}-error"${name === first ? ' role="alert"' : ""}>${text.wrong[name]}</p>`,
+            line: `<p class="error" id="${name}-error"${name === first ? ' role="alert"' : ""}>${words[name]}</p>`,
             ids: `${name}-error`,
             mark: ' aria-invalid="true"',
             focus: name === first ? " autofocus" : "",
@@ -173,11 +183,12 @@ interface TextField {
   placeholder: string;
   more?: string;
 }
+// No autocomplete="off": with it, Back from the check would empty the field.
 function textField({ name, label, value, why, placeholder, more = "" }: TextField, errors: Errors) {
   const error = errors.of(name);
   return [
     `<div><label for="${name}">${label}</label>`,
-    `<input id="${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" placeholder="${placeholder}" value="${escapeHtml(value)}"${more}${describedBy(error.ids, why ? `${name}-why` : "")}${error.mark}${error.focus}>`,
+    `<input id="${name}" name="${name}" type="text" inputmode="decimal" placeholder="${placeholder}" value="${escapeHtml(value)}"${more}${describedBy(error.ids, why ? `${name}-why` : "")}${error.mark}${error.focus}>`,
     error.line,
     why ? `<p class="muted" id="${name}-why">${why}</p>` : "",
     "</div>",
@@ -212,8 +223,8 @@ export function closeFormHtml(
 ): string {
   const { business, job } = shown;
   const form = typed ? withTax(typed, job) : untyped(job);
-  const errors = errorsOf(wrong);
   const hasTax = wrong.has("tax") || form.tax !== "" || form.start_tax !== "";
+  const errors = errorsOf(wrong, hasTax);
   const amount = textField(
     {
       name: "amount",
@@ -335,7 +346,7 @@ export function checkHtml(shown: ShownJob, path: string, checked: ShownCheck): s
     `<form id="close" method="post" action="${path}/close" hidden>${hiddenFields(checked)}</form>`,
   ];
   const words = check.needsConfirm ? text.closeAnyway : text.close;
-  const bar = `<button type="submit" form="close">${icons.check}${words}</button>`;
+  const bar = `<button type="submit" class="wait" form="close">${icons.check}${words}</button>`;
   return barPage(shown, parts, bar, style);
 }
 
