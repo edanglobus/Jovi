@@ -29,7 +29,8 @@ export function createParamTypes(
             params.map((value, index) => typed(value, known[index] as number)),
           );
         } catch (error) {
-          // A migration may have changed a type: the next call asks again.
+          // A migration may have changed a type: the next call asks again. A change that raises no error
+          // is covered by the deploy: new code starts with nothing remembered.
           typesOf.delete(text);
           throw error;
         }
