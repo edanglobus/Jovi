@@ -238,6 +238,7 @@ describe("page contract (B125)", () => {
       "showGiveBack",
       "giveBackJobLink",
       "showCloseJobLink",
+      "reopenCheckJobLink",
       "checkCloseJobLink",
       "closeJobLink",
     ]);
