@@ -13,6 +13,9 @@ no React, no Node API outside `scripts/` and tests (`pnpm boundaries`).
   writer fails without one), `background.<name>` only what it changes. The same command writes
   `src/looks.css` (web: load it after `theme.css`; `data-look` and `data-background` on `<html>`)
   and `src/looks.ts` (phone: `colorsFor(look, background)`). Never edit these two either
+- The page color at the top of a tab page: web `var(--color-bg-top, var(--color-bg-page))` (Clean sets no
+  `--color-bg-top`), phone `bg.top`. On Sky, Sand and Sage in Light, links, warnings and positive money fail AA there
+- `src/theme-before-dark.txt` is Light and Clean as it was before Dark. Change it only with a wanted change to `theme.css`
 - Words on `bg/mascot` take `text/on-mascot`: the yellow stays in Dark, `text/primary` turns white
 - `src/phone-font.ts` and `phone-font.ios.ts`: the one family the phone's style objects name (B365).
   `src/styles.css` in `@jovi/ui` says the same two names for classes; a test keeps them equal
