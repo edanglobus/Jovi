@@ -4,7 +4,7 @@
 // 2026-12-15-0510-login-without-sms, 2026-12-13-0840-login (B37)
 import { z } from "zod";
 import { DEFAULT_TECH_PERCENT } from "../constants/limits";
-import { paidFeatureSchema } from "../paid-features";
+import { addressSearchOffError, featureOffError, paidFeatureSchema } from "../paid-features";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
 import { customerEmailSchema } from "./customers";
@@ -336,6 +336,8 @@ export const suggestBusinessPlaces = defineRoute({
       code: "maps_unavailable",
       when: "Google Places is down or refused us. Try again later; the rest of the form still saves",
     },
+    featureOffError,
+    addressSearchOffError,
   ],
 });
 
