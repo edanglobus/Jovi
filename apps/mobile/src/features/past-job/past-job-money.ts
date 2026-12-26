@@ -141,9 +141,17 @@ function lineLabel(entry: TimelineEntry, job: Pick<JobDetail, "leadSource">): st
   }
 }
 
+/** Sent wins, as an older copy of the job can still say that it waits or failed. */
+function closeLabel(job: JobDetail, receiptSentAt: string | null) {
+  if (receiptSentAt !== null) return t("pastJob.timeline.doneReceiptSent");
+  if (job.receiptFailedAt) return t("pastJob.timeline.doneReceiptFailed");
+  if (job.receiptWaitsUntil) return t("pastJob.timeline.doneReceiptWaits");
+  return t("status.done");
+}
+
 /**
  * Oldest first; the day goes in front of a time that is not on the close day. The close line
- * reads "Done · receipt sent" when the receipt email went out (B319).
+ * says when the receipt email went out (B319), failed or waits (B692).
  */
 export function timelineLines(
   job: JobDetail,
@@ -158,10 +166,7 @@ export function timelineLines(
       const time = formatTime(entry.at, { locale: LOCALE, timeZone });
       const day = dayOf(entry.at, timeZone);
       return {
-        label:
-          entry === close && receiptSentAt !== null
-            ? t("pastJob.timeline.doneReceiptSent")
-            : lineLabel(entry, job),
+        label: entry === close ? closeLabel(job, receiptSentAt) : lineLabel(entry, job),
         time: day === closeDay ? time : `${day}, ${time}`,
       };
     });

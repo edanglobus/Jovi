@@ -1,6 +1,6 @@
 // Postgres side of JobDetailRepo: jobs.job_detail (migrations 20261218203000,
 // 20261218233300, 20261219163000, 20261219170000, 20261220203400, 20261220213000,
-// 20261220230000, 20261222200000).
+// 20261220230000, 20261222200000, 20261226190000, 20261227050000).
 import {
   customFieldListSchema,
   type JobDetail,
@@ -53,6 +53,9 @@ const detailRow = z
       .object({ tech_name: z.string().nullable(), reason: z.string(), at: utc })
       .nullable(),
     customer_not_told: z.boolean(),
+    receipt_waits_until: utc.nullable(),
+    receipt_failed_at: utc.nullable(),
+    review_request_waits_until: utc.nullable(),
     timeline: z.array(
       z.object({
         from_status: z.enum(jobStatuses).nullable(),
@@ -99,6 +102,9 @@ const detailRow = z
         at: j.given_back.at,
       },
       customerNotTold: j.customer_not_told,
+      receiptWaitsUntil: j.receipt_waits_until,
+      receiptFailedAt: j.receipt_failed_at,
+      reviewRequestWaitsUntil: j.review_request_waits_until,
       timeline: j.timeline.map((e) => ({
         fromStatus: e.from_status,
         toStatus: e.to_status,

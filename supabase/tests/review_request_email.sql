@@ -303,7 +303,7 @@ select is(
                               where t.tgrelid = to_regclass('messaging.review_requests')
                                 and t.tgname = 'audit')),
   '{"columns": ["business_id:false", "closed_at:false", "created_at:false", "id:false",
-                "job_id:false", "queued_at:false"], "audit_trigger": true}'::jsonb,
+                "job_id:false", "queued_at:false", "waits_until:false"], "audit_trigger": true}'::jsonb,
   'Given messaging.review_requests, when the audit lists are read, then every column is listed (none personal) and the audit trigger is on'
 );
 
