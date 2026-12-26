@@ -20,6 +20,7 @@ import {
   previewJobPercent,
   searchJobsTable,
   sendOffers,
+  sendReceipt,
   setJobPercent,
   valueOrThrow,
 } from "@jovi/shared";
@@ -126,6 +127,21 @@ export const saveJobShare = async (businessId: string, jobId: string, jobPercent
  * ids and a 400 its field paths. */
 export const editTheJob = (jobId: string, body: CallInput<typeof editJob>["body"]) =>
   getApi().call(editJob, { params: { jobId }, body });
+
+/** Emails the customer the receipt of a done job (B717); a typed address is saved on them first. */
+export const sendTheReceipt = async (
+  businessId: string,
+  jobId: string,
+  customerEmail: string | null,
+  idempotencyKey: string,
+) =>
+  valueOrThrow(
+    await getApi().call(sendReceipt, {
+      params: { jobId },
+      body: customerEmail === null ? { businessId } : { businessId, customerEmail },
+      idempotencyKey,
+    }),
+  ).receipt;
 
 /** One business day of the calendar: Tech busy names the busy job (B273). */
 export const readCalendarDay = async (businessId: string, day: string) =>

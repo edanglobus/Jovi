@@ -37,7 +37,7 @@ export const showReceipt = definePage({
   path: "/r/{token}",
   tag: "messaging",
   summary:
-    "The receipt link in the receipt email: the done job's receipt in the business's name. Changes nothing; 7 days after the close it shows only how to reach the business",
+    "The receipt link in the receipt email: the done job's receipt in the business's name. Changes nothing; 7 days after the close or the last send, or once the customer has another email, it shows only how to reach the business",
   params: z.object({ token: pageTokenSchema }),
 });
 

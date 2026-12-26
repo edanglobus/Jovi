@@ -1,7 +1,8 @@
 // Spec: agent-os/specs/2026-12-26-0430-phone-invoices (B563), "The card on a job": a done job's page has it.
+// Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt (B717): and its Receipt card, with its hook.
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fakeRoutes, good, leave, open, start } from "../../../test/screen.fake";
+import { fakeRoutes, good, leave, open, seen, start } from "../../../test/screen.fake";
 import { PastJobScreen } from "./screens/PastJobScreen";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
@@ -16,6 +17,7 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -50,4 +52,39 @@ it("Given a done job, when Past job opens, then it has one Invoice card, for thi
   expect(page.parts("InvoiceCard")).toEqual([
     { businessId: A, job: expect.objectContaining({ id: JOB, status: "done" }) },
   ]);
+});
+
+it("Given a done job with a saved email, when the owner presses Send receipt, then one is sent and the card says when it went; without the key there is no card", async () => {
+  const SENT_AT = "2026-12-22T20:10:00.000Z";
+  let receipt = {
+    to: "maria@example.com",
+    invoiced: false,
+    askedAt: null as string | null,
+    sentAt: null as string | null,
+  };
+  seen.businesses = { [A]: ["job.change_amount_after_close"] };
+  const { asked } = fakeRoutes({
+    getJobDetail: () => good({ job: { ...job, receipt } }),
+    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getJobClosePhoto: () => good({ photo: null }),
+    getJobMoney: () => good({ money: null }),
+    sendReceipt: () => {
+      receipt = { ...receipt, askedAt: SENT_AT, sentAt: SENT_AT };
+      return good({ receipt });
+    },
+  });
+  const page = await open(() => jsx(PastJobScreen, { businessId: A, jobId: JOB }));
+  const before = page.text();
+
+  await page.press("Send receipt");
+
+  expect(before).toContain("Goes to maria@example.com when you send it.");
+  expect(asked("sendReceipt")).toEqual([
+    expect.objectContaining({ params: { jobId: JOB }, body: { businessId: A } }),
+  ]);
+  expect(page.text()).toContain("Sent Dec 22, 2:10 PM to maria@example.com");
+  expect(page.canPress("Send again")).toBe(true);
+  seen.businesses = { [A]: ["job.close"] };
+  const other = await open(() => jsx(PastJobScreen, { businessId: A, jobId: JOB }));
+  expect(other.text()).not.toContain("receipt");
 });

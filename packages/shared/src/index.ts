@@ -822,6 +822,7 @@ export {
   type PageRoute,
   pageTokenSchema,
 } from "./contract/page";
+export { type Receipt, receiptSchema, sendReceipt } from "./contract/receipts";
 export {
   contractProblems,
   defineRoute,
@@ -1106,6 +1107,13 @@ export {
   pricedFormChanged,
   taxPercentText,
 } from "./priced-form";
+export {
+  type ReceiptProblem,
+  type ReceiptStand,
+  type ReceiptView,
+  receiptProblem,
+  receiptView,
+} from "./receipt-rules";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,

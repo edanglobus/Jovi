@@ -1,13 +1,25 @@
 // A done job's receipt or review request waits for the email limit, or the receipt failed (B692). No
-// button: a waiting one goes out by itself, and there is no resend for these emails.
+// button: a waiting one goes out by itself. Who can send the receipt sees it in ReceiptPart (B717) instead.
 // Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits
 import type { JobDetail } from "@jovi/shared";
 import { Badge, DrawerNote, DrawerSection } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { waitTime } from "../../ui";
 
-export function EmailsPart({ job, timeZone }: { job: JobDetail; timeZone: string }) {
-  const { receiptWaitsUntil, receiptFailedAt, reviewRequestWaitsUntil } = job;
+export function EmailsPart({
+  job,
+  timeZone,
+  hasReceiptPart,
+}: {
+  job: JobDetail;
+  timeZone: string;
+  /** ReceiptPart shows and says it already. */
+  hasReceiptPart: boolean;
+}) {
+  const { reviewRequestWaitsUntil } = job;
+  const { receiptWaitsUntil, receiptFailedAt } = hasReceiptPart
+    ? { receiptWaitsUntil: null, receiptFailedAt: null }
+    : job;
   const waits = [receiptWaitsUntil, reviewRequestWaitsUntil].filter((until) => until != null);
   // The later one, should they differ.
   const until = waits.sort().at(-1);
