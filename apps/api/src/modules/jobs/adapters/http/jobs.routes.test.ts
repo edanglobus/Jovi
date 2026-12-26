@@ -90,6 +90,7 @@ function answerJobs(text: string, params: readonly unknown[]) {
     scheduled_at: null,
     urgent: params[7],
     quoted_price_cents: null,
+    tax_basis_points: null,
     lead_source: null,
     notes: null,
     custom_fields: JSON.parse(String(params[11])),
@@ -371,6 +372,7 @@ describe("job number in the answers", () => {
           scheduled_at: null,
           urgent: false,
           quoted_price_cents: null,
+          tax_basis_points: null,
           lead_source: null,
           notes: null,
           custom_fields: {},
@@ -465,6 +467,7 @@ describe("job number in the answers", () => {
       payment_method: null,
       unpaid_invoice: null,
       quoted_price_cents: null,
+      tax_basis_points: null,
       notes: null,
     });
     const { send } = appOn(() => ({
@@ -945,7 +948,7 @@ describe("POST /v1/jobs with durationMinutes", () => {
     expect(
       ((await response.json()) as { job: { durationMinutes: unknown } }).job.durationMinutes,
     ).toBe(60);
-    expect(createCall(db.calls)?.params).toHaveLength(14);
+    expect(createCall(db.calls)?.params).toHaveLength(15);
     expect(createCall(db.calls)?.params[13]).toBeNull();
   });
 

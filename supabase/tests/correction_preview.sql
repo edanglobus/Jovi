@@ -143,6 +143,7 @@ select is(
   pg_temp.peek('c1'),
   jsonb_build_object('outcome', 'ready', 'amount_cents', 42000, 'tech_share_cents', 13250,
     'business_share_cents', 28750, 'tech_percent', 35, 'paid_to', 'tech',
+    'tax_basis_points', null, 'tax_cents', 0, 'tech_shares_tax', false,
     'parts', '[{"cost_cents": 6000, "paid_by": "business"}, {"cost_cents": 1000, "paid_by": "tech"}]'::jsonb),
   'Given the owner and a done job with parts, when jobs.correction_peek is read, then it answers the saved amount, shares, percent, payer and part lines'
 );

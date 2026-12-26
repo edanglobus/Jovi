@@ -82,6 +82,7 @@ const row = (n: number, more: Record<string, unknown> = {}): Row => ({
   payment_method: "cash",
   unpaid_invoice: null,
   quoted_price_cents: null,
+  tax_basis_points: null,
   notes: null,
   ...more,
 });

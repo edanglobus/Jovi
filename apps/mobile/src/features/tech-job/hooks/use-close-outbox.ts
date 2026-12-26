@@ -43,7 +43,9 @@ type Queue = ActionQueue & {
   jobLeft: JobLeft;
 };
 
-// One queue per person, so every screen sees the same list and rounds never overlap.
+// One queue per person until the app closes, so every screen sees the same list and rounds never
+// overlap. Kept when someone else signs in: a call still on its way saves through it, and with a
+// second queue for the same person each would write over the other's list (B697).
 const queues = new Map<string, Queue>();
 
 // At module load: a mark left by a crash is wiped at app start with no one signed in (B324).
@@ -58,8 +60,6 @@ onAccountWipe((userId) =>
 function queueFor(userId: string): Queue {
   let queue = queues.get(userId);
   if (!queue) {
-    // Someone else signed in: the one before goes from memory (its rounds stop on their own).
-    queues.clear();
     const store = createActionQueue(deviceStorage, userId);
     const device = photoDeviceFor(userId);
     // api.call sends the token signed in now: a round stops once that is someone else.

@@ -13,6 +13,7 @@ const saved = {
   time_zone: "America/New_York",
   google_place: null,
   settle_up_weekday: 5,
+  tech_shares_tax: false,
   // B537: null is not known.
   trade: null,
   works_alone: null,
@@ -26,6 +27,7 @@ const details = {
   googlePlace: null,
   // B195: Monday Dec 21, 2026 in New York (the clock below); Friday is Dec 25.
   settleUp: { weekday: 5, nextOn: "2026-12-25" },
+  techSharesTax: false,
 };
 const dallas = {
   street: "100 Main St",
@@ -89,7 +91,7 @@ describe("business details repo", () => {
     expect(db.calls).toEqual([
       {
         userId: OLIVE,
-        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11, $12, $13) as answer",
+        text: "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11, $12, $13, $14) as answer",
         params: [
           BUSINESS,
           null,
@@ -104,6 +106,7 @@ describe("business details repo", () => {
           null,
           null,
           false,
+          null,
         ],
       },
     ]);
@@ -129,6 +132,7 @@ describe("business details repo", () => {
       null,
       null,
       false,
+      null,
     ]);
   });
 
@@ -153,6 +157,7 @@ describe("business details repo", () => {
       null,
       null,
       false,
+      null,
     ]);
   });
 
@@ -173,6 +178,7 @@ describe("business details repo", () => {
       null,
       null,
       false,
+      null,
     ]);
   });
 
@@ -215,6 +221,7 @@ describe("business details repo", () => {
       null,
       null,
       false,
+      null,
     ]);
   });
 
@@ -240,6 +247,7 @@ describe("business details repo", () => {
       null,
       null,
       false,
+      null,
     ]);
   });
 
@@ -296,6 +304,7 @@ describe("business details repo", () => {
         worksAlone,
         null,
         false,
+        null,
       ]);
     },
   );

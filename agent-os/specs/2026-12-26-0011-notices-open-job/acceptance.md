@@ -19,6 +19,7 @@ Each line becomes one test with the same words, but the last, checked by hand. A
 ## Permissions
 
 - [x] Given a notice of business B while Jobs shows business A, then its row is no link
+      (Since B708 the row of another business is a link to its job there: `2026-12-26-0800-other-business-notices`)
 - [x] Given a person who sees every job in A and only takes jobs in B, then a `job_offer` of A is a link and one of B is not
 
 ## By hand

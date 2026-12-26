@@ -8,9 +8,10 @@ import {
   type JobPercentPreview,
   ok,
   type Result,
+  taxOf,
 } from "@jovi/shared";
 import { pickSplitPercent, splitJob } from "../../ledger";
-import type { JobPercentPreviewRepo } from "./ports";
+import type { JobPercentPeek, JobPercentPreviewRepo } from "./ports";
 
 export interface PreviewJobPercentInput {
   businessId: string;
@@ -20,9 +21,14 @@ export interface PreviewJobPercentInput {
 }
 
 /** Same rounding as the close: parts paid back first, the tech's part rounds toward zero. */
-function splitQuote(quotedPriceCents: number, partsCents: number, percent: number) {
+function splitQuote(
+  { partsCents, jobTaxBasisPoints, techSharesTax }: JobPercentPeek,
+  quotedPriceCents: number,
+  percent: number,
+) {
+  const sharedTax = techSharesTax ? taxOf(quotedPriceCents as Cents, jobTaxBasisPoints) : 0;
   const split = splitJob({
-    amount: quotedPriceCents as Cents,
+    amount: (quotedPriceCents + sharedTax) as Cents,
     partsCents: partsCents as Cents,
     partsPaidBy: "business",
     techPercent: percent,
@@ -65,8 +71,6 @@ export const previewJobPercent =
       quotedPriceCents: peek.quotedPriceCents,
       partsCents: peek.partsCents,
       split:
-        peek.quotedPriceCents === null
-          ? null
-          : splitQuote(peek.quotedPriceCents, peek.partsCents, percent),
+        peek.quotedPriceCents === null ? null : splitQuote(peek, peek.quotedPriceCents, percent),
     });
   };
