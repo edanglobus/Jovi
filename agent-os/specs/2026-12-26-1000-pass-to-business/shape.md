@@ -61,11 +61,11 @@ percent means the same on every job.
 
 Example: $200 cash with Leo, $20 parts paid by Leo, share 50%, Leo gets 35%.
 
-| Who                    | Counts                     | Gets                              |
-| ---------------------- | -------------------------- | --------------------------------- |
-| Sender                 | 50% of $180                | $90. The receiver owes it $90     |
-| Leo                    | 35% of $180, plus $20 back | $83. Leo owes the receiver $117   |
-| Receiver               | $180 - $90 - $63           | $27. In: $117 from Leo, out: $90  |
+| Who      | Counts                     | Gets                             |
+| -------- | -------------------------- | -------------------------------- |
+| Sender   | 50% of $180                | $90. The receiver owes it $90    |
+| Leo      | 35% of $180, plus $20 back | $83. Leo owes the receiver $117  |
+| Receiver | $180 - $90 - $63           | $27. In: $117 from Leo, out: $90 |
 
 - Every split sums to the amount, odd cents as `splitJob` does it
 - **The receiver would lose**: when its share is less than its tech's, "Who should take it?" says how much, and offers the highest percent
@@ -104,17 +104,17 @@ An offer to a linked business goes to everyone there who can assign, by push and
 
 ## Contract (new or changed)
 
-| Route                                          | Access                         | Does                                                                           |
-| ---------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------ |
-| POST `/j/{token}/to-business`                  | The page's browser             | Makes the one-time code, sends the browser to the web app                      |
-| GET `/v1/passed-jobs/take?code`                | Any account                    | Type, time, city, share, and the businesses the caller can put it in           |
-| POST `/v1/passed-jobs/take`                    | `job.assign` and `team.manage` | `Idempotency-Key`, code, `businessId`: links and makes the copy. 201, its job  |
-| POST `/v1/jobs/{jobId}/links`                  | as today                       | For a linked person the answer has no url: `sentTo: "app"`                     |
-| GET `/v1/passed-jobs`                          | `job.assign`                   | Offers waiting for this business                                               |
-| POST `/v1/passed-jobs/{offerId}/accept`, `/decline` | `job.assign`              | 409 `job_not_open` when someone else has it                                    |
-| POST `/v1/jobs/{jobId}/give-back`              | `job.assign`                   | Receiver only, with a reason                                                   |
-| GET `/v1/partner-balances`                     | `balance.view_all`             | Each sender: total, jobs, settle-ups                                           |
-| DELETE `/v1/partners/{partnerId}`              | `team.manage`                  | Stop getting jobs in the app                                                   |
+| Route                                               | Access                         | Does                                                                          |
+| --------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------- |
+| POST `/j/{token}/to-business`                       | The page's browser             | Makes the one-time code, sends the browser to the web app                     |
+| GET `/v1/passed-jobs/take?code`                     | Any account                    | Type, time, city, share, and the businesses the caller can put it in          |
+| POST `/v1/passed-jobs/take`                         | `job.assign` and `team.manage` | `Idempotency-Key`, code, `businessId`: links and makes the copy. 201, its job |
+| POST `/v1/jobs/{jobId}/links`                       | as today                       | For a linked person the answer has no url: `sentTo: "app"`                    |
+| GET `/v1/passed-jobs`                               | `job.assign`                   | Offers waiting for this business                                              |
+| POST `/v1/passed-jobs/{offerId}/accept`, `/decline` | `job.assign`                   | 409 `job_not_open` when someone else has it                                   |
+| POST `/v1/jobs/{jobId}/give-back`                   | `job.assign`                   | Receiver only, with a reason                                                  |
+| GET `/v1/partner-balances`                          | `balance.view_all`             | Each sender: total, jobs, settle-ups                                          |
+| DELETE `/v1/partners/{partnerId}`                   | `team.manage`                  | Stop getting jobs in the app                                                  |
 
 - A job's answer gets an optional `passedFrom` (sender's name, phone, share, state) for the receiver, and `passedTo` (name, share, the tech's
   first name) for the sender. Shares need `team.manage`
