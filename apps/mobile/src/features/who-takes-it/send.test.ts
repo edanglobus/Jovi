@@ -45,6 +45,7 @@ async function setUp(answers: Parameters<typeof fakeCall>[0]) {
     client,
     businessId: BUSINESS,
     jobId: JOB,
+    checkMove: async () => "go",
     jobTitle: () => JOB_TITLE,
     done,
     alert,

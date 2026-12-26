@@ -3,7 +3,17 @@ import type { JobDetail } from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bad, fakeRoutes, good, leave, never, open, seen, start } from "../../../test/screen.fake";
-import { BUSINESS, CARLOS, carlos, DANI, daniBusy, freeTechs, JOB, jobDetail } from "./fake-who";
+import {
+  BUSINESS,
+  CARLOS,
+  carlos,
+  DANI,
+  daniBusy,
+  freeTechs,
+  JOB,
+  jobDetail,
+  MIKE,
+} from "./fake-who";
 import { changeTechRoute } from "./routes";
 import { WhoTakesItScreen } from "./screens/WhoTakesItScreen";
 
@@ -97,6 +107,38 @@ describe("the sheet on a held job", () => {
       expect(kept).toEqual([false, 0]);
     },
   );
+
+  it("Given the tech left for the job after the sheet was read, when Move is pressed, then it asks first", async () => {
+    const { page, api, moves } = await openSheet();
+    api.routes.getJobDetail = () => good({ job: jobDetail({ ...held, status: "on_the_way" }) });
+
+    await page.press("Move");
+
+    expect(page.words()).toContain("Dani is on the way");
+    expect(moves()).toEqual([]);
+  });
+
+  it("Given another tech got the job after the sheet was read, when Move is pressed, then nothing is sent and it says so", async () => {
+    const { page, api, moves } = await openSheet();
+    api.routes.getJobDetail = () => good({ job: jobDetail({ ...held, techId: MIKE }) });
+
+    await page.press("Move");
+
+    expect(page.red()).toHaveLength(1);
+    expect(moves()).toEqual([]);
+  });
+
+  it("Given the person takes the job from themselves, then no question says they get a message", async () => {
+    const { page } = await openSheet({ ...held, status: "arrived", techId: seen.userId });
+
+    await page.press("Move");
+    const move = page.text();
+    await page.press("Keep Dani");
+    await page.press(TAKE_BACK);
+
+    expect(move).toContain("Move the job to Carlos Mendez?");
+    expect(`${move} ${page.text()}`).not.toContain("Dani gets a message");
+  });
 
   it("Given Take back, when pressed, then it asks first, then `takeBackJob` is sent with no tech", async () => {
     const { page, moves } = await openSheet();

@@ -7,6 +7,7 @@
 - [x] Given the sheet on a held job, then it is titled "Change the tech", the holder is first with no button, the others have Move, and there is no offer
 - [x] Given an accepted job, when Move is pressed, then `takeBackJob` is sent once with that tech, the sheet closes and says who has it
 - [x] Given a job on the way or arrived, when Move is pressed, then it asks first; Keep sends nothing, Move sends it
+- [x] Given the tech left for the job, or lost it, after the sheet was read, when Move is pressed, then it asks first, or says the job changed and sends nothing
 - [x] Given Take back, when pressed, then it asks first, then `takeBackJob` is sent with no tech
 - [x] Given the new tech is busy, then the overlap question shows, and Assign anyway sends the move with `allowOverlap`
 - [x] Given the job lost its tech meanwhile, then the sheet is the assign list; given it was closed, then it says so

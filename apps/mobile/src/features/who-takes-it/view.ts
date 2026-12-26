@@ -15,7 +15,7 @@ import { lengthText, overlapDialog, shortTime, timeSpan } from "../job-time";
 import { offThroughText } from "../time-off";
 import { failureText } from "./failure";
 import type { WhoRead } from "./read";
-import { isHeld } from "./routes";
+import { isHeld, isUnderway } from "./routes";
 import type { SendState } from "./send";
 
 export interface TechRow {
@@ -211,33 +211,36 @@ function offerOf({ free, job, unavailableIds }: WhoRead, send: SendState, selfId
   };
 }
 
-const ASK_TITLES = {
-  on_the_way: "whoTakesIt.ask.onTheWay",
-  arrived: "whoTakesIt.ask.arrived",
-} as const;
-
 /** Null while the job waits for a tech. */
-function moveOf({ job }: WhoRead, send: SendState): MoveView | null {
+function moveOf({ job }: WhoRead, send: SendState, selfId: string | null): MoveView | null {
   const { status } = job;
   if (!isHeld(status)) return null;
   const { asking, sending, isDone } = send;
   const loading = sending?.kind === "takeBack";
   const holder = job.techName ?? t("whoTakesIt.theTech");
-  const asks = status === "on_the_way" || status === "arrived";
+  const asks = isUnderway(status);
+  // Nobody gets a message about what they did themselves.
+  const isTold = job.techId !== selfId;
   const keep = t("whoTakesIt.ask.keep", { holder });
   let ask: MoveView["ask"] = null;
   if (asking?.kind === "takeBack") {
     ask = {
       title: t("whoTakesIt.ask.takeBack", { holder }),
-      body: t("whoTakesIt.ask.takeBackBody", { holder }),
+      body: isTold
+        ? t("whoTakesIt.ask.takeBackBody", { holder })
+        : t("whoTakesIt.ask.takeBackBodySelf"),
       keep,
       go: t("whoTakesIt.ask.takeBackGo"),
     };
-  } else if (asking && asks) {
+  } else if (asking) {
     const { name } = asking.tech;
     ask = {
-      title: t(ASK_TITLES[status], { holder }),
-      body: t("whoTakesIt.ask.moveBody", { holder, name }),
+      title: t(status === "arrived" ? "whoTakesIt.ask.arrived" : "whoTakesIt.ask.onTheWay", {
+        holder,
+      }),
+      body: isTold
+        ? t("whoTakesIt.ask.moveBody", { holder, name })
+        : t("whoTakesIt.ask.moveBodySelf", { name }),
       keep,
       go: t("whoTakesIt.moveTo", { name }),
     };
@@ -255,13 +258,11 @@ function moveOf({ job }: WhoRead, send: SendState): MoveView | null {
 
 function noteOf({ job }: WhoRead, selfId: string | null, isMove: boolean): string {
   if (!isMove) return t("whoTakesIt.note");
-  return job.techName && job.techId !== selfId
-    ? t("whoTakesIt.moveNote", { holder: job.techName })
-    : t("whoTakesIt.moveNoteSelf");
+  return t(job.techId === selfId ? "whoTakesIt.moveNoteSelf" : "whoTakesIt.moveNote");
 }
 
 function listView(data: WhoRead, { send, selfId, now }: ViewInput): ListView {
-  const move = moveOf(data, send);
+  const move = moveOf(data, send, selfId);
   const offer = move ? null : offerOf(data, send, selfId);
   return {
     kind: "list",

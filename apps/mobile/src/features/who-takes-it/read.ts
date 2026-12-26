@@ -10,6 +10,7 @@ import {
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
+import { isHeld, isUnderway } from "./routes";
 
 export interface WhoRead {
   free: FreeTechs;
@@ -46,3 +47,12 @@ export const whoReadOptions = (options: {
     gcTime: 0,
   });
 };
+
+/** Before a move that asks nothing: "ask", the tech is on the way or there by now; "changed", they lost the job. */
+export type MoveCheck = "go" | "ask" | "changed";
+
+export function moveCheck(shown: WhoRead | undefined, now: WhoRead): MoveCheck {
+  const { status, techId } = now.job;
+  if (!isHeld(status) || techId !== shown?.job.techId) return "changed";
+  return isUnderway(status) ? "ask" : "go";
+}

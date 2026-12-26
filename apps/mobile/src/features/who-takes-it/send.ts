@@ -1,6 +1,5 @@
 // The sheet's calls (B377, B770), one at a time: assign one tech, offer to all free ones, or move a job
-// a tech holds. The API
-// decides; this sends, sorts the answers and says what a late one means.
+// a tech holds. The API decides; this sends, sorts the answers and says what a late one means.
 // Spec: agent-os/specs/2026-12-23-1046-who-should-take-it
 import {
   type ApiClient,
@@ -14,6 +13,7 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { t } from "../../i18n";
 import { failureText } from "./failure";
+import type { MoveCheck } from "./read";
 
 export interface PickedTech {
   id: string;
@@ -42,7 +42,9 @@ export interface SendState {
 type Details = Parameters<typeof refusedTechIds>[0];
 
 type Send =
-  | { kind: "assign" | "move"; tech: PickedTech; allowOverlap: boolean }
+  | { kind: "assign"; tech: PickedTech; allowOverlap: boolean }
+  /** `hasAsked`: the person said yes to taking it from someone on the way or at the door. */
+  | { kind: "move"; tech: PickedTech; allowOverlap: boolean; hasAsked: boolean }
   | { kind: "takeBack" }
   | { kind: "offer"; techIds: readonly string[] };
 
@@ -70,6 +72,8 @@ export function createSendFlow(options: {
   client: Pick<QueryClient, "invalidateQueries">;
   businessId: string;
   jobId: string;
+  /** Reads the job again: the tech may be on the way since the list was read (B770). */
+  checkMove: () => Promise<MoveCheck>;
   /** Names the job in a late alert. */
   jobTitle: () => string;
   /** It worked and the sheet is still open: say the text and close. */
@@ -146,12 +150,23 @@ export function createSendFlow(options: {
     if (CHANGED.has(error.code)) readAgain();
   };
 
+  /** False: the job is not as the list showed it, so a move waits for a yes or stops. */
+  async function isStillOn(send: Send): Promise<boolean> {
+    if (send.kind !== "move" || send.hasAsked) return true;
+    const check = await options.checkMove();
+    if (check === "go") return true;
+    if (hasLeft || check === "changed") onFailure(send, { code: "illegal_status_change" });
+    else set({ sending: null, asking: { kind: "move", tech: send.tech } });
+    return false;
+  }
+
   async function run(send: Send): Promise<void> {
     if (state.sending || state.isDone) return;
     last = send;
     const sending: Sending =
       "tech" in send ? { kind: send.kind, techId: send.tech.id } : { kind: send.kind };
     set({ sending, overlap: null, asking: null, failed: null });
+    if (!(await isStillOn(send))) return;
     const result = await call(send);
     if (result.ok) {
       set({ sending: null, isDone: !hasLeft });
@@ -174,19 +189,22 @@ export function createSendFlow(options: {
     /** `asks`: someone is on the way or at the door, so the person says yes first. */
     async move(tech: PickedTech, asks: boolean): Promise<void> {
       if (asks) set({ asking: { kind: "move", tech } });
-      else await run({ kind: "move", tech, allowOverlap: false });
+      else await run({ kind: "move", tech, allowOverlap: false, hasAsked: false });
     },
     /** To no tech: always asks first. */
     takeBack: () => set({ asking: { kind: "takeBack" } }),
     keepTech: () => set({ asking: null }),
     async goOn(): Promise<void> {
       const { asking } = state;
-      if (asking) await run(asking.kind === "move" ? { ...asking, allowOverlap: false } : asking);
+      if (!asking) return;
+      const isMove = asking.kind === "move";
+      await run(isMove ? { ...asking, allowOverlap: false, hasAsked: true } : asking);
     },
     async assignAnyway(): Promise<void> {
-      if (!state.overlap) return;
-      const kind = last?.kind === "move" ? "move" : "assign";
-      await run({ kind, tech: state.overlap, allowOverlap: true });
+      const { overlap: tech } = state;
+      if (!tech) return;
+      const again = { tech, allowOverlap: true };
+      await run(last?.kind === "move" ? { ...last, ...again } : { kind: "assign", ...again });
     },
     pickAnother: () => set({ overlap: null }),
     offer: (techIds: readonly string[]) => run({ kind: "offer", techIds }),

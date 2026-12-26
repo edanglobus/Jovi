@@ -92,7 +92,7 @@ A page about one thing (B378, `phone-tech-job.png`):
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                 |
 | `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
-| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read, no button                                                                                     |
+| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read; `copy?` `{spoken, onPress, done}`: a press copies it (B772)                                   |
 
 `useRoomy()` (`src/use-roomy.ts`) is false when large text would cut words side by side: stack them then.
 

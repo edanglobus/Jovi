@@ -27,6 +27,10 @@ export const whoTakesItRoute = (
 export const isHeld = (status: JobStatus): boolean =>
   (activeJobStatuses as readonly JobStatus[]).includes(status);
 
+/** On the way or arrived: taking the job away is asked first (B770). */
+export const isUnderway = (status: JobStatus): boolean =>
+  status === "on_the_way" || status === "arrived";
+
 /** The same sheet, to move the job to another tech or take it back (B770); null: no Change button. */
 export const changeTechRoute = (
   job: { id: string; status: JobStatus },
