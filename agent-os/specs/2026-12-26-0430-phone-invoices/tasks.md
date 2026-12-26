@@ -1,7 +1,7 @@
 # Tasks: the invoice on the phone (B563)
 
 Status: done
-Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-26. Sources: V0 acceptance F16, `phone-invoice.png`, and the
+Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-26. Sources: `product-spec.md` F16, backlog row B563, `phone-invoice.png`, and the
 specs of B335, B336 and B562
 
 - [x] 1. Red: shared rules, `Dialog`, the page and the card over a fake API

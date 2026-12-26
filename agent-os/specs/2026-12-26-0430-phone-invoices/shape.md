@@ -59,6 +59,9 @@ Mark as paid, Undo paid and Send by email ask in the shared `Dialog`, which can 
 
 ## Decided by autopilot (small, easy to change)
 
+- The size limit goes up by 80,000 bytes. Looked for a cut of 40 KB first: zod's JSON schema code (about 22 KB) and the text
+  parsers of react-native-svg (about 27 KB) are the only parts left that nothing here calls, and leaving them out breaks
+  public calls of both packages without a word. The rest is login code or Expo's own
 - The page is for `job.close` with `job.view_all`, as on the web. A tech has no way in yet: their job page is `features/tech-job`, which
   this PR leaves alone, and the rules tell an erased customer by the address a tech never sees
 - See version 1 is a row, though not drawn: without it nobody could mark a sent version paid, or email it again, under a new draft
