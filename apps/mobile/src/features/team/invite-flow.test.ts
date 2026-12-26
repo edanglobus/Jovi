@@ -14,7 +14,7 @@
 //     share { label, follow, custom } (props of ShareChoices), message { title, body }, person { name, line },
 //     ways [{ key, label, disabled }], main { label, loading }, cancel { label, disabled, dialog }
 //     (a part that does not show is null, ways is empty)
-import type { InviteChannel, PendingInvite } from "@jovi/shared";
+import { type InviteChannel, type PendingInvite, splitPhone } from "@jovi/shared";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -780,6 +780,13 @@ describe("a waiting invite", () => {
     );
     expect(digits(luis.flow.view().contact?.value)).toMatch(/^1?5125550163$/);
     expect([...tom.sent, ...luis.sent]).toEqual([]);
+  });
+
+  it("Given a waiting invite to a phone of another country, then the field has its code and number", async () => {
+    const { flow } = await setUp({}, { invite: luisInvite({ phone: "+972501234567" }) });
+
+    const { code, number } = splitPhone(flow.view().contact?.value ?? "");
+    expect([code, digits(number)]).toEqual(["972", "501234567"]);
   });
 
   it("Given Send a new link, then the invite is resent with the picked channel and the contact in the field, and the ready step shows", async () => {

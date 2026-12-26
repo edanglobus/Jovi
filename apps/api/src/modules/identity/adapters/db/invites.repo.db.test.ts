@@ -298,4 +298,35 @@ describe("the invite went to another phone than the tech's own", () => {
 
     await world.preview(second, 404);
   });
+
+  it("Given the same join twice at once with a phone, then both answer the business", async () => {
+    const world = setup();
+    const shop = await brightHome(world);
+    const { link } = await world.invite(shop, { channel: "whatsapp", phone: SENT_TO });
+    const tech = await world.signUp(address("ann"), "Ann Lee");
+    const join = () => world.join(inviteTokenFrom(link), tech, "+15125550178");
+
+    const answers = await Promise.all([join(), join(), join()]);
+
+    expect(answers.map(({ business }) => business.id)).toEqual([shop.id, shop.id, shop.id]);
+  });
+
+  it("Given a tech who changes their phone as they join, then an open link to the old one closes there, and stays open in a business that is not theirs", async () => {
+    const world = setup();
+    const shop = await brightHome(world);
+    const other = await brightHome(world);
+    const oldPhone = "+15125550181";
+    const tech = await world.signUp(address("ann"), "Ann Lee");
+    const firstJob = await brightHome(world);
+    const first = await world.invite(firstJob, { channel: "text", phone: SENT_TO });
+    await world.join(inviteTokenFrom(first.link), tech, oldPhone);
+    const here = await world.invite(shop, { channel: "text", phone: oldPhone });
+    const there = await world.invite(other, { channel: "text", phone: oldPhone });
+    const byEmail = await world.invite(shop, { channel: "email", email: address("ann") });
+
+    await world.join(inviteTokenFrom(byEmail.link), tech, "+15125550183");
+
+    await expect(world.preview(inviteTokenFrom(here.link))).rejects.toThrow();
+    await expect(world.preview(inviteTokenFrom(there.link))).resolves.toBeDefined();
+  });
 });

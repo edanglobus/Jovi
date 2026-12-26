@@ -1473,3 +1473,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [testing] (#983, #985) `pnpm structure` and `pnpm boundaries` refuse red tests too (a test with no source file next to it, a fake imported from `integrations/`) -> run both in the red step
 - 2026-12-26 [db] (#983) a new function that `jovi_api` may run turns `business_isolation.sql` red, and the item's own pgTAP file does not show it -> add it to the list there in the red step
 - 2026-12-26 [db] (#985) `jsonb::text` orders keys by length, then by letter, so a test that compared it with a typed text failed -> write the expected value as `'...'::jsonb::text`
+- 2026-12-26 [db] (invite phones) an invite's phone was copied to a tech with no phone, but a link can go to anyone's phone -> a contact someone else typed never becomes the person's own; ask them
+- 2026-12-26 [ui] (invite phones) a class with a color the theme lacks (`border-border-subtle`) draws black and nothing fails -> look at the story, and use `border-default`, `strong` or `brand`

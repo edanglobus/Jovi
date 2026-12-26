@@ -3,7 +3,7 @@
 -- Spec: agent-os/specs/2026-12-26-1615-phone-any-country
 -- Expand only: the one-argument join_invite stays for the version already running.
 
--- Copy of 20261226120000 (join_invite), changed only at "the invite's phone".
+-- Copy of 20261226120000 (join_invite), changed at the lock on the user and at "the invite's phone".
 create function identity.join_invite(token_hash bytea, own_phone text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -23,7 +23,8 @@ begin
   perform 1 from identity.memberships m where m.user_id = caller order by m.id for update;
   -- B356: the user row next, before the invite row, in delete_my_account's order (memberships,
   -- user, invites), so a delete either comes first (we see deleted_at) or waits for our membership.
-  select * into person from identity.users u where u.id = caller for share;
+  -- Not `for share`: the row may change below, and two joins at once would wait on each other.
+  select * into person from identity.users u where u.id = caller for no key update;
 
   select * into invite from identity.invites i where i.token_hash = join_invite.token_hash
      for update;
@@ -55,6 +56,15 @@ begin
 
     -- The invite's phone is only where the link went: it may be another person's or a private one.
     -- The person's own is what they gave now; none given keeps what they have.
+    if own_phone is distinct from person.phone and own_phone is not null then
+      -- Ending a membership closes the invites to the person's phone, and the old one is lost here.
+      update identity.invites i set deleted_at = now()
+       where i.phone = person.phone and i.id <> invite.id
+         and i.deleted_at is null and i.used_at is null
+         and (i.business_id = invite.business_id
+              or i.business_id in (select m.business_id from identity.memberships m
+                                    where m.user_id = caller and m.active and m.deleted_at is null));
+    end if;
     if own_phone is not null or person.name is null then
       update identity.users u
          set phone = coalesce(own_phone, u.phone), name = coalesce(u.name, invite.name)

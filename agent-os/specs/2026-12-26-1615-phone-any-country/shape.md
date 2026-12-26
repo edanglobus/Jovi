@@ -39,4 +39,5 @@ the one the tech is working with".
 
 ## Out of scope
 
-The phone of a customer or of the business: they still take another country with a typed `+`.
+The phone of a customer or of the business: they still take another country with a typed `+`. Deleting an account
+still clears every invite to a phone that person's invites went to, also one waiting for somebody else.

@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-22-2345-invite-channels
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(42);
 
 -- Fixtures, written as the database owner. Olive owns Key Pro (default 40%), Ann is its tech and
 -- logs in with ann@example.com, Bob owns Bob Locks. Tia has an account with her own phone.
@@ -188,6 +188,30 @@ select is((select count(*)::int from identity.invites
             where email = 'nia@example.com' or (token_hash = pg_temp.hash('nia-3') and name is not null)),
   0, 'deleting the account clears the email from every invite');
 select ok(not pg_temp.is_open('nia-3'), 'and closes them');
+
+-- Where the invite they joined with went counts too, not only their own phone and email
+-- (agent-os/specs/2026-12-26-1615-phone-any-country). Kay joins A by an email that is not hers.
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000477c3');
+insert into identity.users (id, name) values ('00000000-0000-0000-0000-0000000477c3', 'Kay');
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000477a0');
+select pg_temp.ask('email', null, 'shop@example.com', 'Kay', 'kay-1');
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000477c3');
+select identity.join_invite(pg_temp.hash('kay-1'), '+15550477055');
+reset role;
+insert into identity.invites (business_id, phone, email, channel, name, tech_percent, token_hash, expires_at, invited_by)
+values
+  ('00000000-0000-0000-0000-00000004770a', null, 'shop@example.com', 'email', 'Kay', 40, pg_temp.hash('kay-2'),
+   now() + interval '1 day', '00000000-0000-0000-0000-0000000477a0'),
+  ('00000000-0000-0000-0000-00000004770b', null, 'shop@example.com', 'email', 'Kay', 40, pg_temp.hash('kay-3'),
+   now() + interval '1 day', '00000000-0000-0000-0000-0000000477b0'),
+  ('00000000-0000-0000-0000-00000004770a', '+15550477056', null, 'text', 'Lea', 40, pg_temp.hash('lea-1'),
+   now() + interval '1 day', '00000000-0000-0000-0000-0000000477a0');
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000477c3');
+select identity.leave_business('00000000-0000-0000-0000-00000004770a');
+reset role;
+select ok(not pg_temp.is_open('kay-2'), 'leaving closes a second link to where the first one went');
+select ok(pg_temp.is_open('kay-3'), 'not the one of another business');
+select ok(pg_temp.is_open('lea-1'), 'and not another person''s');
 
 select * from finish();
 rollback;
