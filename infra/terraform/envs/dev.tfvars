@@ -19,8 +19,7 @@ api = {
   max_instances       = 1
   log_level           = "debug"
   sms_provider        = "fake"
-  # Real pushes through Expo since 2026-12-26 (B326). Apple's push key is in the Expo project.
-  push_provider       = "expo"
+  push_provider       = "expo" # B326: Apple's push key is in the Expo project
   deletion_protection = false
   # The web's API base and email links (B125). Same origin as the web (ADR 0021).
   public_api_url = "https://dev.servlex.app"
