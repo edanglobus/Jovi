@@ -20,6 +20,7 @@ vi.mock("../board", () => ({
   useBoards: () => [],
   useMayShowGetStarted: () => false,
 }));
+vi.mock("../notifications", () => ({ useAskAfterJoining: () => undefined }));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
 vi.mock("../team", () => ({
   JoinTeamCard: () => null,

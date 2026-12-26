@@ -1390,6 +1390,8 @@ export const en = {
   "notifications.explainer.title": "Don't miss a job",
   "notifications.explainer.body":
     "Your businesses send new jobs as notifications. The first tech to accept gets the job.",
+  "notifications.explainer.ownerBody":
+    "Know what happens with your jobs, also when the app is closed.",
   "notifications.explainer.lockScreen": "Accept from the lock screen",
   "notifications.explainer.lockScreenBody": "No need to open the app",
   "notifications.explainer.onlyJobs": "Only job alerts",
