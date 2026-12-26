@@ -163,7 +163,7 @@ npx expo-doctor              # diagnose dependency and config issues
   (`uniwind-colors.js`, B575). The contract's docs (`summary`, `when`, `.describe()`, `buildOpenApi`) are empty
   there too (`smaller-code.js`, B624)
 - Also not on the phone (B715): zod's JSON Schema writer, so a schema's own limits (`name.minLength`, `cents.minValue`)
-  throw there, and react-native-svg's `SvgXml`, `SvgUri` and filters. `scripts/phone-size-cuts.test.mjs` guards both
+  throw there ("processors.… is not a function"; `["~standard"]` too), and react-native-svg's `SvgXml`, `SvgUri` and filters. `scripts/phone-size-cuts.test.mjs` guards both
 - What fills the bundle (B715, 5.83 MB): our screens 1.2 MB, pictures 0.83, react-native 0.7, expo-router 0.6, `@jovi/shared` 0.3.
   Every function costs about 48 bytes on top of its code, and Expo makes one per exported name. So a door that only has
   `export { a, b } from "./file"` lines becomes one loop (`smaller-code.js`, 57 KB less): keep other code, `as` and `*` out of

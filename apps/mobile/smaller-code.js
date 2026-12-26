@@ -55,7 +55,7 @@ const smallDoor = ({ template }) => ({
     Program(path) {
       const code = path.node.body.filter((line) => line.exportKind !== "type");
       const lines = code.map(passedOn);
-      // A door with code of its own stays as it is.
+      // A door with code of its own stays as it is. A line that passes on no name (`export {}`) goes.
       if (lines.length === 0 || lines.includes(undefined)) return;
       const files = lines.filter(([, names]) => names.length > 0);
       // As Expo does it: every name is there before the first file loads, for files that load each

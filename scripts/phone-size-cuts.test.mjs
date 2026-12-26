@@ -463,16 +463,22 @@ describe("zod's JSON Schema writer on the phone (B715)", () => {
 
   it("Given the code of the phone app, `@jovi/ui` and `@jovi/shared`, when it is scanned, then only openapi.yaml's writer uses it, and nothing reads a schema's own limits", () => {
     const uses =
-      /\b(toJSONSchema|JSONSchemaGenerator)\b|["']~standard["']|\.(minLength|maxLength|minValue|maxValue|isInt|minDate|maxDate)\b/;
+      /\b(toJSONSchema|JSONSchemaGenerator)\b|["']~standard["']|\.(minLength|maxLength|minValue|maxValue|isInt|minDate|maxDate)\b|\.format\b(?!\s*\()/;
 
     const found = phoneCode()
       .filter((path) => !/\.test\.tsx?$/.test(path) && !path.startsWith("packages/ui/src/web/"))
       .filter((path) => uses.test(readFileSync(join(root, path), "utf8")));
 
     assert.deepEqual(found, ["packages/shared/src/contract/openapi.ts"]);
-    for (const code of ["z.toJSONSchema(job)", 'job["~standard"]', "name.maxLength"]) {
+    for (const code of [
+      "z.toJSONSchema(job)",
+      'job["~standard"]',
+      "name.maxLength",
+      "name.format",
+    ]) {
       assert.ok(uses.test(code), code);
     }
+    assert.ok(!uses.test("dates.format(day)"));
   });
 });
 
