@@ -1,14 +1,13 @@
-// The part under "Add price, notes or source": what most calls don't need. Hide keeps what is typed.
-import { leadSources, optionalFields, taxRateText } from "@jovi/shared";
+// The part under "Add price, email or source": what most calls don't need. Hide keeps what is typed.
+import { leadSources, taxRateText } from "@jovi/shared";
 import { Checkbox, ChoiceChips, FormNote, Input, MoreRow } from "@jovi/ui";
 import { View } from "react-native";
 import { t } from "../../../i18n";
 import { draftLength, moreLabel, type NewJobDraft, usualPrice } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { CustomFields } from "./CustomFields";
 import { LengthChips } from "./LengthChips";
 
-type Fields = Pick<NewJobForm, "errors" | "jobType" | "more" | "setCustomField" | "update">;
+type Fields = Pick<NewJobForm, "errors" | "jobType" | "more" | "update">;
 
 /**
  * `isOwn`: a tech's Add a job (B436), with no tax, length, source or urgent: those are the owner's to
@@ -31,11 +30,10 @@ export function MorePart({
     <MoreRow
       open={more.isOpen}
       onOpenChange={more.setOpen}
-      label={moreLabel(draft, jobType, isOwn)}
+      label={moreLabel(draft, isOwn)}
       title={t(isOwn ? "addJob.more.title" : "newJob.more.title")}
       hideLabel={t("newJob.more.hide")}
     >
-      <CustomFields form={form} draft={draft} fields={optionalFields(jobType)} />
       <Input
         label={t("newJob.price")}
         value={draft.price}
@@ -86,14 +84,6 @@ export function MorePart({
         autoCorrect={false}
         maxLength={254}
         ltr
-      />
-      <Input
-        label={t("newJob.notes")}
-        placeholder={t("newJob.notes.placeholder")}
-        value={draft.notes}
-        onChangeText={(value) => form.update("notes", value)}
-        error={errors.notes}
-        multiline
       />
       {isOwn ? null : <OwnerRows form={form} draft={draft} />}
     </MoreRow>

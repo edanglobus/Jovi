@@ -1100,8 +1100,6 @@ export {
   hasMoreValue,
   isLastAddress,
   type MoreValues,
-  optionalFields,
-  requiredFields,
   shownJobTypes,
   type TypedFields,
   todayIn,
