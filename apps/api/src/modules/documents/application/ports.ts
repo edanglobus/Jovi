@@ -170,6 +170,8 @@ export interface PdfPort {
     missing: number;
     /** Why the file has no logo although it got one. */
     logoLeftOut?: string;
+    /** The class name of the error that drawing it threw. */
+    logoError?: string;
   }>;
 }
 

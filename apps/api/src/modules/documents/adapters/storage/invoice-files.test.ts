@@ -149,6 +149,7 @@ function setup() {
     readerOn: true,
     /** What the writer says when it can't use the logo it got. */
     leftOut: undefined as string | undefined,
+    drawError: {} as { logoError?: string },
   };
   /** Each path the logo's bytes were asked of. */
   const logoReads: string[] = [];
@@ -222,7 +223,7 @@ function setup() {
         if (noPdf && document.status.includes(noPdf.status ?? "")) throw noPdf.error;
         const built = await pdf.write(document as Parameters<typeof pdf.write>[0]);
         if (!logo) return built;
-        if (leftOut) return { ...built, logoLeftOut: leftOut };
+        if (leftOut) return { ...built, logoLeftOut: leftOut, ...world.drawError };
         const marked = `${new TextDecoder().decode(built.bytes)} logo=${new TextDecoder().decode(logo)}`;
         return { ...built, bytes: new TextEncoder().encode(marked) };
       },
@@ -645,6 +646,7 @@ describe("the business logo on the emailed invoice", () => {
 
   it.each([
     ["logo_missing", { logoPath: null }],
+    ["logo_missing", { readLogo: failing(new StorageRefused("logo_read", 404)) }],
     ["logo_unreadable", { readLogo: failing(new StorageUnavailable("logo_read", 503)) }],
     ["logo_not_drawn", { leftOut: "logo_not_drawn" }],
     ["logo_too_big", { leftOut: "logo_too_big" }],
@@ -664,6 +666,17 @@ describe("the business logo on the emailed invoice", () => {
       }
     },
   );
+
+  it("Given the logo could not be drawn, when the item logs, then the line has the error's class name too", async () => {
+    const { world, runItem, lines } = setup();
+    Object.assign(world, { leftOut: "logo_not_drawn", drawError: { logoError: "RangeError" } });
+
+    await runItem(withLogo());
+
+    expect(logoLines(lines)).toMatchObject([
+      { fields: { ...IDS, reason: "logo_not_drawn", errorName: "RangeError" } },
+    ]);
+  });
 
   it("Given the job is told to stop while the logo is read, when the item runs, then nothing is saved or emailed", async () => {
     const { world, runWithSignal, logoReads, savedLogos, tried } = setup();

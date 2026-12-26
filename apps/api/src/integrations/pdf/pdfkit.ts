@@ -266,6 +266,10 @@ async function bytesOf(pdf: Pdf): Promise<Uint8Array> {
   return new Uint8Array(Buffer.concat(chunks));
 }
 
+/** Never the message: it may show the picture's data. pdfkit also throws plain strings. */
+const classNameOf = (error: unknown) =>
+  error instanceof Error ? error.constructor.name : typeof error;
+
 export function createPdfKitWriter(): PdfWriter {
   // Read and parsed now, so a missing or broken font stops the start, not the first invoice.
   const fonts = createFonts();
@@ -286,16 +290,17 @@ export function createPdfKitWriter(): PdfWriter {
   return {
     async write(document, logo = null) {
       if (!logo) return build(document, null);
-      let logoLeftOut: BuiltPdf["logoLeftOut"] = "logo_not_drawn";
+      let why: Pick<BuiltPdf, "logoLeftOut" | "logoError"> = { logoLeftOut: "logo_not_drawn" };
       if (await isDrawable(logo)) {
         try {
           return await build(document, logo);
         } catch (error) {
           // Not the logo's fault? Then the build without it throws the same.
-          if (error instanceof PdfTooBig) logoLeftOut = "logo_too_big";
+          if (error instanceof PdfTooBig) why = { logoLeftOut: "logo_too_big" };
+          else why.logoError = classNameOf(error);
         }
       }
-      return { ...(await build(document, null)), logoLeftOut };
+      return { ...(await build(document, null)), ...why };
     },
   };
 }

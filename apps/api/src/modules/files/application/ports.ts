@@ -1,5 +1,5 @@
 // What the files use cases need from the outside. Adapters implement these.
-import type { Attachment, AttachmentKind } from "@jovi/shared";
+import type { Attachment, AttachmentKind, Result } from "@jovi/shared";
 
 /** Where a file lives in Storage. */
 export interface FileTarget {
@@ -173,6 +173,10 @@ export interface LogosRepo {
 export interface LogoSigner {
   readonly on: boolean;
   read(target: FileTarget, seconds: number): Promise<Signed>;
-  /** The file itself; null when Storage refuses, is down or the signal stops it. */
-  bytes(target: FileTarget, signal: AbortSignal): Promise<Uint8Array | null>;
+  /** The file itself. Missing: Storage no longer has it. Unreadable: Storage refuses, is down or the
+   * signal stops it. */
+  bytes(
+    target: FileTarget,
+    signal: AbortSignal,
+  ): Promise<Result<Uint8Array, "logo_missing" | "logo_unreadable">>;
 }

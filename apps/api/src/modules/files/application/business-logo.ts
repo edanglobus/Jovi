@@ -138,6 +138,5 @@ export const readInvoiceLogo =
     const target = await logos.forInvoice(businessId, logoId);
     if (target === null) return err("logo_missing");
     const within = AbortSignal.any([signal, AbortSignal.timeout(INVOICE_LOGO_TIMEOUT_MS)]);
-    const bytes = await reader.bytes(target, within);
-    return bytes ? ok(bytes) : err("logo_unreadable");
+    return reader.bytes(target, within);
   };

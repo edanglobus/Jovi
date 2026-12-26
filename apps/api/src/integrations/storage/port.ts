@@ -57,7 +57,8 @@ export interface LogoReader {
   /** The https origin the signed links point to, for the receipt page CSP; null when off. */
   readonly origin: string | null;
   signRead(input: { bucket: string; path: string; seconds: number }): Promise<SignedLink>;
-  /** The whole file, at most LOGO_MAX_BYTES. The key only signs; the file comes from the link. */
+  /** The whole file, at most LOGO_MAX_BYTES. The key only signs; the file comes from the link.
+   * StorageRefused with status 404: the file is gone. */
   read(input: { bucket: string; path: string; signal: AbortSignal }): Promise<Uint8Array>;
 }
 

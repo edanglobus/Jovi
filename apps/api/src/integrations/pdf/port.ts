@@ -24,6 +24,8 @@ export interface BuiltPdf {
   missing: number;
   /** Why the file has the business name only although it got a logo. Not set: it is drawn. */
   logoLeftOut?: "logo_not_drawn" | "logo_too_big";
+  /** Set when drawing the logo threw: the error's class name only, safe to log. */
+  logoError?: string;
 }
 
 export interface PdfWriter {

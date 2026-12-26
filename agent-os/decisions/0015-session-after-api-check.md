@@ -87,9 +87,10 @@ These are hard requirements, each becomes an acceptance line:
   when the export is queued (more moving parts, and the link lasts only 2 hours)
 - **Fourth allowed use (B318, approved by Edan on #574, 2026-12-21):** the logo reader in
   `integrations/storage` (`LogoReader`, its own port and adapter, `sb_secret_` only), given
-  only to the `/logo/{token}` route, never to other request-path code. Read-only: it only signs
-  300-second read links for the private `logos` bucket, for customer emails and the receipt
-  page (no signed-in person there). The adapter refuses any other bucket and any write before
+  only to the files module, for the `/logo/{token}` route and, since B454, the invoice PDF of the
+  `documents.email_invoice` queue handler (below); never to other request-path code. Read-only: it
+  signs read links of at most 300 seconds for the private `logos` bucket, for customer emails and
+  the receipt page (no signed-in person there). The adapter refuses any other bucket and any write before
   calling Storage. Token rules (sealed, one business's current logo, same 404 for a bad token
   and a missing logo) are in the business-logo spec's acceptance.md. Rejected
   option: an anon read policy on `logos` (the bucket would be readable without the API)
@@ -102,8 +103,8 @@ These are hard requirements, each becomes an acceptance line:
   People read a PDF with a link signed with their own token, checked by Storage RLS
 - **Invoice PDF for the fourth use (B454, approved by Edan on 2026-12-22, recorded on #714):** the
   logo reader may also be used while the documents module's `documents.email_invoice` queue handler
-  makes the invoice PDF. This is the only addition to the "only to the `/logo/{token}` route" rule
-  above; no other queue or request-path code gets it. No new key: read-only, `logos` only, one of the
+  makes the invoice PDF. This is the only use next to the `/logo/{token}` route; no other queue or
+  request-path code gets it. No new key: read-only, `logos` only, one of the
   business's own logos. `LogoReader.read` signs a 60-second link with the key and gets the file's bytes from
   that link without it, at most 2 MB. Which logo: the one the email was asked with, also when it was replaced
   since (Edan on 2026-12-26, #795), never one the owner removed (`files.logo_for_invoice`). The public

@@ -34,7 +34,14 @@ export interface SupabaseSecretKeyDeps {
 const uploadBody = z.object({ url: z.string().min(1) });
 const readBody = z.object({ signedURL: z.string().min(1) });
 const UPLOAD_STEP = "sign_upload";
+const LOGO_STEP = "logo_read";
 const REFUSED = new Set([400, 401, 403, 404]);
+
+/** Like "already there", hosted Storage sends "no such file" as a 400 with the 404 in the body. */
+const goneBody = z.object({
+  statusCode: z.union([z.literal("404"), z.literal(404)]),
+  error: z.literal("not_found"),
+});
 
 /** Each path part is encoded; the slashes between them stay. */
 const objectPath = (bucket: string, path: string) =>
@@ -55,6 +62,11 @@ async function answerOf(step: string, call: () => Promise<Response>): Promise<Re
     if (isAlreadyStored(response.status, body)) {
       throw new StorageRefused(step, response.status, true);
     }
+  }
+  // The logo reader tells a file that is gone from a refusal (B454).
+  if (step === LOGO_STEP && response.status === 400) {
+    const body = await response.json().catch(() => null);
+    if (goneBody.safeParse(body).success) throw new StorageRefused(step, 404);
   }
   if (REFUSED.has(response.status)) throw new StorageRefused(step, response.status);
   if (!response.ok) throw new StorageUnavailable(step, response.status);
@@ -194,9 +206,9 @@ async function logoBytesOf(response: Response): Promise<Uint8Array> {
     }
   } catch {
     // The error is left out: it may name the url.
-    throw new StorageUnavailable("logo_read");
+    throw new StorageUnavailable(LOGO_STEP);
   }
-  if (size > LOGO_MAX_BYTES) throw new StorageRefused("logo_read");
+  if (size > LOGO_MAX_BYTES) throw new StorageRefused(LOGO_STEP);
   return new Uint8Array(Buffer.concat(parts));
 }
 
@@ -223,8 +235,8 @@ export function createSupabaseLogoReader(
       Number.isFinite(seconds) &&
       seconds > 0 &&
       seconds <= LOGO_LINK_MAX_SECONDS;
-    if (!fair) throw new StorageRefused("logo_read");
-    const response = await answerOf("logo_read", () =>
+    if (!fair) throw new StorageRefused(LOGO_STEP);
+    const response = await answerOf(LOGO_STEP, () =>
       deps.fetch(`${storageUrl}/object/sign/${objectPath(bucket, path)}`, {
         method: "POST",
         headers: { "content-type": "application/json", apikey: key },
@@ -234,7 +246,7 @@ export function createSupabaseLogoReader(
     );
     // A body that is not JSON becomes null, so it fails the parse as unavailable, not a throw.
     const parsed = readBody.safeParse(await response.json().catch(() => null));
-    if (!parsed.success) throw new StorageUnavailable("logo_read", response.status);
+    if (!parsed.success) throw new StorageUnavailable(LOGO_STEP, response.status);
     return {
       url: `${storageUrl}${parsed.data.signedURL}`,
       expiresAt: new Date(Date.now() + seconds * 1000).toISOString(),
@@ -247,9 +259,7 @@ export function createSupabaseLogoReader(
     async read({ bucket, path, signal }): Promise<Uint8Array> {
       const { url } = await sign({ bucket, path, seconds: OWN_LINK_SECONDS, signal });
       // No key here, and no redirect: the link is all this call may use.
-      const file = await answerOf("logo_read", () =>
-        deps.fetch(url, { redirect: "error", signal }),
-      );
+      const file = await answerOf(LOGO_STEP, () => deps.fetch(url, { redirect: "error", signal }));
       return logoBytesOf(file);
     },
   };

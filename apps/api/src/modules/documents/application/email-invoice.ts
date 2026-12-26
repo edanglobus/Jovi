@@ -109,9 +109,9 @@ const buildAndSend =
     if (answer.outcome === "skipped") return skipped(answer.reason);
     const { invoice } = answer;
     let logo: Uint8Array | null = null;
-    const leaveOutLogo = (reason: string) => {
+    const leaveOutLogo = (reason: string, errorName?: string) => {
       logo = null;
-      log.warn("invoice logo left out", { reason });
+      log.warn("invoice logo left out", { reason, ...(errorName ? { errorName } : {}) });
     };
     if (logoId) {
       const found = await deps.readInvoiceLogo(businessId, logoId, signal);
@@ -122,7 +122,7 @@ const buildAndSend =
     const build = async (mark: PaidMark | null) => {
       const built = await deps.pdf.write(invoiceDocument(invoice, mark), logo);
       if (built.missing > 0) log.warn("invoice pdf lacks letters", { missing: built.missing });
-      if (built.logoLeftOut) leaveOutLogo(built.logoLeftOut);
+      if (built.logoLeftOut) leaveOutLogo(built.logoLeftOut, built.logoError);
       return built.bytes;
     };
     const asSent = paidWhenSent(invoice);

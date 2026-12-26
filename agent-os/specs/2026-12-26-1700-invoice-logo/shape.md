@@ -43,10 +43,10 @@ One read per run, 5 s for the link and the file together. No extra try, no wait.
 | Storage refuses, is down or takes over 5 s, or over 2 MB | name only | `logo_unreadable` |
 | Not a PNG or JPG (WebP too), cut off, a trick file       | name only | `logo_not_drawn`  |
 | A see-through PNG that pdfkit 0.21 draws wrong (below)   | name only | `logo_not_drawn`  |
-| Over 4 million pixels                                    | name only | `logo_not_drawn`  |
+| Over 4 million pixels, or 16 MB unpacked                 | name only | `logo_not_drawn`  |
 | The PDF with the logo is over 1 MB                       | name only | `logo_too_big`    |
 
-- Log line: ids and the reason, never a link, path, token or name. The email goes out in the same try
+- Log line: ids and the reason (and the error's class name when pdfkit threw), never a link, path, token or name. The email goes out in the same try
 - Only the job's own stop signal still stops the run, and a database error still tries again, as today
 - **Why no retry for the logo**: a retry may then have another file under the same email key. Since B722
   the provider's answer to that counts as sent, so no invoice is marked failed. At worst the saved PDF
@@ -60,7 +60,8 @@ One read per run, 5 s for the link and the file together. No extra try, no wait.
 ## The picture is not trusted
 
 pdfkit unpacks a PNG with no limit: 292 KB took the process to 688 MB (learning, #794). So the pdf adapter
-checks first: kind by its first bytes, one size header, 1 to 4 million pixels, and for a PNG a trial unpack
+checks first: kind by its first bytes, one size header, 1 to 4 million pixels, at most 16,002,000 bytes unpacked (2000 x 2000 with transparency, 8 bits),
+no JPG part that pdfkit takes for the size header, and for a PNG a trial unpack
 (`node:zlib`, async) capped at the bytes its size allows. Then pdfkit draws it; if it throws, the PDF is
 built again without the logo. Measured with pdfkit 0.21.0: a 2000 x 2000 PNG with transparency takes about
 0.1 s and 50 MB more memory.

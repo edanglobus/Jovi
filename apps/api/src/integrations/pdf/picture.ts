@@ -5,6 +5,8 @@ import { promisify } from "node:util";
 import { inflate } from "node:zlib";
 
 const MAX_PIXELS = 4_000_000;
+/** About 16 MB: 2000 x 2000 with transparency at 8 bits, and a filter byte per row. */
+const MAX_UNPACKED = 16_002_000;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const unpack = promisify(inflate);
 
@@ -65,6 +67,7 @@ function pngHeader(data: Buffer) {
         0,
       )
     : rows(width, height);
+  if (unpacked > MAX_UNPACKED) return null;
   return { depth, color, interlaced: interlace === 1, unpacked };
 }
 
@@ -101,9 +104,9 @@ async function isDrawablePng(file: Buffer) {
 
 /** Baseline, extended and progressive: what a PDF viewer reads. */
 const JPG_SIZES = new Set([0xc0, 0xc1, 0xc2]);
-/** Other size headers (lossless, arithmetic). c4, c8 and cc are not sizes. */
-const isOtherSize = (code: number) =>
-  code >= 0xc3 && code <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(code);
+/** Other size headers (lossless, arithmetic). c8 and cc are no sizes, but pdfkit takes its size from
+ * them; only c4 it skips. */
+const isOtherSize = (code: number) => code >= 0xc3 && code <= 0xcf && code !== 0xc4;
 
 /** Starts a run of packed pixels. */
 const PIXELS = 0xda;

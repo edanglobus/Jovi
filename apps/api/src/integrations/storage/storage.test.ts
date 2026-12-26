@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-1030-storage-base (integration `storage`: port, adapter, fake),
 // 2026-12-24-0040-invoice-pdf-name (the download name of a read link).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../platform/config";
 import * as storageIntegration from "./index";
 import {
@@ -921,9 +921,16 @@ describe("the logo reader reads bytes (B454)", () => {
   type Read = (input: { bucket: string; path: string; signal: AbortSignal }) => Promise<Uint8Array>;
 
   /** Signs on POST; the GET of the link answers what `file` gives. */
-  function setup(file: () => Response) {
-    const calls: { method: string; url: string; headers: Headers; redirect: string | undefined }[] =
-      [];
+  function setup(file: () => Response, sign = () => Response.json({ signedURL: LINK })) {
+    const calls: {
+      method: string;
+      url: string;
+      headers: Headers;
+      redirect: string | undefined;
+      signal: AbortSignal | null | undefined;
+    }[] = [];
+    /** Set to the call that never answers until its own signal stops it. */
+    const hang: { on?: "POST" | "GET" } = {};
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const method = (init?.method ?? "GET").toUpperCase();
       calls.push({
@@ -931,9 +938,14 @@ describe("the logo reader reads bytes (B454)", () => {
         url: String(input),
         headers: new Headers(init?.headers),
         redirect: init?.redirect,
+        signal: init?.signal,
       });
-      if (method === "POST") return Response.json({ signedURL: LINK });
-      return file();
+      if (method === hang.on) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        });
+      }
+      return method === "POST" ? sign() : file();
     };
     const make = storageIntegration.createLogoReader;
     const reader = make(
@@ -946,9 +958,12 @@ describe("the logo reader reads bytes (B454)", () => {
       }),
       { fetch: fetch as typeof globalThis.fetch },
     ) as unknown as { read: Read };
-    const read = (bucket = "logos", path = LOGO_PATH) =>
-      reader.read({ bucket, path, signal: new AbortController().signal });
-    return { read, calls };
+    const read = (
+      bucket = "logos",
+      path = LOGO_PATH,
+      signal: AbortSignal = new AbortController().signal,
+    ) => reader.read({ bucket, path, signal });
+    return { read, calls, hang };
   }
 
   it("Given the logo reader, when it reads bytes, then it sends the key only to sign, never to the link, and follows no redirect", async () => {
@@ -988,6 +1003,45 @@ describe("the logo reader reads bytes (B454)", () => {
 
       await expect(reading).rejects.toBeInstanceOf(StorageRefused);
       expect(calls).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["the sign call", "POST", 1],
+    ["the file call", "GET", 2],
+  ] as const)(
+    "Given Storage never answers, when the signal stops, then the read ends as unavailable: both calls get the signal (%s)",
+    async (_case, method, count) => {
+      const { read, calls, hang } = setup(() => new Response("x"));
+      hang.on = method;
+      const stop = new AbortController();
+
+      const reading = failureOf(read("logos", LOGO_PATH, stop.signal));
+      await vi.waitFor(() => expect(calls).toHaveLength(count));
+      stop.abort();
+
+      expect(await reading).toBeInstanceOf(StorageUnavailable);
+      expect(calls.map((call) => call.signal)).toEqual(Array(count).fill(stop.signal));
+    },
+  );
+
+  const answer = (status: number, error: string) => () =>
+    Response.json({ statusCode: "404", error, message: `no ${LOGO_PATH}` }, { status });
+  const file = () => new Response("x");
+  it.each([
+    ["sign, 400 with 404 in the body", [file, answer(400, "not_found")], 404],
+    ["sign, 404", [file, answer(404, "not_found")], 404],
+    ["file, 400 with 404 in the body", [answer(400, "not_found")], 404],
+    ["no such bucket", [file, answer(400, "Bucket not found")], 400],
+    ["no right", [() => new Response("no", { status: 403 })], 403],
+  ] as const)(
+    "Given Storage no longer has the file, when it reads bytes, then it is refused with status 404; any other refusal keeps its own (%s)",
+    async (_case, [fileAnswer, signAnswer], status) => {
+      const error = await failureOf(setup(fileAnswer, signAnswer).read());
+
+      expect(error).toBeInstanceOf(StorageRefused);
+      expect(error).toMatchObject({ status });
+      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(LOGO_PATH);
     },
   );
 

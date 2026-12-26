@@ -1,5 +1,6 @@
 // The storage integration as the files LinkSigner port: Storage errors become results with
 // their step and status, so the application never sees a vendor error and the route can log it.
+import { err, ok } from "@jovi/shared";
 import {
   type FileStorage,
   type LogoReader,
@@ -35,9 +36,12 @@ export function createLogoSigner(reader: LogoReader): LogoSigner {
     async bytes({ bucket, path }, signal) {
       onlyLogos(bucket);
       try {
-        return await reader.read({ bucket, path, signal });
+        return ok(await reader.read({ bucket, path, signal }));
       } catch (error) {
-        if (error instanceof StorageRefused || error instanceof StorageUnavailable) return null;
+        if (error instanceof StorageRefused && error.status === 404) return err("logo_missing");
+        if (error instanceof StorageRefused || error instanceof StorageUnavailable) {
+          return err("logo_unreadable");
+        }
         throw error;
       }
     },

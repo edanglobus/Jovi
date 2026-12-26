@@ -884,6 +884,28 @@ function picturesOf(bytes: Uint8Array) {
     });
 }
 
+/** Where the one picture's own right and up side point, and its first corner, from the top left. */
+function placedPicture(bytes: Uint8Array) {
+  const drawn = [...objectsOf(bytes).values()]
+    .filter((body) => !/\/Subtype \/Image/.test(body) && !/\/Length1\b/.test(body))
+    .flatMap((body) => [...stream(body).matchAll(/\bq\n((?:[-\d. ]+ cm\n)+)\/\w+ Do/g)]);
+  expect(drawn).toHaveLength(1);
+  const moves = (drawn[0]?.[1] ?? "").trim().split("\n");
+  // Each move works inside the ones before it.
+  const [a, b, c, d, e, f] = moves
+    .map((move) => move.split(" ").map(Number) as [number, number, number, number, number, number])
+    .reduce(([a, b, c, d, e, f], [a2, b2, c2, d2, e2, f2]) => [
+      a2 * a + b2 * c,
+      a2 * b + b2 * d,
+      c2 * a + d2 * c,
+      c2 * b + d2 * d,
+      e2 * a + f2 * c + e,
+      e2 * b + f2 * d + f,
+    ]);
+  const round = (value: number) => Math.round(value * 10) / 10 + 0;
+  return { right: [a, b].map(round), up: [c, d].map(round), corner: [e, f].map(round) };
+}
+
 /** The baseline of the line with this text, from the bottom of the page. */
 const baselineOf = (bytes: Uint8Array, text: string) =>
   linesOf(bytes, ITEM).find((line) => line.text === text)?.y ?? 0;
@@ -1009,9 +1031,62 @@ describe("PDF writer: the business logo", () => {
     const built = await writer.write(document(), new Uint8Array(logo));
 
     expect(built.logoLeftOut).toBeUndefined();
-    // 200 x 100 in 160 x 48 is 96 x 48.
+    // 200 x 100 in 160 x 48 is 96 x 48. Its right side points down and its top to the right, so it
+    // is turned a quarter to the right; its bottom left corner is at the top left of the box.
+    expect(placedPicture(built.bytes)).toEqual({ right: [0, 48], up: [96, 0], corner: [54, 54] });
     const moved = baselineOf(plain.bytes, NAME) - baselineOf(built.bytes, NAME);
     expect(moved).toBeCloseTo(48 + 10, 0);
+  });
+
+  it.each([
+    ["c8", 0xc8],
+    ["cc", 0xcc],
+  ])(
+    "Given a JPG with a part that pdfkit takes for the size header, when the PDF is written, then it has the business name only and says `logo_not_drawn` (%s)",
+    async (_kind, code) => {
+      const picture = Buffer.from(jpg(100, 200));
+      const part = Buffer.from([0xff, code, 0, 8, 8, 0xff, 0xff, 0xff, 0xff, 1]);
+      const logo = Buffer.concat([picture.subarray(0, 2), part, picture.subarray(2)]);
+
+      const built = await createPdfWriter().write(document(), new Uint8Array(logo));
+
+      expect(built).toMatchObject({ logoLeftOut: "logo_not_drawn" });
+      expect(picturesOf(built.bytes)).toEqual([]);
+    },
+  );
+
+  it("Given a PNG that unpacks to over 16 MB, when the PDF is written, then it is refused before it is unpacked; one of 2000 x 2000 with transparency is still drawn", async () => {
+    const writer = createPdfWriter();
+    const rgba = (width: number, height: number, depth: 8 | 16) => {
+      const header = Buffer.alloc(13);
+      header.writeUInt32BE(width, 0);
+      header.writeUInt32BE(height, 4);
+      header.set([depth, 6, 0, 0, 0], 8);
+      return pngOf([chunk("IHDR", header)], Buffer.alloc((width * (depth / 2) + 1) * height));
+    };
+    const largest = rgba(2000, 2000, 8);
+    const over = rgba(1500, 1500, 16);
+
+    const drawn = await writer.write(document(), largest);
+    const image = vi.spyOn(PDFDocument.prototype, "image");
+    const refused = await writer.write(document(), over);
+
+    expect(drawn.logoLeftOut).toBeUndefined();
+    expect(picturesOf(drawn.bytes)).toHaveLength(1);
+    expect(refused).toMatchObject({ logoLeftOut: "logo_not_drawn" });
+    expect(image).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it("Given pdfkit fails on a picture that passed the check, when the PDF is written, then the answer has the error's class name with `logo_not_drawn`, never its message", async () => {
+    vi.spyOn(PDFDocument.prototype, "image").mockImplementation(() => {
+      throw new RangeError("secret bytes of the picture");
+    });
+
+    const built = await createPdfWriter().write(document(), png(40, 20));
+
+    expect(built).toMatchObject({ logoLeftOut: "logo_not_drawn", logoError: "RangeError" });
+    expect(JSON.stringify({ ...built, bytes: null })).not.toContain("secret");
+    expect(picturesOf(built.bytes)).toEqual([]);
   });
 
   it.each([

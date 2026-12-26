@@ -58,8 +58,8 @@
   only) given only to the queue handlers `analytics.export_jobs` (B173, approved by Edan on #515,
   2026-12-20) and `documents.email_invoice` (B410, approved by Edan on 2026-12-22, #667); and the LogoReader (`integrations/storage`, read only, B318, approved by Edan on
   #574) given only to the files module, which uses it for the `/logo/{token}` route and, through
-  `readInvoiceLogo`, for the queue handler `documents.email_invoice` (B454, approved by Edan on #714). That
-  route is the only one that gets the key.
+  `readInvoiceLogo`, for the queue handler `documents.email_invoice` (B454, approved by Edan on #714). No
+  other route or queue handler uses it.
   The writer saves only to `exports` at `<business_id>/<export_id>.xlsx` and `invoices` at
   `<business_id>/<invoice_id>.pdf`; the
   LogoReader makes read links only in the `logos` bucket, at most 300 s long, and reads a logo's bytes
