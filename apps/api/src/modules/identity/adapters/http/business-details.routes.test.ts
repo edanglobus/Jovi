@@ -27,6 +27,7 @@ function setup() {
     time_zone: "America/New_York",
     google_place: null,
     settle_up_weekday: 5,
+    tech_shares_tax: false,
     trade: null,
     works_alone: null,
   });
@@ -135,6 +136,7 @@ function daySetup(weekday = 5) {
     time_zone: "America/New_York",
     google_place: null,
     settle_up_weekday: state.weekday,
+    tech_shares_tax: false,
     trade: null,
     works_alone: null,
   });
@@ -232,6 +234,7 @@ describe("settle-up day (B195)", () => {
         timeZone: "America/New_York",
         googlePlace: null,
         settleUp: { weekday: 1, nextOn: "2026-12-21" },
+        techSharesTax: false,
       });
       expect(updates()).toHaveLength(1);
       expect(updates()[0]?.params[9]).toBe(1);
@@ -307,6 +310,7 @@ describe("works alone (B537)", () => {
             time_zone: "America/New_York",
             google_place: null,
             settle_up_weekday: 5,
+            tech_shares_tax: false,
             trade: "plumbing",
             works_alone: state.worksAlone,
           },

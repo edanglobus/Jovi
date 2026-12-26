@@ -1718,6 +1718,7 @@ export const en = {
   "newJob.address": "Address",
   "newJob.address.lastUsed": "Same as last time",
   "newJob.address.noNumber": "Add the street and number, so the tech finds it.",
+  "newJob.address.off": "Suggestions are off right now. Type the street, city and ZIP.",
   "newJob.address.suggestions": "Address suggestions",
   "newJob.jobType": "Job type",
   "newJob.jobType.more": "More",

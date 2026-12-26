@@ -4,7 +4,7 @@
 // this listener sends after the commit. An unsubscribed address still gets its receipt.
 // Specs: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-26-0810-receipt-email-waits,
 // 2026-12-26-0845-owner-sends-receipt
-import { formatMoney } from "@jovi/shared";
+import { type Cents, formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
@@ -92,7 +92,7 @@ export const sendReceipt =
       return;
     }
     const thanks = `Thanks for choosing ${facts.name}.`;
-    const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney(facts.amountCents)} paid`;
+    const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney((facts.amountCents + facts.taxCents) as Cents)} paid`;
     const link = receiptUrl(event.businessId, jobId, facts.inbox);
     const key = `receipt-${sendId ?? eventId}`;
     const prepared = composeCustomerEmail(

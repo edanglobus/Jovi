@@ -117,6 +117,14 @@ export function createSendFlow(options: {
     set({ sending: null, failed: error.code, refused: [...state.refused, ...refused] });
   };
 
+  const onFailure = (send: Send, error: { code: string; details?: Details }) => {
+    // The person logged out: an alert would show on Welcome or to the next person (B697).
+    if (error.code === "session_ended") return set({ sending: null });
+    if (hasLeft) lateFailure(send, error.code);
+    else showFailure(send, error);
+    if (CHANGED.has(error.code)) readAgain();
+  };
+
   async function run(send: Send): Promise<void> {
     if (state.sending || state.isDone) return;
     last = send;
@@ -130,9 +138,7 @@ export function createSendFlow(options: {
       if (!hasLeft) options.done(doneText(send));
       return;
     }
-    if (hasLeft) lateFailure(send, result.error.code);
-    else showFailure(send, result.error);
-    if (CHANGED.has(result.error.code)) readAgain();
+    onFailure(send, result.error);
   }
 
   return {

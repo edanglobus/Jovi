@@ -244,7 +244,8 @@ select is(
     || jsonb_build_object('wrote_nothing', pg_temp.traces() = (select traces from before_preview)),
   (select jsonb_build_array(ann, ann, '{"wrote_nothing": true}'::jsonb)
      from jsonb_build_object('outcome', 'ready', 'tech_id', pg_temp.id('a1'), 'tech_percent', 35,
-                             'business_percent', 40, 'tech_owns', false, 'job_percent', null, 'job_type_percent', null) ann),
+                             'business_percent', 40, 'tech_owns', false, 'job_percent', null, 'job_type_percent', null,
+                             'tax_basis_points', null, 'tech_shares_tax', false) ann),
   'Given Ann''s accepted or on the way job, when Olive asks for the preview, then it answers Ann''s percents and writes nothing'
 );
 

@@ -135,6 +135,7 @@ describe("vendor ports outside transactions (B175)", () => {
   function setup() {
     const db = createFakeDb((text) => {
       if (text.includes("check_job_create")) return [{ check_job_create: null }];
+      if (text.includes("billing.take")) return [{ answer: { outcome: "taken" } }];
       if (text.includes("files.start_upload"))
         return [
           {

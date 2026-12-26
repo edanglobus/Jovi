@@ -1053,6 +1053,7 @@ export {
 } from "./new-job";
 export { onTheWayText } from "./on-the-way-text";
 export {
+  addressSearchOffError,
   featureOffError,
   hasFeature,
   type PaidFeature,
@@ -1135,6 +1136,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
+export { taxOf } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,

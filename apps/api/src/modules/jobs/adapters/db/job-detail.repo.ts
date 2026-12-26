@@ -49,6 +49,7 @@ const detailRow = z
     tech_id: z.uuid().nullable(),
     tech_name: z.string().nullable(),
     quoted_price_cents: z.int().nullable(),
+    tax_basis_points: z.int().nullable(),
     job_percent: z.int().nullable(),
     customer: z
       .object({
@@ -103,6 +104,7 @@ const detailRow = z
       techId: j.tech_id,
       techName: j.tech_name,
       quotedPriceCents: j.quoted_price_cents,
+      taxBasisPoints: j.tax_basis_points,
       jobPercent: j.job_percent,
       customer: j.customer,
       customFieldList: j.custom_field_list,

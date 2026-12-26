@@ -22,9 +22,10 @@ export const suggestAddresses =
     input: { text: string; sessionToken: string },
   ): Promise<AddressLookup<AddressSuggestion[]>> => {
     await rights.check(userId, businessId);
-    const found = await addresses.suggest({
-      ...input,
-      near: (await nearPoint(userId, businessId)) ?? undefined,
-    });
+    const found = await addresses.suggest(
+      { userId, businessId },
+      // Asked after this search was counted: with one left, the person gets it (B678).
+      { ...input, near: () => nearPoint(userId, businessId) },
+    );
     return found.ok ? { ok: true, value: found.value.slice(0, maxSuggestions) } : found;
   };

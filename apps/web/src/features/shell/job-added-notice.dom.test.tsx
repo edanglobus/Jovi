@@ -166,7 +166,8 @@ describe("the job_added notice", () => {
     },
   );
 
-  it("Given `addedJob` is null, or Jobs shows another business, then the row is no link", async () => {
+  // B708 changed the second half: a row of another business was no link before.
+  it("Given `addedJob` is null, then the row is no link, and given Jobs shows another business, then it opens the job there", async () => {
     auth.businesses = { [A]: OWNER, [B]: OWNER };
     listNotices(
       notice(),
@@ -180,7 +181,7 @@ describe("the job_added notice", () => {
     expect(notices().map((row) => linkIn(row)?.getAttribute("href"))).toEqual([
       urlOf(added),
       undefined,
-      undefined,
+      `${urlOf(added)}&business=${B}`,
     ]);
   });
 

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { CloseBody } from "./close-form";
 import {
   type CloseStorage,
+  closeOrSave,
   createActionQueue,
   createActionRounds,
   OUTBOX_KEY_PREFIX,
@@ -239,6 +240,23 @@ describe("The wipe of saved actions (B324)", () => {
     await round;
 
     expect(keysOf(values, DANI)).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-1000-late-answers-after-log-out (B697)
+  it("Given a close still on its way, when the wipe ran before its answer was dropped, then it is not saved again", async () => {
+    const { storage, values } = memoryStorage();
+    const queue = createActionQueue(storage, DANI);
+    const dropped = {
+      ok: false as const,
+      error: { code: "session_ended", message: "The session ended" },
+    };
+
+    await wipeActions(DANI, { storage, queue, removePhotos: photoFolders().removePhotos });
+    const outcome = await closeOrSave(dropped, close("close-1", 1), queue);
+
+    expect(outcome.kind).not.toBe("saved");
+    expect(keysOf(values, DANI)).toEqual([]);
+    expect(queue.snapshot()).toEqual([]);
   });
 
   it("Given a list that can't be read, when the wipe runs, then it is removed all the same", async () => {

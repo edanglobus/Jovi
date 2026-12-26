@@ -14,7 +14,10 @@ export const suggestBusinessPlaces =
     input: { text: string; sessionToken: string },
   ): Promise<BusinessPlaceSearchResult> => {
     await rights.check(userId, businessId);
-    const found = await places.suggest({ text: input.text, sessionToken: input.sessionToken });
+    const found = await places.suggest(
+      { userId, businessId },
+      { text: input.text, sessionToken: input.sessionToken },
+    );
     if (!found.ok) return found;
     const value: GooglePlace[] = found.value.slice(0, maxSuggestions);
     return { ok: true, value };

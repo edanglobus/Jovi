@@ -7,6 +7,8 @@ import type { JobMoneyOutcome, JobMoneyRepo } from "../../application/ports";
 
 const moneyRow = z.object({
   amount_cents: z.int(),
+  tax_basis_points: z.int().nullable(),
+  tax_cents: z.int(),
   payment_method: z.enum(paymentMethods),
   paid_to: z.enum(moneyParties),
   tech_percent: z.int(),
@@ -29,6 +31,9 @@ const moneyAnswer = z.discriminatedUnion("outcome", [
       outcome: "found",
       money: {
         amountCents: m.amount_cents,
+        taxBasisPoints: m.tax_basis_points,
+        taxCents: m.tax_cents,
+        totalCents: m.amount_cents + m.tax_cents,
         paymentMethod: m.payment_method,
         paidTo: m.paid_to,
         techPercent: m.tech_percent,

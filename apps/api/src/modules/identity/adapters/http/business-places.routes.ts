@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import { AppError, rateLimited } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { Limiter } from "../../../../platform/rate-limit";
+import { addressSearchOff, featureOff } from "../../../billing";
 import type { suggestBusinessPlaces } from "../../application/business-places";
 
 export interface BusinessPlaceRouteDeps {
@@ -18,6 +19,8 @@ export function mountBusinessPlaceRoutes(app: Hono<AppEnv>, deps: BusinessPlaceR
     if (!(await deps.placesLimit.hit(caller.userId))) throw rateLimited("address_per_user");
     const found = await deps.suggestBusinessPlaces(caller.userId, params.businessId, body);
     if (found.ok) return { suggestions: found.value };
+    if (found.error === "not_in_plan") throw featureOff();
+    if (found.error === "search_off") throw addressSearchOff();
     // Only the reason: never the typed text, token or a place (personal or billing data).
     const logger = c.get("logger");
     if (found.error === "not_allowed") logger.error("maps call failed", { reason: found.error });

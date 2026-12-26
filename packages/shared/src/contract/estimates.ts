@@ -1,6 +1,7 @@
 // Estimates (light F16, B332): priced lines sent to the customer before the work. A sent copy
 // is frozen; a fix is a new version with the same number. The customer approves or declines by
-// the email link (page and email: B333); the approved total becomes the job's quoted price.
+// the email link (page and email: B333); the approved subtotal and tax rate become
+// the job's price and rate (B718).
 // Spec: agent-os/specs/2026-12-22-1400-estimates
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
@@ -361,7 +362,7 @@ export const decideEstimateByHand = defineRoute({
   path: "/v1/estimates/{estimateId}/decide",
   tag: "jobs",
   summary:
-    "Mark a draft, sent or expired estimate approved or declined for the customer, who said so by phone, in person or in a message. Freezes a draft, emails nothing, needs no customer email. Approved: its total becomes the job's quoted price, for good",
+    "Mark a draft, sent or expired estimate approved or declined for the customer, who said so by phone, in person or in a message. Freezes a draft, emails nothing, needs no customer email. Approved: its subtotal becomes the job's quoted price, for good, and its tax rate the job's",
   // Only someone who sees every job (the owner); the database also asks for job.close, live.
   access: "job.view_all",
   idempotent: true,
