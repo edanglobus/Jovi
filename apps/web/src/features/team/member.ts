@@ -108,6 +108,10 @@ const ERASE_ERRORS: Record<string, Parameters<typeof t>[0]> = {
 export const eraseErrorText = (code: string, name: string): string =>
   t(ERASE_ERRORS[code] ?? "team.erase.failed", { name });
 
+/** The same on the page, once Team was refused: with no name, so with fewer reasons (B700). */
+export const hiddenEraseErrorText = (code: string): string =>
+  t(code === "service_unavailable" ? "team.member.network" : "team.erase.failed");
+
 /** The Erase card shows for a turned off tech when the shown business's actions hold team.erase. */
 export const canErase = (member: Pick<TeamMember, "active">, actions: readonly string[]): boolean =>
   !member.active && actions.includes("team.erase");

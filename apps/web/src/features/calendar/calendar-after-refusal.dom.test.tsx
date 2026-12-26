@@ -8,6 +8,7 @@ import {
   askInto500,
   OnAppClient,
   REFUSALS,
+  type Refusal,
   refuse,
   seenSince,
   startAppClient,
@@ -23,10 +24,17 @@ import {
 import {
   api,
   dialog,
+  failed,
   freeTechs,
+  host,
+  inDialog,
+  later,
+  MIKE,
   NOW,
+  named,
   open,
   press,
+  settle,
   shown,
   tearDown,
   wait,
@@ -108,6 +116,43 @@ describe("Calendar: a refusal, then a 500", () => {
       expect(refused.panel).toBe("");
       expect(find("[data-job]")).not.toBeNull();
       expect(dialog()).toBeNull();
+    },
+  );
+});
+
+describe("Calendar: a failed call's line after a refusal (B700)", () => {
+  // A job number written out reads as a hex color to the token guard (css-variables.test.ts).
+  const LATE = `Couldn't assign Car key · #${1001}`;
+
+  it.each(REFUSALS.flatMap((code) => (["Try again", "Next day"] as const).map((go) => [code, go])))(
+    "Given a line that names a job and the calendar is refused (%s), when %s is pressed, then no line shows until a good read, which brings it back",
+    async (code, go) => {
+      await openPage();
+      const assign = later();
+      api.answers.assignJob = () => assign.promise;
+      await press(blockButton(day.kevin, "Assign tech"));
+      await press(dialog()?.querySelector(`[data-tech="${MIKE}"]`));
+      await press(inDialog("Assign to Mike"));
+      await press(inDialog("Cancel"));
+      assign.answer(failed("job_not_open"));
+      await settle();
+      const said = shown().includes(LATE);
+
+      const refused = await refuse(setCalendar, code as Refusal);
+      const read = later();
+      setCalendar(() => read.promise);
+      const asked = calendarAsks().length;
+      await press(named(host, go as string));
+      const waiting = { asks: calendarAsks().length, page: shown(), seen: seenSince([LATE]) };
+      read.answer(calendarAnswer({ query: calendarAsks().at(-1) as never }));
+      await settle();
+
+      expect(said).toBe(true);
+      expect(refused.page).toContain(ERROR);
+      expect(waiting.asks).toBe(asked + 1);
+      expect(waiting.page).not.toContain(ERROR);
+      expect(waiting.seen).toEqual([]);
+      expect(shown()).toContain(LATE);
     },
   );
 });

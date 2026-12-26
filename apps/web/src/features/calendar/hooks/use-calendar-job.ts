@@ -30,14 +30,16 @@ export type SideJobs = { timeZone: string; jobs: readonly SideJob[] };
 type Held = { job: SideJob; timeZone: string; businessId: string };
 
 export function useCalendarJob(
-  /** Null closes the panel for good: no access, or a calendar that must not show. */
+  /** Null closes the panel for good. */
   businessId: string | null,
   /** Undefined while it loads: the open job stays. */
   calendar: SideJobs | undefined,
+  /** The page may not show its jobs: closes it for good too, but a close on its way still says it worked (B700). */
+  isHidden: boolean,
 ): CalendarJobView {
   const [held, setHeld] = useState<Held | null>(null);
   const visible = useVisible();
-  const open = held && held.businessId === businessId ? held : null;
+  const open = held && !isHidden && held.businessId === businessId ? held : null;
   if (held && !open) setHeld(null);
   // The job as the calendar has it now: its row is found by its start, which may move.
   const fresh = calendar?.jobs.find((one) => one.id === open?.job.id);

@@ -39,6 +39,7 @@ import { readMoneyAgain } from "../read-again";
 import { useClosePreview } from "./use-close-preview";
 import { type CloseSend, useCloseSend } from "./use-close-send";
 import { useFinishedPhoto } from "./use-finished-photo";
+import { useHiddenClose } from "./use-hidden-close";
 import { type JobDetailView, jobDetailKey } from "./use-job-detail";
 import { type LateFailure, useLateFailures } from "./use-late-failures";
 import { placeOf, useLostCloses } from "./use-lost-closes";
@@ -197,6 +198,8 @@ export function useCloseJob(
     setLandedHere(null);
   }
 
+  const hidden = useHiddenClose(here, detail);
+
   // An answer can come after the panel closed, or opened again: it acts only on its own visit.
   const visit = useRef(0);
   const openPlace = useRef(place);
@@ -242,6 +245,7 @@ export function useCloseJob(
     // At once, so the job never offers a second close while it is read again.
     client.setQueryData<JobDetail>(key, (now) => now && { ...now, status: "done" });
     lost.forget(send);
+    hidden.noteWorked(send);
     if (openPlace.current === placeOf(send)) {
       clear();
       setLandedHere({ done: true });
@@ -327,13 +331,16 @@ export function useCloseJob(
     failed,
     asking,
     notice: landedHere && noticeOf(landedHere, (title, step) => lost.lateWords(here, title, step)),
-    late: late.late.map(
-      ({ send: one }): LateFailure => ({
-        jobId: one.jobId,
-        ...lost.lateWords(one, one.jobTitle, one.failed),
-        onClose: () => late.drop(one.jobId),
-      }),
-    ),
+    late: [
+      ...hidden.lines,
+      ...late.late.map(
+        ({ send: one }): LateFailure => ({
+          jobId: one.jobId,
+          ...lost.lateWords(one, one.jobTitle, one.failed),
+          onClose: () => late.drop(one.jobId),
+        }),
+      ),
+    ],
     onOpen: () => {
       if (detail.state !== "ready") return;
       const { techId, techName } = detail.job;
