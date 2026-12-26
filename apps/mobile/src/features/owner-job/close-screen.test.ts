@@ -39,6 +39,7 @@ vi.mock("react-native-safe-area-context", async () =>
   (await import("../../../test/screen.fake")).safeArea(),
 );
 vi.mock("../estimates", () => ({ EstimateCard: () => null }));
+vi.mock("../invoices", () => ({ InvoiceCard: () => null }));
 vi.mock("../tech-job/hooks/phone-location", () => ({ phoneLocation: {} }));
 vi.mock("../photos", () => ({ photoErrorCodes: [], prepareLimits: {} }));
 vi.mock("../my-schedule", () => ({

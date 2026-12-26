@@ -6,84 +6,84 @@ F16 and product spec 8.6, design `phone-invoice` and `phone-estimate`, and the w
 
 ## Shared rules
 
-- [ ] Given each refusal code of the invoice routes, when `invoiceRefusal` or `createInvoiceRefusal` reads it, then it gives its short name; an unknown code or null gives null
-- [ ] Given someone else saved the draft, when `saveInvoiceOver` runs, then it answers "conflict"; given its own save had landed, then the saved draft
-- [ ] Given the web's invoice page, when it uses the moved rules, then its page tests pass unchanged
+- [x] Given each refusal code of the invoice routes, when `invoiceRefusal` or `createInvoiceRefusal` reads it, then it gives its short name; an unknown code or null gives null
+- [x] Given someone else saved the draft, when `saveInvoiceOver` runs, then it answers "conflict"; given its own save had landed, then the saved draft
+- [x] Given the web's invoice page, when it uses the moved rules, then its page tests pass unchanged
 
 ## The card on a job
 
-- [ ] Given an open or a done job with no invoice, when Owner job or Past job opens, then the Invoice card says "Create invoice" and opens the invoice page; nothing is made
-- [ ] Given a draft, sent or paid invoice, when the card shows, then it says "Invoice 1042", Draft, Unpaid or Paid, and the API's total
-- [ ] Given an invoice whose email failed or waits, or a draft whose version before it has that, then the card says "The email didn't go out" or "The email is waiting"
-- [ ] Given an erased customer and no invoice, or a person without `job.close`, or a 403, then there is no card
-- [ ] Given the invoice can't be read, then only the card says so, and a press reads it again
+- [x] Given an open or a done job with no invoice, when Owner job or Past job opens, then the Invoice card says "Create invoice" and opens the invoice page; nothing is made
+- [x] Given a draft, sent or paid invoice, when the card shows, then it says "Invoice 1042", Draft, Unpaid or Paid, and the API's total
+- [x] Given an invoice whose email failed or waits, or a draft whose version before it has that, then the card says "The email didn't go out" or "The email is waiting"
+- [x] Given an erased customer and no invoice, or a person without `job.close`, or a 403, then there is no card
+- [x] Given the invoice can't be read, then only the card says so, and a press reads it again
 
 ## See
 
-- [ ] Given a sent invoice, when the page opens, then it shows "Invoice 1042", Unpaid, the total, the day and address it was sent to, "due on receipt", the items, subtotal, tax and total
-- [ ] Given a paid invoice, then it shows Paid, the day and how it was paid
-- [ ] Given a tax of 0, then there is no tax line on a sent invoice
-- [ ] Given version 2, when See version 1 is pressed, then version 1 shows as Replaced with only Download PDF; See version 2 goes back
-- [ ] Given a draft version 2 over a sent version 1, then a line says version 1 still stands until this one is sent
-- [ ] Given an invoice of an erased customer, then the page says so and offers only Mark as paid or Undo paid
+- [x] Given a sent invoice, when the page opens, then it shows "Invoice 1042", Unpaid, the total, the day and address it was sent to, "due on receipt", the items, subtotal, tax and total
+- [x] Given a paid invoice, then it shows Paid, the day and how it was paid
+- [x] Given a tax of 0, then there is no tax line on a sent invoice
+- [x] Given version 2, when See version 1 is pressed, then version 1 shows as Replaced with only Download PDF; See version 2 goes back
+- [x] Given a draft version 2 over a sent version 1, then a line says version 1 still stands until this one is sent
+- [x] Given an invoice of an erased customer, then the page says so and offers only Mark as paid or Undo paid
 
 ## PDF and Resend
 
-- [ ] Given a sent invoice, when Download PDF is pressed, then a new link is asked, "Invoice 1042.pdf" opens in the share sheet, and the link is in no query, route or log
-- [ ] Given `pdf_not_ready`, `storage_unavailable` or a failed download, then a line says to try again in a moment
-- [ ] Given a sent or paid invoice, when Resend email is pressed, then `resendInvoice` is sent once with a key and a line says the address; with the email still waiting it says that
-- [ ] Given an invoice whose email failed, then a notice says so; given `wentOutPaid`, then a line says its PDF still says paid, and there is Make a new version and no Resend
-- [ ] Given 429 on a resend, then a line says too many tries
+- [x] Given a sent invoice, when Download PDF is pressed, then a new link is asked, "Invoice 1042.pdf" opens in the share sheet, and the link is in no query, route or log
+- [x] Given `pdf_not_ready`, `storage_unavailable` or a failed download, then a line says to try again in a moment
+- [x] Given a sent or paid invoice, when Resend email is pressed, then `resendInvoice` is sent once with a key and a line says the address; with the email still waiting it says that
+- [x] Given an invoice whose email failed, then a notice says so; given `wentOutPaid`, then a line says its PDF still says paid, and there is Make a new version and no Resend
+- [x] Given 429 on a resend, then a line says too many tries
 
 ## Mark as paid and undo
 
-- [ ] Given an unpaid invoice, when Mark as paid is pressed, then a check shows the number and total and says it charges nothing; Confirm is off until a way is picked, and nothing is sent before it
-- [ ] Given it is confirmed, then `payInvoice` holds the way, and the page shows Paid; the Jobs list reads again
-- [ ] Given a paid invoice, when Undo paid is pressed and confirmed, then `undoInvoicePaid` is sent and the page shows Unpaid; without `job.change_amount_after_close` there is no Undo paid
-- [ ] Given no network at Confirm, then the check stays with a line, and Confirm again sends the same Idempotency-Key
-- [ ] Given a repeat that answers an invoice not paid any more, then the page says so, not that it is paid
+- [x] Given an unpaid invoice, when Mark as paid is pressed, then a check shows the number and total and says it charges nothing; Confirm is off until a way is picked, and nothing is sent before it
+- [x] Given it is confirmed, then `payInvoice` holds the way, and the page shows Paid; the Jobs list reads again
+- [x] Given a paid invoice, when Undo paid is pressed and confirmed, then `undoInvoicePaid` is sent and the page shows Unpaid; without `job.change_amount_after_close` there is no Undo paid
+- [x] Given no network at Confirm, then the check stays with a line, and Confirm again sends the same Idempotency-Key
+- [x] Given a repeat that answers an invoice not paid any more, then the page says so, not that it is paid
 
 ## Create
 
-- [ ] Given a job with no invoice, when the page opens, then it says what the invoice starts with and sends no create; Create invoice sends the business alone once, and the draft's form shows
-- [ ] Given `invoice_exists`, then the one there shows, with a line that says so; given `job_canceled`, then the page says why there is none to make
-- [ ] Given a create that failed, when Try again is pressed, then the same key goes
+- [x] Given a job with no invoice, when the page opens, then it says what the invoice starts with and sends no create; Create invoice sends the business alone once, and the draft's form shows
+- [x] Given `invoice_exists`, then the one there shows, with a line that says so; given `job_canceled`, then the page says why there is none to make
+- [x] Given a create that failed, when Try again is pressed, then the same key goes
 
 ## Edit
 
-- [ ] Given a draft, when an item, tax or the note changes and Save draft is pressed, then `editInvoice` holds all of it and the `updatedAt` seen, and the page shows the answer's totals
-- [ ] Given a changed price not saved yet, then the amounts read "—" with "Save to see the new total"; a changed note alone changes none
-- [ ] Given a field with a problem, when Save draft is pressed, then nothing is sent, its item opens and the field says what is wrong
-- [ ] Given another person saved the draft, when it is saved, then the typed text stays under a notice until Show the saved one
-- [ ] Given a save that landed but whose answer got lost, when it is saved again, then it counts as saved
-- [ ] Given `total_too_large`, then a line says the total is too high and the typed text stays
-- [ ] Given a sent invoice, when Make a new version is pressed, then the form of version 2 shows with the same number
-- [ ] Given typed text on version 2, when version 1 is marked paid elsewhere and the page reads again, then version 2 is read only and leaving asks nothing
+- [x] Given a draft, when an item, tax or the note changes and Save draft is pressed, then `editInvoice` holds all of it and the `updatedAt` seen, and the page shows the answer's totals
+- [x] Given a changed price not saved yet, then the amounts read "—" with "Save to see the new total"; a changed note alone changes none
+- [x] Given a field with a problem, when Save draft is pressed, then nothing is sent, its item opens and the field says what is wrong
+- [x] Given another person saved the draft, when it is saved, then the typed text stays under a notice until Show the saved one
+- [x] Given a save that landed but whose answer got lost, when it is saved again, then it counts as saved
+- [x] Given `total_too_large`, then a line says the total is too high and the typed text stays
+- [x] Given a sent invoice, when Make a new version is pressed, then the form of version 2 shows with the same number
+- [x] Given typed text on version 2, when version 1 is marked paid elsewhere and the page reads again, then version 2 is read only and leaving asks nothing
 
 ## Send
 
-- [ ] Given a draft, when Send by email is pressed, then what is typed is saved first and the check shows the saved total; a draft with no items, or a customer with no email, has it off
-- [ ] Given a done job, then the check starts with the way the job was paid at its close, and with nothing when that can't be read; given an open job, then with Not paid yet
-- [ ] Given it is confirmed as Not paid yet, then no payment method is sent and the page shows Unpaid; with a way, it is sent and the page shows Paid
-- [ ] Given the job was closed or canceled after the check opened, when it is confirmed, then nothing is sent: the check asks again with the job's way, or closes with why
-- [ ] Given 422 `no_customer_email`, `no_business_address`, `no_lines` or 429, then the check stays open and says which
-- [ ] Given the draft changed since the check opened, then nothing goes out and the new one shows with a line
+- [x] Given a draft, when Send by email is pressed, then what is typed is saved first and the check shows the saved total; a draft with no items, or a customer with no email, has it off
+- [x] Given a done job, then the check starts with the way the job was paid at its close, and with nothing when that can't be read; given an open job, then with Not paid yet
+- [x] Given it is confirmed as Not paid yet, then no payment method is sent and the page shows Unpaid; with a way, it is sent and the page shows Paid
+- [x] Given the job was closed or canceled after the check opened, when it is confirmed, then nothing is sent: the check asks again with the job's way, or closes with why
+- [x] Given 422 `no_customer_email`, `no_business_address`, `no_lines` or 429, then the check stays open and says which
+- [x] Given the draft changed since the check opened, then nothing goes out and the new one shows with a line
 
 ## Offline, leaving, permissions
 
-- [ ] Given no network, when the page opens, then it shows the offline state with Try again
-- [ ] Given no network, when an action is pressed, then a line says no change was confirmed, the typed text stays, and Try again sends the same key
-- [ ] Given a 409 that says the invoice moved on, when an action answers it, then the page reads again and says in one line why nothing happened
-- [ ] Given unsaved text, when the person goes back, then a check asks; with none nothing asks
-- [ ] Given a person without `job.close` or `job.view_all`, when they open the link, then nothing is asked for and the page says no access
-- [ ] Given a job of another business, a 403 or a 404 after the page showed an invoice, then no name, item or note shows
-- [ ] Given another person signs in on the phone, then nothing of the first one shows
+- [x] Given no network, when the page opens, then it shows the offline state with Try again
+- [x] Given no network, when an action is pressed, then a line says no change was confirmed, the typed text stays, and Try again sends the same key
+- [x] Given a 409 that says the invoice moved on, when an action answers it, then the page reads again and says in one line why nothing happened
+- [x] Given unsaved text, when the person goes back, then a check asks; with none nothing asks
+- [x] Given a person without `job.close` or `job.view_all`, when they open the link, then nothing is asked for and the page says no access
+- [x] Given a job of another business, a 403 or a 404 after the page showed an invoice, then no name, item or note shows
+- [x] Given another person signs in on the phone, then nothing of the first one shows
 
 ## Small screens and access
 
-- [ ] Given `Dialog` with children, then they stand between its words and its buttons; without them it is as before
-- [ ] Real screen (looked at): 390 px and large text, a 200 character item; nothing is cut
-- [ ] The bundle stays under `bundle-limit.json` and grows by less than 10% (measured, in the PR)
+- [x] Given `Dialog` with children, then they stand between its words and its buttons; without them it is as before
+- [x] Real screen (looked at): 390 px and large text, a 200 character item; nothing is cut. Looked at in a web build of the real screen at 390 px, and at 195 px for 200% text; not on a device
+- [x] The bundle stays under `bundle-limit.json` and grows by less than 10% (measured, in the PR): iOS 5,026,216 to 5,078,124 bytes (+1.0%)
 
 ## Out of scope
 

@@ -1,11 +1,80 @@
-// Spec: agent-os/specs/2026-12-23-1930-web-invoice-screens (B336 part 1), "Which actions".
-// The form and new versions: agent-os/specs/2026-12-23-2230-web-create-invoice (B562), "Which actions".
+// Spec: agent-os/specs/2026-12-26-0430-phone-invoices, "Shared rules" (B563). "Which actions" moved down from the web
+// with the rules: agent-os/specs/2026-12-23-1930-web-invoice-screens (B336) and 2026-12-23-2230-web-create-invoice (B562).
 // Assumed: invoiceActions(invoice, { jobCanceled, canUndo, hasNewer, hasPaid }) gives a list of
 // "save" | "send" | "pdf" | "resend" | "revise" | "pay" | "undo". `hasNewer`: a newer draft is known;
 // `hasPaid`: another version is paid.
-import type { Invoice } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { invoiceActions } from "./invoices";
+import {
+  createInvoice,
+  createInvoiceRefusal,
+  editInvoice,
+  getInvoicePdf,
+  type Invoice,
+  invoiceActions,
+  invoiceRefusal,
+  payInvoice,
+  resendInvoice,
+  reviseInvoice,
+  sendInvoice,
+  undoInvoicePaid,
+} from "./index";
+
+const codesOf = (routes: readonly { errors: readonly { code: string }[] }[]) => [
+  ...new Set(routes.flatMap(({ errors }) => errors.map(({ code }) => code))),
+];
+
+describe("refusals", () => {
+  it("Given each refusal code of the invoice routes, when `invoiceRefusal` or `createInvoiceRefusal` reads it, then it gives its short name; an unknown code or null gives null", () => {
+    const named = Object.fromEntries(
+      codesOf([
+        editInvoice,
+        sendInvoice,
+        reviseInvoice,
+        payInvoice,
+        undoInvoicePaid,
+        resendInvoice,
+        getInvoicePdf,
+      ]).map((code) => [code, invoiceRefusal(code)]),
+    );
+
+    expect(named).toEqual({
+      not_found: "notFound",
+      job_canceled: "jobCanceled",
+      invoice_frozen: "frozen",
+      invoice_paid: "paid",
+      invoice_changed: "changed",
+      invoice_draft: "draft",
+      not_newest: "notNewest",
+      invoice_replaced: "replaced",
+      invoice_not_paid: "notPaid",
+      sent_as_paid: "sentAsPaid",
+      // These say what to do and change nothing about the invoice.
+      total_too_large: null,
+      no_lines: null,
+      no_customer_email: null,
+      no_business_address: null,
+      rate_limited: null,
+      pdf_not_ready: null,
+      storage_unavailable: null,
+    });
+    expect(["permission_denied", "no_business"].map(invoiceRefusal)).toEqual([
+      "noAccess",
+      "noAccess",
+    ]);
+    expect(codesOf([createInvoice]).map(createInvoiceRefusal)).toEqual([
+      "gone",
+      "canceledNow",
+      "exists",
+      "totalTooHigh",
+    ]);
+    expect(["toString", "internal_error", null].map(invoiceRefusal)).toEqual([null, null, null]);
+    expect(["toString", "internal_error", null].map(createInvoiceRefusal)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+});
 
 type Shown = Pick<Invoice, "status" | "wentOutPaid" | "sentTo" | "billTo">;
 const shown = (status: Invoice["status"], parts: Partial<Shown> = {}): Shown => ({

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-23-1433-phone-money-v4 (B381, large text). No layout here: how it looks
 // is in the spec's visuals.
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "../../testing/phone";
 import { Dialog } from "../index";
@@ -31,5 +32,32 @@ describe("@jovi/ui Dialog", () => {
     expect(view.host.textContent).toContain("Couldn't complete settlement");
     expect(view.all("button").map((one) => one.textContent)).toEqual(["Try again", "Cancel"]);
     view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-26-0430-phone-invoices (B563)
+  it("Given `Dialog` with children, then they stand between its words and its buttons; without them it is as before", () => {
+    const action = (label: string) => ({ label, onPress: vi.fn() });
+    const drawn = (children?: ReactNode) => {
+      const view = mount(
+        <Dialog
+          inline
+          visible
+          title="Mark invoice 1042 as paid?"
+          body="This charges nothing."
+          main={action("Confirm")}
+          second={action("Cancel")}
+          onClose={vi.fn()}
+        >
+          {children}
+        </Dialog>,
+      );
+      const { textContent } = view.host;
+      view.done();
+      return textContent;
+    };
+
+    const words = "!Mark invoice 1042 as paid?This charges nothing.";
+    expect(drawn("Cash or card")).toBe(`${words}Cash or cardConfirmCancel`);
+    expect(drawn()).toBe(`${words}ConfirmCancel`);
   });
 });

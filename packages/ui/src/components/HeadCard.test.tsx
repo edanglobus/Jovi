@@ -57,6 +57,21 @@ describe("@jovi/ui HeadCard", () => {
     view.done();
   });
 
+  // Spec: agent-os/specs/2026-12-26-0430-phone-invoices (B563)
+  it("Given an `amount`, then it is read after the title and its end, before the line", () => {
+    const view = mount(
+      <HeadCard
+        title="Invoice 1042"
+        end={<Badge>{"Unpaid"}</Badge>}
+        amount="$469.81"
+        line="due on receipt"
+      />,
+    );
+
+    expect(readAloud(view.host)).toBe("Invoice 1042 Unpaid $469.81 due on receipt");
+    view.done();
+  });
+
   it("Given no steps, line or actions, then only the title shows", () => {
     const view = mount(<HeadCard title="Lockout" />);
 

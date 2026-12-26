@@ -1,6 +1,17 @@
 // The version on the page and every action on it (B336). One action runs at a time, each with one
 // Idempotency-Key until it is answered; after each the invoice is read again.
-import { codeOf, type Invoice, type JobDetail, type PaymentMethod } from "@jovi/shared";
+import {
+  codeOf,
+  type HeldInvoice,
+  type Invoice,
+  type InvoiceAction,
+  type JobDetail,
+  type PaymentMethod,
+  type SendWay,
+  versionOnPage,
+  versionsOf,
+  withAnswer,
+} from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { t } from "../../../i18n";
@@ -15,18 +26,7 @@ import {
   sendDraft,
   undoPaid,
 } from "../api";
-import {
-  checkProblem,
-  type HeldInvoice,
-  type InvoiceAction,
-  type LineNotice,
-  paidNotice,
-  refusalText,
-  type SendWay,
-  versionOnPage,
-  versionsOf,
-  withAnswer,
-} from "../invoices";
+import { checkProblem, type LineNotice, paidNotice, refusalText } from "../invoices";
 import { useFocusBack } from "./use-focus-back";
 import { useInvoiceDraft } from "./use-invoice-draft";
 import { usePaidWay } from "./use-paid-way";
