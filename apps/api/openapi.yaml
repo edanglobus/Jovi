@@ -31461,7 +31461,8 @@ paths:
       summary:
         Start the job's invoice as a draft with its number. With no lines it copies the approved
         estimate (for a done job only when its total is the amount charged), else one line with the
-        job's type and price. A job has one invoice; fix a sent one with reviseInvoice
+        job's type and price. A job has one invoice; fix a sent one with reviseInvoice. After
+        cancelInvoice a new one can be made, with its own number
       tags:
         - documents
       security:
@@ -31575,6 +31576,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -31833,7 +31864,7 @@ paths:
             job_canceled: The job is canceled: there is nothing to bill
 
 
-            invoice_exists: The job already has an invoice
+            invoice_exists: The job already has an invoice that is not canceled
           content:
             application/json:
               schema:
@@ -31874,7 +31905,9 @@ paths:
   /v1/jobs/{jobId}/invoice:
     get:
       operationId: getJobInvoice
-      summary: "The job's invoice: its paid version when there is one, else its newest"
+      summary:
+        "The job's invoice: its paid version when there is one, else the newest version of its
+        highest number. A canceled one only while the job has no other"
       tags:
         - documents
       security:
@@ -31940,6 +31973,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -32274,6 +32337,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -32653,6 +32746,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -33045,6 +33168,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -33441,6 +33594,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -33829,6 +34012,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -34204,6 +34417,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -34574,6 +34817,36 @@ paths:
                           - sent
                           - paid
                           - replaced
+                        description: "replaced with canceledAt set: the invoice was canceled. Read canceledAt first"
+                      canceledAt:
+                        description:
+                          When the owner canceled it, else null. The API always sends it; missing (an older API)
+                          counts as null (B591)
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                      canceledInvoices:
+                        description:
+                          "This job's other canceled invoices, highest number first: the last version of each.
+                          The API always sends it; missing counts as none (B591)"
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - id
+                            - number
+                          additionalProperties: false
                       estimateNumber:
                         anyOf:
                           - type: integer
@@ -34876,7 +35149,7 @@ paths:
       operationId: getInvoicePdf
       summary:
         A short-lived signed link to the PDF of a sent invoice, older versions too. A new link each
-        call
+        call. A canceled one gives the PDF as it was sent
       tags:
         - documents
       security:

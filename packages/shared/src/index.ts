@@ -551,6 +551,7 @@ export {
   webAccessSchema,
 } from "./contract/identity";
 export {
+  cancelInvoice,
   createInvoice,
   editInvoice,
   getInvoice,
