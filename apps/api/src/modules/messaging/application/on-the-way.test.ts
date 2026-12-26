@@ -195,6 +195,9 @@ function setup({
   return { sent, lines, reporter, bus, deliver, marked, factCalls, settles, useUpTheDay };
 }
 
+/** B722: the key ends in a digest of the customer's address. */
+const keyOfSend = (id: string) => new RegExp(`^on-the-way-${id}-[0-9a-f]{16}$`);
+
 const footerOf = (name: string, url: string) =>
   [
     "--",
@@ -342,15 +345,15 @@ describe("on the way email", () => {
     expect(marked("event_delivered")).toBe(1);
   });
 
-  it('Given the same JobMovedOnTheWay delivered twice, when both sends go out, then both carry idempotencyKey "on-the-way-<eventId>"', async () => {
+  it('Given the same JobMovedOnTheWay delivered twice, when both sends go out, then both carry idempotencyKey "on-the-way-<eventId>-<address digest>"', async () => {
     const { deliver, sent } = setup();
 
     await deliver();
     await deliver();
 
     expect(sent.map((message) => message.idempotencyKey)).toEqual([
-      `on-the-way-${EVENT}`,
-      `on-the-way-${EVENT}`,
+      expect.stringMatching(keyOfSend(EVENT)),
+      expect.stringMatching(keyOfSend(EVENT)),
     ]);
   });
 
@@ -373,8 +376,8 @@ describe("on the way email", () => {
     await deliver(onTheWay(LATER_EVENT));
 
     expect(sent.map((message) => message.idempotencyKey)).toEqual([
-      `on-the-way-${EVENT}`,
-      `on-the-way-${LATER_EVENT}`,
+      expect.stringMatching(keyOfSend(EVENT)),
+      expect.stringMatching(keyOfSend(LATER_EVENT)),
     ]);
   });
 

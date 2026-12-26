@@ -5,7 +5,6 @@
 // the database, which marks a failed one and tells the owner (B532).
 // Specs: agent-os/specs/2026-12-23-1332-estimate-approve-page, 2026-12-23-2155-estimate-email-failed,
 // 2026-12-25-1901-email-waits-for-tomorrow
-import { createHash } from "node:crypto";
 import { formatMoney, usPhoneText } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
@@ -16,11 +15,13 @@ import {
   composeCustomerEmail,
   type LogoUrl,
   notRetriedReason,
+  type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
 import type { EmailPort, EstimateEmailFacts, EstimateRepo } from "./ports";
 import { receiptDate } from "./receipt";
+import { sendKey } from "./send-key";
 
 /** Written by jobs.send_estimate and resend_estimate: ids only. */
 export interface EstimateSent {
@@ -43,6 +44,7 @@ interface Deps {
   estimateUrl: (businessId: string, estimateId: string, inbox: string) => string;
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
+  replyAddress: ReplyAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -61,8 +63,19 @@ const look = {
     "display:block;padding:14px 16px;border:1px solid #0E1B2B;border-radius:999px;color:#0E1B2B;font-weight:600;text-align:center;text-decoration:none",
 };
 
+/** How to ask, only by what the customer can use; null: nothing. */
+function questionsLine(phone: string | null, canReply: boolean) {
+  const number = phone && usPhoneText(phone);
+  if (canReply) return `Questions? Reply to this email${number ? ` or call ${number}` : ""}.`;
+  return number ? `Questions? Call ${number}.` : null;
+}
+
 /** The words, once as text and once as HTML. */
-function bodyOf(facts: Extract<EstimateEmailFacts, { outcome: "send" }>, link: string) {
+function bodyOf(
+  facts: Extract<EstimateEmailFacts, { outcome: "send" }>,
+  link: string,
+  canReply: boolean,
+) {
   const firstName = facts.customerName?.trim().split(/\s+/)[0];
   const hello = firstName ? `Hi ${firstName},` : "Hi,";
   const street = facts.jobAddress.split(",")[0]?.trim();
@@ -71,7 +84,7 @@ function bodyOf(facts: Extract<EstimateEmailFacts, { outcome: "send" }>, link: s
   const total = formatMoney(facts.totalCents);
   const validUntil = `Valid until ${receiptDate(facts.validUntil, facts.timeZone)}`;
   const button = "View and approve";
-  const questions = facts.phone ? `Questions? Call ${usPhoneText(facts.phone)}.` : null;
+  const questions = questionsLine(facts.phone, canReply);
   return {
     text: [
       hello,
@@ -92,15 +105,6 @@ function bodyOf(facts: Extract<EstimateEmailFacts, { outcome: "send" }>, link: s
 }
 
 /**
- * The same for a retry, another once the address is: the provider would drop it under the first key.
- * Its own digest, not a piece of the address's hash, which can be guessed back.
- */
-const keyOf = (estimateId: string, emailId: string | null, inbox: string) =>
-  emailId === null
-    ? `estimate-${estimateId}`
-    : `estimate-${emailId}-${createHash("sha256").update(`${emailId} ${inbox}`).digest("hex").slice(0, 16)}`;
-
-/**
  * EstimateSent: one email per send or resend while it can still be decided, only the newest. Throws
  * on a database error or an unavailable provider, so the outbox retries. Over the daily cap (B467) it
  * waits for the next day and is marked so (B525). Logs ids and reasons only, never the address, a name,
@@ -115,6 +119,7 @@ export const sendEstimateEmail =
     estimateUrl,
     logoUrl,
     webAddress,
+    replyAddress,
     logger,
     errorReporter,
   }: Deps) =>
@@ -136,7 +141,9 @@ export const sendEstimateEmail =
       log.info("estimate email skipped", { reason: facts.reason });
       return;
     }
-    const key = keyOf(estimateId, emailId, facts.inbox);
+    const key =
+      emailId === null ? `estimate-${estimateId}` : sendKey("estimate", emailId, facts.inbox);
+    const replyTo = await replyAddress(businessId);
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -144,7 +151,8 @@ export const sendEstimateEmail =
         to: facts.to,
         kind: "estimate",
         subject: `Your estimate from ${facts.name}: ${formatMoney(facts.totalCents)}`,
-        ...bodyOf(facts, estimateUrl(businessId, estimateId, facts.inbox)),
+        ...bodyOf(facts, estimateUrl(businessId, estimateId, facts.inbox), replyTo !== null),
+        replyTo,
         idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },

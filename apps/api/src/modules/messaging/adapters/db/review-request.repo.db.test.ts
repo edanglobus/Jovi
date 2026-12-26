@@ -176,7 +176,7 @@ describe("review request email on the queue, on a real database (B201)", () => {
       to: "maria@example.com",
       subject: "How did Lock Pros do?",
       senderName: "Lock Pros",
-      idempotencyKey: `review-request-${s.jobId}`,
+      idempotencyKey: expect.stringMatching(new RegExp(`^review-request-${s.jobId}-[0-9a-f]{16}$`)),
     });
     expect(sent[0]?.text.startsWith("Thanks again for choosing Lock Pros.")).toBe(true);
     expect(sent[0]?.text).toContain(

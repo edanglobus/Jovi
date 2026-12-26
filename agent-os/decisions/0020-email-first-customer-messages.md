@@ -26,7 +26,7 @@ is the slowest outside step on the path. Email needs only a provider account and
    store only), `EMAIL_FROM` (for example `Jovi <messages@mail.example.com>`). The same names in
    every environment, listed in `.env.example` with no values
 4. **Every customer email** is in the business's name (business name as the sender name,
-   reply-to the business email if set), has a working unsubscribe link and the business's
+   reply-to the owner's login email, B722, #829), has a working unsubscribe link and the business's
    address in the footer (CAN-SPAM), and is sent only after the customer gave the email for this
    purpose. An unsubscribed address gets no more review requests; a receipt the customer asks for
    still goes

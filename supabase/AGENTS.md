@@ -84,6 +84,9 @@
   call. Who has what is only in `billing.rules_of`. Lock order: key row, month row, day row. The day row is one
   for every business, so never call them inside a longer transaction. A new business gets its plan by the
   trigger `start_plan`. pg_cron `delete-old-usage-keys` (`23 4 * * *`) deletes keys after 35 days
+- The switch and the number a day (B679): change them only with `billing.set_feature`, granted to no one (runbook in
+  `infra/README.md`), or there is no history. `billing.admin_changes` is that history, append-only for the owner too; no
+  role reads it. `take_at` writes one `PaidFeatureDayFull` a day per feature (`usage_days.full_at`)
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`

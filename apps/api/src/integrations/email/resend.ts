@@ -20,6 +20,15 @@ const cleanName = (name: string) => name.replace(/[\p{Cc}\p{Zl}\p{Zp}"<>\\]/gu, 
 /** The 429s that last until a new day or month. `rate_limit_exceeded` is only a busy second. */
 const quotaNames: unknown[] = ["daily_quota_exceeded", "monthly_quota_exceeded"];
 
+/** Resend's name for the error; undefined when it is not JSON. */
+async function nameOf(answer: Response): Promise<unknown> {
+  const json = (await answer.json().catch(() => undefined)) as
+    | { name?: unknown }
+    | null
+    | undefined;
+  return json?.name;
+}
+
 /**
  * A 400 or 422 is about one bad address only when it names the `to` field, or is JSON without a
  * message. Anything else (a bad `from`, an answer we can't read) may be our side, so it must alert.
@@ -39,11 +48,12 @@ async function reasonFor(answer: Response): Promise<EmailFailReason> {
       : "not_allowed";
   }
   if (status === 429) {
-    const json = (await answer.json().catch(() => undefined)) as
-      | { name?: unknown }
-      | null
-      | undefined;
-    return quotaNames.includes(json?.name) ? "quota" : "unavailable";
+    return quotaNames.includes(await nameOf(answer)) ? "quota" : "unavailable";
+  }
+  // Another 409, like `concurrent_idempotent_requests`: the first try may still fail.
+  if (status === 409) {
+    const isTaken = (await nameOf(answer)) === "invalid_idempotent_request";
+    return isTaken ? "already_sent" : "unavailable";
   }
   if (status === 401 || status === 403) return "not_allowed";
   return "unavailable";
