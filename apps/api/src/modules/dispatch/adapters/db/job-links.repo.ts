@@ -6,6 +6,7 @@ import { type Db, type Query, utcTime } from "../../../../platform/db";
 import { rateLimited } from "../../../../platform/errors";
 import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import { type RateLimits, retryAfterSeconds } from "../../../../platform/rate-limit";
+import type { LinkFacts } from "../../application/link-message";
 import {
   type JobLinksRepo,
   type LinkOnce,
@@ -40,24 +41,25 @@ const linkRow = z
     }),
   );
 
-const factsRow = z
-  .object({
-    job_type: z.string(),
-    city: z.string().nullable(),
-    postal_code: z.string().nullable(),
-    starts_at: z
-      .string()
-      .transform((at) => new Date(at))
-      .nullable(),
-    time_zone: z.string(),
-  })
-  .transform((f) => ({
-    jobType: f.job_type,
-    city: f.city,
-    postalCode: f.postal_code,
-    startsAt: f.starts_at,
-    timeZone: f.time_zone,
-  }));
+/** What dispatch.link_facts answers; the page reads more beside it (job-link-page.repo.ts). */
+export const factsFields = z.object({
+  job_type: z.string(),
+  city: z.string().nullable(),
+  postal_code: z.string().nullable(),
+  starts_at: z
+    .string()
+    .transform((at) => new Date(at))
+    .nullable(),
+  time_zone: z.string(),
+});
+export const factsOf = (f: z.output<typeof factsFields>): LinkFacts => ({
+  jobType: f.job_type,
+  city: f.city,
+  postalCode: f.postal_code,
+  startsAt: f.starts_at,
+  timeZone: f.time_zone,
+});
+const factsRow = factsFields.transform(factsOf);
 
 const refusal = z.object({ outcome: z.enum(linkRefusals) });
 const madeAnswer = z.union([

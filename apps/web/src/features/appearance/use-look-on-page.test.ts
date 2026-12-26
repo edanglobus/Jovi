@@ -3,9 +3,17 @@
 // these tests hold the two together. The app's own part is in use-look-on-page.dom.test.tsx.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { JOIN_PATH, LEGAL_PAGES, LOOK_CHOICES, lookChoiceOf, shownLook } from "@jovi/shared";
+import {
+  BACKGROUND_CHOICES,
+  backgroundChoiceOf,
+  JOIN_PATH,
+  LEGAL_PAGES,
+  LOOK_CHOICES,
+  lookChoiceOf,
+  shownLook,
+} from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { firstPaint } from "../../../test/first-paint.fake";
+import { firstBackground, firstPaint } from "../../../test/first-paint.fake";
 
 const webDir = join(import.meta.dirname, "../../..");
 const LIGHT_PATHS = [
@@ -84,5 +92,49 @@ describe("the first paint (B672)", () => {
     expect(scripts[look]?.index).toBeLessThan(page.indexOf("</head>"));
     expect(look).toBeLessThan(app);
     expect(scripts.map(([, , code]) => code?.trim())).toEqual(scripts.map(() => ""));
+  });
+});
+
+describe("the first paint of the background (B673)", () => {
+  it("Given any look, background, computer and page, then the first paint is what the app shows right after; log in, join and legal pages stay Light and Clean", () => {
+    const pages = [...LOOK_CHOICES, null].flatMap((saved) =>
+      [...BACKGROUND_CHOICES, null, "beach", "toString"].flatMap((savedBackground) =>
+        [false, true].flatMap((isDark) =>
+          [...LIGHT_PATHS, ...APP_PATHS].map((path) => ({ saved, savedBackground, isDark, path })),
+        ),
+      ),
+    );
+
+    const painted = pages.map((page) => ({
+      ...page,
+      look: firstPaint(page),
+      background: firstBackground(page),
+    }));
+
+    expect(painted).toEqual(
+      pages.map((page) => {
+        const isLight = LIGHT_PATHS.includes(page.path);
+        return {
+          ...page,
+          look: isLight ? "light" : shownLook(lookChoiceOf(page.saved), page.isDark),
+          background: isLight ? "clean" : backgroundChoiceOf(page.savedBackground),
+        };
+      }),
+    );
+  });
+
+  it("Given the browser refuses one of the two reads, when the page opens, then the other choice still shows", () => {
+    const kept = { saved: "dark", savedBackground: "sand" };
+
+    const shown = (["jovi.look", "jovi.background", "localStorage"] as const).map((refuses) => [
+      firstPaint({ ...kept, refuses }),
+      firstBackground({ ...kept, refuses }),
+    ]);
+
+    expect(shown).toEqual([
+      ["light", "sand"],
+      ["dark", "clean"],
+      ["light", "clean"],
+    ]);
   });
 });

@@ -1,6 +1,6 @@
-// Appearance (B672): the look of this browser. Nothing here asks the API or needs an action.
+// Appearance (B672, B673): the look and background of this browser. Nothing here asks the API or needs an action.
 import { t } from "../../../i18n";
-import { LookCard } from "../../appearance";
+import { BackgroundCard, LookCard } from "../../appearance";
 import { SettingsHeader } from "../components/SettingsHeader";
 
 export function AppearancePage() {
@@ -8,6 +8,7 @@ export function AppearancePage() {
     <>
       <SettingsHeader picked="appearance" />
       <LookCard />
+      <BackgroundCard />
       <p className="appearance-note">{t("settings.appearance.onlyYou")}</p>
     </>
   );

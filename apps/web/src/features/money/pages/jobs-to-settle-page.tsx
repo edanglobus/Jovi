@@ -1,12 +1,12 @@
 // `/money/to-settle` (B670): every job with open money, by customers and by tech. Settle up closes a
 // tech's whole balance as in Money, Mark paid is the Jobs page's own. The API counts and sums.
 import { settleGroupsOf, settleListSides } from "@jovi/shared";
-import { Card, EmptyRow, Segmented, StatStrip, TextLink } from "@jovi/ui/web";
+import { Card, EmptyRow, Segmented, StatStrip } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import {
-  AppLink,
+  BackLink,
   Banner,
   EmptyState,
   ErrorState,
@@ -19,15 +19,6 @@ import { ToSettleTable } from "../components/ToSettleTable";
 import { type JobsToSettleView, useJobsToSettle } from "../hooks/use-jobs-to-settle";
 import { toSettleTotals } from "../jobs-to-settle";
 import { moneyBusiness, techLabel } from "../money";
-
-function BackToMoney() {
-  const label = t("money.title");
-  return (
-    <TextLink href="/money" icon="chevron-back" render={<AppLink href="/money">{label}</AppLink>}>
-      {label}
-    </TextLink>
-  );
-}
 
 /** Offline, a failed reload, a changed balance, or a Confirm that failed after its check was closed. */
 function Banners({ view }: { view: JobsToSettleView }) {
@@ -123,7 +114,7 @@ function ListOfBusiness() {
     <>
       <div ref={markPaid.root} style={{ isolation: "isolate" }}>
         <PageHeader
-          eyebrow={<BackToMoney />}
+          eyebrow={<BackLink href="/money" label={t("money.title")} />}
           title={t("money.toSettle.title")}
           {...(count > 0 && { subtitle: t("money.toSettle.subtitle", { count }) })}
           actions={<Filter view={view} />}

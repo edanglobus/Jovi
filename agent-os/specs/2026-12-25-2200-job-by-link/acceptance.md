@@ -13,18 +13,18 @@
 
 ## Opening and accepting
 
-- [ ] Given a live link, when it opens, then it shows job type, area, time, length and share, and no customer, address, notes or price
-- [ ] Given a link preview robot, when it reads the page, then nothing changes
-- [ ] Given a preview robot or another browser opened the link first, when the tech opens it and presses Accept, then the job is theirs
-- [ ] Given the page sets its cookie, when it is read, then it is `HttpOnly`, `Secure`, `SameSite=Lax`, on `/j`, and the database holds only its hash, from Accept on
-- [ ] Given the right 4 digits, when Accept is pressed, then the job is accepted by that person with that share and the owner gets "job taken"
-- [ ] Given wrong digits, when Accept is pressed, then the page says how many tries are left; after 5 the link stops
-- [ ] Given Accept was saved and its answer got lost, when it is pressed again in the same browser, then the job page shows
-- [ ] Given a browser that keeps no cookie, when Accept is pressed, then nothing changes and it says to open the link in Safari or Chrome
-- [ ] Given two people press Accept at once, by link or in the app, when both arrive, then one gets the job and the other sees "Someone else took this job"
-- [ ] Given Not this time, when it is pressed, then the owner sees who said no and the other links still work
+- [x] Given a live link, when it opens, then it shows job type, area, time, length and share, and no customer, address, notes or price
+- [x] Given a link preview robot, when it reads the page, then nothing changes
+- [x] Given a preview robot or another browser opened the link first, when the tech opens it and presses Accept, then the job is theirs
+- [x] Given the page sets its cookie, when it is read, then it is `HttpOnly`, `Secure`, `SameSite=Lax`, on `/j`, and the database holds only its hash, from Accept on
+- [x] Given the right 4 digits, when Accept is pressed, then the job is accepted by that person with that share and the owner gets "job taken"
+- [x] Given wrong digits, when Accept is pressed, then the page says how many tries are left; after 5 the link stops
+- [x] Given Accept was saved and its answer got lost, when it is pressed again in the same browser, then the job page shows
+- [x] Given a browser that keeps no cookie, when Accept is pressed, then nothing changes and it says to open the link in Safari or Chrome
+- [x] Given two people press Accept at once, by link or in the app, when both arrive, then one gets the job and the other sees "Someone else took this job"
+- [x] Given Not this time, when it is pressed, then the owner sees who said no and the other links still work
 - [ ] Given a job for later, when its start time passes, then an unanswered link has ended; a job for now, 2 hours after it was made
-- [ ] Given an accepted job, when its start time passes, then the page still works
+- [x] Given an accepted job, when its start time passes, then the page still works
 - [ ] Given the last open offer ends with its link, when the owner looks, then the job needs a tech again
 
 ## Open link
@@ -52,20 +52,20 @@
 
 - [ ] Given a link in a chat, when the preview is made, then it shows the business, job type, time and area, and never a customer, address, note, price or share
 - [ ] Given an ended or taken link, when a preview is made, then it shows no job facts
-- [ ] Given an open offer, a wrong number, an open job or a job taken back, when the page shows, then there is no invitation
+- [x] Given an open offer, a wrong number, an open job or a job taken back, when the page shows, then there is no invitation
 - [ ] Given a closed job, or a link that ended or was taken, when "Run your own business?" is pressed, then `/send-jobs` opens and holds nothing about that job or business
 - [ ] Given Start your business account, when an account is made, then its source is `job-link` and no job or business is saved with it
 - [ ] Given a phone 320 px wide, or a computer, when any link page opens, then nothing is cut and the main button is in reach
 
 ## Keeping the customer private
 
-- [ ] Given an accepted link, when another browser opens it, then it shows no job and no customer detail
-- [ ] Given New link, when it is made, then the old link and old browser stop, and the job keeps its status
-- [ ] Given a new link on a taken job, when it opens, then it shows nothing of the job until the right 4 digits tie the new browser
-- [ ] Given a link that was stopped, ran out or was given back, when the same job is sent to the same person again, then only the new link works
-- [ ] Given the owner takes the job back or cancels it, when the page loads or a button is pressed, then nothing changes and no customer detail shows
+- [x] Given an accepted link, when another browser opens it, then it shows no job and no customer detail
+- [x] Given New link, when it is made, then the old link and old browser stop, and the job keeps its status
+- [x] Given a new link on a taken job, when it opens, then it shows nothing of the job until the right 4 digits tie the new browser
+- [x] Given a link that was stopped, ran out or was given back, when the same job is sent to the same person again, then only the new link works
+- [x] Given the owner takes the job back or cancels it, when the page loads or a button is pressed, then nothing changes and no customer detail shows
 - [ ] Given the job is closed, when the page opens, then it shows the money and no name, phone, address, note or field
-- [ ] Given any page, when it answers, then it is never cached, indexed or framed, sends no referrer, and no log has the token, digits or cookie
+- [x] Given any page, when it answers, then it is never cached, indexed or framed, sends no referrer, and no log has the token, digits or cookie
 
 ## Doing the job
 
@@ -80,7 +80,7 @@
 - [ ] Given $0.00 paid, when it is closed with a percent, then only their parts come back
 - [ ] Given an odd cent, when it is split, then both sides sum to the amount, as in the app
 - [ ] Given the owner changed the share after the check, when Close is pressed, then it asks again with the new numbers
-- [ ] Given the job is taken back or given back, when an app tech takes it, then they get their own share, not the outside tech's
+- [x] Given the job is taken back or given back, when an app tech takes it, then they get their own share, not the outside tech's
 - [ ] Given Close twice, when both arrive, then there is one ledger line
 - [ ] Given a closed job, when the owner settles up or corrects it, then it works as with any tech, and the page shows the corrected amounts
 - [ ] Given a fixed $90.00 and $12.00 of own parts, when the customer paid $150.00, $50.00 or nothing, then the tech keeps $102.00 (B659)
@@ -120,7 +120,7 @@
 - [ ] Given an erased outside tech, when a backup is restored and replayed, then the name and phone are gone
 - [ ] Given an owner of business B, when they use a job, link or outside tech of business A, then the answer is 404
 - [ ] Given two businesses with the same phone saved, when either reads its list, then nothing tells about the other
-- [ ] Given a signed-in caller, when they reach a page function in the database, then it refuses (42501)
+- [x] Given a signed-in caller, when they reach a page function in the database, then it refuses (42501)
 - [ ] Given an outside tech, when anything reads their permissions, then they have none and can't log in
 
 ## Out of scope

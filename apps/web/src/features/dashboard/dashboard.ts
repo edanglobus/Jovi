@@ -108,5 +108,20 @@ export const bannerState = (state: DashboardState, schedule: ScheduleView): Dash
     ? "stale"
     : state;
 
+/**
+ * The day's jobs for the street behind the title (B673): still to do, and done or canceled. Null while
+ * they are not known, and by a banner: the mascot never stands beside an error.
+ */
+export function streetJobs(
+  board: Board,
+  state: DashboardState,
+  schedule: ScheduleView,
+): { left: number; closed: number } | null {
+  const shown = bannerState(state, schedule);
+  if (shown !== "ready" && shown !== "empty") return null;
+  const left = board.openNow.length + board.today.length;
+  return { left, closed: board.closed.length };
+}
+
 /** Kept here for the dashboard's own callers; lives in features/ui with useNow. */
 export { msToNextMinute };

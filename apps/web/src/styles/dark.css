@@ -1,4 +1,4 @@
-/* The old v3 names in Dark (B672), each a v4 color. Loaded after tokens.css, and goes away with it
+/* The old v3 names in Dark (B672) and on a background (B673), each a v4 color. Loaded after tokens.css, and goes away with it
    (B355). A box marked data-look="light" inside a dark page must use v4 names only. */
 [data-look="dark"] {
   --color-ink: var(--color-text-primary);
@@ -19,4 +19,12 @@
   --color-success-soft: var(--color-status-success-bg);
   --color-warning-soft: var(--color-status-warning-bg);
   --color-danger-soft: var(--color-status-danger-bg);
+}
+
+/* A background changes the page, the picked and the line color, in both looks. */
+html[data-background]:not([data-background="clean"]) {
+  --color-background: var(--color-bg-page);
+  --color-warm: var(--color-bg-selected);
+  --color-soft: var(--color-bg-selected);
+  --color-separator: var(--color-border-default);
 }

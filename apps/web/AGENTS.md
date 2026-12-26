@@ -56,7 +56,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   answer from another run is dropped. Never call `supabase.auth.signOut()` or write the session elsewhere.
   `logOut()` ends the person of the press; a failure keeps them only if the browser may still remember
   them (`jovi.web-session-left`: "1", or "2" once Log out was pressed, B442). Tabs talk only on `jovi.log-out` (`{ userId, pressedAt }`). The device id sent with each log in
-  (`device-id.ts`, B276: `jovi.device-id` in `localStorage`, where the only other value is the look) and
+  (`device-id.ts`, B276: `jovi.device-id` in `localStorage`, where the only other values are the look and the background) and
   `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
   no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account
   (B275, `sign-up-steps.ts` on the shared `askSignUpCode`/`finishSignUp`): email code, session
@@ -72,12 +72,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
   looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
   a link as the current page on every page under it too
-- `src/features/appearance/` (B672): the look (Light, Dark, Same as computer) this browser keeps under `jovi.look`. `useLookOnPage` in the root
-  route writes `data-look` on `<html>`; `public/look.js` does it before the first paint and repeats the key and the light pages (tests hold them
-  equal). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
-  `data-look="light"` box in a dark page uses v4 names only
+- `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as computer) and the background (Clean, the street, Sky, Sand, Sage) this
+  browser keeps under `jovi.look` and `jovi.background`. `useLookOnPage` in the root route writes `data-look` and `data-background` on `<html>`;
+  `public/look.js` does it before the first paint and repeats the keys, the words and the light pages (tests hold them equal; served `no-cache`). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
+  `data-look="light"` box in a dark page uses v4 names only. `TodayStreet` goes around Today's header and asks `streetScene` (`@jovi/shared`)
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
+  `MascotStreet` (B673) draws his street behind a page's `<header>`, from the top of `<main>`, and takes no room. It measures the words:
+  houses and he show only when they fit (`street-room.ts`). The page needs `isolation` around it; what stands before that layer needs a `z-index`
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-\*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the

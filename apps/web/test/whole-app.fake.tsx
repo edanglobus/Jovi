@@ -59,6 +59,7 @@ export function close() {
   roots = [];
   document.body.replaceChildren();
   delete document.documentElement.dataset.look;
+  delete document.documentElement.dataset.background;
 }
 
 const auth = async () => (await import("../src/features/auth")).getWebAuth();
@@ -83,6 +84,9 @@ export async function openSignedIn(path: string, options: Load) {
 
 /** The look on the page now, "none" when no one set it. */
 export const look = () => document.documentElement.dataset.look ?? "none";
+
+/** The background on the page now (B673), "none" when no one set it. */
+export const background = () => document.documentElement.dataset.background ?? "none";
 
 /** The words on the page. */
 export const words = (node: Element | null | undefined = document.body) =>

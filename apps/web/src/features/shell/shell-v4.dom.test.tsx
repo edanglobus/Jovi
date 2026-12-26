@@ -8,6 +8,7 @@ import { Drawer } from "@jovi/ui/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { board } from "../../../test/board.fake";
 import { createFakeLiveJobs } from "../../../test/live-jobs.fake";
@@ -478,5 +479,42 @@ describe("the person's name in the footer (B483)", () => {
     expect(words(main()?.querySelector("h1"))).toMatch(/^Good (morning|afternoon|evening), Avi$/);
     expect(navLines()).toContain("Avi Cohen");
     expect(api.calls.filter((route) => route === "getMyLogin")).toHaveLength(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Background, B673).
+describe("the color at the top of a page (B673)", () => {
+  it("Given a background, when any page opens, then its top color fades into the page color in 260 px, and with none it is the page color", () => {
+    // As text: happy-dom drops a gradient it can't read.
+    const page = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <AppShell pathname="/jobs" businesses={{ [A]: OWNER_ALL } as never}>
+          <p>The page</p>
+        </AppShell>
+      </QueryClientProvider>,
+    );
+
+    const style = page.match(/<main[^>]*style="([^"]*)"/)?.[1]?.replace(/\s+/g, " ") ?? "";
+    expect(style).toMatch(
+      /linear-gradient\((?:to bottom, |180deg, )?var\(--color-bg-top, ?var\(--color-bg-page\)\)(?: 0(?:px|%)?)?, ?var\(--color-bg-page\) 260px\)/,
+    );
+    // The street of Today is placed from the top of `<main>`.
+    expect(style).toContain("position:relative");
+    expect(style).not.toContain("overflow");
+  });
+
+  it("Given a header with no room for the toolbar, when Today draws its street, then the toolbar's own line stands over it", () => {
+    const page = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <AppShell pathname="/" businesses={{ [A]: OWNER_ALL } as never}>
+          <p>The page</p>
+        </AppShell>
+      </QueryClientProvider>,
+    );
+    const inMain = page.slice(page.indexOf("<main"));
+
+    const line = inMain.slice(0, inMain.indexOf("New job")).match(/<div style="[^"]*"/g) ?? [];
+
+    expect(line.filter((one) => /position:relative;z-index:1\b/.test(one))).toHaveLength(1);
   });
 });

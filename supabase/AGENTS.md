@@ -362,6 +362,11 @@
   job, offer, link. After closing an offer with no accept call `dispatch.need_tech_again`. `ended_at` null does not mean open:
   the timer can be a minute late, so check `ends_at` too (null: accepted). The newest link of a person is the
   highest id, not `created_at` (a send that waited started earlier). `end-old-job-links` (`* * * * *`) runs `dispatch.end_old_links(200)`
+- The page of a job link (B654): `dispatch.job_link_page`, `accept_job_link` and `decline_job_link` (`jovi_api`, no
+  caller, 42501 with one; only SHA-256 hashes come in). What a link shows is decided only in `dispatch.link_view`, granted
+  to no one: add facts there, never in the HTML. `accepted_at` and `job_percent_before` of a link are what Accept left;
+  `end_links_with_offer` puts the percent back when the job leaves them, and `renew_link` copies both. A wrong try is an
+  answer, never an exception, or it is not counted
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

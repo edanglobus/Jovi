@@ -71,7 +71,7 @@ const TOKEN = `v1.${"aB3_-".repeat(12)}`;
 const ID = "0193b6a0-7c00-7000-8000-0000000000a0";
 // The log holds the whole address, not only the path.
 const HOST = "https://jovi-api-abc123-uc.a.run.app";
-const links = ["/e/", "/r/", "/logo/", "/email/unsubscribe/"].flatMap((path) => [
+const links = ["/e/", "/r/", "/j/", "/logo/", "/email/unsubscribe/"].flatMap((path) => [
   `${HOST}${path}${TOKEN}`,
   `${HOST}${path.toUpperCase()}${TOKEN}`,
   `${HOST}${path}${TOKEN}?utm_source=email`,

@@ -4,6 +4,7 @@ import type { BusinessActions } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A, OWNER_ACTIONS } from "../../../../test/auth.fake";
 import {
+  background,
   close,
   LOGIN,
   type Load,
@@ -41,13 +42,18 @@ function nameOf(node: Element | null | undefined): string {
   return words(copy);
 }
 const groups = () => [...document.querySelectorAll('[role="radiogroup"]')];
-const radios = () => [...document.querySelectorAll<HTMLElement>('[role="radio"]')];
-const picked = () =>
-  radios()
+/** The choices of one group. */
+const radios = (group = "Look") => [
+  ...(groups()
+    .find((one) => nameOf(one) === group)
+    ?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []),
+];
+const picked = (group = "Look") =>
+  radios(group)
     .filter((one) => one.getAttribute("aria-checked") === "true")
     .map(nameOf);
-function choice(name: string) {
-  const found = radios().find((one) => nameOf(one) === name);
+function choice(name: string, group = "Look") {
+  const found = radios(group).find((one) => nameOf(one) === name);
   if (!found) throw new Error(`no choice ${name}`);
   return found;
 }
@@ -153,7 +159,7 @@ describe("Appearance page (B672)", () => {
 
     const names = groups().map(nameOf);
 
-    expect(names).toEqual(["Look"]);
+    expect(names.filter((name) => name === "Look")).toHaveLength(1);
     expect(radios().map(nameOf)).toEqual(["Light", "Dark", "Same as computer"]);
     expect(picked()).toEqual(["Light"]);
   });
@@ -206,5 +212,68 @@ describe("Permissions (B672)", () => {
 
     expect(asked().slice(seen)).toEqual([]);
     expect(asked().filter((one) => /appearance|look|dark/i.test(one))).toEqual([]);
+  });
+});
+
+describe("Background (B673)", () => {
+  const becomesBackground = (expected: string) =>
+    vi.waitFor(() => expect(background()).toBe(expected), PAGE_MS);
+  const NAMES = ["Clean", "Bax's street", "Sky", "Sand", "Sage"];
+
+  it("Given a screen reader, when Appearance opens, then Look and Background are each one group of radio choices, the picked one is said, and the note stays last", async () => {
+    await open();
+
+    const said = words(document.querySelector("main"));
+    const line = "The street picture shows on Today. The colors show on every page.";
+    expect(groups().map(nameOf)).toEqual(["Look", "Background"]);
+    expect(radios("Background").map(nameOf)).toEqual(NAMES);
+    expect(picked("Background")).toEqual(["Clean"]);
+    expect(said).toContain(line);
+    expect(said.indexOf("Only you see this")).toBeGreaterThan(said.indexOf(line));
+  });
+
+  it("Given Sand is pressed, then the whole app has it at once, the look stays, nothing goes to the API, and a teammate's computer stays Clean", async () => {
+    const { fetch } = await open();
+
+    choice("Sand", "Background").click();
+    await becomesBackground("sand");
+
+    const asked = fetch.mock.calls.map(
+      ([input, init]) => `${String(input)} ${String(init?.body ?? "")}`,
+    );
+    expect([look(), ...picked(), ...picked("Background")]).toEqual(["light", "Light", "Sand"]);
+    expect(asked.filter((one) => /background|sand|appearance/i.test(one))).toEqual([]);
+    await open({ browser: newBrowser() });
+    expect([background(), ...picked("Background")]).toEqual(["clean", "Clean"]);
+  });
+
+  it("Given a keyboard, when an arrow key is pressed in Background, then the pick moves and the page has it at once", async () => {
+    await open();
+    const clean = choice("Clean", "Background");
+
+    clean.focus();
+    clean.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+    );
+    await becomesBackground("street");
+
+    expect(picked("Background")).toEqual(["Bax's street"]);
+    expect(nameOf(document.activeElement)).toBe("Bax's street");
+  });
+
+  it("Given Dark is on, then each small picture shows its own background in Dark, whatever the page has", async () => {
+    const browser = newBrowser();
+    browser.local.setItem("jovi.look", "dark");
+    browser.local.setItem("jovi.background", "sage");
+
+    await open({ browser });
+
+    const shown = radios("Background").map((one) => {
+      const page = one.querySelector<HTMLElement>("[data-background]");
+      return [page?.dataset.look, page?.dataset.background];
+    });
+    expect(shown).toEqual(
+      ["clean", "street", "sky", "sand", "sage"].map((background) => ["dark", background]),
+    );
   });
 });

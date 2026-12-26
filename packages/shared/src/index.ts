@@ -6,14 +6,20 @@ export { type ActionKeys, actionKeys } from "./action-keys";
 export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export { addressWithNote, lacksStreetNumber } from "./address";
-// Which look the app shows, the same in both apps (B672).
+// Which look and background the app shows, the same in both apps (B672, B673).
 export {
+  BACKGROUND_CHOICES,
+  type BackgroundChoice,
+  backgroundChoiceOf,
+  DEFAULT_BACKGROUND_CHOICE,
   DEFAULT_LOOK_CHOICE,
   LOOK_CHOICES,
   type Look,
   type LookChoice,
   lookChoiceOf,
+  type StreetScene,
   shownLook,
+  streetScene,
 } from "./appearance";
 export {
   type AskCodeResult,
@@ -384,6 +390,14 @@ export {
   takeBackJob,
   techFreeAtSchema,
 } from "./contract/dispatch";
+export {
+  acceptJobLink,
+  declineJobLink,
+  dispatchPages,
+  jobLinkDigitsFormSchema,
+  jobLinkTokenSchema,
+  showJobLink,
+} from "./contract/dispatch-pages";
 export {
   createEstimate,
   decideEstimateByHand,

@@ -231,6 +231,9 @@ describe("page contract (B125)", () => {
       "showEstimate",
       "answerEstimate",
       "showBusinessLogo",
+      "showJobLink",
+      "acceptJobLink",
+      "declineJobLink",
     ]);
     expect(problems).toEqual([]);
   });
