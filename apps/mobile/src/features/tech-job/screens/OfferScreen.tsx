@@ -1,23 +1,24 @@
 // Job Offer / Offer / New (design/mobile/job-offer): job type, urgency and time; never the
 // address or phone before accepting (F2). Area and distance (B62): "Brooklyn · 2.4 mi · Now".
 // Map and countdown wait on B82, B22.
-import { DEFAULT_LOCALE, type OfferView } from "@jovi/shared";
+import type { OfferView } from "@jovi/shared";
 import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
 import { Redirect } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
+import { useAppActive } from "../../shell";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
 import { useOffer } from "../hooks/use-offer";
 import { useOfferDistance } from "../hooks/use-offer-distance";
 import { type OfferCard, offerCard, offerMeta, offlineText } from "../offer";
 import { jobRoute } from "../routes";
-
-/** The tech's own zone: the business zone is not on the device yet (shape.md). */
-const zone = { locale: DEFAULT_LOCALE, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+import { phoneZone } from "../when";
 
 export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+  // Draws again when the app comes to the front: after a trip the phone may be in another zone.
+  useAppActive();
   const { offer, state, accept, pass, answer } = useOffer(businessId, jobId);
   const miles = useOfferDistance(
     businessId,
@@ -46,7 +47,8 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
     );
   }
 
-  const card = offerCard(offer.data, zone, miles);
+  // The tech's own zone: the business zone is not on the device yet (shape.md).
+  const card = offerCard(offer.data, phoneZone(), miles);
   if (card.kind === "accepted") return <Redirect href={jobRoute(businessId, jobId)} />;
   if (card.kind === "gone") return <Message title={t("techJob.gone")} />;
 
