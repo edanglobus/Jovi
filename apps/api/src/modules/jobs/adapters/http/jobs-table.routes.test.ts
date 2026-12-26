@@ -92,6 +92,28 @@ describe("POST /v1/jobs-table/search", () => {
     expect(db.calls).toHaveLength(0);
   });
 
+  // The contract came with the spec, so these two hold already.
+  it.each([1000, 1042.5, 2_147_483_648])(
+    "Given `number` is 1000, 1042.5 or over int32 (%s), then 400 `validation_failed`",
+    async (number) => {
+      const { table, db } = setup();
+
+      const answer = await table({ businessId: BUSINESS, number });
+
+      expect(answer).toEqual({ status: 400, code: "validation_failed", paths: ["number"] });
+      expect(db.calls).toHaveLength(0);
+    },
+  );
+
+  it("Given a tech without `job.view_all`, when they ask the Jobs table for a number, then 403, also for their own job", async () => {
+    const { table, db } = setup();
+
+    const answer = await table({ businessId: BUSINESS, number: 1042 }, "mike");
+
+    expect(answer).toMatchObject({ status: 403, code: "permission_denied" });
+    expect(db.calls).toHaveLength(0);
+  });
+
   it("Given an owner of business A, when they ask for business B, then the answer is 404 `not_found`", async () => {
     const { table, db } = setup();
 
