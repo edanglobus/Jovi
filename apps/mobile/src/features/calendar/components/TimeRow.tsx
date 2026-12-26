@@ -1,5 +1,4 @@
 // The day's time column: a time with what belongs to it beside it. With large text the time goes over it.
-
 import { tokens } from "@jovi/shared";
 import { themed } from "@jovi/ui";
 import type { ReactNode } from "react";

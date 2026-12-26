@@ -1,5 +1,4 @@
 // "Job given back. The office can send it again." above the tab bar after a hand-back (B115).
-
 import { tokens } from "@jovi/shared";
 import { themed } from "@jovi/ui";
 import { useSyncExternalStore } from "react";

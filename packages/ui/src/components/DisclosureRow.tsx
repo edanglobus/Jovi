@@ -1,6 +1,5 @@
 // Phone DisclosureRow (design/v4/v0-release/phone-help.png): a question in a GroupCard; a press shows
 // its answer under it and turns the chevron.
-
 import { useState } from "react";
 import { I18nManager, Pressable, Text, View } from "react-native";
 import { useColors } from "../look";

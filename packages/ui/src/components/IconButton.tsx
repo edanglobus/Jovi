@@ -1,6 +1,5 @@
 // Figma "Components · Icon Buttons" (node 42:418): Style x Size. The back button on login
 // screens is Plain 48 with chevron-left.
-
 import { Pressable, StyleSheet } from "react-native";
 import { themed } from "../look";
 import { radius } from "../tokens";

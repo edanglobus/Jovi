@@ -1,6 +1,5 @@
 // Phone Button (Figma 287:448): the web's four looks, xl by default. The target is at least 44 by
 // 44, so sm and md take 44 of height around a smaller look.
-
 import type { ComponentProps } from "react";
 import {
   ActivityIndicator,
@@ -13,7 +12,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import type { IconName } from "../icons/names";
-import { themed } from "../look";
+import { type ThemeColors, useColors } from "../look";
 import { usePressScale } from "../motion/use-press-scale";
 import type { NativeProps } from "../native-props";
 import { LINE_SHADOW, RAISED_SHADOW } from "../shadows";
@@ -40,40 +39,42 @@ export type ButtonProps = Omit<
   style?: StyleProp<ViewStyle>;
 };
 
-type Look = { box: string; rest: string; pressed: string; text: string; color: string };
+type Look = { box: string; rest: string; pressed: string; text: string };
 
-const useLooks = themed(
-  (colors): Record<ButtonVariant, Look> => ({
-    primary: {
-      box: "border-text-primary",
-      rest: "bg-bg-surface",
-      pressed: "bg-bg-selected",
-      text: "font-[600] text-text-primary",
-      color: colors.text.primary,
-    },
-    secondary: {
-      box: "border-border-strong",
-      rest: "bg-bg-surface",
-      pressed: "bg-bg-selected",
-      text: "font-[500] text-text-secondary",
-      color: colors.text.secondary,
-    },
-    tertiary: {
-      box: "border-transparent",
-      rest: "bg-transparent",
-      pressed: "bg-bg-brand-subtle",
-      text: "font-[600] text-text-link",
-      color: colors.text.link,
-    },
-    destructive: {
-      box: "border-transparent",
-      rest: "bg-action-destructive",
-      pressed: "bg-action-destructive-pressed",
-      text: "font-[600] text-text-on-action",
-      color: colors.text.onAction,
-    },
-  }),
-);
+const LOOKS: Record<ButtonVariant, Look> = {
+  primary: {
+    box: "border-text-primary",
+    rest: "bg-bg-surface",
+    pressed: "bg-bg-selected",
+    text: "font-[600] text-text-primary",
+  },
+  secondary: {
+    box: "border-border-strong",
+    rest: "bg-bg-surface",
+    pressed: "bg-bg-selected",
+    text: "font-[500] text-text-secondary",
+  },
+  tertiary: {
+    box: "border-transparent",
+    rest: "bg-transparent",
+    pressed: "bg-bg-brand-subtle",
+    text: "font-[600] text-text-link",
+  },
+  destructive: {
+    box: "border-transparent",
+    rest: "bg-action-destructive",
+    pressed: "bg-action-destructive-pressed",
+    text: "font-[600] text-text-on-action",
+  },
+};
+
+/** The icon's and the spinner's, which take no class. */
+const ICON_COLORS = {
+  primary: "primary",
+  secondary: "secondary",
+  tertiary: "link",
+  destructive: "onAction",
+} as const satisfies Record<ButtonVariant, keyof ThemeColors["text"]>;
 
 const SHADOWS: Partial<Record<ButtonVariant, ViewStyle>> = {
   primary: RAISED_SHADOW,
@@ -117,7 +118,8 @@ export function Button({
   ...props
 }: ButtonProps) {
   const press = usePressScale();
-  const look = useLooks()[variant];
+  const color = useColors().text[ICON_COLORS[variant]];
+  const look = LOOKS[variant];
   const shape = SIZES[size];
   const blocked = Boolean(disabled) || loading;
   return (
@@ -143,7 +145,7 @@ export function Button({
             className={`flex-row items-center justify-center gap-2 rounded-full border py-1 ${look.box} ${pressed ? look.pressed : look.rest} ${shape.box} ${disabled ? fade(variant) : "opacity-100"}`}
             style={SHADOWS[variant]}
           >
-            <Start icon={icon} size={shape.icon} loading={loading} color={look.color} />
+            <Start icon={icon} size={shape.icon} loading={loading} color={color} />
             <Text className={`shrink text-center font-sans ${shape.text} ${look.text}`}>
               {children}
             </Text>

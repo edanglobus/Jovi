@@ -1,6 +1,5 @@
 // Phone MoreRow (design/v4/ux-review/phone-new-job.png): the rest of a form under one link, the
 // web's `DrawerMore`. The caller holds `open`, so it can open the part for a problem in it.
-
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "../look";

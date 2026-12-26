@@ -1,6 +1,5 @@
 // Phone DetailPage (design/v4/ux-review/phone-tech-job.png): a page about one thing, opened from a list.
 // Back and a short title at the top, what scrolls, and a bar at the bottom for the one main button.
-
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useColors } from "../look";

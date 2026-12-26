@@ -1,6 +1,5 @@
 // Figma "Components · Messages & Overlays" (node 62:842, Type=Confirm): the centered warning
 // dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
-
 import type { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SHADE, themed } from "../look";

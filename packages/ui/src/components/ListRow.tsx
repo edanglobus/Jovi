@@ -1,6 +1,5 @@
 // Phone ListRow (design/v4/ux-review/phone-owner-today.png): one row of a GroupCard. An icon or an
 // avatar, title and line, then what sits at the end; the end moves under the title when narrow.
-
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import type { IconName } from "../icons/names";

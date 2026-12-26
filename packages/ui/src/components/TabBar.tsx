@@ -1,6 +1,5 @@
 // Phone TabBar (design/v4/ux-review/phone-owner-today.png): a white bar that floats over the page,
 // with a round button beside it.
-
 import { useEffect, useState } from "react";
 import { Animated, type LayoutChangeEvent, Pressable, Text, View } from "react-native";
 import type { IconName } from "../icons/names";

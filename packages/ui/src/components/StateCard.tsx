@@ -1,6 +1,5 @@
 // A screen's loading, empty, failed or offline card, with at most one button under it (designs
 // states-today and states-search-and-filters). The screen picks the words; this draws them.
-
 import { Text, View } from "react-native";
 import { themed } from "../look";
 import { radius, space, textStyles } from "../tokens";

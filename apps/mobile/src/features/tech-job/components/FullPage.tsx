@@ -1,5 +1,4 @@
 // The frame of a page with one thing on it (an offer, a message, a read that failed): long text scrolls.
-
 import { tokens } from "@jovi/shared";
 import { themed } from "@jovi/ui";
 import type { ReactNode } from "react";

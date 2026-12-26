@@ -1,6 +1,5 @@
 // Phone EmptyRow (design/v4/empty-states), the web's twin: the first row of a GroupCard with nothing
 // in it yet. What goes there, and the one next step. `OutlineRows` go under it.
-
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { IconName } from "../icons/names";

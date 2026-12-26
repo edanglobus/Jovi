@@ -1,6 +1,5 @@
 // Phone StepRow (design/v4/v0-release/phone-get-started.png): one step of a checklist. Done: a check
 // and the title struck through. Open: its number, then Start or a chevron.
-
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "../look";

@@ -1,7 +1,6 @@
 // Phone ColumnChart (design/v4/insights/phone-my-month.png, phone-my-week.png): upright bars, a short
 // label under each, inside a ChartCard. With large text it is a list: each column's words over its bars.
 // Stacked (phone-insights.png): the bars are parts of one column, the first at the bottom.
-
 import { Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useColors } from "../look";

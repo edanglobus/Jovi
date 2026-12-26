@@ -1,6 +1,5 @@
 // The cards of a month of the business (B461, design/v4/insights/phone-insights.png). ../insights.ts says
 // what shows.
-
 import {
   BarList,
   Button,

@@ -1,6 +1,5 @@
 // Phone InfoRow (design/v4/ux-review/phone-tech-job.png): a GroupCard row to read, not to press. A small
 // label over what matters.
-
 import { Text, View } from "react-native";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";

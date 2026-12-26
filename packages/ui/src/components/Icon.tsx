@@ -1,7 +1,6 @@
 // The phone door's Icon: Lucide (react-native-svg) behind the shared name map, the same names and
 // props as @jovi/ui/web. Each icon comes from its own file: Metro does not tree-shake, so the
 // package root would ship every Lucide icon.
-
 import type { LucideIcon } from "lucide-react-native";
 import AirVent from "lucide-react-native/icons/air-vent";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";

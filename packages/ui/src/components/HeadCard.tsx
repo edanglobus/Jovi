@@ -1,6 +1,5 @@
 // Phone HeadCard (design/v4/ux-review/phone-tech-job.png): the top of a page about one thing. How far
 // it is, what it is, and the quick actions.
-
 import type { ReactNode } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import type { IconName } from "../icons/names";

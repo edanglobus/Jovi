@@ -1,6 +1,5 @@
 // Phone OutlineChart (design/v4/empty-states/phone-insights.png), the web's twin: the shape of a chart that
 // has nothing to show yet, in a ChartCard. Still, and silent to screen readers, as `OutlineRows`.
-
 import { useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useColors } from "../look";

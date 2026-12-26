@@ -1,7 +1,6 @@
 // A notice: an icon, an optional title and a body, no button. Info sits on a soft accent fill
 // (design today-businesses-left-out-banner, Figma 209:8834); warning on a muted fill with a
 // warning sign (account-change-password-default, Figma 223:21874). The screen picks the words.
-
 import { Text, View } from "react-native";
 import { themed, useColors } from "../look";
 import { radius, space, textStyles } from "../tokens";

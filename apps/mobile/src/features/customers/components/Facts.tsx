@@ -1,6 +1,5 @@
 // A small label over its value: the customer's numbers side by side, then how to reach them
 // (design/v4/calendar-customers/phone-customer.png). Rows of a GroupCard.
-
 import { tokens } from "@jovi/shared";
 import { themed } from "@jovi/ui";
 import { Text, View } from "react-native";

@@ -4,7 +4,6 @@
 // second actions, Ghost for links, Destructive for cancel and delete. Outline (surface, hairline
 // border, ink text) opens a second screen, as Owner job's Edit job (B311, design 252:8929). Large
 // buttons fill the width.
-
 import { ActivityIndicator, Pressable, StyleSheet, Text, type TextStyle } from "react-native";
 import { themed } from "../look";
 import { radius, space, textStyles } from "../tokens";

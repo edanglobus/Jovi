@@ -1,5 +1,4 @@
 // Now, between the jobs that started and the rest.
-
 import { tokens } from "@jovi/shared";
 import { themed } from "@jovi/ui";
 import { Text, View } from "react-native";

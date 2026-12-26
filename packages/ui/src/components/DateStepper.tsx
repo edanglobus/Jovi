@@ -1,6 +1,5 @@
 // Phone DateStepper (design/v4/insights/phone-my-month.png): the month or week shown, between two arrows.
 // The web's twin.
-
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";

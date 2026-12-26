@@ -1,6 +1,5 @@
 // Monday to Sunday with each day's count (design/v4/calendar-customers/phone-calendar.png). The box is the day
 // shown, blue is today.
-
 import { tokens } from "@jovi/shared";
 import { themed } from "@jovi/ui";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";

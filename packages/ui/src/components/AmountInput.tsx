@@ -1,6 +1,5 @@
 // Phone AmountInput (design/v4/ux-review/phone-close-job.png): the one amount a page is about, big and
 // in the middle, typed on the phone's number keys.
-
 import { Text, TextInput, View } from "react-native";
 import { useColors } from "../look";
 

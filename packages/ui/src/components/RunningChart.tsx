@@ -1,6 +1,5 @@
 // Phone RunningChart (design/v4/insights/phone-my-month.png): running totals by day as lines, along the
 // bottom of the tinted ChartCard. The web's twin. Each line is read aloud day by day.
-
 import { useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";

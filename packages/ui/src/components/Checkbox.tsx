@@ -1,5 +1,4 @@
 // Phone Checkbox (Figma 287:36): the web's 16 box; the whole row, at least 44 by 44, is the target.
-
 import { type ComponentProps, useState } from "react";
 import { Pressable, type StyleProp, Text, View, type ViewStyle } from "react-native";
 import { useColors } from "../look";

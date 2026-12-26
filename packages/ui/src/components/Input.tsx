@@ -1,6 +1,5 @@
 // Phone Input (design/v4/ux-review/phone-new-job.png): 48 high, radius 12, text 16. A label always
 // names it (hide it, never drop it).
-
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { type StyleProp, Text, TextInput, View, type ViewStyle } from "react-native";
 import type { IconName } from "../icons/names";

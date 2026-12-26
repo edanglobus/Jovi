@@ -1,6 +1,5 @@
 // Figma "Components · Inputs & Search" (node 42:446): label above, helper below, an error
 // replaces the helper. An optional fixed prefix sits inside the field ("+1" on Phone number).
-
 import { useState } from "react";
 import { Text, TextInput, type TextInputProps, View } from "react-native";
 import { themed, useColors } from "../look";
