@@ -1,15 +1,16 @@
 // The page an invite link opens in a browser (B478, design/v4/invite-tech/join-page.png). It names
 // the business and opens the phone app with the same token. Joining happens in the app.
 // Spec: agent-os/specs/2026-12-22-2345-invite-channels
-import type { InvitePreview } from "@jovi/shared";
+import type { ReadInvitePreview } from "@jovi/shared";
 import { Avatar, Button, ButtonLink, NoticeCard, NoticePage } from "@jovi/ui/web";
 import { getConfig } from "../../../config";
 import { t } from "../../../i18n";
-import { firstNameOf } from "../../ui";
+import { browserTimeZone, firstNameOf, inviteDay } from "../../ui";
 import { useInvitation } from "../hooks/use-invitation";
 
-const lastDay = (expiresAt: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(expiresAt));
+/** In the business's zone, as the owner reads it. With no zone, the browser's (B695). */
+const lastDay = ({ expiresAt, timeZone }: ReadInvitePreview) =>
+  inviteDay(expiresAt, timeZone ?? browserTimeZone());
 
 export function JoinPage() {
   const { invitation, retry } = useInvitation();
@@ -41,9 +42,9 @@ export function JoinPage() {
   }
 }
 
-function LiveInvite({ invite, appLink }: { invite: InvitePreview; appLink: string }) {
+function LiveInvite({ invite, appLink }: { invite: ReadInvitePreview; appLink: string }) {
   return (
-    <NoticePage note={t("join.until", { date: lastDay(invite.expiresAt) })}>
+    <NoticePage note={t("join.until", { date: lastDay(invite) })}>
       <NoticeCard
         mark={<Avatar name={invite.businessName} aria-hidden="true" />}
         title={t("join.title", { business: invite.businessName })}

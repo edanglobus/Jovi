@@ -5,10 +5,11 @@
 -- is deleted after its invite. Nora signed up by email with no phone at all; Pia has a contact
 -- phone and no verified one; Kai takes a used link; Gil has no identity user; Ray was removed.
 -- The API calls join_invite as jovi_api with the caller's claims, preview_invite with none.
--- preview_invite answers { business_name, invited_name, expires_at } for a live invite, else null.
+-- preview_invite answers { business_name, invited_name, expires_at, time_zone } for a live invite, else
+-- null (time_zone: B695, spec agent-os/specs/2026-12-26-0131-join-time-zone).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(19);
 
 -- Ids end in 000038xxxxxx. Businesses 00000x, people 0001xx, roles 0003xx.
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
@@ -43,8 +44,8 @@ insert into identity.user_logins (user_id, email) values
   (pg_temp.pia(), 'pia@mail.test'), (pg_temp.kai(), 'kai@mail.test'),
   (pg_temp.gil(), 'gil@mail.test');
 insert into identity.businesses (id, name, time_zone, default_tech_percent) values
-  (pg_temp.a(), 'Key Pro', 'America/New_York', 40),
-  (pg_temp.b(), 'Lock Co', 'America/Chicago', 35),
+  (pg_temp.a(), 'Key Pro', 'America/Chicago', 40),
+  (pg_temp.b(), 'Lock Co', 'America/New_York', 35),
   (pg_temp.c(), 'Gone Co', 'America/Denver', 30);
 insert into identity.roles (id, business_id, key, name) values
   (pg_temp.id('0003ad'), pg_temp.a(), 'owner', 'Owner'),
@@ -104,6 +105,7 @@ select identity.create_invite(pg_temp.a(), null, '+15550380053', null, 'Can', nu
 reset role;
 select pg_temp.as_caller(pg_temp.leo());
 select identity.create_invite(pg_temp.b(), null, '+15550380060', null, 'Olive', 30::smallint, pg_temp.hash('tok-olive-b'));
+select identity.create_invite(pg_temp.b(), null, '+15550380061', null, 'Bea', null, pg_temp.hash('tok-live-b'));
 reset role;
 select pg_temp.as_caller(pg_temp.cid());
 select identity.create_invite(pg_temp.c(), null, '+15550380070', null, 'Gus', null, pg_temp.hash('tok-gone'));
@@ -266,8 +268,8 @@ select results_eq(
              and position((select id::text from identity.invites
                             where token_hash = pg_temp.hash('tok-live')) in answer::text) = 0
       from live_preview$$,
-  $$values ('Key Pro', 'Quinn', array['business_name', 'expires_at', 'invited_name'], true)$$,
-  'Given a live invite token, when the preview is asked, then the answer is the business name and the invited name, and no phone, percent, inviter or invite id'
+  $$values ('Key Pro', 'Quinn', array['business_name', 'expires_at', 'invited_name', 'time_zone'], true)$$,
+  'Given a live invite token, when the preview is asked, then the answer is the business name, the invited name, the end and the business''s time zone, and no phone, percent, inviter or invite id'
 );
 
 select pg_temp.as_system();
@@ -281,10 +283,38 @@ select results_eq(
   $$select t, true
       from unnest(array['tok-canceled', 'tok-expired', 'tok-gone', 'tok-nora', 'tok-replaced',
                         'tok-unknown']) t order by t$$,
-  'Given a used, expired, replaced, canceled or unknown token or a deleted business, when the preview is asked, then the answer is one 404 `invite_not_found`'
+  'Given a used, expired, replaced, canceled or unknown token or a deleted business, when the preview is asked, then the answer is one 404 `invite_not_found` with no time zone'
+);
+
+-- The business's time zone (B695)
+
+select pg_temp.as_system();
+create temp table b_preview as select identity.preview_invite(pg_temp.hash('tok-live-b')) as answer;
+reset role;
+select results_eq(
+  $$select (select answer ->> 'time_zone' from live_preview), (select answer ->> 'time_zone' from b_preview)$$,
+  $$values ('America/Chicago', 'America/New_York')$$,
+  'Given business A in Chicago and business B in New York, when each one''s token is previewed, then each answer has its own business''s zone'
+);
+
+update identity.businesses set time_zone = 'America/Phoenix' where id = pg_temp.a();
+select pg_temp.as_system();
+create temp table moved_preview as select identity.preview_invite(pg_temp.hash('tok-live')) as answer;
+reset role;
+select is(
+  (select answer ->> 'time_zone' from moved_preview),
+  'America/Phoenix',
+  'Given a business that changed its time zone after the invite was made, when the preview is asked, then the answer has the new zone'
 );
 
 -- Permissions
+
+select is(
+  (select coalesce(array_agg(r order by r), '{}') from (values ('anon'), ('authenticated')) roles(r)
+    where has_function_privilege(r, 'identity.preview_invite(bytea)'::regprocedure, 'EXECUTE')),
+  '{}'::text[],
+  'Given the `anon` or `authenticated` role, when it calls `identity.preview_invite` directly, then it is refused'
+);
 
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')

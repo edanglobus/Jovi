@@ -465,9 +465,18 @@ export const invitePreviewSchema = z.object({
   businessName: z.string(),
   invitedName: z.string().describe("The name the owner typed on the invite"),
   expiresAt: z.iso.datetime(),
+  timeZone: z.string().describe("The business's IANA name, to show the last day in (B695)"),
 });
 
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
+
+/** Null: an older API left the zone out, or this device does not know it (B695). */
+const invitePreviewReads = invitePreviewSchema.extend({
+  timeZone: invitePreviewSchema.shape.timeZone.refine(isTimeZone).nullable().catch(null),
+});
+
+/** The invite as our apps read it. */
+export type ReadInvitePreview = z.infer<typeof invitePreviewReads>;
 
 export const previewInvite = defineRoute({
   id: "previewInvite",
@@ -475,13 +484,17 @@ export const previewInvite = defineRoute({
   path: "/auth/invites/preview",
   tag: "identity",
   summary:
-    "The business name and invited name of a live invite, so the link can be shown before sign in. Never the phone, percent or who sent it. The token goes in the body, so it is never in request logs",
+    "The business name and time zone and the invited name of a live invite, so the link can be shown before sign in. Never the phone, percent or who sent it. The token goes in the body, so it is never in request logs",
   access: "public",
   noBusinessCheck: "Before sign in: the one-time token is the proof, an IP limit guards it",
   body: z.object({
     token: z.string().min(43).max(100).describe("From the invite link"),
   }),
-  response: { status: 200, schema: z.object({ invite: invitePreviewSchema }) },
+  response: {
+    status: 200,
+    schema: z.object({ invite: invitePreviewSchema }),
+    reads: z.object({ invite: invitePreviewReads }),
+  },
   errors: [
     {
       status: 404,
