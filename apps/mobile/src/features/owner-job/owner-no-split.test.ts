@@ -120,7 +120,7 @@ beforeEach(async () => {
   await start("2026-12-26T16:00:00.000Z");
   seen.businesses = { [A]: OWNER };
   api = fakeRoutes({
-    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     listMembers: team,
   });
 });

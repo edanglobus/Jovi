@@ -106,7 +106,7 @@ beforeEach(async () => {
   seen.businesses = { [A]: OWNER };
   rows = [unpaid];
   api = fakeRoutes({
-    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     searchJobsTable: ({ body }) =>
       table(rows.filter((one) => !body?.unpaid || one.unpaidInvoice !== null)),
     searchJobs: () => good({ items: rows, nextCursor: null, totals: [] }),
