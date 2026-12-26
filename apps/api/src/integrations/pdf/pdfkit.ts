@@ -4,7 +4,7 @@ import { setImmediate as letOthersRun } from "node:timers/promises";
 import PDFDocument from "pdfkit";
 import { createAnyScript, isInvisible, type Line } from "./any-script";
 import { createFonts, type Fonts } from "./fonts";
-import { PDF_MAX_BYTES, type PdfDocument, type PdfWriter } from "./port";
+import { PDF_MAX_BYTES, type PdfDocument, PdfTooBig, type PdfWriter } from "./port";
 
 const MARGIN = 54;
 const WIDTH = 612 - 2 * MARGIN;
@@ -231,7 +231,7 @@ async function bytesOf(pdf: Pdf): Promise<Uint8Array> {
   let size = 0;
   for await (const chunk of pdf as AsyncIterable<Buffer>) {
     size += chunk.byteLength;
-    if (size > PDF_MAX_BYTES) throw new Error(`the PDF is over ${PDF_MAX_BYTES} bytes`);
+    if (size > PDF_MAX_BYTES) throw new PdfTooBig();
     chunks.push(chunk);
   }
   return new Uint8Array(Buffer.concat(chunks));

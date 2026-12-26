@@ -325,7 +325,7 @@ describe("PDF writer", () => {
     expect(built.bytes.byteLength).toBeLessThan(1024 * 1024);
   });
 
-  it("Given a document that gives a file over 1 MB, when it is built, then the writer throws; at 1 MB exactly it does not", async () => {
+  it("Given a document that gives a file over 1 MB, when it is built, then the writer throws with the reason `pdf_too_big`; at 1 MB exactly it does not", async () => {
     // Laying out a real 1 MB invoice takes minutes in CI, so the real file gets filler bytes in
     // front, in the stream the writer counts. The writer is the app's own, with its own limit.
     const limit = 1024 * 1024;
@@ -348,7 +348,11 @@ describe("PDF writer", () => {
     };
 
     expect((await writeWithSize(limit)).bytes.byteLength).toBe(limit);
-    await expect(writeWithSize(limit + 1)).rejects.toThrow(`over ${limit} bytes`);
+    await expect(writeWithSize(limit + 1)).rejects.toMatchObject({
+      name: "PdfTooBig",
+      reason: "pdf_too_big",
+      message: `the PDF is over ${limit} bytes`,
+    });
   });
 });
 

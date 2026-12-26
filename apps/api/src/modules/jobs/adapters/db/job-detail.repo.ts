@@ -52,6 +52,7 @@ const detailRow = z
     given_back: z
       .object({ tech_name: z.string().nullable(), reason: z.string(), at: utc })
       .nullable(),
+    customer_not_told: z.boolean(),
     timeline: z.array(
       z.object({
         from_status: z.enum(jobStatuses).nullable(),
@@ -97,6 +98,7 @@ const detailRow = z
         reason: j.given_back.reason,
         at: j.given_back.at,
       },
+      customerNotTold: j.customer_not_told,
       timeline: j.timeline.map((e) => ({
         fromStatus: e.from_status,
         toStatus: e.to_status,
