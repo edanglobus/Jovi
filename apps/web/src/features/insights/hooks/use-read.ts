@@ -58,7 +58,8 @@ function dropAfterRefusal(client: QueryClient, businessId: string | null, keep?:
     predicate: (query) => drops(query) && !isLanding(query) && holdsAnswer(query),
   });
   for (const { promise, queryKey } of late) {
-    // Runs just after the save: TanStack Query waited for this promise first.
+    // Runs just after the save: TanStack Query waited for this promise first. Two refusals before it reset
+    // once: the second finds no answer held.
     const drop = () => client.resetQueries({ queryKey, exact: true, predicate: holdsAnswer });
     void promise?.then(drop, drop);
   }
@@ -99,7 +100,12 @@ async function readOrDrop<T>(context: QueryFunctionContext, read: Read<T>): Prom
   if (refusalsOf(client, businessId) === before) {
     // A replaced read's answer is never saved, and the promise is its newer ask's.
     const promise = client.getQueryCache().find({ queryKey, exact: true })?.promise;
-    if (promise && !context.signal.aborted) landing.add(promise);
+    if (promise && !context.signal.aborted) {
+      landing.add(promise);
+      // Runs just after the save, as `drop` above: from then on it is a held answer like any other.
+      const saved = () => landing.delete(promise);
+      void promise.then(saved, saved);
+    }
     return answer;
   }
   // Its card left the screen: forget the read (this aborts it), so the old answer is neither held nor asked again.
