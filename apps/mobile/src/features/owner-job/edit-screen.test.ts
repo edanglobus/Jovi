@@ -18,6 +18,7 @@ vi.mock("react-native-safe-area-context", async () =>
 );
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../calendar", () => ({ calendarKey: (businessId: string) => ["calendar", businessId] }));
 vi.mock("./components/JobTypeSheet", () => ({ JobTypeSheet: () => null }));

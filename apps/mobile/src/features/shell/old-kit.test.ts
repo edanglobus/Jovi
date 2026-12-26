@@ -116,4 +116,34 @@ describe("The old kit and size", () => {
     expect(door).toMatch(/\bEditPage\b/);
     expect(door).toMatch(/\bReadNote\b/);
   });
+
+  // Spec: agent-os/specs/2026-12-26-1630-phone-owner-job-v4 (B643).
+  it("Given `features/owner-job` and `features/help`, then no file imports `LegacyButton`, `StateCard`, `Notice`, `TextField`, `colors` or `textStyles`", () => {
+    const moved = ["owner-job", "help"].flatMap((name) => codeIn(`features/${name}`));
+
+    const old = moved.flatMap(({ path, text }) =>
+      imported(text)
+        .filter((name) => OLD.includes(name))
+        .map((name) => `${path}: ${name}`),
+    );
+
+    expect(moved.length).toBeGreaterThan(15);
+    expect(old).toEqual([]);
+  });
+
+  it("Given these pages, then every color and size comes from `tokens`", () => {
+    const pages = ["owner-job", "help"]
+      .flatMap((name) => codeIn(`features/${name}`))
+      .filter(({ path }) => path.endsWith(".tsx"));
+
+    const v3 = pages.flatMap(({ path, text }) =>
+      imported(text)
+        .filter((name) => ["colors", "radius", "space", "textStyles", "typography"].includes(name))
+        .map((name) => `${path}: ${name}`),
+    );
+
+    expect(v3).toEqual([]);
+    expect(where(pages, /#[0-9a-fA-F]{3,8}\b|rgba?\(/)).toEqual([]);
+    expect(where(pages, /\b(?:padding|margin|gap|fontSize|borderRadius)\w*:\s*[1-9]/)).toEqual([]);
+  });
 });
