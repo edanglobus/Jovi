@@ -1,5 +1,6 @@
 // The dashboard's API calls through the web's typed client. A failure throws its error code.
 import {
+  doJobNow,
   getBoard,
   getCalendar,
   getGetStarted,
@@ -22,6 +23,12 @@ export const readSchedule = async (businessId: string, day: string) =>
 export const hasAnyJob = async (businessId: string) =>
   valueOrThrow(await getApi().call(searchJobs, { body: { businessId, limit: 1 } })).items.length >
   0;
+
+/** `techId`: the tech the row showed. */
+export const sendDoNow = async (
+  jobId: string,
+  body: { businessId: string; techId: string; allowOverlap: boolean },
+) => valueOrThrow(await getApi().call(doJobNow, { params: { jobId }, body }));
 
 /** The get started checklist and whether its card shows (B330). */
 export const readGetStarted = async (businessId: string) =>

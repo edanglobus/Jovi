@@ -1510,3 +1510,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [mobile] (#1003) a fake API route that "loses" its answer went on losing it, so a test of "the next try answers 404" never saw the 404 -> stop the loss before the second press
 - 2026-12-26 [mobile] (#1003) the phone's API client sends whoever is signed in now, the web's stops by itself -> a shared save with two calls takes `isSamePerson`, and the phone passes it
 - 2026-12-26 [agents] a PR whose `autopilot-running` label is taken off when it is marked ready can be claimed by the other lane's run while its CI is red (#1001) -> read the PR's labels and head again before each fix, also inside a long build
+- 2026-12-26 [mobile] (#1025) a dialog inside a list row lives and dies with the row: the list is read again every 4 s, so the question could change to another tech or vanish -> the page holds the dialog, with a copy of what was pressed
+- 2026-12-26 [ui] (#1025) `showLook` throws in Storybook on the web, as react-native-web has no `Appearance.setColorScheme` -> give a throwaway story an empty one to take dark pictures; use `storybook build`, as `storybook dev` stops at uniwind

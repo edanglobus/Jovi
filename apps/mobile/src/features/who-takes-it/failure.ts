@@ -11,6 +11,8 @@ export function failureText(code: string): string {
       return t("whoTakesIt.lateBusy");
     case "job_not_open":
       return t("whoTakesIt.takenNoName");
+    case "illegal_status_change":
+      return t("whoTakesIt.changed");
     case "not_found":
     case "permission_denied":
       return t("whoTakesIt.gone");

@@ -18,6 +18,7 @@ import { createJobCreateCheck, createJobIdCheck } from "./adapters/db/job-create
 import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
 import { createJobEditRepo } from "./adapters/db/job-edit.repo";
 import { createJobMoneyRepo } from "./adapters/db/job-money.repo";
+import { createJobNowRepo } from "./adapters/db/job-now.repo";
 import { createJobPercentRepo } from "./adapters/db/job-percent.repo";
 import { createJobPercentPreviewRepo } from "./adapters/db/job-percent-preview.repo";
 import { createJobSearchRepo } from "./adapters/db/job-search.repo";
@@ -40,6 +41,7 @@ import { cancelJob } from "./application/cancel-job";
 import { closeJob } from "./application/close-job";
 import { correctJobAmount, previewCorrection } from "./application/correct-amount";
 import { createJob } from "./application/create-job";
+import { doJobNow } from "./application/do-job-now";
 import { editJob } from "./application/edit-job";
 import { editJobType } from "./application/edit-job-type";
 import {
@@ -112,6 +114,7 @@ export function createJobsModule(deps: {
     addOwnJob: addOwnJob({ jobs, ownJobs, places }),
     undoOwnJob: undoOwnJob({ ownJobs }),
     editJob: editJob({ jobs, edits: createJobEditRepo(deps.db), outbox: deps.outbox, places }),
+    doJobNow: doJobNow({ jobs: createJobNowRepo(deps.db), outbox: deps.outbox }),
     moveStatus: moveStatus({ statuses: createJobStatusRepo(deps.db) }),
     closeJob: closeJob({ closes: createJobCloseRepo(deps.db, deps.logger), outbox: deps.outbox }),
     correctJobAmount: correctJobAmount({ corrections: createJobCorrectRepo(deps.db) }),
