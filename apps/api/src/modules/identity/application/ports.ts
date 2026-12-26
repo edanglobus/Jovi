@@ -612,8 +612,13 @@ export interface CodeEmailSender {
   }): Promise<unknown>;
 }
 
-/** Why a Places search failed (B295): not_allowed is our key or its limits, else unavailable. */
-export type BusinessPlaceSearchFailure = "not_allowed" | "unavailable";
+/** Why a Places search failed (B295): not_allowed is our key or its limits. The last two are the
+ * business's plan (B678): it has no address search, or none for now. */
+export type BusinessPlaceSearchFailure =
+  | "not_allowed"
+  | "unavailable"
+  | "not_in_plan"
+  | "search_off";
 
 export type BusinessPlaceSearchResult =
   | { ok: true; value: GooglePlace[] }
@@ -626,5 +631,9 @@ export interface BusinessManageCheck {
 
 /** Google businesses (not street addresses) for the typed text (B295). */
 export interface BusinessPlaceSearch {
-  suggest(input: { text: string; sessionToken: string }): Promise<BusinessPlaceSearchResult>;
+  /** `by`: who asks, and the business whose plan counts the search (B678). */
+  suggest(
+    by: { userId: string; businessId: string },
+    input: { text: string; sessionToken: string },
+  ): Promise<BusinessPlaceSearchResult>;
 }

@@ -69,7 +69,7 @@ function Address(props: {
   onEdit: Props["onEdit"];
 }) {
   const { businessId, address, error, onEdit } = props;
-  const { rows, type, pick } = useAddressSuggestions({
+  const { rows, isOff, type, pick } = useAddressSuggestions({
     businessId,
     lastAddress: null,
     properties: [],
@@ -85,6 +85,7 @@ function Address(props: {
         label={t("newJob.address")}
         value={address}
         onChangeText={typeAddress}
+        {...(isOff && { hint: t("newJob.address.off") })}
         error={error}
         textContentType="fullStreetAddress"
       />

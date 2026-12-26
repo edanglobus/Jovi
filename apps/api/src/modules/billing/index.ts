@@ -5,7 +5,7 @@ import type { Db } from "../../platform/db";
 import { outsideTransaction } from "../../platform/outside-transaction";
 import { createBillingRepo } from "./adapters/db/billing.repo";
 
-export { featureOff } from "./application/feature-off";
+export { addressSearchOff, featureOff } from "./application/feature-off";
 
 /**
  * `take` before each paid call: it answers the outcome and throws only when the check itself

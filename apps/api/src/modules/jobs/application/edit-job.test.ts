@@ -2,6 +2,8 @@
 import type { FieldDefinition, Job } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { editJob } from "./edit-job";
+import { lookupRefusedWith } from "./lookup-refused";
+import type { PlaceLookup } from "./place-lookup";
 import type { EditOutcome, JobEditRepo } from "./ports";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -33,7 +35,7 @@ const job: Job = {
   durationMinutes: 60,
 };
 
-function setup(answer: EditOutcome) {
+function setup(answer: EditOutcome, places: PlaceLookup = async () => null) {
   const edited: unknown[][] = [];
   const typesRead: string[] = [];
   const deliverLimits: (number | undefined)[] = [];
@@ -59,7 +61,7 @@ function setup(answer: EditOutcome) {
     },
   };
   return {
-    run: editJob({ jobs, edits, outbox, places: async () => null }),
+    run: editJob({ jobs, edits, outbox, places }),
     edited,
     typesRead,
     deliverLimits,
@@ -225,4 +227,29 @@ describe("editJob", () => {
       [OLIVE, BUSINESS, JOB, { scheduledAt: "2026-12-22T16:30:00.000Z" }, true],
     ]);
   });
+});
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (A job never stops)
+describe("editJob when address search is off (B678)", () => {
+  it.each([
+    ["no address searches left", "search_off"],
+    ["a business with no address search", "not_in_plan"],
+  ] as const)(
+    "Given %s, when a job is edited with a picked place, then it saves with the address as typed, and nothing is logged",
+    async (_name, reason) => {
+      const { places, lines } = lookupRefusedWith(reason, "here");
+      const { run, edited } = setup({ outcome: "edited", job, techNotified: false }, places);
+
+      const result = await run(OLIVE, {
+        businessId: BUSINESS,
+        jobId: JOB,
+        address: "2 Oak St",
+        placeId: "p1",
+      });
+
+      expect(result).toMatchObject({ ok: true });
+      expect(edited[0]?.[3]).toEqual({ address: "2 Oak St", place: null });
+      expect(lines).toEqual([]);
+    },
+  );
 });

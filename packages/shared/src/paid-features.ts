@@ -16,6 +16,14 @@ export const featureOffError = {
   when: "The business doesn't have this feature. No vendor was called",
 } as const satisfies RouteError;
 
+/** Address search is on, but its limit is reached or it is paused: one code, so that no answer tells
+ * which (B678). */
+export const addressSearchOffError = {
+  status: 503,
+  code: "address_search_off",
+  when: "Address search is off for now. No vendor was called. Type the address; it can be sent as typed",
+} as const satisfies RouteError;
+
 /** The one rule of both apps: show a paid feature only when its key is in the list from the API.
  * Not loaded, or a business that is not in the list: hidden. */
 export const hasFeature = (

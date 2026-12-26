@@ -1,7 +1,9 @@
 // Spec: agent-os/specs/2026-12-15-0156-address-autocomplete (App, new job address field)
 // The hook use-address-suggestions is a thin shell over this plain controller, because the app
 // has no React renderer in its unit tests.
+import { ApiFailure } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { en } from "../../i18n/en";
 import { type AddressPick, type AddressSearchDeps, createAddressSearch } from "./address-search";
 import type { AddressRow } from "./address-suggest";
 
@@ -25,13 +27,16 @@ function setup(
     overrides.resolve ??
     vi.fn<AddressSearchDeps["resolve"]>(async () => ({ text: "9 Oak Ave, Austin, TX 78701, USA" }));
   const shown: Suggestion[][] = [];
+  /** Each time the search said if suggestions are off (B678). */
+  const off: boolean[] = [];
   const search = createAddressSearch({
     suggest,
     resolve,
     newSessionToken: () => `token-${++n}`,
     onSuggestions: (list: Suggestion[]) => shown.push(list),
+    onSearchOff: (isOff: boolean) => off.push(isOff),
   });
-  return { search, suggest, resolve, shown };
+  return { search, suggest, resolve, shown, off };
 }
 
 type Search = ReturnType<typeof createAddressSearch>;
@@ -232,5 +237,128 @@ describe("odd characters in the address search (B595)", () => {
 
     expect(short).toBe(0);
     expect(suggest.mock.calls.map(([input]) => input.text)).toEqual(["9 Oak St"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (What people see)
+// Assumed: `onSearchOff(isOff)` says after each answer, pick or too short text if the hint shows. The screens
+// don't load in node, so how the fields use it is read from disk.
+describe("address search is off (B678)", () => {
+  const HINT = "Suggestions are off right now. Type the street, city and ZIP.";
+  type Answer = () => Promise<Suggestion[]>;
+  const refused =
+    (code: string): Answer =>
+    async () => {
+      throw new ApiFailure(code);
+    };
+  const some: Answer = async () => [one("p1", "9 Oak Ave")];
+  /** A search whose next answers are these, in order. */
+  const answering = (...answers: Answer[]) => {
+    const suggest = vi.fn<AddressSearchDeps["suggest"]>();
+    for (const answer of answers) suggest.mockImplementationOnce(answer);
+    return setup({ suggest });
+  };
+  const typeAndWait = async (search: Search, text: string) => {
+    search.type(text);
+    await vi.advanceTimersByTimeAsync(300);
+  };
+
+  it("Given no address searches left, when an address is typed, then the hint shows and what was typed can be sent", async () => {
+    const { search, shown, off } = answering(refused("address_search_off"));
+
+    await typeAndWait(search, "9 Oak");
+
+    expect(off.at(-1)).toBe(true);
+    expect(shown.at(-1) ?? []).toEqual([]);
+    expect(search.typed).toBe("9 Oak");
+  });
+
+  it.each(["feature_off", "maps_unavailable", "rate_limited", "network_error"])(
+    "Given a business with no address search, maps down, too many searches or no network (%s), when an address is typed, then there are no suggestions and no hint, also after one showed",
+    async (code) => {
+      const { search, shown, off } = answering(refused("address_search_off"), refused(code));
+      await typeAndWait(search, "9 Oak");
+      const before = off.at(-1);
+
+      await typeAndWait(search, "9 Oak A");
+
+      expect([before, off.at(-1)]).toEqual([true, false]);
+      expect(shown.at(-1) ?? []).toEqual([]);
+    },
+  );
+
+  it("Given the hint shows, when suggestions come again, a row is picked or the text gets too short, then it is gone", async () => {
+    const off = refused("address_search_off");
+    const again = answering(off, some);
+    const picked = answering(off);
+    const short = answering(off);
+    for (const { search } of [again, picked, short]) await typeAndWait(search, "9 Oak");
+    const before = [again, picked, short].map((one) => one.off.at(-1));
+
+    await typeAndWait(again.search, "9 Oak A");
+    await filled(picked.search, { kind: "past", text: "9 Oak Ave, Austin, TX" });
+    short.search.type("9");
+
+    expect(before).toEqual([true, true, true]);
+    expect([again, picked, short].map((one) => one.off.at(-1))).toEqual([false, false, false]);
+  });
+
+  it("Given the hint shows, when the person types on, then it stays until the next answer: the form does not jump", async () => {
+    let answerNow: (list: Suggestion[]) => void = () => undefined;
+    const slow: Answer = () => new Promise((done) => (answerNow = done));
+    const { search, off } = answering(refused("address_search_off"), slow);
+    await typeAndWait(search, "9 Oak");
+
+    await typeAndWait(search, "9 Oak A");
+    const whileAsking = [...off];
+    answerNow([one("p1", "9 Oak Ave")]);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(whileAsking).toEqual([true]);
+    expect(off.at(-1)).toBe(false);
+  });
+
+  it("Given an old answer says suggestions are off after a newer one came, then there is no hint", async () => {
+    let refuseOld: () => void = () => undefined;
+    const old: Answer = () =>
+      new Promise((_done, refuse) => {
+        refuseOld = () => refuse(new ApiFailure("address_search_off"));
+      });
+    const { search, off } = answering(old, some);
+    await typeAndWait(search, "9 Oak");
+    await typeAndWait(search, "9 Oak A");
+
+    refuseOld();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(off.length).toBeGreaterThan(0);
+    expect(off).not.toContain(true);
+  });
+
+  // The app has no @types/node, so type just the fs call used here.
+  const { readFileSync } = (
+    globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+  ).process.getBuiltinModule("node:fs") as { readFileSync(path: URL, encoding: "utf8"): string };
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  it("Given New job, Add a job and Edit job, then the hint is the field's own line, in the words of the design", () => {
+    const rows = read("./components/CustomerRows.tsx");
+    const extras = read("../owner-job/components/JobExtras.tsx");
+
+    expect(en).toMatchObject({ "newJob.address.off": HINT });
+    for (const code of [rows, extras]) {
+      expect(code).toMatch(/hint: t\("newJob\.address\.off"\)/);
+    }
+  });
+
+  it("Given the field has its own hint, when suggestions are off, then the field's own line shows", () => {
+    const rows = read("./components/CustomerRows.tsx");
+
+    // The last spread wins.
+    const places = ["off", "noNumber", "lastUsed"].map((key) =>
+      rows.indexOf(`t("newJob.address.${key}")`),
+    );
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 });

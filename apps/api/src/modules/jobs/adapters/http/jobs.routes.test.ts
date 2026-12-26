@@ -114,6 +114,8 @@ function liveCheck(refused: boolean | undefined) {
 function placeChecks(text: string, params: readonly unknown[]) {
   if (text.includes("job_id_state")) return [{ state: params[1] === TAKEN ? "taken" : "free" }];
   if (text.includes("picked_place")) return [{ pick: null }];
+  // B678: the check before each paid lookup.
+  if (text.includes("billing.take")) return [{ answer: { outcome: "taken" } }];
   return undefined;
 }
 

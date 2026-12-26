@@ -118,16 +118,23 @@ const savedFor = (job: unknown) => ({
   attempts: 1,
 });
 
+/** Before a paid lookup: the job is found here, no pick is remembered (B226), and the check (B678). */
+function placeChecks(text: string, take: () => string = () => "taken") {
+  if (text.includes("job_id_state")) return [{ state: "here" }];
+  if (text.includes("picked_place")) return [{ pick: null }];
+  if (text.includes("billing.take")) return [{ answer: { outcome: take() } }];
+  return undefined;
+}
+
 /** A database for the edit route, with the outbox (B76): claim_events hands each row out once. */
-function setup(options: { maps?: MapsProvider } = {}) {
+function setup(options: { maps?: MapsProvider; take?: () => string } = {}) {
   const waiting: unknown[] = [];
   const db = createFakeDb((text, params) => {
     // B62: jobs.save_place answers {outcome: saved | not_found}.
     if (text.includes("save_place")) return [{ answer: { outcome: "saved" } }];
     if (text.includes("job_type_for_edit")) return [{ answer: typeAnswer(params[2]) }];
-    // B226: before a paid lookup, the job is found here and no pick is remembered.
-    if (text.includes("job_id_state")) return [{ state: "here" }];
-    if (text.includes("picked_place")) return [{ pick: null }];
+    const beforeLookup = placeChecks(text, options.take);
+    if (beforeLookup) return beforeLookup;
     if (text.includes("claim_events")) return waiting.splice(0);
     if (!text.includes("edit_job")) return [];
     const answer = editAnswer(
@@ -773,4 +780,37 @@ describe("PATCH /v1/jobs/{jobId} with durationMinutes", () => {
     expect((await errorOf(response)).code).toBe("not_found");
     expect(changesOf(editCalls()[0])).toEqual({ duration_minutes: 120 });
   });
+});
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (A job never stops)
+describe("an edit when address search is off (B678)", () => {
+  const outcomes: [string, () => string][] = [
+    ["no address searches left", () => "limit_reached"],
+    ["a business with no address search", () => "not_in_plan"],
+    [
+      "a check that fails",
+      () => {
+        throw new Error("connection lost");
+      },
+    ],
+  ];
+
+  it.each(outcomes)(
+    "Given %s, when a job is edited with a picked place, then it saves with the address as typed",
+    async (_name, take) => {
+      const maps = countingMaps();
+      const { patch, editCalls, saveCalls } = setup({ maps, take });
+
+      const response = await patch(NEW_JOB, {
+        businessId: BUSINESS,
+        address: "2 Oak St",
+        placeId: BRONX_PLACE,
+      });
+
+      expect(response.status).toBe(200);
+      expect(changesOf(editCalls()[0])).toMatchObject({ address: "2 Oak St" });
+      expect(maps.resolves).toEqual([]);
+      expect(JSON.stringify(saveCalls())).not.toContain("40.");
+    },
+  );
 });

@@ -1,6 +1,6 @@
 // The maps integration as the jobs AddressFinder port: MapsUnavailable becomes a result, so the
 // application never sees a vendor error.
-import { type MapsProvider, MapsUnavailable } from "../../../../integrations/maps";
+import { type CountedMaps, MapsUnavailable } from "../../../../integrations/maps";
 import type { AddressFinder, AddressLookup } from "../../application/ports";
 
 async function lookup<T>(run: () => Promise<T>): Promise<AddressLookup<T>> {
@@ -12,9 +12,9 @@ async function lookup<T>(run: () => Promise<T>): Promise<AddressLookup<T>> {
   }
 }
 
-export function createAddressFinder(maps: MapsProvider): AddressFinder {
+export function createAddressFinder(maps: CountedMaps): AddressFinder {
   return {
-    suggest: (input) => lookup(() => maps.suggest(input)),
-    resolve: (input) => lookup(() => maps.resolve(input)),
+    suggest: (by, input) => lookup(() => maps.suggest(by, input)),
+    resolve: (by, input) => lookup(() => maps.resolve(by, input)),
   };
 }

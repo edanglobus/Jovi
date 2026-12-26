@@ -1,6 +1,6 @@
 // Module: jobs. Create jobs, a tech's own add and its undo, address search for a new job, the owner's board and calendar, who is free for a job, the tech's own schedule, the job list and search, the owner's Jobs table, saved filter sets, change status, the tech's work view and canceled job view, the owner's job detail and a done job's money, edit, close and cancel jobs, correct amounts (and preview a correction), the owner's percent on one job, job types (list, add, edit, archive, and their tech percent), estimates (build, send, resend, revise, and the customer's decision, by link or marked by hand). Publishes: JobCreated, JobStatusChanged, JobClosed, EstimateSent, EstimateDecided.
 // This file is the only public door into the module. Other modules import from here only.
-import type { MapsProvider } from "../../integrations/maps";
+import type { CountedMaps } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
 import type { Logger } from "../../platform/logger";
 import type { OutboxDeliverer } from "../../platform/outbox";
@@ -80,7 +80,7 @@ export { jobRow, mountJobRoutes };
 
 export function createJobsModule(deps: {
   db: Db;
-  maps: MapsProvider;
+  maps: CountedMaps;
   outbox: Pick<OutboxDeliverer, "deliverDue">;
   logger: Pick<Logger, "warn" | "error">;
   /** The address lookup (B178) and estimate email (B517) limits, shared by every API instance. */

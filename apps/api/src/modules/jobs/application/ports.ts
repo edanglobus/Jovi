@@ -548,7 +548,7 @@ export interface JobsTableRepo {
 }
 
 /** Why an address lookup failed; the vendor's words never leave the adapter (ADR 0019). */
-export type AddressLookupFailure = "not_allowed" | "unavailable";
+export type AddressLookupFailure = "not_allowed" | "unavailable" | "not_in_plan" | "search_off";
 
 export type AddressLookup<T> = { ok: true; value: T } | { ok: false; error: AddressLookupFailure };
 
@@ -560,19 +560,28 @@ export interface UsualAreas {
   of(userId: string, businessId: string): Promise<{ point: Point | null; text: string | null }>;
 }
 
+/** Who asks, and the business whose plan counts the search (B678). */
+export interface AddressSearchBy {
+  userId: string;
+  businessId: string;
+}
+
 /** Address search for a new job (spec 2026-12-15-0156-address-autocomplete), the maps port as jobs uses it. */
 export interface AddressFinder {
-  /** With `near`, the closest come first. */
-  suggest(input: {
-    text: string;
-    sessionToken: string;
-    near?: Point | undefined;
-  }): Promise<AddressLookup<AddressSuggestion[]>>;
+  /** With `near`, the closest come first. It is asked only for a search that was counted. */
+  suggest(
+    by: AddressSearchBy,
+    input: {
+      text: string;
+      sessionToken: string;
+      near?: (() => Promise<Point | null>) | undefined;
+    },
+  ): Promise<AddressLookup<AddressSuggestion[]>>;
   /** value null: the place is unknown. */
-  resolve(input: {
-    placeId: string;
-    sessionToken: string;
-  }): Promise<AddressLookup<ResolvedAddress | null>>;
+  resolve(
+    by: AddressSearchBy,
+    input: { placeId: string; sessionToken: string },
+  ): Promise<AddressLookup<ResolvedAddress | null>>;
 }
 
 /**

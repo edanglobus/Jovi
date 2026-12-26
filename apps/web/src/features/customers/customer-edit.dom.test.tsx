@@ -230,6 +230,47 @@ describe("Edit customer", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (What people see)
+describe("address search is off in Edit customer (B678)", () => {
+  const OFF_HINT = "Suggestions are off right now. Type the street, city and ZIP.";
+  const line = (name: string) => {
+    const id = field(name)?.getAttribute("aria-describedby");
+    return id ? words(document.getElementById(id)) : "";
+  };
+  const typeAddress = async (label: string, address: string) => {
+    await fill(label, address);
+    await wait(300);
+    await wait(50);
+  };
+
+  it("Given no address searches left, when an address is typed, then the hint shows under that field only, and the customer saves", async () => {
+    api.answers.suggestAddresses = () => failed("address_search_off");
+    await openEdit();
+
+    await typeAddress("Property 1 address", "14 Oak St");
+    const said = ["lastAddress", "properties.0.address", "properties.1.address"].map(line);
+    await save();
+
+    expect(said).toEqual(["", OFF_HINT, ""]);
+    expect(bodies()).toEqual([
+      { businessId: A, properties: [{ ...OAK, address: "14 Oak St" }, PINE] },
+    ]);
+  });
+
+  it("Given the field has an error, when suggestions are off, then the error shows and not the hint", async () => {
+    api.answers.suggestAddresses = () => failed("address_search_off");
+    await openEdit();
+    await typeAddress("Property 1 address", "14 Oak St");
+    const before = line("properties.0.address");
+
+    await fill("Property 1 address", "");
+    await save();
+
+    expect(before).toBe(OFF_HINT);
+    expect(line("properties.0.address")).toBe("Enter this property's address.");
+  });
+});
+
 describe("New job for a customer with properties", () => {
   it("Given New job from their panel, then their properties show under Address, a picked one fills it, and none show after", async () => {
     api.answers.lookupCustomer = () =>
