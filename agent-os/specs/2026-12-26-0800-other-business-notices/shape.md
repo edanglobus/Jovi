@@ -63,6 +63,7 @@ With three businesses, a call in B that fails after a job of C was opened has no
 - A business switch or a list of both businesses on the web (ADR 0010's one list): needs its own row and a design
 - `/customers` for another business; `/money`, `/team` and Today of another business
 - Notices with no job; the phone; new words
+- The "Jobs" crumb on B's Estimate and Invoice pages goes to plain `/jobs`, A's list, as after closing B's panel
 
 ## Touches
 

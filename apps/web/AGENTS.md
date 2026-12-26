@@ -112,7 +112,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (`downloadLink` of `features/ui`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`.
   A row of any kind with a `jobId` and a `jobTitle` is a link to `jobHref` when the person sees every
-  job in its business (`rowHref`, B694), with `&business=` when Jobs shows another one (B708); no title means the job is gone or not theirs to see, so the row is plain
+  job in its business (`rowHref`, B694), with `&business=` when Jobs shows another
+  one (B708); no title means the job is gone or not theirs to see, so the row is plain
 - `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer, and the tax rate (B487), as a row in four
