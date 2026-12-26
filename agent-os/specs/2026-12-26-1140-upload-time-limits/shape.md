@@ -21,11 +21,11 @@ API call and left these two out. No new route, contract, table, permission or lo
   The logo is never finished, so the old one stays
 - The logo in Set up keeps its own 20 s for all its steps
 
-| Where             | What the person sees                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| Web, close photo  | "Couldn't send the photo. The job isn't closed. Try again, or remove the photo..." (as today) |
-| Web, logo         | "The logo did not upload. Try again." (as today)                                        |
-| Phone, any photo  | Nothing new: it waits, and the next round sends it with a fresh link                    |
+| Where            | What the person sees                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| Web, close photo | "Couldn't send the photo. The job isn't closed. Try again, or remove the photo..." (as today) |
+| Web, logo        | "The logo did not upload. Try again." (as today)                                              |
+| Phone, any photo | Nothing new: it waits, and the next round sends it with a fresh link                          |
 
 ## Supabase calls
 
