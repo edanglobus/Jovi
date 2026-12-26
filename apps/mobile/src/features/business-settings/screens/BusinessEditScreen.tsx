@@ -4,7 +4,13 @@ import { t } from "../../../i18n";
 import { EditPage, ReadNote } from "../../shell";
 import { backToBusiness } from "../../team";
 import { type EditPart, isEditPart } from "../business";
-import { AddressFields, ContactFields, ReviewsFields, ZoneFields } from "../components/EditFields";
+import {
+  AddressFields,
+  ContactFields,
+  ReviewsFields,
+  TaxFields,
+  ZoneFields,
+} from "../components/EditFields";
 import { ShareFields } from "../components/ShareFields";
 import { editTitle, type ReadyView, type Typed } from "../edit";
 import { useBusinessEdit } from "../hooks/use-edit";
@@ -59,6 +65,8 @@ function Fields(props: {
       return <ReviewsFields view={view} onChange={onChange} />;
     case "share":
       return <ShareFields view={view} onChange={onChange} onStep={onStep} />;
+    case "tax":
+      return <TaxFields view={view} onChange={onChange} />;
     case "time-zone":
       return <ZoneFields view={view} onChange={onChange} />;
   }

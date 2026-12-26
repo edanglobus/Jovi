@@ -254,6 +254,9 @@ npx expo-doctor              # diagnose dependency and config issues
 - New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
   `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
   401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
+- Tax on top (B720): the Tax field of New job, Close and a new estimate starts with the job's own rate, else the saved one
+  (`savedRateOptions` in `features/priced`). `null` in the form means "not touched"; `""` means "no tax". Amounts from the API
+  are the price; `taxCents` comes on top, so what the customer paid is the two together
 - A test that needs a whole screen or its hooks draws it with `src/testing/fake-screen.ts` (stand-ins for React, `@jovi/ui`, React Native and
   TanStack Query; see `new-job/own-job.test.ts`). It has no layout: look at the page in Storybook too
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with

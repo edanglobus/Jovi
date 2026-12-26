@@ -1,9 +1,9 @@
 // The Tax rate row (B487): what the Tax field of a new job or estimate starts with, and who keeps
 // the tax (B719).
-import { taxPercentText } from "@jovi/shared";
+import { taxPercentText, taxRateOfText } from "@jovi/shared";
 import { Input } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { checkTaxRate, taxRateOf } from "../business-details";
+import { checkTaxRate } from "../business-details";
 import { useRowForm } from "../hooks/use-row-form";
 import type { DetailsRowProps } from "./ContactRows";
 import { EditableRow, RowForm } from "./SettingRow";
@@ -16,9 +16,9 @@ function TaxRateForm({ rows, business, save }: DetailsRowProps) {
   const form = useRowForm({
     row: rows,
     start: rateText(business.taxBasisPoints) ?? "",
-    isSame: (a, b) => taxRateOf(a) === taxRateOf(b),
+    isSame: (a, b) => taxRateOfText(a) === taxRateOfText(b),
     check: checkTaxRate,
-    send: (typed) => save({ taxBasisPoints: taxRateOf(typed) }),
+    send: (typed) => save({ taxBasisPoints: taxRateOfText(typed) }),
   });
   return (
     <RowForm row={rows} form={form}>

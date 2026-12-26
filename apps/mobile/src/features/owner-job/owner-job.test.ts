@@ -91,6 +91,19 @@ describe("Owner job", () => {
     expect(rowOf(view, "price")).toMatchObject({ value: "$180.00", hint: "Quoted on the phone" });
   });
 
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)
+  it.each([
+    [825, "8.25%, added on top of the price"],
+    [0, "No tax"],
+    [null, undefined],
+  ])("Given a job with the tax rate %s, open or done, then its row reads %s", (rate, value) => {
+    const shown = (["new", "done"] as const).map(
+      (status) => rowOf(ownerJobView(job({ status, taxBasisPoints: rate }), 35, ctx), "tax")?.value,
+    );
+
+    expect(shown).toEqual([value, value]);
+  });
+
   it("Given a job on another day, when Owner job shows, then the header reads `#number · Mon D time`", () => {
     const view = ownerJobView(job({ scheduledAt: "2026-12-19T20:00:00.000Z" }), 35, ctx);
 

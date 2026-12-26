@@ -4,7 +4,6 @@
 import {
   type ApiClient,
   estimateCalls,
-  getBusinessTaxRate,
   getJobDetail,
   getJobWork,
   type JobDetail,
@@ -25,6 +24,8 @@ export interface EstimateJob {
   customerId: string | null;
   customerName: string | null;
   address: string | null;
+  /** The job's own tax rate; null: nobody set one. */
+  taxBasisPoints: number | null;
 }
 
 /** Every read of one job's page starts with this key. */
@@ -45,6 +46,7 @@ const jobOfDetail = ({ job }: { job: JobDetail }): EstimateJob => ({
   customerId: job.customer?.id ?? null,
   customerName: job.customer?.name ?? null,
   address: job.customer?.address ?? null,
+  taxBasisPoints: job.taxBasisPoints ?? null,
 });
 
 const jobOfWork = ({ job, jobType, customer }: JobWork): EstimateJob => ({
@@ -54,6 +56,7 @@ const jobOfWork = ({ job, jobType, customer }: JobWork): EstimateJob => ({
   customerId: null,
   customerName: customer.name,
   address: job.address,
+  taxBasisPoints: job.taxBasisPoints ?? null,
 });
 
 /** `seesAll`: with `job.view_all`; a tech reads their own active job. */
@@ -74,16 +77,5 @@ export const emailOptions = (call: Call, ids: EstimateIds, customerId: string) =
   queryOptions({
     queryKey: [...pageKey(ids), "email", customerId],
     queryFn: () => readEmail(call, ids.businessId, customerId),
-    ...FRESH,
-  });
-
-/** The rate a new estimate starts with (B597); null: none saved, or not theirs to read. */
-export const rateOptions = (call: Call, ids: EstimateIds) =>
-  queryOptions({
-    queryKey: [...pageKey(ids), "rate"],
-    queryFn: () =>
-      call(getBusinessTaxRate, { params: { businessId: ids.businessId } }).then((answer) =>
-        orNull(answer, ({ taxBasisPoints }) => taxBasisPoints),
-      ),
     ...FRESH,
   });

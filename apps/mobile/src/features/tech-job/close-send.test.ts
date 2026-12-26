@@ -63,7 +63,7 @@ describe("closedSummary", () => {
     expect(closedSummary(close)).toEqual({
       kind: "done",
       keepCents: 8100,
-      paidCents: 18500,
+      paid: { ...money, parts: [] },
       move: { kind: "you_owe", cents: 10400 },
     });
   });

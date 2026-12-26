@@ -131,6 +131,13 @@ describe("the rows", () => {
     expect(values).toEqual(["$185.50"]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)
+  it("Given a job with a tax rate, then the tech sees it is added on top of the price; without one there is no row", () => {
+    const rows = [825, 0, null].map((taxBasisPoints) => rowsOf(workWith({ taxBasisPoints })));
+
+    expect(rows).toEqual([[{ label: "Tax", value: "8.25%, added on top of the price" }], [], []]);
+  });
+
   it('Given a quoted price of 0, when its page shows, then it reads "$0.00"', () => {
     const values = valuesOf(workWith({ quotedPriceCents: 0 }));
 

@@ -424,6 +424,11 @@ describe("what the screens show", () => {
     ];
     const summary = queueSummary(items);
     expect(savedMoney(body)).toEqual({ amountCents: 18500, method: "cash" });
+    // With tax (B720): what the customer paid, not the price.
+    expect(savedMoney({ ...body, taxBasisPoints: 825 } as typeof body)).toEqual({
+      amountCents: 20026,
+      method: "cash",
+    });
     expect(
       savedMoney({ businessId: BUSINESS, result: "customer_canceled", cancelReason: "No show" }),
     ).toBeNull();
