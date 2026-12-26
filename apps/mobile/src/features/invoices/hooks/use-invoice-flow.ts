@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../auth";
 import { shareDeviceNow } from "../../shell";
 import { createInvoiceFlow, type InvoiceFacts } from "../invoice-flow";
-import { type InvoiceIds, invoiceOptions, jobOptions, pageKey } from "../invoice-read";
+import { type InvoiceIds, invoiceOptions, jobOptions, pageKey, UNPAID_KEYS } from "../invoice-read";
 
 export function useInvoiceFlow(ids: InvoiceIds, facts: InvoiceFacts) {
   const client = useQueryClient();
@@ -20,8 +20,7 @@ export function useInvoiceFlow(ids: InvoiceIds, facts: InvoiceFacts) {
       query: invoiceOptions(api.call, ids),
       jobQuery: jobOptions(api.call, ids),
       pageKey: pageKey(ids),
-      // The Jobs list's unpaid jobs; its feature can't be imported here.
-      otherKeys: [["jobsSearch"]],
+      otherKeys: UNPAID_KEYS,
       facts: () => latest.current,
       newKey: randomUUID,
       shareDevice: shareDeviceNow,

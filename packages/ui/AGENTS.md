@@ -35,7 +35,7 @@ layout only, no `className` (`src/native-props.ts`).
 | `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                                                                                                 |
 | `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic                                              |
 | `Card`        | `View` props; radius 24, padding 20                                                                                                                                                                                              |
-| `GroupCard`   | `title?`, `count?` or `amount?` (at the end of the band), `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                                                       |
+| `GroupCard`   | `title?`, `line?` (under it), `count?` or `amount?` (at the end of the band), `action?` (`hasBoxedAction` for a secondary one), `children` (`ListRow`s, not in one fragment), `note?`                                            |
 | `ProgressBar` | `label` (read aloud), `value`, `max`, `steps?` (one piece each); shows no text (B330)                                                                                                                                            |
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                                                                  |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `date?` (a small calendar page), `amount?`, `value?` (what a setting is now, gray), `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check) |
@@ -126,7 +126,7 @@ value in words, read aloud. The app words and sizes everything:
 words grow only to 1.2.
 
 A list that never had any (B561, `design/v4/empty-states`), inside its `GroupCard`: `EmptyRow` (`title`, `body?`, `icon?` plus,
-one `Button`), then `OutlineRows` (`rows?` 3, `avatar?`, `picture?` with `words?` over the faded rows). `EmptyState` is for a page
+`tone?` next or done (a green check's look), one `Button`), then `OutlineRows` (`rows?` 3, `avatar?`, `picture?` with `words?` over the faded rows). `EmptyState` is for a page
 with no frame to keep (no internet).
 
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
@@ -245,7 +245,7 @@ string, `packages/ui` never calls `t()`.
 - `DataTable` shows rows one of three ways, kept apart by types (B372): `rows` + page props
   (`pageLabel`, `previousLabel`, `nextLabel`, `pageSize?` 10, `page?` + `pageCount?` +
   `onPageChange?` for API pages, from 1); `rows` + `loadMore?` / `footerNote?` (every row, no
-  pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`. Both stay under `empty`,
+  pages); `groups` `{id, title, total?, note?, action?, more?, rows}[]` (`action`: a button for the whole group, shown with no rows too; `more`: under its rows) + `loadMore?` / `footerNote?`. Both stay under `empty`,
   and so do the pages from page 2 on (Previous is the way back)
 - `DataTable` rows: `rowOpen` `{label(row), onOpen(row), canOpen?(row), openId?, beside?}` opens on a click anywhere but a
   control, and gives each row one real button (seen only as a focus ring); `canOpen` false: that row only shows. `rowAction`

@@ -132,23 +132,35 @@ export const ownerMonthOptions = (
   });
 };
 
-/** The tech's phone for Call; null when they have none or it may not be seen. */
-export const techPhoneOptions = (ask: OwnAsk & { techId: string }) => {
+/** One member of the team: one read says the phone for Call and if they are the owner. */
+const techMemberOptions = (ask: OwnAsk & { techId: string }) => {
   const { call, userId, businessId, techId, canOpen, isFront } = ask;
   return queryOptions({
-    queryKey: [...ownPayKey(userId), "phone", businessId, techId],
+    queryKey: [...ownPayKey(userId), "member", businessId, techId],
     enabled: canOpen && isFront,
-    queryFn: async (): Promise<{ phone: string | null }> => {
+    /** `isOwner` undefined: the read was refused, so it is not known. */
+    queryFn: async (): Promise<{ phone: string | null; isOwner?: boolean }> => {
       const answer = await call(listMembers, { query: { businessId } });
       if (refusedOf(answer)) return { phone: null };
       const member = valueOrThrow(answer).members.find(({ userId: id }) => id === techId);
-      return { phone: member?.phone ?? null };
+      return { phone: member?.phone ?? null, isOwner: member?.roleKey === "owner" };
     },
-    // A closed query still holds its last answer
-    select: ({ phone }) => (canOpen ? phone : null),
     ...ownPayLife,
   });
 };
+
+/** The tech's phone for Call; null when they have none or it may not be seen. */
+export const techPhoneOptions = (ask: OwnAsk & { techId: string }) => ({
+  ...techMemberOptions(ask),
+  // A closed query still holds its last answer
+  select: ({ phone }: { phone: string | null }) => (ask.canOpen ? phone : null),
+});
+
+/** Is this tech an owner of the business (B690)? Their jobs have no split. */
+export const techOwnerOptions = (ask: OwnAsk & { techId: string }) => ({
+  ...techMemberOptions(ask),
+  select: ({ isOwner }: { isOwner?: boolean }) => (ask.canOpen ? isOwner : undefined),
+});
 
 export type OwnerRead = Read<OwnerInsights>;
 
@@ -554,6 +566,21 @@ function techBody(data: OwnerInsights, name: string, stale: string | null) {
 }
 export type TechBody = ReturnType<typeof techBody>;
 
+/** What the page knows of the team. */
+export interface TechTeam {
+  /** `team.manage`; without it the team is not asked. */
+  canRead: boolean;
+  /** Undefined: still being read, or that read failed. */
+  isOwner: boolean | undefined;
+}
+
+/** "December, 35% share"; the percent waits for the team, so an owner's never shows first (B690). */
+function techLine(month: string, share: number | null, team: TechTeam | undefined): string {
+  if (team?.canRead && team.isOwner) return t("insights.techMonthNoSplit", { month });
+  const isUnknown = team?.canRead && team.isOwner === undefined;
+  return share === null || isUnknown ? month : t("insights.techMonth", { month, share });
+}
+
 /** No tech of this business has this id. */
 const missing = () => ({
   kind: "missing" as const,
@@ -568,8 +595,9 @@ export function techPage(input: {
   canOpen: boolean;
   /** Null: there is none, or it may not be seen or read. */
   phone: string | null;
+  team?: TechTeam;
 }) {
-  const { techId, read, canOpen, phone } = input;
+  const { techId, read, canOpen, phone, team } = input;
   const nobody = { name: null, line: null, call: null };
   if (!canOpen) return { ...nobody, body: refused() };
   if (!isUuid(techId)) return { ...nobody, body: missing() };
@@ -579,11 +607,9 @@ export function techPage(input: {
   const data = dataOf(read);
   if (!data) return { ...nobody, body: waiting(read) };
   const name = personName(data.tech?.name ?? null);
-  const share = data.tech?.techPercent ?? null;
-  const month = longMonth(data.month);
   return {
     name,
-    line: share === null ? month : t("insights.techMonth", { month, share }),
+    line: techLine(longMonth(data.month), data.tech?.techPercent ?? null, team),
     call: phone === null ? null : { label: t("insights.call"), url: `tel:${phone}` },
     body: techBody(data, name, staleLine(read.errorCode)),
   };

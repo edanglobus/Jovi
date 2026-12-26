@@ -116,8 +116,12 @@ export function otherVersions({ shown, newer }: InvoicePageView) {
   return all.map(({ id, version }) => ({ id, title: t("invoices.see", { version }) }));
 }
 
+export type CheckWords = Pick<InvoiceCheck, "kind"> & {
+  invoice: { number: number; totalCents: number };
+};
+
 /** What a check asks, with the total it is about, and the ways to pick from (none for an undo). */
-export function checkWords({ kind, invoice }: Pick<InvoiceCheck, "kind" | "invoice">) {
+export function checkWords({ kind, invoice }: CheckWords) {
   const names = { number: invoice.number, total: centsText(invoice.totalCents) };
   const paid = paymentMethods.map((value) => ({ value, label: wayText(value) }));
   const notYet = { value: "not_paid", label: t("invoices.notPaidYet") } as const;

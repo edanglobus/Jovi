@@ -4,7 +4,7 @@ import type { Balance } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getApi } from "../../../api";
-import { moneyKey } from "../api";
+import { readSettledAgain } from "../api";
 import { type SettleDialog, type SettleOutcome, settleFlow } from "../settle";
 
 type Step = {
@@ -36,7 +36,7 @@ export type SettleView = {
   sending: boolean;
   /** "Already settled" or "The balance changed" after a 409, for that tech. */
   note: { techId: string; text: string } | null;
-  open: (tech: Balance) => void;
+  open: (tech: Pick<Balance, "techId" | "techName" | "balanceCents">) => void;
   cancel: () => void;
   confirm: () => void;
   reset: () => void;
@@ -77,7 +77,7 @@ export function useSettle(businessId: string | null): SettleView & {
       missed: now.businessId === businessId ? now.missed : null,
     }));
 
-  const open = ({ techId, techName, balanceCents }: Balance) => {
+  const open: SettleView["open"] = ({ techId, techName, balanceCents }) => {
     if (businessId === null) return;
     const opened: Step = {
       businessId,
@@ -90,8 +90,7 @@ export function useSettle(businessId: string | null): SettleView & {
         balanceCents,
         call: (route, input) => getApi().call(route, input),
         newKey: () => crypto.randomUUID(),
-        // Balances, that tech's lines and the history all sit under the business's money key.
-        reload: () => queryClient.invalidateQueries({ queryKey: moneyKey(businessId) }),
+        reload: () => readSettledAgain(queryClient, businessId),
       }),
     };
     setState((now) => ({

@@ -437,6 +437,10 @@ export async function auth() {
 const action = (props: unknown) =>
   props ? host("Button", props as Props, (props as Props).label) : null;
 
+/** `features/invoices` for another feature: its door requires a part on first render, which node can't. */
+export const invoices = () =>
+  vi.importActual<object>("../src/features/invoices/components/MarkPaidCheck");
+
 export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
@@ -626,13 +630,21 @@ function page(root: Root) {
     all()
       .filter((node) => node.type === type)
       .map((node) => node.props);
-  const chips = () =>
-    parts("ChoiceChips").flatMap(({ choices, onPick }) =>
+  /** The choices of a form field and of a filter row. */
+  const chips = () => [
+    ...parts("FilterChips").flatMap(({ chips: filters, onPress }) =>
+      (filters as { label: string; id: string }[]).map(({ label, id }) => ({
+        label,
+        pick: () => (onPress as (id: string) => void)(id),
+      })),
+    ),
+    ...parts("ChoiceChips").flatMap(({ choices, onPick }) =>
       (choices as { label: string; value: string }[]).map(({ label, value }) => ({
         label,
         pick: () => (onPick as (value: string) => void)(value),
       })),
-    );
+    ),
+  ];
   return {
     /** Every part on screen, the inner ones first, for what the words don't say. */
     all,

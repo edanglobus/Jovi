@@ -2,7 +2,7 @@
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { describe, expect, it, vi } from "vitest";
 import { mount, textElement } from "../../testing/phone";
-import { GroupCard, ListRow } from "../index";
+import { Button, GroupCard, ListRow } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 
@@ -23,6 +23,21 @@ describe("@jovi/ui GroupCard", () => {
 
     expect(found).toEqual(["Needs you"]);
     expect(view.host.textContent).toBe("Needs youKevin BrooksJames CarterLinda Park");
+    view.done();
+  });
+
+  it("Given a line and a boxed action, then the line is under the heading, not in it, and the button is there", () => {
+    const view = mount(
+      <GroupCard
+        title="Dani owes $310.00"
+        line="6 jobs since Fri, Dec 18"
+        hasBoxedAction
+        action={<Button variant="secondary">Settle up</Button>}
+      />,
+    );
+
+    expect(headings(view.host)).toEqual(["Dani owes $310.00"]);
+    expect(view.host.textContent).toBe("Dani owes $310.006 jobs since Fri, Dec 18Settle up");
     view.done();
   });
 

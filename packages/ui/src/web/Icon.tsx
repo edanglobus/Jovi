@@ -19,6 +19,7 @@ import House from "lucide-react/icons/house";
 import Info from "lucide-react/icons/info";
 import Link from "lucide-react/icons/link";
 import List from "lucide-react/icons/list";
+import ListChecks from "lucide-react/icons/list-checks";
 import Mail from "lucide-react/icons/mail";
 import MapPin from "lucide-react/icons/map-pin";
 import Menu from "lucide-react/icons/menu";
@@ -47,6 +48,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   home: House,
   calendar: Calendar,
   list: List,
+  "list-checks": ListChecks,
   users: Users,
   user: User,
   wallet: Wallet,

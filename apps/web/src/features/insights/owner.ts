@@ -77,9 +77,21 @@ export const daysLine = ({ month, throughDay }: OwnerInsights) =>
     day: throughDay,
   });
 
-/** "35% share, only jobs for Bright Home"; what is not known is left out. */
-export function techLine(insights: OwnerInsights, business: string | null) {
-  const share = insights.tech?.techPercent ?? null;
+/**
+ * "35% share, only jobs for Bright Home"; what is not known is left out. An owner's jobs have no split
+ * (B690). `isOwner` undefined: not known yet, so no percent, as it may be a wrong one.
+ */
+export function techLine(
+  insights: OwnerInsights,
+  business: string | null,
+  isOwner: boolean | undefined,
+) {
+  if (isOwner) {
+    return business === null
+      ? t("insights.techNoSplit")
+      : t("insights.techNoSplitHere", { business });
+  }
+  const share = isOwner === undefined ? null : (insights.tech?.techPercent ?? null);
   if (business === null) return share === null ? null : t("insights.techShare", { share });
   return share === null
     ? t("insights.techOnlyHere", { business })

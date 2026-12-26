@@ -8,7 +8,7 @@ import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { OwnPayPage, WaitingWords } from "../components/OwnPayPage";
 import { TechCards } from "../components/TechCards";
-import { useOwnerMonth, useTechPhone } from "../hooks/use-owner-month";
+import { useOwnerMonth, useTechMember } from "../hooks/use-owner-month";
 import { type InsightsAccess, insightsAccess, monthOrNull, techPage } from "../insights";
 
 interface TechScreenProps {
@@ -40,7 +40,7 @@ interface TechProps {
 
 function Tech({ userId, access, techId, month }: TechProps) {
   const { read, isReading, readAgain } = useOwnerMonth({ userId, access, techId, month });
-  const phone = useTechPhone({ userId, access, techId });
+  const { phone, team } = useTechMember({ userId, access, techId });
   const [callFailed, setCallFailed] = useState(false);
   const { name, line, call, body } = techPage({
     techId,
@@ -48,6 +48,7 @@ function Tech({ userId, access, techId, month }: TechProps) {
     month,
     canOpen: access !== null,
     phone,
+    team,
   });
   const onCall = (url: string) => {
     setCallFailed(false);
