@@ -5,6 +5,8 @@ import type { AddressFinder, Point, UsualAreas } from "./ports";
 
 const OWNER = "0193b6a0-7c00-7000-8000-0000000000a0";
 const SHOP = "0193b6a0-7c00-7000-8000-00000000000a";
+/** Who asks, and for which business: the first argument of every counted call (B678). */
+const BY = { userId: OWNER, businessId: SHOP };
 const AUSTIN: Point = { lat: 30.26, lng: -97.74 };
 
 function setup(area: Awaited<ReturnType<UsualAreas["of"]>>, isMapsDown = false) {
@@ -50,7 +52,6 @@ describe("the point suggestions are near", () => {
 
     expect(both).toEqual([AUSTIN, AUSTIN]);
     expect(suggest).toHaveBeenCalledOnce();
-    expect(suggest.mock.calls[0]?.[0].text).toBe("Austin, TX");
     expect(resolve).toHaveBeenCalledOnce();
   });
 
@@ -81,12 +82,25 @@ describe("the point suggestions are near", () => {
 
   it("Given a slow lookup, then the suggestions don't wait for it, and a later ask has its point", async () => {
     const { resolve, near } = setup({ point: null, text: "Austin, TX" });
-    const answer = await resolve({ placeId: "p1", sessionToken: "s" });
+    const answer = await resolve(BY, { placeId: "p1", sessionToken: "s" });
     resolve.mockImplementationOnce(() => new Promise((done) => setTimeout(() => done(answer), 60)));
 
     const first = await near();
     await new Promise((done) => setTimeout(done, 80));
 
     expect([first, await near()]).toEqual([null, AUSTIN]);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md
+  it("Given a business with no point yet, when its usual area is looked up, then that search asks the check too, once for both calls", async () => {
+    const { suggest, resolve, near } = setup({ point: null, text: "Austin, TX" });
+
+    await near();
+
+    // One token for both calls: the check counts them as one search.
+    const sessionToken = expect.stringMatching(/^[0-9a-f-]{36}$/);
+    expect(suggest.mock.calls).toEqual([[BY, { text: "Austin, TX", sessionToken }]]);
+    const asked = suggest.mock.calls[0]?.[1] as unknown as { sessionToken: string };
+    expect(resolve.mock.calls).toEqual([[BY, { placeId: "p1", sessionToken: asked.sessionToken }]]);
   });
 });

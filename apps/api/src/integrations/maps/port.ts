@@ -36,8 +36,10 @@ export interface MapsProvider {
 /**
  * - not_allowed: our key is wrong or not allowed. Config problem, alert
  * - unavailable: down, too many calls, a bad answer. Try later
+ * - not_in_plan: the business doesn't have address search. No vendor was called (B678)
+ * - search_off: it has, but its limit is reached or it is paused. No vendor was called (B678)
  */
-export type MapsFailReason = "not_allowed" | "unavailable";
+export type MapsFailReason = "not_allowed" | "unavailable" | "not_in_plan" | "search_off";
 
 /** The message never holds the key, the typed text or the answer body (personal data). */
 export class MapsUnavailable extends Error {

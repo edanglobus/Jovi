@@ -1,7 +1,7 @@
 // The point a business's address suggestions are measured from (B626). Asked on every pause in the
 // typing, so the answer is kept for a while; a business moves its area slowly.
 import { randomUUID } from "node:crypto";
-import type { AddressFinder, Point, UsualAreas } from "./ports";
+import type { AddressFinder, AddressSearchBy, Point, UsualAreas } from "./ports";
 
 const KEEP_MS = 10 * 60_000;
 const MAX_KEPT = 1_000;
@@ -26,21 +26,21 @@ export function createNearPoint({
 }: Deps): NearPoint {
   const kept = new Map<string, { until: number; point: Promise<Point | null> }>();
 
-  /** One paid search, only for a business with no picked address yet. */
-  async function pointOf(text: string): Promise<Point | null> {
+  /** One paid search of the business (B678), only for a business with no picked address yet. */
+  async function pointOf(by: AddressSearchBy, text: string): Promise<Point | null> {
     const sessionToken = randomUUID();
-    const found = await addresses.suggest({ text: text.slice(0, 200), sessionToken });
+    const found = await addresses.suggest(by, { text: text.slice(0, 200), sessionToken });
     if (!found.ok) throw new Error("the usual area could not be looked up");
     const placeId = found.value[0]?.placeId;
     if (placeId === undefined) return null;
-    const place = await addresses.resolve({ placeId, sessionToken });
+    const place = await addresses.resolve(by, { placeId, sessionToken });
     if (!place.ok) throw new Error("the usual area could not be looked up");
     return place.value ? { lat: place.value.lat, lng: place.value.lng } : null;
   }
 
   async function read(userId: string, businessId: string): Promise<Point | null> {
     const { point, text } = await areas.of(userId, businessId);
-    return point ?? (text === null ? null : pointOf(text));
+    return point ?? (text === null ? null : pointOf({ userId, businessId }, text));
   }
 
   function find(userId: string, businessId: string): Promise<Point | null> {

@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
 import { createFakeEmailSender, type EmailSender } from "./integrations/email";
 import { createFakeLeakedPasswords, type LeakedPasswords } from "./integrations/leaked-passwords";
-import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
+import { createCountedMaps, createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePdfWriter, type PdfWriter } from "./integrations/pdf";
 import {
   createFakePushReceipts,
@@ -38,6 +38,7 @@ import {
   mountSettleUpRoutes,
   mountTechPayRoutes,
 } from "./modules/analytics";
+import { createBillingModule } from "./modules/billing";
 import {
   createCustomersModule,
   mountCustomerEditRoutes,
@@ -188,7 +189,15 @@ export interface AppDeps {
  */
 function vendorPorts(deps: AppDeps, db: Db) {
   return {
-    maps: outsideTransaction("maps", deps.maps ?? createFakeMapsProvider()),
+    // Modules get only the counted maps, so no address search is paid without the check (B678).
+    maps: outsideTransaction(
+      "maps",
+      createCountedMaps({
+        maps: deps.maps ?? createFakeMapsProvider(),
+        uses: createBillingModule({ db }),
+        logger: deps.logger,
+      }),
+    ),
     sms: outsideTransaction("sms", deps.sms ?? createFakeSmsProvider()),
     push: outsideTransaction("push", deps.push ?? createFakePushSender()),
     email: outsideTransaction("email", deps.email ?? createFakeEmailSender()),

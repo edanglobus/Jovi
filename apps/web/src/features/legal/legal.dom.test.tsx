@@ -297,6 +297,7 @@ describe("the facts (B325)", () => {
     "auth-session/supabase": "Supabase",
     "email/resend": "Resend",
     "leaked-passwords/pwned-passwords": "Have I Been Pwned",
+    "maps/counted": null,
     "maps/google": "Google Maps",
     "pdf/any-script": null,
     "pdf/fonts": null,

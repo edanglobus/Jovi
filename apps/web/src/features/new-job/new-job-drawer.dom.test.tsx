@@ -1266,3 +1266,158 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     expect(shownValue("notes")).toBe("");
   });
 });
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (What people see)
+describe("Address search is off (B678)", () => {
+  const OFF_HINT = "Suggestions are off right now. Type the street, city and ZIP.";
+  const suggest = world.suggest;
+  /** The line under Address that a screen reader reads with it. */
+  const line = () => {
+    const id = input("address")?.getAttribute("aria-describedby");
+    return id ? clean(document.getElementById(id)) : "";
+  };
+  const pause = async () => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    await settle();
+  };
+  const typeAndWait = async (address: string) => {
+    await type("address", address);
+    await pause();
+  };
+  const suggestions = () => drawer()?.querySelectorAll("[data-place]").length;
+  async function sendJob() {
+    await type("phone", "7185550142");
+    await choose("jobTypeId", DRAIN);
+    await press(mainButton());
+  }
+
+  beforeEach(() => {
+    world.suggest = () => failed("address_search_off");
+  });
+  afterEach(() => {
+    world.suggest = suggest;
+  });
+
+  it("Given no address searches left, when an address is typed, then the hint shows and the job saves", async () => {
+    await openDrawer();
+
+    await typeAndWait("5200 McKinney");
+    const said = line();
+    const listed = suggestions();
+    await sendJob();
+
+    expect(said).toBe(OFF_HINT);
+    expect(listed).toBe(0);
+    expect(bodyOf("createJob")).toMatchObject({ address: "5200 McKinney" });
+  });
+
+  it("Given a business with no address search, when an address is typed, then there are no suggestions and no notice, and the job saves; at the limit there is one", async () => {
+    world.suggest = () => failed("feature_off");
+    await openDrawer();
+
+    await typeAndWait("5200 McKinney");
+    const said = clean(drawer());
+    const listed = suggestions();
+    world.suggest = () => failed("address_search_off");
+    await typeAndWait("5200 McKinney Ave");
+    const atLimit = line();
+    await sendJob();
+
+    expect(said).not.toMatch(/suggestions|plan|limit|not available/i);
+    expect(listed).toBe(0);
+    expect(atLimit).toBe(OFF_HINT);
+    expect(bodyOf("createJob")).toMatchObject({ address: "5200 McKinney Ave" });
+  });
+
+  it("Given a feature that is on but at its limit or paused, when its screen opens, then it is still there and says what to do", async () => {
+    await openDrawer();
+    const there = input("address");
+
+    await typeAndWait("5200 McKinney");
+
+    expect(there).not.toBeNull();
+    expect((input("address") as HTMLInputElement).disabled).toBe(false);
+    expect(line()).toBe(OFF_HINT);
+    expect(errorOf("address")).toBe("");
+  });
+
+  it("Given the hint shows, when suggestions come again, then it is gone", async () => {
+    await openDrawer();
+    await typeAndWait("5200 McK");
+    const before = line();
+
+    world.suggest = suggest;
+    await typeAndWait("5200 McKi");
+
+    expect(before).toBe(OFF_HINT);
+    expect(line()).toBe("");
+    expect(suggestions()).toBe(2);
+  });
+
+  it("Given the hint shows, when the text gets too short, then it is gone", async () => {
+    await openDrawer();
+    await typeAndWait("5200 McK");
+    const before = line();
+
+    await typeAndWait("52");
+
+    expect(before).toBe(OFF_HINT);
+    expect(line()).toBe("");
+  });
+
+  it("Given the hint shows, when the person types on, then it stays until the next answer: the form does not jump", async () => {
+    await openDrawer();
+    await typeAndWait("5200 McK");
+    const before = line();
+    let answerNow: (result: Result) => void = () => undefined;
+    world.suggest = () =>
+      new Promise<Result>((done) => {
+        answerNow = done;
+      }) as unknown as Result;
+
+    await type("address", "5200 McKi");
+    const whileTyping = line();
+    await pause();
+    const whileAsking = line();
+    answerNow(suggest());
+    await settle();
+
+    expect([before, whileTyping, whileAsking]).toEqual([OFF_HINT, OFF_HINT, OFF_HINT]);
+    expect(line()).toBe("");
+    expect(suggestions()).toBe(2);
+  });
+
+  it.each(["maps_unavailable", "rate_limited", "network_error"])(
+    "Given maps are down, too many searches or no network (%s), when an address is typed, then there is no hint; the hint of an earlier answer is gone",
+    async (code) => {
+      await openDrawer();
+      await typeAndWait("5200 McK");
+      const before = line();
+
+      world.suggest = () => failed(code);
+      await typeAndWait("5200 McKinney");
+
+      expect(before).toBe(OFF_HINT);
+      expect(line()).toBe("");
+    },
+  );
+
+  it("Given the field has its own hint or an error, when suggestions are off, then the field's own line shows", async () => {
+    world.create = () =>
+      failed("validation_failed", [{ path: "address", message: "Address too long" }]);
+    await openDrawer();
+
+    // A town alone: its own hint asks for the street and number.
+    await typeAndWait("Dallas");
+    const town = line();
+    await typeAndWait("5200 McKinney");
+    const off = line();
+    await sendJob();
+
+    expect(town).toBe("Add the street and number, so the tech finds it.");
+    expect(off).toBe(OFF_HINT);
+    expect(line()).toBe("Address too long");
+  });
+});

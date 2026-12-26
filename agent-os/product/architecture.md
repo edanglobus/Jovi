@@ -49,7 +49,8 @@ Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval 
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
 draft never sent. Events `EstimateSent` (messaging emails the link, B333), `EstimateDecided` (outbox, no listener).
 
-Paid features (B677) are data: `billing.take` is the one check before a call that costs us money. Paying for
+Paid features (B677) are data: `billing.take` is the one check before a call that costs us money. `app.ts` wraps
+the port with it, so modules get only the counted one (address search, B678). Paying for
 a plan (F13, `SubscriptionChanged`; its screens only in `apps/web`) joins `billing` later.
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `inventory` (F14, `StockLow`), `trade-packs`

@@ -401,3 +401,98 @@ describe("permissions", () => {
     expect(await placeOf(job.id)).toBeNull();
   });
 });
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (The routes)
+describe("the month's address searches (B678)", () => {
+  async function used(businessId: string) {
+    const [row] = await db.admin<{ used: number }[]>`
+      select coalesce(sum(used), 0)::int as used from billing.usage
+       where business_id = ${businessId} and feature = 'address_search'`;
+    return row?.used;
+  }
+  /** This business has `limit` searches a month, whatever its plan says. */
+  const limitTo = (businessId: string, limit: number) => db.admin`
+    insert into billing.business_features (business_id, feature, kind, is_on, month_limit)
+    values (${businessId}, 'address_search', 'stops', true, ${limit})`;
+  const suggestBody = (owner: Owner, sessionToken = SESSION) => ({
+    businessId: owner.businessId,
+    text: "412 7th",
+    sessionToken,
+  });
+
+  it("Given a session that suggested and then picked, when the month is read, then one search is counted", async () => {
+    const owner = await ownerWithBusiness();
+    const { send } = appWith();
+
+    const suggested = await send(owner.bearer, "POST", "/v1/addresses/suggest", suggestBody(owner));
+    const picked = await send(
+      owner.bearer,
+      "POST",
+      "/v1/addresses/resolve",
+      resolveBody(owner, BROOKLYN),
+    );
+
+    expect([suggested.status, picked.status]).toEqual([200, 200]);
+    expect(await used(owner.businessId)).toBe(1);
+  });
+
+  it("Given a Google business search, when the month is read, then it is counted as an address search", async () => {
+    const owner = await ownerWithBusiness();
+    const { send } = appWith();
+
+    const response = await send(
+      owner.bearer,
+      "POST",
+      `/v1/businesses/${owner.businessId}/google-places/suggest`,
+      { text: "Bright Home", sessionToken: SESSION },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await used(owner.businessId)).toBe(1);
+  });
+
+  it("Given business A at its limit, when business B searches, then B gets suggestions", async () => {
+    const ownerA = await ownerWithBusiness();
+    const ownerB = await ownerWithBusiness();
+    await limitTo(ownerA.businessId, 0);
+    const { send } = appWith();
+
+    const ofA = await send(ownerA.bearer, "POST", "/v1/addresses/suggest", suggestBody(ownerA));
+    const ofB = await send(ownerB.bearer, "POST", "/v1/addresses/suggest", suggestBody(ownerB));
+
+    expect([ofA.status, ofB.status]).toEqual([503, 200]);
+    expect([await used(ownerA.businessId), await used(ownerB.businessId)]).toEqual([0, 1]);
+  });
+
+  it("Given a place Google does not know, when the month is read, then its search was given back", async () => {
+    const owner = await ownerWithBusiness();
+    const { send } = appWith();
+
+    const unknown = await send(
+      owner.bearer,
+      "POST",
+      "/v1/addresses/resolve",
+      resolveBody(owner, "unknown-place"),
+    );
+
+    expect(unknown.status).toBe(404);
+    const [key] = await db.admin<{ given_back: boolean }[]>`
+      select given_back from billing.usage_keys where business_id = ${owner.businessId}`;
+    expect(key?.given_back).toBe(true);
+    expect(await used(owner.businessId)).toBe(0);
+  });
+
+  it("Given no address searches left, when a job is saved with a picked place, then it saves with the address as typed", async () => {
+    const owner = await ownerWithBusiness();
+    await limitTo(owner.businessId, 0);
+    const { maps, send } = appWith();
+    const job = newJob(owner, { placeId: BROOKLYN });
+
+    const response = await send(owner.bearer, "POST", "/v1/jobs", job);
+
+    expect(response.status).toBe(201);
+    expect(((await response.json()) as { job: { address: string } }).job.address).toBe(job.address);
+    expect(maps.resolves).toEqual([]);
+    expect(await placeOf(job.id)).toBeNull();
+  });
+});
