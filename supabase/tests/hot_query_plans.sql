@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(14);
+select plan(15);
 
 create schema hot_test;
 
@@ -375,6 +375,35 @@ select is(
   hot_test.waiting_reads(md5('business 7')::uuid),
   'Seq Scan 0, by index t',
   'Given 20 businesses with 500 jobs each and mostly paid invoices, when the waiting read is planned, then `documents.invoices` is read only by index'
+);
+
+-- B580: jobs.customer_last_start itself, not a copy of its body: which indexes of jobs.jobs it read
+-- in this transaction. Until it exists this check fails alone. The start shown needs the time zone (B627), so
+-- no index holds its order: the planner takes either index that starts from the customer.
+create function hot_test.last_start_reads(business uuid, ids uuid[]) returns text language plpgsql as $$
+declare
+  jobs_table constant regclass := 'jobs.jobs';
+  whole bigint := pg_stat_get_xact_numscans(jobs_table);
+  before jsonb;
+begin
+  select jsonb_object_agg(x.indexrelid, pg_stat_get_xact_numscans(x.indexrelid)) into before
+    from pg_index x where x.indrelid = jobs_table;
+  execute 'select count(*) from jobs.customer_last_start($1, $2)' using business, ids;
+  return format('Seq Scan %s, indexes %s', pg_stat_get_xact_numscans(jobs_table) - whole,
+    (select string_agg(c.relname, ',' order by c.relname) from pg_index x
+       join pg_class c on c.oid = x.indexrelid
+      where x.indrelid = jobs_table
+        and pg_stat_get_xact_numscans(x.indexrelid) > (before ->> x.indexrelid::text)::bigint));
+exception when undefined_function then
+  return 'jobs.customer_last_start is missing';
+end
+$$;
+analyze jobs.jobs;
+select matches(
+  hot_test.last_start_reads(md5('business 7')::uuid,
+    array(select md5('customer 7 ' || n)::uuid from generate_series(1, 100) n)),
+  '^Seq Scan 0, indexes (jobs_customer_start|jobs_business_customer)$',
+  'Given seeded jobs, when the read of `jobs.customer_last_start` is planned, then it reads `jobs.jobs` only through one index of a customer''s jobs (`jobs_customer_start` or `jobs_business_customer`)'
 );
 
 select * from finish();

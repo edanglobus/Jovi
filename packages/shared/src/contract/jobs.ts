@@ -1743,6 +1743,23 @@ export const jobListItemSchema = z.object({
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;
 
+// Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580)
+/** One row of searchJobs: the job list row, plus what only someone who sees every job may read. */
+export const jobSearchRowSchema = jobListItemSchema.extend({
+  quotedPriceCents: z
+    .int()
+    .nullable()
+    .describe("Open jobs only; null when not set, and without job.view_all in the business"),
+  notes: z
+    .string()
+    .nullable()
+    .describe(
+      "Only when customerId is asked; null without job.view_all and customer.view in the business",
+    ),
+});
+
+export type JobSearchRow = z.infer<typeof jobSearchRowSchema>;
+
 /**
  * Why a job was canceled, read from the words the apps' fixed choices save. Anything else (typed
  * text, erased) is other: the text itself is never in an answer.
@@ -1866,7 +1883,7 @@ export const searchJobs = defineRoute({
   body: jobSearchSchema,
   response: {
     status: 200,
-    schema: pageOf(jobListItemSchema).extend({
+    schema: pageOf(jobSearchRowSchema).extend({
       totals: z
         .array(
           z.object({
@@ -2061,7 +2078,7 @@ export const saveFilters = defineRoute({
   access: "signed_in",
   body: z.object({
     businessId: z.uuid(),
-    name: z.string().trim().min(1).max(60),
+    name: cleanLine(z.string().trim().min(1).max(60)),
     filters: newSavedJobFiltersSchema,
   }),
   response: { status: 200, schema: z.object({ savedFilter: savedFilterSchema }) },
@@ -2100,7 +2117,7 @@ export const suggestAddresses = defineRoute({
   access: ["job.create", "job.add_own"],
   body: z.object({
     businessId: z.uuid(),
-    text: z.string().trim().min(3).max(200),
+    text: cleanLine(z.string().trim().min(3).max(200)),
     sessionToken: addressSessionToken,
   }),
   response: {

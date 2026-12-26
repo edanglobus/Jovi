@@ -121,8 +121,9 @@ export async function askPasswordReset(
   name: string,
   now: Date,
 ): Promise<AskCodeResult | { kind: "invalid" }> {
-  if (name.trim() === "") return { kind: "invalid" };
-  const answer = await api.call(requestPasswordReset, { body: { name: name.trim() } });
+  const asked = oneLine(name);
+  if (asked === "") return { kind: "invalid" };
+  const answer = await api.call(requestPasswordReset, { body: { name: asked } });
   return askResult(answer, now);
 }
 
@@ -189,7 +190,7 @@ export async function finishPasswordReset(
   if (problem === "required") return { kind: "password", problem: "too_short" };
   const answer = await api.call(confirmPasswordReset, {
     body: {
-      name: input.name.trim(),
+      name: oneLine(input.name),
       code: input.code,
       password: input.password,
       ...(input.deviceId !== null ? { deviceId: input.deviceId } : {}),
@@ -221,7 +222,7 @@ export async function logIn(
   adopter: SessionAdopter,
   input: LogInInput,
 ): Promise<LogInResult> {
-  const name = input.name.trim();
+  const name = oneLine(input.name);
   const empty: ("name" | "password")[] = [];
   if (name === "") empty.push("name");
   if (input.password === "") empty.push("password");

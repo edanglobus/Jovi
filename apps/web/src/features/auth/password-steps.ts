@@ -5,6 +5,7 @@ import {
   askPasswordReset,
   finishPasswordReset,
   logInWithPassword,
+  oneLine,
   resendText,
   SMS_CODE_LENGTH,
   secondsUntilResend,
@@ -45,13 +46,14 @@ export async function logIn(
   form: { name: string; password: string },
   options: { remember?: boolean; deviceId?: DeviceId } = {},
 ): Promise<PasswordStep | { step: "signed_in" }> {
-  if (form.name.trim() === "") return { step: "password", error: "logIn.password.nameMissing" };
+  const name = oneLine(form.name);
+  if (name === "") return { step: "password", error: "logIn.password.nameMissing" };
   if (form.password === "") return { step: "password", error: "logIn.password.passwordMissing" };
   // No id (storage off) means no deviceId key: the log in still goes, with no new-device notice.
   const deviceId = (await options.deviceId?.get()) ?? null;
   const answer = await api.call(logInWithPassword, {
     body: {
-      name: form.name.trim(),
+      name,
       password: form.password,
       ...(deviceId === null ? {} : { deviceId }),
     },
@@ -91,7 +93,7 @@ export async function askResetCode(
   if (result.kind === "sent") {
     return {
       step: "reset_code",
-      name: name.trim(),
+      name: oneLine(name),
       sentAt: result.sentAt,
       digits: "",
       codeError: false,

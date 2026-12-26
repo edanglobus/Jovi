@@ -1,8 +1,8 @@
 // One address search on the New job form (B82): waits for typing to stop, keeps one session
 // token per search (Google bills a search and its pick as one), drops late answers. Plain TS so
 // it is tested without React; hooks/use-address-suggestions.ts wraps it.
-import type { AddressSuggestion } from "@jovi/shared";
-import { type AddressRow, MIN_ADDRESS_CHARS, suggestionText } from "./address-suggest";
+import { type AddressSuggestion, placeSearchText } from "@jovi/shared";
+import { type AddressRow, suggestionText } from "./address-suggest";
 
 export const ADDRESS_TYPING_WAIT_MS = 300;
 
@@ -51,12 +51,12 @@ export function createAddressSearch(deps: AddressSearchDeps) {
     type(text: string) {
       typed = text;
       stop();
-      const trimmed = text.trim();
-      if (trimmed.length < MIN_ADDRESS_CHARS) {
+      const asked = placeSearchText(text);
+      if (asked === undefined) {
         deps.onSuggestions([]);
         return;
       }
-      timer = setTimeout(() => void ask(trimmed), ADDRESS_TYPING_WAIT_MS);
+      timer = setTimeout(() => void ask(asked), ADDRESS_TYPING_WAIT_MS);
     },
     /**
      * Fills in the picked row at once, with its placeId (null for a saved address), so a Save right after

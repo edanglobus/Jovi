@@ -240,12 +240,12 @@ describe("POST /v1/customers/{customerId}/erase", () => {
 // the database, and the answer.
 //
 // Database doors the builder must match:
-//   `select customers.search($1..$6) as answer`: $1 business uuid|null (null = every business
+//   `select customers.search($1..$7) as answer`: $1 business uuid|null (null = every business
 //   the caller may see), $2 term text|null (the trimmed q), $3 digits text|null (digits of q, only
 //   when q has 4 or more), $4 after_created ts|null, $5 after_id uuid|null, $6 page_size
-//   (limit + 1). Answers jsonb { items: [{ id, business_id, name, phone, past_job_count,
-//   spent_cents, last_address, last_job: { start, job_type } | null, created_at }], total } with
-//   up to page_size items (last_address and last_job: B105).
+//   (limit + 1), $7 by_last_job true|null (B580). Answers jsonb { items: [{ id, business_id, name, phone, past_job_count,
+//   spent_cents, last_address, last_job: { start, job_type } | null, created_at, at }], total } with
+//   up to page_size items (last_address and last_job: B105; at, where the row stands: B580).
 //   `select customers.by_id($1, $2) as answer`: $1 business, $2 customer. Answers
 //   { outcome: "found", id, business_id, phone, name, last_address, job_count, email, spent_cents,
 //   last_job: { start, job_type } | null, created_at } (the last three: B502, as in
@@ -302,6 +302,7 @@ describe("customer history (B25)", () => {
     last_address: "2100 Ross Ave",
     last_job: { start: "2026-12-11T16:00:00.123456+00:00", job_type: "Lockout" },
     created_at: createdOf(n),
+    at: createdOf(n),
     ...more,
   });
 
@@ -356,6 +357,29 @@ describe("customer history (B25)", () => {
   const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
 
   describe("POST /v1/customers/search", () => {
+    // Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580)
+    it("Given another word in `order`, then 400 `validation_failed` on `order`", async () => {
+      const { search, db } = setup();
+
+      const response = await search({ order: "newest" });
+
+      const { error } = (await response.json()) as ApiError;
+      expect(response.status).toBe(400);
+      expect(error.code).toBe("validation_failed");
+      expect(JSON.stringify(error)).toContain('"order"');
+      expect(db.calls).toEqual([]);
+    });
+
+    it("Given a member without `customer.view`, when they ask for the customers by last job, then 403; given a business they are not in, then 404", async () => {
+      const { search, db } = setup();
+
+      const member = await search({ businessId: BUSINESS, order: "last_job" }, "mike");
+      const stranger = await search({ businessId: OTHER_BUSINESS, order: "last_job" });
+
+      expect([member.status, stranger.status]).toEqual([403, 404]);
+      expect(db.calls).toEqual([]);
+    });
+
     it("given an owner with customers, when they list with no search, then they get their business's customers newest first, `limit` per page, and `nextCursor` reads the next page with no customer twice or missing; the last page has `nextCursor` null", async () => {
       const { search, db } = setup([row(1), row(2), row(3)]);
 

@@ -364,3 +364,105 @@ describe("odd characters at the routes (B571)", () => {
     expect(await everyRow()).toEqual(before);
   }, 120_000);
 });
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+describe("odd characters in the last inputs at the routes (B595)", () => {
+  it("Given a NUL or half a surrogate pair in each of these fields, when the route is called, then 400 `validation_failed` and nothing is saved", async () => {
+    app = makeApp();
+    const { businessId, owner } = await shop();
+    const sessionToken = randomUUID();
+    const address = { street: "1 Main St", unit: "4B", city: "Austin", region: "TX" };
+    const place = { placeId: "ChIJ_one", name: "Key Pro", address: "1 Main St" };
+    const details = (body: object) => call("PATCH", `/v1/businesses/${businessId}`, body, owner);
+    const post = (path: string, body: object) => call("POST", path, body, owner);
+    type Field = [string, string, (bad: string) => Response | Promise<Response>];
+    const fields: Field[] = [
+      ...(["street", "unit", "city", "region", "postalCode"] as const).map(
+        (part): Field => [
+          "updateBusinessDetails",
+          `address.${part}`,
+          (bad) =>
+            details({ address: { ...address, postalCode: "78701", country: "US", [part]: bad } }),
+        ],
+      ),
+      ...(["name", "address"] as const).map(
+        (part): Field => [
+          "updateBusinessDetails",
+          `googlePlace.${part}`,
+          (bad) => details({ googlePlace: { ...place, [part]: bad } }),
+        ],
+      ),
+      [
+        "suggestBusinessPlaces",
+        "text",
+        (text) =>
+          post(`/v1/businesses/${businessId}/google-places/suggest`, { text, sessionToken }),
+      ],
+      [
+        "suggestAddresses",
+        "text",
+        (text) => post("/v1/addresses/suggest", { businessId, text, sessionToken }),
+      ],
+      [
+        "logInWithPassword",
+        "name",
+        (name) => call("POST", "/auth/password-logins", { name, password: "x" }),
+      ],
+      ["requestPasswordReset", "name", (name) => call("POST", "/auth/password-resets", { name })],
+      [
+        "confirmPasswordReset",
+        "name",
+        (name) =>
+          call("POST", "/auth/password-resets/confirm", {
+            name,
+            code: "123456",
+            password: "blue-van-keys-42",
+          }),
+      ],
+      [
+        "saveFilters",
+        "name",
+        (name) =>
+          post("/v1/saved-filters", {
+            businessId,
+            name,
+            filters: { paymentMethods: ["cash"] },
+          }),
+      ],
+      [
+        "startBusinessLogo",
+        "fileName",
+        (fileName) =>
+          post(`/v1/businesses/${businessId}/logo`, {
+            id: randomUUID(),
+            fileName,
+            mimeType: "image/png",
+            sizeBytes: 10,
+          }),
+      ],
+    ];
+    const before = await everyRow();
+
+    const said: string[] = [];
+    for (const [route, field, ask] of fields) {
+      for (const [kind, bad] of [
+        ["NUL", "Dead\u0000bolt"],
+        ["half", "Dead\ud83dbolt"],
+      ] as const) {
+        const response = await ask(bad);
+        const answer = (await response.json().catch(() => ({}))) as Partial<ApiError>;
+        const { code, details: wrong } = answer.error ?? {};
+        said.push(`${route} ${field} ${kind} -> ${response.status} ${code} ${wrong?.[0]?.path}`);
+      }
+    }
+
+    expect(said).toEqual(
+      fields.flatMap(([route, field]) =>
+        ["NUL", "half"].map(
+          (kind) => `${route} ${field} ${kind} -> 400 validation_failed ${field}`,
+        ),
+      ),
+    );
+    expect(await everyRow()).toEqual(before);
+  }, 120_000);
+});

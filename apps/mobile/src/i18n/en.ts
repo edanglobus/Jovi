@@ -1286,6 +1286,7 @@ export const en = {
   "customers.title": "Customers",
   "customers.count": { one: "1 customer", other: "{count} people and businesses" },
   "customers.none": "None yet",
+  "customers.lately": "Lately",
   "customers.newest": "Newest first",
   "customers.noName": "No name",
   "customers.jobs": { one: "1 job", other: "{count} jobs" },

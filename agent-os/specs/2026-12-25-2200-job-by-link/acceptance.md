@@ -116,7 +116,7 @@
 
 - [ ] Given a tech, when they call any outside tech or link route, then the answer is 403
 - [ ] Given someone with `job.assign` and no `team.manage`, when they send a link or read shares, then the answer is 403
-- [ ] Given the app's accept, status, hand back and close, when their core is split out, then every test they have today still passes
+- [x] Given the app's accept, status, hand back and close, when their core is split out, then every test they have today still passes
 - [ ] Given an erased outside tech, when a backup is restored and replayed, then the name and phone are gone
 - [ ] Given an owner of business B, when they use a job, link or outside tech of business A, then the answer is 404
 - [ ] Given two businesses with the same phone saved, when either reads its list, then nothing tells about the other

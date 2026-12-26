@@ -575,3 +575,22 @@ describe("Job type, fields, price and length", () => {
     expect(urgent()).not.toBeNull();
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+describe("odd characters in the address search (B595)", () => {
+  it("Given a business or address search with an odd character, when it is asked, then the text sent is clean; under 3 characters once clean, an emoji counting as one, nothing is asked", async () => {
+    await open();
+    const sent = () => asked("suggestAddresses").map((one) => one.input.body?.text);
+
+    await type("address", "a😀");
+    await settle(400);
+    await type("address", "9\u0007\u0001");
+    await settle(400);
+    const short = sent();
+    await type("address", "12\u0007Oak");
+    await settle(400);
+
+    expect(short).toEqual([]);
+    expect(sent()).toEqual(["12 Oak"]);
+  });
+});

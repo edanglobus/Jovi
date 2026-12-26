@@ -18,9 +18,9 @@ import type {
   Job,
   JobClose,
   JobDetail,
-  JobListItem,
   JobPercent,
   JobSearchPage,
+  JobSearchRow,
   JobsTablePage,
   JobsTableRow,
   JobType,
@@ -485,7 +485,7 @@ export interface JobSearchRequest extends JobFilterValues {
 
 export interface JobSearchRows {
   /** Each item with its start as the database wrote it, for the cursor. */
-  items: { at: string; item: JobListItem }[];
+  items: { at: string; item: JobSearchRow }[];
   totals: JobSearchPage["totals"];
 }
 
