@@ -165,6 +165,156 @@ export const looks = {
           "default": "#2B3D37"
         }
       }
+    },
+    "road": {
+      "light": {
+        "bg": {
+          "top": "#BFE3FF",
+          "page": "#F3F9F5",
+          "selected": "#E7F3EC",
+          "hover": "#F3F9F5"
+        },
+        "border": {
+          "default": "#D5E6DC"
+        }
+      },
+      "dark": {
+        "bg": {
+          "top": "#17405A",
+          "page": "#0A1519",
+          "selected": "#1A2B30",
+          "hover": "#17272C",
+          "surface": "#142227"
+        },
+        "border": {
+          "default": "#293D43"
+        }
+      }
+    },
+    "workshop": {
+      "light": {
+        "bg": {
+          "top": "#FFD8C0",
+          "page": "#FDF7F3",
+          "selected": "#F9ECE4",
+          "hover": "#FDF7F3"
+        },
+        "border": {
+          "default": "#EFDDD2"
+        }
+      },
+      "dark": {
+        "bg": {
+          "top": "#4A2A1E",
+          "page": "#16100E",
+          "selected": "#2E2421",
+          "hover": "#29201D",
+          "surface": "#221A18"
+        },
+        "border": {
+          "default": "#40332E"
+        }
+      }
+    },
+    "town": {
+      "light": {
+        "bg": {
+          "top": "#D5CCFF",
+          "page": "#F8F6FD",
+          "selected": "#EFEBFA",
+          "hover": "#F8F6FD"
+        },
+        "border": {
+          "default": "#E2DCF1"
+        }
+      },
+      "dark": {
+        "bg": {
+          "top": "#3B2A70",
+          "page": "#0F0C1C",
+          "selected": "#272139",
+          "hover": "#221C33",
+          "surface": "#1B172B"
+        },
+        "border": {
+          "default": "#393150"
+        }
+      }
+    },
+    "lights": {
+      "light": {
+        "bg": {
+          "top": "#B4E6E4",
+          "page": "#F2F9F9",
+          "selected": "#E5F2F2",
+          "hover": "#F2F9F9"
+        },
+        "border": {
+          "default": "#D3E5E5"
+        }
+      },
+      "dark": {
+        "bg": {
+          "top": "#0F3B44",
+          "page": "#081518",
+          "selected": "#182B2F",
+          "hover": "#16282C",
+          "surface": "#112226"
+        },
+        "border": {
+          "default": "#273D42"
+        }
+      }
+    },
+    "kites": {
+      "light": {
+        "bg": {
+          "top": "#A9D0FF",
+          "page": "#F3F8FE",
+          "selected": "#E7F0FB",
+          "hover": "#F3F8FE"
+        },
+        "border": {
+          "default": "#D6E3F3"
+        }
+      },
+      "dark": {
+        "bg": {
+          "top": "#1B2A66",
+          "page": "#0A0F22",
+          "selected": "#1B2342",
+          "hover": "#18203D",
+          "surface": "#141B35"
+        },
+        "border": {
+          "default": "#2B3455"
+        }
+      }
+    },
+    "close": {
+      "light": {
+        "bg": {
+          "top": "#FFDD7E",
+          "page": "#FFFBF0",
+          "selected": "#FBF3DD",
+          "hover": "#FFFBF0"
+        },
+        "border": {
+          "default": "#EEE3C6"
+        }
+      },
+      "dark": {
+        "bg": {
+          "top": "#1E3F9E",
+          "page": "#0A1228",
+          "selected": "#1A264A",
+          "hover": "#182243",
+          "surface": "#131D3B"
+        },
+        "border": {
+          "default": "#2A3860"
+        }
+      }
     }
   }
 } as const;

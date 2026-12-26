@@ -73,14 +73,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
   looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
   a link as the current page on every page under it too
-- `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as computer) and the background (Clean, the street, Sky, Sand, Sage) this
+- `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as computer) and the background (Clean, the street, six scenes, Sky, Sand, Sage) this
   browser keeps under `jovi.look` and `jovi.background`. `useLookOnPage` in the root route writes `data-look` and `data-background` on `<html>`;
   `public/look.js` does it before the first paint and repeats the keys, the words and the light pages (tests hold them equal; served `no-cache`). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
-  `data-look="light"` box in a dark page uses v4 names only. `TodayStreet` goes around Today's header and asks `streetScene` (`@jovi/shared`)
+  `data-look="light"` box in a dark page uses v4 names only. `TodayPicture` goes around Today's header and asks `streetScene`, or `sceneOf` and `dayShare` (`@jovi/shared`)
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
-  `MascotStreet` (B673) draws his street behind a page's `<header>`, from the top of `<main>`, and takes no room. It measures the words:
-  houses and he show only when they fit (`street-room.ts`). The page needs `isolation` around it; what stands before that layer needs a `z-index`
+  `MascotStreet` (B673) and `Scene` (B781, drawn by `drawScene`) stand behind a page's `<header>`, from the top of `<main>`, and take no
+  room. `BehindTitle` measures the words: only the sky shows when the main part has no room (`picture-room.ts`). The page needs `isolation` around it; what stands before that layer needs a `z-index`
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-\*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the

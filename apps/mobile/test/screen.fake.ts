@@ -51,6 +51,8 @@ export const seen = {
   /** What a page sends to the navigator itself, e.g. the way back it held up. */
   dispatch: vi.fn((_action: unknown) => undefined),
   storage: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), remove: vi.fn() },
+  /** The look the page is in now. */
+  look: "light" as "light" | "dark",
   /** The look and background the app was turned to (B675). */
   showLook: vi.fn(),
   /** The token is asked again: a test puts the new `businesses` in it. */
@@ -346,7 +348,7 @@ export const ui = () => ({
   typography,
   themed: (make: (colors: unknown) => unknown) => () => make(THEME),
   useColors: () => THEME,
-  useLook: () => "light",
+  useLook: () => seen.look,
   showLook: (next: unknown) => seen.showLook(next),
   haptic: () => undefined,
   tabBarRoom: () => 0,

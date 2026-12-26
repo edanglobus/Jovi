@@ -6,11 +6,27 @@ import {
   backgroundChoiceOf,
   DEFAULT_BACKGROUND_CHOICE,
   DEFAULT_LOOK_CHOICE,
+  dayShare,
   LOOK_CHOICES,
   lookChoiceOf,
+  sceneOf,
   shownLook,
   streetScene,
 } from "./index";
+
+const ALL_BACKGROUNDS = [
+  "clean",
+  "street",
+  "road",
+  "workshop",
+  "town",
+  "lights",
+  "kites",
+  "close",
+  "sky",
+  "sand",
+  "sage",
+];
 
 describe("the look (B672)", () => {
   it("Given nothing was chosen, when the app opens, then it is Light, also on a phone or computer set to dark", () => {
@@ -64,8 +80,8 @@ describe("the background (B673)", () => {
   it("Given nothing was chosen, when the app opens, then it is Clean; a saved choice is that choice", () => {
     const read = BACKGROUND_CHOICES.map((choice) => backgroundChoiceOf(choice));
 
-    expect(BACKGROUND_CHOICES).toEqual(["clean", "street", "sky", "sand", "sage"]);
-    expect(read).toEqual(["clean", "street", "sky", "sand", "sage"]);
+    expect(BACKGROUND_CHOICES).toEqual(ALL_BACKGROUNDS);
+    expect(read).toEqual(ALL_BACKGROUNDS);
     expect([DEFAULT_BACKGROUND_CHOICE, backgroundChoiceOf(null)]).toEqual(["clean", "clean"]);
   });
 
@@ -130,5 +146,24 @@ describe("the street on Today (B673)", () => {
       { sky: "morning", pose: null },
       { sky: "evening", pose: null },
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1800-more-backgrounds (B780).
+describe("the scenes on Today (B780)", () => {
+  it("Given a background, then only the six with a drawing are a scene; the street has its own", () => {
+    const scenes = BACKGROUND_CHOICES.filter((background) => sceneOf(background) !== null);
+
+    expect(scenes).toEqual(["road", "workshop", "town", "lights", "kites", "close"]);
+  });
+
+  it.each([
+    ["not known yet", null, 0],
+    ["none", { toDo: 0, closed: 0 }, 0],
+    ["4 to do", { toDo: 4, closed: 0 }, 0],
+    ["1 of 4 closed", { toDo: 3, closed: 1 }, 0.25],
+    ["all closed", { toDo: 0, closed: 4 }, 1],
+  ])("Given the day's jobs are %s, then the closed part is %s", (_, jobs, share) => {
+    expect(dayShare(jobs)).toBe(share);
   });
 });

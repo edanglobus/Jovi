@@ -488,14 +488,14 @@ describe("the parts of react-native-svg the phone never draws (B715)", () => {
     "lucide-react-native",
   );
 
-  it("Given its own files, when they ask for the reader of SVG texts or a filter, then the phone gets nothing, and the plain parts still come", () => {
+  it("Given its own files, when they ask for a filter, then the phone gets nothing, and the plain parts and the reader of SVG texts still come (B782)", () => {
     const names = (file) =>
       [...readFileSync(join(svg, file), "utf8").matchAll(/from '(\.\/[^']+)'/g)].map(([, n]) => n);
     const door = names("src/ReactNativeSVG.ts");
     const parts = names("src/elements.ts");
 
     assert.ok(door.includes("./xml"));
-    assert.ok(isLeftOut(join(svg, "src/ReactNativeSVG.ts"), "./xml"));
+    assert.ok(!isLeftOut(join(svg, "src/ReactNativeSVG.ts"), "./xml"));
     const out = parts.filter((name) => isLeftOut(join(svg, "src/elements.ts"), name));
     assert.deepEqual(
       out,
@@ -503,12 +503,11 @@ describe("the parts of react-native-svg the phone never draws (B715)", () => {
     );
     assert.ok(out.length > 20);
     assert.ok(parts.includes("./elements/Path") && !out.includes("./elements/Path"));
-    assert.ok(!isLeftOut("/app/node_modules/maker/main.js", "./xml"));
+    assert.ok(!isLeftOut("/app/node_modules/maker/main.js", "./elements/filters/FeBlend"));
   });
 
   it("Given the phone's code and every Lucide icon, when they are read, then none uses a part that is left out", () => {
-    const uses =
-      /import[^;]*\b(Svg(Xml|Uri|Ast|FromXml|FromUri)|Fe[A-Z]\w*|Filter)\b[^;]*from "react-native-svg/;
+    const uses = /import[^;]*\b(Fe[A-Z]\w*|Filter)\b[^;]*from "react-native-svg/;
     const found = phoneCode().filter((path) => uses.test(readFileSync(join(root, path), "utf8")));
     const icons = join(lucide.slice(0, lucide.lastIndexOf("/dist/")), "dist/esm/icons");
     const tags = new Set(
@@ -522,7 +521,7 @@ describe("the parts of react-native-svg the phone never draws (B715)", () => {
     );
 
     assert.deepEqual(found, []);
-    assert.ok(uses.test('import Svg, { SvgXml } from "react-native-svg";'));
+    assert.ok(uses.test('import Svg, { Filter } from "react-native-svg";'));
     assert.ok(tags.has("path"));
     assert.deepEqual(
       [...tags].filter((tag) => /^(fe[A-Z]|filter)/.test(tag)),
@@ -683,10 +682,11 @@ describe("only Supabase's auth client on the phone", () => {
   });
 });
 
-// B541: the mascot took the place of the picture of the app. Seven poses now (B676: thumbs up, 10 KB), still
-// less than that one picture was (266 KB).
+// B541: the mascot took the place of the picture of the app. Eight poses now (B676: thumbs up, 10 KB;
+// B782: the one in the workshop, 13 KB, and a larger one for his close-up, 8 KB), still less than that one
+// picture was (266 KB).
 describe("the mascot's pictures", () => {
-  it("Given the pictures the app holds, when they are read, then each is a WebP and all of them stay under 210 KB", () => {
+  it("Given the pictures the app holds, when they are read, then each is a WebP and all of them stay under 232 KB", () => {
     const door = join(mobile, "src/features/brand/Mascot.tsx");
     const paths = [...readFileSync(door, "utf8").matchAll(/require\("([^"]+)"\)/g)].map(
       (m) => m[1],
@@ -698,7 +698,7 @@ describe("the mascot's pictures", () => {
       assert.match(path, /\.webp$/);
       bytes += readFileSync(join(dirname(door), path)).length;
     }
-    assert.ok(bytes < 210_000, `${bytes} bytes`);
+    assert.ok(bytes < 232_000, `${bytes} bytes`);
   });
 
   it("Given the moving mascot, when its pictures are read, then they stay under 600 KB", () => {

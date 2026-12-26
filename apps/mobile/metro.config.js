@@ -44,9 +44,9 @@ function uniwindColorFile(from, name) {
   return isOneFile ? join(culori, name.slice("culori/".length)) : undefined;
 }
 
-// react-native-svg's reader of SVG texts, and its filters (B715): we and Lucide draw with plain parts.
-// `SvgXml`, `SvgUri` and `Fe…` are undefined on the phone.
-const SVG_LEFT_OUT = /^\.\/(xml|elements\/filters\/\w+)$/;
+// react-native-svg's filters (B715): we and Lucide draw with plain parts, so `Fe…` is undefined on the
+// phone. Its reader of SVG texts stays: the scenes behind Today need it (B782).
+const SVG_LEFT_OUT = /^\.\/elements\/filters\/\w+$/;
 const fromSvg = /[\\/]node_modules[\\/]react-native-svg[\\/]/;
 
 config.resolver.resolveRequest = (context, name, platform) => {

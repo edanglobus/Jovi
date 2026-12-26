@@ -1,11 +1,11 @@
-import { streetScene } from "@jovi/shared";
+import { dayShare, sceneOf, streetScene } from "@jovi/shared";
 import { useLook } from "@jovi/ui";
 import type { ReactNode } from "react";
-import { MascotStreet } from "../brand";
+import { MascotStreet, Scene } from "../brand";
 import { useBackgroundChoice } from "./appearance-store";
 
-/** What Today draws behind its title: the street when it is this phone's background, else nothing. */
-export function useStreet({
+/** What Today draws behind its title: the street or a scene when this phone's background has one. */
+export function useTodayPicture({
   hour,
   jobs,
   hasMascot,
@@ -19,6 +19,18 @@ export function useStreet({
 }): ((wordsEnd: number | null) => ReactNode) | undefined {
   const background = useBackgroundChoice();
   const look = useLook();
+  const scene = sceneOf(background);
+  if (scene) {
+    return (wordsEnd) => (
+      <Scene
+        scene={scene}
+        look={look}
+        share={dayShare(jobs)}
+        hasMascot={!hasMascot && jobs !== null}
+        wordsEnd={wordsEnd}
+      />
+    );
+  }
   if (background !== "street") return undefined;
   const { sky, pose } = streetScene({ look, hour, jobs });
   return (wordsEnd) => (

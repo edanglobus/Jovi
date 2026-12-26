@@ -13,6 +13,12 @@ export function BackgroundCard() {
   const labels = {
     clean: t("settings.appearance.background.clean"),
     street: t("settings.appearance.background.street", { name: MASCOT_NAME }),
+    road: t("settings.appearance.background.road"),
+    workshop: t("settings.appearance.background.workshop"),
+    town: t("settings.appearance.background.town"),
+    lights: t("settings.appearance.background.lights"),
+    kites: t("settings.appearance.background.kites"),
+    close: t("settings.appearance.background.close", { name: MASCOT_NAME }),
     sky: t("settings.appearance.background.sky"),
     sand: t("settings.appearance.background.sand"),
     sage: t("settings.appearance.background.sage"),

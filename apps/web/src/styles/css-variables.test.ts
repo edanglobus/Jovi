@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { colors, radius, space, textStyles, typography } from "@jovi/shared";
+import { BACKGROUND_CHOICES, colors, radius, space, textStyles, typography } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { cssRules } from "../../test/css-rules";
 import { toCssVariables } from "./css-variables";
@@ -250,7 +250,7 @@ describe("the old names on a background (B673)", () => {
         .flatMap(({ body }) => [...body]),
     );
 
-  it.each(["street", "sky", "sand", "sage"])(
+  it.each(BACKGROUND_CHOICES.filter((name) => name !== "clean"))(
     "Given %s in Light, then the page, selected and line colors of the old names follow, and text, buttons and status colors do not change",
     (background) => {
       expect(onLight(background)).toEqual({

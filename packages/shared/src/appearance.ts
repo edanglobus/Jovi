@@ -1,5 +1,5 @@
 // Which look (B672) and background (B673) the app shows, the same in both apps. A choice on the person's own device.
-import type { Look } from "@jovi/tokens";
+import { type Look, SCENES, type Scene } from "@jovi/tokens";
 
 export type { Look };
 
@@ -18,8 +18,11 @@ export function shownLook(choice: LookChoice, isDeviceDark: boolean): Look {
   return choice;
 }
 
-/** The backgrounds (B673), in the order they show. `street`: the mascot's street on Today. */
-export const BACKGROUND_CHOICES = ["clean", "street", "sky", "sand", "sage"] as const;
+/**
+ * The backgrounds (B673, B780), in the order they show: first the ones with a picture on Today, then the
+ * colors. `street`: the mascot's street.
+ */
+export const BACKGROUND_CHOICES = ["clean", "street", ...SCENES, "sky", "sand", "sage"] as const;
 export type BackgroundChoice = (typeof BACKGROUND_CHOICES)[number];
 
 export const DEFAULT_BACKGROUND_CHOICE: BackgroundChoice = "clean";
@@ -27,6 +30,16 @@ export const DEFAULT_BACKGROUND_CHOICE: BackgroundChoice = "clean";
 /** The saved word as a choice; one this version does not know is the default. */
 export const backgroundChoiceOf = (saved: string | null): BackgroundChoice =>
   BACKGROUND_CHOICES.find((choice) => choice === saved) ?? DEFAULT_BACKGROUND_CHOICE;
+
+/** The drawing a background has behind Today's title (B780); null: it has none, or it is the street. */
+export const sceneOf = (background: BackgroundChoice): Scene | null =>
+  SCENES.find((scene) => scene === background) ?? null;
+
+/** The part of the day's jobs that is done or canceled, 0 to 1. 0 with no jobs, or not known yet. */
+export function dayShare(jobs: { toDo: number; closed: number } | null): number {
+  const all = jobs ? jobs.toDo + jobs.closed : 0;
+  return jobs && all > 0 ? jobs.closed / all : 0;
+}
 
 export interface StreetScene {
   sky: "morning" | "evening" | "night";

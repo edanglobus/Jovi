@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Look, Background, Appearance page; B675, B676).
+// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Look, Background, Appearance page; B675, B676)
+// and agent-os/specs/2026-12-26-1800-more-backgrounds (B782).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** What the phone keeps while the app is closed. */
@@ -24,6 +25,8 @@ vi.mock("expo-router", async () => (await fake()).expoRouter());
 vi.mock("../brand", () => ({
   MascotStreet: "MascotStreet",
   SmallMascotStreet: "SmallMascotStreet",
+  Scene: "Scene",
+  SmallScene: "SmallScene",
 }));
 vi.mock("../shell", () => ({ backOr: () => undefined }));
 
@@ -66,7 +69,19 @@ describe("Appearance", () => {
     expect(groups().map(({ label }) => label)).toEqual(["Look", "Background"]);
     expect(groups().map(({ choices }) => choices.map(({ label }) => label))).toEqual([
       ["Light", "Dark", "Same as phone"],
-      ["Clean", "Bax's street", "Sky", "Sand", "Sage"],
+      [
+        "Clean",
+        "Bax's street",
+        "The S road",
+        "The workshop",
+        "Tool town",
+        "Lights on",
+        "Kites and stars",
+        "Bax up close",
+        "Sky",
+        "Sand",
+        "Sage",
+      ],
     ]);
     expect(await shownOn(false)).toEqual({ look: "light", background: "clean" });
   });
@@ -117,7 +132,7 @@ describe("Appearance", () => {
     expect(word).toBe("Dark");
   });
 
-  it("Given another mascot name, then the street has the new name", async () => {
+  it("Given another mascot name, then his street and his close-up have the new name", async () => {
     vi.doMock("@jovi/shared", async (real) => ({
       ...(await real<object>()),
       MASCOT_NAME: "Rex",
@@ -126,7 +141,7 @@ describe("Appearance", () => {
     const names = (await openApp()).groups()[1]?.choices.map(({ label }) => label);
     vi.doUnmock("@jovi/shared");
 
-    expect(names).toContain("Rex's street");
+    expect(names).toEqual(expect.arrayContaining(["Rex's street", "Rex up close"]));
   });
 
   it("Given saved words this version does not know, then it is Light and Clean and nothing breaks", async () => {
@@ -137,35 +152,56 @@ describe("Appearance", () => {
   });
 });
 
+type Drawn = { type: string; props: { pose?: string | null; [name: string]: unknown } };
+const JOBS = { toDo: 2, closed: 1 };
+
+/** What Today draws behind its title at this hour. */
+async function drawnAt(
+  hour: number,
+  background: string,
+  rest: Partial<{ jobs: typeof JOBS | null; hasMascot: boolean }> = {},
+) {
+  kept.set("jovi.background", background);
+  const { door, open } = await openApp();
+  let drawn: Drawn | undefined;
+  await open(() => {
+    const backdrop = door.useTodayPicture({ hour, jobs: JOBS, hasMascot: false, ...rest });
+    drawn = backdrop?.(186) as Drawn | undefined;
+    return null;
+  });
+  return drawn && { ...drawn.props, of: drawn.type };
+}
+
+it("Given Appearance, then each background with a picture shows its own small one (B782)", async () => {
+  type Part = { type: (props: object) => Drawn | null; props: { scene: Part } };
+  const { groups } = await openApp();
+  const choices = (groups()[1]?.choices ?? []) as unknown as { value: string; picture: Part }[];
+
+  const shown = choices.flatMap(({ value, picture: { props } }) => {
+    const drawn = props.scene.type(props.scene.props);
+    return drawn ? [[value, drawn.type, drawn.props.scene]] : [];
+  });
+
+  expect(shown).toEqual([
+    ["street", "SmallMascotStreet", undefined],
+    ...["road", "workshop", "town", "lights", "kites", "close"].map((scene) => [
+      scene,
+      "SmallScene",
+      scene,
+    ]),
+  ]);
+});
+
 describe("the street on Today", () => {
-  type Street = { type: string; props: { sky: string; pose: string | null; wordsEnd: number } };
-  const JOBS = { toDo: 2, closed: 1 };
-
-  async function streetAt(
-    hour: number,
-    background: string,
-    rest: Partial<{ jobs: typeof JOBS | null; hasMascot: boolean }> = {},
-  ) {
-    kept.set("jovi.background", background);
-    const { door, open } = await openApp();
-    let drawn: Street | undefined;
-    await open(() => {
-      const backdrop = door.useStreet({ hour, jobs: JOBS, hasMascot: false, ...rest });
-      drawn = backdrop?.(186) as Street | undefined;
-      return null;
-    });
-    return drawn && { of: drawn.type, ...drawn.props };
-  }
-
   it("Given another background, then there is no picture", async () => {
-    expect(await streetAt(9, "sky")).toBeUndefined();
+    expect(await drawnAt(9, "sky")).toBeUndefined();
   });
 
   it("Given Bax's street, then it is morning and he waves; from 17:00 evening and a thumbs up; all done, he sleeps", async () => {
     const seenAt = [
-      await streetAt(9, "street"),
-      await streetAt(17, "street"),
-      await streetAt(23, "street", { jobs: { toDo: 0, closed: 3 } }),
+      await drawnAt(9, "street"),
+      await drawnAt(17, "street"),
+      await drawnAt(23, "street", { jobs: { toDo: 0, closed: 3 } }),
     ];
 
     expect(seenAt).toEqual([
@@ -177,10 +213,36 @@ describe("the street on Today", () => {
 
   it("Given he already shows on Today, or the jobs are not known, then the street has no mascot", async () => {
     const poses = [
-      (await streetAt(9, "street", { hasMascot: true }))?.pose,
-      (await streetAt(9, "street", { jobs: null }))?.pose,
+      (await drawnAt(9, "street", { hasMascot: true }))?.pose,
+      (await drawnAt(9, "street", { jobs: null }))?.pose,
     ];
 
     expect(poses).toEqual([null, null]);
+  });
+});
+
+describe("a scene on Today (B782)", () => {
+  it.each(["road", "workshop", "town", "lights", "kites", "close"])(
+    "Given %s in Dark, then that scene shows with the closed part of the day",
+    async (scene) => {
+      (await fake()).seen.look = "dark";
+
+      expect(await drawnAt(9, scene, { jobs: { toDo: 3, closed: 1 } })).toEqual({
+        of: "Scene",
+        scene,
+        look: "dark",
+        share: 0.25,
+        hasMascot: true,
+        wordsEnd: 186,
+      });
+    },
+  );
+
+  it("Given he already shows on Today, or the jobs are not known, then the scene has no mascot", async () => {
+    const already = await drawnAt(9, "workshop", { hasMascot: true });
+    const unknown = await drawnAt(9, "workshop", { jobs: null });
+
+    expect(already).toMatchObject({ hasMascot: false });
+    expect(unknown).toMatchObject({ hasMascot: false, share: 0 });
   });
 });
