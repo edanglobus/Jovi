@@ -9,6 +9,11 @@ no React, no Node API outside `scripts/` and tests (`pnpm boundaries`).
   value here, then `pnpm --filter @jovi/tokens tokens`
 - `src/theme.css` and `src/tokens.ts` are written by that command. Never edit them; a test fails
   while they are stale. Both are left out of Biome
+- Dark and the backgrounds (B671): `dark` in the JSON has a value for every `semantic` color (the
+  writer fails without one), `background.<name>` only what it changes. The same command writes
+  `src/looks.css` (web: load it after `theme.css`; `data-look` and `data-background` on `<html>`)
+  and `src/looks.ts` (phone: `colorsFor(look, background)`). Never edit these two either
+- Words on `bg/mascot` take `text/on-mascot`: the yellow stays in Dark, `text/primary` turns white
 - `src/phone-font.ts` and `phone-font.ios.ts`: the one family the phone's style objects name (B365).
   `src/styles.css` in `@jovi/ui` says the same two names for classes; a test keeps them equal
 - `src/contrast-pairs.ts`: every text/background pair the design uses. Add a pair before a screen
