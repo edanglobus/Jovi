@@ -307,7 +307,8 @@
 - Re-erase after restore (B230): `customers.erase` lists the customer in
   `platform.erased_customers` (ids and time, append-only, RLS on, no grant). After any restore the
   owner runs `platform.re_erase()` (via `scripts/restore/erased.sh apply`), which calls the door
-  `customers.re_erase`; all three granted to no one. A new personal column must join both
+  `customers.re_erase`; all three granted to no one. It first cancels the customer's open jobs through the
+  door `jobs.end_open_jobs` (B742: by no one, at the listed time, nobody is told). A new personal column must join both
   `customers.erase` and `customers.re_erase`
 - Member erase (B232): `identity.erase_member` (`jovi_api`, `team.erase` checked live) erases one
   person in one business: points through the door `jobs.erase_member_points(business, person)`

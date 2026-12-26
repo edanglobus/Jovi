@@ -64,8 +64,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   learns nothing about input before access passes
 - Params, query and body are zod schemas in the contract; `mountRoute` parses them. Bad input is
   400 `validation_failed` with `details`
-- Handlers get input already parsed. A `ZodError` thrown inside a handler is a 500 (our data is
-  wrong); to refuse caller data there, throw `validationFailed(...)`
+- Handlers get input already parsed. A `ZodError` that reaches the error handler is a 500 on every
+  route, plain pages too (B742): our data is wrong. Only who reads the caller's input makes a 400:
+  `mountRoute`, or `safeParse` and `validationFailed(...)`
 - The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.
   Response schemas are plain `z.object`s: no `looseObject`, `catchall`, `record` or `any`, which
   would let every field through

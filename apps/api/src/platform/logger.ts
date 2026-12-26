@@ -1,6 +1,8 @@
 // Structured JSON logs, one line per event, on stdout. Cloud Run sends them to Cloud Logging,
 // which reads "severity", "message" and the trace field. See agent-os/standards/global/logging.md.
 
+import { safeError } from "./safe-error";
+
 export type LogLevel = "debug" | "info" | "warn" | "error" | "fatal";
 export type LogFields = Record<string, unknown>;
 
@@ -59,7 +61,8 @@ export function redact(value: unknown, depth = 0): unknown {
 }
 
 /** Errors are objects with no own enumerable fields, so JSON drops them. Keep what matters. */
-export function serializeError(error: Error): LogFields {
+export function serializeError(thrown: Error): LogFields {
+  const error = safeError(thrown) as Error;
   const fields: LogFields = {
     name: error.name,
     message: scrub(error.message),

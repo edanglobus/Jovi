@@ -1,26 +1,18 @@
 import type { ApiError } from "@jovi/shared";
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { routePath } from "hono/route";
-import { ZodError } from "zod";
 import { AppError } from "../errors";
 import { serializeError } from "../logger";
 import type { ErrorReporter } from "../monitoring";
+import { safeError } from "../safe-error";
 import type { AppEnv } from "./context";
 
-/** Turns any thrown value into an AppError. Unknown errors become a hidden 500. */
+/**
+ * Turns any thrown value into an AppError. Unknown errors become a hidden 500, a ZodError too: it is
+ * our own data we can't read. Who reads the caller's input makes the 400 (B742).
+ */
 export function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
-  if (error instanceof ZodError) {
-    return new AppError({
-      kind: "validation",
-      code: "validation_failed",
-      message: "Check the fields",
-      details: error.issues.map((issue) => ({
-        path: issue.path.join("."),
-        message: issue.message,
-      })),
-    });
-  }
   return new AppError({
     kind: "internal",
     code: "internal_error",
@@ -81,7 +73,7 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
         route,
         error: serializeError(original),
       });
-      reporter.capture(error.cause ?? error, { requestId, route });
+      reporter.capture(safeError(error.cause ?? error), { requestId, route });
     }
 
     if (error.retryAfterSeconds !== undefined) {

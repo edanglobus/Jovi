@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createLogger, type LogLevel, redact } from "./logger";
 
 function capture(minLevel: LogLevel = "debug") {
@@ -128,5 +129,80 @@ describe("redact keys", () => {
     const message = String((redact(error) as { message: string }).message);
 
     expect(message).not.toMatch(/15550001111|dana@example\.com|hunter2|u:pw/);
+  });
+});
+
+// B742. Spec: agent-os/specs/2026-12-26-1810-unreadable-answers
+describe("a ZodError in the log (B742)", () => {
+  /** Every place where zod repeats a text: a record key, an unknown key, a value list, a message. */
+  const answer = z.object({
+    prices: z.record(z.string(), z.number()),
+    extra: z.strictObject({ size: z.number() }),
+    kind: z.enum(["Dana Ray"]),
+    who: z.string().refine(() => false, "Rosa Diaz is not known"),
+    job: z.object({ fields: z.array(z.object({ value: z.string() })) }),
+  });
+  const unreadable = {
+    prices: { "Maria Lopez": "x" },
+    extra: { size: 1, "Jose Garcia": 2 },
+    kind: "other",
+    who: "someone",
+    job: { fields: [{ value: 3 }] },
+  };
+  const NAMES = /Maria|Lopez|Jose|Garcia|Dana|Rosa|Diaz/;
+
+  function zodErrorOf(schema: z.ZodType, value: unknown): Error {
+    try {
+      schema.parse(value);
+    } catch (error) {
+      return error as Error;
+    }
+    throw new Error("the value was readable");
+  }
+
+  function logged(error: Error) {
+    const { logger, lines } = capture();
+    logger.error("read failed", { error });
+    return { text: JSON.stringify(lines), error: lines[0]?.error as Record<string, unknown> };
+  }
+
+  it("Given a `ZodError` with a name as a record key, an unknown key, a value list and a custom message that holds a name, when it is logged, then the line has the issue codes and safe paths and none of those texts, in the message or the stack", () => {
+    const { text, error } = logged(zodErrorOf(answer, unreadable));
+
+    for (const code of ["invalid_type", "unrecognized_keys", "invalid_value", "custom"]) {
+      expect(error.message).toContain(code);
+    }
+    for (const path of ["prices.*", "extra", "kind", "who", "job.fields.0.value"]) {
+      expect(error.message).toContain(path);
+    }
+    expect(String(error.stack)).toMatch(/^\s*at /m);
+    expect(text).not.toMatch(NAMES);
+  });
+
+  it("Given a `ZodError` as the cause of another error, when it is logged, then the same holds", () => {
+    const cause = zodErrorOf(answer, unreadable);
+    const middle = new Error("could not read the job", { cause });
+
+    const { text, error } = logged(new Error("page failed", { cause: middle }));
+
+    expect(error).toMatchObject({ message: "page failed", cause: { message: middle.message } });
+    expect(text).toContain("prices.*");
+    expect(text).toContain("unrecognized_keys");
+    expect(text).not.toMatch(NAMES);
+  });
+
+  it("Given a `ZodError`, when it is logged, then the stack still names the file that parsed", () => {
+    const { error } = logged(zodErrorOf(answer, unreadable));
+
+    const stack = String(error.stack);
+    expect(stack).toContain("logger.test.ts");
+    // The issues are not in front of the lines that name the files.
+    expect(stack).not.toContain('"code"');
+  });
+
+  it("Given a `ZodError` with more than 5 issues, when it is logged, then the line has at most 5", () => {
+    const { error } = logged(zodErrorOf(z.array(z.string()), [1, 2, 3, 4, 5, 6, 7]));
+
+    expect(String(error.message).match(/invalid_type/g)).toHaveLength(5);
   });
 });
