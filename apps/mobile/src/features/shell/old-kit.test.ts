@@ -111,7 +111,8 @@ describe("The old kit and size", () => {
     // 30 KB less since B715: small doors, no JSON Schema writer, no SVG text reader.
     // 70 KB more since phones of any country: the list, and room for the pilot screens.
     // 50 KB more since B786 to B788: change the tech, pick a map app, copy a job.
-    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(6_050_000);
+    // 150 KB more since B782: six drawn backgrounds take 80, the rest is room.
+    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(6_200_000);
   });
 
   it("Given Customers and Business settings, then they look and work as before on `CardPart`, `PageSection` and the shared `EditPage` (one copy of each part)", () => {

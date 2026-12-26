@@ -110,6 +110,7 @@ describe("Size and text", () => {
     // 30 KB less since B715: small doors, no JSON Schema writer, no SVG text reader.
     // 70 KB more since phones of any country: the list, and room for the pilot screens.
     // 50 KB more since B786 to B788: change the tech, pick a map app, copy a job.
-    expect(limit.maxBytes).toBe(6_050_000);
+    // 150 KB more since B782: six drawn backgrounds take 80, the rest is room.
+    expect(limit.maxBytes).toBe(6_200_000);
   });
 });
