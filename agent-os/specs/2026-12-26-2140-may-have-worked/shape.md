@@ -7,11 +7,11 @@ Leftovers of the reviews of #988 (B733), #989 (B710) and #991 (B732). No new loo
 It moves from `auth/delete-account-steps.ts` to `contract/client.ts`, next to `ApiResult`, and leaves the `auth` door.
 Same body, same export of `@jovi/shared`. Two places still have a rule of their own and guess wrong:
 
-| Place                                                    | Today                                                            | New                                                                     |
-| -------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Feedback, web and phone (`feedback-steps.ts`)            | A 5xx says "We couldn't send it."; no API URL says "couldn't check" | A 5xx: "We couldn't check that it was sent. Try again."; no API URL: "We couldn't send it. Try again." |
-| The logo's last call (`sendBusinessLogo`): `isUnsure`    | Only when no answer came                                         | `mayHaveWorked`, so a 5xx and a 200 we can't read too                   |
-| Settings, the Logo row: upload and Remove                | Always "did not upload" / "was not removed"                      | See below                                                               |
+| Place                                                 | Today                                                               | New                                                                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Feedback, web and phone (`feedback-steps.ts`)         | A 5xx says "We couldn't send it."; no API URL says "couldn't check" | A 5xx: "We couldn't check that it was sent. Try again."; no API URL: "We couldn't send it. Try again." |
+| The logo's last call (`sendBusinessLogo`): `isUnsure` | Only when no answer came                                            | `mayHaveWorked`, so a 5xx and a 200 we can't read too                                                  |
+| Settings, the Logo row: upload and Remove             | Always "did not upload" / "was not removed"                         | See below                                                                                              |
 
 - `finishBusinessLogo` saves the logo first and signs its link after. So its 503 `storage_unavailable` means **saved**, and
   today Settings says it did not upload, with the old logo beside it
