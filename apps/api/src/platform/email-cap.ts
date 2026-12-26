@@ -184,8 +184,9 @@ export function createEmailCap(deps: {
       if (held) throw new TryLater(held.at);
     },
     /**
-     * Counts a "your email was changed" notice, up to the total and the spare. Never throws and
-     * never holds it back: it warns a person whose account may be stolen.
+     * Counts a notice that can't wait, up to the total and the spare. Never throws and never holds
+     * it back: "your email was changed" warns a person whose account may be stolen, and "paid
+     * feature paused today" (B679) is no use tomorrow.
      */
     countNotice: async (): Promise<void> => {
       const now = today();
