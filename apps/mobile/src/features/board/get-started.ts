@@ -110,6 +110,16 @@ export function getStartedView(
   };
 }
 
+/** The card shows, or may once its first read is in. The mascot is on it, so nowhere else on Today. */
+export const mayShowGetStarted = (
+  read: { data: GetStarted | undefined; errorCode: string | null },
+  businessId: string,
+  businesses: BusinessActions,
+): boolean =>
+  read.data === undefined && read.errorCode === null
+    ? may(businesses, businessId, "business.manage")
+    : getStartedView(read, businessId, businesses) !== null;
+
 export type HideOutcome =
   | { kind: "hidden" }
   /** A press is already on its way. */

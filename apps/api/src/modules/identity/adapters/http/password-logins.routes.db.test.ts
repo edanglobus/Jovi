@@ -743,12 +743,17 @@ describe("Login answers the person's name on the real database (B483)", () => {
   it("Given the real database, when a person asks, then `name` is their own `identity.users` name (read as the caller)", async () => {
     const { person, send } = setup();
     const avi = await person("avi@b483.example.com", { name: "Avi Cohen" });
-    await db.admin`update identity.users set name = 'Avi Levi' where id = ${avi.userId}`;
+    await db.admin`update identity.users set name = 'Avi Levi', phone = '+972501234567' where id = ${avi.userId}`;
 
     const response = await send("GET", "/v1/me/login", undefined, avi.token);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ email: avi.email, username: null, name: "Avi Levi" });
+    expect(await response.json()).toEqual({
+      email: avi.email,
+      username: null,
+      name: "Avi Levi",
+      phone: "+972501234567",
+    });
   });
 
   // An owner may read their techs' rows, so row security alone does not pick the right name.

@@ -164,12 +164,13 @@ const shown = (login: { email: string; username: string | null }) => ({
   username: login.username,
 });
 
-/** Login email, username and own name (B483), never a pending email. */
+/** Login email, username, own name (B483) and contact phone, never a pending email. */
 export const getMyLogin = (deps: PasswordLoginDeps) => async (userId: string) => {
   const login = await deps.logins.loginOf(userId);
   if (!login) return null;
-  // A failed name read fails the request: a null would say "never gave one".
-  return { ...shown(login), name: await deps.logins.nameOf(userId) };
+  // A failed read fails the request: a null would say "never gave one".
+  const name = await deps.logins.nameOf(userId);
+  return { ...shown(login), name, phone: await deps.logins.phoneOf(userId) };
 };
 
 export type ChangePasswordError = LoginError | PasswordRejection | "login_gone";

@@ -2,10 +2,10 @@
 // today and closed today. Loading, offline and failed too. A tap on a tech's job opens Job actions,
 // then the cancel reason sheet (B220).
 import type { BoardJob } from "@jovi/shared";
-import { colors, FormNote, StateCard, space, textStyles } from "@jovi/ui";
+import { FormNote, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { type Href, router } from "expo-router";
 import { useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import type { Me } from "../../job-words";
@@ -24,6 +24,7 @@ interface Props {
 }
 
 export function BusinessBoard({ read, name, jobRoute }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.box}>
       {name ? (
@@ -89,7 +90,7 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   box: { gap: space.lg },
-  name: { ...textStyles.title2, color: colors.ink, paddingHorizontal: space.xs },
-});
+  name: { ...textStyles.title2, color: colors.legacy.ink, paddingHorizontal: space.xs },
+}));

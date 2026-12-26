@@ -24,6 +24,7 @@ export const PICTURES = [
       paid: 480,
       peek: 600,
       sticker: 240,
+      "thumbs-up": 276,
       unplugged: 480,
       wave: 900,
       "with-app": 1200,

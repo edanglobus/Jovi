@@ -1,8 +1,8 @@
 // Job actions after a tap on a job on the board (design owner-companion-today-and-dispatch, Job
 // actions / Menu): Open the job and Cancel job, then the other open jobs behind the same row. What
 // shows comes from ../cancel.ts and ../open-jobs.ts.
-import { colors, Icon, radius, space, textStyles } from "@jovi/ui";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Icon, radius, space, textStyles, themed, useColors } from "@jovi/ui";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { jobActions } from "../cancel";
 
@@ -25,6 +25,8 @@ export function JobActionsSheet({
   onDismiss: () => void;
   onClose: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Modal
       visible={sheet !== null}
@@ -51,7 +53,7 @@ export function JobActionsSheet({
           {sheet.open ? (
             <Pressable accessibilityRole="button" style={styles.option} onPress={onOpenJob}>
               <View style={[styles.icon, styles.openIcon]} aria-hidden>
-                <Icon name="briefcase" color={colors.ink} />
+                <Icon name="briefcase" color={colors.legacy.ink} />
               </View>
               <Text style={[styles.optionText, styles.open]}>{sheet.open.title}</Text>
             </Pressable>
@@ -85,7 +87,7 @@ export function JobActionsSheet({
                   onPress={() => onOther(id)}
                 >
                   <Text style={[styles.optionText, styles.open]}>{title}</Text>
-                  <Icon name="chevron-forward" color={colors.inkMuted} />
+                  <Icon name="chevron-forward" color={colors.legacy.inkMuted} />
                 </Pressable>
               ))}
             </ScrollView>
@@ -96,7 +98,7 @@ export function JobActionsSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     maxHeight: "85%",
@@ -106,19 +108,19 @@ const styles = StyleSheet.create({
     borderTopStartRadius: radius.lg,
     borderTopEndRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
     height: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.separator,
+    backgroundColor: colors.legacy.separator,
   },
   others: { flexGrow: 0, flexShrink: 1 },
   head: { gap: space.xs },
-  title: { ...textStyles.title2, color: colors.ink },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
   option: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.lg },
   icon: {
     width: 40,
@@ -126,12 +128,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.full,
-    backgroundColor: colors.dangerSoft,
+    backgroundColor: colors.legacy.dangerSoft,
   },
-  openIcon: { backgroundColor: colors.soft },
-  open: { ...textStyles.headline, color: colors.ink },
-  iconText: { ...textStyles.headline, color: colors.danger },
+  openIcon: { backgroundColor: colors.legacy.soft },
+  open: { ...textStyles.headline, color: colors.legacy.ink },
+  iconText: { ...textStyles.headline, color: colors.legacy.danger },
   optionText: { flex: 1, gap: space.xs },
-  danger: { ...textStyles.headline, color: colors.danger },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  danger: { ...textStyles.headline, color: colors.legacy.danger },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

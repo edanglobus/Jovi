@@ -126,6 +126,8 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
+// A choice this device keeps, the same in both apps (B675).
+export { createChoiceStore, type KeptWords } from "./choice-store";
 // Closing a job, both apps (B321, moved down from the phone).
 export {
   addPart,
@@ -1142,14 +1144,22 @@ export {
 export {
   callUrl,
   isOddPhone,
+  joinPhone,
   type PhoneE164,
   type PhoneError,
   phoneSchema,
   smsUrl,
+  splitPhone,
   toE164,
   typedPhone,
   whatsAppUrl,
 } from "./phone";
+export {
+  findPhoneCountries,
+  PHONE_COUNTRIES,
+  type PhoneCountry,
+  phoneCountryOf,
+} from "./phone-countries";
 // How big a photo is sent (B171, for the web too since B321).
 export {
   fitLongEdge,
@@ -1212,7 +1222,9 @@ export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
   radius,
+  type StreetColors,
   space,
+  streetColors,
   type TextStyle,
   textStyles,
   tokens,

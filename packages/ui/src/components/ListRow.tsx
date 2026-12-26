@@ -1,10 +1,10 @@
 // Phone ListRow (design/v4/ux-review/phone-owner-today.png): one row of a GroupCard. An icon or an
 // avatar, title and line, then what sits at the end; the end moves under the title when narrow.
-import { tokens } from "@jovi/tokens";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import type { JobTypeIconName } from "../icons/job-type-names";
 import type { IconName } from "../icons/names";
+import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
@@ -41,8 +41,6 @@ const LINE_TONES: Record<ListRowTone, string> = {
   warning: "text-status-warning",
   error: "text-status-danger",
 };
-
-const { icon: iconColor } = tokens.color.semantic.fg;
 
 /** The least room the words keep beside the end (`basis-40`), and with an avatar beside a Button (`basis-52`). */
 const WORDS = 160;
@@ -82,6 +80,7 @@ type StartProps = {
 
 /** The title already says the name of an icon or avatar; a date has its own words. */
 function Start({ icon, avatar, date }: StartProps) {
+  const colors = useColors();
   if (date) {
     return (
       <View
@@ -102,7 +101,7 @@ function Start({ icon, avatar, date }: StartProps) {
   return (
     <View aria-hidden>
       {avatar ? <Avatar name={avatar} size="lg" /> : null}
-      {icon && !avatar ? <Icon name={icon} color={iconColor} /> : null}
+      {icon && !avatar ? <Icon name={icon} color={colors.fg.icon} /> : null}
     </View>
   );
 }
@@ -116,6 +115,7 @@ type EndProps = {
 };
 
 function End({ amount, value, end, opens, picked }: EndProps) {
+  const colors = useColors();
   if (!amount && !value && !end && !opens && !picked) return null;
   return (
     <View className="ms-auto shrink flex-row items-center gap-3 py-1 pe-4">
@@ -130,12 +130,12 @@ function End({ amount, value, end, opens, picked }: EndProps) {
       ) : null}
       {opens ? (
         <View aria-hidden>
-          <Icon name="chevron-forward" color={iconColor} />
+          <Icon name="chevron-forward" color={colors.fg.icon} />
         </View>
       ) : null}
       {picked ? (
         <View aria-hidden>
-          <Icon name="check" color={tokens.color.semantic.text.link} />
+          <Icon name="check" color={colors.text.link} />
         </View>
       ) : null}
     </View>
