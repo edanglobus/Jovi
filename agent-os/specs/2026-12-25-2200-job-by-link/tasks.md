@@ -4,7 +4,7 @@ Status: approved
 Spec approved by: Edan, on 2026-12-25
 
 1. **B662** Split accept, status, hand back, close and who sees the customer into core and door, no change in the app. db-reviewer
-2. **B652** Outside techs: a person with no login (ADR 0024), list, edit, remove. db-migration skill, security review
+2. **B652** Outside techs: a person with no login (ADR 0024), list, edit, remove. db-migration skill, security review (details: `b652.md`)
 3. **B653** Links API: send, list, new link, stop (after 1, 2)
 4. **B654** The page: offer, digits, accept, no, the four ended states (after 3). Security review
 5. **B655** The page: details, statuses, give back (after 4)

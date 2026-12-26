@@ -500,6 +500,7 @@ export {
   pastMemberSchema,
   pendingInviteSchema,
   previewInvite,
+  type ReadInvitePreview,
   refreshWebSession,
   requestAccountDeletionCode,
   requestEmailChange,
@@ -785,6 +786,14 @@ export {
   showUnsubscribe,
 } from "./contract/messaging-pages";
 export { buildOpenApi } from "./contract/openapi";
+export {
+  type EditOutsideTech,
+  editOutsideTech,
+  listOutsideTechs,
+  type OutsideTech,
+  outsideTechSchema,
+  removeOutsideTech,
+} from "./contract/outside-techs";
 export {
   definePage,
   MAX_PAGE_BODY_BYTES,

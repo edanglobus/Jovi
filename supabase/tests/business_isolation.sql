@@ -328,6 +328,20 @@ begin
   end if;
 end
 $$;
+-- identity.outside_techs (B652): one saved person with no login per business; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('identity.outside_techs') is not null then
+    execute $q$insert into identity.users (id, has_login) values
+                 ('00000000-0000-0000-0000-0000000000a9', false),
+                 ('00000000-0000-0000-0000-0000000000b9', false)$q$;
+    execute $q$insert into identity.outside_techs (business_id, user_id, name, phone) values
+                 ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a9', 'Otis', '+15550000070'),
+                 ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b9', 'Otis', '+15550000070')$q$;
+  end if;
+end
+$$;
 -- identity.closed_businesses (B386): one close per business (an id and a time only); no role
 -- reads it, only the database owner. Dynamic so a missing table fails its named check below.
 do $$
@@ -761,6 +775,7 @@ select is(
         'identity.create_business(uuid,text,text,smallint,text)',
         'identity.create_invite(uuid,text,text,text,text,smallint,bytea)', -- B477
         'identity.delete_my_account(boolean)', 'identity.disable_member(uuid,uuid)',
+        'identity.edit_outside_tech(uuid,uuid,text,text,smallint)', -- B652
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone,uuid)',
         'identity.email_add_wrong_try(uuid)', 'identity.email_delete_old(timestamp with time zone)',
         'identity.email_mark_used(uuid,timestamp with time zone)', 'identity.email_newest_code(text,text)',
@@ -770,6 +785,7 @@ select is(
         'identity.email_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.enable_member(uuid,uuid)', 'identity.erase_member(uuid,uuid)',
         'identity.join_invite(bytea)', 'identity.leave_business(uuid)',
+        'identity.list_outside_techs(uuid,uuid,integer)', -- B652
         'identity.list_time_off(uuid,date)',
         'identity.login_attempt_forget(uuid[])',
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
@@ -783,6 +799,7 @@ select is(
         'identity.pending_invites(uuid)', 'identity.phone_is_removed(text)',
         'identity.preview_invite(bytea)',
         'identity.remember_web_session(uuid,uuid)',
+        'identity.remove_outside_tech(uuid,uuid)', -- B652
         'identity.remove_time_off(uuid,uuid)',
         'identity.resend_invite(uuid,uuid,text,text,text,bytea)', -- B477
         'identity.save_login_email(uuid,text)', 'identity.save_username(uuid,text,text,uuid)',

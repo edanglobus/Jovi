@@ -97,7 +97,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     needs (else home, never another business); no id: the only such business. `watchSession()` after every wait
 - `src/features/join/` (B478): `/join#t=<token>`, the page an invite link opens in a browser, bare and
   shown to anyone (`gateFor`). The token stays in the hash and the preview's body; the API's page answer
-  adds `no-referrer` and `noindex` there. Store buttons: `APP_STORE_URL`, `PLAY_STORE_URL` in the API's env
+  adds `no-referrer` and `noindex` there. Store buttons: `APP_STORE_URL`, `PLAY_STORE_URL` in the API's env.
+  The last day is in the invite's `timeZone`, or the browser's when it is null (B695)
 - `src/features/notifications/` (B303): `NotificationsBell`, the bell in the shell's toolbar
   (top end of the content), opens the panel (`role="dialog"`, Escape or a click outside closes):
   the first page of `listNotifications`; an `export_ready` row reads its export by the row's own
@@ -266,6 +267,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the URL); leaving it reads `["customers"]` again. Two panels take each other's place, so focus on closing
   goes back through `useReturnFocus` (`features/ui`). Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
+  A job's notes stand under its line as the API sends them (B650, they can hold a gate code): a refused jobs read drops every
+  page, a refused `getCustomer` hides the notes until it answers again (`withoutNotes`)
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.
 - `src/features/insights/`: `/insights` (B460) and one tech's page `/insights/techs/$techId`, both
   from `/v1/insights/owner` (first business with `analytics.view_all`; `techId` for a tech). The
