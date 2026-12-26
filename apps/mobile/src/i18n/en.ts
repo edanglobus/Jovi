@@ -1766,10 +1766,12 @@ export const en = {
   // Job types and their tech share (B299). Design: new-close-photo-big-exports-invite-and-job-edits
   "businessSettings.jobTypes.title": "Job types",
   "businessSettings.jobTypes.range": "{min}–{max}",
+  "businessSettings.jobTypes.priceFrom": "From {price}",
+  "businessSettings.jobTypes.priceUpTo": "Up to {price}",
   "businessSettings.jobTypes.line": "{range} · {share}",
   "businessSettings.jobTypes.ownShare": "tech's own share",
   "businessSettings.jobTypes.share": "tech share {percent}%",
-  "businessSettings.jobTypes.open": "Set the tech share for {name}",
+  "businessSettings.jobTypes.open": "Open {name}",
   "businessSettings.jobTypes.loading": "Loading job types…",
   "businessSettings.jobTypes.failed.title": "Job types didn't load",
   "businessSettings.jobTypes.failed.body": "Something went wrong on our side.",
@@ -1778,6 +1780,49 @@ export const en = {
   "businessSettings.jobTypes.retry": "Try again",
   "businessSettings.jobTypes.empty.title": "No job types yet",
   "businessSettings.jobTypes.empty.body": "Job types come with your business's trade pack.",
+  "businessSettings.jobType.add": "Add job type",
+  "businessSettings.jobType.close": "Close",
+  "businessSettings.jobType.name": "Name",
+  "businessSettings.jobType.from": "Usual price from",
+  "businessSettings.jobType.to": "Usual price to",
+  "businessSettings.jobType.priceHint": "A guide on New job. You still set each job's price.",
+  "businessSettings.jobType.save": "Save",
+  "businessSettings.jobType.nameMissing": "Enter the job type name.",
+  "businessSettings.jobType.nameTooLong": "Use at most 60 characters.",
+  "businessSettings.jobType.nameTaken": "Another job type has this name.",
+  "businessSettings.jobType.priceInvalid": "Enter prices in dollars, like 95 or 95.50.",
+  "businessSettings.jobType.priceTooHigh": "Use a price up to {max}.",
+  "businessSettings.jobType.minAboveMax": "The lowest price must not be above the highest.",
+  "businessSettings.jobType.percentWrong": "Type a whole percent from 0 to 100.",
+  "businessSettings.jobType.network": "Check your connection and try again.",
+  "businessSettings.jobType.saveFailed": "That didn't save. Try again.",
+  "businessSettings.jobType.full": "This business already has the most job types it can have.",
+  "businessSettings.jobType.firstTrySaved":
+    "Your first try was saved. Close this and open it in the list to change it.",
+  "businessSettings.jobType.changed":
+    "This job type was changed somewhere else. Close this and open it again.",
+  "businessSettings.jobType.gone":
+    "This job type is no longer offered. Close this to see the list.",
+  "businessSettings.jobType.shareUnsure":
+    "We got no answer, so the tech share may have been saved. Press Save to send it again.",
+  "businessSettings.jobType.editSavedShareNot":
+    "The name and price are saved, but the tech share didn't save. Press Save to send it again.",
+  "businessSettings.jobType.editSavedShareUnsure":
+    "The name and price are saved. We got no answer for the rest, so the tech share may have been saved. Press Save to send it again.",
+  "businessSettings.jobType.addSavedShareNot":
+    "The job type is saved, but its tech share didn't save. Press Save to send it again.",
+  "businessSettings.jobType.addSavedShareUnsure":
+    "The job type is saved. We got no answer for the rest, so the tech share may have been saved. Press Save to send it again.",
+  "businessSettings.jobType.stop": "Stop offering this job type",
+  "businessSettings.jobType.stopNote": "Past jobs keep it.",
+  "businessSettings.jobType.stopTitle": "Stop offering {name}?",
+  "businessSettings.jobType.stopBody":
+    "New jobs can't use it. Open jobs and past jobs keep it, and open ones can still be edited and closed.",
+  "businessSettings.jobType.stopAgain":
+    "You can't turn it back on. To offer it again, add it again.",
+  "businessSettings.jobType.stopFields": "Its custom fields won't come back.",
+  "businessSettings.jobType.stopConfirm": "Stop offering",
+  "businessSettings.jobType.keep": "Keep it",
   "businessSettings.share.title": "Tech share for this job type",
   "businessSettings.share.body":
     "New jobs of this type use it, unless a job has its own. Closed jobs keep their split.",
@@ -1790,11 +1835,6 @@ export const en = {
   "businessSettings.share.customHint": "Whole percents, 0 to 100",
   "businessSettings.share.less": "Less 1 percent",
   "businessSettings.share.more": "More 1 percent",
-  "businessSettings.share.save": "Save share",
-  "businessSettings.share.close": "Close",
-  "businessSettings.share.changed": "This job type changed. Pick it again.",
-  "businessSettings.share.offline": "You're offline. Your pick is kept: try again.",
-  "businessSettings.share.failed": "The share wasn't saved. Try again.",
   "businessSettings.tax.title": "Who keeps the tax",
   "businessSettings.tax.why":
     "Tax is added on top of the price. Counts for jobs closed from now on.",

@@ -97,7 +97,7 @@ A page about one thing (B378, `phone-tech-job.png`):
 `useRoomy()` (`src/use-roomy.ts`) is false when large text would cut words side by side: stack them then.
 
 Invites (B480, `design/v4/invite-tech/phone-*.png`): `NoteBox` (`title`, `children`: words to look at before a press) and
-`ShareChoices` (`label?`, `follow`, `custom`, `onPick`, `onStep`: two radio cards, − and + beside the radio, never in it:
+`ShareChoices` (`label?`, `follow`, `custom`, `onPick`, `onStep`, `disabled?`: two radio cards, − and + beside the radio, never in it:
 VoiceOver reads a radio as one thing).
 
 Insights (B462, `design/v4/insights/phone-*.png`), the web's names where it has one. A `size` is 0 to 1, a `title` is the

@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-23-0044-web-setup-first-steps (Step 3, jobs and prices). Step 3's plain
 // steps: rows with a tick, the checks, and the save order. What a failed save says is the shared
-// `features/ui/job-type-save.ts`, tested on the pages of setup and Settings.
+// `job-type-save.ts` of `@jovi/shared`, tested on the pages of setup and Settings.
 import { JOB_TYPE_NAME_MAX, type JobType, MAX_QUOTED_PRICE_CENTS } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
@@ -80,11 +80,11 @@ describe("checkRows", () => {
     ]);
 
     expect(lines).toEqual({
-      b: { price: "jobType.priceInvalid" },
-      c: { price: "jobType.priceTooHigh" },
-      d: { price: "jobType.minAboveMax" },
-      e: { name: "jobType.nameMissing" },
-      f: { name: "jobType.nameTooLong" },
+      b: { price: "priceInvalid" },
+      c: { price: "priceTooHigh" },
+      d: { price: "minAboveMax" },
+      e: { name: "nameMissing" },
+      f: { name: "nameTooLong" },
     });
   });
 
@@ -93,7 +93,7 @@ describe("checkRows", () => {
     const tooLong = checkRows([added("a", { name: "🔑".repeat(31) })]);
 
     expect(fits).toEqual({});
-    expect(tooLong).toEqual({ a: { name: "jobType.nameTooLong" } });
+    expect(tooLong).toEqual({ a: { name: "nameTooLong" } });
   });
 });
 

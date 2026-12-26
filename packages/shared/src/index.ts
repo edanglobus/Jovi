@@ -1040,6 +1040,32 @@ export {
   jobEditExtraProblems,
   jobEditExtras,
 } from "./job-edit";
+// A job type's checks and its save (B582, moved down from the web).
+export {
+  type JobTypeLineCode,
+  type JobTypeLines,
+  linesOf,
+  nameLine,
+  percentOfText,
+  percentText,
+  priceLine,
+  priceText,
+  type SavedJobType,
+  type TypedJobType,
+  typedOf,
+} from "./job-type-rules";
+export {
+  ADDED_ICON,
+  ADDED_MINUTES,
+  isJobTypeChanged,
+  type JobTypeFailure,
+  type JobTypeSaveEnd,
+  type JobTypeSaveResult,
+  NOTHING_UNSURE,
+  saveJobType,
+  stopOffering,
+  type Unsure,
+} from "./job-type-save";
 // The Jobs table's page and group rules, the same on the web and the phone (B505).
 export {
   type JobsGroupKind,
