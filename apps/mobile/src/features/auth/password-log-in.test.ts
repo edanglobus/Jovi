@@ -235,6 +235,20 @@ describe("Log in (B44)", () => {
     expect(form.view().message).toBeNull();
   });
 
+  // Spec: agent-os/specs/2026-12-26-1140-upload-time-limits (B696), "Words". Held before too.
+  it("Given a right password and a session that can't be kept, then the phone says \"We couldn't log you in. Try again.\", not that it was wrong", async () => {
+    const form = createLogInForm({
+      api: fakeApi(signedIn).api,
+      adopter: { adoptSession: async () => false },
+      deviceId: createDeviceId(fakeStorage().storage, randomUUID),
+    });
+
+    await typeAndLogIn(form, "dani@example.com");
+
+    expect(form.view().message).toBe("We couldn't log you in. Try again.");
+    expect(form.view().fields.some((one) => one.marked)).toBe(false);
+  });
+
   it('Given a wrong password, an unknown name or a locked name, when the answer is `login_failed`, then both fields are marked and the same one message "That didn\'t work. Check what you typed and try again." shows', async () => {
     const shown = [];
 

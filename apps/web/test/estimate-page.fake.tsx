@@ -130,6 +130,7 @@ export const server = {
   estimates: [] as Estimate[],
   jobStatus: "accepted" as JobDetail["status"],
   quotedPriceCents: 13_000 as number | null,
+  jobTaxBasisPoints: null as number | null,
   email: EMAIL as string | null,
   /** Every call, in order. */
   sent: [] as { id: string; input: Input }[],
@@ -328,6 +329,7 @@ function jobDetail(id: string): JobDetail {
     techId: null,
     techName: null,
     quotedPriceCents: server.quotedPriceCents,
+    taxBasisPoints: server.jobTaxBasisPoints,
     jobPercent: null,
     customer: {
       id: CUSTOMER,
@@ -370,6 +372,7 @@ export function setUp() {
   vi.setSystemTime(new Date(NOW));
   server.estimates = [];
   server.jobStatus = "accepted";
+  server.jobTaxBasisPoints = null;
   server.quotedPriceCents = 13_000;
   server.email = EMAIL;
   server.sent = [];

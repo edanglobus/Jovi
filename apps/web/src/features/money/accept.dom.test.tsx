@@ -3,7 +3,7 @@
 // questions drawer's answer view, what it asks the API and what it sends. No network: getApi is
 // a fake; the signed in person is a fake.
 // Assumed markup: drawers are role="dialog" labelled by their title; in the B196 list each ask
-// is one [data-ask] element; the amount is a TextField labeled "New amount"; buttons read
+// is one [data-ask] element; the amount is a TextField labeled "New price"; buttons read
 // "Accept and pay", "Cancel", "Try again"; the preview's loading line is role="status".
 import {
   type Cents,
@@ -168,7 +168,7 @@ const callsTo = (route: { id: string }) => api.calls.filter((one) => one.routeId
 const isOff = (target: Element | undefined) => target?.hasAttribute("disabled") ?? false;
 const amountBox = () =>
   [...(dialog()?.querySelectorAll("label") ?? [])]
-    .find((label) => words(label).startsWith("New amount"))
+    .find((label) => words(label).startsWith("New price"))
     ?.querySelector("input") ?? null;
 
 async function press(target: Element | undefined | null) {
@@ -245,13 +245,13 @@ describe("fix request answer view", () => {
     expect(amountBox()).not.toBeNull();
   });
 
-  it('Given the answer view, when it shows, then the "Accept and pay" card reads "Type the amount you agree to. The old lines stay.", has a "New amount" box, and the info line "Adds a correction line with Dani\'s note as the reason, closes the question and tells Dani."', async () => {
+  it('Given the answer view, when it shows, then the "Accept and pay" card reads "Type the price you agree to, before tax. The old lines stay.", has a "New price" box, and the info line "Adds a correction line with Dani\'s note as the reason, closes the question and tells Dani."', async () => {
     await openQuestions();
 
     const text = dialogWords();
 
     expect(text).toContain("Accept and pay");
-    expect(text).toContain("Type the amount you agree to. The old lines stay.");
+    expect(text).toContain("Type the price you agree to, before tax. The old lines stay.");
     expect(amountBox()).not.toBeNull();
     expect(text).toContain(
       "Adds a correction line with Dani's note as the reason, closes the question and tells Dani.",

@@ -132,6 +132,8 @@ export type FinishResult =
   | { kind: "wrong_code" }
   | { kind: "password"; problem: "too_short" | "too_long" | "leaked" }
   | { kind: "limited" }
+  /** The API took it, but the session can't be kept here (B696). The code is used up. */
+  | { kind: "log_in_next" }
   | { kind: "failed" };
 
 /** Turns the confirm answer into what the screen shows; a session is handed to Supabase. */
@@ -144,7 +146,7 @@ async function finish(adopter: SessionAdopter, answer: AskAnswer): Promise<Finis
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
     });
-    return kept ? { kind: "signed_in" } : { kind: "failed" };
+    return { kind: kept ? "signed_in" : "log_in_next" };
   }
   const { code } = answer.error;
   if (code === "code_invalid") return { kind: "wrong_code" };

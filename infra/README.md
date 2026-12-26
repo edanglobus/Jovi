@@ -241,7 +241,7 @@ change). For a few hours only: Monitoring > Alerting > Snooze. Another address: 
 
 ## Link tokens stay out of Google's request log (B534)
 
-Links in customer emails (estimate, receipt, logo, unsubscribe) need no login, and Cloud Run logs every full
+Links in customer emails (estimate, receipt, logo, unsubscribe) and the link of a job (`/j/`, B654) need no login, and Cloud Run logs every full
 URL. `bootstrap/logs.tf` leaves these requests out; the API's own line stays, without the token. It comes with
 the same plan and apply as the alert above, and does nothing before that. Older lines go after 30 days.
 
@@ -249,7 +249,7 @@ Check by hand on dev, a few minutes after the apply:
 
 1. Open `https://dev.servlex.app/e/test-token` about ten times (an error page is right)
 2. Logging > Logs Explorer, last hour: a search for `"test-token"` finds nothing, and
-   `jsonPayload.route="/e/:token"` finds the API's own lines
+   `jsonPayload.route="/e/:token"` finds the API's own lines. The same with `/j/test-token`
 3. Nobody can hide a call behind a link (PowerShell: write `curl.exe`):
    `curl --path-as-is -X POST https://dev.servlex.app/e/../auth/password-logins` (an error is right).
    Logs Explorer with `log_id("run.googleapis.com/requests")` shows Google's line for it

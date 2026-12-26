@@ -22,13 +22,14 @@ export interface WebHost {
 
 // The API's own paths. They keep their own answers and JSON 404, never the web page.
 // A new top-level path mounted in app.ts must be added here too.
-const API_PREFIXES = ["/v1/", "/auth/", "/email/", "/r/", "/e/"];
+const API_PREFIXES = ["/v1/", "/auth/", "/email/", "/r/", "/e/", "/j/"];
 const API_PATHS = new Set([
   "/v1",
   "/auth",
   "/email",
   "/r",
   "/e",
+  "/j",
   "/health",
   "/docs",
   "/openapi.json",

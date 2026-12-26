@@ -17,14 +17,20 @@ import {
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { routePath } from "hono/route";
-import { isConnectionLost } from "../../../../platform/db";
-import type { AppError } from "../../../../platform/errors";
 import { escapeHtml } from "../../../../platform/html";
-import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
+import {
+  type AppEnv,
+  answerPage,
+  businessHeader,
+  formValue,
+  htmlPage,
+  messageBody,
+  orDownPage,
+  type PageStatus,
+  toHonoPath,
+} from "../../../../platform/http";
 import type { ErrorReporter } from "../../../../platform/monitoring";
 import type { DecideEstimate, EstimatePage } from "../../application/estimate-page";
-import { answerPage, businessHeader, htmlPage, messageBody } from "./customer-page";
 
 export interface EstimatePageDeps {
   estimatePage: (token: string) => Promise<EstimatePage>;
@@ -159,19 +165,15 @@ function estimateHtml(facts: Found) {
   );
 }
 
-type Status = Parameters<typeof answerPage>[1];
-const answer = (c: Context<AppEnv>, status: Status, html: string, images: string[] = []) =>
+const answer = (c: Context<AppEnv>, status: PageStatus, html: string, images: string[] = []) =>
   answerPage(c, status, html, { form: true, images });
 
 const badLink = (c: Context<AppEnv>) => answer(c, 404, messagePage(text.badTitle, text.bad));
 
 /** The one answer in the form, or null: none, unknown, given twice or not a form post. */
 async function decisionOf(c: Context<AppEnv>): Promise<EstimateDecision | null> {
-  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-  if (type !== "application/x-www-form-urlencoded") return null;
-  const [decision, ...more] = new URLSearchParams(await c.req.text()).getAll("decision");
-  const form = estimateAnswerFormSchema.safeParse({ decision });
-  return form.success && more.length === 0 ? form.data.decision : null;
+  const form = estimateAnswerFormSchema.safeParse({ decision: await formValue(c, "decision") });
+  return form.success ? form.data.decision : null;
 }
 
 export function mountEstimatePage(app: Hono<AppEnv>, deps: EstimatePageDeps) {
@@ -187,32 +189,19 @@ export function mountEstimatePage(app: Hono<AppEnv>, deps: EstimatePageDeps) {
     return answer(c, isOther ? 409 : 200, estimateHtml(facts), images);
   };
 
-  /** The error handler never sees a 503 page, so it is logged and reported here. Never the token. */
-  const report = (c: Context<AppEnv>, error: AppError) => {
-    const original = error.cause ?? error;
-    const context = { requestId: c.get("requestId"), route: routePath(c, -1) };
-    c.get("logger").error("estimate page without the database", {
-      code: error.code,
-      route: context.route,
-      error: original,
-    });
-    deps.errorReporter.capture(original, context);
-    c.set("errorReported", true);
-  };
-
   /** Checks the link token at the edge; a database that is down answers a page, not JSON. */
   const withToken = async (c: Context<AppEnv>, work: (token: string) => Promise<Response>) => {
     const parsed = pageTokenSchema.safeParse(c.req.param("token"));
     if (!parsed.success) return badLink(c);
-    try {
-      return await work(parsed.data);
-    } catch (error) {
-      const appError = toAppError(error);
-      if (!isConnectionLost(error) && appError.kind !== "unavailable") throw error;
-      report(c, appError);
-      const line = c.req.method === "POST" ? text.downOnAnswer : text.down;
-      return answer(c, 503, messagePage(text.downTitle, line));
-    }
+    return orDownPage(
+      c,
+      { name: "estimate page", errorReporter: deps.errorReporter },
+      () => work(parsed.data),
+      () => {
+        const line = c.req.method === "POST" ? text.downOnAnswer : text.down;
+        return answer(c, 503, messagePage(text.downTitle, line));
+      },
+    );
   };
 
   const path = toHonoPath(showEstimateRoute.path);

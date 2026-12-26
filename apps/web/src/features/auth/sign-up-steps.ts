@@ -112,6 +112,8 @@ export async function createAccount(
       return { step: "form", lines: { password: PASSWORD_LINES[result.problem] }, error: null };
     case "limited":
       return { ...cleared, error: "logIn.limited" };
+    case "log_in_next":
+      return { ...cleared, error: "logIn.useNewPassword" };
     default:
       return { ...cleared, error: "signUp.failed" };
   }

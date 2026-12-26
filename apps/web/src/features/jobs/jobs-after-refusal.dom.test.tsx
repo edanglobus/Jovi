@@ -211,10 +211,10 @@ describe("Jobs: a refusal, then a 500", () => {
       await open(<Page />);
       await openRow("James Carter");
       await press(inDialog("Correct the amount"));
-      await typeInPanel("New amount", "150");
+      await typeInPanel("New price", "150");
       const held = words(dialog()).includes("$60.30");
 
-      await refuse(setSplit, code, () => typeInPanel("New amount", "160"));
+      await refuse(setSplit, code, () => typeInPanel("New price", "160"));
       await askInto500(setSplit);
       const same = seenSince(["$60.30"]);
       await press(inDialog("Try again"));
@@ -302,7 +302,7 @@ describe("Jobs: a form or a check open when it is refused", () => {
       };
 
       const refused = await refuse(setDetail, code);
-      const amount = field("Customer paid")?.value;
+      const amount = field("Price")?.value;
       await askInto500(setDetail);
 
       expect(held).toEqual(texts);
@@ -321,7 +321,7 @@ describe("Jobs: a form or a check open when it is refused", () => {
       await openJob(<Page />, omar());
       await startClose();
       await pick("Cash");
-      await fill("Customer paid", "150.25");
+      await fill("Price", "150.25");
       const setDetail = (answer: () => unknown) => {
         api.answers.getJobDetail = answer;
       };
@@ -330,7 +330,7 @@ describe("Jobs: a form or a check open when it is refused", () => {
       setDetail(() => later().promise);
       await askAgain();
 
-      expect(field("Customer paid")?.value).toBe("150.25");
+      expect(field("Price")?.value).toBe("150.25");
       expect(isOff(closeButton())).toBe(true);
     },
   );

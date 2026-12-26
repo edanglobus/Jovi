@@ -1,10 +1,10 @@
 // What the estimate page reads (B334): the job, its estimate, the business's zone and the email, and for
-// a new estimate the business's saved tax rate (B487).
+// a new estimate the job's tax rate (B719), else the business's saved one (B487).
 import type { HeldEstimate } from "@jovi/shared";
 import { isJobOpen, type JobDetail } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
-import { customerEmailQuery, useBusinessDay, useOnline } from "../../ui";
-import { estimateQuery, jobQuery, taxRateQuery } from "../api";
+import { customerEmailQuery, taxRateQuery, useBusinessDay, useOnline } from "../../ui";
+import { estimateQuery, jobQuery } from "../api";
 
 export type NotReadyState = "loading" | "failed" | "offline" | "no_job";
 export type JobEstimateView =
@@ -37,7 +37,8 @@ export function useJobEstimate(
     enabled: customerId !== null,
   });
   const isNew = held.data?.newest === null && !!job.data && isJobOpen(job.data.status);
-  const needsRate = canReadRate && isNew;
+  const jobRate = job.data?.taxBasisPoints ?? null;
+  const needsRate = canReadRate && isNew && jobRate === null;
   const rate = useQuery({ ...taxRateQuery(businessId), enabled: needsRate });
   // The form waits for it: a slow read must not make an estimate without tax.
   const lacksRate = needsRate && rate.data === undefined;
@@ -57,7 +58,7 @@ export function useJobEstimate(
         job: job.data,
         held: held.data,
         timeZone: day.timeZone,
-        startRate: rate.data ?? undefined,
+        startRate: jobRate ?? rate.data ?? undefined,
         email: email.data,
         isStale: isFailed,
       };

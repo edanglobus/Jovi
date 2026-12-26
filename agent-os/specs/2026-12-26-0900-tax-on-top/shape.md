@@ -7,10 +7,12 @@ A job's price and amount are **before tax**. The tax is a percent on top. The cu
 
 ## Who sets it, and when
 
-- The owner on New job and Edit job, next to the price (`job.create`). It starts with the business's saved rate (B487)
+- The owner on New job and Edit job, next to the price (`job.create`). New job starts with the
+  business's saved rate (B487); Edit job shows only the job's own rate, so opening it changes nothing
 - Whoever closes the job, tech or owner, on the close form (`job.close`). It starts with the job's rate, else the saved one
 - Who keeps the tax: Settings, Business, under the tax rate (web B719, phone B720)
-- The owner after the close, with Correct amount (`job.change_amount_after_close`)
+- The owner after the close, with Correct amount (`job.change_amount_after_close`). "Accept and pay"
+  keeps the rate and asks for the price before tax
 - Empty means no tax. 0 to 100 with two decimals, as on an estimate
 
 ## Money

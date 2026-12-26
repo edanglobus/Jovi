@@ -385,6 +385,14 @@ export {
   techFreeAtSchema,
 } from "./contract/dispatch";
 export {
+  acceptJobLink,
+  declineJobLink,
+  dispatchPages,
+  jobLinkDigitsFormSchema,
+  jobLinkTokenSchema,
+  showJobLink,
+} from "./contract/dispatch-pages";
+export {
   createEstimate,
   decideEstimateByHand,
   ESTIMATE_NUMBER_PREFIX,
@@ -1136,7 +1144,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
-export { taxOf } from "./tax";
+export { taxOf, taxRateOfText, taxRateText } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
@@ -1176,5 +1184,5 @@ export {
   waitsForTech,
   waitUntil,
 } from "./who-takes-it";
-// The time limit on one wait (B604, moved down from the web).
-export { withinLimit } from "./within-limit";
+// The time limit on one wait (B604, moved down from the web), and on a file upload (B696).
+export { stopAfter, uploadLimitMs, withinLimit } from "./within-limit";
