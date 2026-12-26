@@ -779,6 +779,8 @@ select is(
         'dispatch.accept_job_link(bytea,bytea,text)', -- B654
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
+        'dispatch.close_job_link(bytea,bytea,jsonb)', -- B656
+        'dispatch.close_view_job_link(bytea,bytea)', -- B656
         'dispatch.decline_job_link(bytea)', -- B654
         'dispatch.decline_offer(uuid,uuid)',
         'dispatch.give_back_job_link(bytea,bytea,text)', -- B655

@@ -393,6 +393,9 @@
   `dispatch.hold_link` (find, hold the person and the job, read again), then calls a core with the link's person; what
   the core did is read from `link_view`. The customer, address, note and price come only from `jobs.held_job_as`: null
   unless that person holds the open job
+- The close behind a link (B656): `dispatch.close_view_job_link` (holds the job, writes nothing) and `close_job_link`,
+  same rules. The money of a closed job comes only from `jobs.closed_money_as`, for whoever did it: a new key there must
+  never be text a person typed. `link_view` ends a link 720 hours after `closed_at`
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer
