@@ -118,6 +118,50 @@ describe("the parts of Today", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Background, B676).
+describe("the day's jobs, for the street", () => {
+  const jobsOf = async (
+    parts: Partial<Parameters<Awaited<ReturnType<typeof load>>["streetJobs"]>[0]>,
+  ) =>
+    (await load()).streetJobs({
+      now: NOW,
+      boards: [],
+      schedule: undefined,
+      hasProblem: false,
+      ...parts,
+    });
+  const some = (count: number) => Array.from({ length: count }, () => ({})) as Board["today"];
+  const busy = (openNow: number, today: number, closed: number): Board => ({
+    ...board(0, 0),
+    openNow: some(openNow) as Board["openNow"],
+    today: some(today),
+    closed: some(closed) as Board["closed"],
+  });
+
+  it("Given boards, then all their open and later jobs are to do, and closed ones closed", async () => {
+    expect(await jobsOf({ boards: [busy(1, 2, 3), busy(0, 1, 1)] })).toEqual({
+      toDo: 4,
+      closed: 4,
+    });
+  });
+
+  it("Given a tech with no board, then today's jobs are to do; closed ones are not known, so he never sleeps", async () => {
+    const days = ["2026-12-22", "2026-12-23"];
+
+    expect(await jobsOf({ schedule: schedule(days) })).toEqual({ toDo: 1, closed: 0 });
+  });
+
+  it("Given a board or schedule not read yet, or a problem on the page, then nothing is known", async () => {
+    const all = [
+      await jobsOf({ boards: [busy(1, 0, 0), undefined] }),
+      await jobsOf({}),
+      await jobsOf({ boards: [busy(1, 0, 0)], hasProblem: true }),
+    ];
+
+    expect(all).toEqual([null, null, null]);
+  });
+});
+
 describe("the line under the title", () => {
   it('Given one board, then the line reads "4 jobs, $895 booked"; with no jobs "Tue, Dec 22, an open day", by the business\'s own day', async () => {
     const busy = await lineOf({ boards: [board(4, 89500)] });

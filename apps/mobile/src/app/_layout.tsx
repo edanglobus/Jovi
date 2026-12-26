@@ -1,11 +1,12 @@
 import "@jovi/ui/styles.css";
-import { StartPage, space, themed } from "@jovi/ui";
-import { type ErrorBoundaryProps, Stack } from "expo-router";
+import { StartPage, space, themed, useColors, useLook } from "@jovi/ui";
+import { type ErrorBoundaryProps, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform, Pressable, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
+import { useLookOnPhone } from "../features/appearance";
 import { useShellScreen } from "../features/auth";
 import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
@@ -26,6 +27,9 @@ export default function RootLayout() {
   const screen = useShellScreen();
   useOfferPresses(useOpenOffer(screen === "tabs"));
   usePushTaps(screen === "tabs");
+  useLookOnPhone(usePathname() === "/join" || screen === "welcome");
+  const { bg } = useColors();
+  const look = useLook();
   // The same picture as the start screen in app.json, so nothing jumps while the session loads.
   if (screen === "loading") {
     return (
@@ -38,8 +42,9 @@ export default function RootLayout() {
   }
   return (
     <QueryProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <StatusBar style={look === "dark" ? "light" : "dark"} />
+      {/* The color behind a page while it slides in. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg.page } }}>
         <Stack.Screen name="index" />
         {/* A join link opens it signed in or out (B38). */}
         <Stack.Screen name="join" />
@@ -83,6 +88,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="login-security" />
           <Stack.Screen name="help" />
+          <Stack.Screen name="appearance" />
           <Stack.Screen name="business/[businessId]/index" />
           <Stack.Screen name="business/[businessId]/[part]" />
           <Stack.Screen name="job-types/[businessId]" />

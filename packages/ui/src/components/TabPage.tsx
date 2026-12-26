@@ -1,10 +1,11 @@
 // Phone TabPage (design/v4/ux-review/phone-money.png): a tab's large title on the page color, with
 // its content under it. The title stays while the content scrolls.
 
-import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { type ReactNode, useState } from "react";
+import { type LayoutChangeEvent, Pressable, Text, View } from "react-native";
 import { useColors } from "../look";
 import { Icon } from "./Icon";
+import { TopFade } from "./TopFade";
 
 export type TabPageProps = {
   title: string;
@@ -18,17 +19,52 @@ export type TabPageProps = {
   end?: ReactNode;
   /** Room the phone's status bar takes, from the app's safe area. */
   topInset: number;
+  /**
+   * A picture behind the title, from the screen's top to where the content starts. It takes no room.
+   * `wordsEnd`: how far the title's words go from the screen's start; null until they are measured.
+   */
+  backdrop?: (wordsEnd: number | null) => ReactNode;
   children: ReactNode;
 };
 
-export function TabPage({ title, subtitle, back, start, end, topInset, children }: TabPageProps) {
+/** The class `px-5` of the title's part. */
+const SIDE = 20;
+/** The class `pt-1`. */
+const OVER_TITLE = 4;
+/** Where the background's top color has run into the page's. */
+const FADE = 300;
+
+export function TabPage({
+  title,
+  subtitle,
+  back,
+  start,
+  end,
+  topInset,
+  backdrop,
+  children,
+}: TabPageProps) {
+  const { bg } = useColors();
+  const { wordsEnd, measure } = useWordsEnd(Boolean(subtitle));
   const line = subtitle ? (
-    <Text className="font-sans text-body text-text-tertiary">{subtitle}</Text>
+    // As wide as its words, so they can be measured.
+    <View className="max-w-full self-start" onLayout={measure("line")}>
+      <Text className="font-sans text-body text-text-tertiary">{subtitle}</Text>
+    </View>
   ) : null;
+  // Alone on its row, the title is as wide as its words.
+  const titleWidth = end ? "min-w-0 flex-1" : "min-w-0 shrink";
   const isPerson = Boolean(back && start);
   return (
-    <View className="flex-1 bg-bg-page" style={{ paddingTop: topInset }}>
-      <View className="px-5 pt-1 pb-3.5">
+    <View className="flex-1 bg-bg-page">
+      {/* A page under a tab has a blue way back, too light to read on a color. */}
+      {back ? null : <TopFade from={bg.top} to={bg.page} height={FADE} />}
+      <View className="px-5 pb-3.5" style={{ paddingTop: topInset + OVER_TITLE }}>
+        {backdrop ? (
+          <View aria-hidden className="absolute inset-0" style={{ pointerEvents: "none" }}>
+            {backdrop(wordsEnd)}
+          </View>
+        ) : null}
         {back ? <Back {...back} /> : null}
         <View className={`min-h-11 flex-row items-center gap-3 ${back ? "flex-wrap" : ""}`}>
           {isPerson ? null : start}
@@ -46,8 +82,9 @@ export function TabPage({ title, subtitle, back, start, end, topInset, children 
           ) : (
             <Text
               role="heading"
+              onLayout={measure("title")}
               // A page under a tab: with large text the button goes under the title, not into it.
-              className={`font-sans text-large-title text-text-primary ${back ? "shrink grow basis-auto" : "min-w-0 flex-1"}`}
+              className={`font-sans text-large-title text-text-primary ${back ? "shrink grow basis-auto" : titleWidth}`}
             >
               {title}
             </Text>
@@ -59,6 +96,17 @@ export function TabPage({ title, subtitle, back, start, end, topInset, children 
       <View className="min-h-0 flex-1 gap-4 px-4">{children}</View>
     </View>
   );
+}
+
+/** Where the longest of the title and its line ends; null until both are measured. */
+function useWordsEnd(hasLine: boolean) {
+  const [ends, setEnds] = useState({ title: 0, line: 0 });
+  const measure =
+    (part: "title" | "line") =>
+    ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+      setEnds((all) => ({ ...all, [part]: SIDE + layout.x + layout.width }));
+  const shown = hasLine ? [ends.title, ends.line] : [ends.title];
+  return { wordsEnd: shown.includes(0) ? null : Math.max(...shown), measure };
 }
 
 function Back({ label, onPress }: { label: string; onPress: () => void }) {

@@ -3,7 +3,7 @@
 // (v4); B355 deletes them. Re-exports only: never add a value here.
 import { legacy } from "@jovi/tokens";
 
-export { tokens } from "@jovi/tokens";
+export { type StreetColors, streetColors, tokens } from "@jovi/tokens";
 
 export const { colors, space, radius, textStyles, typography } = legacy;
 export type TextStyle = legacy.TextStyle;

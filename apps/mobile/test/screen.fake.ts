@@ -51,6 +51,8 @@ export const seen = {
   /** What a page sends to the navigator itself, e.g. the way back it held up. */
   dispatch: vi.fn((_action: unknown) => undefined),
   storage: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), remove: vi.fn() },
+  /** The look and background the app was turned to (B675). */
+  showLook: vi.fn(),
   /** The phone's secure storage, for features that keep things on it. */
   kept: new Map<string, string>(),
   client: undefined as unknown,
@@ -322,8 +324,8 @@ const UI_PARTS = (
   "AmountInput Avatar Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips CodeBoxes ColumnChart " +
   "CompareTable CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
-  "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows " +
-  "PageSection PasswordInput PeekOver PhoneInput ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
+  "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PagePicture " +
+  "PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
 ).split(" ");
 
@@ -343,6 +345,7 @@ export const ui = () => ({
   themed: (make: (colors: unknown) => unknown) => () => make(THEME),
   useColors: () => THEME,
   useLook: () => "light",
+  showLook: (next: unknown) => seen.showLook(next),
   haptic: () => undefined,
   tabBarRoom: () => 0,
   useRoomy: () => true,
@@ -383,6 +386,13 @@ export const expoRouter = () => ({
 });
 
 export const expoLinking = () => ({ openURL: (url: string) => seen.openUrl(url) });
+
+/** The phone's secure storage where it answers at once; it is `seen.kept`. */
+export const expoSecureStore = () => ({
+  AFTER_FIRST_UNLOCK: 0,
+  getItem: (key: string) => seen.kept.get(key) ?? null,
+  setItem: (key: string, value: string) => void seen.kept.set(key, value),
+});
 
 export const expoCrypto = () => ({ randomUUID: () => globalThis.crypto.randomUUID() });
 

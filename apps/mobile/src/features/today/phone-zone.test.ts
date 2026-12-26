@@ -14,13 +14,18 @@ vi.mock("../shell", () => ({
   useBusinessNames: () => undefined,
 }));
 // The real `useBoards` hears when the app comes to the front, which draws Today again.
-vi.mock("../board", () => ({ boardBusinesses: () => [], useBoards: () => [] }));
+vi.mock("../appearance", () => ({ useStreet: () => undefined }));
+vi.mock("../board", () => ({
+  boardBusinesses: () => [],
+  useBoards: () => [],
+  useMayShowGetStarted: () => false,
+}));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
 vi.mock("../team", () => ({ JoinTeamCard: () => null, PendingJoin: () => null }));
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => false,
   useTechDay: () => ({ problem: null }),
-  useTodayOffers: () => ({ count: 0 }),
+  useTodayOffers: () => ({ count: 0, problem: null }),
 }));
 
 beforeEach(async () => {

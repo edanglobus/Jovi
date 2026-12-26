@@ -1,3 +1,4 @@
+import { useColors } from "@jovi/ui";
 import { Tabs } from "expo-router/js-tabs";
 import { boardKey } from "../../features/board";
 import { calendarKey } from "../../features/calendar";
@@ -19,10 +20,11 @@ export default function TabsLayout() {
   // This phone's push token is saved while signed in and removed before sign out (B359).
   usePushSignUp();
   const newJob = useNewJobAction();
+  const { bg } = useColors();
   return (
     <>
       <Tabs
-        screenOptions={{ headerShown: false }}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: bg.page } }}
         tabBar={(bar) => <AppTabBar {...bar} action={newJob} />}
       >
         {APP_TABS.map(({ id }) => (
