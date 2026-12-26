@@ -1,5 +1,5 @@
 // "Job given back. The office can send it again." above the tab bar after a hand-back (B115).
-import { colors, radius, space, textStyles } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
 import { useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { handBackToast } from "../hand-back-toast";
@@ -14,15 +14,17 @@ export function HandBackToast() {
   );
 }
 
+const { text } = tokens.color.semantic;
+
 const styles = StyleSheet.create({
   toast: {
     position: "absolute",
-    start: space.xl,
-    end: space.xl,
-    bottom: space.xl,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.ink,
+    start: tokens.space[5],
+    end: tokens.space[5],
+    bottom: tokens.space[5],
+    padding: tokens.space[4],
+    borderRadius: tokens.radius.sheet,
+    backgroundColor: text.primary,
   },
-  text: { ...textStyles.callout, color: colors.surface },
+  text: { ...tokens.text.body, color: text.onAction },
 });
