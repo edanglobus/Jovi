@@ -21,6 +21,7 @@ import {
   pickCustom,
   shareChanged,
   shareChoiceOf,
+  todayAmount,
   todayLine,
 } from "./member";
 
@@ -195,5 +196,26 @@ describe("erase errors", () => {
     const words = eraseErrorText("internal_error", "Dani");
 
     expect(words).toBe("The data wasn't erased. Try again.");
+  });
+});
+
+// B738: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md
+describe("the tech panel's jobs of today with tax", () => {
+  const row = (parts: Partial<JobsTableRow>) => ({ ...job(), ...parts }) as JobsTableRow;
+  const done = (tax: Partial<JobsTableRow>) =>
+    todayAmount(row({ status: "done", amountCents: 10_000, ...tax }));
+
+  it("W14. Given a taxed job done today, then the tech panel's row shows $108.00; an open one its quote", () => {
+    const paid = done({ taxCents: 800 });
+    const open = todayAmount(row({ quotedPriceCents: 13_000, taxCents: null }));
+
+    expect(paid).toBe("$108.00");
+    expect(open).toBe("$130.00");
+  });
+
+  it("W15. Given `taxCents` 0, null or left out, then the tech panel's row reads exactly as today", () => {
+    const seen = [done({ taxCents: 0 }), done({ taxCents: null }), done({})];
+
+    expect(seen).toEqual(["$100.00", "$100.00", "$100.00"]);
   });
 });

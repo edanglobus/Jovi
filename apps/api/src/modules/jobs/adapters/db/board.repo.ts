@@ -1,6 +1,6 @@
 // Postgres side of BoardRepo: jobs.board (migration 20261214172000, number 20261215062200,
 // tech id 20261215084000, customer name 20261215160000, Today 20261222230000,
-// unpaid 20261224183000).
+// unpaid 20261224183000, tax 20261227200000).
 import {
   type Board,
   type BoardJob,
@@ -27,6 +27,8 @@ const boardRow = z
     since: utc,
     offered_to: z.int(),
     amount_cents: z.int().nullable(),
+    // Left out by a database from before B738.
+    tax_cents: z.int().nullish(),
   })
   .transform(
     (r): BoardJob => ({
@@ -42,6 +44,7 @@ const boardRow = z
       since: r.since,
       offeredTo: r.offered_to,
       amountCents: r.amount_cents,
+      taxCents: r.tax_cents,
     }),
   );
 

@@ -21,6 +21,8 @@ import {
 } from "../jobs-to-settle";
 import { moneyTechHref } from "../url";
 
+const TAX_WIDTH = 270;
+
 const columns: DataTableColumn<SettleRow>[] = [
   {
     id: "customer",
@@ -50,6 +52,11 @@ const columns: DataTableColumn<SettleRow>[] = [
     cell: (row) => <DataTableText {...row.amount} />,
   },
 ];
+
+/** "Invoice 1042 · includes $1,008.00 tax" on one line; the rows without tax keep the design's width. */
+const taxColumns = columns.map((column) =>
+  column.id === "amount" ? { ...column, width: TAX_WIDTH } : column,
+);
 
 const cardOf = (row: SettleRow): DataTableCard => ({
   start: <DataTableText {...row.customer} />,
@@ -134,13 +141,13 @@ export function ToSettleTable({
             onOpen={() => setOpenIds((now) => [...now, id])}
           />
         ) : null,
-      rows: jobs.map((job) => settleRow(id, job, words)),
+      rows: jobs.map((job) => settleRow(id, job, words, group.settledAt)),
     };
   });
   return (
     <DataTable
       label={t("money.toSettle.title")}
-      columns={columns}
+      columns={bands.some(({ rows }) => rows.some((row) => row.saysTax)) ? taxColumns : columns}
       groups={bands}
       rowId={(row) => row.id}
       rowAction={{

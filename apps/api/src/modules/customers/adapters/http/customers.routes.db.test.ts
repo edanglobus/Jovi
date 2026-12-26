@@ -896,3 +896,31 @@ describe("POST /v1/customers/search by last job against the real database", () =
     }
   }, 120_000);
 });
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md (B738).
+describe("what a customer spent, with tax", () => {
+  it("W8. Given a taxed done job, when customers are listed and read, then `spentCents` counts the tax in both", async () => {
+    const a = await ownerWithBusiness("+15125550738");
+    const carla = await customerOf(a.businessId, "+15125550739", "Carla Ruiz", 1);
+    await db.admin`
+      insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status,
+                             amount_cents, payment_method, paid_to, tech_percent, tech_share_cents,
+                             business_share_cents, tax_basis_points, tax_cents, tech_shares_tax,
+                             closed_at, closed_by)
+      values (${randomUUID()}, ${a.businessId}, ${carla}, ${await jobTypeOf(a.businessId)},
+              '9 Oak Ave, Austin', ${a.userId}, 'done', 10000, 'cash', 'business', 40, 4000, 6000,
+              800, 800, false, now(), ${a.userId})`;
+    const { bearer } = await db.tokenFor(a.userId);
+
+    const listed = await post(a.userId, "/v1/customers/search", { businessId: a.businessId });
+    const read = await db.app().request(`/v1/customers/${carla}?businessId=${a.businessId}`, {
+      headers: { authorization: `Bearer ${bearer}` },
+    });
+
+    expect([listed.status, read.status]).toEqual([200, 200]);
+    const { items } = (await listed.json()) as CustomerSearchPage;
+    const { customer } = (await read.json()) as { customer: CustomerCard };
+    expect(items.map((one) => one.spentCents)).toEqual([10_800]);
+    expect(customer.spentCents).toBe(10_800);
+  });
+});

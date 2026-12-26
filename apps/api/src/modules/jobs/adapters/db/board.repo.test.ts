@@ -20,6 +20,7 @@ const savedRow = {
   since: "2026-12-14T16:48:00.123456+00:00",
   offered_to: 0,
   amount_cents: null,
+  tax_cents: null,
 };
 
 describe("board repo", () => {
@@ -38,8 +39,8 @@ describe("board repo", () => {
               tech_name: null,
             },
           ],
-          closed: [{ ...savedRow, status: "done", amount_cents: 18000 }],
-          revenue_cents: 18000,
+          closed: [{ ...savedRow, status: "done", amount_cents: 18000, tax_cents: 1440 }],
+          revenue_cents: 19440,
           needs_you: [
             {
               reason: "late",
@@ -122,6 +123,7 @@ describe("board repo", () => {
           since: "2026-12-14T16:48:00.123Z",
           offeredTo: 0,
           amountCents: null,
+          taxCents: null,
         },
       ],
       today: [
@@ -131,8 +133,8 @@ describe("board repo", () => {
           techName: null,
         }),
       ],
-      closed: [expect.objectContaining({ status: "done", amountCents: 18000 })],
-      revenueCents: 18000,
+      closed: [expect.objectContaining({ status: "done", amountCents: 18000, taxCents: 1440 })],
+      revenueCents: 19440,
       // Spec: agent-os/specs/2026-12-22-1807-today-api (B375).
       needsYou: [
         { reason: "late", job: row, lateSince: "2026-12-14T16:00:00.123Z", techPhone: null },

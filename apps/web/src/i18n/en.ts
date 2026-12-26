@@ -1673,6 +1673,7 @@ export const en = {
   "money.toSettle.sentToday": "Sent today",
   "money.toSettle.waiting": { one: "Waiting {count} day", other: "Waiting {count} days" },
   "money.toSettle.invoice": "Invoice {number}",
+  "money.toSettle.includesTax": "includes {amount} tax",
   "money.settlement.title": "{name} · {date}",
   "money.settlement.loading": "Loading settlement…",
   "money.settlement.error": "Couldn't load this settlement",
