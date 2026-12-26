@@ -2,9 +2,9 @@
 
 ## Values (B671)
 
-- [ ] Given Dark or any background, when the contrast check runs, then every pair in `contrast-pairs.ts` passes, as in Light
-- [ ] Given a semantic color with no dark value, when the tokens are made, then it fails and names the color
-- [ ] Given Light and Clean, when the tokens are made, then every value is the same as before this spec
+- [x] Given Dark or any background, when the contrast check runs, then every pair in `contrast-pairs.ts` passes, as in Light
+- [x] Given a semantic color with no dark value, when the tokens are made, then it fails and names the color
+- [x] Given Light and Clean, when the tokens are made, then every value is the same as before this spec
 
 ## Look (B672 web, B674 and B675 phone)
 

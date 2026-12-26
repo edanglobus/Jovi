@@ -1,6 +1,6 @@
 // The way picked in a check (B562): how it was paid, or "not paid yet" on a send. Who paid at the close
 // never gets a bill that says money is due, so a done job starts with its own payment method.
-import type { JobDetail } from "@jovi/shared";
+import type { JobDetail, SendWay } from "@jovi/shared";
 import {
   type FetchQueryOptions,
   type QueryKey,
@@ -9,7 +9,6 @@ import {
 } from "@tanstack/react-query";
 import { useState } from "react";
 import { jobQuery, paidWithQuery } from "../api";
-import type { SendWay } from "../invoices";
 
 export function usePaidWay({
   businessId,

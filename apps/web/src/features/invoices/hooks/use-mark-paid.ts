@@ -1,6 +1,6 @@
 // Mark paid from a list of jobs (B373): the row has the invoice's id, number and total, so nothing is
 // read before the check. Give the component a `key` of the business: a late answer then shows nothing.
-import type { PaymentMethod, UnpaidInvoice } from "@jovi/shared";
+import type { PaymentMethod, SendWay, UnpaidInvoice } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { t } from "../../../i18n";
@@ -12,7 +12,6 @@ import {
   type LineNotice,
   paidNotice,
   refusalText,
-  type SendWay,
 } from "../invoices";
 import { useFocusBack } from "./use-focus-back";
 

@@ -105,7 +105,8 @@ describe("Size and text", () => {
     const limit = JSON.parse(read("../bundle-limit.json")) as { maxBytes: number };
 
     // Only the cap can be checked here; the added bytes are measured with `expo export`.
-    // 280 KB more since B640: the mascot in sharp frames, nothing else.
-    expect(limit.maxBytes).toBe(5_880_000);
+    // 280 KB more since B640: the mascot in sharp frames.
+    // 80 KB more since B563: invoices on the phone.
+    expect(limit.maxBytes).toBe(5_960_000);
   });
 });

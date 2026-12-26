@@ -1,10 +1,10 @@
-import type { JobDetail } from "@jovi/shared";
+import { fixedBy, type HeldInvoice, type JobDetail, whyNoInvoice } from "@jovi/shared";
 import { Badge, Button, ButtonLink, DrawerSection } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
 import { AppLink, centsText, muted, text } from "../../ui";
 import { invoiceQuery } from "../api";
-import { fixedBy, type HeldInvoice, invoiceHref, STATUS_TONES, whyNoInvoice } from "../invoices";
+import { invoiceHref, STATUS_TONES } from "../invoices";
 
 const row = {
   display: "flex",

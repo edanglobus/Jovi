@@ -8,7 +8,7 @@ import { readTechPay, readTechPayExport } from "../api";
 import { breakdownsView } from "../breakdowns";
 import { type InsightsState, insightsQuery } from "../insights";
 import { mayExportTechPay, techPayBanner, techPayFileName } from "../tech-pay";
-import { useRead } from "./use-read";
+import { orDrop, useRead } from "./use-read";
 
 type Ask = { businessId: string; month: string };
 
@@ -16,8 +16,9 @@ type Ask = { businessId: string; month: string };
 function useTechPayExport(businessId: string | null, month: string | null) {
   const run = useMutation({
     mutationKey: ["insights", "tech-pay-export", businessId],
-    mutationFn: async (ask: Ask) => {
-      const answer = await readTechPayExport(ask);
+    // The client and the business it was sent for: the page may show another by the time it is refused.
+    mutationFn: async (ask: Ask, sent) => {
+      const answer = await orDrop(sent.client, ask.businessId, () => readTechPayExport(ask));
       downloadFile(document, {
         name: techPayFileName(answer.month),
         mimeType: answer.mimeType,

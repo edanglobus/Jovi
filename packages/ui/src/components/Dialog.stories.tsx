@@ -3,6 +3,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { View } from "react-native";
 import { colors, space } from "../tokens";
+import { ChoiceChips } from "./ChoiceChips";
 import { Dialog } from "./Dialog";
 
 const meta: Meta = { title: "Components/Dialog" };
@@ -44,6 +45,25 @@ export const Kinds: StoryObj = {
         main={{ label: "Try again", onPress: noop }}
         second={{ label: "Cancel", onPress: noop }}
       />
+      <Dialog
+        inline
+        visible
+        onClose={noop}
+        title="Mark invoice 1042 for $469.81 as paid?"
+        body="This charges nothing and changes no split or balance."
+        main={{ label: "Confirm", onPress: noop, disabled: true }}
+        second={{ label: "Cancel", onPress: noop }}
+      >
+        <ChoiceChips
+          label="How did the customer pay?"
+          choices={["Cash", "Card", "Check", "Zelle", "Venmo"].map((label) => ({
+            value: label,
+            label,
+          }))}
+          picked={null}
+          onPick={noop}
+        />
+      </Dialog>
     </View>
   ),
 };

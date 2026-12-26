@@ -32,6 +32,7 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
+vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";

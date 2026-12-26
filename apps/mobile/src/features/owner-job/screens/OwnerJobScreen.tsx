@@ -20,6 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
+import { InvoiceCard } from "../../invoices";
 import { pastJobRoute } from "../../past-job";
 import { whoTakesItRoute } from "../../who-takes-it";
 import { TechShareSheet } from "../components/TechShareSheet";
@@ -130,6 +131,7 @@ function OpenJob({
           ))}
         </View>
         <EstimateCard businessId={businessId} jobId={jobId} status={job.status} />
+        <InvoiceCard businessId={businessId} job={job} />
         {assign ? (
           <Button
             variant="accent"

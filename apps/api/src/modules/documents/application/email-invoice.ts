@@ -2,10 +2,11 @@
 // then emails it. The save comes first, so what the customer has is always on file. How the email
 // ended is settled on the invoice (B451). The saved PDF is always the invoice as it was sent; one
 // marked paid later is emailed as a paid copy, which is never saved (B452). One held back by the daily
-// limit is marked as waiting (B525). A PDF that is too big fails at once (B704).
+// limit is marked as waiting (B525); marked paid or undone meanwhile, the database puts a new email in
+// its place when its turn comes (B693). A PDF that is too big fails at once (B704).
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-25-1901-email-waits-for-tomorrow,
-// 2026-12-26-0140-invoice-too-big
+// 2026-12-26-0140-invoice-too-big, 2026-12-26-0430-invoice-waits-paid
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -108,8 +109,9 @@ const buildAndSend =
     await deps.files.save(invoiceFile(businessId, invoiceId), saved, signal);
     const early = whyNotSent(answer);
     if (early) return skipped(early);
-    // From the item, not the row, so an undo between two tries changes nothing.
-    const mark = paidMark ?? asSent;
+    // From the item, not the row, so an undo between two tries changes nothing. Asked for as unpaid, it
+    // never says paid, also when the saved PDF does (B693).
+    const mark = paid ? (paidMark ?? asSent) : null;
     const emailed = samePaid(mark, asSent) ? saved : await build(mark);
     // Again right before the send: the PDF and the save take a while.
     const late = whyNotSent(await read());
