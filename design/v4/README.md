@@ -51,3 +51,6 @@ runs, older folders here still show the v3 look; B355 re-exports everything with
 `today-waiting/` has Today with Rest of today, Coming up and Do it now, web and phone. It adds to `ux-review/`.
 
 `job-type-questions/` has What to ask: the questions of a job type, picked by the owner, web and phone.
+
+`integrations/` has the apps an owner connects, a tech's own calendar, paid extras and our admin page for them. Approved
+2026-12-27. It adds to `paid-features/`.
