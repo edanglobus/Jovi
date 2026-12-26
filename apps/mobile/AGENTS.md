@@ -47,6 +47,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
+- `api` answers `session_ended`, with no `status`, once the person who called has left (B697). It is not a refusal: a write may have
+  landed, so code that keeps work on the phone treats it like no network
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
