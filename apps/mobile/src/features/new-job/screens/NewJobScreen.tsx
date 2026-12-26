@@ -2,9 +2,9 @@
 // form (design/v4/ux-review/phone-new-job.png) is ../components/NewJobForm.tsx.
 // Business row and sheet (B80): design/mobile/new-new-job-extras-sign-out-and-notices N.1 and N.2; logic
 // in ../hooks/use-business-choice.ts. Pick techs (B79): owner-companion-new-job, Pick technicians.
-import { colors } from "@jovi/ui";
+import { themed } from "@jovi/ui";
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSignedIn } from "../../auth";
 import { type CustomerParams, customerFromParams, type SlotParams } from "../assign";
@@ -52,6 +52,7 @@ function slotParams(
 }
 
 export function NewJobScreen({ slot, customer }: { slot?: SlotRoute; customer?: CustomerRoute }) {
+  const styles = useStyles();
   const signedIn = useSignedIn();
   const businesses = signedIn?.businesses ?? {};
   const { slotBusiness, fromCustomer } = openedFrom(slot, customer, businesses);
@@ -105,6 +106,7 @@ function NewJobSheet(props: {
   /** The Business row (B80), first in the form; null for one business. */
   businessRow: ReactNode;
 }) {
+  const styles = useStyles();
   const { businessRow, ...options } = props;
   const form = useNewJob({ ...options, onCreated: closeSheet });
   if (form.pick) {
@@ -126,6 +128,6 @@ function NewJobSheet(props: {
   return <NewJobForm form={form} businessRow={businessRow} onClose={closeSheet} />;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-});
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
+}));

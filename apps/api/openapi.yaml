@@ -1459,6 +1459,11 @@ paths:
                   minLength: 43
                   maxLength: 100
                   description: From the invite link
+                phone:
+                  description:
+                    "The person's own contact phone, saved when they join. Left out: it stays as it is. The
+                    invite's phone is never copied, as the link may go to another phone"
+                  type: string
               required:
                 - token
       responses:
@@ -3769,7 +3774,9 @@ paths:
   /v1/me/login:
     get:
       operationId: getMyLogin
-      summary: The caller's login email, username and own name (Me > Login & security, web sidebar)
+      summary:
+        The caller's login email, username, own name and contact phone (Me > Login & security, web
+        sidebar, Join a business)
       tags:
         - identity
       security:
@@ -3791,6 +3798,11 @@ paths:
                       - "null"
                   name:
                     description: The person's own name; null when they never gave one. Missing from an older API
+                    type:
+                      - string
+                      - "null"
+                  phone:
+                    description: Their contact phone, E.164; null when they gave none. Missing from an older API
                     type:
                       - string
                       - "null"

@@ -1,9 +1,9 @@
 // The person's own balance in one business (F5, ADR 0010) with the lines behind it (B91).
 // Business names wait on B80.
 import { formatMoney, isRefused } from "@jovi/shared";
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, radius, space, textStyles, themed } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { type BalanceState, balanceState } from "../balance";
 import { useMyBalance } from "../hooks/use-my-balance";
@@ -22,6 +22,7 @@ export function BalanceCard({
   actions: readonly string[];
   number: number | null;
 }) {
+  const styles = useStyles();
   const router = useRouter();
   const ask = linesAsk(actions, businessId, userId);
   const { query, errorCode } = useMyBalance(businessId, userId);
@@ -65,6 +66,7 @@ export function BalanceCard({
 
 /** Offline, refused or a failed read, with Try again. */
 function NotReady({ state, onRetry }: { state: BalanceState | "refused"; onRetry: () => void }) {
+  const styles = useStyles();
   return (
     <>
       <Text style={styles.muted}>{t(state === "ready" ? "money.failed" : `money.${state}`)}</Text>
@@ -73,16 +75,16 @@ function NotReady({ state, onRetry }: { state: BalanceState | "refused"; onRetry
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   card: {
     gap: space.sm,
     padding: space.xl,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
-  label: { ...textStyles.headline, color: colors.ink },
-  amount: { ...textStyles.numberXl, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  label: { ...textStyles.headline, color: colors.legacy.ink },
+  amount: { ...textStyles.numberXl, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

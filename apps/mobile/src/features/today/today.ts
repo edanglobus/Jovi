@@ -50,6 +50,57 @@ export function todayParts(
 
 const dayText = (day: string) => formatDay(day, DEFAULT_LOCALE);
 
+/** Each business's own today, from the clock: a saved schedule can be from yesterday. */
+function jobsToday(
+  schedule: MySchedule,
+  now: Date,
+  isCounted: (businessId: string) => boolean = () => true,
+): number {
+  const todays = new Map(
+    schedule.businesses.map((business) => [business.id, businessClock(now, business.timeZone).day]),
+  );
+  return schedule.jobs.filter(
+    (job) => job.day === todays.get(job.businessId) && isCounted(job.businessId),
+  ).length;
+}
+
+/**
+ * The day's jobs for the street behind the title (B676): still to do, and done or canceled. Null while
+ * they are not known or a read failed: the mascot never stands beside an error.
+ */
+export function streetJobs({
+  now,
+  businesses,
+  boards,
+  schedule,
+  hasProblem,
+}: {
+  now: Date;
+  businesses: BusinessActions;
+  /** One per business with a board; undefined until read. */
+  boards: readonly (Board | undefined)[];
+  schedule: MySchedule | undefined;
+  hasProblem: boolean;
+}): { toDo: number; closed: number } | null {
+  if (hasProblem) return null;
+  const hasBoard = (businessId: string) => seesAll(businesses[businessId] ?? []);
+  const worksWithoutBoard = Object.entries(businesses).some(
+    ([id, actions]) => !hasBoard(id) && actions.includes("job.update_status"),
+  );
+  if (!schedule && (worksWithoutBoard || boards.length === 0)) return null;
+  // Jobs of a business with a board are on that board. My schedule has no closed jobs, so the mascot
+  // of a tech with no board stays awake.
+  const mine = schedule ? jobsToday(schedule, now, (id) => !hasBoard(id)) : 0;
+  const read = boards.filter((board) => board !== undefined);
+  if (read.length < boards.length) return null;
+  const sum = (count: (board: Board) => number) =>
+    read.reduce((total, board) => total + count(board), 0);
+  return {
+    toDo: mine + sum(({ openNow, today }) => openNow.length + today.length),
+    closed: sum(({ closed }) => closed.length),
+  };
+}
+
 /** One board: its day in numbers. No board: how many jobs of mine today. Else only the date. */
 export function todayLine({
   now,
@@ -74,10 +125,6 @@ export function todayLine({
       : t("today.booked", { count, amount: moneyText(bookedCents) });
   }
   if (boards.length > 0 || !schedule) return day;
-  // Each business's own today, from the clock: a saved schedule can be from yesterday.
-  const todays = new Map(
-    schedule.businesses.map((business) => [business.id, businessClock(now, business.timeZone).day]),
-  );
-  const count = schedule.jobs.filter((job) => job.day === todays.get(job.businessId)).length;
+  const count = jobsToday(schedule, now);
   return count === 0 ? t("today.noJobs", { day }) : t("today.jobs", { day, count });
 }

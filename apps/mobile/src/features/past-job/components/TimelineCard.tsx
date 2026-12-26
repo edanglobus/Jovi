@@ -1,6 +1,6 @@
 // Timeline card (design 73:4165): status changes oldest first, blue dot, time on the right.
-import { colors, radius, space, textStyles } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { radius, space, textStyles, themed } from "@jovi/ui";
+import { Text, View } from "react-native";
 import type { TimelineLine } from "../past-job";
 
 export function TimelineCard({
@@ -8,6 +8,7 @@ export function TimelineCard({
 }: {
   card: { title: string; subtitle: string; lines: TimelineLine[] };
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <Text style={styles.headline}>{card.title}</Text>
@@ -25,17 +26,17 @@ export function TimelineCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   card: {
     gap: space.sm,
     padding: space.lg,
     borderRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  dot: { width: 8, height: 8, borderRadius: radius.full, backgroundColor: colors.accent },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  label: { ...textStyles.body, color: colors.ink, flex: 1 },
-  time: { ...textStyles.footnote, color: colors.inkMuted },
-});
+  dot: { width: 8, height: 8, borderRadius: radius.full, backgroundColor: colors.legacy.accent },
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  label: { ...textStyles.body, color: colors.legacy.ink, flex: 1 },
+  time: { ...textStyles.footnote, color: colors.legacy.inkMuted },
+}));

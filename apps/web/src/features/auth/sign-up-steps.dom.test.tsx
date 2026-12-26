@@ -530,7 +530,7 @@ describe("text and styles (B275)", () => {
     const words: string[] = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const word = node.textContent?.trim();
-      if (word && !/^\d$/.test(word)) words.push(word);
+      if (word && !/^(\d|\+\d+)$/.test(word)) words.push(word);
     }
     for (const element of host.querySelectorAll("[placeholder], [aria-label], [title], [alt]")) {
       for (const name of ["placeholder", "aria-label", "title", "alt"]) {

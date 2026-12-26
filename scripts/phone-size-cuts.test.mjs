@@ -683,10 +683,10 @@ describe("only Supabase's auth client on the phone", () => {
   });
 });
 
-// B541: the mascot took the place of the picture of the app. Six poses now, still
+// B541: the mascot took the place of the picture of the app. Seven poses now (B676: thumbs up, 10 KB), still
 // less than that one picture was (266 KB).
 describe("the mascot's pictures", () => {
-  it("Given the pictures the app holds, when they are read, then each is a WebP and all of them stay under 205 KB", () => {
+  it("Given the pictures the app holds, when they are read, then each is a WebP and all of them stay under 210 KB", () => {
     const door = join(mobile, "src/features/brand/Mascot.tsx");
     const paths = [...readFileSync(door, "utf8").matchAll(/require\("([^"]+)"\)/g)].map(
       (m) => m[1],
@@ -698,7 +698,7 @@ describe("the mascot's pictures", () => {
       assert.match(path, /\.webp$/);
       bytes += readFileSync(join(dirname(door), path)).length;
     }
-    assert.ok(bytes < 205_000, `${bytes} bytes`);
+    assert.ok(bytes < 210_000, `${bytes} bytes`);
   });
 
   it("Given the moving mascot, when its pictures are read, then they stay under 600 KB", () => {

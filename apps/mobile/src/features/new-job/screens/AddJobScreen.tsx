@@ -1,8 +1,8 @@
 // Add a job (B436, design/v4/tech-accounts/phone-add-job.png): a tech adds a job for a business they work
 // for. The rows are New job's; what differs is in ../own-job.ts.
-import { Button, colors, FormNote, SheetPage, space } from "@jovi/ui";
+import { Button, FormNote, SheetPage, space, themed } from "@jovi/ui";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -19,6 +19,7 @@ import { type OwnJobForm, useOwnJob } from "../hooks/use-own-job";
 import { addsJobs } from "../new-job-action";
 
 export function AddJobScreen() {
+  const styles = useStyles();
   const signedIn = useSignedIn();
   // Asked once: a business that turns the tech off while the form is open must not take the form away.
   const [mayAdd] = useState(() => signedIn !== null && addsJobs(signedIn.businesses));
@@ -27,6 +28,7 @@ export function AddJobScreen() {
 }
 
 function AddJobSheet({ userId }: { userId: string }) {
+  const styles = useStyles();
   const { bottom } = useSafeAreaInsets();
   const form = useOwnJob({ userId, onAdded: closeSheet });
   const { draft, business } = form;
@@ -90,9 +92,9 @@ function Footer({ form }: { form: OwnJobForm }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   // The gap between the parts of a SheetPage.
   fields: { gap: space.lg },
   locked: { pointerEvents: "none" },
-});
+}));

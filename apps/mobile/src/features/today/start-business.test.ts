@@ -18,7 +18,12 @@ vi.mock("../shell", async () => ({
   BusinessesLeftOutNotice: () => null,
   useBusinessNames: () => undefined,
 }));
-vi.mock("../board", () => ({ boardBusinesses: () => [], useBoards: () => [] }));
+vi.mock("../appearance", () => ({ useStreet: () => undefined }));
+vi.mock("../board", () => ({
+  boardBusinesses: () => [],
+  useBoards: () => [],
+  useMayShowGetStarted: () => false,
+}));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
 // The door needs native parts; the card and the kept invite are the real ones.
 vi.mock("../team", async () => ({

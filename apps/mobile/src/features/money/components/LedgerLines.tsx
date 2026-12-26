@@ -1,8 +1,8 @@
 // The lines behind a balance, inside its card (F5, B91): kind, date, signed amount, newest
 // first. Takes any techId so the owner's by-tech screen (B89) can reuse it.
 import { DEFAULT_LOCALE } from "@jovi/shared";
-import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { LegacyButton as Button, space, textStyles, themed } from "@jovi/ui";
+import { Pressable, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useAppActive } from "../../shell";
 import { useLedgerLines } from "../hooks/use-ledger-lines";
@@ -19,6 +19,7 @@ export function LedgerLines({
   techId: string;
   onAskFix?: (jobId: string) => void;
 }) {
+  const styles = useStyles();
   // Draws again when the app comes to the front: after a trip the phone may be in another zone.
   useAppActive();
   const { query, view } = useLedgerLines(businessId, techId);
@@ -85,12 +86,17 @@ export function LedgerLines({
   );
 }
 
-const styles = StyleSheet.create({
-  list: { gap: space.md, paddingTop: space.md, borderTopWidth: 1, borderColor: colors.separator },
+const useStyles = themed((colors) => ({
+  list: {
+    gap: space.md,
+    paddingTop: space.md,
+    borderTopWidth: 1,
+    borderColor: colors.legacy.separator,
+  },
   // With large text the amount moves under the words, which would else break in the middle.
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
   words: { flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: space.xs },
-  title: { ...textStyles.body, color: colors.ink },
-  amount: { ...textStyles.headline, marginStart: "auto", color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  title: { ...textStyles.body, color: colors.legacy.ink },
+  amount: { ...textStyles.headline, marginStart: "auto", color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

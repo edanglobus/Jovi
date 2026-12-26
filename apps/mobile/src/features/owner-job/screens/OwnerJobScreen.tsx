@@ -3,10 +3,20 @@
 // ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job,
 // B584 Assign; a job that is done by now is Past job. The other dispatch buttons are another item.
 import { type JobDetail, type JobPercentPreview, tokens } from "@jovi/shared";
-import { Button, Card, FormNote, GroupCard, Icon, ListRow, TabPage } from "@jovi/ui";
+import {
+  Button,
+  Card,
+  FormNote,
+  GroupCard,
+  Icon,
+  ListRow,
+  TabPage,
+  themed,
+  useColors,
+} from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -102,6 +112,8 @@ function OpenJob({
   sheet: Sheet;
   onSheet: (sheet: Sheet) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { id: jobId, businessId } = job;
@@ -121,7 +133,7 @@ function OpenJob({
         {view.givenBack ? (
           <Card>
             <View style={styles.givenBack}>
-              <Icon name="undo" color={tokens.color.semantic.status.warning} />
+              <Icon name="undo" color={colors.status.warning} />
               <View style={styles.fill}>
                 <Text style={styles.givenBackTitle}>{view.givenBack.title}</Text>
                 <FormNote>{view.givenBack.line}</FormNote>
@@ -191,13 +203,13 @@ function OpenJob({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   fill: { flex: 1 },
   content: { gap: tokens.space[4] },
   givenBack: { flexDirection: "row", gap: tokens.space[3] },
   givenBackTitle: {
     ...tokens.text.body,
     fontWeight: "500",
-    color: tokens.color.semantic.text.primary,
+    color: colors.text.primary,
   },
-});
+}));
