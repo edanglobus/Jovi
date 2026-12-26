@@ -24,6 +24,7 @@ Each line becomes one test with the same words.
 - [x] Given notes on the first page, when "Show more jobs" is refused and the next read gets a 500, then no job and no note of the first page shows either
 - [x] Given notes on screen, when only the customer's own read is refused and the next one gets a 500, then no draw since shows a note; the job rows may stay
 - [x] Given that read answers again, then the notes show again
+- [x] Given a job open from the panel, when the customer's own read is refused, then the job stays open, and going back shows the job's row with no note
 - [x] Given notes on screen, when the jobs get a 500 with no refusal, then the rows stay with their notes, "Couldn't refresh" and Try again
 
 ## Out of scope

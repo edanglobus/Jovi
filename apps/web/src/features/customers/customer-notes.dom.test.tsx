@@ -288,6 +288,25 @@ describe("job notes in the customer panel: after a refusal", () => {
     },
   );
 
+  it.each(REFUSALS)(
+    "Given a job open from the panel, when the customer's own read is refused (%s), then the job stays open, and going back shows the job's row with no note",
+    async (code) => {
+      world.jobs = [noted(1042, GATE)];
+      await openSarahOnAppClient();
+      const held = panelText();
+      await pressJob("Jobs", numbered(1042));
+
+      await refuse(set("getCustomer"), code);
+      const open = panelText();
+      await press(back("Sarah Miller"));
+
+      expect(held).toContain(GATE);
+      expect(open).toContain(`Done · ${numbered(1042)}`);
+      expect(textOf(1042)).toBe(bare(1042));
+      expect(seenSince([GATE])).toEqual([]);
+    },
+  );
+
   it('Given notes on screen, when the jobs get a 500 with no refusal, then the rows stay with their notes, "Couldn\'t refresh" and Try again', async () => {
     world.jobs = [noted(1042, GATE)];
     await openSarahOnAppClient();

@@ -72,14 +72,19 @@ function useCustomerJobs(
   });
   // Gone, or no longer theirs: what was read before must not stay on screen.
   const refused = isGoneCode(codeOf(query.error));
-  const pages = refused ? [] : (query.data?.pages ?? []);
+  const read = query.data?.pages;
+  // The same rows until something changes: the open job's panel sets state on a new row object.
+  const pages = useMemo(() => {
+    const shown = refused ? [] : (read ?? []);
+    return hidesNotes ? withoutNotes(shown) : shown;
+  }, [refused, read, hidesNotes]);
   const state = (): CustomerJobsView["state"] => {
     if (pages.length === 0) return query.isError ? "error" : "loading";
     if (query.isFetchingNextPage || !query.isError) return "ready";
     return query.isFetchNextPageError ? "more_failed" : "stale";
   };
   return {
-    pages: hidesNotes ? withoutNotes(pages) : pages,
+    pages,
     readAt: query.dataUpdatedAt,
     state: state(),
     hasMore: query.hasNextPage,
