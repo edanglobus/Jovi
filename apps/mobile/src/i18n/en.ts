@@ -74,6 +74,8 @@ export const en = {
   "auth.emailCode.failed": "We couldn't finish. Try again.",
   "auth.emailCode.logInNext":
     "Your password is saved, but we couldn't log you in. Go back and log in with it.",
+  "auth.emailCode.maybeSaved":
+    "We can't tell if your password was saved. Go back and log in with it. If that doesn't work, ask for a new code.",
   // Log in with a password (B44). Design: new-log-in-without-phone-code/log-in-log-in-default.png
   "auth.password.show": "Show",
   "auth.password.hide": "Hide",
