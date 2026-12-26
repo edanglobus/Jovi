@@ -7,7 +7,7 @@ have it, so the page threw while drawing and the app's crash page showed. Node h
 passed. Every closed job was hit, on iPhone and Android, since B316.
 
 Checked in the engine React Native 0.88.2 ships (260318099.0.5, the iOS and Android release files):
-every built-in name Node has was looked up in it. `toSorted` is the only array method missing;
+every built-in name Node has was looked up in it. `toSorted` is the only method of an array that is missing (so is the newer `Array.fromAsync`);
 `toReversed`, `toSpliced`, `with` and `findLast` are there. In the app's whole iOS bundle, packages
 too, this was the only call to a missing method.
 

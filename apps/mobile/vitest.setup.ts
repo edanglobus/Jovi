@@ -8,7 +8,7 @@ for (const name of Object.getOwnPropertyNames(Intl)) {
 }
 // Hermes on iOS stops the whole app here.
 Reflect.deleteProperty(Intl.NumberFormat.prototype, "formatToParts");
-// The only array method Hermes lacks (it has toReversed, toSpliced, with and findLast). Node's own
+// The one method of an array Hermes lacks (it has toReversed, toSpliced, with and findLast). Node's own
 // `fetch` uses it while it loads, so it is loaded first.
 new Response();
 Reflect.deleteProperty(Array.prototype, "toSorted");
