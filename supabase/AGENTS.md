@@ -338,6 +338,14 @@
   `identity.member_name`, never from `identity.users`. They are in no list built from memberships, and
   `messaging.record` writes them no notice. New ones come only from `identity.outside_tech_to_send`,
   granted to no one: it checks no right, so its caller must
+- Job links (B653, ADR 0024): `dispatch.job_links` is one row per link, the token only as SHA-256 (RLS on, no
+  policy; `dispatch.send_link`, `renew_link`, their `_again` for a repeat of a key, `job_links_of` and `stop_link`
+  for `jovi_api`, rights live). The offer decides: write `job_offers.answer` and the trigger `end_links_with_offer`
+  ends the working link, after the job's `tech_id` is written (it tells `someone_else` from `stopped`). Never end a
+  link by hand, but for a reason the offer can't tell (`ran_out`, `replaced`): then the link goes first. Lock order: phone, person,
+  job, offer, link. After closing an offer with no accept call `dispatch.need_tech_again`. `ended_at` null does not mean open:
+  the timer can be a minute late, so check `ends_at` too (null: accepted). The newest link of a person is the
+  highest id, not `created_at` (a send that waited started earlier). `end-old-job-links` (`* * * * *`) runs `dispatch.end_old_links(200)`
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

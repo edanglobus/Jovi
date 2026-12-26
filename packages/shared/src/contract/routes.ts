@@ -7,6 +7,7 @@ import { estimateRoutes } from "./estimates";
 import { filePages, fileRoutes } from "./files";
 import { identityRoutes } from "./identity";
 import { invoiceRoutes } from "./invoices";
+import { jobLinkRoutes } from "./job-links";
 import { jobRoutes } from "./jobs";
 import { ledgerRoutes } from "./ledger";
 import { messagingRoutes } from "./messaging";
@@ -39,6 +40,7 @@ export const apiRoutes = [
   ...fileRoutes,
   ...teamRoutes,
   ...outsideTechRoutes,
+  ...jobLinkRoutes,
   ...supportRoutes,
   ...invoiceRoutes,
 ] as const;

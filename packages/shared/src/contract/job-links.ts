@@ -193,5 +193,4 @@ export const stopJobLink = defineRoute({
   ],
 });
 
-// Not in apiRoutes yet: the app doesn't serve these routes until the red tests add them.
 export const jobLinkRoutes = [sendJobLink, listJobLinks, renewJobLink, stopJobLink] as const;

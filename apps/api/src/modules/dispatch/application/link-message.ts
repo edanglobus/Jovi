@@ -1,0 +1,37 @@
+// The text the owner sends with a job's link, from their own phone (B653). Never the customer, the
+// street, the price or the share.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link/b653.md
+import { addDays, DEFAULT_LOCALE, formatDay, formatTime, todayIn } from "@jovi/shared";
+
+export interface LinkFacts {
+  jobType: string;
+  /** Null when the address was typed by hand: it could hold the street. */
+  city: string | null;
+  postalCode: string | null;
+  /** Null: now. */
+  startsAt: Date | null;
+  timeZone: string;
+}
+
+/** "car key" in a sentence, but "BMW key" as it is. */
+const inSentence = (jobType: string) =>
+  /^\p{Lu}\p{Ll}/u.test(jobType) ? jobType.charAt(0).toLowerCase() + jobType.slice(1) : jobType;
+
+function timeWords({ startsAt, timeZone }: LinkFacts, now: Date): string {
+  if (!startsAt) return "now";
+  const time = formatTime(startsAt, { locale: DEFAULT_LOCALE, timeZone });
+  const day = todayIn(startsAt, timeZone);
+  const today = todayIn(now, timeZone);
+  if (day === today) return `today at ${time}`;
+  if (day === addDays(today, 1)) return `tomorrow at ${time}`;
+  return `on ${formatDay(day, DEFAULT_LOCALE)} at ${time}`;
+}
+
+/** `taken`: they have the job already, so the link only opens it. */
+export function linkMessage(facts: LinkFacts & { url: string; taken: boolean }, now: Date): string {
+  const place = [facts.city, facts.postalCode].filter(Boolean).join(" ");
+  const job = [inSentence(facts.jobType), place, timeWords(facts, now)].filter(Boolean).join(", ");
+  return facts.taken
+    ? `Hi, here is your new link for the job: ${job}.\n\nOpen it here:\n${facts.url}`
+    : `Hi, I have a job for you: ${job}.\n\nSee it and accept here:\n${facts.url}`;
+}
