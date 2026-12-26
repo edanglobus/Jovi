@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { queueReceipt, startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
 
@@ -420,7 +420,7 @@ describe("GET /v1/jobs/{jobId}/money permissions against the real database (B316
 });
 
 // B319: getJobMoney answers `receiptSentAt`. The job is closed done with the customer's email
-// through the real route, and the outbox delivers JobDone to the messaging listener, which sends
+// through the real route, the receipt is asked for (B717), and the outbox delivers JobDone to the messaging listener, which sends
 // the receipt through the fake email port and saves the mark. The SQL rules are in
 // supabase/tests/receipt_sent_mark.sql.
 // Spec: agent-os/specs/2026-12-21-1122-receipt-sent-mark
@@ -436,7 +436,7 @@ async function shopWithAddress(name = "Bright Home") {
   return s;
 }
 
-/** Dani closes the job done for $150 cash with the customer's email; JobDone is then delivered. */
+/** Dani closes the job done for $150 cash with the customer's email; the receipt is asked for and JobDone delivered. */
 async function doneJobWithReceipt(s: Shop) {
   const email = createFakeEmailSender();
   const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
@@ -456,6 +456,7 @@ async function doneJobWithReceipt(s: Shop) {
     randomUUID(),
   );
   expect(closed.status, await closed.clone().text()).toBe(200);
+  await queueReceipt(db.admin, jobId);
   const before = Date.now();
   await app.outbox.deliverDue();
   const after = Date.now();

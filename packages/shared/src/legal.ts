@@ -8,7 +8,7 @@ export const LEGAL_PAGES = {
   terms: "/terms",
   privacy: "/privacy",
   /** The day each page's words last changed. Change it with them. */
-  updated: { terms: "2026-12-23", privacy: "2026-12-23" },
+  updated: { terms: "2026-12-23", privacy: "2026-12-26" },
 } as const;
 
 export interface LegalDetails {

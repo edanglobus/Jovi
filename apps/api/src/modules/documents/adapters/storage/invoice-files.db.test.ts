@@ -19,6 +19,7 @@ import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
 import {
+  queueReceipt,
   recordQueries,
   startTestDb,
   type TestDb,
@@ -891,6 +892,8 @@ describe("receipt or invoice", () => {
   async function receiptsAfterClose(s: Shop, jobId: string) {
     const before = s.world.email.sent.filter((m) => m.subject.startsWith("Your receipt")).length;
     await closeDone(s, jobId);
+    await queueReceipt(db.admin, jobId);
+    await s.world.app.outbox.deliverDue();
     return s.world.email.sent.filter((m) => m.subject.startsWith("Your receipt")).length - before;
   }
   const skippedAsInvoiced = (world: World) =>
@@ -898,7 +901,7 @@ describe("receipt or invoice", () => {
       .map((line) => JSON.parse(line))
       .filter((e) => e.message === "receipt email skipped" && e.reason === "invoiced").length;
 
-  it("Given a job with an emailed sent or paid invoice, when it is closed, then no receipt email goes out, reason invoiced", async () => {
+  it("Given a job with an emailed sent or paid invoice, when its receipt is asked for, then no receipt email goes out, reason invoiced", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const unpaid = await mailed(s);
@@ -927,7 +930,7 @@ describe("receipt or invoice", () => {
     expect(skippedAsInvoiced(world)).toBe(1);
   });
 
-  it("Given a job with no invoice, or only a draft, when it is closed, then the receipt goes out as today", async () => {
+  it("Given a job with no invoice, or only a draft, when its receipt is asked for, then it goes out", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const bare = await newJob(s);
@@ -941,7 +944,7 @@ describe("receipt or invoice", () => {
     expect(receipts).toEqual([1, 1]);
   });
 
-  it("Given a job whose invoice was sent before this shipped, when it is closed, then the receipt goes out", async () => {
+  it("Given a job whose invoice was sent before this shipped, when its receipt is asked for, then it goes out", async () => {
     const world = makeWorld();
     const s = await shop(world);
     const { jobId, invoice } = await sent(s);

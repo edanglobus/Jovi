@@ -41,6 +41,16 @@ describe("receipt token", () => {
     ]);
   });
 
+  // B717. Links mailed before it have no hash and still read.
+  it("Given the hash of the address it is mailed to, then it reads back and another address gives another token", () => {
+    const [one, two] = ["a1".repeat(32), "b2".repeat(32)];
+
+    const tokens = [one, two].map((inbox) => makeReceiptToken(SECRET, BUSINESS, JOB, inbox));
+
+    expect(tokens.map((token) => readReceiptToken(SECRET, token)?.inbox)).toEqual([one, two]);
+    expect(new Set([...tokens, makeReceiptToken(SECRET, BUSINESS, JOB)]).size).toBe(3);
+  });
+
   it("Given a token we did not make, a changed token, an unsubscribe token, or a malformed one, when it is read as a receipt token, then it is null and nothing throws", () => {
     const good = makeReceiptToken(SECRET, BUSINESS, JOB);
     const bad = [

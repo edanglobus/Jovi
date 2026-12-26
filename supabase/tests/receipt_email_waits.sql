@@ -119,6 +119,10 @@ create function pg_temp.done_job(n text) returns void language plpgsql as $$
 begin
   perform pg_temp.job(n);
   perform pg_temp.close(n);
+  -- The event a receipt goes out by: a close wrote it before B717, the owner's Send receipt since.
+  insert into platform.outbox (business_id, name, payload, occurred_at)
+  select e.business_id, 'JobDone', jsonb_build_object('jobId', e.job_id, 'eventId', e.id), now()
+    from jobs.job_events e where e.job_id = pg_temp.u('e', n) and e.to_status = 'done';
 end
 $$;
 

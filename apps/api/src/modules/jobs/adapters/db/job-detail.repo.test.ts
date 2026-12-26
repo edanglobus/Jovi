@@ -31,6 +31,7 @@ const savedRow = (jobType: Record<string, unknown>, parts: Record<string, unknow
   declined_tech_ids: [],
   given_back: null,
   customer_not_told: false,
+  receipt: null,
   receipt_waits_until: null,
   receipt_failed_at: null,
   review_request_waits_until: null,
