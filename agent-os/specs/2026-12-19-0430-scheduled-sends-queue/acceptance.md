@@ -19,7 +19,7 @@ ADR 0018. pgTAP lines go in `supabase/tests/scheduled_sends_queue.sql`.
 
 ## Review request handler (API, with fakes)
 
-- [ ] Given a 'messaging.review_request' item for a done job of "Lock Pros" with Place ID "ChIJabc-123_x", when the worker runs it, then one email goes with subject "How did Lock Pros do?", the review link, the B125 footer and idempotencyKey "review-request-<jobId>", and the item is done
+- [ ] Given a 'messaging.review_request' item for a done job of "Lock Pros" with Place ID "ChIJabc-123_x", when the worker runs it, then one email goes with subject "How did Lock Pros do?", the review link, the B125 footer and idempotencyKey "review-request-<jobId>-<address digest>", and the item is done
 - [ ] Given a skip (no_email, suppressed, no_place_id, no_address, not_found, too_late), when the worker runs the item, then nothing is sent and the item is done
 - [ ] Given the email provider answers unavailable, when the worker runs the item, then the handler throws so the queue retries
 - [ ] Given the database fails while reading the facts, when the worker runs the item, then the handler throws so the queue retries

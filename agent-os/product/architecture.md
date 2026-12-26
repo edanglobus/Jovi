@@ -43,7 +43,7 @@ agent-os/              Product, standards, specs, decisions, learnings
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                      |
 | support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                     |
 | documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451) |
-| billing   | plans, paid features, what was used (B677)       | nothing yet                                                                                      |
+| billing   | plans, paid features, what was used (B677)       | PaidFeatureDayFull (outbox; its own listener emails SUPPORT_EMAIL, B679)                         |
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
@@ -129,6 +129,8 @@ How an email ended (B532): the listener, or the queue item `messaging.estimate_e
 on `platform.outbox` plans when `EstimateSent` fails for good, runs `messaging.settle_estimate_email`. It marks
 the estimate through `jobs.mark_estimate_email` and tells each `job.view_all` holder once.
 `jobs.resend_estimate` writes another `EstimateSent`, only when a mark is there.
+Every customer email has the owner's login email as `Reply-To` (B722): the listener reads `messaging.reply_address`
+(asSystem) right before the send. A retry the provider calls `already_sent` counts as sent, for messaging only.
 The review request (B127, B201): trigger `jobs.plan_review_request` plans a
 `messaging.review_requests` row and a `messaging.review_request` queue item {jobId} 2 hours after
 the close; the queue handler reads `messaging.review_request_email` (asSystem, 24 hours at most).

@@ -78,7 +78,7 @@ pgTAP: `supabase/tests/review_request_email.sql`; fixture rows in `business_isol
   then the B125 footer; html the same, escaped, the link as `<a>`
 - `kind: "review_request"`: an unsubscribed address is skipped (`suppressed`), no postal address
   is skipped (`no_address`), both by `composeCustomerEmail`
-- `idempotencyKey` `review-request-<jobId>`; stable unsubscribe link, so a retry sends the same body
+- `idempotencyKey` `review-request-<jobId>-<address digest>` (digest since B722); stable unsubscribe link, so a retry sends the same body
 - Errors and logs as B126: `unavailable` or a database error throws (outbox retries); `rejected`,
   `not_allowed` logged and reported, not retried; logs carry jobId and the reason, never the
   address, a name, the Place ID, the subject or the text

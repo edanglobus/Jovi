@@ -1716,6 +1716,16 @@ describe("A login code when Resend's quota is used up (B526)", () => {
     expect(quota.answer).toEqual(down.answer);
     expect(quota.reasons).toEqual(["quota"]);
   });
+
+  // B722: a code with another body was not sent.
+  it("Given the port says `already_sent` for a login code, then it counts as a failed send", async () => {
+    const down = await askedWith(new EmailSendFailed("unavailable", 503));
+
+    const already = await askedWith(new EmailSendFailed("already_sent" as never, 409));
+
+    expect(already.answer).toEqual(down.answer);
+    expect(already.reasons).toEqual(["already_sent"]);
+  });
 });
 
 describe("A limit on email changes per person (B585)", () => {
@@ -1835,5 +1845,20 @@ describe("A limit on email changes per person (B585)", () => {
 
     expect(wrong).toEqual(Array(5).fill(422));
     expect(right).toEqual([...allAsked(5), 429]);
+  });
+});
+
+// B722. Spec: agent-os/specs/2026-12-26-1300-customer-reply-address
+describe("Account emails have no reply address (B722)", () => {
+  it('Given a login code and an "email changed" notice, when each is sent, then it has no `replyTo`', async () => {
+    const app = setup();
+    const sam = await app.person("sam@example.com");
+    await app.askEmailChange(sam, "new@example.com");
+
+    await app.confirmEmailChange(sam, "new@example.com", app.lastCode("new@example.com"));
+
+    // The sign up code, the change code and the notice.
+    expect(app.email.sent).toHaveLength(3);
+    for (const message of app.email.sent) expect(message).not.toHaveProperty("replyTo");
   });
 });

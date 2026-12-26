@@ -32,7 +32,7 @@
 - [ ] Given one session token, when 12 calls use it, then one search is counted; the 13th counts one more
 - [ ] Given the last second of a month in UTC, when the next month starts, then the count starts at 0
 - [ ] Given a limit lowered under what was used, when it is asked, then it is `limit_reached`
-- [ ] Given the day's number for all businesses is full, when a business asks, then it is `paused` and its month is not counted
+- [x] Given the day's number for all businesses is full, when a business asks, then it is `paused` and its month is not counted
 - [ ] Given businesses that ask at once, when many run, then none deadlocks
 - [ ] Given a usage key older than 35 days, when the daily clean up runs, then it is deleted and the month's count stays
 - [ ] Given business A at its limit, when business B asks, then B is `taken`
@@ -71,7 +71,7 @@
 - [ ] Given any admin answer, when it is read, then of people it holds only the owner's name and email, and no tech, customer, job, address or money
 - [ ] Given a write with a reason, when it is saved or fails, then the reason is in no log line
 - [ ] Given a plan with a feature of kind `stops` turned on, when it is saved with no limit, then the answer is 409 `limit_needed`
-- [ ] Given a feature is paused, when the next request asks, then it is `paused`; turned back on, the next is `taken`
+- [x] Given a feature is paused, when the next request asks, then it is `paused`; turned back on, the next is `taken`
 - [ ] Given emails are paused, when a login code is asked, then it is sent
 - [ ] Given a phone 320 px wide, when Switches opens, then every switch can be used
 - [ ] Given the web's first load, when it is measured, then the admin pages are not in it
