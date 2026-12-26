@@ -84,6 +84,8 @@ export function createSendFlow(options: {
   jobTitle: () => string;
   /** It worked and the sheet is still open: say the text and close. */
   done: (text: string) => void;
+  /** Before that, when one tech has the job now. */
+  sentTo?: (tech: PickedTech) => void;
   alert: (title: string, body: string) => void;
 }) {
   const { businessId, jobId } = options;
@@ -178,7 +180,9 @@ export function createSendFlow(options: {
     if (result.ok) {
       set({ sending: null, isDone: !hasLeft });
       readAgain();
-      if (!hasLeft) options.done(doneText(send));
+      if (hasLeft) return;
+      if ("tech" in send) options.sentTo?.(send.tech);
+      options.done(doneText(send));
       return;
     }
     onFailure(send, result.error);

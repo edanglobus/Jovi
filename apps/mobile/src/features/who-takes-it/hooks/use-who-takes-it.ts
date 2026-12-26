@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Alert } from "react-native";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
+import { assignedToast } from "../assigned-toast";
 import { type WhoRead, whoReadOptions } from "../read";
 import { canOpenWhoTakesIt } from "../routes";
 import { createSendFlow } from "../send";
@@ -34,6 +35,10 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
   const title = useRef("");
   title.current = jobTitle(read.data) || title.current;
 
+  const customer = useRef<string | null>(null);
+  customer.current = read.data?.job.customer?.name ?? customer.current;
+  const selfId = signedIn?.userId ?? null;
+
   const [flow] = useState(() =>
     createSendFlow({
       call: api.call,
@@ -45,6 +50,12 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
       readHolder: async () => (await client.fetchQuery(reading).catch(() => null))?.job ?? null,
       jobTitle: () => title.current,
       done,
+      sentTo: ({ id, name }) => {
+        const who = customer.current ?? title.current;
+        const text =
+          id === selfId ? t("whoTakesIt.yours", { who }) : t("whoTakesIt.sentTo", { who, name });
+        assignedToast.show(text, jobId, businessId);
+      },
       alert: (heading, body) => Alert.alert(heading, body),
     }),
   );
@@ -57,7 +68,7 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
   const view = whoTakesItView({
     read: { isPending: read.isPending, data: read.data, errorCode: codeOf(read.error) },
     send,
-    selfId: signedIn?.userId ?? null,
+    selfId,
     now: new Date(read.dataUpdatedAt),
     canOpen,
     isChange,

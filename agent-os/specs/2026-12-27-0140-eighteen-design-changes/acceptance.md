@@ -26,13 +26,14 @@ Each line becomes one test with the same words.
 
 ## 7. A message after Assign
 
-- [ ] Given a job is assigned, then "Lucy Hart sent to Chris" shows over the tab bar with Change
-- [ ] Given a job is moved to another tech, then the same message names the new tech
-- [ ] Given Change is pressed, then "Move this job" opens for that job and the message goes
-- [ ] Given a job whose customer has no name, then the message names the job
-- [ ] Given 6 seconds, then the message goes; given a new one, then it starts again
-- [ ] Given the person logs out, then the message goes
-- [ ] Given an offer or a job taken back, then there is no message with Change
+- [x] Given a job is assigned, then "Lucy Hart sent to Chris" shows over the tab bar with Change
+- [x] Given a job is moved to another tech, then the same message names the new tech
+- [x] Given Change is pressed, then "Change the tech" opens for that job and the message goes
+- [x] Given the owner takes it themselves, then it says it is their job now
+- [x] Given a job whose customer has no name, then the message names the job
+- [x] Given 6 seconds, then the message goes; given a new one, then it starts again
+- [x] Given the person logs out, then the message goes
+- [x] Given an offer or a job taken back, then there is no message with Change
 
 ## Out of scope
 

@@ -2193,6 +2193,9 @@ export const en = {
   "whoTakesIt.offerAll": "Offer to all {count} free techs",
   "whoTakesIt.noOffer": "No free tech can get an offer. You can still assign one.",
   "whoTakesIt.assigned": "Assigned to {name}",
+  // Who the job was for, or its number and type
+  "whoTakesIt.sentTo": "{who} sent to {name}",
+  "whoTakesIt.yours": "{who} is your job now",
   "whoTakesIt.offered": { one: "Offered to {count} tech", other: "Offered to {count} techs" },
   "whoTakesIt.loading": "Loading techs…",
   "whoTakesIt.none": "No tech can take jobs yet.",
