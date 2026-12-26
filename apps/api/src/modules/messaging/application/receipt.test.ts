@@ -755,7 +755,10 @@ describe("a receipt that waits or failed (B692)", () => {
     // Any other error would spend one of the event's tries.
     await expect(run).rejects.toMatchObject({ name: "TryLater", at: UNTIL });
     expect(holds()).toHaveLength(1);
-    expect(warnings(lines).map((line) => line.fields.jobId)).toEqual([JOB]);
+    // One message for every email, so a log search finds them all; the field says which.
+    expect(warnings(lines)).toMatchObject([
+      { message: "email wait not saved", fields: { jobId: JOB, what: "receipt email" } },
+    ]);
     expect(JSON.stringify([lines, reporter.captured])).not.toMatch(/maria|example\.com|Lock Pros/i);
   });
 

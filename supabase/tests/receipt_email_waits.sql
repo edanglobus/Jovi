@@ -4,7 +4,7 @@
 -- Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 -- Fixtures
 
@@ -133,9 +133,10 @@ language sql as $$
   select pg_temp.call(person, format('messaging.mark_receipt_failed(%L::uuid, %L::uuid)',
                                      pg_temp.u('b', business), pg_temp.u('e', n)))
 $$;
-create function pg_temp.send(n text) returns text language sql as $$
-  select pg_temp.call(null, format('messaging.mark_receipt_sent(%L::uuid, %L::uuid)',
-                                   pg_temp.u('b', '1'), pg_temp.u('e', n)))
+create function pg_temp.send(n text, business text default '1', person text default null) returns text
+language sql as $$
+  select pg_temp.call(person, format('messaging.mark_receipt_sent(%L::uuid, %L::uuid)',
+                                     pg_temp.u('b', business), pg_temp.u('e', n)))
 $$;
 
 -- 'waits' until 5 hours from now, 'set' for any other time, 'null', or 'no key' while there is none.
@@ -263,9 +264,9 @@ create function pg_temp.failed_for(n text) returns text language sql as $$
 $$;
 select is(
   pg_temp.story($$hold('receipt', '3')$$, $$fail('3')$$, $$reads('3')$$,
-                $$passed('receipt_sends', 'failed_at', '3', '1 hour')$$, $$hold('receipt', '3')$$, $$fail('3')$$,
+                $$passed('receipt_sends', 'failed_at', '3', '1 hour')$$, $$fail('3')$$,
                 $$reads('3')$$, $$failed_for('3')$$),
-  array['ok', 'ok', 'null set null', 'ok', 'ok', 'ok', 'null set null', 'true'],
+  array['ok', 'ok', 'null set null', 'ok', 'ok', 'null set null', 'true'],
   'Given a held receipt, when it fails for good, then `receiptFailedAt` is set and `receiptWaitsUntil` is null'
 );
 
@@ -308,6 +309,15 @@ select is(
                 $$sent_at('9')$$),
   array['failed', 'null set null', 'true', 'ok', 'null null null', 'set'],
   'Given a failed receipt whose event is run again and sent, then `receiptFailedAt` is null and `receiptSentAt` is set'
+);
+
+-- The held run goes out by itself; when that one is given up too, the job says so again.
+select pg_temp.done_job('25');
+select is(
+  pg_temp.story($$try_fails('25', 'JobDone', 10)$$, $$reads('25')$$, $$run_again('25')$$, $$hold('receipt', '25')$$,
+                $$reads('25')$$, $$try_fails('25', 'JobDone', 10)$$, $$reads('25')$$),
+  array['failed', 'null set null', 'true', 'ok', 'waits null null', 'failed', 'null set null'],
+  'Given a failed receipt whose event is run again and held back, then `receiptWaitsUntil` is set and `receiptFailedAt` is null'
 );
 
 select is(
@@ -424,14 +434,14 @@ create function pg_temp.saved(n text) returns text language sql as $$
                      from messaging.review_requests r where r.job_id = pg_temp.u('e', n)), 'none')
 $$;
 select is(
-  pg_temp.story($$hold('receipt', '21', 5, '2')$$, $$fail('21', '2')$$, $$hold('review_request', '21', 5, '2')$$,
+  pg_temp.story($$hold('receipt', '21', 5, '2')$$, $$fail('21', '2')$$, $$send('21', '2')$$, $$hold('review_request', '21', 5, '2')$$,
                 $$saved('21')$$,
-                $$hold('receipt', '31')$$, $$fail('31')$$, $$hold('review_request', '31')$$, $$saved('31')$$,
-                $$hold('receipt', '32')$$, $$fail('32')$$, $$hold('review_request', '32')$$, $$saved('32')$$,
+                $$hold('receipt', '31')$$, $$fail('31')$$, $$send('31')$$, $$hold('review_request', '31')$$, $$saved('31')$$,
+                $$hold('receipt', '32')$$, $$fail('32')$$, $$send('32')$$, $$hold('review_request', '32')$$, $$saved('32')$$,
                 $$hold('review_request', '33')$$, $$saved('33')$$),
-  array['ok', 'ok', 'ok', '0 receipts, waits: null', 'ok', 'ok', 'ok', '0 receipts, waits: none',
-        'ok', 'ok', 'ok', '0 receipts, waits: null', 'ok', '0 receipts, waits: none'],
-  'Given business B''s id with A''s job, or a job that is not done, when a receipt or review request is held or failed, then nothing is written'
+  array['ok', 'ok', 'ok', 'ok', '0 receipts, waits: null', 'ok', 'ok', 'ok', 'ok', '0 receipts, waits: none',
+        'ok', 'ok', 'ok', 'ok', '0 receipts, waits: null', 'ok', '0 receipts, waits: none'],
+  'Given business B''s id with A''s job, or a job that is not done, when a receipt or review request is held, or a receipt failed or sent, then nothing is written'
 );
 
 create function pg_temp.may(function_name text) returns text language sql as $$
@@ -441,14 +451,14 @@ create function pg_temp.may(function_name text) returns text language sql as $$
 $$;
 -- A missing function would answer 42883, no right 42501: the grants tell the two refusals apart.
 select is(
-  pg_temp.story($$hold('receipt', '21', 5, '1', '1')$$, $$fail('21', '1', '1')$$,
+  pg_temp.story($$hold('receipt', '21', 5, '1', '1')$$, $$fail('21', '1', '1')$$, $$send('21', '1', '1')$$,
                 $$hold('review_request', '21', 5, '1', '1')$$, $$saved('21')$$,
                 $$may('messaging.hold_receipt(uuid,uuid,timestamptz)')$$,
                 $$may('messaging.mark_receipt_failed(uuid,uuid)')$$,
                 $$may('messaging.hold_review_request(uuid,uuid,timestamptz)')$$,
                 $$may('messaging.done_job_emails(uuid,uuid)')$$, $$may('messaging.receipt_gave_up()')$$),
-  array['42501', '42501', '42501', '0 receipts, waits: null', 'jovi_api', 'jovi_api', 'jovi_api', 'nobody', 'nobody'],
-  'Given a signed-in caller, when they call `hold_receipt`, `mark_receipt_failed` or `hold_review_request`, then 42501; `done_job_emails` and `receipt_gave_up` are granted to no one'
+  array['42501', '42501', '42501', '42501', '0 receipts, waits: null', 'jovi_api', 'jovi_api', 'jovi_api', 'nobody', 'nobody'],
+  'Given a signed-in caller, when they call `hold_receipt`, `mark_receipt_failed`, `mark_receipt_sent` or `hold_review_request`, then 42501; `done_job_emails` and `receipt_gave_up` are granted to no one'
 );
 
 select is(

@@ -14,6 +14,6 @@ export async function saveWait(
   try {
     await hold(error.at);
   } catch (failure) {
-    log.warn(`${what} wait not saved`, { error: failure });
+    log.warn("email wait not saved", { what, error: failure });
   }
 }

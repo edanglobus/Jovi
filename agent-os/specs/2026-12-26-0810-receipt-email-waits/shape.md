@@ -18,7 +18,7 @@ back, or the receipt fails, nobody sees it today. Now the job says it.
 - **Receipt waits**: our cap or Resend's quota held it back. Answered only while that time is ahead (as B525) and the receipt
   would still go: not once it was sent, an invoice was emailed instead, or the customer has no saved email any more
 - **Receipt failed**: the provider refused it, the business has no postal address, or the outbox gave up. Not when there was
-  nothing to send (no email saved, or invoiced). Gone when a later run sends it, or once an invoice was emailed
+  nothing to send (no email saved, or invoiced). Gone when a later run sends it or is held back (then it waits), or once an invoice was emailed
 - **Review request waits**: held back in the same way, only while it would still go. It is never sent more than 24 hours after the
   close, so when the time it waits for is later than that, there is no mark: "it goes out by itself" would be wrong
 - A failed review request says nothing: the row doesn't ask, and there is nothing to do
@@ -42,21 +42,23 @@ are null. A tech never reads this answer, so nothing tells a tech if the busines
 The API always sends them. Optional as `customerNotTold`, for a copy saved by an older app; missing counts as null.
 `receiptSentAt` stays in `getJobMoney`.
 
-## Data (migration `20261227030000_receipt_email_waits.sql`; look for a newer one first)
+## Data (migration `20261227050000_receipt_email_waits.sql`; look for a newer one first)
 
 - `messaging.receipt_sends`: `sent_at` may be null now; new `waits_until`, `failed_at` (timestamptz, null). Still one row per job, now
-  written at its first outcome, and with exactly one of the three set (a check). `messaging.review_requests`: new `waits_until`. All in `audit.columns`, not personal. No backfill
+  written at its first outcome, and with exactly one of the three set (a check, added `not valid` and validated in
+  `20261227050100_validate_receipt_email_waits.sql`). `messaging.review_requests`: new `waits_until`. All in `audit.columns`, not personal. No backfill
 - `messaging.mark_receipt_sent(business, job)`: same signature and grants. Sets `sent_at` on the row when it has none (the first
-  time stays) and clears both marks
+  time stays) and clears both marks. New: 42501 with a caller, and nothing written when the job is not a live done job of that business,
+  as the three below
 - New, `jovi_api` only, 42501 with a caller, `security definer`, `search_path = ''`, safe to repeat, and writing nothing when the job
   is not a live done job of that business (door `jobs.receipt_job`):
-  - `messaging.hold_receipt(business, job, until)`: not once sent or failed
+  - `messaging.hold_receipt(business, job, until)`: not once sent; clears a failure, because a run after it that is held back goes out by itself
   - `messaging.mark_receipt_failed(business, job)`: not once sent; clears the wait, keeps the first time
   - `messaging.hold_review_request(business, job, until)`: only an existing planned row
   - `until` null or more than 25 hours ahead: 22023, as `platform.queue_later`
 - Outbox gave up: trigger `messaging.receipt_gave_up` on `platform.outbox`, `after update of state`, when `JobDone` turns `failed`. It marks
-  the receipt failed, only when `messaging.receipt_email` says there was one to send, inside its own `exception` block (a warning with the `sqlstate` only), so it can never stop
-  `platform.event_failed`. No new queue kind: unlike B532 there is nobody to tell
+  the receipt failed, only when `messaging.receipt_email` says there was one to send, inside its own `exception` block (a warning with the `sqlstate` only), so an error in it does
+  not stop `platform.event_failed` (a statement timeout is not caught). No new queue kind: unlike B532 there is nobody to tell
 - `messaging.done_job_emails(business, job)`: answers `{receipt_waits_until, receipt_failed_at, review_request_waits_until}` by the rules above.
   Whether an email would still go is asked from `messaging.receipt_email` and `messaging.review_request_email`, the facts the
   sends use, never written a second time (plus: a postal address is there, and for the review request not unsubscribed)

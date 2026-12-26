@@ -12,6 +12,7 @@ Each line becomes one test with the same words.
 - [x] Given a failed receipt, when an invoice was emailed since, then `receiptFailedAt` is null
 - [x] Given a receipt that went out, when a late hold or failure comes, then nothing changes; the first `sent_at` stays
 - [x] Given a failed receipt whose event is run again and sent, then `receiptFailedAt` is null and `receiptSentAt` is set
+- [x] Given a failed receipt whose event is run again and held back, then `receiptWaitsUntil` is set and `receiptFailedAt` is null
 - [x] Given a `JobDone` event the outbox gives up on, then `receiptFailedAt` is set; another event, or a failed try that will be tried again, sets nothing
 - [x] Given a customer with no saved email, or an invoice emailed instead, when the outbox gives up on `JobDone`, then nothing is marked
 - [x] Given the mark can't be saved when the outbox gives up, then the event is still `failed` and nothing is thrown
@@ -52,8 +53,8 @@ Each line becomes one test with the same words.
 - [x] Given `job.view_all` without `customer.view`, or an erased customer, when the job is read, then all three are null
 - [x] Given a tech, when they ask for the detail, then they are refused as before
 - [x] Given an owner of business B, when they read A's job, then 404
-- [x] Given business B's id with A's job, or a job that is not done, when a receipt or review request is held or failed, then nothing is written
-- [x] Given a signed-in caller, when they call `hold_receipt`, `mark_receipt_failed` or `hold_review_request`, then 42501; `done_job_emails` and `receipt_gave_up` are granted to no one
+- [x] Given business B's id with A's job, or a job that is not done, when a receipt or review request is held, or a receipt failed or sent, then nothing is written
+- [x] Given a signed-in caller, when they call `hold_receipt`, `mark_receipt_failed`, `mark_receipt_sent` or `hold_review_request`, then 42501; `done_job_emails` and `receipt_gave_up` are granted to no one
 - [x] Given a time that is null or more than 25 hours ahead, when an email is held, then it is refused (22023)
 
 ## Out of scope

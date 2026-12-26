@@ -6,28 +6,37 @@
 set local lock_timeout = '5s';
 
 -- Still one row per done job, now from the receipt's first outcome: it went out, waits or failed.
+-- The check is not valid here: 20261227050100 validates it.
 alter table messaging.receipt_sends
   alter column sent_at drop not null,
   add column waits_until timestamptz,
   add column failed_at timestamptz,
-  add constraint receipt_sends_one_outcome check (num_nonnulls(sent_at, waits_until, failed_at) = 1);
+  add constraint receipt_sends_one_outcome check (num_nonnulls(sent_at, waits_until, failed_at) = 1) not valid;
 alter table messaging.review_requests add column waits_until timestamptz;
 insert into audit.columns (table_name, column_name, personal) values
   ('messaging.receipt_sends', 'waits_until', false),
   ('messaging.receipt_sends', 'failed_at', false),
   ('messaging.review_requests', 'waits_until', false);
 
--- As 20261221112200, and a receipt that waited or failed is neither any more. The first time stays.
+-- As 20261221112200, but only with no caller (the JobDone listener) and for a live done job. A receipt that
+-- waited or failed is neither any more. The first time stays.
 create or replace function messaging.mark_receipt_sent(business uuid, job uuid) returns void
-language sql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null then
+    raise exception 'only the listener marks a sent receipt' using errcode = 'insufficient_privilege';
+  end if;
   insert into messaging.receipt_sends as s (business_id, job_id, sent_at)
-  values (mark_receipt_sent.business, mark_receipt_sent.job, now())
+  select mark_receipt_sent.business, mark_receipt_sent.job, now()
+   where jobs.receipt_job(mark_receipt_sent.business, mark_receipt_sent.job) is not null
   on conflict (business_id, job_id) do update
     set sent_at = excluded.sent_at, waits_until = null, failed_at = null
    where s.sent_at is null;
+end
 $$;
 
--- With no caller (the JobDone listener): the receipt waits until then. Not once it was sent or failed.
+-- With no caller (the JobDone listener): the receipt waits until then. Not once it was sent.
+-- After a failure it was run again, and goes out by itself: it waits, it didn't fail.
 create function messaging.hold_receipt(business uuid, job uuid, until timestamptz) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -40,8 +49,8 @@ begin
   insert into messaging.receipt_sends as s (business_id, job_id, waits_until)
   select hold_receipt.business, hold_receipt.job, hold_receipt.until
    where jobs.receipt_job(hold_receipt.business, hold_receipt.job) is not null
-  on conflict (business_id, job_id) do update set waits_until = excluded.waits_until
-   where s.sent_at is null and s.failed_at is null;
+  on conflict (business_id, job_id) do update set waits_until = excluded.waits_until, failed_at = null
+   where s.sent_at is null;
 end
 $$;
 
