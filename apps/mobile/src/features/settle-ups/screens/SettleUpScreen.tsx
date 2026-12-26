@@ -166,6 +166,15 @@ function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void 
       />
     );
   }
+  if (state === "refused") {
+    return (
+      <StateCard
+        tone="neutral"
+        title={t("settleUps.refused")}
+        action={{ label: t("history.retry"), onPress: retry }}
+      />
+    );
+  }
   return (
     <StateCard
       tone="danger"

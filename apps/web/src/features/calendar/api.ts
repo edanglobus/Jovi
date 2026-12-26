@@ -7,12 +7,12 @@ import {
   getBoard,
   getCalendar,
   getFreeTechs,
-  searchJobsTable,
   takeBackJob,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { personName } from "../../i18n";
+import { findJobRow, type JobRowFilter } from "../jobs";
 
 /** The day (`days` 1) or the Monday-to-Sunday week that holds `day` (`days` 7). */
 export const readCalendar = async (businessId: string, view: CalendarView, day: string) =>
@@ -27,28 +27,20 @@ export const readTechsNow = async (businessId: string) =>
   valueOrThrow(await getApi().call(getBoard, { query: { businessId } })).techs;
 
 const SECOND_MS = 1000;
-/** The most rows one page may have: jobs that start in the same second are few. */
-const ROWS_LIMIT = 100;
 
 /** A job a side panel can open: what it says until its row is read, and what finds that row. */
 export type SideJob = Pick<CalendarJob, "id" | "customerName" | "jobType"> &
   ({ number: number } | { start: string });
 
 /** One search finds it: by its number, else by its start (the calendar has no number). */
-function rowFilter(job: SideJob) {
-  if ("number" in job) return { q: `#${job.number}` };
+function rowFilter(job: SideJob): JobRowFilter {
+  if ("number" in job) return { number: job.number };
   return { from: job.start, to: new Date(Date.parse(job.start) + SECOND_MS).toISOString() };
 }
 
 /** The job's row in the Jobs table, for its side panel; null when it is no longer found there. */
-export const readJobRow = async (businessId: string, job: SideJob) => {
-  const page = valueOrThrow(
-    await getApi().call(searchJobsTable, {
-      body: { businessId, ...rowFilter(job), limit: ROWS_LIMIT },
-    }),
-  );
-  return page.items.find((row) => row.id === job.id) ?? null;
-};
+export const readJobRow = (businessId: string, job: SideJob, signal: AbortSignal) =>
+  findJobRow(businessId, job.id, rowFilter(job), signal);
 
 /** Who is free for the job's time, free first (the drawer's tech list). The API names an erased
  * person "". */

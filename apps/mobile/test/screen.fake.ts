@@ -447,10 +447,12 @@ export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
   const back = await vi.importActual<object>("../src/features/shell/back");
+  const refused = await vi.importActual<object>("../src/features/shell/refused-lists");
   const alertRow = await vi.importActual<object>("../src/features/shell/components/AlertRow");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
     ...back,
+    ...refused,
     ...alertRow,
     ...checkRow,
     ...zone,
