@@ -29,6 +29,8 @@ export const en = {
   "logIn.failed": "We couldn't log you in. Try again.",
   "logIn.useNewPassword":
     "Your password is saved, but we couldn't log you in. Go back and log in with it.",
+  "logIn.maybeSaved":
+    "We can't tell if your password was saved. Go back and log in with it. If that doesn't work, ask for a new code.",
   "logIn.reset.title": "Reset your password",
   "logIn.reset.body": "We email a code to the address on your account.",
   "logIn.reset.send": "Email me a code",

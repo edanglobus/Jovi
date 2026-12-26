@@ -1,6 +1,6 @@
 # Shape: sign up and reset say they may have worked (B732)
 
-Approved sources: the B732 backlog row; `../2026-12-26-1140-upload-time-limits/` (B696, #979), which left both parts out.
+Approval: autopilot default, from backlog row B732 (not from the V0 acceptance files). Sources: that row; `../2026-12-26-1140-upload-time-limits/` (B696, #979), which left both parts out.
 No new route, contract, table, permission or look.
 
 ## Today
@@ -15,6 +15,7 @@ No new route, contract, table, permission or look.
 
 `finish` in `packages/shared/src/auth/email-login.ts` answers a new kind, `unknown`, when `mayHaveWorked` (shared, as in delete
 account) says so: no answer, a 200 we can't read, or a 5xx. One exception: `auth_unavailable` is the API's own "try again", so it stays `failed`.
+With no API URL in config nothing was sent: the API client marks that answer `isUnsent`, and `mayHaveWorked` is false for it.
 
 One new line, the same on web and phone, for sign up and reset, above the button like the other failures:
 
@@ -36,6 +37,8 @@ its local `anyOf` goes away. Not `AbortSignal.any`: Safari has it only since 17.
 - The new line, one for sign up and reset
 - A 5xx other than `auth_unavailable` counts as lost too: the work may be done, for example when Cloud Run ends the call at 30 s
 - No network at all gets the same line, as `fetch` can't say whether the request went out
+- On the phone's sign up only a wrong code turns the code boxes red, as on the web and in the phone's reset. The other lines, the
+  new one too, stand above the button
 
 ## Not in this spec
 
@@ -45,5 +48,5 @@ its local `anyOf` goes away. Not `AbortSignal.any`: Safari has it only since 17.
 
 ## Touches
 
-`packages/shared/src` (`auth/email-login.ts`, `within-limit.ts`), web `features/auth`, `features/ui/business-logo.ts`, phone
+`packages/shared/src` (`auth/email-login.ts`, `auth/delete-account-steps.ts`, `contract/client.ts`, `within-limit.ts`), web `features/auth`, `features/ui/business-logo.ts`, phone
 `features/auth`, `i18n/en.ts` of both, `standards/api/http-contract.md`. No DB tables.
