@@ -342,6 +342,21 @@ begin
   end if;
 end
 $$;
+-- dispatch.job_links (B653): one link per offer of a person with no login; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('dispatch.job_links') is not null then
+    execute $q$insert into dispatch.job_links (business_id, job_id, offer_id, tech_id, tech_percent,
+                                               token_hash, made_by, ends_at)
+                 select o.business_id, o.job_id, o.id, o.tech_id, 40, sha256(o.id::text::bytea),
+                        o.sent_by, now()
+                   from dispatch.job_offers o
+                  where o.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                          '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
 -- identity.closed_businesses (B386): one close per business (an id and a time only); no role
 -- reads it, only the database owner. Dynamic so a missing table fails its named check below.
 do $$
@@ -736,11 +751,17 @@ select is(
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.job_links_of(uuid,uuid)', -- B653
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.pull_back_job(uuid,uuid)',
+        'dispatch.renew_link(uuid,uuid,uuid,bytea)', -- B653
+        'dispatch.renew_link_again(uuid,uuid,uuid,bytea)', -- B653
+        'dispatch.send_link(uuid,uuid,uuid,text,text,smallint,bytea)', -- B653
+        'dispatch.send_link_again(uuid,uuid,uuid,bytea)', -- B653
         'dispatch.send_offers(uuid,uuid,uuid[],text)',
         'dispatch.set_availability(uuid,boolean)',
+        'dispatch.stop_link(uuid,uuid,uuid)', -- B653
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
