@@ -17,7 +17,13 @@ export function keepPhoneProps<T extends object>(reactNative: T): T {
       ...props,
       dataSet: { class: props.className, hint: props.accessibilityHint },
     });
-  return { ...reactNative, View: keep("View"), Text: keep("Text"), TextInput: keep("TextInput") };
+  return {
+    ...reactNative,
+    View: keep("View"),
+    Text: keep("Text"),
+    TextInput: keep("TextInput"),
+    Pressable: keep("Pressable"),
+  };
 }
 
 export function mount(node: React.ReactElement) {
@@ -54,6 +60,18 @@ export function textElement(host: HTMLElement, text: string): HTMLElement {
 
 export function press(element: HTMLElement): void {
   act(() => element.click());
+}
+
+/** The finger goes down and stays; the answer lifts it. `press` alone never shows the pressed look. */
+export async function hold(element: HTMLElement): Promise<() => Promise<void>> {
+  const send = (type: string) =>
+    act(async () => {
+      element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+      // react-native-web waits 50 ms before it says a press began.
+      await new Promise((done) => setTimeout(done, 60));
+    });
+  await send("mousedown");
+  return () => send("mouseup");
 }
 
 /** What a screen reader says for this element: labels win, hidden parts are silent. */

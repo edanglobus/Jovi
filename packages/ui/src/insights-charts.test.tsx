@@ -12,7 +12,7 @@
 // - CompareTable `columns`, `rows { id, label, line, cells { text, marked?, markWords? }[] }[]`
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keepPhoneProps, mount, press, readAloud } from "../testing/phone";
+import { hold, keepPhoneProps, mount, press, readAloud } from "../testing/phone";
 import * as door from "./index";
 
 /** The person's screen and text size; react-native-web always says 1. */
@@ -204,6 +204,28 @@ describe("phone MonthGrid", () => {
     expect(view.host.textContent).not.toMatch(/December [24]/);
     view.done();
   });
+
+  // Spec: agent-os/specs/2026-12-26-1745-app-speed, "A press can be seen"
+  it.each([
+    ["the calendar", { width: 393, fontScale: 1 }, "opacity-60"],
+    ["the list", { width: 320, fontScale: 1 }, "bg-bg-selected"],
+  ])(
+    "Given a finger on a day of %s, then that day looks pressed until the finger lifts",
+    async (_, size, look) => {
+      const Grid = part("MonthGrid");
+      Object.assign(screen, size);
+      const view = mount(<Grid {...grid} />);
+      const [day, other] = view.all("button") as [HTMLElement, HTMLElement];
+
+      const lift = await hold(day);
+
+      expect(day.outerHTML).toContain(look);
+      expect(other.outerHTML).not.toContain(look);
+      await lift();
+      expect(day.outerHTML).not.toContain(look);
+      view.done();
+    },
+  );
 });
 
 describe("phone DateStepper", () => {

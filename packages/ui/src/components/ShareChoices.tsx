@@ -1,7 +1,7 @@
 // Phone ShareChoices (design/v4/invite-tech/phone-invite-whatsapp.png): follow a share set elsewhere,
 // or a custom whole percent with − and +. The invite form, Owner job's and Job types' share sheets
 // use it (B187, B299, B480). The caller picks the words and keeps the rules; this draws them.
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 export type ShareChoice = "follow" | "custom";
@@ -87,9 +87,10 @@ type ChoiceProps = {
 };
 
 function Choice({ label, line, picked, disabled, onPress, children }: ChoiceProps) {
+  const [pressed, setPressed] = useState(false);
   return (
     <View
-      className={`flex-row flex-wrap items-center rounded-card border bg-bg-surface ${picked ? "border-border-brand" : "border-border-default"}`}
+      className={`flex-row flex-wrap items-center rounded-card border ${pressed ? "bg-bg-selected" : "bg-bg-surface"} ${picked ? "border-border-brand" : "border-border-default"}`}
     >
       {/* `aria-checked`: react-native-web, which the tests draw with, drops `accessibilityState`. */}
       <Pressable
@@ -98,6 +99,8 @@ function Choice({ label, line, picked, disabled, onPress, children }: ChoiceProp
         aria-disabled={disabled}
         disabled={disabled}
         onPress={onPress}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
         className="min-h-12 shrink grow basis-40 flex-row items-center gap-3 px-3.5 py-3"
       >
         <View
@@ -119,6 +122,7 @@ function Choice({ label, line, picked, disabled, onPress, children }: ChoiceProp
 type StepProps = { sign: string; name: string; disabled: boolean; onPress: () => void };
 
 function Step({ sign, name, disabled, onPress }: StepProps) {
+  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       role="button"
@@ -126,7 +130,9 @@ function Step({ sign, name, disabled, onPress }: StepProps) {
       aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
-      className="size-11 items-center justify-center"
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      className={`size-11 items-center justify-center rounded-full ${pressed ? "bg-bg-brand-subtle" : "bg-transparent"}`}
     >
       <Text className="font-sans text-heading-2 text-text-link">{sign}</Text>
     </Pressable>

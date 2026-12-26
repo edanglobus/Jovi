@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-23-1434-phone-team-invites (B480), "Shared and UI". Looks: stories.spec.ts.
 import { describe, expect, it, vi } from "vitest";
-import { mount, press, readAloud } from "../../testing/phone";
+import { hold, mount, press, readAloud } from "../../testing/phone";
 import { ShareChoices } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
@@ -82,6 +82,25 @@ describe("@jovi/ui ShareChoices", () => {
     ]);
     expect(view.onPick.mock.calls).toEqual([["custom"]]);
     expect(byName(view.host, LESS)).toBeNull();
+    view.done();
+  });
+
+  // Spec: agent-os/specs/2026-12-26-1745-app-speed, "A press can be seen"
+  it("Given a finger on a choice, or on − or +, then that one looks pressed until the finger lifts", async () => {
+    const view = show("custom");
+    const choice = view.all("radio")[0] as HTMLElement;
+    const more = byName(view.host, MORE) as HTMLElement;
+
+    for (const [part, look, drawn] of [
+      [choice, "bg-bg-selected", choice.parentElement],
+      [more, "bg-bg-brand-subtle", more],
+    ] as const) {
+      expect(drawn?.getAttribute("data-class")).not.toContain(look);
+      const lift = await hold(part);
+      expect(drawn?.getAttribute("data-class")).toContain(look);
+      await lift();
+      expect(drawn?.getAttribute("data-class")).not.toContain(look);
+    }
     view.done();
   });
 });
