@@ -7,7 +7,7 @@ Spec approved by: Edan (logo on the invoice PDF: ADR 0015, #714; a retry may rea
 - [x] 1. Save spec documentation
 - [x] 2. Red (`test-writer`): `pdf.test.ts`, `storage.test.ts`, `invoice-files.test.ts`, `invoice-files.db.test.ts`,
       pgTAP `supabase/tests/invoice_logo.sql`; the new function in the lists `business_isolation.sql` checks
-- [x] 3. Green: migration `20261227210000_invoice_logo.sql` with `files.logo_for_invoice` only. Check first that
+- [x] 3. Green: migration `20261227230000_invoice_logo.sql` with `files.logo_for_invoice` only. Check first that
       nothing newer landed
 - [x] 4. Green: `LogoReader.read` in `integrations/storage` (Supabase, fake, off)
 - [x] 5. Green: logo and picture check in `integrations/pdf`, fake too (same document and logo, same bytes)
