@@ -9,14 +9,14 @@ them with the sheet and `@jovi/ui` parts it has. No new look.
 
 ## Routes (existing, unchanged; no contract, API or DB change)
 
-| Route | Access | Used for |
-| ----- | ------ | -------- |
-| `listJobTypes` | `signed_in` | saved name and prices; read again after a 404 |
-| `listJobTypePercents` | `team.manage` | the rows and their share |
-| `addJobType` (Idempotency-Key) | `business.manage` | Add job type |
-| `editJobType` | `business.manage` | only the changed name or prices |
-| `archiveJobType` | `business.manage` | Stop offering |
-| `setJobTypePercent` | `team.manage` | the share, after the name and prices |
+| Route                          | Access            | Used for                                      |
+| ------------------------------ | ----------------- | --------------------------------------------- |
+| `listJobTypes`                 | `signed_in`       | saved name and prices; read again after a 404 |
+| `listJobTypePercents`          | `team.manage`     | the rows and their share                      |
+| `addJobType` (Idempotency-Key) | `business.manage` | Add job type                                  |
+| `editJobType`                  | `business.manage` | only the changed name or prices               |
+| `archiveJobType`               | `business.manage` | Stop offering                                 |
+| `setJobTypePercent`            | `team.manage`     | the share, after the name and prices          |
 
 `listMembers` and `getBusinessSplit` stay as B299 reads them.
 
