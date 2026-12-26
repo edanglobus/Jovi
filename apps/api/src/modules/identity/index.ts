@@ -25,6 +25,7 @@ import { createMemoryLoginAttemptStore } from "./adapters/db/login-attempts.memo
 import { createLoginAttemptsRepo } from "./adapters/db/login-attempts.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
 import { createMyBusinessesRepo } from "./adapters/db/my-businesses.repo";
+import { createOutsideTechsRepo } from "./adapters/db/outside-techs.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
 import { createSplitPercentsRepo } from "./adapters/db/split-percents.repo";
@@ -71,6 +72,7 @@ import {
   listPastMembers,
 } from "./application/members";
 import { listMyBusinesses } from "./application/my-businesses";
+import { editOutsideTech, listOutsideTechs, removeOutsideTech } from "./application/outside-techs";
 import {
   changePassword,
   confirmEmailChange,
@@ -198,6 +200,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
   const details = { businesses: createBusinessDetailsRepo(deps.db) };
   const account = { account: createAccountRepo(deps.db) };
   const care = { care: createTeamCareRepo(deps.db) };
+  const outside = { outsideTechs: createOutsideTechsRepo(deps.db) };
   const percents = { percents: createSplitPercentsRepo(deps.db) };
   return {
     getBusinessDetails: getBusinessDetails(details),
@@ -225,6 +228,9 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     listTimeOff: listTimeOff(care),
     addTimeOff: addTimeOff(care),
     removeTimeOff: removeTimeOff(care),
+    listOutsideTechs: listOutsideTechs(outside),
+    editOutsideTech: editOutsideTech(outside),
+    removeOutsideTech: removeOutsideTech(outside),
     listMyBusinesses: listMyBusinesses({ businesses: createMyBusinessesRepo(deps.db) }),
     getAccountDeletion: getAccountDeletion(account),
     requestAccountDeletionCode: requestAccountDeletionCode(emailCodes),

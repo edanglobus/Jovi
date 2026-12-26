@@ -14,6 +14,7 @@ import type {
   Member,
   MemberPercent,
   MyBusiness,
+  OutsideTech,
   PastMember,
   PendingInvite,
   TeamMember,
@@ -237,6 +238,35 @@ export interface TeamCareRepo {
   /** The same id with the same days again answers the saved one. */
   addTimeOff(userId: string, businessId: string, timeOff: TimeOff): Promise<AddTimeOffOutcome>;
   removeTimeOff(userId: string, businessId: string, timeOffId: string): Promise<void>;
+}
+
+/** Only the fields named change. */
+export interface OutsideTechEdit {
+  businessId: string;
+  techId: string;
+  name?: string | undefined;
+  phone?: string | undefined;
+  techPercent?: number | undefined;
+}
+
+export type EditOutsideTechOutcome =
+  | { outcome: "saved"; outsideTech: OutsideTech }
+  | { outcome: "already_member" | "outside_tech_phone_taken" | "not_found" };
+
+export interface RemoveOutsideTechOutcome {
+  outcome: "removed" | "has_open_job" | "open_balance" | "not_found";
+}
+
+/** People the business saved with a name and phone and no login (B652). */
+export interface OutsideTechsRepo {
+  /** Newest first, `rows` at most, older than `beforeId` when it is set. */
+  list(
+    userId: string,
+    page: { businessId: string; beforeId: string | null; rows: number },
+  ): Promise<OutsideTech[]>;
+  edit(userId: string, edit: OutsideTechEdit): Promise<EditOutsideTechOutcome>;
+  /** Erases name and phone for good; jobs and money stay. A repeat answers `removed` too. */
+  remove(userId: string, businessId: string, techId: string): Promise<RemoveOutsideTechOutcome>;
 }
 
 export type SetMemberPercentOutcome =
