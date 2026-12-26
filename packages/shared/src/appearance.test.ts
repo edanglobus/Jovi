@@ -1,7 +1,16 @@
 // Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Look, B672). Which look shows, the same
 // in both apps.
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOOK_CHOICE, LOOK_CHOICES, lookChoiceOf, shownLook } from "./index";
+import {
+  BACKGROUND_CHOICES,
+  backgroundChoiceOf,
+  DEFAULT_BACKGROUND_CHOICE,
+  DEFAULT_LOOK_CHOICE,
+  LOOK_CHOICES,
+  lookChoiceOf,
+  shownLook,
+  streetScene,
+} from "./index";
 
 describe("the look (B672)", () => {
   it("Given nothing was chosen, when the app opens, then it is Light, also on a phone or computer set to dark", () => {
@@ -47,6 +56,79 @@ describe("the look (B672)", () => {
       ["light", "light", "light"],
       ["dark", "dark", "dark"],
       ["device", "light", "dark"],
+    ]);
+  });
+});
+
+describe("the background (B673)", () => {
+  it("Given nothing was chosen, when the app opens, then it is Clean; a saved choice is that choice", () => {
+    const read = BACKGROUND_CHOICES.map((choice) => backgroundChoiceOf(choice));
+
+    expect(BACKGROUND_CHOICES).toEqual(["clean", "street", "sky", "sand", "sage"]);
+    expect(read).toEqual(["clean", "street", "sky", "sand", "sage"]);
+    expect([DEFAULT_BACKGROUND_CHOICE, backgroundChoiceOf(null)]).toEqual(["clean", "clean"]);
+  });
+
+  it.each(["", "Sky", " sky", "beach", "null", "toString", "__proto__"])(
+    "Given a saved value this version does not know (`%s`), when the app opens, then it is Clean and nothing breaks",
+    (saved) => {
+      expect(backgroundChoiceOf(saved)).toBe("clean");
+    },
+  );
+});
+
+describe("the street on Today (B673)", () => {
+  const SOME_LEFT = { left: 1, closed: 3 };
+  const ALL_CLOSED = { left: 0, closed: 3 };
+  const NO_JOBS = { left: 0, closed: 0 };
+  // 16 is 16:59 too: the rule gets the hour alone.
+  const HOURS = [0, 10, 16, 17, 23];
+
+  it("Given Light, when Today opens before 17:00, then it is morning and he waves; from 17:00, also at 23:00, it is evening with a thumbs up", () => {
+    const scenes = HOURS.map((hour) => streetScene({ look: "light", hour, jobs: SOME_LEFT }));
+
+    expect(scenes).toEqual([
+      { sky: "morning", pose: "wave" },
+      { sky: "morning", pose: "wave" },
+      { sky: "morning", pose: "wave" },
+      { sky: "evening", pose: "thumbs-up" },
+      { sky: "evening", pose: "thumbs-up" },
+    ]);
+  });
+
+  it("Given Dark, when Today opens at any hour, then it is the night street, and he does the same as in Light", () => {
+    const scenes = HOURS.map((hour) => streetScene({ look: "dark", hour, jobs: SOME_LEFT }));
+
+    expect(scenes.map(({ sky }) => sky)).toEqual(HOURS.map(() => "night"));
+    expect(scenes.map(({ pose }) => pose)).toEqual([
+      "wave",
+      "wave",
+      "wave",
+      "thumbs-up",
+      "thumbs-up",
+    ]);
+  });
+
+  it.each(["light", "dark"] as const)(
+    "Given %s and all jobs of the day done or canceled, then he sleeps from 17:00; with one job left or no job at all he does not",
+    (look) => {
+      const pose = (hour: number, jobs: typeof NO_JOBS) => streetScene({ look, hour, jobs }).pose;
+
+      expect([pose(16, ALL_CLOSED), pose(17, ALL_CLOSED), pose(23, ALL_CLOSED)]).toEqual([
+        "wave",
+        "asleep",
+        "asleep",
+      ]);
+      expect([pose(17, SOME_LEFT), pose(17, NO_JOBS)]).toEqual(["thumbs-up", "thumbs-up"]);
+    },
+  );
+
+  it("Given the jobs are not known yet, then the street shows with no mascot", () => {
+    const scenes = [10, 18].map((hour) => streetScene({ look: "light", hour, jobs: null }));
+
+    expect(scenes).toEqual([
+      { sky: "morning", pose: null },
+      { sky: "evening", pose: null },
     ]);
   });
 });
