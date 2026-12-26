@@ -81,7 +81,7 @@ The script is in the backup image, so the image tag in `infra/terraform/envs/*.t
 
 ## Migration
 
-One file, `20261228110000_re_erase_ends_open_jobs.sql`, `lock_timeout` 5 s: the new function, `customers.re_erase` again, `revoke` from every
+One file, `20261228140000_re_erase_ends_open_jobs.sql`, `lock_timeout` 5 s: the new function, `customers.re_erase` again, `revoke` from every
 role. No table, column, policy or grant. **Way back**: the old body of `customers.re_erase`.
 
 Not touched, as PR #1019 works there: `apps/api/src/platform/db.ts`, `param-types.ts`.

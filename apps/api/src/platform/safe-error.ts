@@ -5,6 +5,8 @@ import { ZodError } from "zod";
 
 const FIELD_NAME = /^[a-z][A-Za-z0-9_]{0,39}$/;
 const MAX_ISSUES = 5;
+/** Causes deeper than this are dropped, so causes that point at each other can't loop. */
+const MAX_DEPTH = 8;
 
 /** A part that doesn't look like a field name may be data (a record key): `*`. */
 const safePart = (part: PropertyKey) =>
@@ -33,10 +35,16 @@ function withStackOf(from: Error, to: Error): Error {
  * trackers follow causes.
  */
 export function safeError(error: unknown): unknown {
+  return safeAt(error, 0);
+}
+
+function safeAt(error: unknown, depth: number): unknown {
+  if (depth > MAX_DEPTH) return undefined;
   if (error instanceof ZodError) return unreadableData(error);
   if (!(error instanceof Error)) return error;
-  const cause = safeError(error.cause);
-  const errors = error instanceof AggregateError ? error.errors.map(safeError) : undefined;
+  const inner = (item: unknown) => safeAt(item, depth + 1);
+  const cause = inner(error.cause);
+  const errors = error instanceof AggregateError ? error.errors.map(inner) : undefined;
   const sameErrors =
     !errors || errors.every((item, n) => item === (error as AggregateError).errors[n]);
   if (cause === error.cause && sameErrors) return error;

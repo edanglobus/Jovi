@@ -205,4 +205,13 @@ describe("a ZodError in the log (B742)", () => {
 
     expect(String(error.message).match(/invalid_type/g)).toHaveLength(5);
   });
+
+  it("Given two errors that are each other's cause, when one is logged, then the line is written", () => {
+    const first = new Error("first");
+    first.cause = new Error("second", { cause: first });
+
+    const { error } = logged(first);
+
+    expect(error).toMatchObject({ message: "first", cause: { message: "second" } });
+  });
 });

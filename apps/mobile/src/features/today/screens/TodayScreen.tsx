@@ -1,6 +1,7 @@
 // The Today tab (B352, design/v4/ux-review/phone-owner-today.png and phone-tech-today.png): one scroll of
 // the parts the person has. Which ones, in what order, is in ../today.ts.
-import { useStreet } from "../../appearance";
+import { useState } from "react";
+import { useTodayPicture } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import {
   BusinessBoard,
@@ -9,6 +10,7 @@ import {
   useBoards,
   useMayShowGetStarted,
 } from "../../board";
+import { DoNowDialog, type NowJob } from "../../do-now";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
 import { StartBusinessCard } from "../../set-up";
 import { BusinessesLeftOutNotice, TabScreen, useBusinessNames } from "../../shell";
@@ -32,6 +34,7 @@ export function TodayScreen() {
   const boards = useBoards(boardBusinesses(businesses));
   const names = useBusinessNames(signedIn?.userId ?? "", boards.length > 1);
   const join = usePendingJoin();
+  const [doingNow, setDoingNow] = useState<NowJob | null>(null);
   const offers = useTodayOffers(acceptsJobs(businesses));
   const tech = useTechDay(hasScheduleRow(businesses));
   const { day, schedule, earlier, problem } = tech;
@@ -47,7 +50,7 @@ export function TodayScreen() {
     problem !== null ||
     offers.problem !== null ||
     boards.some(({ state }) => state === "failed" || state === "offline");
-  const backdrop = useStreet({
+  const backdrop = useTodayPicture({
     hour: now.getHours(),
     jobs: streetJobs({ now, businesses, boards: boardsRead, schedule, hasProblem }),
     hasMascot: useMayShowGetStarted(boards.map(({ businessId }) => businessId)),
@@ -60,7 +63,7 @@ export function TodayScreen() {
       case "getStarted":
         return <GetStartedCard key={`started-${part.businessId}`} businessId={part.businessId} />;
       case "nextJob":
-        return <NextJob key="next" {...tech} />;
+        return <NextJob key="next" {...tech} onDoNow={setDoingNow} />;
       case "board": {
         const read = boards.find(({ businessId }) => businessId === part.businessId);
         // Two boards need their names; one is the person's only one.
@@ -72,11 +75,12 @@ export function TodayScreen() {
             read={read}
             name={name ?? null}
             jobRoute={jobRoute}
+            onDoNow={setDoingNow}
           />
         ) : null;
       }
       case "laterOwn":
-        return <LaterJobs key="later" day={day} />;
+        return <LaterJobs key="later" day={day} onDoNow={setDoingNow} />;
       case "waiting":
         // Not read yet counts as busy, so the row does not come and go.
         return (
@@ -115,6 +119,7 @@ export function TodayScreen() {
         ) : undefined}
       </TabScreen>
       <PendingJoin {...join} />
+      {doingNow ? <DoNowDialog job={doingNow} onClose={() => setDoingNow(null)} /> : null}
     </>
   );
 }

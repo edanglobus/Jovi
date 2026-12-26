@@ -21,5 +21,17 @@
     (look === "device" && ask(() => matchMedia("(prefers-color-scheme: dark)").matches));
   if (isDark) page.look = "dark";
   const background = ask(() => localStorage.getItem("jovi.background"));
-  if (["street", "sky", "sand", "sage"].includes(background)) page.background = background;
+  const backgrounds = [
+    "street",
+    "road",
+    "workshop",
+    "town",
+    "lights",
+    "kites",
+    "close",
+    "sky",
+    "sand",
+    "sage",
+  ];
+  if (backgrounds.includes(background)) page.background = background;
 })();
