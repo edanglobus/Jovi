@@ -109,7 +109,7 @@ describe("the customer got no message (B686)", () => {
     const { page } = await openJob(untold());
 
     const words = page.words();
-    const places = ["Lockout", TITLE, LINE, "Text", "Call", "Where"].map((word) =>
+    const places = ["Lockout", TITLE, LINE, "Text", "Call", "Contact details"].map((word) =>
       words.indexOf(word),
     );
 

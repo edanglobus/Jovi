@@ -2,14 +2,16 @@
 // one next step fixed at the bottom. A move saved offline shows a notice and the next step from its
 // status (B94). A job the owner canceled shows the canceled view (B244).
 import { DetailPage, GroupCard, ListRow } from "@jovi/ui";
-import { useRouter } from "expo-router";
+import { router, useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
+import { openDirections } from "../../map-apps";
 import { AlertRow } from "../../shell";
+import { changeTechRoute } from "../../who-takes-it";
 import { askCanceled } from "../canceled";
 import { jobCloseState } from "../close-outbox";
 import { CanceledJob } from "../components/CanceledJob";
@@ -37,7 +39,8 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
   const [linkFailed, setLinkFailed] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const closer = mayClose(useSignedIn()?.businesses ?? {}, businessId);
+  const businesses = useSignedIn()?.businesses ?? {};
+  const closer = mayClose(businesses, businessId);
   const businessName = useBusinessName(businessId);
   const saved = jobCloseState(useCloseOutbox(), jobId);
   // "gone" comes before held data: a 404 must not leave the address and phone on screen (8.6).
@@ -69,6 +72,10 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     Linking.openURL(url).catch(() => setLinkFailed(true));
   };
   const { job, customer, customerNotTold } = work.data;
+  const directions = () => {
+    setLinkFailed(false);
+    void openDirections(job.address, () => setLinkFailed(true));
+  };
   // A saved move is where the tech is: its status sets the steps and the next step.
   const status = pending?.status ?? job.status;
   // Close needs job.close; without it the arrived job shows no button (the API decides).
@@ -78,6 +85,11 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     closer,
     saved.hideClose,
     pending !== null,
+  );
+  // As Give job back, it needs the server: not while a move or a close waits.
+  const onChangeTech = changeTechPress(
+    [pending !== null, saved.hideClose],
+    changeTechRoute(job, businessId, businesses),
   );
   const notes = jobNotes(moved, saved.showSaved, linkFailed);
   const onStep = (to: NextStep["to"]) => {
@@ -100,7 +112,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       {pending ? (
         <AlertRow accessible icon="clock" title={pending.title} line={pending.body} />
       ) : null}
-      <JobHead work={work.data} status={status} onOpen={open} />
+      <JobHead work={work.data} status={status} onOpen={open} onDirections={directions} />
       {/* A saved move or close is newer than the answer: then nobody is on the way any more. */}
       {customerNotTold && status === "on_the_way" && !saved.hideClose ? (
         <NotToldCard customer={customer} businessName={businessName} onOpen={open} />
@@ -112,16 +124,21 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
       ) : null}
       <JobDetails work={work.data} />
       <EstimateCard businessId={businessId} jobId={jobId} status={status} />
-      <JobWhere address={job.address} />
+      <JobWhere work={work.data} />
       <JobActions
         customerCanceled={customerCanceled}
         handBack={handBack}
+        onChangeTech={onChangeTech}
         onCanceled={() => router.push(closeRoute(businessId, jobId, "canceled"))}
         onHandBack={() => router.push(handBackRoute(businessId, jobId))}
       />
     </DetailPage>
   );
 }
+
+/** Null: no Change tech button. */
+const changeTechPress = (waits: boolean[], route: ReturnType<typeof changeTechRoute>) =>
+  route && !waits.includes(true) ? () => router.push(route) : null;
 
 /** A not_found may be a job the owner canceled: ask once, then show it or the old message. */
 function Gone({ ask }: { ask: Parameters<typeof useCanceledJob>[0] }) {

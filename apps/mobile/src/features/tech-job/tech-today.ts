@@ -7,7 +7,6 @@ import {
   businessClock,
   callUrl,
   DEFAULT_LOCALE,
-  directionsUrl,
   formatDay,
   type JobWork,
   type MySchedule,
@@ -207,15 +206,8 @@ export function techToday(input: DayInput) {
 export type NextJob = NonNullable<ReturnType<typeof techToday>["next"]>;
 
 /** Only On my way opens directions, once the move is taken or saved. */
-export const directionsAfter = (
-  to: NextStep["to"],
-  moved: MoveOrSave | null,
-  address: string,
-  os: "ios" | "android",
-): string | null =>
-  to === "on_the_way" && (moved?.kind === "moved" || moved?.kind === "saved")
-    ? directionsUrl(address, os)
-    : null;
+export const opensDirections = (to: NextStep["to"], moved: MoveOrSave | null): boolean =>
+  to === "on_the_way" && (moved?.kind === "moved" || moved?.kind === "saved");
 
 /** In place of the next job, with nothing read; a saved schedule shows instead. */
 export function scheduleProblem({ state, hasData }: { state: ScheduleState; hasData: boolean }) {
