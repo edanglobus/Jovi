@@ -17,14 +17,26 @@ export interface LinkFacts {
 const inSentence = (jobType: string) =>
   /^\p{Lu}\p{Ll}/u.test(jobType) ? jobType.charAt(0).toLowerCase() + jobType.slice(1) : jobType;
 
-function timeWords({ startsAt, timeZone }: LinkFacts, now: Date): string {
-  if (!startsAt) return "now";
-  const time = formatTime(startsAt, { locale: DEFAULT_LOCALE, timeZone });
+/** The job's day and time in the business's time zone. Null: now. */
+export function startOf(
+  { startsAt, timeZone }: Pick<LinkFacts, "startsAt" | "timeZone">,
+  now: Date,
+) {
+  if (!startsAt) return null;
   const day = todayIn(startsAt, timeZone);
   const today = todayIn(now, timeZone);
-  if (day === today) return `today at ${time}`;
-  if (day === addDays(today, 1)) return `tomorrow at ${time}`;
-  return `on ${formatDay(day, DEFAULT_LOCALE)} at ${time}`;
+  const near: "today" | "tomorrow" | null =
+    day === today ? "today" : day === addDays(today, 1) ? "tomorrow" : null;
+  return {
+    near,
+    date: formatDay(day, DEFAULT_LOCALE),
+    time: formatTime(startsAt, { locale: DEFAULT_LOCALE, timeZone }),
+  };
+}
+
+function timeWords(facts: LinkFacts, now: Date): string {
+  const start = startOf(facts, now);
+  return start ? `${start.near ?? `on ${start.date}`} at ${start.time}` : "now";
 }
 
 /** `taken`: they have the job already, so the link only opens it. */

@@ -39,7 +39,9 @@ export function mountJobLinkRoutes(app: Hono<AppEnv>, { jobLinks }: { jobLinks: 
     return { links: await answer(jobLinks.list(caller.userId, { ...query, ...params })) };
   });
 
+  // Two rights again: the new link shows the share.
   mountRoute(app, renewJobLink, ({ caller, params, body, idempotencyKey: key }) => {
+    assertCan(caller, body.businessId, "team.manage");
     assertCan(caller, body.businessId, "job.assign");
     const once = { key, requestHash: requestHash(renewJobLink.id, { params, body }) };
     return answer(jobLinks.renew(caller.userId, { ...body, ...params }, once));
