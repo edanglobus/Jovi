@@ -7,6 +7,8 @@
 // - buttons by their words (`ACTIONS`, "See version 1", "Try again")
 // - Payment and History are `SideCard`s: `role="group"` named by their heading
 // - a check is `role="alertdialog"` with "Confirm" and "Cancel"; marking paid has "Cash" and so on
+// - the check of B591 has "Keep invoice" and "Cancel invoice", or "Keep draft" and "Delete draft"
+// - History has "See invoice 1031" per canceled invoice, and the same words back to the current one
 // - a draft's form has the fields of estimate-page.fake.tsx, without `validDays`; "Send to" is a `SideCard`
 // - the check of a send has a `role="radio"` per way it was paid, "Not paid yet" first
 // - news, banners and refusals are in a live region: `role="status"`, `role="alert"` or `aria-live`
@@ -53,6 +55,8 @@ export const EMAILED_AT = "2026-12-22T21:14:00.000Z";
 export const PAID_AT = "2026-12-22T22:05:00.000Z";
 /** 3:20 PM on Dec 22 in Chicago. */
 export const FAILED_AT = "2026-12-22T21:20:00.000Z";
+/** 4:30 PM on Dec 22 in Chicago. */
+export const CANCELED_AT = "2026-12-22T22:30:00.000Z";
 export const TOTAL = "$469.81";
 
 let made = 700;
@@ -108,7 +112,11 @@ export function invoice(parts: Partial<Invoice> = {}): Invoice {
 export const draftOver = (first: Invoice, parts: Partial<Invoice> = {}) =>
   invoice({ status: "draft", version: 2, previousVersionId: first.id, ...parts });
 
-/** Versions of the job's invoice, oldest first. */
+/** As the API answers a canceled one (B591). */
+export const canceledInvoice = (parts: Partial<Invoice> = {}) =>
+  invoice({ status: "replaced", canceledAt: CANCELED_AT, ...parts });
+
+/** Every version of the job's invoices, oldest first. */
 export const store = {
   invoices: [] as Invoice[],
   /** What the API copies into a new invoice, over the design's lines and tax. */
@@ -128,12 +136,25 @@ export function change(id: string, parts: Partial<Invoice>): Invoice {
 
 const isErased = (one: Invoice) => one.status !== "draft" && one.sentTo === null;
 const isPaid = () => store.invoices.some((one) => one.status === "paid");
+/** The version getJobInvoice answers: the paid one, else the newest of the highest number. */
+const current = () =>
+  store.invoices.find((one) => one.status === "paid") ??
+  [...store.invoices].sort((a, b) => a.number - b.number || a.version - b.version).at(-1);
+/** As the API answers it: with the job's other canceled invoices, highest number first (B591). */
+const seen = (one: Invoice): Invoice => ({
+  ...one,
+  canceledAt: one.canceledAt ?? null,
+  canceledInvoices: store.invoices
+    .filter(({ number, canceledAt }) => canceledAt && number !== one.number)
+    .sort((a, b) => b.number - a.number)
+    .map(({ id, number }) => ({ id, number })),
+});
 /** A route on one invoice: 404 when there is none. */
 const over = (answer: (found: Invoice, input: Input) => unknown) => (input: Input) => {
   const found = store.invoices.find((one) => one.id === input.params?.invoiceId);
   return found ? answer(found, input) : failed(404, "not_found");
 };
-const saved = (id: string, parts: Partial<Invoice>) => ok({ invoice: change(id, parts) });
+const saved = (id: string, parts: Partial<Invoice>) => ok({ invoice: seen(change(id, parts)) });
 
 /** The API's amounts for these lines and tax. */
 function amounts({ lines, taxBasisPoints }: Pick<Invoice, "lines" | "taxBasisPoints">) {
@@ -146,14 +167,47 @@ const isStale = (found: Invoice, { body }: Input) =>
   body?.updatedAt !== undefined && body.updatedAt !== found.updatedAt;
 /** Sends that worked, by Idempotency-Key: a repeat answers the invoice as it is now. */
 const sends = new Map<string, string>();
+/** Cancels and deletes that worked, by Idempotency-Key (B591). */
+const cancels = new Map<string, string>();
+
+/** Deletes a draft (null), or cancels an unpaid version, in the order of the API's refusals. */
+function cancelInvoice(input: Input) {
+  const { params, body, idempotencyKey = "" } = input;
+  const asked = JSON.stringify([params, body]);
+  const before = cancels.get(idempotencyKey);
+  if (before !== undefined && before !== asked) return failed(409, "idempotency_key_reused");
+  const found = store.invoices.find((one) => one.id === params?.invoiceId);
+  if (before !== undefined) return ok({ invoice: found ? seen(found) : null });
+  if (!found) return failed(404, "not_found");
+  if (found.canceledAt) return failed(409, "invoice_canceled");
+  if (found.status === "paid") return failed(409, "invoice_paid");
+  if (found.status === "replaced") return failed(409, "invoice_replaced");
+  if (body?.updatedAt !== found.updatedAt) return failed(409, "invoice_changed");
+  if (store.invoices.some((one) => one.previousVersionId === found.id)) {
+    return failed(409, "not_newest");
+  }
+  cancels.set(idempotencyKey, asked);
+  if (found.status === "draft") {
+    store.invoices = store.invoices.filter((one) => one.id !== found.id);
+    return ok({ invoice: null });
+  }
+  return saved(found.id, {
+    status: "replaced",
+    canceledAt: CANCELED_AT,
+    emailFailedAt: null,
+    emailWaitsUntil: null,
+    wentOutPaid: false,
+  });
+}
 
 let links = 0;
 addRoutes({
   getJobInvoice: () => {
-    const found = store.invoices.find((one) => one.status === "paid") ?? store.invoices.at(-1);
-    return found ? ok({ invoice: found }) : failed(404, "not_found");
+    const found = current();
+    return found ? ok({ invoice: seen(found) }) : failed(404, "not_found");
   },
-  getInvoice: over((found) => ok({ invoice: found })),
+  getInvoice: over((found) => ok({ invoice: seen(found) })),
+  cancelInvoice,
   getInvoicePdf: over((found) => {
     if (found.status === "draft") return failed(409, "invoice_draft");
     if (isErased(found)) return failed(404, "not_found");
@@ -162,12 +216,14 @@ addRoutes({
   }),
   resendInvoice: over((found) => {
     if (isErased(found)) return failed(404, "not_found");
+    if (found.canceledAt) return failed(409, "invoice_canceled");
     if (found.status === "draft") return failed(409, "invoice_draft");
     if (found.status === "replaced") return failed(409, "invoice_replaced");
     if (found.wentOutPaid) return failed(409, "sent_as_paid");
     return saved(found.id, { emailFailedAt: null });
   }),
   payInvoice: over((found, { body }) => {
+    if (found.canceledAt) return failed(409, "invoice_canceled");
     if (found.status === "draft") return failed(409, "invoice_draft");
     if (found.status === "replaced") return failed(409, "invoice_replaced");
     if (isPaid()) return failed(409, "invoice_paid");
@@ -190,19 +246,24 @@ addRoutes({
   reviseInvoice: over((found) => {
     if (isErased(found)) return failed(404, "not_found");
     if (server.jobStatus === "canceled") return failed(409, "job_canceled");
+    if (found.canceledAt) return failed(409, "invoice_canceled");
     if (found.status === "draft") return failed(409, "invoice_draft");
     if (isPaid()) return failed(409, "invoice_paid");
     if (found.id !== last().id) return failed(409, "not_newest");
     const { lines, subtotalCents, taxBasisPoints, taxCents, totalCents, note } = found;
     const copied = { lines, subtotalCents, taxBasisPoints, taxCents, totalCents, note };
     store.invoices.push(draftOver(found, { version: found.version + 1, ...copied }));
-    return ok({ invoice: last() });
+    return ok({ invoice: seen(last()) });
   }),
   createInvoice: () => {
     if (server.jobStatus === "canceled") return failed(409, "job_canceled");
-    if (store.invoices.length > 0) return failed(409, "invoice_exists");
-    store.invoices.push(invoice({ status: "draft", ...store.starts }));
-    return ok({ invoice: last() });
+    // A canceled invoice's older versions are replaced, and don't count.
+    if (store.invoices.some((one) => one.status !== "replaced")) {
+      return failed(409, "invoice_exists");
+    }
+    const number = 1 + Math.max(1030, ...store.invoices.map((one) => one.number));
+    store.invoices.push(invoice({ status: "draft", number, ...store.starts }));
+    return ok({ invoice: seen(last()) });
   },
   editInvoice: over((found, input) => {
     const { body = {} } = input;
@@ -272,6 +333,7 @@ export function setUp() {
   store.invoices = [];
   store.starts = {};
   sends.clear();
+  cancels.clear();
   opened = [];
   signedIn({ businesses: { [A]: FULL_OWNER } });
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
@@ -322,6 +384,7 @@ const WRITES = [
   "reviseInvoice",
   "payInvoice",
   "undoInvoicePaid",
+  "cancelInvoice",
   "resendInvoice",
 ];
 export const invoiceWrites = () => server.sent.filter((one) => WRITES.includes(one.id));
@@ -337,6 +400,8 @@ export const ACTIONS = [
 ];
 /** The actions the page shows now, in the order of `ACTIONS`. */
 export const offered = () => ACTIONS.filter((name) => button(name));
+/** Which of the two B591 buttons the page offers. */
+export const cancelOffers = () => ["Cancel invoice", "Delete draft"].filter((name) => button(name));
 /** Of those, the ones that can be pressed. */
 export const pressable = () => offered().filter((name) => !button(name)?.disabled);
 
