@@ -119,3 +119,24 @@ export const openLogoLink =
     if (!signed.ok) return storageFailed(signed.failure);
     return ok(signed.link);
   };
+
+/** The link and the file together: a slow Storage must not hold up the invoice. */
+const INVOICE_LOGO_TIMEOUT_MS = 5_000;
+
+/**
+ * The logo for an invoice PDF (B454), read once by the queue handler, with no caller. Why it can't be
+ * read is an answer, not an error: the invoice goes out without it. Only a database error throws.
+ */
+export const readInvoiceLogo =
+  ({ logos, reader }: { logos: Pick<LogosRepo, "forInvoice">; reader: LogoSigner }) =>
+  async (
+    businessId: string,
+    logoId: string,
+    signal: AbortSignal,
+  ): Promise<Result<Uint8Array, "logo_missing" | "logo_unreadable">> => {
+    if (!reader.on) return err("logo_missing");
+    const target = await logos.forInvoice(businessId, logoId);
+    if (target === null) return err("logo_missing");
+    const within = AbortSignal.any([signal, AbortSignal.timeout(INVOICE_LOGO_TIMEOUT_MS)]);
+    return reader.bytes(target, within);
+  };

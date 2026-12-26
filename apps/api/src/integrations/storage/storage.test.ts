@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-15-1030-storage-base (integration `storage`: port, adapter, fake),
 // 2026-12-24-0040-invoice-pdf-name (the download name of a read link).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../platform/config";
 import * as storageIntegration from "./index";
 import {
@@ -814,14 +814,15 @@ describe("logo reader (LogoReader)", () => {
     },
   );
 
-  it("given the Supabase logo reader, when its object is read, then it has only `on`, `origin` and `signRead` (no upload, put or remove), and every request it sends is a `POST` to `/storage/v1/object/sign/logos/...`", async () => {
+  it("given the Supabase logo reader, when its object is read, then it has only `on`, `origin`, `read` and `signRead` (no upload, put or remove), and every request to sign is a `POST` to `/storage/v1/object/sign/logos/...`", async () => {
     const { reader: logos, calls } = reader({ "POST /storage/v1/object/sign/": logoAnswer });
 
     await logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 300 });
     await logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 60 });
     await failureOf(logos.signRead({ bucket: "job-media", path: LOGO_PATH, seconds: 300 }));
 
-    expect(Object.keys(logos).sort()).toEqual(["on", "origin", "signRead"]);
+    // `read` came with the invoice PDF (B454); its calls are checked below.
+    expect(Object.keys(logos).sort()).toEqual(["on", "origin", "read", "signRead"]);
     expect(calls).toHaveLength(2);
     for (const call of calls) {
       expect(call.method).toBe("POST");
@@ -906,4 +907,171 @@ describe("logo reader (LogoReader)", () => {
       expect(supabase.calls).toEqual([]);
     },
   );
+});
+
+// B454. Spec: agent-os/specs/2026-12-26-1700-invoice-logo
+describe("the logo reader reads bytes (B454)", () => {
+  const SECRET_KEY = "sb_secret_fake_test_key";
+  const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+  const LOGO_PATH = `${BUSINESS}/0193b6a0-7c00-7000-8000-0000000000d1`;
+  const TOKEN = "signed-logo-token-1";
+  const LINK = `/object/sign/logos/${LOGO_PATH}?token=${TOKEN}`;
+  const MB = 1024 * 1024;
+
+  type Read = (input: { bucket: string; path: string; signal: AbortSignal }) => Promise<Uint8Array>;
+
+  /** Signs on POST; the GET of the link answers what `file` gives. */
+  function setup(file: () => Response, sign = () => Response.json({ signedURL: LINK })) {
+    const calls: {
+      method: string;
+      url: string;
+      headers: Headers;
+      redirect: string | undefined;
+      signal: AbortSignal | null | undefined;
+    }[] = [];
+    /** Set to the call that never answers until its own signal stops it. */
+    const hang: { on?: "POST" | "GET" } = {};
+    const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      calls.push({
+        method,
+        url: String(input),
+        headers: new Headers(init?.headers),
+        redirect: init?.redirect,
+        signal: init?.signal,
+      });
+      if (method === hang.on) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        });
+      }
+      return method === "POST" ? sign() : file();
+    };
+    const make = storageIntegration.createLogoReader;
+    const reader = make(
+      loadConfig({
+        ...required,
+        STORAGE_PROVIDER: "supabase",
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+        SUPABASE_SECRET_KEY: SECRET_KEY,
+      }),
+      { fetch: fetch as typeof globalThis.fetch },
+    ) as unknown as { read: Read };
+    const read = (
+      bucket = "logos",
+      path = LOGO_PATH,
+      signal: AbortSignal = new AbortController().signal,
+    ) => reader.read({ bucket, path, signal });
+    return { read, calls, hang };
+  }
+
+  it("Given the logo reader, when it reads bytes, then it sends the key only to sign, never to the link, and follows no redirect", async () => {
+    const { read, calls } = setup(() => new Response(new Uint8Array([1, 2, 3])));
+
+    const bytes = await read();
+
+    expect([...bytes]).toEqual([1, 2, 3]);
+    expect(calls.map((call) => call.method)).toEqual(["POST", "GET"]);
+    expect(calls[0]?.headers.get("apikey")).toBe(SECRET_KEY);
+    const [, get] = calls;
+    expect(get?.url).toBe(`${SUPABASE_URL}/storage/v1${LINK}`);
+    expect([...(get?.headers.values() ?? [])].join(" ")).not.toContain(SECRET_KEY);
+    expect(get?.headers.has("apikey")).toBe(false);
+    expect(get?.headers.has("authorization")).toBe(false);
+    expect(["error", "manual"]).toContain(get?.redirect);
+
+    const moved = setup(
+      () => new Response(null, { status: 302, headers: { location: "https://elsewhere.test/x" } }),
+    );
+    await expect(moved.read()).rejects.toThrow();
+    expect(moved.calls).toHaveLength(2);
+  });
+
+  it.each([
+    ["another bucket", "job-media", LOGO_PATH],
+    ["an empty bucket", "", LOGO_PATH],
+    ["one folder up", "logos", `${BUSINESS}/../secret`],
+    ["an extra part", "logos", `${LOGO_PATH}/x`],
+    ["one uuid", "logos", BUSINESS],
+  ])(
+    "Given any bucket but logos, or a path that is not two uuids, when it reads bytes, then it is refused before a call (%s)",
+    async (_case, bucket, path) => {
+      const { read, calls } = setup(() => new Response("x"));
+
+      const reading = read(bucket, path);
+
+      await expect(reading).rejects.toBeInstanceOf(StorageRefused);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["the sign call", "POST", 1],
+    ["the file call", "GET", 2],
+  ] as const)(
+    "Given Storage never answers, when the signal stops, then the read ends as unavailable: both calls get the signal (%s)",
+    async (_case, method, count) => {
+      const { read, calls, hang } = setup(() => new Response("x"));
+      hang.on = method;
+      const stop = new AbortController();
+
+      const reading = failureOf(read("logos", LOGO_PATH, stop.signal));
+      await vi.waitFor(() => expect(calls).toHaveLength(count));
+      stop.abort();
+
+      expect(await reading).toBeInstanceOf(StorageUnavailable);
+      expect(calls.map((call) => call.signal)).toEqual(Array(count).fill(stop.signal));
+    },
+  );
+
+  const answer = (status: number, error: string) => () =>
+    Response.json({ statusCode: "404", error, message: `no ${LOGO_PATH}` }, { status });
+  const file = () => new Response("x");
+  it.each([
+    ["sign, 400 with 404 in the body", [file, answer(400, "not_found")], 404],
+    ["sign, 404", [file, answer(404, "not_found")], 404],
+    ["file, 400 with 404 in the body", [answer(400, "not_found")], 404],
+    ["no such bucket", [file, answer(400, "Bucket not found")], 400],
+    ["no right", [() => new Response("no", { status: 403 })], 403],
+  ] as const)(
+    "Given Storage no longer has the file, when it reads bytes, then it is refused with status 404; any other refusal keeps its own (%s)",
+    async (_case, [fileAnswer, signAnswer], status) => {
+      const error = await failureOf(setup(fileAnswer, signAnswer).read());
+
+      expect(error).toBeInstanceOf(StorageRefused);
+      expect(error).toMatchObject({ status });
+      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(LOGO_PATH);
+    },
+  );
+
+  it("Given a file over 2 MB, when it reads bytes, then it stops reading and throws; no error names the link or path", async () => {
+    let sent = 0;
+    let parts = 0;
+    /** `total` bytes in quarter megabytes; no length is told up front. */
+    const fileOf = (total: number) => () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            const size = Math.min(MB / 4, total - sent);
+            if (size === 0) return controller.close();
+            sent += size;
+            parts += 1;
+            controller.enqueue(new Uint8Array(size));
+          },
+        }),
+      );
+    const atLimit = await setup(fileOf(2 * MB)).read();
+    sent = 0;
+    parts = 0;
+
+    const error = await failureOf(setup(fileOf(20 * MB)).read());
+
+    expect(atLimit.byteLength).toBe(2 * MB);
+    expect(parts).toBeLessThan(12);
+    const shown = `${error.message} ${error.stack} ${JSON.stringify(error)} ${String(error.cause)}`;
+    for (const part of [LOGO_PATH, BUSINESS, TOKEN, SUPABASE_URL, SECRET_KEY]) {
+      expect(shown).not.toContain(part);
+    }
+  });
 });

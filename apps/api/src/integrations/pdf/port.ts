@@ -22,17 +22,24 @@ export interface BuiltPdf {
   bytes: Uint8Array;
   /** Characters the font has no letter for; each prints as "?". */
   missing: number;
+  /** Why the file has the business name only although it got a logo. Not set: it is drawn. */
+  logoLeftOut?: "logo_not_drawn" | "logo_too_big";
+  /** Set when drawing the logo threw: the error's class name only, safe to log. */
+  logoError?: string;
 }
 
 export interface PdfWriter {
-  /** Throws PdfTooBig when the file is over PDF_MAX_BYTES. */
-  write(document: PdfDocument): Promise<BuiltPdf>;
+  /**
+   * `logo`: the bytes of a PNG or JPG, not trusted. One that can't be used never stops the file.
+   * Throws PdfTooBig when the file is over PDF_MAX_BYTES without a logo too.
+   */
+  write(document: PdfDocument, logo?: Uint8Array | null): Promise<BuiltPdf>;
 }
 
 /** Same as the `invoices` bucket and the email attachments take. */
 export const PDF_MAX_BYTES = 1024 * 1024;
 
-/** The same document always gives the same file, so trying again can't help. */
+/** The same document and logo always give the same file, so trying again can't help. */
 export class PdfTooBig extends Error {
   override name = "PdfTooBig";
   /** Safe to log. Callers read it by its shape. */

@@ -47,8 +47,8 @@ export interface StorageWriter {
 }
 
 /**
- * Signs short read links of business logos for the logo link in customer emails and the receipt
- * page (B148), where no person's token exists. Read only, `logos` only. The real adapter uses
+ * Reads business logos where no person's token exists: short read links for the logo link in
+ * customer emails and the receipt page (B148), and the bytes for an invoice PDF (B454). Read only, `logos` only. The real adapter uses
  * the secret key (B318, #574); without it the reader is `off`.
  */
 export interface LogoReader {
@@ -57,7 +57,13 @@ export interface LogoReader {
   /** The https origin the signed links point to, for the receipt page CSP; null when off. */
   readonly origin: string | null;
   signRead(input: { bucket: string; path: string; seconds: number }): Promise<SignedLink>;
+  /** The whole file, at most LOGO_MAX_BYTES. The key only signs; the file comes from the link.
+   * StorageRefused with status 404: the file is gone. */
+  read(input: { bucket: string; path: string; signal: AbortSignal }): Promise<Uint8Array>;
 }
+
+/** What the `logos` bucket takes. */
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 
 /** How long Supabase keeps a signed upload link (not settable). */
 export const UPLOAD_LINK_SECONDS = 2 * 60 * 60;
