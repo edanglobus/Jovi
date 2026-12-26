@@ -11,6 +11,12 @@ coverage/
 !.env.example
 *.pem
 *.key
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+credentials.json
 
 # Expo
 .expo/

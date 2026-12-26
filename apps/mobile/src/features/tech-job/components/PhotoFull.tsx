@@ -1,5 +1,6 @@
 // The kept close photo full size (B67): a plain full-screen view; a tap or Close leaves.
-import { LegacyButton as Button, colors, space } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button } from "@jovi/ui";
 import { Image, Modal, Pressable, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
@@ -16,13 +17,20 @@ export function PhotoFull({ uri, onClose }: { uri: string | null; onClose: () =>
         >
           {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="contain" /> : null}
         </Pressable>
-        <Button variant="tinted" label={t("close.photo.closeFull")} onPress={onClose} />
+        <Button variant="secondary" onPress={onClose}>
+          {t("close.photo.closeFull")}
+        </Button>
       </SafeAreaView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, gap: space.lg, padding: space.lg, backgroundColor: colors.ink },
+  screen: {
+    flex: 1,
+    gap: tokens.space[4],
+    padding: tokens.space[4],
+    backgroundColor: tokens.color.semantic.text.primary,
+  },
   photo: { flex: 1 },
 });
