@@ -16,7 +16,7 @@ export interface CloseTax {
 export function useCloseTax(input: {
   businessId: string;
   userId: string | null;
-  /** The job's own rate; undefined: not asked, as for a canceled job. */
+  /** The job's own rate; null: it has none; undefined: not known, or a canceled job. */
   jobRate: number | null | undefined;
   form: CloseForm;
 }) {
@@ -33,9 +33,10 @@ export function useCloseTax(input: {
     ...form,
     taxText: form.taxText ?? taxRateText(jobRate ?? saved.data),
   };
+  const isUnread = (isUntyped && !waits) || (jobRate === undefined && form.taxText === null);
   const tax: CloseTax = {
     value: filled.taxText ?? "",
-    hint: t(isUntyped && !waits ? "close.taxUnread" : "newJob.tax.hint"),
+    hint: t(isUnread ? "close.taxUnread" : "newJob.tax.hint"),
     error: taxInvalid(filled) ? t("newJob.problem.taxInvalid") : undefined,
   };
   return { filled, tax, waits };

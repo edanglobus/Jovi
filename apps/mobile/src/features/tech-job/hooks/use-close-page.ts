@@ -31,6 +31,8 @@ export function useClosePage(
   mode: CloseMode,
   /** Set when an owner closes a tech's job (B522); null: the person closes their own. */
   seen: SeenTech | null = null,
+  /** The job's tax rate from the page that opened this one (B720); undefined: the job page holds it. */
+  pageRate?: number | null,
 ) {
   const userId = useSignedIn()?.userId ?? null;
   const techId = seen?.techId ?? userId;
@@ -49,8 +51,7 @@ export function useClosePage(
   const { filled, tax, waits } = useCloseTax({
     businessId,
     userId,
-    // An owner's page has no work read of the tech's job: it brings the rate.
-    jobRate: mode === "canceled" ? undefined : ((seen ?? work?.job)?.taxBasisPoints ?? null),
+    jobRate: mode === "canceled" ? undefined : jobRateOf(pageRate, work),
     form,
   });
   const preview = useClosePreview(businessId, jobId, filled, techId);
@@ -110,6 +111,10 @@ export function useClosePage(
 }
 
 export type ClosePage = ReturnType<typeof useClosePage>;
+
+/** null: nobody set one; undefined: not known here, so the saved rate must not take its place. */
+const jobRateOf = (pageRate: number | null | undefined, work: JobWork | null) =>
+  pageRate !== undefined || !work ? pageRate : (work.job.taxBasisPoints ?? null);
 
 /** The job as the job page under this sheet holds it: its number and the saved email. */
 function useOpenJob(businessId: string, jobId: string, userId: string | null): JobWork | null {

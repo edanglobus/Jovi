@@ -16,8 +16,6 @@ import { noSplitLine, paidLines, taxLines } from "./close-send";
 export interface SeenTech {
   techId: string;
   name: string;
-  /** The job's tax rate as they saw it (B720). */
-  taxBasisPoints: number | null;
 }
 
 const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);

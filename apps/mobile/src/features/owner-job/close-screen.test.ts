@@ -301,15 +301,73 @@ describe("tax on the close form", () => {
     expect(tax(other)?.value).toBe("7%");
   });
 
-  it("Given the owner said no tax on this job, then Tax is empty, the saved rate is not asked and none is sent", async () => {
+  it("Given the owner said no tax on this job, then Tax is 0%, the saved rate is not asked and none is sent", async () => {
     jobRate = 0;
     const page = await openPage();
+    const start = tax(page)?.value;
     await fill(page, "cash");
     await page.press("Close job · $100.00");
 
-    expect(tax(page)?.value ?? "").toBe("");
+    expect(start).toBe("0%");
     expect(api.asked("getBusinessTaxRate")).toEqual([]);
     expect(sentRates("closeJob")).toEqual([undefined]);
+  });
+
+  it.each([
+    ["8.25%", 825, "8.25%"],
+    ["no tax", 0, "0%"],
+    ["none", null, "7%"],
+  ])(
+    "Given the owner's own job with the rate %s, then Tax starts with it, the saved one only for none",
+    async (_, rate, shown) => {
+      tech = { techId: OWNER, techName: "Olive" };
+      jobRate = rate;
+
+      const page = await openPage();
+      expect(tax(page)?.value).toBe(shown);
+    },
+  );
+
+  describe("a tech closes their own job from the job page", () => {
+    const work = (rate: number | null) => {
+      const { client } = seen as unknown as {
+        client: { setQueryData: (key: unknown[], data: unknown) => void };
+      };
+      const job = { ...arrived, techId: DANI, taxBasisPoints: rate };
+      client.setQueryData(["jobWork", BUSINESS, JOB, DANI], {
+        value: { job, customer: { name: "Sarah", phone: null, email: null } },
+      });
+    };
+    const openClose = () =>
+      open(() => CloseJobScreen({ businessId: BUSINESS, jobId: JOB, mode: "done" }));
+
+    beforeEach(() => signInAs(DANI));
+
+    it.each([
+      ["8.25%", 825, "8.25%", 825],
+      ["no tax", 0, "0%", undefined],
+      ["none", null, "7%", 700],
+    ])(
+      "Given the job's rate is %s, then Tax starts right and the close sends that",
+      async (_, rate, shown, sent) => {
+        work(rate);
+        const page = await openClose();
+        const start = tax(page)?.value;
+        await fill(page, "cash");
+        await pressClose(page);
+
+        expect(start).toBe(shown);
+        expect(sentRates("closeJob")).toEqual([sent]);
+      },
+    );
+
+    it("Given the job is not known here, then the saved rate does not take its place and the field says so", async () => {
+      const page = await openClose();
+
+      expect(tax(page)?.value).toBe("");
+      expect(tax(page)?.hint).toContain("Couldn't read the saved tax rate");
+      expect(api.asked("getBusinessTaxRate")).toEqual([]);
+    });
   });
 
   it("Given an amount and a rate, then the form says the tax and what the customer pays, the button has the total, and the close says price, tax and total", async () => {

@@ -364,7 +364,10 @@ describe("Past job Money card (B316)", () => {
   it("Given a job closed with tax, then the price, the tax and the total show, and the business's side has the tax; at 0 it is as before", () => {
     const parts = { partsByTechCents: 0, techCutCents: 5250, businessCutCents: 9750 };
 
-    const rows = moneyRows(money({ ...parts, taxBasisPoints: 825, taxCents: 1238 }));
+    const taxed = money({ ...parts, taxBasisPoints: 825, taxCents: 1238 });
+    const rows = moneyRows(taxed);
+
+    expect(moneyCard(moneyRead(taxed))).toMatchObject({ subtitle: "How the $162.38 was split" });
 
     expect(rows.map(({ label, value }) => `${label} ${value}`)).toEqual([
       "Price $150.00",
