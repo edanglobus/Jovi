@@ -16,6 +16,8 @@ const peek = (parts: Partial<JobPercentPeek> = {}): JobPercentPeek => ({
   jobPercent: null,
   jobTypePercent: null,
   techOwns: false,
+  jobTaxBasisPoints: null,
+  techSharesTax: false,
   techPercent: 40,
   businessPercent: 35,
   techName: "Dani",
@@ -180,5 +182,21 @@ describe("previewJobPercent when the tech is an owner", () => {
 
     expect([result.followPercent, result.percent]).toEqual([0, 0]);
     expect(result.split).toEqual({ netCents: 20000, techCutCents: 0, businessKeepsCents: 20000 });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
+describe("previewJobPercent with tax", () => {
+  it("Given a job with a rate, when the business splits the tax, then the tech's cut has their part of it; else it is as without tax", async () => {
+    const cutOf = async (techSharesTax: boolean) => {
+      const { preview } = setup({
+        outcome: "ready",
+        peek: peek({ quotedPriceCents: 10000, jobTaxBasisPoints: 800, techSharesTax }),
+      });
+      return okValue(await preview()).split;
+    };
+
+    expect(await cutOf(false)).toMatchObject({ techCutCents: 4000, businessKeepsCents: 6000 });
+    expect(await cutOf(true)).toMatchObject({ techCutCents: 4320, businessKeepsCents: 5680 });
   });
 });

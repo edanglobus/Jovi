@@ -136,7 +136,7 @@ select is(
     'tech_name', 'Dani', 'business_name', 'Bright Home',
     'tech_share_cents', 6525, 'business_share_cents', 8475,
     'parts_by_tech_cents', 2500, 'parts_by_business_cents', 1000,
-    'receipt_sent_at', null)),
+    'receipt_sent_at', null, 'tax_basis_points', null, 'tax_cents', 0)),
   'Given parts paid by both the tech and the business, when the owner asks, then each payer''s parts are answered apart with the saved amount, method, payer, percent, names and shares'
 );
 

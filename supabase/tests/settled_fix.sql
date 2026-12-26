@@ -187,7 +187,7 @@ select pg_temp.settle(pg_temp.bob_locks(), pg_temp.bob());
 select pg_temp.as_caller(pg_temp.olive());
 select is(
   jobs.correct_view(pg_temp.key_pro(), pg_temp.job('c1')),
-  '{"outcome": "ready", "tech_percent": 30, "paid_to": "business", "parts": [{"cost_cents": 1000, "paid_by": "business"}]}'::jsonb,
+  '{"outcome": "ready", "tech_percent": 30, "paid_to": "business", "parts": [{"cost_cents": 1000, "paid_by": "business"}], "tech_shares_tax": false, "tax_basis_points": null}'::jsonb,
   'Given a settled job, when it is read through jobs.correct_view, then the answer is ready with its percent, payer and parts'
 );
 

@@ -4,9 +4,16 @@
 // paid call (B29). Any failure answers null: the job still saves.
 import { randomUUID } from "node:crypto";
 import type { AddressPlace } from "@jovi/shared";
-import { AppError } from "../../../platform/errors";
+import { failureReason } from "../../../platform/errors";
 import type { Logger } from "../../../platform/logger";
-import type { AddressFinder, JobCreateCheck, JobIdCheck, JobIdState, PickedPlaces } from "./ports";
+import type {
+  AddressFinder,
+  AddressLookupFailure,
+  JobCreateCheck,
+  JobIdCheck,
+  JobIdState,
+  PickedPlaces,
+} from "./ports";
 
 /** create pays only for a job id no job has; edit only for a live job of the business. */
 export type PlaceFor = { jobId: string; action: "create" | "edit" };
@@ -20,12 +27,12 @@ export type PlaceLookup = (
 
 const pays: Record<PlaceFor["action"], JobIdState> = { create: "free", edit: "here" };
 
-/** A short reason for the log: an error code, never the message (it may hold the place). */
-export const failureReason = (error: unknown): string => {
-  if (error instanceof AppError) return error.code;
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === "string" && /^\w{1,40}$/.test(code) ? code : "unknown";
-};
+function logLookupFailed(logger: Pick<Logger, "warn" | "error">, reason: AddressLookupFailure) {
+  // What the plan asked for, not a fault (B678).
+  if (reason === "not_in_plan" || reason === "search_off") return;
+  if (reason === "not_allowed") logger.error("job place lookup failed", { reason });
+  else logger.warn("job place lookup failed", { reason });
+}
 
 export const placeLookup =
   ({
@@ -59,11 +66,12 @@ export const placeLookup =
       logger.warn("job place pick not read", { reason: failureReason(error) });
     }
     // The phone's search session ended at its pick, so this lookup starts its own.
-    const found = await addresses.resolve({ placeId, sessionToken: randomUUID() });
+    const found = await addresses.resolve(
+      { userId, businessId },
+      { placeId, sessionToken: randomUUID() },
+    );
     if (!found.ok) {
-      if (found.error === "not_allowed")
-        logger.error("job place lookup failed", { reason: found.error });
-      else logger.warn("job place lookup failed", { reason: found.error });
+      logLookupFailed(logger, found.error);
       return null;
     }
     if (!found.value) return null;

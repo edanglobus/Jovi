@@ -677,3 +677,52 @@ describe("Permissions (web Edit job)", () => {
     expect(document.body.textContent).toContain("This job can't be edited anymore.");
   });
 });
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (What people see)
+describe("address search is off in Edit job (B678)", () => {
+  const OFF_HINT = "Suggestions are off right now. Type the street, city and ZIP.";
+  const address = () => drawer()?.querySelector<HTMLInputElement>('input[name="address"]');
+  const line = () => {
+    const id = address()?.getAttribute("aria-describedby");
+    return id ? words(document.getElementById(id)) : "";
+  };
+  async function typeAddress(text: string) {
+    const one = address();
+    if (!one) throw new Error("no address");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(one, text);
+      one.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await settle();
+  }
+
+  it("Given no address searches left, when an address is typed, then the hint shows and the job saves", async () => {
+    await openEdit();
+    api.answers.suggestAddresses = () => failed(503, "address_search_off");
+    api.answers.editJob = () => ok({ job: {}, techNotified: true });
+
+    await typeAddress("9 Oak Ave");
+    const said = line();
+    await press(inDrawer("Save changes"));
+
+    expect(said).toBe(OFF_HINT);
+    expect(edits().map((one) => one.body)).toEqual([{ businessId: A, address: "9 Oak Ave" }]);
+  });
+
+  it("Given the hint shows, when suggestions come again and a row is picked, then it is gone", async () => {
+    await openEdit();
+    api.answers.suggestAddresses = () => failed(503, "address_search_off");
+    await typeAddress("9 oak");
+    const before = line();
+
+    api.answers.suggestAddresses = () =>
+      ok({ suggestions: [{ placeId: "p9", mainText: "9 Oak Ave", secondaryText: "Dallas" }] });
+    await typeAddress("9 oak a");
+    await press(drawer()?.querySelector<HTMLElement>('[data-place="p9"]'));
+
+    expect(before).toBe(OFF_HINT);
+    expect(address()?.value).toBe("9 Oak Ave, Dallas");
+    expect(line()).toBe("");
+  });
+});

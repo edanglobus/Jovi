@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt (acceptance "API"), B717. Runs with
 // `pnpm test:db`. The SQL rules are in supabase/tests/owner_sends_receipt.sql.
 import { randomUUID } from "node:crypto";
-import type { ApiError, JobDetail, Receipt } from "@jovi/shared";
+import { type ApiError, type JobDetail, type Receipt, receiptView } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createFakeEmailSender,
@@ -283,17 +283,47 @@ describe("POST /v1/jobs/{jobId}/send-receipt (B717)", () => {
     expect((await detailOf(app, open)).receipt).toBeNull();
   }, 30_000);
 
-  it("Given a sixth send for a job in an hour, then the answer is 429 and nothing goes out", async () => {
+  it("Given a sixth send for a job in an hour, then the answer is 429, nothing goes out, and the ask and the typed email are undone", async () => {
     const { app, receipts } = withEmail();
     const s = await doneJob(app);
     for (let sent = 0; sent < 5; sent += 1) {
       expect((await sendReceipt(app, s)).status).toBe(200);
     }
+    const before = (await detailOf(app, s)).receipt;
 
-    const sixth = await sendReceipt(app, s);
+    const sixth = await sendReceipt(app, s, { customerEmail: "sixth@example.com" });
 
     expect(await refusalOf(sixth)).toEqual([429, "rate_limited"]);
     expect(receipts()).toHaveLength(5);
+    expect((await detailOf(app, s)).receipt).toEqual(before);
+    expect(before?.to).toBe("maria@example.com");
+  });
+
+  // The day is written twice: NO_OUTCOME_MS in receiptView, and messaging.ask_receipt.
+  it("Given an ask with no outcome, then the button is back at the same moment the API takes a new ask", async () => {
+    const { app } = withEmail();
+    const s = await doneJob(app);
+    const askedAgo = async (minutes: number) => {
+      await db.admin`
+        insert into messaging.receipt_sends (business_id, job_id, asked_at)
+        values (${s.businessId}, ${s.jobId}, now() - make_interval(mins => ${minutes}))
+        on conflict (business_id, job_id) do update
+          set asked_at = excluded.asked_at, sent_at = null, waits_until = null, failed_at = null`;
+      const view = receiptView(
+        await detailOf(app, s),
+        ["job.change_amount_after_close"],
+        new Date(),
+      );
+      const [mark] = await db.admin<{ at: Date }[]>`
+        select asked_at as at from messaging.receipt_sends where job_id = ${s.jobId}`;
+      expect((await sendReceipt(app, s)).status).toBe(200);
+      const [now] = await db.admin<{ at: Date }[]>`
+        select asked_at as at from messaging.receipt_sends where job_id = ${s.jobId}`;
+      return [view?.state, now?.at.getTime() !== mark?.at.getTime()];
+    };
+
+    expect(await askedAgo(24 * 60 - 5)).toEqual(["onItsWay", false]);
+    expect(await askedAgo(24 * 60 + 5)).toEqual(["never", true]);
   });
 
   it("Given a tech, then 403 permission_denied; given the owner of business B, then 404; nothing goes out", async () => {

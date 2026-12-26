@@ -68,7 +68,7 @@ $$;
 
 select has_function(
   'identity', 'update_business',
-  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean', 'smallint', 'boolean', 'integer', 'boolean'],
+  array['uuid', 'text', 'text', 'boolean', 'text', 'jsonb', 'boolean', 'jsonb', 'boolean', 'smallint', 'boolean', 'integer', 'boolean', 'boolean'],
   'Given the database, when the business details function is looked up, then identity.update_business takes google_place and clear_google_place'
 );
 

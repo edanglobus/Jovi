@@ -47,6 +47,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
+- `api` answers `session_ended`, with no `status`, once the person who called has left (B697). It is not a refusal: a write may have
+  landed, so code that keeps work on the phone treats it like no network
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
@@ -163,7 +165,13 @@ npx expo-doctor              # diagnose dependency and config issues
 - `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
   `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
   (`uniwind-colors.js`, B575). The contract's docs (`summary`, `when`, `.describe()`, `buildOpenApi`) are empty
-  there too (`without-api-docs.js`, B624)
+  there too (`smaller-code.js`, B624)
+- Also not on the phone (B715): zod's JSON Schema writer, so a schema's own limits (`name.minLength`, `cents.minValue`)
+  throw there ("processors.… is not a function"; `["~standard"]` too), and react-native-svg's `SvgXml`, `SvgUri` and filters. `scripts/phone-size-cuts.test.mjs` guards both
+- What fills the bundle (B715, 5.83 MB): our screens 1.2 MB, pictures 0.83, react-native 0.7, expo-router 0.6, `@jovi/shared` 0.3.
+  Every function costs about 48 bytes on top of its code, and Expo makes one per exported name. So a door that only has
+  `export { a, b } from "./file"` lines becomes one loop (`smaller-code.js`, 57 KB less): keep other code, `as` and `*` out of
+  big doors
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:

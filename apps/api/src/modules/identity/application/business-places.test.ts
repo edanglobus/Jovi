@@ -19,8 +19,8 @@ const liveAllows: BusinessManageCheck = { check: async () => undefined };
 function search(answer: Awaited<ReturnType<BusinessPlaceSearch["suggest"]>>) {
   const calls: unknown[] = [];
   const places: BusinessPlaceSearch = {
-    suggest: async (input) => {
-      calls.push(input);
+    suggest: async (...asked) => {
+      calls.push(asked);
       return answer;
     },
   };
@@ -37,10 +37,16 @@ describe("suggest business places use case", () => {
     });
 
     expect(result).toEqual({ ok: true, value: [1, 2, 3, 4, 5].map(place) });
-    expect(calls).toEqual([{ text: "Bright Home", sessionToken: TOKEN }]);
+    // B678: who asks and for which business come first, for the check that counts it.
+    expect(calls).toEqual([
+      [
+        { userId: OLIVE, businessId: BUSINESS },
+        { text: "Bright Home", sessionToken: TOKEN },
+      ],
+    ]);
   });
 
-  it.each(["not_allowed", "unavailable"] as const)(
+  it.each(["not_allowed", "unavailable", "not_in_plan", "search_off"] as const)(
     "Given Places fails with %s, when the owner searches, then the use case answers that reason",
     async (reason) => {
       const { places } = search({ ok: false, error: reason });

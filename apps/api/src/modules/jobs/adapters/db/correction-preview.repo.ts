@@ -15,6 +15,9 @@ const peekAnswer = z.discriminatedUnion("outcome", [
       business_share_cents: cents(),
       tech_percent: z.int(),
       paid_to: z.enum(moneyParties),
+      tax_basis_points: z.int().nullable(),
+      tax_cents: cents(),
+      tech_shares_tax: z.boolean(),
       parts: z.array(z.object({ cost_cents: cents(), paid_by: z.enum(moneyParties) })),
     })
     .transform(
@@ -26,6 +29,9 @@ const peekAnswer = z.discriminatedUnion("outcome", [
           businessShareCents: v.business_share_cents,
           techPercent: v.tech_percent,
           paidTo: v.paid_to,
+          taxBasisPoints: v.tax_basis_points,
+          taxCents: v.tax_cents,
+          techSharesTax: v.tech_shares_tax,
           parts: v.parts.map((p) => ({ costCents: p.cost_cents, paidBy: p.paid_by })),
         },
       }),

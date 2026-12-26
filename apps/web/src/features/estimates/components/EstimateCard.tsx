@@ -31,10 +31,13 @@ export function EstimateCard({
   businessId,
   jobId,
   status,
+  linkBusiness,
 }: {
   businessId: string;
   jobId: string;
   status: JobStatus;
+  /** For the page's link (B708). */
+  linkBusiness?: string | undefined;
 }) {
   const held = useQuery(estimateQuery(businessId, jobId));
   // null: refused. A closed job with none has nothing to show or make.
@@ -45,7 +48,7 @@ export function EstimateCard({
       <CardBody
         held={held.data}
         failed={held.isError}
-        jobId={jobId}
+        href={estimateHref(jobId, linkBusiness)}
         canEdit={isJobOpen(status)}
         onRetry={() => void held.refetch()}
       />
@@ -56,13 +59,13 @@ export function EstimateCard({
 function CardBody({
   held,
   failed,
-  jobId,
+  href,
   canEdit,
   onRetry,
 }: {
   held: HeldEstimate | undefined;
   failed: boolean;
-  jobId: string;
+  href: string;
   canEdit: boolean;
   onRetry: () => void;
 }) {
@@ -89,7 +92,6 @@ function CardBody({
   const label = estimate
     ? t(estimate.status === "draft" && canEdit ? "estimates.edit" : "estimates.view")
     : t("estimates.create");
-  const href = estimateHref(jobId);
   const mark = emailMark(markedEstimate(held));
   return (
     <>

@@ -20,6 +20,8 @@ const viewAnswer = z.discriminatedUnion("outcome", [
       outcome: z.literal("ready"),
       tech_percent: z.int(),
       paid_to: z.enum(moneyParties),
+      tax_basis_points: z.int().nullable(),
+      tech_shares_tax: z.boolean(),
       parts: z.array(z.object({ cost_cents: z.int(), paid_by: z.enum(moneyParties) })),
     })
     .transform((v) => ({
@@ -27,6 +29,8 @@ const viewAnswer = z.discriminatedUnion("outcome", [
       view: {
         techPercent: v.tech_percent,
         paidTo: v.paid_to,
+        taxBasisPoints: v.tax_basis_points,
+        techSharesTax: v.tech_shares_tax,
         parts: v.parts.map((p) => ({ costCents: p.cost_cents as Cents, paidBy: p.paid_by })),
       },
     })),
@@ -50,6 +54,7 @@ const moneyJson = (money: CorrectMoney, reason: string) =>
   JSON.stringify({
     reason,
     amount_cents: money.amountCents,
+    tax_basis_points: money.taxBasisPoints,
     tech_percent: money.techPercent,
     tech_share_cents: money.techShareCents,
     business_share_cents: money.businessShareCents,
