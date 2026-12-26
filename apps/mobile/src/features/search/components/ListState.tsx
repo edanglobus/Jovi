@@ -32,7 +32,12 @@ export function ListState({
   refetch: () => void;
   clear: () => void;
 }) {
-  const { title, action, pose } = state === "empty" ? emptyCard(filters) : stateCard(state);
+  const {
+    title,
+    action,
+    pose,
+    body: own,
+  } = state === "empty" ? emptyCard(filters) : stateCard(state);
   if (pose && state === "empty") return <NoJobs words={title} />;
   if (pose) {
     return (
@@ -55,7 +60,7 @@ export function ListState({
       inline
       tone={tone}
       title={title}
-      body={second ? t(second) : null}
+      body={own ?? (second ? t(second) : null)}
       action={
         action && {
           label: action.label,

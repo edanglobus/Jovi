@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-23-1646-phone-jobs-v4 (B505): the Jobs tab's chips, what it asks, its groups,
 // row words and buttons. The API picks, orders and counts; this only says it. The screen: jobs-screen.test.ts.
 //
-// Assumed door (`./jobs-tab`). TabFilters is { quick: "needs_you" | "in_progress" | null, picks, q }; the
+// Assumed door (`./jobs-tab`). TabFilters is { quick: "needs_you" | "in_progress" | "unpaid" | null, picks, q }; the
 // Canceled chip is `picks.status === "canceled"`. View is { now, businessId, businesses, me }.
 //   noFilters(); pressChip(id, filters); applyPicks(filters, picks)   the next TabFilters
 //   jobsChips(ctx, businesses, filters, needsYouJobs)   { id, label, on }[] for FilterChips
@@ -18,12 +18,12 @@ import {
   onePage,
 } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { en } from "../../i18n/en";
 import { jobRowRoute, type Me } from "../job-words";
 import {
   allowedFilters,
   applyPicks,
   emptyCard,
+  isQuickChip,
   isQuiet,
   jobGroups,
   jobsAsk,
@@ -41,7 +41,7 @@ const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a1";
 const CARLOS = "0193b6a0-7c00-7000-8000-0000000000a2";
 const PHONE = "+12145550142";
-const OWNER = ["job.view_all", "job.assign", "team.manage", "customer.view"];
+const OWNER = ["job.view_all", "job.assign", "job.close", "team.manage", "customer.view"];
 const TECH = ["job.accept", "job.update_status", "job.close"];
 
 // Wednesday 2026-12-23, 3:00 PM in Chicago (UTC-6).
@@ -312,7 +312,7 @@ describe("chips, search and filters", () => {
 
     expect(ask).toEqual({
       kind: "table",
-      body: { businessId: A, statuses: ["on_the_way", "arrived"] },
+      body: { businessId: A, withUnpaid: true, statuses: ["on_the_way", "arrived"] },
     });
     expect(chipsOn(pressed)).toEqual(["In progress"]);
   });
@@ -322,7 +322,10 @@ describe("chips, search and filters", () => {
 
     const ask = jobsAsk(ctx, owner, pressed, "next");
 
-    expect(ask).toEqual({ kind: "table", body: { businessId: A, needsYou: true, cursor: "next" } });
+    expect(ask).toEqual({
+      kind: "table",
+      body: { businessId: A, withUnpaid: true, needsYou: true, cursor: "next" },
+    });
     expect(labels(owner, pressed, 3)).toContain("Needs you 3");
     expect(labels(owner, pressed, 0)).toContain("Needs you");
     expect(labels(owner, pressed, undefined)).toContain("Needs you");
@@ -360,6 +363,7 @@ describe("chips, search and filters", () => {
     expect(shown).toEqual({ quick: null, picks: cashThisWeek, q: "ross" });
     expect(jobsAsk(ctx, owner, fromSet).body).toEqual({
       businessId: A,
+      withUnpaid: true,
       q: "ross",
       statuses: ["canceled"],
     });
@@ -373,9 +377,9 @@ describe("chips, search and filters", () => {
     );
 
     expect(searched).toEqual([
-      { businessId: A, q: "Linda" },
-      { businessId: A, q: "214 555" },
-      { businessId: A, q: "Ross Ave" },
+      { businessId: A, withUnpaid: true, q: "Linda" },
+      { businessId: A, withUnpaid: true, q: "214 555" },
+      { businessId: A, withUnpaid: true, q: "Ross Ave" },
     ]);
   });
 
@@ -386,37 +390,29 @@ describe("chips, search and filters", () => {
 
     expect(ask.body).toEqual({
       businessId: A,
+      withUnpaid: true,
       q: "Ross",
       techIds: [DANI],
       statuses: ["on_the_way", "arrived"],
     });
   });
 
-  it("Given filters picked, then a chip per pick follows the four, and Filters with its count is last", () => {
+  it("Given filters picked, then a chip per pick follows the five, and Filters with its count is last", () => {
     const none = labels(owner, noFilters(), 0);
     const picked = labels(owner, filters({ picks: cashThisWeek }), 0);
 
-    expect(none).toEqual(["All", "Needs you", "In progress", "Canceled", "Filters"]);
+    expect(none).toEqual(["All", "Needs you", "In progress", "Unpaid", "Canceled", "Filters"]);
     expect(picked).toEqual([
       "All",
       "Needs you",
       "In progress",
+      "Unpaid",
       "Canceled",
       "This week",
       "Dani",
       "Cash",
       "Filters · 3",
     ]);
-  });
-
-  it("Given B373 is not built, when Jobs shows, then there is no Unpaid chip and no Mark paid", () => {
-    const shown = labels(owner, noFilters(), 3);
-    const done = rowOf(job({ status: "done", amountCents: 9500 }));
-    const words = Object.entries(en).filter(([key]) => key.startsWith("search."));
-
-    expect(shown).not.toContain("Unpaid");
-    expect(done.button).toBeNull();
-    expect(JSON.stringify(words)).not.toMatch(/unpaid|mark paid/i);
   });
 
   it("Given an owner with nothing narrowed, then no totals line shows; with a search, chip or pick it does", () => {
@@ -433,6 +429,163 @@ describe("chips, search and filters", () => {
     expect(line).toBeNull();
     // The money is the done jobs', without the quotes.
     for (const one of lines) expect(one).toEqual({ jobs: "23 jobs", total: "$2,980 total" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0615-phone-unpaid (B589).
+describe("unpaid invoices", () => {
+  const owes = (totalCents: number) => ({ id: "invoice-1", number: 1042, totalCents });
+  const unpaidDone = (parts: Partial<JobsTableRow> = {}) =>
+    job({
+      status: "done",
+      customerName: "Grace Kim",
+      jobType: { name: "Lock change", icon: "lock" },
+      day: "2026-12-19",
+      start: "2026-12-19T16:00:00.000Z",
+      amountCents: 9500,
+      needsYou: "unpaid",
+      techPhone: PHONE,
+      unpaidInvoice: owes(9500),
+      ...parts,
+    });
+  const totals = (jobs: number, paidCents: number, unpaidCents: number) =>
+    page([job()], {
+      totals: {
+        jobs,
+        totalCents: paidCents + unpaidCents,
+        paidCents,
+        unpaidCents,
+        stillToDoCents: 0,
+      },
+    });
+
+  it("Given Unpaid is pressed, then the ask has `unpaid: true` and no statuses, a picked status goes, and date, tech, payment and search stay", () => {
+    const picked = filters({ picks: { ...cashThisWeek, status: "done" }, q: "ross" });
+
+    const pressed = pressChip("unpaid", picked);
+    const ask = jobsAsk(ctx, owner, pressChip("unpaid", noFilters()));
+
+    expect(isQuickChip("unpaid")).toBe(true);
+    expect(pressed).toEqual({
+      quick: "unpaid",
+      picks: { ...cashThisWeek, status: null },
+      q: "ross",
+    });
+    expect(ask).toEqual({
+      kind: "table",
+      body: { businessId: A, withUnpaid: true, unpaid: true },
+    });
+    expect(chipsOn(pressChip("unpaid", noFilters()))).toEqual(["Unpaid"]);
+  });
+
+  it("Given money paid and unpaid, then the line says both; only unpaid says that alone, with nothing unpaid it is as before", () => {
+    const on = pressChip("unpaid", noFilters());
+
+    const lines = [totals(2, 0, 19784), totals(8, 83500, 9500), totals(8, 83500, 0)].map((read) =>
+      tableTotals(read, on),
+    );
+
+    expect(lines).toEqual([
+      { jobs: "2 jobs", total: "$197.84 unpaid" },
+      { jobs: "8 jobs", total: "$835 paid, $95 unpaid" },
+      { jobs: "8 jobs", total: "$835 total" },
+    ]);
+  });
+
+  it("Given an unpaid done job, then it is under Needs you with its money and day, the time when it is of today, and Mark paid", () => {
+    const groups = jobGroups(page([unpaidDone(), job()]), view());
+    const today = rowOf(unpaidDone({ day: TODAY, start: "2026-12-23T16:00:00.000Z" }));
+
+    expect(groups[0]).toMatchObject({ title: "Needs you", count: "1" });
+    expect(groups[0]?.rows[0]).toMatchObject({
+      title: "Grace Kim, Lock change",
+      line: "$95 not paid, Dec 19",
+      tone: "warning",
+      amount: null,
+      button: {
+        kind: "paid",
+        label: "Mark paid",
+        name: "Mark paid for Grace Kim, Lock change",
+        invoice: owes(9500),
+      },
+    });
+    expect(today.line).toBe("$95 not paid, 10:00 AM");
+  });
+
+  it("Given an invoice total with tax, then the row says that, not the job's amount", () => {
+    const row = rowOf(unpaidDone({ unpaidInvoice: owes(10284) }));
+
+    expect(row.line).toBe("$102.84 not paid, Dec 19");
+    expect(row.amount).toBeNull();
+  });
+
+  it("Given an unpaid open or canceled job, then its line starts with the money, in amber, and it has Mark paid and no other amount", () => {
+    const open = rowOf(job({ quotedPriceCents: 13000, unpaidInvoice: owes(9500) }));
+    const canceled = rowOf(job({ status: "canceled", unpaidInvoice: owes(9500) }));
+
+    expect(open).toMatchObject({
+      line: "$95 not paid, 5:15 PM, Dani, Accepted",
+      tone: "warning",
+      amount: null,
+      button: { kind: "paid" },
+    });
+    expect(canceled).toMatchObject({
+      line: "$95 not paid, 5:15 PM, Dani, Canceled",
+      button: { kind: "paid" },
+    });
+  });
+
+  it("Given a late unpaid job, then its button is Call and its line ends with the money; with no phone it is Mark paid", () => {
+    const unpaid = { ...late, unpaidInvoice: owes(9500) };
+
+    const call = rowOf(unpaid);
+    const noPhone = rowOf({ ...unpaid, techPhone: null });
+    const assign = rowOf({ ...noTech, unpaidInvoice: owes(9500) });
+
+    expect(call).toMatchObject({
+      line: "Carlos is 40 min late, $95 not paid",
+      tone: "error",
+      button: { kind: "call" },
+    });
+    expect(noPhone.button?.kind).toBe("paid");
+    expect(assign.button?.kind).toBe("assign");
+  });
+
+  it("Given a done job that is not unpaid, then its row is as before", () => {
+    const row = rowOf(job({ status: "done", amountCents: 9500 }));
+
+    expect(row).toMatchObject({
+      line: "5:15 PM, Dani, Done",
+      tone: "neutral",
+      amount: "$95",
+      button: null,
+    });
+  });
+
+  it("Given Unpaid alone and no job, then it says No unpaid jobs with its second line; with a search too, No jobs match", () => {
+    const alone = emptyCard(filters({ quick: "unpaid" }));
+    const searched = emptyCard(filters({ quick: "unpaid", q: "Ross" }));
+
+    expect(alone).toMatchObject({
+      title: "No unpaid jobs",
+      body: "Invoices you sent that aren't paid yet show here.",
+      action: { kind: "clear", label: "Clear filters" },
+    });
+    expect(searched.title).toBe("No jobs match");
+  });
+
+  it("Given a tech, or someone without `job.close`, then there is no Unpaid chip, one that was on is ignored, and a tech's row has no Mark paid", () => {
+    const office = roles(["job.view_all", "team.manage"]);
+    const on = filters({ quick: "unpaid" });
+    const mine = { ...unpaidDone(), day: undefined };
+
+    const [row] = ownRows([mine as JobListItem], { ...view(tech), timeZone: ctx.timeZone });
+
+    expect([labels(tech, noFilters()), labels(office, noFilters())].flat()).not.toContain("Unpaid");
+    expect(allowedFilters(tech, A, on).quick).toBeNull();
+    expect(allowedFilters(office, A, on).quick).toBeNull();
+    expect(allowedFilters(owner, A, on)).toEqual(on);
+    expect(row).toMatchObject({ line: "Dec 19, 10:00 AM, Done", amount: "$95", button: null });
   });
 });
 

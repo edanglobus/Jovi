@@ -36,6 +36,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
   keeps old data under an error, so names would come back when the next read gets no answer. Rows stay while other filters
   load (`keepRows`, B557), never those of another right, business or day
+- Unpaid in Jobs (B589): the table is asked with `withUnpaid`, so its `paidCents` has no unpaid money in it. Mark paid is
+  `MarkPaidCheck` from `features/invoices`, as in Jobs to settle, over the row's own invoice. `unpaidJobsRoute` (`features/job-words`) opens Jobs with a chip
+  on: Jobs reads `view` once and takes it away, or the same link would do nothing the next time
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`

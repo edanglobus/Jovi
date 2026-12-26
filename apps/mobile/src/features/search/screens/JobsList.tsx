@@ -3,12 +3,13 @@
 // Rendered as TabScreen children, so the tab title stays the shell's.
 import type { BusinessActions } from "@jovi/shared";
 import { colors, FilterChips, FormNote, space, textStyles } from "@jovi/ui";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { jobsBusiness } from "../../job-words";
+import { MarkPaidCheck, type PaidNote } from "../../invoices";
+import { jobsBusiness, UNPAID_VIEW } from "../../job-words";
 import { sheetHandoff, useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
 import { FilterSheet } from "../components/FilterSheet";
@@ -18,6 +19,7 @@ import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
 import { useFilterSheet } from "../hooks/use-filter-sheet";
 import { useJobsList } from "../hooks/use-jobs-list";
+import { usePaidCheck } from "../hooks/use-paid-check";
 import { useSavedSets } from "../hooks/use-saved-sets";
 import {
   allowedFilters,
@@ -74,7 +76,7 @@ function Jobs({
   const router = useRouter();
   const room = useTabBarRoom();
   const [typed, setTyped] = useState("");
-  const [picked, setFilters] = useState<TabFilters>(noFilters);
+  const [picked, setPicked] = useState<TabFilters>(noFilters);
   const filters = allowedFilters(businesses, businessId, picked);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState<SearchPicks>(filters.picks);
@@ -88,7 +90,7 @@ function Jobs({
   const [saving, setSaving] = useState(false);
   const handoff = useRef(sheetHandoff<"sets">(Platform.OS)).current;
   const box = useMemo(
-    () => createSearchBox({ onQuery: (q = "") => setFilters((now) => ({ ...now, q })) }),
+    () => createSearchBox({ onQuery: (q = "") => setPicked((now) => ({ ...now, q })) }),
     [],
   );
   useEffect(() => () => box.stop(), [box]);
@@ -97,6 +99,12 @@ function Jobs({
   const sheet = useFilterSheet(jobs.ctx, draft, filters.q, actions, sheetOpen);
   const sets = useSavedSets(jobs.ctx, actions, setsOpen);
   const { ctx, state } = jobs;
+  const paid = usePaidCheck(jobs.refused !== undefined);
+  /** Another list: what was said about the last one goes. */
+  const setFilters: typeof setPicked = (next) => {
+    paid.forget();
+    setPicked(next);
+  };
 
   const openSheet = () => {
     setDraft(filters.picks);
@@ -114,6 +122,17 @@ function Jobs({
     setTyped("");
     setFilters(noFilters());
   };
+  const { view: opened } = useLocalSearchParams<{ view?: string }>();
+  const showUnpaid = useRef(() => undefined as void);
+  showUnpaid.current = () => {
+    clear();
+    setFilters(pressChip(UNPAID_VIEW, noFilters()));
+    // Taken away, so the next Review on Today is a change again.
+    router.setParams({ view: undefined });
+  };
+  useEffect(() => {
+    if (opened === UNPAID_VIEW) showUnpaid.current();
+  }, [opened]);
   const show = async () => {
     if (!ctx) return;
     const shown = await pressShow({
@@ -149,7 +168,8 @@ function Jobs({
   };
   const pressButton = (button: RowButton) => {
     setCallFailed(false);
-    if (button.kind === "assign") router.push(button.route);
+    if (button.kind === "paid") paid.show(button.invoice);
+    else if (button.kind === "assign") router.push(button.route);
     else Linking.openURL(button.url).catch(() => setCallFailed(true));
   };
 
@@ -180,6 +200,7 @@ function Jobs({
                 value={typed}
                 onChange={(text) => {
                   setTyped(text);
+                  paid.forget();
                   box.type(text);
                 }}
               />
@@ -193,7 +214,11 @@ function Jobs({
                 />
               ) : null}
               {/* Kept rows are of the old filters, and so are their count and total. */}
-              <UnderChips callFailed={callFailed} line={jobs.isHeld ? null : line} />
+              <UnderChips
+                callFailed={callFailed}
+                note={paid.note}
+                line={jobs.isHeld ? null : line}
+              />
             </View>
           )
         }
@@ -222,6 +247,7 @@ function Jobs({
           />
         )}
       />
+      <PaidCheck businessId={businessId} paid={paid} />
       {ctx ? (
         <>
           <SavedSetsSheet
@@ -262,17 +288,42 @@ function Jobs({
   );
 }
 
-/** Under the chips: a call that didn't start, and how many jobs and dollars the list holds. */
+function PaidCheck({
+  businessId,
+  paid,
+}: {
+  businessId: string;
+  paid: ReturnType<typeof usePaidCheck>;
+}) {
+  if (!paid.invoice) return null;
+  return (
+    <MarkPaidCheck
+      businessId={businessId}
+      invoice={paid.invoice}
+      canSend
+      onClose={(said) => paid.show(null, said)}
+    />
+  );
+}
+
+/** Under the chips: a call that didn't start, how Mark paid went, and how many jobs and dollars the list holds. */
 function UnderChips({
   callFailed,
+  note,
   line,
 }: {
   callFailed: boolean;
+  note: PaidNote | null;
   line: { jobs: string; total: string } | null;
 }) {
   return (
     <>
       {callFailed ? <FormNote tone="error">{t("search.callFailed")}</FormNote> : null}
+      {note ? (
+        <FormNote announce tone={note.isError ? "error" : "neutral"}>
+          {note.text}
+        </FormNote>
+      ) : null}
       {line ? (
         <View style={styles.line}>
           <Text style={styles.headline}>{line.jobs}</Text>

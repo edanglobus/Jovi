@@ -4,7 +4,7 @@ import { actionKeys, codeOf, invoiceCalls, invoiceRefusal, type SendWay } from "
 import { haptic } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { api } from "../../auth";
 import { UNPAID_KEYS } from "../invoice-read";
@@ -17,8 +17,8 @@ export interface MarkPaidCheckProps {
   invoice: { id: string; number: number; totalCents: number };
   /** False on a saved list: the invoice may have changed since. */
   canSend: boolean;
-  /** It may be paid now: read the list again. */
-  onChanged: () => void;
+  /** It may be paid now: read the list again. The Jobs list is read again without it (`UNPAID_KEYS`). */
+  onChanged?: () => void;
   onClose: (note: PaidNote | null) => void;
 }
 
@@ -36,10 +36,18 @@ export function MarkPaidCheck({
   const [problem, setProblem] = useState<string | null>(null);
   // A second press before the next draw must not send twice.
   const running = useRef(false);
+  // The list was refused: a late answer must not close the check opened after it.
+  const isShown = useRef(false);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
 
   const readAgain = () => {
     for (const queryKey of UNPAID_KEYS) void client.invalidateQueries({ queryKey });
-    onChanged();
+    onChanged?.();
   };
 
   /** What the list says; null: the check stays open and says why. */
@@ -76,7 +84,7 @@ export function MarkPaidCheck({
     const note = await send(way);
     running.current = false;
     setBusy(false);
-    if (note) onClose(note);
+    if (note && isShown.current) onClose(note);
     readAgain();
   }
 

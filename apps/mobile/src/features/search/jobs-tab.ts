@@ -1,6 +1,6 @@
 // The Jobs tab in the new look (B505): its chips, what it asks, its groups, and what each row says
 // and can do. The API picks, orders and counts; this only says it.
-// Spec: agent-os/specs/2026-12-23-1646-phone-jobs-v4
+// Specs: agent-os/specs/2026-12-23-1646-phone-jobs-v4, 2026-12-26-0615-phone-unpaid (B589)
 import {
   type BusinessActions,
   callUrl,
@@ -13,6 +13,7 @@ import {
   jobsGroupKind,
   jobsGroupRows,
   statusWord,
+  type UnpaidInvoice,
 } from "@jovi/shared";
 import type { FilterChip, ListRowTone } from "@jovi/ui";
 import { personName, type TextKey, t } from "../../i18n";
@@ -46,7 +47,7 @@ import {
 
 /** What narrows the list. The Canceled chip is the sheet's own Canceled, so it is in `picks`. */
 export interface TabFilters {
-  quick: "needs_you" | "in_progress" | null;
+  quick: "needs_you" | "in_progress" | "unpaid" | null;
   picks: SearchPicks;
   q: string;
 }
@@ -56,14 +57,14 @@ export const noFilters = (): TabFilters => ({ quick: null, picks: noPicks(), q: 
 const isNarrowed = ({ quick, picks, q }: TabFilters) =>
   quick !== null || q.trim() !== "" || Object.values(picks).some((pick) => pick !== null);
 
-/** All, Needs you, In progress and Canceled are one choice; any other chip opens the filter sheet. */
-const QUICK_CHIPS = ["all", "needs_you", "in_progress", "canceled"];
+/** All, Needs you, In progress, Unpaid and Canceled are one choice; any other chip opens the filter sheet. */
+const QUICK_CHIPS = ["all", "needs_you", "in_progress", "unpaid", "canceled"];
 export const isQuickChip = (id: string) => QUICK_CHIPS.includes(id);
 
 export function pressChip(id: string, filters: TabFilters): TabFilters {
   return {
     ...filters,
-    quick: id === "needs_you" || id === "in_progress" ? id : null,
+    quick: id === "needs_you" || id === "in_progress" || id === "unpaid" ? id : null,
     picks: { ...filters.picks, status: id === "canceled" ? "canceled" : null },
   };
 }
@@ -77,15 +78,22 @@ export const applyPicks = (filters: TabFilters, picks: SearchPicks): TabFilters 
 
 const actionsIn = (businesses: BusinessActions, businessId: string) => businesses[businessId] ?? [];
 
-/** Needs you is only for someone who sees every job: ignored when that was taken away. */
+/** As the invoice page. Display only: without `job.close` the API says of no job that it is unpaid. */
+const seesUnpaid = (actions: readonly string[]) =>
+  seesAll(actions) && actions.includes("job.close");
+
+/** Needs you and Unpaid are only for who may see them: ignored when that was taken away. */
 export const allowedFilters = (
   businesses: BusinessActions,
   businessId: string,
   filters: TabFilters,
-): TabFilters =>
-  filters.quick === "needs_you" && !seesAll(actionsIn(businesses, businessId))
-    ? { ...filters, quick: null }
-    : filters;
+): TabFilters => {
+  const actions = actionsIn(businesses, businessId);
+  const isRefused =
+    (filters.quick === "needs_you" && !seesAll(actions)) ||
+    (filters.quick === "unpaid" && !seesUnpaid(actions));
+  return isRefused ? { ...filters, quick: null } : filters;
+};
 
 export function jobsChips(
   ctx: SearchContext,
@@ -94,6 +102,7 @@ export function jobsChips(
   needsYouJobs: number | undefined,
 ): FilterChip[] {
   const isCanceled = picks.status === "canceled";
+  const actions = actionsIn(businesses, ctx.businessId);
   const needsYou = {
     id: "needs_you",
     label: needsYouJobs
@@ -105,8 +114,11 @@ export function jobsChips(
   const picked = pickChips(isCanceled ? { ...picks, status: null } : picks, ctx);
   return [
     { id: "all", label: t("search.chip.all"), on: quick === null && picks.status === null },
-    ...(seesAll(actionsIn(businesses, ctx.businessId)) ? [needsYou] : []),
+    ...(seesAll(actions) ? [needsYou] : []),
     { id: "in_progress", label: t("search.chip.inProgress"), on: quick === "in_progress" },
+    ...(seesUnpaid(actions)
+      ? [{ id: "unpaid", label: t("search.chip.unpaid"), on: quick === "unpaid" }]
+      : []),
     { id: "canceled", label: statusLabel("canceled"), on: isCanceled },
     ...picked.map((label, index) => ({ id: `pick-${index}`, label, on: true })),
     { id: "filters", label: filtersChip(picks), on: false },
@@ -130,7 +142,12 @@ export function jobsAsk(
   if (!seesAll(actionsIn(businesses, ctx.businessId))) return { kind: "own", body } as const;
   return {
     kind: "table",
-    body: quick === "needs_you" ? { ...body, needsYou: true as const } : body,
+    body: {
+      ...body,
+      withUnpaid: true as const,
+      ...(quick === "needs_you" && { needsYou: true as const }),
+      ...(quick === "unpaid" && { unpaid: true as const }),
+    },
   } as const;
 }
 
@@ -142,7 +159,8 @@ export type RowButton =
       name: string;
       route: NonNullable<ReturnType<typeof whoTakesItRoute>>;
     }
-  | { kind: "call"; label: string; name: string; url: string };
+  | { kind: "call"; label: string; name: string; url: string }
+  | { kind: "paid"; label: string; name: string; invoice: UnpaidInvoice };
 
 export interface JobRow {
   id: string;
@@ -192,7 +210,41 @@ function needsYouLine(
   return needsYou === "late" ? lateLine({ ...job, tech }, now) : null;
 }
 
-function buttonOf(job: JobsTableRow, title: string, view: View): RowButton | null {
+/** What a row says; with an unpaid invoice, its money too. */
+function lineOf(job: JobsTableRow, page: JobsTablePage, now: Date): Pick<JobRow, "line" | "tone"> {
+  const { start, needsYou, unpaidInvoice, status } = job;
+  const { timeZone } = page;
+  const amount = unpaidInvoice && moneyText(unpaidInvoice.totalCents);
+  const unpaid = amount && t("search.line.unpaid", { amount });
+  const reason = needsYouLine(job, page, now);
+  if (reason) return { ...reason, line: commas([reason.line, unpaid]) };
+  if (needsYou === "unpaid") {
+    const when = job.day === page.today ? timeText(start, timeZone) : dayText(start, timeZone);
+    return { line: commas([unpaid, when]), tone: "warning" };
+  }
+  const line = commas([
+    unpaid,
+    timeText(start, timeZone),
+    job.techId ? personName(job.techName) : null,
+    statusText(status),
+    originalText(job, timeZone),
+  ]);
+  return { line, tone: unpaid ? "warning" : "neutral" };
+}
+
+/** What its reason asks for, else Mark paid when the customer still owes. */
+const buttonOf = (job: JobsTableRow, title: string, view: View): RowButton | null =>
+  reasonButton(job, title, view) ?? payButton(job, title);
+
+const payButton = ({ unpaidInvoice }: JobsTableRow, title: string): RowButton | null =>
+  unpaidInvoice && {
+    kind: "paid",
+    label: t("search.markPaid"),
+    name: t("search.markPaidFor", { job: title }),
+    invoice: unpaidInvoice,
+  };
+
+function reasonButton(job: JobsTableRow, title: string, view: View): RowButton | null {
   if (job.needsYou === "no_tech") {
     const route = whoTakesItRoute(job, view.businessId, view.businesses);
     const label = t("whoTakesIt.assign");
@@ -200,7 +252,7 @@ function buttonOf(job: JobsTableRow, title: string, view: View): RowButton | nul
       route && { kind: "assign", label, name: t("whoTakesIt.assignJob", { job: title }), route }
     );
   }
-  if (job.needsYou === null || !job.techPhone) return null;
+  if ((job.needsYou !== "late" && job.needsYou !== "not_closed") || !job.techPhone) return null;
   return {
     kind: "call",
     label: t("search.call"),
@@ -223,21 +275,11 @@ const opensOf = (job: JobListItem, { businessId, businesses, me }: View) =>
 
 function tableRow(job: JobsTableRow, page: JobsTablePage, view: View): JobRow {
   const title = jobTitle(job);
-  const tech = job.techId ? personName(job.techName) : null;
-  const calm = {
-    line: commas([
-      timeText(job.start, page.timeZone),
-      tech,
-      statusText(job.status),
-      originalText(job, page.timeZone),
-    ]),
-    tone: "neutral",
-  } as const;
   return {
     id: job.id,
     title,
-    ...(needsYouLine(job, page, view.now) ?? calm),
-    amount: job.needsYou ? null : amountOf(job),
+    ...lineOf(job, page, view.now),
+    amount: job.needsYou || job.unpaidInvoice ? null : amountOf(job),
     button: buttonOf(job, title, view),
     opens: opensOf(job, view),
   };
@@ -286,17 +328,24 @@ export const ownRows = (
     opens: opensOf(job, view),
   }));
 
-/** "23 jobs" and "$2,980 total" of the done jobs, only over a narrowed list. */
+/** "23 jobs" and "$2,980 total" of the done jobs, or what is paid and unpaid; only over a narrowed list. */
 export function tableTotals({ totals }: JobsTablePage, filters: TabFilters) {
   if (!isNarrowed(filters)) return null;
-  const { jobs, paidCents } = totals;
-  return jobsLine([{ businessId: "", jobs, amountCents: paidCents }], "");
+  const { jobs, paidCents, unpaidCents } = totals;
+  const line = jobsLine([{ businessId: "", jobs, amountCents: paidCents }], "");
+  if (unpaidCents === 0) return line;
+  const paid = paidCents > 0 ? t("search.paidMoney", { amount: moneyText(paidCents) }) : null;
+  const total = commas([paid, t("search.unpaidMoney", { amount: moneyText(unpaidCents) })]);
+  return { ...line, total };
 }
 
-/** An empty list: narrowed, only Needs you on, or no job at all. */
+/** An empty list: narrowed, only Needs you or Unpaid on, or no job at all. */
 export function emptyCard(filters: TabFilters): StateWords {
-  const isOnlyNeedsYou = filters.quick === "needs_you" && !isNarrowed({ ...filters, quick: null });
-  if (isOnlyNeedsYou) return { title: t("search.nothingNeedsYou"), action: null };
+  const only = isNarrowed({ ...filters, quick: null }) ? null : filters.quick;
+  if (only === "needs_you") return { title: t("search.nothingNeedsYou"), action: null };
+  if (only === "unpaid") {
+    return { ...stateCard("empty"), title: t("search.noUnpaid"), body: t("search.noUnpaidBody") };
+  }
   if (isNarrowed(filters)) return stateCard("empty");
   return { title: t("search.none"), action: null, pose: "asleep" };
 }

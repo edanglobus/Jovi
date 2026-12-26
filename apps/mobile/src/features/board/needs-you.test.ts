@@ -233,6 +233,64 @@ describe("Needs you", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-0615-phone-unpaid (B590's phone half).
+describe("unpaid invoices", () => {
+  const waiting = { invoices: 2, totalCents: 81500 };
+  const cardWith = async (parts: Parameters<typeof board>[0], businesses = roles()) => {
+    const { needsYouCard } = await load();
+    return needsYouCard(board(parts), viewOf(businesses));
+  };
+
+  it("Given 2 waiting invoices of $815.00, then the row says so, in gray, and its Review opens Jobs with Unpaid on; one says 1 unpaid invoice", async () => {
+    const two = await cardWith({ unpaid: waiting });
+    const one = await cardWith({ unpaid: { invoices: 1, totalCents: 10284 } });
+
+    expect(two.rows).toEqual([
+      {
+        id: "unpaid",
+        title: "2 unpaid invoices",
+        line: "$815, sent over a week ago",
+        tone: "neutral",
+        job: null,
+        href: null,
+        button: {
+          label: "Review",
+          name: "Review: 2 unpaid invoices",
+          href: { pathname: "/jobs", params: { view: "unpaid" } },
+        },
+      },
+    ]);
+    expect(one.rows[0]).toMatchObject({
+      title: "1 unpaid invoice",
+      line: "$102.84, sent over a week ago",
+    });
+  });
+
+  it("Given other rows too, then it is the last one, the count adds it, and 3 more counts only the API's rows", async () => {
+    const card = await cardWith({ needsYou: [late, balance], needsYouCount: 5, unpaid: waiting });
+
+    expect(card.rows.at(-1)?.id).toBe("unpaid");
+    expect([card.rows.length, card.count]).toEqual([3, 6]);
+    expect(card.more).toBe("3 more");
+  });
+
+  it("Given `unpaid` is null, then there is no such row; given nothing else, the row shows and not caught up", async () => {
+    const none = await cardWith({});
+    const only = await cardWith({ unpaid: waiting });
+
+    expect(none).toMatchObject({ rows: [], count: 0, empty: "You're all caught up" });
+    expect(only).toMatchObject({ count: 1, empty: null });
+  });
+
+  it("Given a business that Jobs doesn't show, then its row has no Review", async () => {
+    const isSecond = { "0-first": roles()[A], [A]: roles()[A] } as ReturnType<typeof roles>;
+
+    const card = await cardWith({ unpaid: waiting }, isSecond);
+
+    expect(card.rows[0]).toMatchObject({ title: "2 unpaid invoices", button: null });
+  });
+});
+
 describe("permissions", () => {
   it("Given no job.assign, settlement.manage or job.cancel in that business, then no Assign, no Settle up and no Cancel job", async () => {
     const { jobActions } = await import("./cancel");
