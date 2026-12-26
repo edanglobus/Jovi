@@ -7,6 +7,7 @@ export const pictures = {
   asleep: require("../../../assets/mascot-asleep.webp"),
   peek: require("../../../assets/mascot-peek.webp"),
   sticker: require("../../../assets/mascot-sticker.webp"),
+  "thumbs-up": require("../../../assets/mascot-thumbs-up.webp"),
   unplugged: require("../../../assets/mascot-unplugged.webp"),
   wave: require("../../../assets/mascot-wave.webp"),
   "with-app": require("../../../assets/mascot-with-app.webp"),

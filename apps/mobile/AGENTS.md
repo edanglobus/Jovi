@@ -111,6 +111,15 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
   it follows what the API sends, so a new category changes it too
 
+## Appearance (B674 to B676, `features/appearance`)
+
+- Every color comes from `themed()` or `useColors()` of `@jovi/ui`, never from `tokens.color` (lint). Look at a new screen in Dark too
+- The look and background are this phone's own: two words in secure-store, kept after sign out, never sent. Log in and `/join` are
+  always light and clean (`useLookOnPhone` in the root layout)
+- The street shows on Today only. `useStreet` says what, `MascotStreet` in `features/brand` draws. A new card on Today that shows the
+  mascot must count in `hasMascot` (`TodayScreen.tsx`), or there are two
+- To see screens in Dark without a phone: agent-os/learnings.md, 2026-12-26 (B674)
+
 ## Customers (B507, `features/customers`)
 
 - `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
@@ -204,9 +213,9 @@ npx expo-doctor              # diagnose dependency and config issues
   `APP_VARIANT` is `store`. See the final config with `npx expo config` (B630)
 - Builds: `eas.json` profiles (development, preview, testflight, production) read the EAS environment of the
   same name; how to run them and which accounts they need: `infra/README.md` "App builds"
-- The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`.
-  Tests run with just those (`vitest.setup.ts`), and `i18n/phone-intl.test.ts` scans the screens, ui
-  and shared. A new language needs a rule in shared's `translator.ts`
+- The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`,
+  and no `toSorted` (sort a copy). Tests run with just what it has (`vitest.setup.ts`), and
+  `i18n/phone-intl.test.ts` scans the screens, ui and shared. A new language needs a rule in shared's `translator.ts`
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
   splits a value over several keys, in two places and a pointer to the one in use: a kill while saving leaves the

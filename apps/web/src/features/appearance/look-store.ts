@@ -3,55 +3,15 @@
 import {
   type BackgroundChoice,
   backgroundChoiceOf,
+  createChoiceStore,
+  type KeptWords,
   type LookChoice,
   lookChoiceOf,
   shownLook,
 } from "@jovi/shared";
 
-type Kept = Pick<Storage, "getItem" | "setItem">;
-
-/** One saved choice. `choiceOf` makes a choice of any saved word. */
-function createChoiceStore<T extends string>(
-  storage: Kept,
-  key: string,
-  choiceOf: (saved: string | null) => T,
-) {
-  const read = () => {
-    try {
-      return storage.getItem(key);
-    } catch {
-      return null;
-    }
-  };
-  // Kept here too, so a refused save still works until the page closes.
-  let choice = choiceOf(read());
-  const listeners = new Set<() => void>();
-  const tellAll = () => {
-    for (const listener of listeners) listener();
-  };
-  return {
-    choice: () => choice,
-    pick(next: T) {
-      choice = next;
-      try {
-        storage.setItem(key, next);
-      } catch {
-        // Blocked or full: the pick holds for this page.
-      }
-      tellAll();
-    },
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    tellAll,
-  };
-}
-
 interface LookOptions {
-  storage: Kept;
+  storage: KeptWords;
   /** `(prefers-color-scheme: dark)`: the computer is set to dark. */
   darkQuery: MediaQueryList;
 }
@@ -64,11 +24,11 @@ export function createLookStore({ storage, darkQuery }: LookOptions) {
   return { ...store, look: () => shownLook(store.choice(), darkQuery.matches) };
 }
 
-export const createBackgroundStore = ({ storage }: { storage: Kept }) =>
+export const createBackgroundStore = ({ storage }: { storage: KeptWords }) =>
   createChoiceStore<BackgroundChoice>(storage, "jovi.background", backgroundChoiceOf);
 
 // Read at call time: a browser that blocks storage throws on the name itself.
-const browserStorage: Kept = {
+const browserStorage: KeptWords = {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
 };

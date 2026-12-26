@@ -6,4 +6,6 @@ export type { ContrastFailure, ContrastPair } from "./contrast";
 export { checkContrast, contrastRatio } from "./contrast";
 export { contrastPairs } from "./contrast-pairs";
 export * as legacy from "./legacy";
+export { type LegacyColors, legacyColorsFor } from "./legacy-colors-for";
+export { type StreetColors, streetColors } from "./street-colors";
 export { tokens } from "./tokens";

@@ -1,8 +1,8 @@
-// A tech's Today in words (B352, design/v4/ux-review/phone-tech-today.png): the offers, the next job
-// and later today. The API picks the jobs; this picks the next one and says it, in the time zone of
-// each job's business. Spec: agent-os/specs/2026-12-24-0040-phone-today-v4
+// A tech's Today in words (B352, design/v4/ux-review/phone-tech-today.png): the offers, the next job,
+// the rest of today and coming up. The API picks the jobs; this picks the next one and says it, in the
+// time zone of each job's business.
+// Specs: agent-os/specs/2026-12-24-0040-phone-today-v4, 2026-12-26-1930-today-shows-waiting-jobs
 import {
-  addDays,
   type BusinessActions,
   businessClock,
   callUrl,
@@ -17,7 +17,7 @@ import {
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
-import { commas, seesAll, spanText, spanWords, timeText } from "../job-words";
+import { commas, dayAhead, seesAll, spanText, spanWords, timeText } from "../job-words";
 import type { ScheduleState } from "../my-schedule";
 import { type MoveOrSave, pendingMove, type SavedAction, waitingFor } from "./close-outbox";
 import { type MeasureMiles, offerMiles } from "./offer";
@@ -139,8 +139,7 @@ export function jobsToRead(input: Omit<DayInput, "works" | "businesses">): Sched
 }
 
 function whenOf({ start, day, today }: DayJob, now: Date): string {
-  if (day === addDays(today, 1)) return t("techToday.tomorrow");
-  if (day !== today) return formatDay(day, DEFAULT_LOCALE);
+  if (day !== today) return dayAhead(day, today);
   const left = Date.parse(start) - now.getTime();
   return left <= 0
     ? t("techToday.dueNow")
@@ -181,16 +180,26 @@ function laterRow({ id, businessId, address, jobType, start, timeZone }: DayJob,
   };
 }
 
+/** Its customer is not read before its day: the job type and address say enough here. */
+const comingRow = ({ id, businessId, address, jobType, start, timeZone, day, today }: DayJob) => ({
+  id,
+  title: jobType.name,
+  line: commas([dayAhead(day, today), timeText(start, timeZone), address]),
+  href: jobRoute(businessId, id),
+});
+
 export function techToday(input: DayInput) {
   const { works, businesses } = input;
   const jobs = dayJobs(input).filter((job) => works.get(job.id) !== null);
   const next = pickNext(jobs);
   // A business with a board lists its jobs there already.
   const hasBoard = (job: DayJob) => seesAll(businesses[job.businessId] ?? []);
-  const later = jobs.filter((job) => job !== next && job.day === job.today && !hasBoard(job));
+  const others = jobs.filter((job) => job !== next && !hasBoard(job));
+  const later = others.filter((job) => job.day === job.today);
   return {
     next: next ? nextCard(next, input) : null,
     later: later.map((job) => laterRow(job, works.get(job.id)?.customer.name ?? undefined)),
+    comingUp: others.filter((job) => job.day > job.today).map(comingRow),
     empty: next ? null : t("techToday.empty"),
   };
 }

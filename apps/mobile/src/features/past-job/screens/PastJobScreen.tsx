@@ -1,9 +1,9 @@
 // Past job (B314, design 73:4165): a done job's header and read-only note, and its close photo
 // card with full size; B316 adds the Money and Timeline cards under it.
-import { colors, IconButton, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { IconButton, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { InvoiceCard } from "../../invoices";
@@ -25,6 +25,7 @@ import {
 } from "../past-job";
 
 export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+  const styles = useStyles();
   const router = useRouter();
   const past = usePastJob(businessId, jobId);
   const link = useClosePhotoLink(businessId, jobId);
@@ -105,12 +106,12 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   backRow: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.lg },
   content: { gap: space.lg, padding: space.lg },
   head: { gap: space.xs },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  note: { padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.warm },
-});
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  note: { padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.legacy.warm },
+}));

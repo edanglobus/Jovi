@@ -2,9 +2,9 @@
 // screen", B89): the B19 card words, B91 LedgerLines for that tech, and Close week for someone
 // who settles. Spec: agent-os/specs/2026-12-15-0630-owner-balances
 import { type Cents, formatMoney } from "@jovi/shared";
-import { LegacyButton as Button, colors, IconButton, radius, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, IconButton, radius, space, textStyles, themed } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -45,6 +45,7 @@ function TechBalance({
   techId: string;
   actions: readonly string[];
 }) {
+  const styles = useStyles();
   const router = useRouter();
   const { query, balances, view, saved, canSend } = useOwnerBalances(businessId, actions);
   const isRefused = view.state === "refused";
@@ -103,6 +104,7 @@ function BalanceHead({
   canSend: boolean;
   onCloseWeek: (() => void) | null;
 }) {
+  const styles = useStyles();
   return (
     <>
       {title ? (
@@ -130,6 +132,7 @@ function BalanceHead({
 
 /** Loading, offline, refused or failed with nothing read yet; Try again where a read failed. */
 function NotReady({ message, onRetry }: { message: string | null; onRetry: (() => void) | null }) {
+  const styles = useStyles();
   return (
     <>
       <Text style={styles.muted}>{message}</Text>
@@ -138,20 +141,20 @@ function NotReady({ message, onRetry }: { message: string | null; onRetry: (() =
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.lg },
-  barText: { ...textStyles.body, color: colors.accent },
+  barText: { ...textStyles.body, color: colors.legacy.accent },
   content: { padding: space.xxl, gap: space.lg },
   card: {
     gap: space.sm,
     padding: space.xl,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
-  label: { ...textStyles.headline, color: colors.ink },
-  amount: { ...textStyles.numberXl, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  label: { ...textStyles.headline, color: colors.legacy.ink },
+  amount: { ...textStyles.numberXl, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

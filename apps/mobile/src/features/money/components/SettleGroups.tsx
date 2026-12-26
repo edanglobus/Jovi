@@ -1,9 +1,9 @@
 // The groups of the jobs to settle (design v4 phone-12): customers with Mark paid, then each tech with
 // Settle up on the band. 2 jobs show, then "4 more jobs".
 import { type SettleGroup, settleGroupJobs, tokens } from "@jovi/shared";
-import { Button, GroupCard, ListRow, TextLink } from "@jovi/ui";
+import { Button, GroupCard, ListRow, TextLink, themed } from "@jovi/ui";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import {
   type InvoiceToPay,
@@ -85,6 +85,7 @@ function Group({
 }
 
 function More({ count, onPress }: { count: number; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.more}>
       <TextLink onPress={onPress}>{t("money.toSettle.more", { count })}</TextLink>
@@ -101,6 +102,7 @@ function JobRow({
   canSend: boolean;
   onMarkPaid: Acts["onMarkPaid"];
 }) {
+  const styles = useStyles();
   const { title, line, isLate, amount, invoice } = job;
   return (
     <ListRow
@@ -129,16 +131,14 @@ function JobRow({
   );
 }
 
-const { text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   more: { alignItems: "center", paddingVertical: tokens.space[3] },
   end: { alignItems: "flex-end" },
   amount: {
     ...tokens.text.body,
     fontWeight: "500",
     fontVariant: ["tabular-nums"],
-    color: text.primary,
+    color: colors.text.primary,
   },
-  owes: { ...tokens.text.bodySmall, color: text.tertiary },
-});
+  owes: { ...tokens.text.bodySmall, color: colors.text.tertiary },
+}));

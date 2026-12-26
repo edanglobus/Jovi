@@ -1,8 +1,8 @@
 // The customer got no message that the tech is on the way (B686,
 // design/v4/paid-features/phone-5-tech-tells-customer.png): Text, with the words ready, and Call.
 import { callUrl, firstNameOf, type JobWork, onTheWayText, smsUrl, tokens } from "@jovi/shared";
-import { Button, Card } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { Button, Card, themed } from "@jovi/ui";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 
 export function NotToldCard({
@@ -16,6 +16,7 @@ export function NotToldCard({
   /** Opens a link in the phone's own app. */
   onOpen: (url: string) => void;
 }) {
+  const styles = useStyles();
   const { name, phone } = customer;
   const first = firstNameOf(name);
   const message = onTheWayText({ customerName: name, businessName, who: "me" });
@@ -53,12 +54,10 @@ export function NotToldCard({
   );
 }
 
-const { text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   words: { gap: tokens.space[1] },
-  title: { ...tokens.text.title, color: text.primary },
-  line: { ...tokens.text.body, color: text.tertiary },
+  title: { ...tokens.text.title, color: colors.text.primary },
+  line: { ...tokens.text.body, color: colors.text.tertiary },
   // Side by side, and under each other when large text needs the room.
   buttons: {
     flexDirection: "row",
@@ -67,4 +66,4 @@ const styles = StyleSheet.create({
     marginTop: tokens.space[4],
   },
   button: { flexGrow: 1 },
-});
+}));

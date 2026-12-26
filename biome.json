@@ -233,6 +233,19 @@
     {
       "includes": ["apps/mobile/src/**"],
       "plugins": ["./scripts/lint/inline-style-phone.grit", "./scripts/lint/class-name-phone.grit"]
+    },
+    {
+      "includes": [
+        "apps/mobile/src/**",
+        "packages/ui/src/**",
+        "!packages/ui/src/web/**",
+        "!packages/ui/src/foundations/**",
+        "!packages/ui/src/look.ts",
+        "!packages/ui/src/shadows.ts",
+        "!**/*.test.*",
+        "!**/*.stories.tsx"
+      ],
+      "plugins": ["./scripts/lint/fixed-color-phone.grit"]
     }
   ]
 }

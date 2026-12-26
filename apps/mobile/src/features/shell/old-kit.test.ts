@@ -109,7 +109,8 @@ describe("The old kit and size", () => {
     // 280 KB more since B640: the mascot in sharp frames.
     // 80 KB more since B563: invoices on the phone.
     // 30 KB less since B715: small doors, no JSON Schema writer, no SVG text reader.
-    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(5_930_000);
+    // 70 KB more since phones of any country: the list, and room for the pilot screens.
+    expect(bundleLimit.maxBytes).toBeLessThanOrEqual(6_000_000);
   });
 
   it("Given Customers and Business settings, then they look and work as before on `CardPart`, `PageSection` and the shared `EditPage` (one copy of each part)", () => {

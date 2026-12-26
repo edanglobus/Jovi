@@ -1,10 +1,11 @@
-// Your techs, Later today and Closed today in words (B352, design/v4/ux-review/phone-owner-today.png,
+// Your techs, Rest of today, Coming up and Closed today in words (B352, design/v4/ux-review/phone-owner-today.png,
 // design/v4/empty-states/phone-today.png). The API picks and orders every row; this only says it.
-// Spec: agent-os/specs/2026-12-24-0040-phone-today-v4
-import type { Board, BoardJob, TodayTech } from "@jovi/shared";
+// Specs: agent-os/specs/2026-12-24-0040-phone-today-v4, 2026-12-26-1930-today-shows-waiting-jobs
+import { type Board, type BoardJob, businessClock, statusWord, type TodayTech } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { commas, jobRowRoute, jobTitle, moneyText, timeText } from "../job-words";
+import { commas, dayAhead, jobRowRoute, jobTitle, moneyText, timeText } from "../job-words";
 import { offThroughText } from "../time-off";
+import { dueJobs } from "./open-jobs";
 import { type BoardView, may, tapJob } from "./view";
 
 const PLACES = {
@@ -51,14 +52,46 @@ function emptyLater(board: Board, view: BoardView) {
   return { title: t("board.nothingBooked"), line, outline: true };
 }
 
+const dueWord = ({ status }: BoardJob) =>
+  status === "accepted" ? t("board.dueNow") : t(`status.${statusWord(status)}`);
+
+/** What is due with no row of its own, then what starts later today. */
 export function laterCard(board: Board, view: BoardView) {
-  const rows = board.today.map((job) => ({
+  const rowOf = (job: BoardJob, when: string | null) => ({
     id: job.id,
     title: jobTitle(job),
-    line: commas([job.scheduledAt ? timeText(job.scheduledAt, board.timeZone) : null, techOf(job)]),
+    line: commas([when, techOf(job)]),
     job: tapJob(job, view),
-  }));
+  });
+  const rows = [
+    ...dueJobs(board).map((job) => rowOf(job, dueWord(job))),
+    ...board.today.map((job) =>
+      rowOf(job, job.scheduledAt ? timeText(job.scheduledAt, board.timeZone) : null),
+    ),
+  ];
   return { rows, empty: rows.length === 0 ? emptyLater(board, view) : null };
+}
+
+/** Taken jobs of later days, or null with none. */
+export function comingUpCard(board: Board, view: BoardView) {
+  const { day, timeZone, comingUp } = board;
+  if (comingUp.jobs.length === 0) return null;
+  const whenOf = (at: string) => [
+    dayAhead(businessClock(new Date(at), timeZone).day, day),
+    timeText(at, timeZone),
+  ];
+  const hidden = comingUp.count - comingUp.jobs.length;
+  return {
+    count: comingUp.count,
+    rows: comingUp.jobs.map((job) => ({
+      id: job.id,
+      title: jobTitle(job),
+      line: commas([...(job.scheduledAt ? whenOf(job.scheduledAt) : []), techOf(job)]),
+      job: tapJob(job, view),
+    })),
+    /** The last line, when the API lists only the first ones. */
+    more: hidden > 0 ? t("board.more", { count: hidden }) : null,
+  };
 }
 
 /** Null with none: the design has no such card, so it shows only when it says something. */

@@ -1,5 +1,6 @@
-// Tests run in Node, whose Intl has more than the phone's. Keep only what Hermes has, so code that
-// would crash on a phone fails here. Spec: agent-os/specs/2026-12-22-2345-phone-intl
+// Tests run in Node, which has more than the phone. Keep only what Hermes has, so code that would
+// crash on a phone fails here. Specs: agent-os/specs/2026-12-22-2345-phone-intl and
+// 2026-12-26-1930-closed-job-crash
 const ON_PHONES = new Set(["DateTimeFormat", "NumberFormat", "Collator", "getCanonicalLocales"]);
 
 for (const name of Object.getOwnPropertyNames(Intl)) {
@@ -7,3 +8,7 @@ for (const name of Object.getOwnPropertyNames(Intl)) {
 }
 // Hermes on iOS stops the whole app here.
 Reflect.deleteProperty(Intl.NumberFormat.prototype, "formatToParts");
+// The one method of an array Hermes lacks (it has toReversed, toSpliced, with and findLast). Node's own
+// `fetch` uses it while it loads, so it is loaded first.
+new Response();
+Reflect.deleteProperty(Array.prototype, "toSorted");

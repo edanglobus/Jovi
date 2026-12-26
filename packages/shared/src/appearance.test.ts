@@ -78,9 +78,9 @@ describe("the background (B673)", () => {
 });
 
 describe("the street on Today (B673)", () => {
-  const SOME_LEFT = { left: 1, closed: 3 };
-  const ALL_CLOSED = { left: 0, closed: 3 };
-  const NO_JOBS = { left: 0, closed: 0 };
+  const SOME_LEFT = { toDo: 1, closed: 3 };
+  const ALL_CLOSED = { toDo: 0, closed: 3 };
+  const NO_JOBS = { toDo: 0, closed: 0 };
   // 16 is 16:59 too: the rule gets the hour alone.
   const HOURS = [0, 10, 16, 17, 23];
 

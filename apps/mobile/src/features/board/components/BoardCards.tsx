@@ -1,11 +1,11 @@
-// The board's four cards. What they say and where a tap leads is in ../needs-you.ts and ../techs.ts.
+// The board's cards. What they say and where a tap leads is in ../needs-you.ts and ../techs.ts.
 import type { BoardJob } from "@jovi/shared";
 import { Button, EmptyRow, GroupCard, ListRow, OutlineRows } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { t } from "../../../i18n";
 import { CheckRow } from "../../shell";
 import type { NeedButton, NeedRow, needsYouCard } from "../needs-you";
-import type { closedCard, laterCard, techsCard } from "../techs";
+import type { closedCard, comingUpCard, laterCard, techsCard } from "../techs";
 
 type OnJob = (job: BoardJob) => void;
 type OnOpen = (href: Href) => void;
@@ -93,7 +93,7 @@ export function Techs({
   );
 }
 
-export function LaterToday({
+export function RestOfToday({
   card: { rows, empty },
   onJob,
 }: {
@@ -111,6 +111,22 @@ export function LaterToday({
         />
       ) : null}
       {empty ? <OutlineRows rows={2} /> : null}
+      {rows.map(({ id, title, line, job }) => (
+        <ListRow key={id} title={title} line={line} onPress={job ? () => onJob(job) : undefined} />
+      ))}
+    </GroupCard>
+  );
+}
+
+export function ComingUp({
+  card: { count, rows, more },
+  onJob,
+}: {
+  card: NonNullable<ReturnType<typeof comingUpCard>>;
+  onJob: OnJob;
+}) {
+  return (
+    <GroupCard title={t("board.comingUp")} count={String(count)} note={more ?? undefined}>
       {rows.map(({ id, title, line, job }) => (
         <ListRow key={id} title={title} line={line} onPress={job ? () => onJob(job) : undefined} />
       ))}

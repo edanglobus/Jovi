@@ -64,3 +64,67 @@ describe("@jovi/ui/web PhoneInput", () => {
     expect(field().selectionStart).toBe(12);
   });
 });
+
+let saved = "";
+function AnyCountry({ start = "" }: { start?: string }) {
+  const [value, setValue] = useState(start);
+  saved = value;
+  return (
+    <PhoneInput
+      label="Phone"
+      value={value}
+      onValueChange={setValue}
+      countries={{ label: "Country code" }}
+    />
+  );
+}
+
+// Spec: agent-os/specs/2026-12-26-1615-phone-any-country
+describe("@jovi/ui/web PhoneInput with countries", () => {
+  const list = () => host.querySelector("select") as HTMLSelectElement;
+  const pick = (country: string) =>
+    act(() => {
+      list().value = country;
+      list().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+  it("Given a number typed, when Israel is picked in the list named Country code, then the number stays", () => {
+    act(() => root.render(<AnyCountry />));
+    expect(list().getAttribute("aria-label")).toBe("Country code");
+    expect(list().value).toBe("United States");
+    change("050-123-4567");
+
+    pick("Israel");
+
+    expect(saved).toBe("+972 050-123-4567");
+    expect(field().value).toBe("050-123-4567");
+    expect(host.textContent).toContain("+972");
+  });
+
+  it("Given a whole number pasted, then its country is picked and the rest stays, with the caret at the end", () => {
+    act(() => root.render(<AnyCountry />));
+
+    change("+972 50-123-4567");
+
+    expect(list().value).toBe("Israel");
+    expect(field().value).toBe("50-123-4567");
+    expect(field().selectionStart).toBe(11);
+  });
+
+  it("Given a number abroad, when a digit in the middle is deleted, then the caret stays there", () => {
+    act(() => root.render(<AnyCountry start="+972 050-123-4567" />));
+
+    change("050-13-4567", 5);
+
+    expect(field().value).toBe("050-13-4567");
+    expect(field().selectionStart).toBe(5);
+  });
+
+  it("Given a US number, then it takes its shape as before", () => {
+    act(() => root.render(<AnyCountry />));
+    for (const digit of "7185550142") change(field().value + digit);
+
+    expect(saved).toBe("718-555-0142");
+    expect(field().value).toBe("718-555-0142");
+  });
+});

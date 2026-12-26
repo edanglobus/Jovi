@@ -1690,3 +1690,45 @@ describe("today greets the person by name (B483)", () => {
     expect(title()).toBe("Today");
   });
 });
+
+// B738: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md
+describe("today's schedule with tax", () => {
+  /** A done $100 job and an open one quoted $320; what each row says in money. */
+  async function prices(tax: { taxCents?: number | null }) {
+    const done = calendarJob({ status: "done", techId: MIKE, start: "2026-12-22T15:00:00Z" });
+    const open = calendarJob({ quotedPriceCents: 32_000, start: "2026-12-22T21:00:00Z" });
+    world.days = { "2026-12-22": [done, open] };
+    world.board = () =>
+      ok(
+        today({
+          closed: [
+            boardJob({
+              id: done.id,
+              status: "done",
+              customerName: "Paid Person",
+              amountCents: 10_000,
+              ...tax,
+            }),
+          ],
+          today: [boardJob({ id: open.id, customerName: "Quoted Person", taxCents: null })],
+        }),
+      );
+    await openAgain();
+    return ["Paid Person", "Quoted Person"].map(
+      (name) => /\$[\d,.]+/.exec(words(row(SCHEDULE, name)))?.[0],
+    );
+  }
+
+  it("W14. Given a taxed job done today, then Today's schedule row shows $108.00; an open one its quote", async () => {
+    const seen = await prices({ taxCents: 800 });
+
+    expect(seen).toEqual(["$108.00", "$320.00"]);
+  });
+
+  it("W15. Given `taxCents` 0, null or left out, then Today's schedule row reads exactly as today", async () => {
+    const seen = [];
+    for (const tax of [{ taxCents: 0 }, { taxCents: null }, {}]) seen.push(await prices(tax));
+
+    expect(seen).toEqual(Array(3).fill(["$100.00", "$320.00"]));
+  });
+});
