@@ -91,10 +91,27 @@ Limit 5,930,000 per platform, about 70 KB left. Expected: 12 to 18 KB. Measure b
 `expo export --clear --platform ios --platform android --source-maps` against the base and write the numbers here. Over
 25 KB: look for what came along before going on. `bundle-limit.json` does not change. No new package or picture.
 
+Measured on 2026-12-26 against `f594e42b`, bundle and assets in bytes. More than expected, under the 25 KB mark:
+
+| Platform | Before    | After     | Change  | Left   |
+| -------- | --------- | --------- | ------- | ------ |
+| iOS      | 5,857,360 | 5,880,240 | +22,880 | 49,760 |
+| Android  | 5,861,214 | 5,883,938 | +22,724 | 46,062 |
+
+## Looked at
+
+In a throwaway Storybook with the real screens and hooks, beside the pictures: both pages at 390, 320 and 195 (200% text),
+Insights at 390, also with the money read on its way. Not looked at on a phone.
+
+- Differs from the picture on purpose: numbers inside the columns are dark, avatars have the app's colors
+- At 195 the title "Customers who come back" is 1 px wider than the screen. A phone makes "$2,393" smaller there
+  (`adjustsFontSizeToFit`), which a browser can't show
+
 ## Defaults (autopilot, easy to change)
 
 - The row opens Customers who come back, not Call again: it is the only way to that page, and the web's card does the same
 - Without `customer.view` the row does not count customers to call: there is no list to open
+- Call beside a customer says "This phone couldn't open the call." under its own row, as the list can be 100 long
 - Both pages' back says "Insights" and goes there, as in the pictures, also from Call again. The phone's own back gesture
   goes one page back
 - 3 rows on the page, as the picture; "See all" only with more than 3. It opens the page; the web opens it in place

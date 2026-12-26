@@ -89,7 +89,7 @@ line in `../2026-12-25-1946-phone-insights-cards`.
 
 - [x] Given the words and rules both apps use, then they are in `insightTexts` and `returningCustomerWords`, and neither app has a second copy
 - [x] Given the web's Insights tests, then they pass unchanged
-- [ ] By hand: both platforms' bundles stay under the limit, `bundle-limit.json` is unchanged, and the numbers are in `shape.md`
+- [x] By hand: both platforms' bundles stay under the limit, `bundle-limit.json` is unchanged, and the numbers are in `shape.md`
 - [ ] By hand, at 393 beside the pictures and at 320 with large text: nothing is cut or scrolls sideways, and every Call can be pressed
 
 ## Old lines this changes
