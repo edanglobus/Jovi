@@ -94,3 +94,29 @@ describe("the phone app's two variants", () => {
     assert.equal(store.ios.config.usesNonExemptEncryption, false);
   });
 });
+
+describe("what a phone build is made from", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const rules = (path) =>
+    read(path)
+      .split("\n")
+      .filter((line) => line && !line.startsWith("#"));
+
+  it("Given `.easignore`, which Expo reads instead of `.gitignore`, then it has every rule of `.gitignore`, so no secret or local file is uploaded", () => {
+    const kept = rules(".easignore");
+
+    assert.deepEqual(
+      rules(".gitignore").filter((rule) => !kept.includes(rule)),
+      [],
+    );
+  });
+
+  it("Given a `testflight` build from GitHub, then it knows the app in App Store Connect and is sent there, for iPhone only", () => {
+    const { submit } = readJson("eas.json");
+    const workflow = read(".github/workflows/eas-build.yml");
+
+    assert.match(submit.testflight.ios.ascAppId, /^\d+$/);
+    assert.match(workflow, /options: \[.*testflight.*\]/);
+    assert.match(workflow, /"\$PLATFORM" != ios[\s\S]+submit=\(--auto-submit\)/);
+  });
+});
