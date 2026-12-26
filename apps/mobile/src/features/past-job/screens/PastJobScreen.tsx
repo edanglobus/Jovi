@@ -30,6 +30,15 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
   const link = useClosePhotoLink(businessId, jobId);
   const money = useJobMoney(businessId, jobId);
   const [viewer, setViewer] = useState({ open: false, zoom: 1 });
+  // A refusal closes the open photo: it doesn't open again by itself.
+  if (viewer.open && past.state !== "ready")
+    setViewer((now) => photoViewer(now, { type: "close" }));
+  // The job's access is also its money's and its photo's.
+  const tryAgain = () => {
+    past.refetch();
+    money.retry();
+    link.retry();
+  };
 
   const back = (
     <View style={styles.backRow}>
@@ -52,7 +61,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
           tone={card.tone}
           title={card.title}
           body={card.body}
-          action={card.action ? { label: card.action.label, onPress: past.refetch } : null}
+          action={card.action ? { label: card.action.label, onPress: tryAgain } : null}
         />
       </SafeAreaView>
     );

@@ -280,6 +280,33 @@ describe("Tech share sheet", () => {
     expect(sheet.ownChoice.detail).toBe("Dani 35% · Mike 35% · Carlos 40%");
   });
 
+  // Spec: agent-os/specs/2026-12-26-1505-owner-no-split-rest (B710)
+  describe("an owner who takes jobs has no share", () => {
+    const olive = () => member("Olive", 35, { roleKey: "owner", roleName: "Owner", manages: true });
+    const ownShare = (members: TeamMember[]) =>
+      jobTypeShareSheet(sheetFor(null, members), startPick(null)).ownChoice;
+
+    it('Given Olive at 35% and Dani at 35%, when a job type\'s share sheet opens, then "Each tech\'s own share" reads "Dani 35%"', () => {
+      const choice = ownShare([olive(), member("Dani", 35)]);
+
+      expect(choice).toMatchObject({ label: "Each tech's own share", detail: "Dani 35%" });
+    });
+
+    it('Given four techs and Olive, then three names and "+1 more"', () => {
+      const techs = [...team.slice(1), member("Lee", 30)];
+
+      const { detail } = ownShare([olive(), ...techs]);
+
+      expect(detail).toBe("Dani 35% · Mike 35% · Carlos 40% · +1 more");
+    });
+
+    it('Given Olive alone, then it reads "No techs yet"', () => {
+      const { detail } = ownShare([olive()]);
+
+      expect(detail).toBe("No techs yet");
+    });
+  });
+
   it("Given 5 active techs, when the detail shows, then it names the first 3 and ends with `+2 more`", () => {
     const members = [...team, member("Lee", 30), member("Ana", 45)];
 

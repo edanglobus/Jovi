@@ -114,6 +114,8 @@ export async function createAccount(
       return { ...cleared, error: "logIn.limited" };
     case "log_in_next":
       return { ...cleared, error: "logIn.useNewPassword" };
+    case "unknown":
+      return { ...cleared, error: "logIn.maybeSaved" };
     default:
       return { ...cleared, error: "signUp.failed" };
   }

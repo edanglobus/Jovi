@@ -4,7 +4,7 @@ import type { JobsTableRow } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useUnlessRefused } from "../../ui";
-import { readJobByNumber } from "../api";
+import { findJobRow } from "../api";
 import { useJobDetail } from "./use-job-detail";
 
 /** Opens a new job of the URL; once the page has another job or none open, the URL is left. */
@@ -41,7 +41,8 @@ export function useLinkedRow(businessId: string | null, jobId: string | null): L
   const number = detail.state === "ready" ? detail.job.number : null;
   const query = useQuery({
     queryKey: ["jobs", "linked", businessId, jobId, number],
-    queryFn: () => readJobByNumber(businessId as string, jobId as string, number as number),
+    queryFn: ({ signal }) =>
+      findJobRow(businessId as string, jobId as string, { number: number as number }, signal),
     enabled: businessId !== null && jobId !== null && number !== null,
     staleTime: 0,
     // The customer's name and address leave memory with the panel.

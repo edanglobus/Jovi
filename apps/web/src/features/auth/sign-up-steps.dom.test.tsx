@@ -34,6 +34,9 @@ const LEAKED_ANSWER = {
   details: [{ path: "password", message: "leaked" }],
 };
 const RETRY = /try again/i;
+/** B732: it may have worked, so it never says "try again". */
+const LOST_LINE =
+  "We can't tell if your password was saved. Go back and log in with it. If that doesn't work, ask for a new code.";
 const FEW_MINUTES = /few minutes/i;
 
 let host: HTMLElement;
@@ -465,7 +468,12 @@ describe("code step (B275)", () => {
       FEW_MINUTES,
     ],
     ["the API answers 503", { auth: { signUp: { status: 503, code: "auth_unavailable" } } }, RETRY],
-    ["the network fails", { auth: { signUp: "network" } }, RETRY],
+    [
+      // The answer is lost, so it may have worked (B732).
+      "the network fails",
+      { auth: { signUp: "network" } },
+      /^We can't tell if your password was saved\./,
+    ],
     [
       // The account is there and the code is used up: trying again can't work (B696).
       "the session can't be kept",
@@ -594,4 +602,36 @@ describe("the new look (B449)", () => {
     expect(host.querySelector(`#${CSS.escape(id)}`)?.textContent).toMatch(/full email/i);
     expect(field("Your name")?.getAttribute("aria-invalid")).not.toBe("true");
   });
+});
+
+// Spec: agent-os/specs/2026-12-26-1515-lost-answer-sign-up (B732), "Words".
+describe("a sign up whose answer is lost (B732)", () => {
+  it(`Given a sign up whose answer is lost, when Create account is pressed, then the web stays on the code step and says "${LOST_LINE}"`, async () => {
+    const { page, passwordCalls } = await openCreateAccount({ auth: { signUp: "network" } });
+    await toCodeStep();
+
+    await createAccountWith(CODE);
+
+    await vi.waitFor(() => expect(alerts()).toEqual([LOST_LINE]));
+    expect(host.querySelector('[role="alert"]')?.nextElementSibling).toBe(button("Create account"));
+    expect(codeInput()).not.toBeNull();
+    expect(page()).toBe("log_in");
+    expect(passwordCalls(SIGN_UP)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a new", EMAIL],
+    ["a known", "known@example.com"],
+  ])(
+    "Given the line for a lost answer (a sign up with %s email), then it never says whether the email has an account",
+    async (_case, email) => {
+      await openCreateAccount({ auth: { signUp: "network" } });
+      await toCodeStep({ email });
+
+      await createAccountWith(CODE);
+
+      await vi.waitFor(() => expect(alerts()).toEqual([LOST_LINE]));
+      expect(alertText()).not.toMatch(/account|registered|unknown|already|no such/i);
+    },
+  );
 });
