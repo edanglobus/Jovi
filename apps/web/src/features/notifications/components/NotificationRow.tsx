@@ -16,8 +16,8 @@ const dot = (background: string): CSSProperties => ({
 
 const linkLook: CSSProperties = { display: "block", color: "inherit", textDecoration: "none" };
 
-/** One notice: unread dot, title, its line, time; an export row adds Download (design 254:12789), a job a
- * tech added opens it (B438). */
+/** One notice: unread dot, title, its line, time; an export row adds Download (design 254:12789), a row
+ * about a job opens it (B694). */
 export function NotificationRow({
   item,
   time,
