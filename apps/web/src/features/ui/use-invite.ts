@@ -5,6 +5,7 @@
 import {
   codeOf,
   DEFAULT_TECH_PERCENT,
+  firstNameOf,
   type InviteChannel,
   type InviteContact,
   inviteAppUrl,
@@ -17,7 +18,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { browserTimeZone, useBusinessDay } from "./business-day";
-import { firstNameOf } from "./first-name";
 import {
   checkContact,
   checkInvite,

@@ -30,6 +30,7 @@ const savedRow = (jobType: Record<string, unknown>) => ({
   open_offers: [],
   declined_tech_ids: [],
   given_back: null,
+  customer_not_told: false,
   timeline: [],
 });
 

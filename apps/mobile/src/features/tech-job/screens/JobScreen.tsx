@@ -18,6 +18,7 @@ import { JobHead } from "../components/JobHead";
 import { JobWhere } from "../components/JobWhere";
 import { LocationDenied, LocationExplainer } from "../components/LocationViews";
 import { Message } from "../components/Message";
+import { NotToldCard } from "../components/NotToldCard";
 import { StateView } from "../components/StateView";
 import { useBusinessName } from "../hooks/use-business-name";
 import { useCanceledJob } from "../hooks/use-canceled-job";
@@ -68,7 +69,7 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
     setLinkFailed(false);
     Linking.openURL(url).catch(() => setLinkFailed(true));
   };
-  const { job } = work.data;
+  const { job, customer, customerNotTold } = work.data;
   // A saved move is where the tech is: its status sets the steps and the next step.
   const status = pending?.status ?? job.status;
   // Close needs job.close; without it the arrived job shows no button (the API decides).
@@ -103,6 +104,10 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         </View>
       ) : null}
       <JobHead work={work.data} status={status} onOpen={open} />
+      {/* A saved move or close is newer than the answer: then nobody is on the way any more. */}
+      {customerNotTold && status === "on_the_way" && !saved.hideClose ? (
+        <NotToldCard customer={customer} businessName={businessName} onOpen={open} />
+      ) : null}
       {businessName ? (
         <GroupCard>
           <ListRow title={businessName} avatar={businessName} />
