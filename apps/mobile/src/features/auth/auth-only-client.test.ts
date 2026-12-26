@@ -20,7 +20,19 @@ const phone = vi.hoisted(() => {
     appStateListeners: new Set<(state: string) => void>(),
     /** The error every keychain read throws, or null. */
     readFail: null as Error | null,
+    /** The `fetch` our client gave auth-js last. */
+    authFetch: undefined as typeof fetch | undefined,
   };
+});
+vi.mock("@supabase/auth-js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@supabase/auth-js")>();
+  class AuthClient extends real.AuthClient {
+    constructor(options: ConstructorParameters<typeof real.AuthClient>[0]) {
+      super(options);
+      phone.authFetch = options.fetch as typeof fetch;
+    }
+  }
+  return { ...real, AuthClient };
 });
 vi.mock("expo-secure-store", () => ({
   getItemAsync: async (key: string) => {
@@ -560,5 +572,30 @@ describe("A call that hangs (B696)", () => {
 
     expect(people.at(-1)).toBeNull();
     expect(phone.keychain.size).toBe(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1515-lost-answer-sign-up (B732), "A caller's stop signal".
+describe("A call its caller can stop (B732)", () => {
+  it("Given a Supabase call with a caller's signal, when the caller stops it, then the request is stopped", async () => {
+    fakeServer();
+    startNewClient(URL_HOSTED);
+    await settle();
+    let sent: AbortSignal | null | undefined;
+    vi.stubGlobal("fetch", (_input: string, init?: RequestInit) => {
+      sent = init?.signal;
+      return new Promise(() => undefined);
+    });
+    const caller = new AbortController();
+    // auth-js passes no signal of a caller today, so its `fetch` is called as it would.
+    const call = phone.authFetch?.(`${URL_HOSTED}/auth/v1/user`, { signal: caller.signal });
+    call?.catch(() => undefined);
+    await settle();
+    const before = sent?.aborted;
+
+    caller.abort();
+
+    expect(before).toBe(false);
+    expect(sent?.aborted).toBe(true);
   });
 });

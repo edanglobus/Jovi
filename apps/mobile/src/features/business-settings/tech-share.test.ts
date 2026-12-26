@@ -191,17 +191,34 @@ describe("Tech share", () => {
     expect(`${view.intro} ${view.note}`).not.toMatch(/Marcus|Old Tom|50%|20%/);
   });
 
-  it("Given every active tech has their own share, then the page says it counts for new invites only; given also an active owner who takes jobs on the default, then for new invites and jobs the owner does", async () => {
+  // Spec: agent-os/specs/2026-12-26-1505-owner-no-split-rest (B710)
+  it('Given every tech has a set share and Olive, an owner who takes jobs, is on the default, then it says new invites only, never "jobs the owner does"', async () => {
     world.data.members = [ownerMember({ takesJobs: false }), carlos()];
-    const invitesOnly = (await open()).ready().note;
+    const ownerTakesNone = (await open()).ready().note;
     reset();
-    world.data.members = [ownerMember(), carlos()];
+    world.data.members = [ownerMember({ name: "Olive" }), carlos()];
 
-    const andOwner = (await open()).ready().note;
+    const ownerTakesJobs = (await open()).ready().note;
 
-    expect(invitesOnly).toContain("this counts for new invites only.");
-    expect(andOwner).toContain("this counts for new invites and jobs the owner does.");
-    expect(invitesOnly).not.toContain("jobs closed from now on");
+    for (const note of [ownerTakesNone, ownerTakesJobs]) {
+      expect(note).toContain("this counts for new invites only.");
+      expect(note).not.toContain("jobs the owner does");
+      expect(note).not.toContain("jobs closed from now on");
+    }
+  });
+
+  it('Given the Tech share page, then it says "When an owner does the job, there is no split.", also when the team can\'t be read', async () => {
+    const words = ({ intro, note }: ShareView) => `${intro} ${note}`;
+    const read = words((await open()).ready());
+    reset();
+    world.answers.listMembers = SERVER_ERROR;
+    const page = await open();
+    await page.settle(5000);
+
+    const notRead = words(page.ready());
+
+    expect(read).toContain("When an owner does the job, there is no split.");
+    expect(notRead).toContain("When an owner does the job, there is no split.");
   });
 
   it("Given the page, then it says it counts from now on, closed jobs don't change, and jobs and job types with their own share keep it", async () => {

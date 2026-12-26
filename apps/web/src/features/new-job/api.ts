@@ -5,6 +5,7 @@ import {
   getBusinessSplit,
   HELD_READ_MS,
   listJobTypes,
+  listMembers,
   listTechsFreeAt,
   lookupCustomer,
   valueOrThrow,
@@ -29,6 +30,14 @@ export const splitQuery = (businessId: string) => ({
   queryKey: ["newJob", "split", businessId] as const,
   queryFn: async () =>
     valueOrThrow(await getApi().call(getBusinessSplit, { params: { businessId } })).split,
+  staleTime: HELD_READ_MS,
+});
+
+/** Who is an owner, for the tech share line (B710); held like the percent. */
+export const teamQuery = (businessId: string) => ({
+  queryKey: ["newJob", "team", businessId] as const,
+  queryFn: async () =>
+    valueOrThrow(await getApi().call(listMembers, { query: { businessId } })).members,
   staleTime: HELD_READ_MS,
 });
 

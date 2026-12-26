@@ -166,6 +166,10 @@ afterEach(() => {
   legal.pages.areLive = false;
 });
 
+// Spec: agent-os/specs/2026-12-26-1505-owner-no-split-rest (B710). The web's help-page test has the same words.
+const SPLIT_ANSWER =
+  "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default. When an owner does the job, there is no split: all of it goes to the business.";
+
 describe("Common questions (B328)", () => {
   it("Given an owner, then the phone lists invite, split, settle, estimate (B539) and offline", () => {
     const phone = setUp();
@@ -188,7 +192,7 @@ describe("Common questions (B328)", () => {
     ]);
     expect(questions.map((one) => one.answer)).toEqual([
       expect.stringMatching(/^Go to Me, tap your business, then Invite a tech\./),
-      expect.stringMatching(/^Parts are paid back first/),
+      SPLIT_ANSWER,
       expect.stringMatching(/tap Close week/),
       expect.stringMatching(/^Open the job/),
       expect.stringMatching(/^Yes, if the job is already open on your phone\./),

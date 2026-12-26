@@ -74,6 +74,8 @@ export const en = {
   "auth.emailCode.failed": "We couldn't finish. Try again.",
   "auth.emailCode.logInNext":
     "Your password is saved, but we couldn't log you in. Go back and log in with it.",
+  "auth.emailCode.maybeSaved":
+    "We can't tell if your password was saved. Go back and log in with it. If that doesn't work, ask for a new code.",
   // Log in with a password (B44). Design: new-log-in-without-phone-code/log-in-log-in-default.png
   "auth.password.show": "Show",
   "auth.password.hide": "Hide",
@@ -204,7 +206,7 @@ export const en = {
     "Go to Me, tap your business, then Invite a tech. Add their name and phone or email, then send them the join link. It works once, and works for {days} days.",
   "me.help.q.split": "How is the money split worked out?",
   "me.help.a.split":
-    "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default.",
+    "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default. When an owner does the job, there is no split: all of it goes to the business.",
   "me.help.q.settle": "How do I settle up with a tech?",
   "me.help.a.settle":
     "Pay or collect the money first, outside the app. Then go to Money, tap the tech's name and tap Close week. Their balance starts again at $0.",
@@ -1487,6 +1489,7 @@ export const en = {
   "ownerJob.techShare": "Tech share",
   "ownerJob.shareJobOnly": "{percent}% · this job only",
   "ownerJob.shareDefault": "{percent}% · default",
+  "ownerJob.noSplit": "No split, the owner does it",
   "ownerJob.loading": "Loading the job…",
   "ownerJob.failed": "This job couldn't load",
   "ownerJob.failedBody": "Nothing was changed. Try again.",
@@ -1740,8 +1743,6 @@ export const en = {
   "businessSettings.techShare.fromNowOn": "Counts for jobs closed from now on.",
   "businessSettings.techShare.newInvites":
     "Every tech has a set share, so this counts for new invites only.",
-  "businessSettings.techShare.newInvitesAndOwner":
-    "Every tech has a set share, so this counts for new invites and jobs the owner does.",
   "businessSettings.techShare.oneKeeps": "{name} has a set share and stays on {percent}%.",
   "businessSettings.techShare.manyKeep": "These techs have a set share and keep it: {names}.",
   "businessSettings.techShare.nameAndPercent": "{name} {percent}%",
@@ -1749,6 +1750,7 @@ export const en = {
   "businessSettings.techShare.unnamed": "A tech",
   "businessSettings.techShare.closed": "Closed jobs don't change.",
   "businessSettings.techShare.jobsKeep": "Jobs and job types with their own share keep it.",
+  "businessSettings.techShare.ownerNoSplit": "When an owner does the job, there is no split.",
   "businessSettings.zone.title": "Time zone",
   "businessSettings.zone.why": "Sets the day a job belongs to",
   "businessSettings.zone.eastern": "Eastern",
