@@ -255,6 +255,44 @@ describe("Team: an erase that fails after a refusal", () => {
     expect(shown()).not.toContain(NOT_ERASED);
   });
 
+  /** The erase failed hidden, then Team is read again and shows. */
+  async function failedThenBack(openConfirm: () => Promise<void>) {
+    const before = { ...api.answers };
+    const fail = await eraseOnItsWay(openConfirm);
+    await refuse(setReads, "no_business");
+    await fail(refusal("no_business"));
+    Object.assign(api.answers, before);
+    await press(button("Try again"));
+    return shown();
+  }
+
+  it.each([
+    ["a past member's", jordans],
+    ["a tech's", danis],
+  ])(
+    "Given that line (%s), when the same erase is tried again and works, then the line goes",
+    async (_whose, openConfirm) => {
+      const back = await failedThenBack(openConfirm);
+
+      await openConfirm();
+      await press(inConfirm("Erase for good"));
+
+      expect(back).toContain(NOT_ERASED);
+      expect(shown()).toContain("Luis Perez");
+      expect(shown()).not.toContain(NOT_ERASED);
+    },
+  );
+
+  // A guard: it holds today.
+  it("Given that line, when another person's erase works, then it stays", async () => {
+    await failedThenBack(jordans);
+
+    await danis();
+    await press(inConfirm("Erase for good"));
+
+    expect(shown()).toContain(NOT_ERASED);
+  });
+
   // A guard: it holds today.
   it("Given an erase that fails with its confirm open, then only the confirm says so", async () => {
     const fail = await eraseOnItsWay(jordans);

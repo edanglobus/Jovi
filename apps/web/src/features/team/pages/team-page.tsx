@@ -231,8 +231,15 @@ export function TeamPage() {
     balances,
     team.onLost,
     team.onEraseFailed,
+    team.onErased,
   );
-  const pastView = usePastMembers(team.businessId, team.isRefused, team.onLost, team.onEraseFailed);
+  const pastView = usePastMembers(
+    team.businessId,
+    team.isRefused,
+    team.onLost,
+    team.onEraseFailed,
+    team.onErased,
+  );
   const pastMembers = team.pastMembers ?? NO_ONE;
   // Dates in the business zone; if it can't load, the browser's.
   const zone = useBusinessDay(team.businessId);

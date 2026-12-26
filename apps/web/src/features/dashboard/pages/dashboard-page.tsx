@@ -125,6 +125,8 @@ export function DashboardPage() {
   if (!board || data.businessId === null) {
     return (
       <>
+        {/* The other lines name a job, which may not show now. */}
+        <LateAssigns late={side.panel.late.filter((one) => one.isDone)} />
         <PageHeader title={t("dashboard.title")} />
         <NoBoard data={data} />
       </>

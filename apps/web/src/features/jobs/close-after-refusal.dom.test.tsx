@@ -32,10 +32,12 @@ import {
   detailsOf,
   dialog,
   later,
+  openButton,
   PANEL,
   page,
   press,
   renderAgain,
+  rowOf,
   settle,
   setUp,
   shown,
@@ -62,6 +64,7 @@ const setTable: Set = (answer) => {
   api.table = answer;
 };
 const SAID = "Job closed";
+const OTHER = "0193b6a0-7c00-7000-8000-0000000007b2";
 /** The page's own banners: not what the panel says. */
 const onPage = () =>
   [...document.querySelectorAll(".banner")]
@@ -73,6 +76,11 @@ async function closeOnItsWay() {
   auth.businesses = { [A]: CLOSER };
   closeAnswers();
   const row = await openJob(<Page />, omar());
+  return Object.assign(await sendClose(), { row });
+}
+
+/** Closes the open job; the returned function answers it as the API does. */
+async function sendClose() {
   await startClose();
   await pick("Cash");
   await wait(400);
@@ -83,11 +91,10 @@ async function closeOnItsWay() {
     return held.promise;
   };
   await press(closeButton());
-  const land = async () => {
+  return async () => {
     await act(async () => held.answer(closed(sent)));
     await settle();
   };
-  return Object.assign(land, { row });
 }
 
 beforeEach(() => {
@@ -131,18 +138,48 @@ describe("A close that worked after a refusal", () => {
     },
   );
 
-  it.each([
-    ["the job's", setDetail],
-    ["the list's", setTable],
-  ])(
-    'Given a close that worked, when the reads after it are refused (%s), then the page says "Job closed"',
-    async (_which, set) => {
+  it.each(
+    REFUSALS.flatMap((code) => [
+      ["the job's", code, setDetail] as const,
+      ["the list's", code, setTable] as const,
+    ]),
+  )(
+    'Given a close that worked, when the reads after it are refused (%s, %s), then the page says "Job closed"',
+    async (_which, code, set) => {
       const land = await closeOnItsWay();
-      set(() => refusal("no_business"));
+      set(() => refusal(code));
 
       await land();
 
       expect(onPage()).toEqual([SAID]);
+    },
+  );
+
+  it.each([
+    ["in view", [SAID]],
+    ["refused too", [SAID, SAID]],
+  ])(
+    "Given a close that worked after a refusal, when another job is closed (%s), then the first line stays, and Close takes one line away",
+    async (how, lines) => {
+      const land = await closeOnItsWay();
+      const james = omar({ id: OTHER, customerName: "James Carter", number: 1002 });
+      setTable(() => page([land.row, james]));
+      await refuse(setDetail, "not_found");
+      await land();
+      const first = onPage();
+      const answers = detailsOf([james]);
+      setDetail(answers as () => unknown);
+      await press(openButton(rowOf("James Carter")));
+      const next = await sendClose();
+      if (how === "refused too") await refuse(setDetail, "not_found");
+
+      await next();
+      const both = onPage();
+      await press(button("Close"));
+
+      expect(first).toEqual([SAID]);
+      expect(both).toEqual(lines);
+      expect(onPage()).toEqual(lines.slice(1));
     },
   );
 

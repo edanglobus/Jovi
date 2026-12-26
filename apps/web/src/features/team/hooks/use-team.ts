@@ -34,7 +34,9 @@ export type TeamView = {
   onRetry: () => void;
   /** An erase failed with its confirm gone (B700); null: nothing to say. */
   eraseFailed: string | null;
-  onEraseFailed: (code: string) => void;
+  onEraseFailed: (code: string, userId: string) => void;
+  /** Their data is erased after all: that line goes. */
+  onErased: (userId: string) => void;
   onEraseFailedRead: () => void;
   /** Access went away (an invite answered 403 or 404): hide everything until Try again. */
   onLost: () => void;
@@ -64,7 +66,7 @@ export function useTeam(): TeamView {
   const queryClient = useQueryClient();
   const [lost, setLost] = useState(false);
   const [search, setSearch] = useState("");
-  const [eraseFailed, setEraseFailed] = useState<string | null>(null);
+  const [eraseFailed, setEraseFailed] = useState<{ userId: string; text: string } | null>(null);
   // A new business starts clean, set during render so nothing of A shows on B.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
@@ -122,8 +124,9 @@ export function useTeam(): TeamView {
       past.refetch();
     },
     isRefused,
-    eraseFailed,
-    onEraseFailed: (code) => setEraseFailed(hiddenEraseErrorText(code)),
+    eraseFailed: eraseFailed?.text ?? null,
+    onEraseFailed: (code, userId) => setEraseFailed({ userId, text: hiddenEraseErrorText(code) }),
+    onErased: (userId) => setEraseFailed((now) => (now?.userId === userId ? null : now)),
     onEraseFailedRead: () => setEraseFailed(null),
     onLost: () => {
       setLost(true);

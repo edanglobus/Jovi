@@ -1,6 +1,6 @@
 # Tasks: what a refusal still leaves on the web (B700)
 
-Status: in progress
+Status: done
 Spec approved by: Edan (approved spec `2026-12-24-1100-web-no-business`, its follow-up list, derived by autopilot) on 2026-12-26
 
 - [x] 1. Spec
@@ -10,4 +10,5 @@ Spec approved by: Edan (approved spec `2026-12-24-1100-web-no-business`, its fol
 - [x] 5. Team: the erase's failure on the page
 - [x] 6. Settings: the job type panel
 - [x] 7. The misplaced comment in `features/new-job/index.ts`
-- [x] 8. `apps/web/AGENTS.md`, retro, `pnpm verify`
+- [x] 8. Review: all three codes in every refusal test, no `customer.view`, Calendar and Today, two closes, an erase tried again
+- [x] 9. `apps/web/AGENTS.md`, retro, `pnpm verify`

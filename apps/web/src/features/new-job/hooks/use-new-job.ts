@@ -49,6 +49,8 @@ const CHANGED_LISTS = [["dashboard"], ["jobs"], ["customers"]] as const;
 
 const tab = (): Storage => sessionStorage;
 const isRefusal = (error: unknown) => isGoneCode(codeOf(error));
+/** Without the action the lookup is off, so it never answers with a refusal. */
+const isHiddenFrom = (canLookup: boolean, error: unknown) => !canLookup || isRefusal(error);
 /** What New job is opened for; neither is a plain opening. */
 type OpenedFor = { customer?: NewJobCustomer | undefined; slot?: NewJobSlot | undefined };
 
@@ -183,7 +185,7 @@ export function useNewJob({
 
   // The customer may no longer be seen (B700). Set during render, so no draw shows the name.
   const [forgotten, setForgotten] = useState(0);
-  if (isRefusal(lookup.error) && draft.filled.length > 0) {
+  if (isHiddenFrom(canLookup, lookup.error) && draft.filled.length > 0) {
     setDraft(withoutFilled(draft));
     setForgotten(forgotten + 1);
   }

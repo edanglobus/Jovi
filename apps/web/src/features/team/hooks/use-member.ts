@@ -119,7 +119,8 @@ export function useMember(
   balances: BalancesView,
   onLost: () => void,
   /** An erase failed with the tech hidden by a refusal: the page says so (B700). */
-  onHiddenFailure: (code: string) => void,
+  onHiddenFailure: (code: string, userId: string) => void,
+  onErased: (userId: string) => void,
 ): MemberView {
   const queryClient = useQueryClient();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -195,6 +196,7 @@ export function useMember(
         );
       }
       void queryClient.invalidateQueries({ queryKey: teamKey(action.businessId) });
+      if (action.kind === "erase" && action.businessId === businessId) onErased(action.userId);
       if (!isOpenNow(action)) return;
       // Erased: the person leaves the list, so the drawer goes too.
       if (action.kind === "erase") close();
@@ -212,7 +214,7 @@ export function useMember(
       const code = codeOf(error) ?? "internal_error";
       if (action.businessId !== businessId) return;
       const isHidden = action.kind === "erase" && isOpenNow(action) && member === null;
-      if (isHidden) onHiddenFailure(code);
+      if (isHidden) onHiddenFailure(code, action.userId);
       if (isGoneCode(code)) {
         // Access is gone: close and hide the team until Try again.
         close();

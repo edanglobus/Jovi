@@ -16,6 +16,8 @@ can't reach them.
 - When the lookup is refused, every filled field is emptied before the next draw, on the form and in the saved draft
 - Only the lookup's refusal says the customer may not be seen. So another refused read of the open form (job types,
   techs, share) and a send that failed ask the lookup again
+- A person who loses `customer.view` with the form open, or opens a kept draft without it, loses the filled fields too:
+  the lookup is then off and never answers
 
 ## Close the job
 
@@ -26,11 +28,14 @@ names no job, as Mark paid's line after a refusal. When the job can be read, its
 How the panel went is told by the page's reads: a refused one on screen as the job leaves. A close that works after the
 person closed the panel says nothing, as today.
 
+One line per job: another job's close never takes the first line away. Calendar and Today show the line over their
+error too; the lines of calls that failed name a job, so they stay off a refused page.
+
 ## Team's erase
 
 An erase on its way while Team is refused lost its confirm, so its failure showed nowhere. The page now says it over
 the error, with no name: "The data wasn't erased. Try again.", or the connection's line. The same for the erase in a tech's
-panel. An erase that is refused itself with its confirm open hides the team, as today.
+panel. The line goes when the same person's erase is tried again and works. An erase that is refused itself with its confirm open hides the team, as today.
 
 ## Settings, Job types
 
@@ -53,5 +58,6 @@ panel. An erase that is refused itself with its confirm open hides the team, as 
 
 In `apps/web/src/features/`: `new-job/` `form.ts`, `index.ts`, `hooks/use-new-job.ts`, `hooks/use-who.ts`;
 `jobs/` `hooks/use-close-job.ts`, `hooks/use-hidden-close.ts` (new), `hooks/use-late-failures.ts`, `components/LateAssigns.tsx`;
+`calendar/` `hooks/use-calendar-job.ts`, `pages/calendar-page.tsx`; `dashboard/` `hooks/use-today-job.ts`, `pages/dashboard-page.tsx`;
 `team/` `member.ts`, `hooks/use-team.ts`, `hooks/use-member.ts`, `hooks/use-past-members.ts`, `pages/team-page.tsx`;
 `settings/hooks/` `use-job-types.ts`, `use-job-type-panel.ts`. Tests beside them, `apps/web/test`, `apps/web/AGENTS.md`. No DB tables.

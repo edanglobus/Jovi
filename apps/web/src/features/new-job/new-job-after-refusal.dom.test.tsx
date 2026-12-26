@@ -13,6 +13,7 @@ import {
   keepDraft,
   MIKE,
   maria,
+  OWNER,
   ok,
   onAppClient,
   open,
@@ -37,6 +38,7 @@ vi.mock("../../api", async () => (await import("../../../test/new-job-api.fake")
 vi.mock("../auth", async () => (await import("../../../test/new-job-api.fake")).authModule);
 
 const REFUSALS = ["not_found", "permission_denied", "no_business"] as const;
+const NO_CUSTOMERS = OWNER.filter((one) => one !== "customer.view");
 const PHONE = "718-555-0142";
 const CABIN = "9 Lake Rd, Austin, TX 78701";
 const EMPTY = { phone: PHONE, customerName: "", address: "" };
@@ -189,14 +191,14 @@ describe("New job after the lookup is refused", () => {
     },
   );
 
-  it.each(["getBoard", "createJob"])(
-    "Given a filled name, when the techs' read or the send is refused (%s), then the lookup is asked again, and its refusal empties the name",
-    async (route) => {
+  it.each(REFUSALS.flatMap((code) => [["getBoard", code] as const, ["createJob", code] as const]))(
+    "Given a filled name, when the techs' read or the send is refused (%s, %s), then the lookup is asked again, and its refusal empties the name",
+    async (route, code) => {
       await open();
       await type("phone", PHONE);
       await pick("jobTypeId", "Drain cleaning");
       const before = asked("lookupCustomer").length;
-      for (const one of [route, "lookupCustomer"]) api.answers[one] = () => failed("no_business");
+      for (const one of [route, "lookupCustomer"]) api.answers[one] = () => failed(code);
 
       if (route === "createJob") await pressMain();
       // The techs are asked every minute while the form is open.
@@ -206,6 +208,30 @@ describe("New job after the lookup is refused", () => {
       expect(onForm()).toEqual(EMPTY);
     },
   );
+
+  it("Given a filled name and address, when the person may no longer look up customers, then both go from the form and the saved draft, and the typed phone stays", async () => {
+    await open();
+    await type("phone", PHONE);
+    const held = onForm();
+
+    await render({ [A]: NO_CUSTOMERS });
+
+    expect(held).toEqual(FILLED);
+    expect(onForm()).toEqual(EMPTY);
+    expect(saved()).toMatchObject(EMPTY);
+  });
+
+  it("Given New job opened for a customer, when the person may no longer look up customers, then their phone, name and address go", async () => {
+    await render(undefined, <Opener />);
+    await pressOpener("for-customer");
+    const held = onForm();
+
+    await render({ [A]: NO_CUSTOMERS }, <Opener />);
+
+    expect(held).toMatchObject({ customerName: maria.name, address: CABIN });
+    expect(onForm()).toEqual({ phone: "", customerName: "", address: "" });
+    expect(inTab()).not.toContain("Maria");
+  });
 
   // A guard: it holds today.
   it("Given a filled name, when the lookup gets a 500, then the name stays", async () => {

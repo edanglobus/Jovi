@@ -53,12 +53,11 @@ export function CalendarPage() {
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
   const { timeOff } = useTimeOff({ businessId, from: calendar?.from ?? null });
   const assign = useAssignOnPage(calendar, now, isRefused);
-  const side = useCalendarJob(
-    state === "error" || state === "no_access" ? null : businessId,
-    calendar,
-  );
+  const side = useCalendarJob(businessId, calendar, state === "error");
 
-  const late = lateOnce(assign.late, side.panel.late);
+  const allLate = lateOnce(assign.late, side.panel.late);
+  // The others name a job, which may not show now.
+  const late = state === "error" ? allLate.filter((one) => one.isDone) : allLate;
 
   if (state === "no_access") {
     return (
@@ -125,7 +124,7 @@ export function CalendarPage() {
         className={side.job || assign.drawer ? DRAWER_ROOM : undefined}
         style={{ isolation: "isolate" }}
       >
-        {state === "error" ? null : <LateAssigns late={late} />}
+        <LateAssigns late={late} />
         <PageHeader
           title={t("calendar.title")}
           subtitle={calendar ? countLine(view, { calendar, now }) : NO_LINE}
