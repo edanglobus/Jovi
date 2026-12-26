@@ -24,9 +24,11 @@ type Chunk = {
 };
 
 const FORM = ["ui/use-invite.ts", "ui/InviteBody.tsx", "ui/ShareChoices.tsx"];
+/** The rules behind a page or a form: a route's search or the end of a session must not bring them (B672). */
+const RULES = ["new-job/form.ts", "customers/customers.ts", "insights/insights.ts", "jobs/jobs.ts"];
 
 describe("the web's first load", () => {
-  it("Given the web build, then the first load is under 350,000 bytes and the form is not in it", async () => {
+  it("Given the web build, then the first load is under 350,000 bytes, without the form and the rules of pages not open yet", async () => {
     // Vitest's own "test" would put React's development build in.
     vi.stubEnv("NODE_ENV", "production");
     const chunks = new Map<string, Chunk>();
@@ -65,7 +67,7 @@ describe("the web's first load", () => {
 
     expect(first.size).toBeGreaterThan(0);
     expect(size.status, size.stdout + size.stderr).toBe(0);
-    expect(FORM.filter((file) => holds(first, file))).toEqual([]);
-    expect(FORM.filter((file) => !holds(chunks.values(), file))).toEqual([]);
+    expect([...FORM, ...RULES].filter((file) => holds(first, file))).toEqual([]);
+    expect([...FORM, ...RULES].filter((file) => !holds(chunks.values(), file))).toEqual([]);
   }, 60_000);
 });

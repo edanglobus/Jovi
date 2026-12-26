@@ -55,6 +55,9 @@ export const contrastPairs: readonly ContrastPair[] = [
   ]),
   ...text("text/tertiary", ["chart/none"]),
   ...text("status/danger", ["bg/selected"]),
+  // B672: the web's old v3 names in Dark (apps/web/src/styles/dark.css).
+  ...text("status/danger", ["status/danger-bg"]),
+  ...text("text/tertiary", ["bg/brand-selected"]),
   // B545: the headline over the mascot. Yellow in every look, so its words stay dark (B671).
   ...text("text/on-mascot", ["bg/mascot"]),
   // B465: the counts inside a column's parts, with chart/kept above.

@@ -29,8 +29,9 @@ const GROUP = {
   pill: "inline-flex rounded-full border-border-default bg-bg-surface",
   field: "@container flex w-full rounded-control border-0 bg-bg-selected",
 };
+// In Dark there is no shadow, so the picked part has a clearer edge (B672).
 const PART = {
-  pill: "shrink-0 rounded-full px-3 text-text-secondary data-checked:border-border-default",
+  pill: "shrink-0 rounded-full px-3 text-text-secondary data-checked:border-border-default dark:data-checked:bg-bg-selected",
   // The parts are equal until a name needs more; then only that part grows (NAME stops it).
   field:
     "h-auto min-h-8 min-w-max flex-[1_0_0] rounded-badge px-2 py-1 font-[500] text-text-tertiary data-checked:font-[600]",
@@ -70,7 +71,7 @@ export function Segmented<T extends string>({
           className={cn(
             "box-border inline-flex h-8 cursor-pointer select-none items-center justify-center whitespace-nowrap border border-solid border-transparent text-label outline-none",
             "hover:text-text-primary focus-visible:ring-[3px] focus-visible:ring-focus-ring data-disabled:cursor-default data-disabled:opacity-50",
-            "data-checked:bg-bg-surface data-checked:text-text-primary data-checked:shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_12%,transparent)]",
+            "data-checked:bg-bg-surface data-checked:text-text-primary data-checked:shadow-[0_1px_2px_color-mix(in_oklab,var(--color-text-primary)_12%,transparent)] dark:data-checked:border-border-strong dark:data-checked:shadow-none",
             PART[look],
           )}
         >

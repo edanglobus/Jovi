@@ -288,6 +288,8 @@ export type ReviewRequestFacts =
 export interface ReviewRequestRepo {
   /** For the review request queue item: a done job of this business, closed 24 hours ago at most. */
   facts(businessId: string, jobId: string): Promise<ReviewRequestFacts>;
+  /** B692: saves that it waits until then, for the job's page. */
+  hold(businessId: string, jobId: string, until: Date): Promise<void>;
 }
 
 /** What messaging.alert_stuck_job answers (B201): how many people it told, or why none. */
@@ -362,6 +364,10 @@ export interface ReceiptRepo {
   page(businessId: string, jobId: string): Promise<ReceiptPageFacts>;
   /** B319: saves that the job's receipt went out; a second mark keeps the first time. */
   markSent(businessId: string, jobId: string): Promise<void>;
+  /** B692: saves that it waits until then; not once it was sent or failed. */
+  hold(businessId: string, jobId: string, until: Date): Promise<void>;
+  /** B692: saves that it won't go out by itself; not once it was sent. */
+  markFailed(businessId: string, jobId: string): Promise<void>;
 }
 
 /**

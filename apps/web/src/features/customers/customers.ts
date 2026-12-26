@@ -12,7 +12,6 @@ import {
   customerListName,
   DEFAULT_LOCALE,
   formatMoney,
-  isUuid,
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
@@ -221,9 +220,3 @@ export type DrawerCustomer = Pick<
   CustomerListItem,
   "id" | "businessId" | "name" | "company" | "phone" | "lastAddress"
 >;
-
-/** The page's URL search: `customer`, the customer whose drawer opens (the job drawer's Open). */
-export const customersSearch = (search: Record<string, unknown>): { customer?: string } =>
-  typeof search.customer === "string" && isUuid(search.customer)
-    ? { customer: search.customer }
-    : {};
