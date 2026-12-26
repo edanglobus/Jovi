@@ -25,7 +25,7 @@ import {
   type TestDb,
   untilWaiting,
 } from "../../../../platform/testing";
-import { createStorageCleanup } from "../../../files";
+import { createStorageCleanup, makeLogoToken } from "../../../files";
 import { createDocumentsModule, documentsQueueHandlers } from "../../index";
 
 let db: TestDb;
@@ -50,9 +50,14 @@ beforeEach(async () => {
      where name in ('email_once', 'email_per_owner', 'email_total')`;
 });
 
+const LINK_SECRET = "test-email-link-secret-0123456789abcdef";
+
 /** One app with its own fakes: every person of a test calls through it, and its queue runs. */
 function makeWorld(database = pool) {
   const documents: unknown[] = [];
+  /** The logo each document was built with, as the path it was read from. */
+  const logos: (string | null)[] = [];
+  const logoReads: string[] = [];
   const order: string[] = [];
   const lines: string[] = [];
   const email = createFakeEmailSender();
@@ -62,8 +67,9 @@ function makeWorld(database = pool) {
   /** Keeps each document; the bytes follow the document, as the real writer's do. */
   const pdf = {
     missing: 0,
-    async write(document: unknown) {
+    async write(document: unknown, logo?: Uint8Array | null) {
       documents.push(structuredClone(document));
+      logos.push(logo ? new TextDecoder().decode(logo) : null);
       return {
         bytes: new TextEncoder().encode(`%PDF-fake ${JSON.stringify(document)}`),
         missing: pdf.missing,
@@ -94,11 +100,19 @@ function makeWorld(database = pool) {
     storage,
     storageWriter: writer,
     // On, so the emails show the business's logo.
-    logoReader: createFakeLogoReader(),
+    logoReader: {
+      ...createFakeLogoReader(),
+      // The "picture" is its own path, so a test sees which logo was read.
+      async read({ path }: { path: string }) {
+        logoReads.push(path);
+        return new TextEncoder().encode(path);
+      },
+    },
     // The real store: the email limits count inside the send's own transaction.
     rateLimits: createPostgresRateLimits({ db: pool, hmacSecret: "invoice-files-test-secret" }),
     logger,
     errorReporter: errors,
+    emailLinks: { secret: LINK_SECRET, publicApiUrl: "https://api.example.com" },
   };
   const app = db.app(deps);
   const invoiceMails = () => email.sent.filter((m) => m.subject.startsWith("Invoice"));
@@ -107,6 +121,8 @@ function makeWorld(database = pool) {
     app,
     deps,
     documents,
+    logos,
+    logoReads,
     order,
     lines,
     email,
@@ -738,6 +754,7 @@ describe("invoice send, save and email", () => {
         sendInvoiceEmail: async () => {
           emails += 1;
         },
+        readInvoiceLogo: async () => ({ ok: false, error: "logo_missing" }),
         logger: world.logger,
         errorReporter: world.errors,
       } as Parameters<typeof documentsQueueHandlers>[1],
@@ -2986,5 +3003,137 @@ describe("the email, receipt and PDF of a canceled invoice", () => {
     await world.app.outbox.deliverDue();
 
     expect(receipts()).toHaveLength(1);
+  });
+});
+
+// B454. Spec: agent-os/specs/2026-12-26-1700-invoice-logo
+describe("which logo is on the invoice PDF", () => {
+  /** A new ready logo; the one before is replaced. */
+  async function setLogo(s: Shop) {
+    const id = randomUUID();
+    await db.admin`
+      update files.business_logos set status = 'replaced', ended_at = now()
+       where business_id = ${s.businessId} and status = 'ready'`;
+    await db.admin`
+      insert into files.business_logos (id, business_id, file_name, mime_type, size_bytes, status,
+                                        uploaded_by, ready_at)
+      values (${id}, ${s.businessId}, 'logo.png', 'image/png', 100, 'ready', ${s.owner.userId}, now())`;
+    return { id, path: `${s.businessId}/${id}` };
+  }
+
+  const providerDown = (world: World) => {
+    const send = world.email.send;
+    world.email.send = async () => {
+      throw new EmailSendFailed("unavailable", 503);
+    };
+    return () => {
+      world.email.send = send;
+    };
+  };
+
+  it("Given the logo is replaced between two tries, when the item runs again, then it reads the logo of the first try; a later resend has the new one", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const first = await setLogo(s);
+    const { invoice } = await sent(s);
+    const up = providerDown(world);
+    await runQueue(world);
+    const second = await setLogo(s);
+    up();
+
+    await runQueue(world);
+    await answer(await resend(s, s.owner, invoice.id));
+    await runQueue(world);
+
+    expect(world.logos).toEqual([first.path, first.path, second.path]);
+    expect(world.invoiceMails()).toHaveLength(2);
+  });
+
+  it("Given the logo is removed between two tries, when the item runs again, then the PDF has the business name only", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const first = await setLogo(s);
+    await sent(s);
+    const up = providerDown(world);
+    await runQueue(world);
+    await expectStatus(await call(s.owner, "DELETE", `/v1/businesses/${s.businessId}/logo`), 204);
+    up();
+
+    await runQueue(world);
+
+    expect(world.logos).toEqual([first.path, null]);
+    expect(world.logoReads).toEqual([first.path]);
+    expect(world.invoiceMails()).toHaveLength(1);
+  });
+
+  it("Given a saved PDF, when the logo is replaced, then nothing is queued and the saved file stays as it is", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const first = await setLogo(s);
+    await mailed(s);
+    const queued = async () =>
+      (await db.admin`select id from platform.queue where business_id = ${s.businessId}`).length;
+    const before = { queued: await queued(), puts: world.puts().length };
+
+    // Through the app: the owner uploads a new logo.
+    const id = randomUUID();
+    const logo = `/v1/businesses/${s.businessId}/logo`;
+    await expectStatus(
+      await call(s.owner, "POST", logo, {
+        id,
+        fileName: "new.png",
+        mimeType: "image/png",
+        sizeBytes: 100,
+      }),
+      201,
+    );
+    await db.admin`
+      insert into storage.objects (bucket_id, name, metadata)
+      values ('logos', ${`${s.businessId}/${id}`},
+              ${db.admin.json({ size: 100, mimetype: "image/png" })})`;
+    await expectStatus(await call(s.owner, "POST", `${logo}/${id}/finish`), 200);
+    await world.app.outbox.deliverDue();
+    await runQueue(world);
+
+    expect(world.logos).toEqual([first.path]);
+    expect({ queued: await queued(), puts: world.puts().length }).toEqual(before);
+  });
+
+  it("Given an invoice of business A with the logo id of business B, when its PDF is made, then files.logo_for_invoice answers null and the PDF has the business name only", async () => {
+    const world = makeWorld();
+    const a = await shop(world);
+    const b = await shop(world);
+    const other = await setLogo(b);
+    await sent(a);
+    await db.admin`
+      update platform.queue
+         set payload = jsonb_set(payload, '{logoId}', to_jsonb(${other.id}::text))
+       where business_id = ${a.businessId} and kind = 'documents.email_invoice'`;
+
+    await runQueue(world);
+
+    expect(world.logos).toEqual([null]);
+    expect(world.logoReads).toEqual([]);
+    expect(world.invoiceMails()).toHaveLength(1);
+    const [row] = await db.admin`
+      select files.logo_for_invoice(${a.businessId}, ${other.id}) as path`;
+    expect(row?.path).toBeNull();
+  });
+
+  it("Given a replaced logo, when its public logo link is opened, then it still answers 404", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const first = await setLogo(s);
+    await sent(s);
+    const link = `/logo/${makeLogoToken(LINK_SECRET, s.businessId, first.id)}`;
+    const whileReady = await world.app.request(link);
+    await setLogo(s);
+
+    await runQueue(world);
+    const replaced = await world.app.request(link);
+
+    // The invoice still reads it.
+    expect(world.logos).toEqual([first.path]);
+    expect([whileReady.status, replaced.status]).toEqual([302, 404]);
   });
 });

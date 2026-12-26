@@ -4,12 +4,15 @@ import { setImmediate as letOthersRun } from "node:timers/promises";
 import PDFDocument from "pdfkit";
 import { createAnyScript, isInvisible, type Line } from "./any-script";
 import { createFonts, type Fonts } from "./fonts";
-import { PDF_MAX_BYTES, type PdfDocument, PdfTooBig, type PdfWriter } from "./port";
+import { isDrawable } from "./picture";
+import { type BuiltPdf, PDF_MAX_BYTES, type PdfDocument, PdfTooBig, type PdfWriter } from "./port";
 
 const MARGIN = 54;
 const WIDTH = 612 - 2 * MARGIN;
 const BOTTOM = 792 - MARGIN;
 const RIGHT = MARGIN + WIDTH;
+/** The logo's box above the business name, and the space under it. */
+const LOGO = { width: 160, height: 48, gap: 10 };
 const INK = "#0f172a";
 const MUTED = "#64748b";
 const RULE = "#e2e8f0";
@@ -65,6 +68,14 @@ function printable(document: PdfDocument, fonts: Fonts) {
   };
   return { document: cleanAll(document), missing: () => missing };
 }
+
+/** pdfkit's own reader, missing in its types; `image` takes what it answers. */
+const openPicture = (pdf: Pdf, bytes: Uint8Array) =>
+  (
+    pdf as unknown as {
+      openImage(bytes: Uint8Array): { width: number; height: number; orientation?: number };
+    }
+  ).openImage(bytes);
 
 /** Draws top to bottom and keeps its own `y`, so columns can sit side by side. */
 function createPage(pdf: Pdf, fonts: Fonts) {
@@ -135,6 +146,18 @@ function createPage(pdf: Pdf, fonts: Fonts) {
       set(style).text(text, x, at, { width, align });
       return pdf.y;
     },
+    /** Draws a logo at the left margin, one point per pixel at most, and moves y under it. */
+    logo(bytes: Uint8Array) {
+      const picture = openPicture(pdf, bytes);
+      // A photo on its side: pdfkit turns it when it draws.
+      const turned = (picture.orientation ?? 1) > 4;
+      const width = turned ? picture.height : picture.width;
+      const height = turned ? picture.width : picture.height;
+      const scale = Math.min(1, LOGO.width / width, LOGO.height / height);
+      const size = { width: width * scale, height: height * scale };
+      pdf.image(picture as unknown as Buffer, MARGIN, y, size);
+      y += size.height + LOGO.gap;
+    },
     rule() {
       pdf.moveTo(MARGIN, y).lineTo(RIGHT, y).lineWidth(0.5).strokeColor(RULE).stroke();
     },
@@ -150,7 +173,11 @@ function createPage(pdf: Pdf, fonts: Fonts) {
 }
 type Page = ReturnType<typeof createPage>;
 
-function drawHead(page: Page, { business, number, date, billTo }: PdfDocument) {
+function drawHead(
+  page: Page,
+  { business, number, date, billTo }: PdfDocument,
+  logo: Uint8Array | null,
+) {
   const muted = { color: MUTED };
   const left = { width: 330 };
   const right = { width: 150, align: "right" } as const;
@@ -159,7 +186,9 @@ function drawHead(page: Page, { business, number, date, billTo }: PdfDocument) {
   page.y = page.text(number, RIGHT - right.width, { ...right, bold: true }) + 3;
   const rightEnd = page.text(date, RIGHT - right.width, { ...muted, ...right });
 
-  page.y = page.text(business.name, MARGIN, { ...left, size: 14, bold: true }, top) + 4;
+  page.y = top;
+  if (logo) page.logo(logo);
+  page.y = page.text(business.name, MARGIN, { ...left, size: 14, bold: true }) + 4;
   for (const part of [...business.address, ...(business.phone ? [business.phone] : [])]) {
     page.y = page.text(part, MARGIN, { ...left, ...muted }) + 2;
   }
@@ -240,20 +269,33 @@ async function bytesOf(pdf: Pdf): Promise<Uint8Array> {
 export function createPdfKitWriter(): PdfWriter {
   // Read and parsed now, so a missing or broken font stops the start, not the first invoice.
   const fonts = createFonts();
+  async function build(input: PdfDocument, logo: Uint8Array | null): Promise<BuiltPdf> {
+    const { document, missing } = printable(input, fonts);
+    const madeAt = new Date(document.madeAt);
+    const pdf = openPdf(fonts, {
+      info: { Title: `Invoice ${document.number}`, CreationDate: madeAt, ModDate: madeAt },
+    });
+    const page = createPage(pdf, fonts);
+    drawHead(page, document, logo);
+    await drawLines(page, document.lines);
+    drawSums(page, document);
+    await drawEnd(page, document);
+    pdf.end();
+    return { bytes: await bytesOf(pdf), missing: missing() };
+  }
   return {
-    async write(input) {
-      const { document, missing } = printable(input, fonts);
-      const madeAt = new Date(document.madeAt);
-      const pdf = openPdf(fonts, {
-        info: { Title: `Invoice ${document.number}`, CreationDate: madeAt, ModDate: madeAt },
-      });
-      const page = createPage(pdf, fonts);
-      drawHead(page, document);
-      await drawLines(page, document.lines);
-      drawSums(page, document);
-      await drawEnd(page, document);
-      pdf.end();
-      return { bytes: await bytesOf(pdf), missing: missing() };
+    async write(document, logo = null) {
+      if (!logo) return build(document, null);
+      let logoLeftOut: BuiltPdf["logoLeftOut"] = "logo_not_drawn";
+      if (await isDrawable(logo)) {
+        try {
+          return await build(document, logo);
+        } catch (error) {
+          // Not the logo's fault? Then the build without it throws the same.
+          if (error instanceof PdfTooBig) logoLeftOut = "logo_too_big";
+        }
+      }
+      return { ...(await build(document, null)), logoLeftOut };
     },
   };
 }

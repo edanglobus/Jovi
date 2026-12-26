@@ -7,6 +7,7 @@ import { isAlreadyStored } from "@jovi/shared";
 import { z } from "zod";
 import {
   type FileStorage,
+  LOGO_MAX_BYTES,
   type LogoReader,
   type SignedLink,
   StorageRefused,
@@ -177,41 +178,79 @@ const LOGO_LINK_MAX_SECONDS = 300;
 const LOGO_PATH =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** How long the link lives that only this process uses, for one read right away. */
+const OWN_LINK_SECONDS = 60;
+
+/** The body; stops reading once it is over LOGO_MAX_BYTES. */
+async function logoBytesOf(response: Response): Promise<Uint8Array> {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  try {
+    // Leaving the loop early also closes the connection.
+    for await (const part of response.body ?? []) {
+      size += part.byteLength;
+      if (size > LOGO_MAX_BYTES) break;
+      parts.push(part);
+    }
+  } catch {
+    // The error is left out: it may name the url.
+    throw new StorageUnavailable("logo_read");
+  }
+  if (size > LOGO_MAX_BYTES) throw new StorageRefused("logo_read");
+  return new Uint8Array(Buffer.concat(parts));
+}
+
 /**
- * Signs short read links of business logos with the secret key (B318, Edan on #574). Given only
- * to the files module. Any other bucket, a path not `<uuid>/<uuid>`, or a time not in 1..300 s
- * is refused before a call is made.
+ * Signs short read links of business logos with the secret key (B318, Edan on #574), and reads a
+ * logo through such a link (B454). Given only to the files module. Any other bucket, a path not
+ * `<uuid>/<uuid>`, or a time not in 1..300 s is refused before a call is made.
  */
 export function createSupabaseLogoReader(
   deps: SupabaseSecretKeyDeps & { secretKey: string },
 ): LogoReader {
   const storageUrl = `${deps.url}/storage/v1`;
   const key = deps.secretKey;
+  async function sign(input: {
+    bucket: string;
+    path: string;
+    seconds: number;
+    signal?: AbortSignal;
+  }): Promise<SignedLink> {
+    const { bucket, path, seconds, signal } = input;
+    const fair =
+      bucket === READER_BUCKET &&
+      LOGO_PATH.test(path) &&
+      Number.isFinite(seconds) &&
+      seconds > 0 &&
+      seconds <= LOGO_LINK_MAX_SECONDS;
+    if (!fair) throw new StorageRefused("logo_read");
+    const response = await answerOf("logo_read", () =>
+      deps.fetch(`${storageUrl}/object/sign/${objectPath(bucket, path)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: key },
+        body: JSON.stringify({ expiresIn: seconds }),
+        ...(signal ? { signal } : {}),
+      }),
+    );
+    // A body that is not JSON becomes null, so it fails the parse as unavailable, not a throw.
+    const parsed = readBody.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) throw new StorageUnavailable("logo_read", response.status);
+    return {
+      url: `${storageUrl}${parsed.data.signedURL}`,
+      expiresAt: new Date(Date.now() + seconds * 1000).toISOString(),
+    };
+  }
   return {
     on: true,
     origin: new URL(deps.url).origin,
-    async signRead({ bucket, path, seconds }): Promise<SignedLink> {
-      const fair =
-        bucket === READER_BUCKET &&
-        LOGO_PATH.test(path) &&
-        Number.isFinite(seconds) &&
-        seconds > 0 &&
-        seconds <= LOGO_LINK_MAX_SECONDS;
-      if (!fair) throw new StorageRefused("logo_read");
-      const response = await answerOf("logo_read", () =>
-        deps.fetch(`${storageUrl}/object/sign/${objectPath(bucket, path)}`, {
-          method: "POST",
-          headers: { "content-type": "application/json", apikey: key },
-          body: JSON.stringify({ expiresIn: seconds }),
-        }),
+    signRead: async ({ bucket, path, seconds }) => sign({ bucket, path, seconds }),
+    async read({ bucket, path, signal }): Promise<Uint8Array> {
+      const { url } = await sign({ bucket, path, seconds: OWN_LINK_SECONDS, signal });
+      // No key here, and no redirect: the link is all this call may use.
+      const file = await answerOf("logo_read", () =>
+        deps.fetch(url, { redirect: "error", signal }),
       );
-      // A body that is not JSON becomes null, so it fails the parse as unavailable, not a throw.
-      const parsed = readBody.safeParse(await response.json().catch(() => null));
-      if (!parsed.success) throw new StorageUnavailable("logo_read", response.status);
-      return {
-        url: `${storageUrl}${parsed.data.signedURL}`,
-        expiresAt: new Date(Date.now() + seconds * 1000).toISOString(),
-      };
+      return logoBytesOf(file);
     },
   };
 }

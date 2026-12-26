@@ -165,10 +165,14 @@ export interface LogosRepo {
   remove(userId: string, businessId: string): Promise<"removed" | "none" | "not_found">;
   /** Run as the system for the logo link: the file while it is the ready logo, else null. */
   target(businessId: string, logoId: string): Promise<FileTarget | null>;
+  /** Run as the system for an invoice PDF (B454): a replaced logo too, never a removed one. */
+  forInvoice(businessId: string, logoId: string): Promise<FileTarget | null>;
 }
 
-/** Signs logo read links with no person's token (the LogoReader port; off: never signs). */
+/** Reads logos with no person's token (the LogoReader port; off: never signs). */
 export interface LogoSigner {
   readonly on: boolean;
   read(target: FileTarget, seconds: number): Promise<Signed>;
+  /** The file itself; null when Storage refuses, is down or the signal stops it. */
+  bytes(target: FileTarget, signal: AbortSignal): Promise<Uint8Array | null>;
 }

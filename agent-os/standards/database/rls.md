@@ -57,10 +57,14 @@
   `files.clean_storage` job; the Storage writer (`integrations/storage`, `StorageWriter.put`
   only) given only to the queue handlers `analytics.export_jobs` (B173, approved by Edan on #515,
   2026-12-20) and `documents.email_invoice` (B410, approved by Edan on 2026-12-22, #667); and the LogoReader (`integrations/storage`, read only, B318, approved by Edan on
-  #574) given only to the `/logo/{token}` route. That route is the only one that gets the key.
+  #574) given only to the files module, which uses it for the `/logo/{token}` route and, through
+  `readInvoiceLogo`, for the queue handler `documents.email_invoice` (B454, approved by Edan on #714). That
+  route is the only one that gets the key.
   The writer saves only to `exports` at `<business_id>/<export_id>.xlsx` and `invoices` at
   `<business_id>/<invoice_id>.pdf`; the
-  LogoReader makes read links only in the `logos` bucket, at most 300 s long. Each adapter
+  LogoReader makes read links only in the `logos` bucket, at most 300 s long, and reads a logo's bytes
+  (2 MB at most) through such a link, without the key. The link shows only the current logo; an invoice PDF
+  also a replaced one. Each adapter
   refuses any other bucket (and the LogoReader a bad path or time) before calling Storage,
   tested ([ADR 0015](../../decisions/0015-session-after-api-check.md))
 - `anon` gets one thing only: the Storage policy `backup_read` (B419, approved by Edan on 2026-12-23,
@@ -80,7 +84,7 @@
   listener and its failed queue item; B333 `messaging.estimate_email`, from that listener, and
   `messaging.estimate_page`, from the estimate page after the link token checked out; B526
   `platform.email_cap_owner`, from the email cap; B722 `messaging.reply_address`, from the five customer
-  emails right before each send). `billing.take` and `billing.give_back` (B677) work both ways:
+  emails right before each send; B454 `files.logo_for_invoice`, from the invoice email queue item). `billing.take` and `billing.give_back` (B677) work both ways:
   with a caller only for a live member's business, with none for any
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn

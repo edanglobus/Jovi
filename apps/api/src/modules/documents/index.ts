@@ -41,7 +41,7 @@ export function mountInvoiceRoutes(
 
 /**
  * The module's queue handlers. `writer` holds the secret key: only email_invoice gets it, never
- * the routes (ADR 0015).
+ * the routes (ADR 0015). The same goes for `readInvoiceLogo`, which reads through the logo reader.
  */
 export function documentsQueueHandlers(
   invoices: DocumentsModule,

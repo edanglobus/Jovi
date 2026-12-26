@@ -11,7 +11,12 @@ import {
   EmailSendFailed,
 } from "../../../../integrations/email";
 import { createFakePdfWriter, PdfTooBig } from "../../../../integrations/pdf";
-import { createFakeFileStorage } from "../../../../integrations/storage";
+import {
+  createFakeFileStorage,
+  createFakeLogoReader,
+  StorageRefused,
+  StorageUnavailable,
+} from "../../../../integrations/storage";
 import { createFakeDb } from "../../../../platform/db";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
@@ -20,6 +25,7 @@ import { createQueueWorker } from "../../../../platform/queue";
 import { createMemoryRateLimits } from "../../../../platform/rate-limit";
 import { createTestEmailCap } from "../../../../platform/testing";
 import { TryLater } from "../../../../platform/try-later";
+import { createFilesModule } from "../../../files";
 import { createMessagingModule } from "../../../messaging";
 import { createDocumentsModule, documentsQueueHandlers } from "../../index";
 
@@ -114,6 +120,16 @@ function answered(answer: object | Error) {
   return [{ answer }];
 }
 
+/** What the logo reader's `read` does for one run. */
+type ReadLogo = (input: {
+  bucket: string;
+  path: string;
+  signal: AbortSignal;
+}) => Promise<Uint8Array>;
+
+const LOGO = "0193b6a0-7c00-7000-8000-0000000000d1";
+const LOGO_PATH = `${BUSINESS}/${LOGO}`;
+
 function setup() {
   let due: unknown[] = [];
   const steps: string[] = [];
@@ -127,7 +143,15 @@ function setup() {
     holds: { outcome: "held" } as object | Error,
     /** Thrown instead of building a document with this status; any status when none is named. */
     noPdf: undefined as { error: Error; status?: string } | undefined,
+    /** What files.logo_for_invoice answers. */
+    logoPath: LOGO_PATH as string | null,
+    readLogo: (async () => new TextEncoder().encode("the-logo")) as ReadLogo,
+    readerOn: true,
+    /** What the writer says when it can't use the logo it got. */
+    leftOut: undefined as string | undefined,
   };
+  /** Each path the logo's bytes were asked of. */
+  const logoReads: string[] = [];
   let reads = 0;
   const db = createFakeDb((text) => {
     if (text.includes("claim_queue")) return due.splice(0, 1);
@@ -141,6 +165,7 @@ function setup() {
       steps.push("settle");
       return answered(world.settles);
     }
+    if (text.includes("logo_for_invoice")) return [{ path: world.logoPath }];
     return [];
   });
   const tried: EmailMessage[] = [];
@@ -173,21 +198,48 @@ function setup() {
     outbox: { deliverDue: async () => undefined },
     rateLimits: createMemoryRateLimits(),
   });
+  const logoReader = {
+    ...createFakeLogoReader(),
+    get on() {
+      return world.readerOn;
+    },
+    async read(input: Parameters<ReadLogo>[0]) {
+      logoReads.push(input.path);
+      return world.readLogo(input);
+    },
+  };
+  const filesModule = createFilesModule({
+    db,
+    storage: files,
+    rateLimits: createMemoryRateLimits(),
+    logoReader,
+    emailLinks: { secret: "test-email-link-secret-0123456789abcdef", publicApiUrl: "https://x" },
+  });
+  const handlerDeps = {
+    pdf: {
+      async write(document: { status: string }, logo?: Uint8Array | null) {
+        const { noPdf, leftOut } = world;
+        if (noPdf && document.status.includes(noPdf.status ?? "")) throw noPdf.error;
+        const built = await pdf.write(document as Parameters<typeof pdf.write>[0]);
+        if (!logo) return built;
+        if (leftOut) return { ...built, logoLeftOut: leftOut };
+        const marked = `${new TextDecoder().decode(built.bytes)} logo=${new TextDecoder().decode(logo)}`;
+        return { ...built, bytes: new TextEncoder().encode(marked) };
+      },
+    },
+    writer: files,
+    sendInvoiceEmail: messaging.sendInvoiceEmail,
+    readInvoiceLogo: (filesModule as unknown as { readInvoiceLogo: unknown }).readInvoiceLogo,
+    logger,
+    errorReporter: reporter,
+  };
+  const handlers = documentsQueueHandlers(
+    documents,
+    handlerDeps as unknown as Parameters<typeof documentsQueueHandlers>[1],
+  );
   const worker = createQueueWorker({
     db,
-    handlers: documentsQueueHandlers(documents, {
-      pdf: {
-        async write(document) {
-          const { noPdf } = world;
-          if (noPdf && document.status.includes(noPdf.status ?? "")) throw noPdf.error;
-          return pdf.write(document);
-        },
-      },
-      writer: files,
-      sendInvoiceEmail: messaging.sendInvoiceEmail,
-      logger,
-      errorReporter: reporter,
-    }),
+    handlers,
     logger: recordingLogger([]),
     errorReporter: reporter,
   });
@@ -195,6 +247,18 @@ function setup() {
     due = [item];
     await worker.runDue();
   };
+  /** Runs the invoice email handler itself, with the job's own stop signal. */
+  const runWithSignal = async (item: ReturnType<typeof row>, signal: AbortSignal) =>
+    handlers[0]?.run(
+      { id: item.id, businessId: BUSINESS, kind: item.kind, payload: item.payload, tries: 1 },
+      { signal },
+    );
+  /** The logo in each saved and each emailed file, null for the business name only. */
+  const logoIn = (bytes: Uint8Array | undefined) =>
+    new TextDecoder().decode(bytes).split(" logo=")[1] ?? null;
+  const savedLogos = () =>
+    files.calls.flatMap((call) => (call.op === "put" ? [logoIn(call.bytes)] : []));
+  const emailedLogos = () => sender.sent.map((email) => logoIn(email.attachments?.[0]?.bytes));
   /** How each run ended for the queue, in order. */
   const marks = () =>
     db.calls.flatMap(({ text }) => /queue_done|queue_failed/.exec(text)?.map(String) ?? []);
@@ -211,7 +275,7 @@ function setup() {
     db.calls.filter(({ text }) => text.includes("queue_later")).map((call) => call.params);
   /** The document a file was built from: the fake writer numbers its files by document. */
   const documentIn = (bytes: Uint8Array | undefined) =>
-    pdf.built[Number(new TextDecoder().decode(bytes).replace("%PDF-fake ", "")) - 1];
+    pdf.built[Number.parseInt(new TextDecoder().decode(bytes).replace("%PDF-fake ", ""), 10) - 1];
   const saved = () =>
     files.calls.flatMap((call) => (call.op === "put" ? [documentIn(call.bytes)] : []));
   const emailed = () => sender.sent.map((email) => documentIn(email.attachments?.[0]?.bytes));
@@ -229,6 +293,10 @@ function setup() {
     reporter,
     saved,
     emailed,
+    logoReads,
+    runWithSignal,
+    savedLogos,
+    emailedLogos,
   };
 }
 
@@ -495,5 +563,120 @@ describe("an invoice PDF over 1 MB", () => {
 
     expect(settled()).toEqual([SETTLED_FAILED]);
     expect(marks()).toEqual(["queue_failed"]);
+  });
+});
+
+// B454. Spec: agent-os/specs/2026-12-26-1700-invoice-logo
+describe("the business logo on the emailed invoice", () => {
+  const IDS = { queueItemId: QUEUE_ITEM, businessId: BUSINESS, invoiceId: INVOICE, emailId: EMAIL };
+  const withLogo = () => row("documents.email_invoice", { paid: false, logoId: LOGO });
+  const paidWithLogo = () => ({
+    ...paidItem(),
+    payload: { ...paidItem().payload, logoId: LOGO },
+  });
+  const logoLines = (lines: LogLine[]) =>
+    lines.filter((line) => String(line.fields.reason).startsWith("logo_"));
+
+  it("Given a business with a logo, when an invoice is sent, then the saved and the emailed PDF have the logo, read once", async () => {
+    const { runItem, marks, logoReads, savedLogos, emailedLogos } = setup();
+
+    await runItem(withLogo());
+
+    expect(marks()).toEqual(["queue_done"]);
+    expect([savedLogos(), emailedLogos()]).toEqual([["the-logo"], ["the-logo"]]);
+    expect(logoReads).toEqual([LOGO_PATH]);
+  });
+
+  it("Given a logo, when the paid copy is made, then it has the logo too", async () => {
+    const { runItem, logoReads, savedLogos, emailed, emailedLogos } = setup();
+
+    await runItem(paidWithLogo());
+
+    expect(emailed()[0]?.status).toContain("Paid");
+    expect([savedLogos(), emailedLogos()]).toEqual([["the-logo"], ["the-logo"]]);
+    expect(logoReads).toEqual([LOGO_PATH]);
+  });
+
+  it("Given a business with no logo, when an invoice is sent, then nothing is read and nothing is logged about a logo", async () => {
+    const { runItem, logoReads, lines, emailedLogos } = setup();
+
+    await runItem(emailItem());
+    const noLogo = { reads: [...logoReads], logged: JSON.stringify(lines) };
+    await runItem(withLogo());
+
+    expect(noLogo.reads).toEqual([]);
+    expect(noLogo.logged).not.toMatch(/logo/i);
+    // The next one, with a logo, is read.
+    expect(logoReads).toEqual([LOGO_PATH]);
+    expect(emailedLogos()).toEqual([null, "the-logo"]);
+  });
+
+  const hangs: ReadLogo = ({ signal }) =>
+    new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new StorageUnavailable("logo_read")));
+    });
+  const failing = (error: Error): ReadLogo => {
+    return async () => {
+      throw error;
+    };
+  };
+
+  it.each([
+    ["off", "logo_missing", { readerOn: false, readLogo: failing(new StorageUnavailable("off")) }],
+    ["refuses", "logo_unreadable", { readLogo: failing(new StorageRefused("logo_read", 403)) }],
+    ["is down", "logo_unreadable", { readLogo: failing(new StorageUnavailable("logo_read", 503)) }],
+    ["never answers", "logo_unreadable", { readLogo: hangs }],
+  ])(
+    "Given the reader is off, or Storage refuses, is down or never answers, when the item runs, then after at most 5 seconds the PDF with the business name only is saved and emailed in that same try (%s)",
+    async (_case, reason, changes) => {
+      const { world, runItem, marks, lines, savedLogos, emailedLogos } = setup();
+      Object.assign(world, changes);
+      const started = Date.now();
+
+      await runItem(withLogo());
+
+      expect(Date.now() - started).toBeLessThan(6_000);
+      expect([savedLogos(), emailedLogos()]).toEqual([[null], [null]]);
+      expect(marks()).toEqual(["queue_done"]);
+      expect(logoLines(lines)).toMatchObject([{ fields: { ...IDS, reason } }]);
+    },
+    15_000,
+  );
+
+  it.each([
+    ["logo_missing", { logoPath: null }],
+    ["logo_unreadable", { readLogo: failing(new StorageUnavailable("logo_read", 503)) }],
+    ["logo_not_drawn", { leftOut: "logo_not_drawn" }],
+    ["logo_too_big", { leftOut: "logo_too_big" }],
+  ])(
+    "Given a logo was left out, when the item logs, then the line has ids and the reason and never a link, path, token or name (%s)",
+    async (reason, changes) => {
+      const { world, runItem, lines, emailedLogos } = setup();
+      Object.assign(world, changes);
+
+      await runItem(withLogo());
+
+      expect(emailedLogos()).toEqual([null]);
+      expect(logoLines(lines)).toMatchObject([{ fields: { ...IDS, reason } }]);
+      const logged = JSON.stringify(lines);
+      for (const part of [LOGO_PATH, "http", "token", "Lone Star", "Carla", "example.com"]) {
+        expect(logged).not.toContain(part);
+      }
+    },
+  );
+
+  it("Given the job is told to stop while the logo is read, when the item runs, then nothing is saved or emailed", async () => {
+    const { world, runWithSignal, logoReads, savedLogos, tried } = setup();
+    const job = new AbortController();
+    world.readLogo = async () => {
+      job.abort();
+      throw new StorageUnavailable("logo_read");
+    };
+
+    const run = runWithSignal(withLogo(), job.signal);
+
+    await expect(run).rejects.toThrow();
+    expect(logoReads).toEqual([LOGO_PATH]);
+    expect([savedLogos(), tried]).toEqual([[], []]);
   });
 });

@@ -10,6 +10,8 @@ Each line becomes one test with the same words. Tests are written before code.
 - [ ] Given one document and logo, when the PDF is written twice, then the bytes are the same
 - [ ] Given a WebP, a file that is no picture, a cut off one or one over 4 million pixels, when the PDF is written, then it has the business name only and says `logo_not_drawn`
 - [ ] Given a small PNG that unpacks to far more than its size says, or with a second size header, when the PDF is written, then it is refused before it is unpacked in full, and the PDF has the business name only
+- [ ] Given a JPG photo saved on its side, when the PDF is written, then it is turned and still fits the box
+- [ ] Given a PNG with a see-through color that pdfkit draws wrong, when the PDF is written, then it has the business name only and says `logo_not_drawn`
 - [ ] Given a logo that makes the PDF larger than 1 MB, when the PDF is written, then it is built without the logo and says `logo_too_big`; a document over 1 MB without a logo still throws
 
 ## The queue handler (`documents/adapters/storage/invoice-files.test.ts`)

@@ -818,6 +818,7 @@ select is(
         'files.finish_logo(uuid,uuid)',
         'files.finish_upload(uuid,uuid)',
         'files.job_attachments(uuid,uuid,timestamp with time zone,uuid,integer)',
+        'files.logo_for_invoice(uuid,uuid)', -- B454
         'files.logo_of(uuid)', 'files.logo_target(uuid,uuid)',
         'files.mark_files_removed(uuid,uuid[])', 'files.mark_logos_removed(uuid,uuid[])',
         'files.read_target(uuid,uuid)', 'files.remove_logo(uuid)',

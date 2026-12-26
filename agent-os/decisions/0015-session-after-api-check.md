@@ -103,8 +103,12 @@ These are hard requirements, each becomes an acceptance line:
 - **Invoice PDF for the fourth use (B454, approved by Edan on 2026-12-22, recorded on #714):** the
   logo reader may also be used while the documents module's `documents.email_invoice` queue handler
   makes the invoice PDF. This is the only addition to the "only to the `/logo/{token}` route" rule
-  above; no other queue or request-path code gets it. No new key and no wider access: read-only, `logos` only, the business's own current logo.
-  With no logo, or when it can't be read, the PDF shows the business name
+  above; no other queue or request-path code gets it. No new key: read-only, `logos` only, one of the
+  business's own logos. `LogoReader.read` signs a 60-second link with the key and gets the file's bytes from
+  that link without it, at most 2 MB. Which logo: the one the email was asked with, also when it was replaced
+  since (Edan on 2026-12-26, #795), never one the owner removed (`files.logo_for_invoice`). The public
+  logo link still answers the current logo only. With no logo, or when it can't be read, the PDF shows
+  the business name
 - **A key of its own for the fifth use (B419, approved by Edan on 2026-12-23, recorded on #743):**
   `backup-files` reads Storage with `backup-storage-key`, our own random key in the header
   `x-backup-key`, next to the publishable key. A Storage rule for `anon` (`backup_read`) checks the

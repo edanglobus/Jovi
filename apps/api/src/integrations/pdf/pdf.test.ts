@@ -1,7 +1,7 @@
 // The real PDF writer, through the port. Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email
 // and agent-os/specs/2026-12-25-1945-invoice-any-script
-import { createHash } from "node:crypto";
-import { inflateSync } from "node:zlib";
+import { createHash, randomBytes } from "node:crypto";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 import PDFDocument from "pdfkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPdfWriter, type PdfDocument } from "./index";
@@ -806,5 +806,255 @@ describe("PDF writer: loading and limits of the fonts", () => {
 
     expect(first.missing).toBe(0);
     expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true);
+  });
+});
+
+// B454. Spec: agent-os/specs/2026-12-26-1700-invoice-logo
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function chunk(type: string, data: Buffer) {
+  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const out = Buffer.alloc(body.length + 8);
+  out.writeUInt32BE(data.length, 0);
+  body.copy(out, 4);
+  out.writeUInt32BE(crc32(body), body.length + 4);
+  return out;
+}
+
+/** The size header of an 8 bit PNG; color type 0 is gray, 2 is RGB. */
+function sizeHeader(width: number, height: number, colorType = 0) {
+  const data = Buffer.alloc(13);
+  data.writeUInt32BE(width, 0);
+  data.writeUInt32BE(height, 4);
+  data.set([8, colorType, 0, 0, 0], 8);
+  return chunk("IHDR", data);
+}
+
+/** A real PNG from its parts; the rows are each a filter byte and the pixels. */
+const pngOf = (headers: Buffer[], rows: Buffer) =>
+  new Uint8Array(
+    Buffer.concat([
+      PNG_SIGNATURE,
+      ...headers,
+      chunk("IDAT", deflateSync(rows)),
+      chunk("IEND", Buffer.alloc(0)),
+    ]),
+  );
+
+const png = (width: number, height: number) =>
+  pngOf([sizeHeader(width, height)], Buffer.alloc((width + 1) * height));
+
+/** A real gray baseline JPEG: each 8 x 8 block is the two bits "no change" and "end of block". */
+function jpg(width: number, height: number) {
+  const marker = (code: number, data: number[]) => [
+    0xff,
+    code,
+    (data.length + 2) >> 8,
+    (data.length + 2) & 0xff,
+    ...data,
+  ];
+  const oneCode = (kind: number) => [kind, 1, ...Array(15).fill(0), 0];
+  const bits = 2 * Math.ceil(width / 8) * Math.ceil(height / 8);
+  const scan = Array<number>(Math.ceil(bits / 8)).fill(0);
+  if (bits % 8) scan[scan.length - 1] = (1 << (8 - (bits % 8))) - 1;
+  return new Uint8Array([
+    0xff,
+    0xd8,
+    ...marker(0xdb, [0, ...Array(64).fill(1)]),
+    ...marker(0xc0, [8, height >> 8, height & 0xff, width >> 8, width & 0xff, 1, 1, 0x11, 0]),
+    ...marker(0xc4, oneCode(0x00)),
+    ...marker(0xc4, oneCode(0x10)),
+    ...marker(0xda, [1, 1, 0x00, 0, 63, 0]),
+    ...scan,
+    0xff,
+    0xd9,
+  ]);
+}
+
+/** Where each picture is drawn on a page, in points from the top left. */
+function picturesOf(bytes: Uint8Array) {
+  const objects = objectsOf(bytes);
+  const draws = /([\d.]+) 0 0 -([\d.]+) ([\d.]+) ([\d.]+) cm\s+\/\w+ Do/g;
+  return [...objects.values()]
+    .filter((body) => !/\/Subtype \/Image/.test(body) && !/\/Length1\b/.test(body))
+    .flatMap((body) => [...stream(body).matchAll(draws)])
+    .map((found) => {
+      const [width = 0, height = 0, x = 0, bottom = 0] = found.slice(1).map(Number);
+      return { x, top: bottom - height, width, height };
+    });
+}
+
+/** The baseline of the line with this text, from the bottom of the page. */
+const baselineOf = (bytes: Uint8Array, text: string) =>
+  linesOf(bytes, ITEM).find((line) => line.text === text)?.y ?? 0;
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
+const NAME = "Lone Star Locks";
+
+describe("PDF writer: the business logo", () => {
+  it.each([
+    ["PNG", png(800, 100), 160, 20],
+    ["JPG", jpg(100, 200), 24, 48],
+  ])(
+    "Given a PNG or a JPG logo, when the PDF is written, then the picture is above the business name inside 160 x 48 points with its shape kept, and the name, address and phone are still there (%s)",
+    async (_kind, logo, width, height) => {
+      const writer = createPdfWriter();
+      const plain = await writer.write(document(), null);
+
+      const built = await writer.write(document(), logo);
+
+      const [picture, ...more] = picturesOf(built.bytes);
+      expect(more).toEqual([]);
+      expect(picture?.x).toBeCloseTo(ITEM.from, 1);
+      expect(picture?.top).toBeCloseTo(54, 1);
+      expect(picture?.width).toBeCloseTo(width, 1);
+      expect(picture?.height).toBeCloseTo(height, 1);
+      // The name moves down by the picture and the 10 points under it.
+      const moved = baselineOf(plain.bytes, NAME) - baselineOf(built.bytes, NAME);
+      expect(moved).toBeCloseTo(height + 10, 0);
+      expect(textsOf(built.bytes)).toEqual(
+        expect.arrayContaining([NAME, "100 Congress Ave, Suite 5", "+15125550100"]),
+      );
+      expect(built).not.toHaveProperty("logoLeftOut", expect.any(String));
+    },
+  );
+
+  it("Given a logo smaller than the box, when the PDF is written, then it is not made larger", async () => {
+    const built = await createPdfWriter().write(document(), png(40, 20));
+
+    const [picture] = picturesOf(built.bytes);
+
+    expect(picture?.width).toBeCloseTo(40, 1);
+    expect(picture?.height).toBeCloseTo(20, 1);
+  });
+
+  it("Given no logo, when the PDF is written, then its bytes are the same as before this change", async () => {
+    const before = "95134c584aeccb14638d5b5254848086d78619e3a1040f4942f0aaa2a2e5d56d";
+
+    const built = await createPdfWriter().write(document(), null);
+
+    const hash = createHash("sha256").update(built.bytes).digest("hex");
+    expect(hash).toBe(before);
+  });
+
+  it("Given one document and logo, when the PDF is written twice, then the bytes are the same", async () => {
+    const writer = createPdfWriter();
+    const logo = png(300, 90);
+
+    const first = await writer.write(document(), logo);
+    const second = await writer.write(document(), logo);
+
+    expect(picturesOf(first.bytes)).toHaveLength(1);
+    expect(sameBytes(first.bytes, second.bytes)).toBe(true);
+  });
+
+  it.each([
+    ["a WebP", new TextEncoder().encode("RIFF\x1a\0\0\0WEBPVP8L\x0d\0\0\0/\0\0\0\x10\x07")],
+    ["a file that is no picture", new TextEncoder().encode("<svg>not a picture</svg>")],
+    ["an empty file", new Uint8Array()],
+    ["a cut off PNG", png(200, 60).slice(0, 45)],
+    ["a cut off JPG", jpg(200, 60).slice(0, 80)],
+    ["over 4 million pixels", png(2001, 2000)],
+  ])(
+    "Given a WebP, a file that is no picture, a cut off one or one over 4 million pixels, when the PDF is written, then it has the business name only and says `logo_not_drawn` (%s)",
+    async (_kind, logo) => {
+      const writer = createPdfWriter();
+      const plain = await writer.write(document(), null);
+
+      const built = await writer.write(document(), logo);
+
+      expect(built).toMatchObject({ logoLeftOut: "logo_not_drawn" });
+      expect(sameBytes(built.bytes, plain.bytes)).toBe(true);
+    },
+  );
+
+  it.each([
+    [
+      "unpacks to far more than its size says",
+      // 10 x 10 gray is 110 bytes; this is 64 MB.
+      () => pngOf([sizeHeader(10, 10)], Buffer.alloc(64 * 1024 * 1024)),
+    ],
+    [
+      "has a second size header",
+      () => pngOf([sizeHeader(10, 10), sizeHeader(4000, 4000)], Buffer.alloc(110)),
+    ],
+  ])(
+    "Given a small PNG that unpacks to far more than its size says, or with a second size header, when the PDF is written, then it is refused before it is unpacked in full, and the PDF has the business name only (%s)",
+    async (_kind, logo) => {
+      const writer = createPdfWriter();
+      const plain = await writer.write(document(), null);
+      // pdfkit unpacks with no limit, so it must never be given this picture.
+      const drawn = vi.spyOn(PDFDocument.prototype, "image");
+
+      const built = await writer.write(document(), logo());
+
+      expect(built).toMatchObject({ logoLeftOut: "logo_not_drawn" });
+      expect(drawn).not.toHaveBeenCalled();
+      expect(sameBytes(built.bytes, plain.bytes)).toBe(true);
+    },
+  );
+
+  it("Given a JPG photo saved on its side, when the PDF is written, then it is turned and still fits the box", async () => {
+    // Exif orientation 6: 100 x 200 is shown as 200 x 100.
+    const exif = Buffer.from(
+      "457869660000" + "4d4d002a00000008" + "0001" + "0112000300000001" + "00060000",
+      "hex",
+    );
+    const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, 0, exif.length + 2]), exif]);
+    const picture = Buffer.from(jpg(100, 200));
+    const logo = Buffer.concat([picture.subarray(0, 2), app1, picture.subarray(2)]);
+    const writer = createPdfWriter();
+    const plain = await writer.write(document(), null);
+
+    const built = await writer.write(document(), new Uint8Array(logo));
+
+    expect(built.logoLeftOut).toBeUndefined();
+    // 200 x 100 in 160 x 48 is 96 x 48.
+    const moved = baselineOf(plain.bytes, NAME) - baselineOf(built.bytes, NAME);
+    expect(moved).toBeCloseTo(48 + 10, 0);
+  });
+
+  it.each([
+    ["palette of 4 bits", 4, 3, 0],
+    ["interlaced gray", 8, 0, 1],
+  ])(
+    "Given a PNG with a see-through color that pdfkit draws wrong, when the PDF is written, then it has the business name only and says `logo_not_drawn` (%s)",
+    async (_kind, depth, colorType, interlace) => {
+      const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, depth, colorType, 0, 0, interlace]);
+      const palette = colorType === 3 ? [chunk("PLTE", Buffer.alloc(6))] : [];
+      const parts = (clear: Buffer[]) =>
+        pngOf([chunk("IHDR", header), ...palette, ...clear], Buffer.alloc(2));
+      const writer = createPdfWriter();
+
+      const solid = await writer.write(document(), parts([]));
+      const clear = await writer.write(document(), parts([chunk("tRNS", Buffer.alloc(2))]));
+
+      expect(solid.logoLeftOut).toBeUndefined();
+      expect(clear.logoLeftOut).toBe("logo_not_drawn");
+    },
+  );
+
+  it("Given a logo that makes the PDF larger than 1 MB, when the PDF is written, then it is built without the logo and says `logo_too_big`; a document over 1 MB without a logo still throws", async () => {
+    const writer = createPdfWriter();
+    const plain = await writer.write(document(), null);
+    // Noise does not pack, so the picture alone is over 1 MB.
+    const rows = randomBytes((700 * 3 + 1) * 600);
+    for (let row = 0; row < 600; row++) rows[row * (700 * 3 + 1)] = 0;
+    const logo = pngOf([sizeHeader(700, 600, 2)], rows);
+
+    const built = await writer.write(document(), logo);
+
+    expect(built).toMatchObject({ logoLeftOut: "logo_too_big" });
+    expect(sameBytes(built.bytes, plain.bytes)).toBe(true);
+    const end = PDFDocument.prototype.end;
+    vi.spyOn(PDFDocument.prototype, "end").mockImplementation(function (
+      this: InstanceType<typeof PDFDocument>,
+    ) {
+      this.push(Buffer.alloc(1024 * 1024));
+      end.call(this);
+    });
+    await expect(writer.write(document(), png(40, 20))).rejects.toMatchObject({
+      reason: "pdf_too_big",
+    });
   });
 });

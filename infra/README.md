@@ -163,7 +163,8 @@ prod, set in the Supabase dashboard), `gcloud` and Terraform 1.17 installed.
    `reserved-names-hmac-secret` (32+ random characters) is required too (B37): it keys the
    HMAC of every username ever saved. Never rotate it: a new key frees every old username.
    `supabase-secret-key` is the project's `sb_secret_...` key; without
-   it SMS code login answers 503, and business logos show as initials (the logo reader, B318).
+   it SMS code login answers 503, business logos show as initials and invoice PDFs have no logo
+   (the logo reader, B318, B454).
    Rotating either: add a new version, then redeploy. Rotating `limits-hmac-secret` resets the
    live SMS limits (at most one day of counters) and voids codes sent in the last 10 minutes, so
    rotate off-hours.

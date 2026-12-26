@@ -1,5 +1,5 @@
 // Postgres side of LogosRepo (B148): files.start_logo, finish_logo, logo_of, remove_logo as the
-// caller (rights checked live), and logo_target as the system for the logo link.
+// caller (rights checked live), and logo_target and logo_for_invoice as the system.
 // Spec: agent-os/specs/2026-12-21-0730-business-logo
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
@@ -46,6 +46,11 @@ const removeAnswer = z
   .transform(({ outcome }) => outcome);
 
 export function createLogosRepo(db: Db): LogosRepo {
+  const fileOf = (text: string, businessId: string, logoId: string) =>
+    db.asSystem(async (query) => {
+      const [row] = await query<{ path: string | null }>(text, [businessId, logoId]);
+      return row?.path ? { bucket: "logos", path: row.path } : null;
+    });
   const answer = <T>(userId: string, text: string, params: unknown[], schema: z.ZodType<T>) =>
     db.asCaller(userId, async (query) => {
       const [row] = await query<{ answer: unknown }>(text, params);
@@ -71,12 +76,8 @@ export function createLogosRepo(db: Db): LogosRepo {
     remove: (userId, businessId) =>
       answer(userId, "select files.remove_logo($1) as answer", [businessId], removeAnswer),
     target: (businessId, logoId) =>
-      db.asSystem(async (query) => {
-        const [row] = await query<{ path: string | null }>(
-          "select files.logo_target($1, $2) as path",
-          [businessId, logoId],
-        );
-        return row?.path ? { bucket: "logos", path: row.path } : null;
-      }),
+      fileOf("select files.logo_target($1, $2) as path", businessId, logoId),
+    forInvoice: (businessId, logoId) =>
+      fileOf("select files.logo_for_invoice($1, $2) as path", businessId, logoId),
   };
 }

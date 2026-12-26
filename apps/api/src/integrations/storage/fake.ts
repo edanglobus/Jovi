@@ -78,23 +78,34 @@ export interface FakeLogoReaderCall {
 
 export interface FakeLogoReader extends LogoReader {
   calls: FakeLogoReaderCall[];
+  /** Each path whose bytes were asked. */
+  reads: string[];
   /** Set to act out Storage saying no or being down; undefined signs again. */
   fail: "refused" | "unavailable" | undefined;
 }
 
-/** Signs fake logo read links and keeps every call (B148). Used in tests. */
+/** Signs fake logo read links, answers fake bytes and keeps every call (B148, B454). Used in tests. */
 export function createFakeLogoReader(): FakeLogoReader {
   const reader: FakeLogoReader = {
     on: true,
     origin: "https://storage.fake.invalid",
     calls: [],
+    reads: [],
     fail: undefined,
     async signRead({ bucket, path, seconds }) {
       reader.calls.push({ bucket, path, seconds });
-      if (reader.fail === "refused") throw new StorageRefused("logo_read", 403);
-      if (reader.fail === "unavailable") throw new StorageUnavailable("logo_read", 503);
+      failIfSet();
       return link("sign", bucket, path, seconds);
     },
+    async read({ path }) {
+      reader.reads.push(path);
+      failIfSet();
+      return new TextEncoder().encode(`fake logo ${path}`);
+    },
+  };
+  const failIfSet = () => {
+    if (reader.fail === "refused") throw new StorageRefused("logo_read", 403);
+    if (reader.fail === "unavailable") throw new StorageUnavailable("logo_read", 503);
   };
   return reader;
 }

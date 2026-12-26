@@ -814,14 +814,15 @@ describe("logo reader (LogoReader)", () => {
     },
   );
 
-  it("given the Supabase logo reader, when its object is read, then it has only `on`, `origin` and `signRead` (no upload, put or remove), and every request it sends is a `POST` to `/storage/v1/object/sign/logos/...`", async () => {
+  it("given the Supabase logo reader, when its object is read, then it has only `on`, `origin`, `read` and `signRead` (no upload, put or remove), and every request to sign is a `POST` to `/storage/v1/object/sign/logos/...`", async () => {
     const { reader: logos, calls } = reader({ "POST /storage/v1/object/sign/": logoAnswer });
 
     await logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 300 });
     await logos.signRead({ bucket: "logos", path: LOGO_PATH, seconds: 60 });
     await failureOf(logos.signRead({ bucket: "job-media", path: LOGO_PATH, seconds: 300 }));
 
-    expect(Object.keys(logos).sort()).toEqual(["on", "origin", "signRead"]);
+    // `read` came with the invoice PDF (B454); its calls are checked below.
+    expect(Object.keys(logos).sort()).toEqual(["on", "origin", "read", "signRead"]);
     expect(calls).toHaveLength(2);
     for (const call of calls) {
       expect(call.method).toBe("POST");
@@ -906,4 +907,117 @@ describe("logo reader (LogoReader)", () => {
       expect(supabase.calls).toEqual([]);
     },
   );
+});
+
+// B454. Spec: agent-os/specs/2026-12-26-1700-invoice-logo
+describe("the logo reader reads bytes (B454)", () => {
+  const SECRET_KEY = "sb_secret_fake_test_key";
+  const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
+  const LOGO_PATH = `${BUSINESS}/0193b6a0-7c00-7000-8000-0000000000d1`;
+  const TOKEN = "signed-logo-token-1";
+  const LINK = `/object/sign/logos/${LOGO_PATH}?token=${TOKEN}`;
+  const MB = 1024 * 1024;
+
+  type Read = (input: { bucket: string; path: string; signal: AbortSignal }) => Promise<Uint8Array>;
+
+  /** Signs on POST; the GET of the link answers what `file` gives. */
+  function setup(file: () => Response) {
+    const calls: { method: string; url: string; headers: Headers; redirect: string | undefined }[] =
+      [];
+    const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      calls.push({
+        method,
+        url: String(input),
+        headers: new Headers(init?.headers),
+        redirect: init?.redirect,
+      });
+      if (method === "POST") return Response.json({ signedURL: LINK });
+      return file();
+    };
+    const make = storageIntegration.createLogoReader;
+    const reader = make(
+      loadConfig({
+        ...required,
+        STORAGE_PROVIDER: "supabase",
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+        SUPABASE_SECRET_KEY: SECRET_KEY,
+      }),
+      { fetch: fetch as typeof globalThis.fetch },
+    ) as unknown as { read: Read };
+    const read = (bucket = "logos", path = LOGO_PATH) =>
+      reader.read({ bucket, path, signal: new AbortController().signal });
+    return { read, calls };
+  }
+
+  it("Given the logo reader, when it reads bytes, then it sends the key only to sign, never to the link, and follows no redirect", async () => {
+    const { read, calls } = setup(() => new Response(new Uint8Array([1, 2, 3])));
+
+    const bytes = await read();
+
+    expect([...bytes]).toEqual([1, 2, 3]);
+    expect(calls.map((call) => call.method)).toEqual(["POST", "GET"]);
+    expect(calls[0]?.headers.get("apikey")).toBe(SECRET_KEY);
+    const [, get] = calls;
+    expect(get?.url).toBe(`${SUPABASE_URL}/storage/v1${LINK}`);
+    expect([...(get?.headers.values() ?? [])].join(" ")).not.toContain(SECRET_KEY);
+    expect(get?.headers.has("apikey")).toBe(false);
+    expect(get?.headers.has("authorization")).toBe(false);
+    expect(["error", "manual"]).toContain(get?.redirect);
+
+    const moved = setup(
+      () => new Response(null, { status: 302, headers: { location: "https://elsewhere.test/x" } }),
+    );
+    await expect(moved.read()).rejects.toThrow();
+    expect(moved.calls).toHaveLength(2);
+  });
+
+  it.each([
+    ["another bucket", "job-media", LOGO_PATH],
+    ["an empty bucket", "", LOGO_PATH],
+    ["one folder up", "logos", `${BUSINESS}/../secret`],
+    ["an extra part", "logos", `${LOGO_PATH}/x`],
+    ["one uuid", "logos", BUSINESS],
+  ])(
+    "Given any bucket but logos, or a path that is not two uuids, when it reads bytes, then it is refused before a call (%s)",
+    async (_case, bucket, path) => {
+      const { read, calls } = setup(() => new Response("x"));
+
+      const reading = read(bucket, path);
+
+      await expect(reading).rejects.toBeInstanceOf(StorageRefused);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it("Given a file over 2 MB, when it reads bytes, then it stops reading and throws; no error names the link or path", async () => {
+    let sent = 0;
+    let parts = 0;
+    /** `total` bytes in quarter megabytes; no length is told up front. */
+    const fileOf = (total: number) => () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            const size = Math.min(MB / 4, total - sent);
+            if (size === 0) return controller.close();
+            sent += size;
+            parts += 1;
+            controller.enqueue(new Uint8Array(size));
+          },
+        }),
+      );
+    const atLimit = await setup(fileOf(2 * MB)).read();
+    sent = 0;
+    parts = 0;
+
+    const error = await failureOf(setup(fileOf(20 * MB)).read());
+
+    expect(atLimit.byteLength).toBe(2 * MB);
+    expect(parts).toBeLessThan(12);
+    const shown = `${error.message} ${error.stack} ${JSON.stringify(error)} ${String(error.cause)}`;
+    for (const part of [LOGO_PATH, BUSINESS, TOKEN, SUPABASE_URL, SECRET_KEY]) {
+      expect(shown).not.toContain(part);
+    }
+  });
 });

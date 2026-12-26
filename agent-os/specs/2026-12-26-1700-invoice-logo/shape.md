@@ -42,6 +42,7 @@ One read per run, 5 s for the link and the file together. No extra try, no wait.
 | Reader off, logo removed or its file gone                | name only | `logo_missing`    |
 | Storage refuses, is down or takes over 5 s, or over 2 MB | name only | `logo_unreadable` |
 | Not a PNG or JPG (WebP too), cut off, a trick file       | name only | `logo_not_drawn`  |
+| A see-through PNG of under 256 colors in 4 bits or less, or an interlaced one with one clear color (pdfkit 0.21 draws them wrong) | name only | `logo_not_drawn` |
 | Over 4 million pixels                                    | name only | `logo_not_drawn`  |
 | The PDF with the logo is over 1 MB                       | name only | `logo_too_big`    |
 
