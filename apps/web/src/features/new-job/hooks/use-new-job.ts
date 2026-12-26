@@ -7,6 +7,7 @@ import {
   hasMoreProblem,
   hasMoreValue,
   isGoneCode,
+  isOwners,
   type JobType,
   taxRateText,
   uuidv7,
@@ -23,7 +24,7 @@ import {
   taxRateQuery,
   useBusinessDay,
 } from "../../ui";
-import { dispatchCall, jobTypesQuery, splitQuery } from "../api";
+import { dispatchCall, jobTypesQuery, splitQuery, teamQuery } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
 import {
@@ -178,6 +179,17 @@ export function useNewJob({
   });
   const savedRate = rate.data ?? null;
   const who = useWho({ businessId, held, userId, draft, jobType });
+  const { takerId } = who;
+  const asksTeam = canSeeSplit && takerId !== null;
+  const team = useQuery({ ...teamQuery(businessId), enabled: asksTeam });
+  /** The line under the price; null: none. A team that can't be read shows the percent. */
+  const shareLine = (): string | null => {
+    if (asksTeam && team.isPending) return null;
+    if (asksTeam && isOwners(team.data ?? [], takerId)) return t("jobs.share.noSplit");
+    // A read that is off still answers from memory.
+    const percent = canSeeSplit ? split.data?.defaultTechPercent : undefined;
+    return percent === undefined ? null : t("newJob.techShare", { percent });
+  };
 
   // Only the lookup's own refusal says the customer may not be seen, so any other one asks it again.
   const lookAgain = useCallback(
@@ -278,8 +290,7 @@ export function useNewJob({
     customer,
     zone,
     who,
-    // A read that is off still answers from memory.
-    techPercent: canSeeSplit ? (split.data?.defaultTechPercent ?? null) : null,
+    shareLine: shareLine(),
     /** The Tax field: what is typed, else the business's saved rate. */
     tax: draft.tax ?? taxRateText(savedRate),
     more: { open: moreOpen, hasValue: hasMore, setOpen: setMorePressed },
