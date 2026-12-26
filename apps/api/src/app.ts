@@ -76,10 +76,12 @@ import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
+  createReceiptAsks,
   type EmailLinks,
   messagingQueueHandlers,
   mountMessagingPages,
   mountMessagingRoutes,
+  mountSendReceiptRoute,
   subscribeMessaging,
 } from "./modules/messaging";
 import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
@@ -370,6 +372,7 @@ export function createApp(deps: AppDeps) {
     logoImageSources: files.logoImageSources,
   });
   mountMessagingRoutes(app, messaging);
+  mountSendReceiptRoute(app, createReceiptAsks({ db, rateLimits, outbox }));
   // HTML pages for people with no login (B125), outside /v1 and its auth.
   mountMessagingPages(app, {
     ...messaging,

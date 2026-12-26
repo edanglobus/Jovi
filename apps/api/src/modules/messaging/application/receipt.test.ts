@@ -815,3 +815,28 @@ describe("a receipt that waits or failed (B692)", () => {
     expect(noAddress.failures()).toHaveLength(1);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt
+describe("A receipt the owner sent (B717)", () => {
+  const SEND = "0197a000-0000-7000-8000-0000000000aa";
+  const asked = () => ({ ...jobDone(), payload: { ...jobDone().payload, sendId: SEND } });
+
+  it("Given a sendId, then it is the email's idempotency key, so sending again is a new email", async () => {
+    const { bus, sent } = setup();
+
+    await bus.publish(asked());
+
+    expect(sent.map((one) => one.idempotencyKey)).toEqual([`receipt-${SEND}`]);
+  });
+
+  it("Given the email was removed or an invoice was emailed before it ran, then it is marked failed", async () => {
+    for (const reason of ["no_email", "invoiced"] as const) {
+      const { bus, sent, failures } = setup({ facts: skipped(reason) });
+
+      await bus.publish(asked());
+
+      expect(sent).toEqual([]);
+      expect(failures()).toEqual([["system", BUSINESS, JOB]]);
+    }
+  });
+});

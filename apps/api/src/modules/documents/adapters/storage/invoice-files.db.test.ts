@@ -19,6 +19,7 @@ import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
 import {
+  queueReceipt,
   recordQueries,
   startTestDb,
   type TestDb,
@@ -891,6 +892,8 @@ describe("receipt or invoice", () => {
   async function receiptsAfterClose(s: Shop, jobId: string) {
     const before = s.world.email.sent.filter((m) => m.subject.startsWith("Your receipt")).length;
     await closeDone(s, jobId);
+    await queueReceipt(db.admin, jobId);
+    await s.world.app.outbox.deliverDue();
     return s.world.email.sent.filter((m) => m.subject.startsWith("Your receipt")).length - before;
   }
   const skippedAsInvoiced = (world: World) =>

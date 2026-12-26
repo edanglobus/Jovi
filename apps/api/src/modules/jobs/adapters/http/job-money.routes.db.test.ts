@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { ApiError } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { queueReceipt, startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
 
@@ -456,6 +456,7 @@ async function doneJobWithReceipt(s: Shop) {
     randomUUID(),
   );
   expect(closed.status, await closed.clone().text()).toBe(200);
+  await queueReceipt(db.admin, jobId);
   const before = Date.now();
   await app.outbox.deliverDue();
   const after = Date.now();

@@ -7,7 +7,7 @@
 -- stop the rest of the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(22);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000001260' || s)::uuid
@@ -181,24 +181,13 @@ $$;
 
 -- Event
 
-create temp table outbox_before on commit drop as select id from platform.outbox;
 select pg_temp.as_api(pg_temp.id('a1'));
 create temp table c1_close on commit drop as select pg_temp.done('c1') as answer;
 reset role;
 select is(
-  (select jsonb_build_object(
-     'closed', (select answer ->> 'outcome' from c1_close),
-     'rows', (select jsonb_agg(jsonb_build_object('name', o.name, 'business', o.business_id,
-                                                  'payload', o.payload))
-                from platform.outbox o
-               where o.id not in (select id from outbox_before) and o.name = 'JobDone'))),
-  jsonb_build_object(
-    'closed', 'closed',
-    'rows', jsonb_build_array(jsonb_build_object(
-      'name', 'JobDone', 'business', pg_temp.id('0a'),
-      'payload', jsonb_build_object('jobId', pg_temp.id('c1'),
-                                    'eventId', pg_temp.event_to('c1', 'done'))))),
-  'Given an arrived job, when it is closed done, then one JobDone outbox row is written with the job''s business and payload {jobId, eventId} of the done job event, and nothing else'
+  (select answer ->> 'outcome' from c1_close) || '/' || pg_temp.done_rows('c1'),
+  'closed/0',
+  'Given an arrived job, when it is closed done, then no JobDone outbox row is written: the owner sends the receipt (B717)'
 );
 
 select pg_temp.as_api(pg_temp.id('a1'));
@@ -432,20 +421,10 @@ select is(
     'receipt_page', pg_temp.runners('messaging.receipt_page(uuid,uuid)'),
     'receipt_job', pg_temp.runners('jobs.receipt_job(uuid,uuid)'),
     'name_of', pg_temp.runners('customers.name_of(uuid,uuid)'),
-    'business_for_receipt', pg_temp.runners('identity.business_for_receipt(uuid)'),
-    'queue_receipt', pg_temp.runners('jobs.queue_receipt()')),
+    'business_for_receipt', pg_temp.runners('identity.business_for_receipt(uuid)')),
   '{"receipt_email": ["jovi_api"], "receipt_page": ["jovi_api"], "receipt_job": [],
-    "name_of": [], "business_for_receipt": [], "queue_receipt": []}'::jsonb,
+    "name_of": [], "business_for_receipt": []}'::jsonb,
   'Given roles authenticated, anon and service_role, when they call messaging.receipt_email, messaging.receipt_page or the door functions, then they are refused; only jovi_api may call the two messaging functions'
-);
-
-select is(
-  (select jsonb_agg(jsonb_build_object('name', t.tgname,
-                                       'function', t.tgfoid::regprocedure::text))
-     from pg_trigger t
-    where t.tgrelid = 'jobs.job_events'::regclass and t.tgname = 'queue_receipt'),
-  '[{"name": "queue_receipt", "function": "jobs.queue_receipt()"}]'::jsonb,
-  'Given the JobDone trigger on jobs.job_events, when it is looked up, then it is queue_receipt running jobs.queue_receipt()'
 );
 
 select * from finish();

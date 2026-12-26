@@ -7,6 +7,8 @@ import type {
   NotificationCategory,
   PaymentMethod,
   QuietHours,
+  Receipt,
+  Result,
 } from "@jovi/shared";
 
 /** A center row with its owner and the raw database time (for the cursor). */
@@ -354,6 +356,29 @@ export interface EmailRepo {
   unsubscribeTarget(businessId: string): Promise<UnsubscribeOutcome>;
   /** Adds the address to the business's list (once). */
   unsubscribe(businessId: string, email: string): Promise<UnsubscribeOutcome>;
+}
+
+/** Why the owner can't send a receipt (B717). */
+export const receiptRefusals = [
+  "not_found",
+  "illegal",
+  "job_invoiced",
+  "no_customer_email",
+  "no_business_address",
+] as const;
+export type ReceiptRefusal = (typeof receiptRefusals)[number];
+
+/** The owner's side of a receipt (B717), as the caller with their rights of now. */
+export interface ReceiptAsksRepo {
+  /**
+   * Writes JobDone once per key; nothing while one is on its way or waits. Throws 429 when the hour is full.
+   */
+  ask(
+    userId: string,
+    input: { businessId: string; jobId: string; customerEmail?: string | undefined },
+    once: { key: string; requestHash: string },
+  ): Promise<Result<Receipt, ReceiptRefusal | "idempotency_key_reused">>;
+  state(userId: string, businessId: string, jobId: string): Promise<Receipt | null>;
 }
 
 /** The receipt's reads (B126), with no caller. */

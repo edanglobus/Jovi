@@ -7,7 +7,9 @@ import type { EmailCap } from "../../platform/email-cap";
 import type { EventBus } from "../../platform/events";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
+import type { OutboxDeliverer } from "../../platform/outbox";
 import { type QueueHandlerEntry, queueHandler } from "../../platform/queue";
+import type { RateLimits } from "../../platform/rate-limit";
 import type { OffersSent } from "../dispatch";
 import { makeEstimateToken, readEstimateToken } from "./adapters/crypto/estimate-token";
 import { makeReceiptToken, readReceiptToken } from "./adapters/crypto/receipt-token";
@@ -24,13 +26,16 @@ import { createNotificationsRepo } from "./adapters/db/notifications.repo";
 import { createPushTicketsRepo } from "./adapters/db/push-receipts.repo";
 import { createPushDevices, createPushTokensRepo } from "./adapters/db/push-tokens.repo";
 import { createReceiptRepo } from "./adapters/db/receipt.repo";
+import { createReceiptAsksRepo } from "./adapters/db/receipt-asks.repo";
 import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
 import { createStuckJobRepo } from "./adapters/db/stuck-job.repo";
 import { type EstimatePageDeps, mountEstimatePage } from "./adapters/http/estimate.page";
 import { mountMessagingRoutes as mountCenterRoutes } from "./adapters/http/messaging.routes";
 import { mountPushTokenRoutes } from "./adapters/http/push-tokens.routes";
 import { mountReceiptPage, type ReceiptPageDeps } from "./adapters/http/receipt.page";
+import { mountSendReceiptRoute } from "./adapters/http/send-receipt.routes";
 import { mountUnsubscribePages, type UnsubscribePageDeps } from "./adapters/http/unsubscribe.page";
+import { askReceipt } from "./application/ask-receipt";
 import {
   listNotifications,
   notificationSettings,
@@ -74,6 +79,7 @@ export {
   makeEstimateToken,
   makeReceiptToken,
   makeUnsubscribeToken,
+  mountSendReceiptRoute,
   readEstimateToken,
   readReceiptToken,
   readUnsubscribeToken,
@@ -97,6 +103,18 @@ export function mountMessagingPages(
   mountReceiptPage(app, deps);
   mountEstimatePage(app, deps);
 }
+
+/** The owner's side of a receipt (B717): the ask. The send itself is the module's JobDone listener. */
+export const createReceiptAsks = (deps: {
+  db: Db;
+  rateLimits: RateLimits;
+  outbox: Pick<OutboxDeliverer, "deliverDue">;
+}) => ({
+  askReceipt: askReceipt({
+    receiptAsks: createReceiptAsksRepo(deps.db, deps.rateLimits),
+    outbox: deps.outbox,
+  }),
+});
 
 /** Key and public https base of the links in customer emails (platform/config emailLinks). */
 export interface EmailLinks {
@@ -222,7 +240,7 @@ export function subscribeMessaging(
   events.subscribe("NotificationSaved", messaging.pushSaved);
   // Written by the jobs trigger queue_on_the_way (B128).
   events.subscribe<JobMovedOnTheWay>("JobMovedOnTheWay", messaging.sendOnTheWay);
-  // Written by the jobs trigger queue_receipt (B126).
+  // Written by messaging.ask_receipt (B717).
   events.subscribe<JobDone>("JobDone", messaging.sendReceipt);
   // Written by jobs.send_estimate (B333) and jobs.resend_estimate (B532).
   events.subscribe<EstimateSent>("EstimateSent", messaging.sendEstimateEmail);

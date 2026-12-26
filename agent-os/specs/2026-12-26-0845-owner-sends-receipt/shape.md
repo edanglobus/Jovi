@@ -41,7 +41,7 @@ A send while one is on its way or waits for tomorrow answers 200 and queues noth
 
 - `messaging.receipt_sends.asked_at`. Pressing Send sets it and clears the outcome before, so the row has at most one
   outcome, and none only when it was asked for
-- `messaging.ask_receipt(business, job)` (`jovi_api`, rights checked live) writes `JobDone` with a `sendId`. The listener, the
+- `messaging.ask_receipt(business, job, email)` (`jovi_api`, rights checked live) writes `JobDone` with a `sendId`. The listener, the
   daily cap and the marks stay. The `sendId` is in the email's idempotency key, so sending again is a new email
 - The trigger `queue_receipt` goes away. `JobDone` rows already waiting still send
 - The receipt page works for 7 days from the close or from the last send, whichever is later. Else a receipt sent on day 8
@@ -54,5 +54,8 @@ A send while one is on its way or waits for tomorrow answers 200 and queues noth
 
 ## Decided here (small, easy to change)
 
+- The right is `job.change_amount_after_close`, no new one: like Undo paid it is the owner's right on a done job, and
+  only owners hold it. A manager role that should do one and not the other needs its own right then
+- An email typed here needs `job.create` too, as at a close. No role has the first right without it today
 - Only the owner's key sends. The tech who closed can't
 - A receipt asked for whose email is gone when it runs is marked failed, so the owner sees it

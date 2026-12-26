@@ -98,7 +98,7 @@ Errors and logs: every request gets a `requestId` and a request logger; one erro
 errors to `{ error: { code, message, requestId } }`, logs them and reports 5xx to Sentry. See
 `standards/global/errors.md` and `logging.md`.
 
-Example: `JobClosed` makes messaging send the receipt and review request. A new feature is a
+Example: `JobClosed` makes messaging send the review request. A new feature is a
 new listener, not a change to jobs. Money is the exception: close writes the tech's ledger move
 in its own transaction through the ledger's database door (`ledger.record_job_close`, B16), so
 no money waits between two commits. The month summary `analytics.monthly_stats` (B177) is
@@ -114,9 +114,9 @@ The "on the way" email (B128): trigger `jobs.queue_on_the_way` on `jobs.job_even
 `messaging.on_the_way_email` (asSystem) and sends through the email port after commit.
 A move with no message is marked in `messaging.untold_moves`, at once by the trigger or after the try by the
 listener; `getJobWork` and `getJobDetail` answer it as `customerNotTold` (B686).
-The receipt (B126) works the same: trigger `jobs.queue_receipt` writes `JobDone` on the done
-event; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
-token, `messaging.receipt_page`, asSystem, 7 days from the close).
+The receipt (B126) goes out only when the owner sends it (B717): `messaging.ask_receipt` writes `JobDone`
+with a new `sendId`; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
+token, `messaging.receipt_page`, asSystem, 7 days from the close or the last send). The close sends none.
 The estimate email (B333): `jobs.send_estimate` writes `EstimateSent`; the listener reads
 `messaging.estimate_email` and links `/e/{token}` (one version, and the hash of the address it was mailed to: once the
 customer's saved email is another one the link is closed, B533). GET shows `messaging.estimate_page`; only

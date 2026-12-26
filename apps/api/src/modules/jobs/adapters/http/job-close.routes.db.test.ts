@@ -7,6 +7,7 @@ import { createFakeEmailSender } from "../../../../integrations/email";
 import {
   expectNoCrash,
   inOrderAtJobRow,
+  queueReceipt,
   startTestDb,
   type TestDb,
 } from "../../../../platform/testing";
@@ -1094,6 +1095,7 @@ describe("a tech fills an empty customer email, never changes one", () => {
 
     const without = await closeWith(s, ann, plain);
     const response = await closeWith(s, ann, jobId, "ann@example.com");
+    await queueReceipt(db.admin, jobId);
     await app.outbox.deliverDue();
 
     expect([without.status, response.status]).toEqual([200, 200]);

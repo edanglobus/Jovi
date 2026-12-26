@@ -912,6 +912,7 @@ select is(
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
+        'messaging.ask_receipt(uuid,uuid,text)', -- B717
         'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)',
         'messaging.estimate_email(uuid,uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B532, B533
@@ -928,6 +929,7 @@ select is(
         'messaging.push_tokens_of(uuid)',
         'messaging.quiet_hours_of(uuid)',
         'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid)',
+        'messaging.receipt_state(uuid,uuid)', -- B717
         'messaging.register_push_token(text,uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
         'messaging.remove_push_token(text)',
