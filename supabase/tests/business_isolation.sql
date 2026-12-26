@@ -770,9 +770,12 @@ select is(
         'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer,boolean)',
+        'dispatch.accept_job_link(bytea,bytea,text)', -- B654
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
+        'dispatch.decline_job_link(bytea)', -- B654
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.job_link_page(bytea,bytea)', -- B654
         'dispatch.job_links_of(uuid,uuid)', -- B653
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',

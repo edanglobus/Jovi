@@ -214,6 +214,18 @@ describe("pages and files", () => {
     }
   });
 
+  // B654. Spec: agent-os/specs/2026-12-25-2200-job-by-link/b654.md
+  it("Given the owner web is hosted, when `/j`, `/j/` or an unknown path under it is asked for, then the API answers, never the web page", async () => {
+    const app = appWith(devEnv);
+
+    for (const path of ["/j", "/j/", "/j/nope", "/j/nope/more", "/j/nope/accept"]) {
+      const response = await app.request(path);
+
+      expect(response.status, path).toBe(404);
+      expect(await response.text(), path).not.toBe(INDEX);
+    }
+  });
+
   it('HW9. Given a web folder, when GET /v1/nope, /auth/nope, /email/nope and /r/nope, then each answers the API error (401 on /v1 with no token, else 404), never the web page, and GET /health still answers {"status":"ok"}', async () => {
     const app = appWith(devEnv);
 

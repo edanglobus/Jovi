@@ -6,6 +6,7 @@ import type { OutboxDeliverer } from "../../platform/outbox";
 import type { RateLimits } from "../../platform/rate-limit";
 import { createFreeAtRepo } from "./adapters/db/free-at.repo";
 import { createHandBackRepo } from "./adapters/db/hand-back.repo";
+import { createJobLinkPageRepo } from "./adapters/db/job-link-page.repo";
 import { createJobLinksRepo } from "./adapters/db/job-links.repo";
 import {
   createAvailabilityRepo,
@@ -17,6 +18,7 @@ import { createTakeBackRepo } from "./adapters/db/take-back.repo";
 import { mountDispatchRoutes } from "./adapters/http/dispatch.routes";
 import { mountFreeAtRoutes } from "./adapters/http/free-at.routes";
 import { mountHandBackRoutes } from "./adapters/http/hand-back.routes";
+import { mountDispatchPages } from "./adapters/http/job-link.page";
 import { mountJobLinkRoutes } from "./adapters/http/job-links.routes";
 import { mountPullBackRoutes } from "./adapters/http/pull-back.routes";
 import { mountTakeBackRoutes } from "./adapters/http/take-back.routes";
@@ -24,6 +26,7 @@ import { mountUnavailableRoutes } from "./adapters/http/unavailable.routes";
 import { getAvailability, listUnavailableTechs, setAvailability } from "./application/availability";
 import { listTechsFreeAt } from "./application/free-at";
 import { handBackJob } from "./application/hand-back";
+import { jobLinkPage } from "./application/job-link-page";
 import { jobLinks } from "./application/job-links";
 import { measureOfferDistance } from "./application/measure-distance";
 import {
@@ -39,6 +42,7 @@ import { takeBackJob } from "./application/take-back";
 
 export type { OffersSent } from "./application/offers";
 export {
+  mountDispatchPages,
   mountDispatchRoutes,
   mountFreeAtRoutes,
   mountHandBackRoutes,
@@ -80,6 +84,12 @@ export function createDispatchModule(deps: {
       publicApiUrl: deps.publicApiUrl,
       now: () => new Date(),
     }),
+    jobLinkPage: jobLinkPage({
+      page: createJobLinkPageRepo(deps.db),
+      outbox: deps.outbox,
+      hashToken: hashLinkToken,
+    }),
+    newBrowserKey: newLinkToken,
     rateLimits: deps.rateLimits,
   };
 }

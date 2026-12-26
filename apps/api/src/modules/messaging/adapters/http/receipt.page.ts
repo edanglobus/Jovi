@@ -7,9 +7,17 @@
 import { formatMoney, type PaymentMethod, pageTokenSchema, showReceipt } from "@jovi/shared";
 import type { Hono } from "hono";
 import { escapeHtml } from "../../../../platform/html";
-import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
+import {
+  type AppEnv,
+  answerPage,
+  businessHeader,
+  htmlPage,
+  messageBody,
+  poweredBy,
+  toAppError,
+  toHonoPath,
+} from "../../../../platform/http";
 import type { ReceiptPage } from "../../application/receipt";
-import { answerPage, businessHeader, htmlPage, messageBody, poweredBy } from "./customer-page";
 
 export interface ReceiptPageDeps {
   receiptPage: (token: string) => Promise<ReceiptPage>;
