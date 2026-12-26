@@ -36,6 +36,7 @@ import { EditBusyCheck, EditJobFooter, EditJobForm } from "./EditJob";
 import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
+import { NotToldPart } from "./NotToldPart";
 import { PanelBanners } from "./PanelBanners";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
 import { PhotoOverlay } from "./PhotoOverlay";
@@ -70,6 +71,8 @@ export type JobDrawerProps = {
   documents?: DocumentCardsOf | undefined;
   /** The signed-in person: never sent an offer, and not named as the tech in the cancel dialog. */
   userId?: string | null;
+  /** The business's name, for the text that somebody is on the way (B686); null: not read. */
+  businessName?: string | null;
   timeZone: string;
   /** The way back to the person it was opened from (B469); none on Jobs. */
   back?: { label: string; onBack: () => void };
@@ -297,6 +300,8 @@ function Body({
   sending,
   now,
   isFromCustomer = false,
+  userId = null,
+  businessName = null,
 }: OpenJob & { techs: PanelTech[]; sending: boolean; now: Date }) {
   if (detail.state === "loading") return <LoadingState label={t("jobs.detail.loading")} />;
   if (detail.state === "error") {
@@ -319,6 +324,7 @@ function Body({
         editNotice={edit?.notice ?? null}
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
+      <NotToldPart job={detail.job} userId={userId} businessName={businessName} />
       {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />

@@ -9,30 +9,37 @@ export interface HearRow {
   line?: string;
 }
 
-/** What a business sends to who sees every job, then to who takes jobs. An owner may do both. Neither: nothing. */
+/** Each row by the permission the API sends that notice by; an owner has them all. None: nothing. */
 export function hearRows(actions: BusinessActions): HearRow[] {
-  const can = (action: PermissionKey) =>
-    Object.values(actions).some((list) => list.includes(action));
-  const owner: HearRow[] = [
-    {
+  // All in one business: the API looks at the notice's own.
+  const can = (...needed: PermissionKey[]) =>
+    Object.values(actions).some((list) => needed.every((action) => list.includes(action)));
+  const rows: (HearRow | false)[] = [
+    can("job.assign") && {
       icon: "briefcase",
       title: t("notifications.hear.taken"),
       line: t("notifications.hear.takenLine"),
     },
-    {
+    can("job.view_all") && {
       icon: "check",
       title: t("notifications.hear.closed"),
-      ...(can("balance.view_all") && { line: t("notifications.hear.closedLine") }),
+      ...(can("job.view_all", "balance.view_all") && { line: t("notifications.hear.closedLine") }),
     },
-    { icon: "undo", title: t("notifications.hear.back"), line: t("notifications.hear.backLine") },
-  ];
-  const tech: HearRow[] = [
-    { icon: "bell", title: t("notifications.hear.offer"), line: t("notifications.hear.offerLine") },
-    {
+    can("job.assign") && {
+      icon: "undo",
+      title: t("notifications.hear.back"),
+      line: t("notifications.hear.backLine"),
+    },
+    can("job.accept") && {
+      icon: "bell",
+      title: t("notifications.hear.offer"),
+      line: t("notifications.hear.offerLine"),
+    },
+    can("job.accept") && {
       icon: "calendar",
       title: t("notifications.hear.changed"),
       line: t("notifications.hear.changedLine"),
     },
   ];
-  return [...(can("job.view_all") ? owner : []), ...(can("job.accept") ? tech : [])];
+  return rows.filter((row) => row !== false);
 }

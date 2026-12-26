@@ -540,6 +540,11 @@ export const en = {
   "techJob.moved": "This job changed. Here is where it is now.",
   "techJob.noJob": "This job is no longer yours or it was closed.",
   "techJob.today": "Today {time}",
+  // The customer got no message that the tech is on the way (B686).
+  "techJob.notTold.title": "Tell {customer} you're on the way",
+  "techJob.notTold.titleNoName": "Tell the customer you're on the way",
+  "techJob.notTold.line": "{customer} got no message from us.",
+  "techJob.notTold.lineNoName": "The customer got no message from us.",
   // What to know before the job (B369)
   "techJob.know": "Know before you go",
   "techJob.know.note": "Note from the office",
@@ -1432,6 +1437,7 @@ export const en = {
   "ownerJob.loading": "Loading the job…",
   "ownerJob.failed": "This job couldn't load",
   "ownerJob.failedBody": "Nothing was changed. Try again.",
+  "ownerJob.canceled": "This job was canceled",
   "ownerJob.offline": "You're offline",
   "ownerJob.offlineBody": "Connect to see this job.",
   "ownerJob.retry": "Try again",

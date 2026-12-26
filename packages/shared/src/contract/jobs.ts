@@ -1040,6 +1040,13 @@ export const getJobWork = defineRoute({
           "The caller added this job and nobody else changed its notes since. Missing in a copy saved by an older app",
         ),
       customer: workContactSchema,
+      // Spec: agent-os/specs/2026-12-26-0012-customer-not-told (B686)
+      customerNotTold: z
+        .boolean()
+        .optional()
+        .describe(
+          "The job is on the way and no message about it went out to the customer. Always false on a job the caller added as a tech (B435). Missing in a copy saved by an older app",
+        ),
     }),
   },
   errors: [
@@ -1181,6 +1188,13 @@ export const jobDetailSchema = z.object({
   givenBack: jobGivenBackSchema
     .nullable()
     .describe("The latest hand-back while the job waits for a tech again; else null"),
+  // Spec: agent-os/specs/2026-12-26-0012-customer-not-told (B686)
+  customerNotTold: z
+    .boolean()
+    .optional()
+    .describe(
+      "The job is on the way and no message about it went out to the customer; false when customer is null",
+    ),
 });
 
 export type JobDetail = z.infer<typeof jobDetailSchema>;

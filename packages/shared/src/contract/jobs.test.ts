@@ -1463,3 +1463,44 @@ describe("getCalendar contract: hidden address (B531)", () => {
     expect(parsed.data?.jobs[0]?.address).toBe("");
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0012-customer-not-told (B686)
+describe("customerNotTold", () => {
+  const saved = {
+    job: {
+      id: JOB,
+      number: 1042,
+      businessId: BUSINESS,
+      customerId: "0193b6a0-7c00-7000-8000-0000000000f1",
+      jobTypeId: TYPE,
+      status: "on_the_way",
+      techId: "0193b6a0-7c00-7000-8000-0000000000a1",
+      address: "1 Main St",
+      scheduledAt: null,
+      urgent: false,
+      quotedPriceCents: null,
+      leadSource: null,
+      notes: null,
+      customFields: {},
+      createdAt: "2026-12-26T03:00:00.000Z",
+      stuck: false,
+      durationMinutes: 60,
+    },
+    jobType: { name: "Rekey", icon: "key" },
+    customFieldList: [],
+    customer: { name: "Kevin", phone: "+15551234567", email: null },
+  };
+
+  it("Given a saved answer without the field, when it is read, then it is valid", () => {
+    const work = getJobWork.response.schema;
+    const { customerNotTold: ofDetail } = getJobDetail.response.schema.shape.job.shape;
+
+    const older = work.safeParse(saved);
+    const newer = work.safeParse({ ...saved, customerNotTold: true });
+
+    expect(older.error).toBeUndefined();
+    expect(older.data?.customerNotTold).toBeUndefined();
+    expect(newer.data?.customerNotTold).toBe(true);
+    expect(ofDetail.safeParse(undefined).success).toBe(true);
+  });
+});

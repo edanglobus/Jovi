@@ -6,6 +6,7 @@ import {
   type Cents,
   callUrl,
   DEFAULT_LOCALE,
+  firstNameOf,
   formatMoney,
   formatTime,
   type JobsTablePage,
@@ -28,7 +29,6 @@ import type {
   DataTableTotals,
 } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { firstNameOf } from "../ui";
 import { type DateFilter, jobTechName, jobTitle, originalText } from "./jobs";
 
 const DOT = " · ";

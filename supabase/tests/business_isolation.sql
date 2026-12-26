@@ -365,6 +365,19 @@ begin
   end if;
 end
 $$;
+-- messaging.untold_moves (B686): one row per move on the way with no message; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('messaging.untold_moves') is not null then
+    execute $q$insert into messaging.untold_moves (business_id, job_id, event_id)
+               select e.business_id, e.job_id, e.id from jobs.job_events e
+                where e.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')
+               on conflict do nothing$q$;
+  end if;
+end
+$$;
 -- messaging.push_tickets (B360): one kept Expo ticket per owner's phone; no role reads it, only
 -- definer functions. Dynamic so a missing table fails its named check below.
 do $$
@@ -859,6 +872,7 @@ select is(
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
         'messaging.settle_estimate_email(uuid,uuid,uuid,boolean)', -- B532
+        'messaging.settle_on_the_way(uuid,uuid,uuid,boolean)', -- B686
         'messaging.settle_push_tickets(uuid,text[],text[])',
         -- B435: the queue worker's notice of a job a tech added (no caller).
         'messaging.tell_job_added(uuid,uuid)',

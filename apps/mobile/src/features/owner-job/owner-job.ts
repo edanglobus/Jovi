@@ -148,9 +148,13 @@ export interface OwnerJobStateCard {
   action: { kind: "retry"; label: string } | null;
 }
 
-/** The card of a state: its words and its one button. "ready" shows no card. */
-export function ownerJobStateCard(state: Exclude<OwnerJobState, "ready">): OwnerJobStateCard {
+/** The card of a state, or of a canceled job (B584): its words and its one button. "ready" shows no card. */
+export function ownerJobStateCard(
+  state: Exclude<OwnerJobState, "ready"> | "canceled",
+): OwnerJobStateCard {
   switch (state) {
+    case "canceled":
+      return { title: t("ownerJob.canceled"), body: null, tone: "neutral", action: null };
     case "loading":
       return { title: t("ownerJob.loading"), body: null, tone: "neutral", action: null };
     case "failed":
