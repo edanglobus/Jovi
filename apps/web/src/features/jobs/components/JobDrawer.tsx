@@ -37,6 +37,7 @@ import { EmailsPart } from "./EmailsPart";
 import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
+import { JobTech, MoveCheck } from "./JobTech";
 import { NotToldPart } from "./NotToldPart";
 import { PanelBanners } from "./PanelBanners";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
@@ -44,7 +45,7 @@ import { PhotoOverlay } from "./PhotoOverlay";
 import { ReceiptPart } from "./ReceiptPart";
 import { ResendFooter, ResendForm } from "./ResendTechs";
 import { ShareFooter } from "./ShareCards";
-import { TechBusyCheck, WhoCanTakeIt } from "./WhoCanTakeIt";
+import { TechBusyCheck } from "./WhoCanTakeIt";
 
 /** Draws the Estimate and Invoice cards; passed in, as they read by themselves and this drawer has no hooks for it. */
 export type DocumentCardsOf = (job: JobDetail) => ReactNode;
@@ -269,6 +270,7 @@ function JobChecks(props: OpenJob) {
   return (
     <>
       {choose ? <TechBusyCheck choose={choose} /> : null}
+      {choose ? <MoveCheck job={{ techName }} choose={choose} /> : null}
       {edit?.open ? <EditBusyCheck edit={edit} timeZone={timeZone} /> : null}
       <PhotoOverlay job={job} closePhoto={closePhoto} timeZone={timeZone} />
       {correction.shown && correction.partsConfirm !== null ? (
@@ -355,7 +357,7 @@ function Body({
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
       <NotToldPart job={detail.job} userId={userId} businessName={businessName} />
-      {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}
+      <JobTech job={detail.job} {...{ choose, techs, sending }} />
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />
       <ClosePhotoCard closePhoto={closePhoto} />

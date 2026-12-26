@@ -16,6 +16,7 @@ import {
   EMAIL_CODE_TTL_SECONDS,
   type EmailCodeVerifyError,
   type PasswordRejection,
+  PasswordSavedNoSession,
   type RequestEmailCodeError,
   type requestPasswordReset,
   type requestSignUpCode,
@@ -109,6 +110,18 @@ export async function orUnavailable<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** After the save "try again" would be wrong: the old password is gone (B744). */
+function passwordSaved(error: unknown): never {
+  if (!(error instanceof PasswordSavedNoSession)) throw error;
+  throw new AppError({
+    kind: "unavailable",
+    code: "password_saved",
+    message: "Your password is saved, but we couldn't log you in. Log in with it",
+    cause: error,
+    showMessage: true,
+  });
+}
+
 export function mountEmailCodeRoutes(app: Hono<AppEnv>, deps: EmailCodeRouteDeps) {
   /** The caller's address as the limits count it (an IPv6 /64 is one caller). */
   const limitAddress = (c: Context<AppEnv>) =>
@@ -141,7 +154,7 @@ export function mountEmailCodeRoutes(app: Hono<AppEnv>, deps: EmailCodeRouteDeps
 
   mountRoute(app, confirmPasswordResetRoute, async ({ body, c }) => {
     const result = await orUnavailable(() =>
-      deps.confirmPasswordReset(body, limitAddress(c), scopeOf(c)),
+      deps.confirmPasswordReset(body, limitAddress(c), scopeOf(c)).catch(passwordSaved),
     );
     if (!result.ok) throw verifyError(result.error);
     return result.value;

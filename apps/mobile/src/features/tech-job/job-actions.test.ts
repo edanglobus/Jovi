@@ -1,5 +1,5 @@
-// Spec: agent-os/specs/2026-12-26-1930-job-page-actions, "Change the tech, phone" (B770), "Pick a map app, phone" (B771) and "Copy, phone"
-// (B772) on the tech's job page. The real page runs on the stand-in screen over a fake API.
+// Spec: agent-os/specs/2026-12-26-1930-job-page-actions, "Change the tech, phone" (B786), "Pick a map app, phone" (B787) and "Copy, phone"
+// (B788) on the tech's job page. The real page runs on the stand-in screen over a fake API.
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";

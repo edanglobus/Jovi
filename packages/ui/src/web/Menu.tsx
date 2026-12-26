@@ -9,7 +9,10 @@ import { FLOAT_SHADOW, ICON_BUTTON } from "./layer";
 
 export type MenuItem = {
   label: string;
-  onSelect: () => void;
+  /** With `href` too: what else a press does. */
+  onSelect?: () => void;
+  /** A place on the web: a real link that opens in a new tab. */
+  href?: string;
   icon?: IconName;
   /** Red text: the action removes or cancels something. */
   destructive?: boolean;
@@ -36,6 +39,21 @@ export type MenuProps = {
   className?: string;
 };
 
+const ITEM =
+  "flex h-9 cursor-pointer select-none items-center gap-2 rounded-control px-3 text-body-small text-text-primary no-underline outline-none data-highlighted:bg-bg-selected data-disabled:cursor-default data-disabled:opacity-50";
+
+const Words = ({ icon, label, checked }: MenuItem) => (
+  <>
+    {icon ? <Icon name={icon} size={16} /> : null}
+    {label}
+    {checked ? (
+      <span className="ms-auto flex">
+        <Icon name="check" size={16} />
+      </span>
+    ) : null}
+  </>
+);
+
 export function Menu({
   label,
   items,
@@ -54,7 +72,7 @@ export function Menu({
   const pick = (item: MenuItem) => {
     picked.current = true;
     button.current?.focus();
-    item.onSelect();
+    item.onSelect?.();
   };
   return (
     <Base.Root
@@ -83,30 +101,34 @@ export function Menu({
               className,
             )}
           >
-            {items.map((item) => (
-              <Base.Item
-                key={item.label}
-                disabled={item.disabled}
-                onClick={() => pick(item)}
-                {...(item.checked !== undefined && {
-                  role: "menuitemradio",
-                  "aria-checked": item.checked,
-                })}
-                className={cn(
-                  "flex h-9 cursor-pointer select-none items-center gap-2 rounded-control px-3 text-body-small outline-none",
-                  "data-highlighted:bg-bg-selected data-disabled:cursor-default data-disabled:opacity-50",
-                  item.destructive ? "text-status-danger" : "text-text-primary",
-                )}
-              >
-                {item.icon ? <Icon name={item.icon} size={16} /> : null}
-                {item.label}
-                {item.checked ? (
-                  <span className="ms-auto flex">
-                    <Icon name="check" size={16} />
-                  </span>
-                ) : null}
-              </Base.Item>
-            ))}
+            {items.map((item) =>
+              item.href ? (
+                <Base.LinkItem
+                  key={item.label}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  closeOnClick
+                  onClick={() => pick(item)}
+                  className={ITEM}
+                >
+                  <Words {...item} />
+                </Base.LinkItem>
+              ) : (
+                <Base.Item
+                  key={item.label}
+                  disabled={item.disabled}
+                  onClick={() => pick(item)}
+                  {...(item.checked !== undefined && {
+                    role: "menuitemradio",
+                    "aria-checked": item.checked,
+                  })}
+                  className={cn(ITEM, item.destructive && "text-status-danger")}
+                >
+                  <Words {...item} />
+                </Base.Item>
+              ),
+            )}
           </Base.Popup>
         </Base.Positioner>
       </Base.Portal>

@@ -41,7 +41,7 @@ function sends(
       ? {
           key: "assign",
           type: "error",
-          title: t("calendar.assign.failed"),
+          title: t(assign.isMove ? "jobs.tech.failed" : "calendar.assign.failed"),
           body: assign.reason,
           ...tryAgain(assign.onRetry),
         }

@@ -30,7 +30,7 @@ export { browserTimeZone, readBusinessDay, useBusinessDay, type ZoneState } from
 // Setup and Settings (B322): the checks and the steps of a logo.
 export { fileProblem, fileSize, type LogoSent, sendBusinessLogo } from "./business-logo";
 // The job, customer and tech panels (B469): moved down from jobs.
-export { ContactLinks, contactLinks } from "./ContactLinks";
+export { ContactLinks, contactLinks, mapItems } from "./ContactLinks";
 // The form an estimate and an invoice share (B562): moved down from estimates.
 export { CustomerCard } from "./CustomerCard";
 // Correction pieces the job and questions drawers share (B241): moved down from jobs.
@@ -144,6 +144,7 @@ export { EXAMPLE_WORDS, exampleShares } from "./tech-share";
 export { daysOffText, offThroughText, useTimeOff } from "./time-off";
 export { ConflictBanner, LeaveCheck } from "./Unsaved";
 export { useActionKeys } from "./use-action-keys";
+export { useCopy } from "./use-copy";
 export { useDebouncedSearch } from "./use-debounced-search";
 // The correction preview's debounce, moved down from jobs (B241).
 export { useFieldFocus } from "./use-field-focus";
