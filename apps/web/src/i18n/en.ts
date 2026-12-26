@@ -700,6 +700,7 @@ export const en = {
   "jobs.resend.lateMaybe": "Something went wrong. Open the job to see if it was sent.",
   "jobs.resend.lateOther": "Something went wrong. Open the job to resend it.",
   // The job panel (B374, design v4 side-panel).
+  "jobs.panel.here": "Job #{number}",
   "jobs.panel.closedEarly": "Closed on {closed} · Originally scheduled for {planned}",
   "jobs.panel.about": "about {length}",
   "jobs.panel.hours": "{hours} hr",

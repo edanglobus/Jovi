@@ -224,6 +224,34 @@ describe("@jovi/ui/web Drawer: the shared panel (B374)", () => {
     view.done();
   });
 
+  // Spec: agent-os/specs/2026-12-27-0140-web-getting-around (Customers table and job panel).
+  it("Given `back` with `here`, then it is a trail: the link, a slash not read aloud, and the page this is", async () => {
+    const onBack = vi.fn();
+    const view = await mountPanel({ back: { label: "Peter Lang", here: "Job #1005", onBack } });
+
+    const link = buttonNamed("Peter Lang");
+    const trail = link?.parentElement;
+    act(() => link?.click());
+
+    expect(words(trail)).toBe("Peter Lang / Job #1005");
+    expect(words(trail?.querySelector('[aria-hidden="true"]'))).toBe("/");
+    expect(link?.querySelector("svg")).toBeNull();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    view.done();
+  });
+
+  it("Given a destructive action, then its words are red and the others' are not", async () => {
+    const view = await mountPanel({ main: sendTo2, actions: [cancelJob, editJob] });
+
+    const red = [...(panel()?.querySelectorAll("footer button") ?? [])]
+      .filter((one) => one.classList.contains("text-status-danger"))
+      .map(words);
+
+    expect(red).toEqual(["Cancel job"]);
+    expect(buttonNamed("Cancel job")?.className).not.toContain("text-text-link");
+    view.done();
+  });
+
   it("Given `main` and `actions`, then `main` is the last button; under 600 px the actions are in the More menu and `main` stays", async () => {
     const view = await mountPanel({
       main: sendTo2,

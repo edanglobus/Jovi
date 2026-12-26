@@ -34,8 +34,9 @@ export type DrawerProps = {
   title: string;
   /** A short line above the title (the job's status). */
   eyebrow?: ReactNode;
-  /** The way back, above the title: "Sarah Miller · 1042" and what it does. */
-  back?: { label: string; onBack: () => void; disabled?: boolean };
+  /** The way back, above the title: "Sarah Miller · 1042" and what it does. With `here`, a trail:
+   * "Sarah Miller / Job #1042". */
+  back?: { label: string; onBack: () => void; disabled?: boolean; here?: string | undefined };
   /** The line under the title. */
   facts?: ReactNode;
   /** Call, Text and Map (`ButtonLink`s), under the facts. */
@@ -166,14 +167,7 @@ export function Drawer({
         >
           <div className="flex shrink-0 items-start gap-3 border-0 border-b border-solid border-border-default px-6 py-5 max-[600px]:px-4">
             <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
-              {back ? (
-                <TextLink onClick={back.onBack} disabled={back.disabled}>
-                  <span className="flex items-center gap-1.5">
-                    <Icon name="chevron-back" size={16} />
-                    {back.label}
-                  </span>
-                </TextLink>
-              ) : null}
+              {back ? <WayBack {...back} /> : null}
               {eyebrow ? (
                 <div className="text-body-small text-text-secondary **:text-body-small">
                   {eyebrow}
@@ -204,6 +198,30 @@ export function Drawer({
   );
 }
 
+function WayBack({ label, onBack, disabled, here }: NonNullable<DrawerProps["back"]>) {
+  if (here !== undefined) {
+    return (
+      <p className="m-0 text-body-small text-text-secondary">
+        <TextLink onClick={onBack} disabled={disabled}>
+          {label}
+        </TextLink>{" "}
+        <span aria-hidden="true" className="mx-1 text-text-tertiary">
+          /
+        </span>{" "}
+        {here}
+      </p>
+    );
+  }
+  return (
+    <TextLink onClick={onBack} disabled={disabled}>
+      <span className="flex items-center gap-1.5">
+        <Icon name="chevron-back" size={16} />
+        {label}
+      </span>
+    </TextLink>
+  );
+}
+
 /** The note is drawn empty too: a screen reader reads out only what changes in a line it knows. */
 function NoteAndButtons({
   note,
@@ -222,6 +240,9 @@ function NoteAndButtons({
     </>
   );
 }
+
+/** Over the tertiary Button's blue: it takes something away, so it is no helpful link. */
+const RED_WORDS = "text-status-danger hover:bg-status-danger-bg active:bg-status-danger-bg";
 
 /** Every button in a row; under 600 px one button, and the rest under More. */
 function Actions({
@@ -244,7 +265,7 @@ function Actions({
       variant={action === main ? "primary" : action.destructive ? "tertiary" : "secondary"}
       disabled={action.disabled}
       onClick={action.onSelect}
-      className={look}
+      className={cn(action.destructive && action !== main && RED_WORDS, look)}
     >
       {action.label}
     </Button>

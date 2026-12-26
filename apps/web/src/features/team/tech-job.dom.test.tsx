@@ -78,7 +78,7 @@ describe("a tech's job in the same panel", () => {
     expect(panels()).toHaveLength(1);
     expect(back("Dani Reyes")).toBeDefined();
     expect(title()).toBe("Sarah Miller");
-    expect(panelText()).toContain(`Done · ${numbered(1042)}`);
+    expect(panelText()).toContain(`Job ${numbered(1042)}Done`);
     expect(section("Tech share")).toBeUndefined();
   });
 
@@ -125,7 +125,7 @@ describe("a tech's job in the same panel", () => {
     await press(closeButton());
 
     expect(sentTo("closeJob")).toHaveLength(1);
-    expect(panelText()).toContain(`Done · ${numbered(1044)}`);
+    expect(panelText()).toContain(`Job ${numbered(1044)}Done`);
     expect(panelText()).not.toContain("Arrived");
     expect(words(section("Money"))).toContain("$130.00");
     expect(back("Dani Reyes")).toBeDefined();
