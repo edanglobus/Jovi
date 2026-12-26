@@ -23,7 +23,7 @@ export function useCreateInvoice({
   /** The job's invoice went right before, as its draft was deleted (B591). */
   arrived: Arrived | null;
   /** The invoice is about to show. */
-  onArrive: (arrived: Arrived) => void;
+  onArrive: (arrived: Arrived | null) => void;
 }) {
   const client = useQueryClient();
   const query = invoiceQuery(businessId, jobId);
@@ -34,6 +34,7 @@ export function useCreateInvoice({
     onStart: () => {
       focus.remember();
       setNotice(null);
+      onArrive(null);
     },
     onError: explain,
   });

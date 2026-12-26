@@ -109,7 +109,8 @@ invoices.
    - `status` check gains `canceled`: the old one dropped, the new one named and `not valid`
    - `canceled_at timestamptz`, `canceled_by uuid` to `identity.users`: set together and only on `canceled`. Not personal in
      `audit.columns`. Checks and foreign key `not valid`
-   - `keep_invoice_frozen`: `sent -> canceled` may change `status`, `canceled_at` and `canceled_by`. Nothing leaves `canceled`
+   - `keep_invoice_frozen`: `sent -> canceled` may change `status`, `canceled_at` and `canceled_by`. Nothing leaves `canceled`.
+     Only a draft can get `deleted_at`: no erase or business close sets it on an invoice
    - New `documents.cancel_invoice(business, invoice_id, seen_at)`: `jobs.invoice_job` with the lock, then
      `job.change_amount_after_close` live (42501), as `undo_invoice_paid`. A draft gets `deleted_at`, not a real delete
      (`audit-and-delete.md`). `seen_at` null is refused. New `documents.canceled_invoice(business, invoice_id)`, no lock, finds a deleted row too
@@ -120,6 +121,7 @@ invoices.
    - The six functions of the trap. Start each from its newest body (grep the last migration that has it)
 3. Index `(canceled_by)`
 4. Validate the checks and the foreign key
+5. Backstop: unique `(business_id, job_id) where status = 'draft' and deleted_at is null`, rows counted first
 
 `erase_customer_details` has no filter on `deleted_at`, so it clears deleted drafts and canceled ones too: keep it so.
 

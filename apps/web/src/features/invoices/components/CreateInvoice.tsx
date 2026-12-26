@@ -21,7 +21,7 @@ export function CreateInvoice({
   canSeeCustomer: boolean;
   online: boolean;
   arrived: Arrived | null;
-  onArrive: (arrived: Arrived) => void;
+  onArrive: (arrived: Arrived | null) => void;
 }) {
   const { root, busy, notice, onCreate } = useCreateInvoice({
     businessId,

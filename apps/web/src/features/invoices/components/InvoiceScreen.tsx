@@ -45,7 +45,7 @@ export function InvoiceScreen({
   /** Create invoice was pressed right before. */
   arrived: Arrived | null;
   /** The job has no invoice any more. */
-  onArrive: (arrived: Arrived) => void;
+  onArrive: (arrived: Arrived | null) => void;
 }) {
   const view = useInvoiceActions({
     businessId,

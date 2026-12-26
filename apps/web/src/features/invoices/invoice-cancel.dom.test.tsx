@@ -45,6 +45,7 @@ import {
   pickWay,
   press,
   pressFocused,
+  readAgain,
   real,
   sentTo,
   server,
@@ -56,6 +57,7 @@ import {
   TOTAL,
   tearDown,
   type,
+  values,
   wait,
   words,
 } from "../../../test/invoice-page.fake";
@@ -270,6 +272,61 @@ describe("delete a draft", () => {
     await goBack();
     expect(check()).toBeNull();
     expect(path()).toBe("/");
+  });
+});
+
+describe("a refused delete", () => {
+  it("Given a draft with typed changes that another person saved, when Delete draft answers 409 invoice_changed, then the typed text stays, a banner says it changed, and Show the saved one loads theirs", async () => {
+    await openWith(InvoicePage, invoice({ status: "draft" }));
+    await type("note", "My words");
+    await press(button(DELETE));
+    change(last().id, { note: "Their words" });
+
+    await press(inCheck(DELETE));
+
+    expect(sentTo("cancelInvoice")).toHaveLength(1);
+    expect(check()).toBeNull();
+    expect(values("note")).toEqual(["My words"]);
+    expect(news()).toMatch(/changed since you opened it/i);
+    await press(button("Show the saved one"));
+    expect(values("note")).toEqual(["Their words"]);
+    // It holds the saved time now, so it goes.
+    await pressAndConfirm(DELETE);
+    expect(shown()).toMatch(/this job has no invoice yet/i);
+  });
+
+  it("Given a refused delete and then another action, when a later read finds no invoice, then the old refusal does not show again", async () => {
+    await openWith(InvoicePage, invoice({ status: "draft" }));
+    await press(button(DELETE));
+    change(last().id, {});
+    await press(inCheck(DELETE));
+    expect(news()).toMatch(/invoice changed/i);
+    await type("note", "My words");
+    await press(button("Save draft"));
+    expect(last().note).toBe("My words");
+    store.invoices = [];
+
+    await readAgain();
+
+    expect(shown()).toMatch(/this job has no invoice yet/i);
+    expect(news()).toBe("");
+  });
+
+  it("Given the job's only draft, when another person deleted it first, then the page says the draft was already deleted, not that an invoice shows", async () => {
+    for (const code of ["not_found", "invoice_changed"]) {
+      await openWith(InvoicePage, invoice({ status: "draft" }));
+      await press(button(DELETE));
+      server.answers.cancelInvoice = () => {
+        store.invoices = [];
+        return failed(code === "not_found" ? 404 : 409, code);
+      };
+
+      await press(inCheck(DELETE));
+
+      expect(shown()).toMatch(/this job has no invoice yet/i);
+      expect([code, news()]).toEqual([code, "This draft was already deleted"]);
+      server.answers = {};
+    }
   });
 });
 

@@ -140,6 +140,13 @@ export const refusalText = (code: string | null): string | null => {
   return refusal && t(`invoices.refused.${refusal}`);
 };
 
+/**
+ * The words instead when the job has no invoice left after such a refusal (B591): only a draft can go, so
+ * it was deleted. null: the refusal's own words are still true.
+ */
+export const goneText = (code: string | null): string | null =>
+  code === "not_found" || code === "invoice_changed" ? t("invoices.refused.deleted") : null;
+
 /** Why no invoice was made; null when trying again may work. */
 export function createRefusalText(code: string | null): string | null {
   const refusal = createInvoiceRefusal(code);

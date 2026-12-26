@@ -1,11 +1,11 @@
 -- B591 acceptance in the database: who canceled an invoice or deleted a draft, the audit rows, the frozen
--- rule, one live row per number and version, and grants.
+-- rule, one live row per number and version, one draft per job, and grants.
 -- Spec: agent-os/specs/2026-12-26-1400-cancel-invoice
 -- The other lines are in apps/api/src/modules/documents/adapters: http/invoices.routes.db.test.ts
 -- and storage/invoice-files.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000591' || tag)::uuid
@@ -205,6 +205,13 @@ select is(
   'Given a canceled invoice, when a direct database write gives it another status or deletes the row, then it is refused; an erase of its customer still clears its details'
 );
 
+-- 5 is sent and 4 canceled. The draft 7 was deleted above, so the write itself is right.
+select is(
+  array[pg_temp.set_inv(5, 'deleted_at = now()'), pg_temp.set_inv(4, 'deleted_at = now()')],
+  array['23514', '23514'],
+  'Given a sent or a canceled invoice, when a direct database write sets deleted_at, then it is refused'
+);
+
 -- One live row per number and version -------------------------------------------------------------
 
 -- Job 9 has no invoice, so no other rule can refuse the second one.
@@ -224,6 +231,18 @@ select is(
   (select array[first, second] from twice) || (select array[deleted, again] from after_delete),
   array['ok', '23505', 'ok', 'ok'],
   'Given two rows of one number and version not deleted, when the second is written, then it is refused'
+);
+
+-- The numbers differ, so only the job can refuse the second one. Job 5 has a sent invoice.
+create temp table drafts on commit drop as
+  select pg_temp.draft_numbered(22, 8, 1021) as first, pg_temp.draft_numbered(23, 8, 1022) as second,
+         pg_temp.draft_numbered(24, 5, 1023) as beside_sent;
+create temp table drafts_after on commit drop as
+  select pg_temp.set_inv(22, 'deleted_at = now()') as deleted, pg_temp.draft_numbered(23, 8, 1022) as again;
+select is(
+  (select array[first, second, beside_sent] from drafts) || (select array[deleted, again] from drafts_after),
+  array['ok', '23505', 'ok', 'ok', 'ok'],
+  'Given a job with a draft not deleted, when a second draft is written, then it is refused'
 );
 
 -- Permissions -------------------------------------------------------------------------------------

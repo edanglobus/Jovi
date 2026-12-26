@@ -37,6 +37,7 @@ import {
   cancelOf,
   checkProblem,
   createRefusalText,
+  goneText,
   type LineNotice,
   paidNotice,
   refusalText,
@@ -78,7 +79,7 @@ export function useInvoiceActions({
   /** Create invoice was pressed right before. */
   arrived: Arrived | null;
   /** The job may have no invoice now: the screen for that says how the action went. */
-  onArrive: (arrived: Arrived) => void;
+  onArrive: (arrived: Arrived | null) => void;
 }) {
   const client = useQueryClient();
   const query = invoiceQuery(businessId, job.id);
@@ -109,8 +110,7 @@ export function useInvoiceActions({
     online,
     onStart: () => {
       if (!check) focus.remember();
-      setNotice(null);
-      setProblem(null);
+      forget();
     },
     onError: explain,
   });
@@ -125,12 +125,7 @@ export function useInvoiceActions({
 
   async function explain(code: string | null, action: () => Promise<void>) {
     const refused = refusalText(code);
-    if (refused !== null) {
-      await refuse(refused);
-      // Nothing can save what was typed on this draft now.
-      if (isEditing && isAlive()) draft.drop();
-      return;
-    }
+    if (refused !== null) return refuseAction(refused, code);
     if (code === "invoice_exists") {
       // Create invoice, after someone else did.
       setShownId(null);
@@ -150,13 +145,33 @@ export function useInvoiceActions({
   /** The invoice, the job and the lists behind them; a failed read shows on the page by itself. */
   const readAgain = () => client.invalidateQueries({ queryKey: ["jobs"] });
 
+  /** A new action: how the last one went is old news, also on the screen for no invoice. */
+  function forget() {
+    setNotice(null);
+    setProblem(null);
+    onArrive(null);
+  }
+
+  async function refuseAction(line: string, code: string | null) {
+    if (code === "invoice_changed" && draft.typedNow()) {
+      // Someone else saved the draft: what is typed on it stays, beside the way to the saved one.
+      return refuse(line, code, { kind: "conflict" });
+    }
+    await refuse(line, code);
+    // Nothing can save what was typed on this draft now.
+    if (isEditing && isAlive()) draft.drop();
+  }
+
   /** Says why nothing happened, and reads all again. */
-  async function refuse(line: string) {
-    const said: LineNotice = { kind: "refused", line };
+  async function refuse(
+    line: string,
+    code: string | null = null,
+    said: InvoiceNotice = { kind: "refused", line },
+  ) {
     setCheck(null);
     setNotice(said);
     // The read may find that the job has no invoice any more.
-    onArrive({ notice: said });
+    onArrive({ notice: { kind: "refused", line: goneText(code) ?? line } });
     await readAgain();
   }
 
@@ -288,7 +303,7 @@ export function useInvoiceActions({
   /** Someone else changed the draft and nothing is typed on it: it shows as it is now. */
   const showChanged = async (now: Invoice) => {
     await show(now);
-    if (isAlive()) await refuse(t("invoices.refused.changed"));
+    if (isAlive()) await refuse(t("invoices.refused.changed"), "invoice_changed");
   };
 
   const askSend = async () => {
@@ -330,9 +345,10 @@ export function useInvoiceActions({
         versionsOf(held).find((one) => one.id === id) ?? (await readVersion(businessId, id)),
       );
     } catch (error) {
-      const refused = refusalText(codeOf(error));
+      const code = codeOf(error);
+      const refused = refusalText(code);
       if (refused === null) throw error;
-      if (isAlive()) await refuse(refused);
+      if (isAlive()) await refuse(refused, code);
     }
   };
 
@@ -343,8 +359,7 @@ export function useInvoiceActions({
 
   const ask = (kind: InvoiceCheck["kind"]) => () => {
     focus.remember();
-    setNotice(null);
-    setProblem(null);
+    forget();
     startAgain();
     setCheck({ kind, invoice: shown });
   };

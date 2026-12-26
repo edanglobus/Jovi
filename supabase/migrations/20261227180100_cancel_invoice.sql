@@ -28,12 +28,13 @@ insert into audit.columns (table_name, column_name, personal) values
   ('documents.invoices', 'canceled_at', false),
   ('documents.invoices', 'canceled_by', false);
 
--- As 20261226130000, and sent -> canceled when it says who and when. Nothing leaves canceled.
+-- As 20261226130000, and sent -> canceled when it says who and when. Nothing leaves canceled. Only a draft
+-- can get deleted_at: a sent invoice stays in the records, also after an erase or a closed business.
 create or replace function documents.keep_invoice_frozen() returns trigger
 language plpgsql set search_path = '' as $$
 declare
-  may_change text[] := array['updated_at', 'deleted_at', 'email_asked_at', 'last_email_id',
-                              'email_failed_at', 'email_waits_until'];
+  may_change text[] := array['updated_at', 'email_asked_at', 'last_email_id', 'email_failed_at',
+                              'email_waits_until'];
 begin
   if old.status = 'draft' then
     if tg_op = 'UPDATE' and new.status not in ('draft', 'sent', 'paid') then

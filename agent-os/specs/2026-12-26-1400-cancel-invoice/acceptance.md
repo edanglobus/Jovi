@@ -67,6 +67,8 @@ Each line becomes one test with the same words. Rules: `shape.md`. Sources: Edan
 - [x] Given a sent invoice, when a direct database write cancels it with no `canceled_by`, or changes a line, a total or the note with it, then it is refused
 - [x] Given a canceled invoice, when a direct database write gives it another status or deletes the row, then it is refused; an erase of its customer still clears its details
 - [x] Given two rows of one number and version not deleted, when the second is written, then it is refused
+- [x] Given a job with a draft not deleted, when a second draft is written, then it is refused
+- [x] Given a sent or a canceled invoice, when a direct database write sets `deleted_at`, then it is refused
 
 ## Permissions
 
@@ -74,6 +76,8 @@ Each line becomes one test with the same words. Rules: `shape.md`. Sources: Edan
 - [x] Given an owner whose rights were taken away after their token was issued, when they cancel, or repeat a cancel with the same Idempotency-Key, then a tech now gets 403 and a removed person 404
 - [x] Given an owner of business A, when they cancel business B's invoice or draft, with A's or B's id, then they get 404 both times and nothing changes
 - [x] Given roles authenticated, anon and service_role, when they call `documents.cancel_invoice` or `documents.canceled_invoice`, then they are refused; only jovi_api may call them
+
+- [x] Given a tech who added the job, when its invoice is canceled, then they read null marks and no `sentTo`, its PDF is not_found, and the answer is the same for a new and a known customer
 
 ## Shared rules
 
@@ -92,6 +96,9 @@ Each line becomes one test with the same words. Rules: `shape.md`. Sources: Edan
 - [x] Given a canceled invoice, when Create invoice is pressed, then the new draft shows with its own number, and History opens the canceled one and goes back
 - [x] Given a cancel with no answer, when it is confirmed again in the same check, then it has the same Idempotency-Key and the page shows Canceled
 - [x] Given a cancel that answers 409 invoice_paid, invoice_canceled, invoice_changed or not_newest, or 404, when it lands, then the check closes, a line says why and the invoice is read again
+- [x] Given a draft with typed changes that another person saved, when Delete draft answers 409 invoice_changed, then the typed text stays, a banner says it changed, and Show the saved one loads theirs
+- [x] Given a refused delete and then another action, when a later read finds no invoice, then the old refusal does not show again
+- [x] Given the job's only draft, when another person deleted it first, then the page says the draft was already deleted, not that an invoice shows
 - [x] Given no network, when the page shows, then both buttons are off
 - [x] Given a job whose invoice is canceled, when its drawer opens, then the card says Canceled, and the job has no unpaid mark; Mark paid from a list that answers invoice_canceled says so
 

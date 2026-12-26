@@ -1210,6 +1210,7 @@ export const en = {
   "invoices.refused.sentAsPaid": "It wasn't emailed: its PDF still says paid",
   "invoices.refused.noAccess": "You don't have access to do this",
   "invoices.refused.notFound": "That can't be done any more. This is the invoice as it is now.",
+  "invoices.refused.deleted": "This draft was already deleted",
   "invoices.refused.gone": "This invoice can't be marked paid any more",
   "invoices.refused.changed": "This invoice changed. Check it, then try again.",
 

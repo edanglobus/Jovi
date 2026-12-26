@@ -42,7 +42,7 @@
   guessed back: never log or answer it
 - Canceled and deleted invoices (B591): the status `canceled` stays in the database: `documents.invoice_answer` answers it as
   `replaced` with `canceled_at`, for older apps. A job can have more invoices: only a `draft`, `sent` or `paid` row not deleted is in the
-  way of a new one, and "newer" is a higher version of the same number. A draft can be gone once the job's lock is held: a new write
+  way of a new one, at most one a draft (`invoices_one_draft`), and "newer" is a higher version of the same number. Only a draft can get `deleted_at`. A draft can be gone once the job's lock is held: a new write
   reads it again and answers `not_found`. Unpaid (`documents.unpaid_invoices`) takes only `sent`
 - Estimate email and page (B333): `messaging.estimate_email` and `messaging.estimate_page` (`jovi_api`, no caller,
   42501 with one) read a sent version through the door `jobs.estimate_for_customer`, the one place that says if
