@@ -4,30 +4,30 @@ Olive is an owner who takes jobs; Dani is a tech. The rule is B641's (`2026-12-2
 
 ## Web: the job's tech share
 
-- [ ] Given an open job Olive has, when its panel shows, then Tech share reads "No split, the owner does it" with no
+- [x] Given an open job Olive has, when its panel shows, then Tech share reads "No split, the owner does it" with no
       percent and no Change, also when a percent is saved on the job
-- [ ] Given that job is given to Dani, when the panel reads again, then his percent and Change are back
-- [ ] Given Change is open and the job goes to Olive, when the panel reads again, then the change card and Save share are gone
-- [ ] Given a job of a tech at 0%, then it reads "0%" with Change; given a job with no tech, then as today
-- [ ] Given the preview says 0% and the team is still being read, then no percent shows; given that read fails, then
+- [x] Given that job is given to Dani, when the panel reads again, then his percent and Change are back
+- [x] Given Change is open and the job goes to Olive, when the panel reads again, then the change card and Save share are gone
+- [x] Given a job of a tech at 0%, then it reads "0%" with Change; given a job with no tech, then as today
+- [x] Given the preview says 0% and the team is still being read, then no percent shows; given that read fails, then
       "0%" and Change show as today
-- [ ] Given a percent above 0, then the team is not asked
+- [x] Given a percent above 0, then the team is not asked
 
 ## Web: Team
 
-- [ ] Given Olive's row, in the table and as a card, then Share reads "No split", also while she is turned off or has a
+- [x] Given Olive's row, in the table and as a card, then Share reads "No split", also while she is turned off or has a
       set percent; a tech's row stays as it is
 
 ## Web: Settings, Tech share
 
-- [ ] Given the row is open, then it says "When an owner does the job, there is no split.", also when the team can't be read
-- [ ] Given every active tech has a set share and an owner takes jobs on the default, then it says the default counts
+- [x] Given the row is open, then it says "When an owner does the job, there is no split.", also when the team can't be read
+- [x] Given every active tech has a set share and an owner takes jobs on the default, then it says the default counts
       for new invites only, never "jobs the owner does"
 
 ## Phone: Insights of one tech
 
-- [ ] Given Olive at 35%, then the line reads "December, no split (owner)"; given Dani, then "December, 35% share"
-- [ ] Given the team is still being read or that read failed, then only the month shows
+- [x] Given Olive at 35%, then the line reads "December, no split (owner)"; given Dani, then "December, 35% share"
+- [x] Given the team is still being read or that read failed, then only the month shows
 
 ## Web: Insights of one tech (last, after #946)
 
@@ -37,9 +37,9 @@ Olive is an owner who takes jobs; Dani is a tech. The rule is B641's (`2026-12-2
 
 ## Permissions
 
-- [ ] Given Insights without `team.manage`, then the team is not asked and the percent shows as today (web and phone)
-- [ ] Given the job panel without `team.manage`, then there is no tech share and the team is not asked
-- [ ] Given Olive owns business A and is a tech in B, when B's screens show her, then her percent shows as any tech's
+- [x] Given Insights without `team.manage`, then the team is not asked and the percent shows as today (web and phone)
+- [x] Given the job panel without `team.manage`, then there is no tech share and the team is not asked
+- [x] Given Olive owns business A and is a tech in B, when B's screens show her, then her percent shows as any tech's
 
 ## Out of scope
 
