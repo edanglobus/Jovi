@@ -2,7 +2,6 @@
 import type { JobsToSettle, JobToSettle, SettleGroup } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { settleGroupView, settleJobView, toSettleView } from "./jobs-to-settle";
-import { payRefusal } from "./mark-paid";
 
 const TECH = "0193b6a0-7c00-7000-8000-0000000000a1";
 const look = {
@@ -96,19 +95,6 @@ describe("jobs to settle in words", () => {
     expect(views).toEqual([
       { state: "ready", list, saved: "No connection. Saved Dec 21 · 2:10 PM", canSend: false },
       { state: "ready", list, saved: "Couldn't refresh. Saved Dec 21 · 2:10 PM", canSend: false },
-    ]);
-  });
-});
-
-describe("Mark paid refused", () => {
-  it("Given a refusal, then it says why; given a failure that may pass, then Try again stays", () => {
-    const lines = ["invoice_paid", "permission_denied", "internal_error", null].map(payRefusal);
-
-    expect(lines).toEqual([
-      "This invoice is already marked paid",
-      "You don't have access to do this",
-      null,
-      null,
     ]);
   });
 });

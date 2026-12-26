@@ -36,6 +36,7 @@ vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 // Money's other parts are their own features and have their own tests.
 vi.mock("./components/LookBack", () => ({ LookBack: () => null }));
 vi.mock("../business-settings", () => ({ useSettleUpWeekday: () => undefined }));
@@ -507,6 +508,28 @@ describe("Mark paid that failed", () => {
 
     expect(page.text()).toContain("That didn't go through. Try again.");
     expect(page.text()).not.toContain(UNSURE);
+  });
+
+  it.each([
+    ["invoice_paid", 409, "This invoice is already marked paid"],
+    ["not_found", 404, "This invoice can't be marked paid any more"],
+    ["permission_denied", 403, "You don't have access to do this"],
+  ])(
+    "Given it is refused (%s), then the check closes, the page says why, and the list is read again",
+    async (code, status, why) => {
+      const page = await payInto(() => bad(code, status));
+
+      expect(page.text()).toContain(why);
+      expect(page.text()).not.toContain("Mark invoice 1021");
+      expect(api.asked("getJobsToSettle").length).toBeGreaterThan(1);
+    },
+  );
+
+  it("Given a repeat that answers an invoice not paid any more, then the page says so, not that it is paid", async () => {
+    const page = await payInto(() => good({ invoice: { status: "sent", number: 1021 } }));
+
+    expect(page.text()).toContain("This invoice isn't marked paid any more");
+    expect(page.text()).not.toContain("is marked paid");
   });
 });
 

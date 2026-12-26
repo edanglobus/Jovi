@@ -119,6 +119,8 @@ export function settleGroupView(group: SettleGroup, look: SettleLook): SettleGro
 
 const pair = (first: string, second: string) => t("money.toSettle.pair", { first, second });
 
+export type InvoiceToPay = { id: string; number: number; totalCents: number };
+
 export type SettleJobView = {
   id: string;
   title: string;
@@ -126,7 +128,7 @@ export type SettleJobView = {
   isLate: boolean;
   /** A tech's job: the amount and who owes it. A customer's has Mark paid there. */
   amount: { text: string; owes: string | null } | null;
-  invoice: { id: string; number: number; totalCents: number } | null;
+  invoice: InvoiceToPay | null;
 };
 
 function jobName(job: JobToSettle, actions: readonly string[]): string {

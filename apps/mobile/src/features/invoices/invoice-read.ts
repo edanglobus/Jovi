@@ -19,6 +19,9 @@ export type InvoiceIds = { userId: string; businessId: string; jobId: string };
 export const pageKey = ({ userId, businessId, jobId }: InvoiceIds) =>
   ["invoice", userId, businessId, jobId] as const;
 
+/** Other screens' reads that say what is unpaid: the Jobs list, whose feature can't be imported here. */
+export const UNPAID_KEYS = [["jobsSearch"]] as const;
+
 /** The page and the card read the same one: every version seen is read again with it. */
 export const invoiceOptions = (call: Call, ids: InvoiceIds) =>
   queryOptions({

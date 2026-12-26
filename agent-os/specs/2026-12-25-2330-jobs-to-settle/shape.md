@@ -50,7 +50,7 @@ cents, which side owes, and for customers the invoice and its age). The API coun
 - A balance of 0 with open jobs says "You and Mike are even". Without `customer.view` a job goes by its number
 - When the last group of the filter that is on leaves, All is on, so the page is never blank
 - An open Settle up or Mark paid can't send while the list is old or the phone is offline; another business closes both
-- The phone has its own Mark paid sheet, with the web's words. A follow-up joins it with the one in `features/invoices` (B589)
+- The phone's Mark paid is the invoice page's own check (B563), through the door of `features/invoices`
 
 ## Out of scope
 

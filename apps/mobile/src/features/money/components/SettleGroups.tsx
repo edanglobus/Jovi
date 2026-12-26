@@ -6,13 +6,13 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import {
+  type InvoiceToPay,
   type SettleGroupView,
   type SettleJobView,
   type SettleLook,
   settleGroupView,
   settleJobView,
 } from "../jobs-to-settle";
-import type { InvoiceToPay } from "../mark-paid";
 
 type Acts = {
   /** False on a saved list: its buttons are off. */

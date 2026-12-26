@@ -15,9 +15,10 @@ import {
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { centsText, DraftButtons, LastPress } from "../../priced";
-import type { InvoiceFlow, InvoicePageView } from "../invoice-flow";
+import type { InvoiceCheck, InvoiceFlow, InvoicePageView } from "../invoice-flow";
 import {
   actionRows,
+  type CheckWords,
   checkWords,
   headLine,
   noticesOf,
@@ -91,8 +92,18 @@ export function InvoiceRows({ view, flow }: Props) {
   );
 }
 
-/** Before it is sent, marked paid or unpaid again. */
-export function PageCheck({ view: { check, busy }, flow }: Props) {
+/** Before it is sent, marked paid or unpaid again. A list's Mark paid shows the same one. */
+export function PageCheck({
+  view: { check, busy },
+  flow,
+  canSend = true,
+}: {
+  view: Pick<InvoicePageView, "busy"> & {
+    check: (CheckWords & Pick<InvoiceCheck, "way" | "problem">) | null;
+  };
+  flow: Pick<InvoiceFlow, "confirm" | "cancel" | "pickWay">;
+  canSend?: boolean;
+}) {
   if (!check) return null;
   const { ways, title, body } = checkWords(check);
   const isBusy = busy !== null;
@@ -106,7 +117,7 @@ export function PageCheck({ view: { check, busy }, flow }: Props) {
         label: t("priced.confirm"),
         onPress: flow.confirm,
         loading: isBusy,
-        disabled: ways !== null && check.way === null,
+        disabled: !canSend || (ways !== null && check.way === null),
       }}
       second={{ label: t("priced.cancel"), onPress: flow.cancel, disabled: isBusy }}
       onClose={flow.cancel}

@@ -437,6 +437,10 @@ export async function auth() {
 const action = (props: unknown) =>
   props ? host("Button", props as Props, (props as Props).label) : null;
 
+/** `features/invoices` for another feature: its door requires a part on first render, which node can't. */
+export const invoices = () =>
+  vi.importActual<object>("../src/features/invoices/components/MarkPaidCheck");
+
 export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");

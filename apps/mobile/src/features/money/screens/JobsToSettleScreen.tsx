@@ -10,20 +10,25 @@ import {
   tokens,
 } from "@jovi/shared";
 import { EmptyRow, FilterChips, FormNote, GroupCard, TabPage } from "@jovi/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useOffline, useSignedIn } from "../../auth";
+import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { backOr, ReadNote, useBusinessTimeZone } from "../../shell";
 import { SettleConfirm } from "../components/SettleConfirm";
 import { SettleGroups } from "../components/SettleGroups";
 import { useJobsToSettle } from "../hooks/use-jobs-to-settle";
-import { useMarkPaid } from "../hooks/use-mark-paid";
 import { useSettle } from "../hooks/use-settle";
-import { type SettleLook, toSettleView } from "../jobs-to-settle";
-import { MarkPaidSheet } from "./MarkPaidSheet";
+import {
+  type InvoiceToPay,
+  jobsToSettleKey,
+  type SettleLook,
+  toSettleView,
+} from "../jobs-to-settle";
 
 export function JobsToSettleScreen() {
   const signedIn = useSignedIn();
@@ -88,8 +93,13 @@ function List({
   const router = useRouter();
   const [picked, setPicked] = useState<SettleListSide>("all");
   const settle = useSettle({ userId, businessId });
-  const markPaid = useMarkPaid(businessId);
-  const { note } = markPaid;
+  const queryClient = useQueryClient();
+  const [toPay, setToPay] = useState<InvoiceToPay | null>(null);
+  const [note, setNote] = useState<PaidNote | null>(null);
+  const showCheck = (invoice: InvoiceToPay | null, said: PaidNote | null = null) => {
+    setToPay(invoice);
+    setNote(said);
+  };
   const sides = settleListSides(list);
   const side = settleSideOf(list, picked);
   return (
@@ -124,13 +134,23 @@ function List({
             look={look}
             canSend={canSend}
             onSettleUp={settle.open}
-            onMarkPaid={markPaid.open}
+            onMarkPaid={showCheck}
             onTech={(techId) => router.push(`/balances/${businessId}/${techId}`)}
           />
         </>
       )}
       <SettleConfirm settle={settle} canSend={canSend} />
-      <MarkPaidSheet markPaid={markPaid} canSend={canSend} />
+      {toPay ? (
+        <MarkPaidCheck
+          businessId={businessId}
+          invoice={toPay}
+          canSend={canSend}
+          onChanged={() =>
+            void queryClient.invalidateQueries({ queryKey: jobsToSettleKey(businessId) })
+          }
+          onClose={(said) => showCheck(null, said)}
+        />
+      ) : null}
     </>
   );
 }
