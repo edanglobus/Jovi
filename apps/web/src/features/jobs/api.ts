@@ -23,6 +23,7 @@ import {
   sendOffers,
   sendReceipt,
   setJobPercent,
+  takeBackJob,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -122,6 +123,20 @@ export const assignTech = async (
     await getApi().call(assignJob, {
       params: { jobId },
       body: allowOverlap ? { businessId, techId, allowOverlap } : { businessId, techId },
+    }),
+  );
+
+/** Moves a job a tech holds to another tech, or to nobody (`techId` null) (B789). */
+export const moveJob = async (
+  businessId: string,
+  jobId: string,
+  techId: string | null,
+  allowOverlap: boolean,
+) =>
+  valueOrThrow(
+    await getApi().call(takeBackJob, {
+      params: { jobId },
+      body: { businessId, allowOverlap, ...(techId !== null && { techId }) },
     }),
   );
 

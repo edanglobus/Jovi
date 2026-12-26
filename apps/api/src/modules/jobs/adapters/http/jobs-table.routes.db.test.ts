@@ -117,6 +117,8 @@ interface JobSeed {
   deleted?: boolean;
   /** Canceled jobs only. */
   cancelReason?: string;
+  /** The next free one when left out. */
+  number?: number;
 }
 
 let jobNumber = 2000;
@@ -171,7 +173,7 @@ async function addJob(shop: Shop, seed: JobSeed): Promise<string> {
       status_changed_at: seed.since ?? new Date(),
       tech_id: seed.tech ?? null,
       quoted_price_cents: seed.quoted ?? null,
-      number: ++jobNumber,
+      number: seed.number ?? ++jobNumber,
       duration_minutes: 60,
       deleted_at: seed.deleted ? new Date() : null,
       ...closing(seed),
@@ -1029,5 +1031,76 @@ describe("Jobs table: tax", () => {
     const page = await readTable(shop);
 
     expect([plain, open, canceled].map((id) => rowOf(page, id).taxCents)).toEqual([0, null, null]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-2140-may-have-worked (B745).
+describe("Jobs table: a job by its number", () => {
+  const DONE = { status: "done", start: local(-1, 9) } as const;
+
+  /** Job 1042, and three others that only hold "1042" somewhere else. */
+  async function shopWith1042() {
+    const shop = await newShop();
+    const wanted = await addJob(shop, { ...DONE, number: 1042, amount: 7000 });
+    const inPhone = await addJob(shop, {
+      ...DONE,
+      customer: { name: "Paul Ng", phone: "+12125551042" },
+    });
+    const inAddress = await addJob(shop, {
+      ...DONE,
+      address: "#1042 Elm St",
+      customer: { name: "Ida Fox", phone: "+15558880001" },
+    });
+    // Canceled, so a filter can match this one and not job 1042.
+    const inNotes = await addJob(shop, {
+      ...DONE,
+      status: "canceled",
+      notes: "Same door as #1042",
+      customer: { name: "Sam Hill", phone: "+15558880002" },
+    });
+    return { shop, wanted, others: [inPhone, inAddress, inNotes] };
+  }
+
+  it('Given job 1042 and other jobs with 1042 in the customer\'s phone, or "#1042" in the address or notes, when `number` is 1042, then only job 1042 is answered, and the totals count only it', async () => {
+    const { shop, wanted } = await shopWith1042();
+
+    const page = await readTable(shop, { number: 1042 });
+
+    expect(ids(page)).toEqual([wanted]);
+    expect(page.totals).toMatchObject({ jobs: 1, totalCents: 7000, paidCents: 7000 });
+    expect(page.groups).toEqual([{ day: date(-1), jobs: 1, totalCents: 7000 }]);
+  });
+
+  it.each([
+    ["a filter the job doesn't match", { number: 1042, statuses: ["canceled"] }],
+    ["a number no job has", { number: 999_999 }],
+  ])("Given `number` with %s, then the page is empty", async (_, body) => {
+    const { shop } = await shopWith1042();
+
+    const page = await readTable(shop, body);
+
+    expect(page).toMatchObject({ items: [], groups: [], nextCursor: null, totals: { jobs: 0 } });
+  });
+
+  // A guard: it holds today.
+  it('Given `q: "#1042"`, then those other jobs are still found too', async () => {
+    const { shop, wanted, others } = await shopWith1042();
+
+    const page = await readTable(shop, { q: "#1042" });
+
+    expect(ids(page).sort()).toEqual([wanted, ...others].sort());
+  });
+
+  it("Given businesses A and B that both have a job 1042, when A's owner asks A for it, then only A's job is answered; when they ask B, then it is refused as today", async () => {
+    const [a, b] = [await newShop(), await newShop()];
+    const inA = await addJob(a, { ...DONE, number: 1042 });
+    await addJob(a, { ...DONE, number: 1043 });
+    await addJob(b, { ...DONE, number: 1042 });
+
+    const own = await readTable(a, { number: 1042 });
+    const other = await askTable(a.owner, { businessId: b.businessId, number: 1042 });
+
+    expect(ids(own)).toEqual([inA]);
+    expect([other.status, await errorCode(other)]).toEqual([404, "not_found"]);
   });
 });

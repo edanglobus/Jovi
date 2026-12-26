@@ -545,6 +545,8 @@ export interface JobsTablePlace {
 
 export interface JobsTableRequest extends JobFilterValues {
   businessId: string;
+  /** Only the job with this number, exactly (B745); null: any. */
+  number: number | null;
   needsYou: boolean;
   /** The app knows unpaid: its reason, its order and its money. */
   withUnpaid: boolean;

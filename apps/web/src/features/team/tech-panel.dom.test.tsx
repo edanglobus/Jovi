@@ -177,16 +177,15 @@ describe("the tech panel", () => {
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
-  it("Given a job in each status, when a tech's drawer shows it, then it has its shared word and dot", async () => {
-    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
-    for (const status of STATUSES) {
+  it.each(STATUSES)(
+    "Given a job in each status, when a tech's drawer shows it, then it has its shared word and dot (%s)",
+    async (status) => {
       world.jobs = [omarJob({ status })];
       await openDani();
-      seen[status] = badgeIn(section("Today")?.querySelector("li"));
-    }
 
-    expect(seen).toEqual(STATUS_BADGES);
-  });
+      expect(badgeIn(section("Today")?.querySelector("li"))).toEqual(STATUS_BADGES[status]);
+    },
+  );
 
   it('Given more jobs today than the 25 listed, then Today reads "25 of 30 jobs"', async () => {
     world.jobs = Array.from({ length: 30 }, (_, i) => sarahJob({ number: 1100 + i }));

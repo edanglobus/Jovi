@@ -140,15 +140,14 @@ describe("the job beside the list", () => {
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
-  it("Given a job in each status, when the job panel shows it, then it has its shared word and dot", async () => {
-    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
-    for (const status of STATUSES) {
+  it.each(STATUSES)(
+    "Given a job in each status, when the job panel shows it, then it has its shared word and dot (%s)",
+    async (status) => {
       await openJob(job({ status }));
-      seen[status] = badgeIn(dialog());
-    }
 
-    expect(seen).toEqual(STATUS_BADGES);
-  });
+      expect(badgeIn(dialog())).toEqual(STATUS_BADGES[status]);
+    },
+  );
 
   it("Given an offered job, when its panel is open, then the head says Needs a tech and the banner says how many techs were asked", async () => {
     await openJob(kevin({ status: "offered" }), {
@@ -168,19 +167,19 @@ describe("the job beside the list", () => {
     expect(title()).toBe("Car key");
   });
 
-  it("Given a phone and an address, then Call is `tel:`, Text is `sms:` and Map opens the address in maps; given none, then those links are not shown", async () => {
+  it("Given a phone and an address, then Call is `tel:`, Text is `sms:` and Map asks which map app; given none, then those links are not shown", async () => {
     await openJob(kevin());
-    const hrefs = ["Call", "Text", "Map"].map((name) => link(name)?.getAttribute("href") ?? "");
+    const hrefs = ["Call", "Text"].map((name) => link(name)?.getAttribute("href") ?? "");
+    const map = inDialog("Map");
     const customer = { id: "0193b6a0-7c00-7000-8000-0000000000c1", name: "Kevin Brooks" };
     await openJob(kevin({ address: null }), {
       customer: { ...customer, phone: "", address: "", notes: null },
     });
 
-    const none = ["Call", "Text", "Map"].filter((name) => link(name));
+    const none = ["Call", "Text", "Map"].filter((name) => link(name) ?? inDialog(name));
 
-    expect(hrefs.slice(0, 2)).toEqual([`tel:${PHONE}`, `sms:${PHONE}`]);
-    expect(hrefs[2]).toMatch(/^https:.*maps/);
-    expect(decodeURIComponent(hrefs[2] ?? "").replace(/\+/g, " ")).toContain("88 Elm St");
+    expect(hrefs).toEqual([`tel:${PHONE}`, `sms:${PHONE}`]);
+    expect(map?.getAttribute("aria-haspopup")).toBe("menu");
     expect(title()).toBe("Kevin Brooks");
     expect(none).toEqual([]);
   });

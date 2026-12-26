@@ -6,7 +6,7 @@
 // Spec: agent-os/specs/2026-12-23-0011-web-side-panel-job (B374): the techs show in the job's panel,
 // each with Assign, which sends at once; there is no list to open, no pick and no Back. Titles use `${}`: a hash and four digits in a source file reads as a color.
 import type { FreeTechs } from "@jovi/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -27,6 +27,7 @@ import {
   ok,
   open,
   openFresh,
+  openOnce,
   PANEL,
   page,
   press,
@@ -64,6 +65,7 @@ function holdAnswers() {
   };
 }
 
+beforeAll(() => openOnce(<JobsPage />));
 beforeEach(() => {
   setUp();
   api.answers.getFreeTechs = freeTechs;
@@ -73,10 +75,15 @@ beforeEach(() => {
 afterEach(tearDown);
 
 describe("web Jobs v4 an assign belongs to one job", () => {
-  it("Given an assign on job A is waiting and the panel is open on job B, when A's answer comes (done, busy or failed), then B's panel, its techs and its words stay", async () => {
-    for (const answer of [ok({ job: {}, techNotified: true }), failed("tech_busy"), failed("x")]) {
+  it.each([
+    ["done", ok({ job: {}, techNotified: true })],
+    ["busy", failed("tech_busy")],
+    ["failed", failed("x")],
+  ])(
+    "Given an assign on job A is waiting and the panel is open on job B, when A's answer comes (%s), then B's panel, its techs and its words stay",
+    async (_name, answer) => {
       const reply = holdAnswers();
-      await openFresh(<JobsPage />);
+      await open(<JobsPage />);
       await openList("Job A");
       await press(assignTo("Dani"));
       await openList("Job B");
@@ -87,8 +94,8 @@ describe("web Jobs v4 an assign belongs to one job", () => {
       expect(title()).toBe("Job B");
       expect(assignTo("Mike")?.disabled).toBe(false);
       expect(shown()).not.toContain("Couldn't assign the job");
-    }
-  });
+    },
+  );
 
   it("Given an assign on job A is waiting, when a tech is assigned to job B, then B's call is sent once and its own answer counts", async () => {
     const reply = holdAnswers();
@@ -129,11 +136,11 @@ describe("web Jobs v4 an assign belongs to one job", () => {
     ]);
   });
 
-  it("Given a job's Tech busy check, when the panel closes, another row is clicked or the job leaves the table, then a later click on the row shows the job without it", async () => {
-    api.answers.assignJob = () => failed("tech_busy");
-    const ways = [
-      () => press(inDialog("Close")),
-      () => press(rowOf("Job B")),
+  it.each<[string, () => Promise<unknown>]>([
+    ["the panel closes", () => press(inDialog("Close"))],
+    ["another row is clicked", () => press(rowOf("Job B"))],
+    [
+      "the job leaves the table",
       async () => {
         api.table = () => page([second]);
         await readAgain();
@@ -142,9 +149,12 @@ describe("web Jobs v4 an assign belongs to one job", () => {
         api.table = () => page([first, second]);
         await readAgain();
       },
-    ];
-    for (const leave of ways) {
-      await openFresh(<JobsPage />);
+    ],
+  ])(
+    "Given a job's Tech busy check, when %s, then a later click on the row shows the job without it",
+    async (_way, leave) => {
+      api.answers.assignJob = () => failed("tech_busy");
+      await open(<JobsPage />);
       await openList("Job A");
       await press(assignTo("Dani"));
       const asked = busy() !== null;
@@ -157,8 +167,8 @@ describe("web Jobs v4 an assign belongs to one job", () => {
       expect(title()).toBe("Job A");
       expect(words(dialog())).toContain(String(first.number));
       expect(assignTo("Dani")?.disabled).toBe(false);
-    }
-  });
+    },
+  );
 });
 
 // B443. Two jobs with the numbers of the spec's words.

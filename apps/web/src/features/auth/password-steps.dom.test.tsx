@@ -760,3 +760,36 @@ describe("a reset whose answer is lost (B732)", () => {
     },
   );
 });
+
+// Spec: agent-os/specs/2026-12-26-2050-reset-saved-words (B744), "Words".
+describe("a reset that saved the password says so (B744)", () => {
+  const SAVED_LINE =
+    "Your password is saved, but we couldn't log you in. Go back and log in with it.";
+
+  it('Given a reset that the API answers with `password_saved`, when Save and log in is pressed, then the web stays on the code step and says "Your password is saved, but we couldn\'t log you in. Go back and log in with it." above the button', async () => {
+    const { page, passwordCalls } = await openLogIn({
+      auth: { confirm: { status: 503, code: "password_saved" } },
+    });
+    await toCodeStep(EMAIL);
+
+    await saveNewPassword(CODE, NEW_PASSWORD);
+
+    await vi.waitFor(() => expect(alertText()).toBe(SAVED_LINE));
+    expect(host.querySelector('[role="alert"]')?.nextElementSibling).toBe(
+      button("Save and log in"),
+    );
+    expect(codeInput()).not.toBeNull();
+    expect(page()).toBe("log_in");
+    expect(passwordCalls(CONFIRM)).toHaveLength(1);
+  });
+
+  it('Given a reset that the API answers with `auth_unavailable`, then web says "We couldn\'t finish. Try again.", never that the password is saved', async () => {
+    await openLogIn({ auth: { confirm: { status: 503, code: "auth_unavailable" } } });
+    await toCodeStep(EMAIL);
+
+    await saveNewPassword(CODE, NEW_PASSWORD);
+
+    await vi.waitFor(() => expect(alertText()).toBe("We couldn't finish. Try again."));
+    expect(host.textContent).not.toContain("password is saved");
+  });
+});

@@ -3,7 +3,7 @@
 // and says what the answer means. Words are each app's own, so a message is a key here.
 // Spec: agent-os/specs/2026-12-22-2300-delete-account-screens
 import { SMS_RESEND_SECONDS } from "../constants/limits";
-import type { ApiClient, ApiResult } from "../contract/client";
+import { type ApiClient, type ApiResult, mayHaveWorked } from "../contract/client";
 import {
   type AccountDeletion,
   deleteMyAccount,
@@ -74,13 +74,6 @@ export const isDeleteWord = (typed: string): boolean => typed.trim().toUpperCase
 type Refusal = Extract<ApiResult<unknown>, { ok: false }>;
 const sessionIsOver = ({ status, error }: Refusal) =>
   status === 401 || error.code === "session_ended";
-
-/** True when the API may have done the work: no answer, a 5xx, or a 200 we could not read. */
-export const mayHaveWorked = ({ status, error, isUnsent }: Refusal): boolean =>
-  // The client's own check failed: nothing was sent.
-  !isUnsent &&
-  error.code !== "validation_failed" &&
-  (status === undefined || status < 400 || status >= 500);
 
 /** True when a business closes now and did not when the person read step 1. */
 function closesMore(before: AccountDeletion | null, now: AccountDeletion): boolean {

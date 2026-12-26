@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-23-0016-web-close-job (B321): the open job stays when the list drops
 // it, a try that may have closed it is remembered, and what a changed job or quote does to the form.
 import { getJobMoney } from "@jovi/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addPart,
   backLink,
@@ -36,6 +36,7 @@ import {
   ok,
   open,
   openButton,
+  openOnce,
   page,
   press,
   readAgain,
@@ -58,6 +59,7 @@ vi.mock("../auth", async () => (await import("../../../test/jobs-page.fake")).fa
 const CHANGED = "This job changed. Nothing was saved from here.";
 const MAYBE = "Your last try may have closed it";
 
+beforeAll(() => openOnce(<JobsPage />));
 beforeEach(async () => {
   setUp();
   auth.businesses = { [A]: CLOSER };
@@ -199,8 +201,9 @@ describe("a view that drops done jobs", () => {
     expect(panel()).not.toContain("5 Hill Dr");
   });
 
-  it("Given the open job, when its details answer 403 or 404, then the customer's name and the job type leave the title and the Back label; given a 5xx, then they stay", async () => {
-    for (const code of ["permission_denied", "no_business", "not_found", "internal_error"]) {
+  it.each(["permission_denied", "no_business", "not_found", "internal_error"])(
+    "Given the open job, when its details answer 403 or 404, then the customer's name and the job type leave the title and the Back label; given a 5xx, then they stay (%s)",
+    async (code) => {
       const row = await openJob(<JobsPage />, omar());
       await startClose();
       api.table = () => page([]);
@@ -211,25 +214,26 @@ describe("a view that drops done jobs", () => {
       const stays = code === "internal_error";
       await press(stays ? backLink() : inPanel("Back to the job"));
 
-      expect(form.includes("Omar Haddad"), code).toBe(stays);
-      expect(panel().includes("Omar Haddad"), code).toBe(stays);
-      expect(panel().includes(row.jobType.name), code).toBe(stays);
-    }
-  });
+      expect(form.includes("Omar Haddad")).toBe(stays);
+      expect(panel().includes("Omar Haddad")).toBe(stays);
+      expect(panel().includes(row.jobType.name)).toBe(stays);
+    },
+  );
 });
 
 describe("a last try that may have closed it", () => {
-  it("Given a try with no answer or a 5xx, then the job is read again", async () => {
-    for (const code of ["service_unavailable", "internal_error"]) {
+  it.each(["service_unavailable", "internal_error"])(
+    "Given a try with no answer or a 5xx, then the job is read again (%s)",
+    async (code) => {
       api.answers.closeJob = () => failed(code);
       await filled();
       const reads = sentTo("getJobDetail").length;
 
       await press(closeButton());
 
-      expect(sentTo("getJobDetail").length, code).toBeGreaterThan(reads);
-    }
-  });
+      expect(sentTo("getJobDetail").length).toBeGreaterThan(reads);
+    },
+  );
 
   it.each([
     ["the panel is closed", () => press(inPanel("Close"))],
@@ -409,8 +413,12 @@ describe("another tech under the form", () => {
     await wait(400);
   };
 
-  it("Given the form is open on Dani's job, when it is read as Mike's, also after it was new in between, then it says the job changed, the button is off, and Mike's name is never beside Dani's split", async () => {
-    for (const between of [[], [{ status: "new", techId: null, techName: null } as const]]) {
+  it.each([
+    ["at once", []],
+    ["after it was new in between", [{ status: "new", techId: null, techName: null }]],
+  ] as const)(
+    "Given the form is open on Dani's job, when it is read as Mike's (%s), then it says the job changed, the button is off, and Mike's name is never beside Dani's split",
+    async (_when, between) => {
       const row = await filled();
       const before = { off: isOff(closeButton()), said: panel() };
       for (const parts of between) await readAs(row, parts);
@@ -424,8 +432,8 @@ describe("another tech under the form", () => {
       expect(isOff(closeButton())).toBe(true);
       expect(panel()).not.toMatch(/Mike (keeps|gives|gets|has it)/);
       expect(sentTo("closeJob")).toEqual([]);
-    }
-  });
+    },
+  );
 
   it("Given the form is open on Dani's job and it is read as Mike's, when the amount or the method is changed, then no split is asked and none shows", async () => {
     const row = await filled();
@@ -497,34 +505,34 @@ describe("a refusal because the job is another tech's now", () => {
     };
   };
 
-  it('Given the web still shows Dani, when the close or the split answers 409 `job_tech_changed`, then the job is read again, the form says the job changed and "Mike has this job now.", what was typed stays and the button is off', async () => {
-    const asks = {
-      closeJob: () => press(closeButton()),
-      previewJobClose: async () => {
-        await fill("Price", "150.25");
-        await wait(400);
-        // The read again starts when `wait` ends: its answer needs one more turn.
-        await settle();
-      },
-    };
-    for (const [route, ask] of Object.entries(asks)) {
-      api.answers.previewJobClose = () => ok(split());
+  const ASKS = {
+    closeJob: () => press(closeButton()),
+    previewJobClose: async () => {
+      await fill("Price", "150.25");
+      await wait(400);
+      // The read again starts when `wait` ends: its answer needs one more turn.
+      await settle();
+    },
+  };
+  it.each(["closeJob", "previewJobClose"] as const)(
+    'Given the web still shows Dani, when the close or the split answers 409 `job_tech_changed`, then the job is read again, the form says the job changed and "Mike has this job now.", what was typed stays and the button is off (%s)',
+    async (route) => {
       const row = await filled();
       await fill("Price", "150.25");
       await wait(400);
-      refuse(route as keyof typeof asks, row, MIKE);
+      refuse(route, row, MIKE);
       const reads = sentTo("getJobDetail").length;
       if (route === "previewJobClose") await fill("Price", "149");
 
-      await ask();
+      await ASKS[route]();
 
-      expect(sentTo("getJobDetail").length, route).toBeGreaterThan(reads);
-      expect(panel(), route).toContain(CHANGED);
-      expect(panel(), route).toContain("Mike has this job now.");
-      expect(field("Price")?.value, route).toBe("150.25");
-      expect(isOff(closeButton()), route).toBe(true);
-    }
-  });
+      expect(sentTo("getJobDetail").length).toBeGreaterThan(reads);
+      expect(panel()).toContain(CHANGED);
+      expect(panel()).toContain("Mike has this job now.");
+      expect(field("Price")?.value).toBe("150.25");
+      expect(isOff(closeButton())).toBe(true);
+    },
+  );
 
   it('Given a try with no answer, when the job then reads as Mike\'s and still open, then the form says the job changed and "Mike has this job now.", not that the last try may have closed it', async () => {
     api.answers.closeJob = () => failed("service_unavailable");
@@ -542,25 +550,31 @@ describe("a refusal because the job is another tech's now", () => {
     expect(isOff(closeButton())).toBe(true);
   });
 
-  it('Given the new tech has no name, then it says "Another tech has this job now."; given the job is new or done by then, then it names nobody', async () => {
-    const saidAfter = async (now: Parameters<typeof omar>[0]) => {
-      const row = await filled();
-      refuse("closeJob", row, now);
-      await press(closeButton());
-      return panel();
-    };
-
+  const saidAfter = async (now: Parameters<typeof omar>[0]) => {
+    const row = await filled();
+    refuse("closeJob", row, now);
+    await press(closeButton());
+    return panel();
+  };
+  it('Given the new tech has no name, then it says "Another tech has this job now."', async () => {
     const noName = await saidAfter({ ...MIKE, techName: null });
-    const taken = await saidAfter({ status: "new", techId: null, techName: null });
-    const done = await saidAfter({ ...MIKE, status: "done" });
 
     expect(noName).toContain(CHANGED);
     expect(noName).toContain("Another tech has this job now.");
-    for (const said of [taken, done]) {
+  });
+
+  it.each([
+    ["new", { status: "new", techId: null, techName: null }],
+    ["done", { ...MIKE, status: "done" }],
+  ] as const)(
+    "Given the job is new or done by then, then it says the job changed and names nobody (%s)",
+    async (_status, now) => {
+      const said = await saidAfter(now);
+
       expect(said).toContain(CHANGED);
       expect(said).not.toMatch(NOBODY_NAMED);
-    }
-  });
+    },
+  );
 
   it("Given that refusal, when the form is opened again and sent, then it sends Mike's id with a new key", async () => {
     const row = await filled();

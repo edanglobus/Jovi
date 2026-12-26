@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B772), "Copy, phone". The real card on the stand-in screen.
+// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B788), "Copy, phone". The real card on the stand-in screen.
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leave, open, settle, start } from "../../../test/screen.fake";

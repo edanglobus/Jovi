@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Alert } from "react-native";
 import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
-import { moveCheck, type WhoRead, whoReadOptions } from "../read";
+import { type WhoRead, whoReadOptions } from "../read";
 import { canOpenWhoTakesIt } from "../routes";
 import { createSendFlow } from "../send";
 import { whoTakesItView } from "../view";
@@ -41,12 +41,8 @@ export function useWhoTakesIt(businessId: string, jobId: string, isChange: boole
       client,
       businessId,
       jobId,
-      checkMove: async () => {
-        const shown = client.getQueryData(reading.queryKey);
-        // No answer: the move itself says so, with Try again.
-        const fresh = await client.fetchQuery(reading).catch(() => null);
-        return fresh ? moveCheck(shown, fresh) : "go";
-      },
+      holder: () => client.getQueryData(reading.queryKey)?.job ?? null,
+      readHolder: async () => (await client.fetchQuery(reading).catch(() => null))?.job ?? null,
       jobTitle: () => title.current,
       done,
       alert: (heading, body) => Alert.alert(heading, body),

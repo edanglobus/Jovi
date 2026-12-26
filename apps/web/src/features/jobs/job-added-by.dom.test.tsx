@@ -55,7 +55,8 @@ describe("who added the job", () => {
   it('Given an added job, when its panel opens, then Details says "Added by" with "Dani Reyes · Today, 2:10 PM" in the business time zone', async () => {
     const { details } = await openJob(ADDED);
 
-    expect(details.slice(0, 3)).toEqual(["Details", "Added by", TODAY]);
+    // Copy all is on the title's line (B789).
+    expect(details.slice(0, 4)).toEqual(["Details", "Copy all", "Added by", TODAY]);
   });
 
   it("Given it was added on another day, then the date shows in place of Today", async () => {

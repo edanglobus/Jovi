@@ -1,5 +1,6 @@
 -- B738 acceptance W1 to W5 and W16: what was paid is the price and the tax, in jobs.customer_spent,
 -- jobs.board_row and jobs.board_at. Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md
+-- B800 K1, K2 and K4 (b800.md): Booked today counts the tax of done jobs.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(12);
@@ -142,11 +143,11 @@ select is(customers.by_id(pg_temp.u('b', '1'), pg_temp.u('c', '11')) ->> 'spent_
   'W1. Given a customer with a taxed done job, then customers.by_id answers the same sum');
 create temp table tb as
   select jobs.board(pg_temp.u('b', '1')) as board;
--- Booked: the two done jobs before tax and the open one's quote.
+-- Booked: the two done jobs with their tax and the open one's quote before tax.
 select is(
   (select (board ->> 'revenue_cents') || ',' || (board #>> '{totals,booked_cents}') from tb),
-  '15800,27000',
-  'W4. Given taxed jobs done today, then revenue_cents has their tax and booked_cents doesn''t'
+  '15800,27800',
+  'W4, K1. Given taxed jobs done today and an open one, then revenue_cents and booked_cents have the done ones'' tax, the open one its quote'
 );
 
 -- W16
@@ -158,10 +159,11 @@ select ok(
 );
 select pg_temp.as_caller(pg_temp.u('a', '3'));
 select is(
-  (select jobs.board(pg_temp.u('b', '2')) ->> 'revenue_cents') || ','
+  (select (board ->> 'revenue_cents') || ',' || (board #>> '{totals,booked_cents}')
+     from jobs.board(pg_temp.u('b', '2')) board) || ','
     || (select customers.by_id(pg_temp.u('b', '2'), pg_temp.u('c', '21')) ->> 'spent_cents'),
-  '7560,7560',
-  'W16. Given business B, then its board and customer have only its own jobs and tax'
+  '7560,7560,7560',
+  'W16, K2, K4. Given business B with only a done job, then booked equals revenue, and its board and customer have only its own'
 );
 select ok(
   pg_temp.fails_with(format('select jobs.board(%L)', pg_temp.u('b', '1')), '42501')

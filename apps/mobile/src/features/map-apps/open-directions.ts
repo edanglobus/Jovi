@@ -1,4 +1,4 @@
-// Which map app? (B771) An iPhone has no question of its own, so its action sheet asks. Android asks by
+// Which map app? (B787) An iPhone has no question of its own, so its action sheet asks. Android asks by
 // itself for a `geo:` link.
 import { directionsUrl, type MapApp, mapAppUrl } from "@jovi/shared";
 // biome-ignore lint/correctness/useReactNativePlatformComponents: used after the check for iOS below

@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B772, B773)
+// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B788, B789)
 import { describe, expect, it } from "vitest";
 import { jobCopyText } from "./index";
 

@@ -926,7 +926,11 @@ describe("Forgot password (B132)", () => {
     expect(minter.minted).toEqual([]);
   });
 
-  it("Given the session minter fails after the new password is saved, when the reset is confirmed, then the answer is 503 `auth_unavailable`, the code is not spent and the retry answers a session (B132 review)", async () => {
+  // B744 (spec 2026-12-26-2050-reset-saved-words): after the save the answer is `password_saved`.
+  const savedHash = (logins: ReturnType<typeof createMemoryUserLoginStore>) =>
+    logins.logins.find((row) => row.email === EMAIL)?.passwordHash ?? "";
+
+  it("Given the session can't be made after the new password is saved, when the reset is confirmed, then the answer is 503 `password_saved`, the new password is the saved one, the code is not spent and the retry answers a session", async () => {
     const minter = createFakeSessionMinter({ users: [] });
     const { askReset, confirmReset, lastCode, logins, codes } = setup({
       accounts: [account],
@@ -936,17 +940,91 @@ describe("Forgot password (B132)", () => {
     minter.failMint("before_issue");
 
     const failed = await confirmReset(lastCode());
-    const hash = logins.logins.find((row) => row.userId === USER_ID)?.passwordHash ?? "";
+    const hash = savedHash(logins);
     const row = { ...newestRow(codes) };
     minter.failMint(null);
     const retry = await confirmReset(lastCode());
 
     expect(failed.status).toBe(503);
-    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect((await errorOf(failed)).code).toBe("password_saved");
     expect(await createPasswordHasher().verify(hash, NEW_PASSWORD)).toBe(true);
     expect(row.usedAt).toBeNull();
     expect(retry.status).toBe(200);
+    expect(await sessionKeys(retry)).toEqual(["accessToken", "expiresAt", "refreshToken"]);
   });
+
+  it("Given the session may exist but its answer failed, when the reset is confirmed, then the answer is 503 `password_saved` and the code stays spent", async () => {
+    const minter = createFakeSessionMinter({ users: [] });
+    const { askReset, confirmReset, lastCode, logins, codes } = setup({
+      accounts: [account],
+      minter,
+    });
+    await askReset();
+    minter.failMint("after_issue");
+
+    const failed = await confirmReset(lastCode());
+    const row = { ...newestRow(codes) };
+    minter.failMint(null);
+    const retry = await confirmReset(lastCode());
+
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("password_saved");
+    expect(await createPasswordHasher().verify(savedHash(logins), NEW_PASSWORD)).toBe(true);
+    expect(row.usedAt).not.toBeNull();
+    expect((await errorOf(retry)).code).toBe("code_invalid");
+  });
+
+  it("Given the leaked-password check can't be reached, when the reset is confirmed, then the answer is 503 `auth_unavailable`, the old password still is the saved one and the code is not spent", async () => {
+    const { askSignUpCode, signUp, askReset, confirmReset, lastCode, logins, codes, leaked } =
+      setup();
+    await askSignUpCode();
+    await signUp(lastCode());
+    await askReset();
+    leaked.state.down = true;
+
+    const failed = await confirmReset(lastCode());
+
+    expect(failed.status).toBe(503);
+    expect((await errorOf(failed)).code).toBe("auth_unavailable");
+    expect(await createPasswordHasher().verify(savedHash(logins), PASSWORD)).toBe(true);
+    expect(newestRow(codes)?.purpose).toBe("password_reset");
+    expect(newestRow(codes)?.usedAt).toBeNull();
+    expect(newestRow(codes)?.wrongTries).toBe(0);
+  });
+
+  it.each(["before_issue", "after_issue"] as const)(
+    "Given the session can't be made, before or after it may exist (%s), when sign up is sent, then the answer is 503 `auth_unavailable`, never `password_saved`, and no account is saved",
+    async (when) => {
+      const minter = createFakeSessionMinter({ users: [] });
+      const { askSignUpCode, signUp, lastCode, logins } = setup({ minter });
+      await askSignUpCode();
+      minter.failMint(when);
+
+      const failed = await signUp(lastCode());
+
+      expect(failed.status).toBe(503);
+      expect((await errorOf(failed)).code).toBe("auth_unavailable");
+      expect(logins.logins).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["a wrong code", EMAIL, wrong],
+    ["an unknown name", OTHER_EMAIL, (code: string) => code],
+  ])(
+    "Given a wrong code or an unknown name while sessions can't be made (%s), when the reset is confirmed, then the answer is 422 `code_invalid`, never `password_saved`",
+    async (_case, name, typed) => {
+      const minter = createFakeSessionMinter({ users: [] });
+      const { askReset, confirmReset, lastCode } = setup({ accounts: [account], minter });
+      await askReset();
+      minter.failMint("before_issue");
+
+      const response = await confirmReset(typed(lastCode()), { name });
+
+      expect(response.status).toBe(422);
+      expect((await errorOf(response)).code).toBe("code_invalid");
+    },
+  );
 
   it("Given a reset or a cleared lockout, when code counts are read, then send and try counts are not reset", async () => {
     // The lockout comes with B37; B132 checks that a reset keeps the code counts.

@@ -17,13 +17,13 @@ export function WhoCanTakeIt({
   /** An assign or a send is on its way: every Assign is off. */
   sending: boolean;
 }) {
-  const { list } = choose;
+  const { list, move } = choose;
   const at =
     list.state === "ready"
       ? t("jobs.who.at", { time: timeText(new Date(list.free.start), list.free.timeZone) })
       : undefined;
   return (
-    <DrawerSection title={t("jobs.who.title")} aside={at}>
+    <DrawerSection title={t(move ? "jobs.tech.changeTitle" : "jobs.who.title")} aside={at}>
       {list.state === "loading" ? (
         <DrawerNote role="status">{t("calendar.assign.loadingTechs")}</DrawerNote>
       ) : null}
@@ -54,11 +54,13 @@ export function WhoCanTakeIt({
                   <Button
                     variant="secondary"
                     size="sm"
-                    aria-label={t("jobs.who.assignTo", { name: tech.name })}
+                    aria-label={t(move ? "calendar.assign.moveTo" : "jobs.who.assignTo", {
+                      name: tech.name,
+                    })}
                     disabled={sending}
                     onClick={() => choose.onAssign(tech.id)}
                   >
-                    {t("jobs.who.assign")}
+                    {t(move ? "jobs.tech.move" : "jobs.who.assign")}
                   </Button>
                 )
               }
@@ -66,6 +68,7 @@ export function WhoCanTakeIt({
           ))}
         </DrawerPeople>
       ) : null}
+      {move ? <DrawerNote>{t("jobs.tech.note")}</DrawerNote> : null}
     </DrawerSection>
   );
 }

@@ -1,8 +1,7 @@
 // Saving a job type, the same in both apps (B475, B322, moved down from the web for B582): the add or edit,
 // the share, and Stop offering. A lost answer and a type changed somewhere else are looked up again.
 // It answers codes: each app has its own words.
-import { mayHaveWorked } from "./auth";
-import type { ApiClient, ApiResult } from "./contract/client";
+import { type ApiClient, type ApiResult, mayHaveWorked } from "./contract/client";
 import {
   addJobType,
   archiveJobType,

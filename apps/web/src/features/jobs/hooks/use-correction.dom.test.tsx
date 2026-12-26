@@ -813,8 +813,9 @@ describe("job drawer amount below the parts cost", () => {
     expect(api.saves).toHaveLength(2);
   });
 
-  it("Given Save anyway answered 409 `illegal_status_change` or 404, when shown, then the popup closes and the drawer says the job can't be corrected now (as B240)", async () => {
-    for (const code of ["illegal_status_change", "not_found"]) {
+  it.each(["illegal_status_change", "not_found"])(
+    "Given Save anyway answered 409 `illegal_status_change` or 404, when shown, then the popup closes and the drawer says the job can't be corrected now (as B240) (%s)",
+    async (code) => {
       answers(PARTS, { ok: false, error: { code } });
       await saveBelowParts();
       const opened = popup() !== null;
@@ -824,10 +825,8 @@ describe("job drawer amount below the parts cost", () => {
       expect(opened).toBe(true);
       expect(popup()).toBeNull();
       expect(shown()).toContain("This job can't be corrected now.");
-      act(() => root.unmount());
-      root = createRoot(host);
-    }
-  });
+    },
+  );
 
   it("Given another job's drawer opens while the popup is open, when shown, then the popup is gone", async () => {
     api.more = [doneJob({ id: JOB_B, number: 1044, customerName: "Ann Lee" })];

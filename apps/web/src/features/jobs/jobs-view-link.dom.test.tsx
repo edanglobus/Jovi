@@ -117,32 +117,31 @@ describe("web Jobs from a link", () => {
     expect(pickedView()).toEqual(["Unpaid"]);
   });
 
-  it("Given it is open, when another view is picked, filters are cleared or the business changes, then the URL is `/jobs` and Unpaid is no longer asked", async () => {
-    const changes = {
-      view: () => press(view("Needs you")),
+  it.each<[string, () => Promise<unknown>]>([
+    ["another view is picked", () => press(view("Needs you"))],
+    [
+      "filters are cleared",
       // "Clear all" needs a chip, which the view alone is not. The date keeps the view and its URL.
-      clear: async () => {
+      async () => {
         await filterBy("Last 7 days");
         expect(pickedView()).toEqual(["Unpaid"]);
         await press(button("Clear all"));
       },
-      filter: () => filterBy("Done"),
-      business: changeBusiness,
-    };
-
-    for (const [name, change] of Object.entries(changes)) {
-      tearDown();
-      setUp();
-      person.businesses = { [A]: OWNER };
+    ],
+    ["another status is filtered", () => filterBy("Done")],
+    ["the business changes", changeBusiness],
+  ])(
+    "Given it is open, when %s, then the URL is `/jobs` and Unpaid is no longer asked",
+    async (_name, change) => {
       const page = await openAt("/jobs?view=unpaid");
-      expect(pickedView(), name).toEqual(["Unpaid"]);
+      expect(pickedView()).toEqual(["Unpaid"]);
 
       await change();
 
-      expect(page.url(), name).toBe("/jobs");
-      expect(lastAsk().unpaid, name).toBeUndefined();
-    }
-  });
+      expect(page.url()).toBe("/jobs");
+      expect(lastAsk().unpaid).toBeUndefined();
+    },
+  );
 
   it("Given another view was picked, when the owner goes Back, then Unpaid is asked again", async () => {
     const page = await openAt("/jobs?view=unpaid");

@@ -19,7 +19,6 @@ export {
   type DeleteAccountState,
   type DeleteAccountSteps,
   isDeleteWord,
-  mayHaveWorked,
 } from "./delete-account-steps";
 export {
   type AskCodeResult,
