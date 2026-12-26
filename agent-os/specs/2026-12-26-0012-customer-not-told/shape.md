@@ -38,9 +38,9 @@ Now the job says it, with Text and Call. We send nothing: both open the person's
 
 No new route, no new error. One new field in two answers, in `packages/shared/src/contract/jobs.ts`:
 
-| Route          | Field                          |
-| -------------- | ------------------------------ |
-| `getJobWork`   | `customerNotTold?: boolean`    |
+| Route          | Field                           |
+| -------------- | ------------------------------- |
+| `getJobWork`   | `customerNotTold?: boolean`     |
 | `getJobDetail` | `job.customerNotTold?: boolean` |
 
 The API always sends it. Optional so a copy saved by an older app still reads; missing counts as `false`.
