@@ -6,15 +6,15 @@ paid); `../2026-12-24-0935-unpaid-needs-you` (the row on Today); `design/v4/cale
 
 ## Jobs
 
-| Part         | What changes                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Every read   | The table's ask sends `withUnpaid: true`                                                                                       |
-| Chips        | All, Needs you, In progress, **Unpaid**, Canceled. Unpaid sends `unpaid: true` and drops a picked status                       |
-| Count line   | With something unpaid: "8 jobs", "$835 paid, $95 unpaid"; with nothing paid only "$95 unpaid". Else "$835 total" as today      |
-| Needs you    | An unpaid done job: "$95 not paid, Dec 19", amber; a job of today says its time                                                |
+| Part         | What changes                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Every read   | The table's ask sends `withUnpaid: true`                                                                                        |
+| Chips        | All, Needs you, In progress, **Unpaid**, Canceled. Unpaid sends `unpaid: true` and drops a picked status                        |
+| Count line   | With something unpaid: "8 jobs", "$835 paid, $95 unpaid"; with nothing paid only "$95 unpaid". Else "$835 total" as today       |
+| Needs you    | An unpaid done job: "$95 not paid, Dec 19", amber; a job of today says its time                                                 |
 | Other rows   | "$95 not paid" is first on an open, canceled or paid-ahead row, amber. A late one keeps its line and color, and it ends with it |
-| Button       | The one of its reason first (Assign, Call). Else **Mark paid**, read aloud with the job                                        |
-| Empty Unpaid | "No unpaid jobs", "Invoices you sent that aren't paid yet show here."                                                          |
+| Button       | The one of its reason first (Assign, Call). Else **Mark paid**, read aloud with the job                                         |
+| Empty Unpaid | "No unpaid jobs", "Invoices you sent that aren't paid yet show here."                                                           |
 
 The money is the invoice's total. The day is "Dec 19", as on the other rows of the tab, not the picture's "Sat": an
 unpaid job can be months old.
@@ -35,10 +35,10 @@ unpaid job can be months old.
 
 One more row, the last one, under Needs you, from the board's `unpaid`:
 
-| Part   | Words                                                                    |
-| ------ | ------------------------------------------------------------------------ |
-| Title  | "2 unpaid invoices", "1 unpaid invoice"                                  |
-| Line   | "$815, sent over a week ago", gray                                       |
+| Part   | Words                                                                   |
+| ------ | ----------------------------------------------------------------------- |
+| Title  | "2 unpaid invoices", "1 unpaid invoice"                                 |
+| Line   | "$815, sent over a week ago", gray                                      |
 | Button | Review, "Review: 2 unpaid invoices": opens Jobs with the Unpaid chip on |
 
 - The card's count adds 1 for the row, as it counts the rows. "3 more" still counts only the API's rows
