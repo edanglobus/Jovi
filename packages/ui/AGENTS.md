@@ -10,6 +10,10 @@ from `@jovi/shared`.
   in the app does nothing (lint error there). `apps/mobile/metro.config.js` points at it
 - `src/uniwind-types.d.ts` gives React Native's components `className`. Metro and Storybook rewrite
   it: commit it, never edit it (left out of Biome)
+- Colors follow the look and the background (B674, `src/look.ts`): styles are `const useStyles = themed((colors) => ({...}))`, one color
+  is `useColors()`, both by the names of `@jovi/tokens`; `colors.legacy.x` is v3 until B355; `colors.stage` is what is dark in both looks
+  (a toast, the page behind a photo). A color read outside a hook stays light in Dark: lint error. Classes follow by themselves.
+  Only `features/appearance` calls `showLook`
 - `haptic(kind)` (`success`, `warning`, `error`, `tick`): never throws or waits, silent in a build
   without the native module
 - `src/motion/spring.ts`: the one spring, `useSpringValue(start)` and `springTo(value, to)` (jumps under reduced motion)
@@ -72,7 +76,11 @@ The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 | Name      | Props                                                                                                                                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                           |
-| `TabPage` | `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `start?` (logo), `end?` (a button), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
+| `TabPage` | `backdrop?` `(wordsEnd) => picture` (behind the title, takes no room, B676), `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `start?` (logo), `end?` (a button), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
+
+`PictureChoices` (B675, `design/v4/backgrounds/phone-appearance.png`), the web's twin: `label`, `choices` `{value, label, picture}[]`,
+`picked`, `onPick`. `PagePicture` `look` (`device`: half and half), `background`, `scene?`: a small page in those colors. `TopFade`
+`from`, `to`, `height`: a color that runs into another.
 
 `SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?` (a short state), `action?` `{label, onPress, disabled?}`
 (blue words across from the title), `subtitle?`, `lead?` (a sentence), `children`, `note?`, `footer?` (stays under what
