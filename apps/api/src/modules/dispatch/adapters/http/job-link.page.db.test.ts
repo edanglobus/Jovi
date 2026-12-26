@@ -1,7 +1,7 @@
-// B654, B655: the page behind a job's link on a real Postgres: open it, press its buttons, and see
+// B654 to B656: the page behind a job's link on a real Postgres: open it, press its buttons, and see
 // what the owner sees. Words, layout and headers of every state are in job-link.page.test.ts, the
-// rules that need no page in supabase/tests/job_link_page.sql and job_link_details.sql.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md)
+// rules that need no page in supabase/tests (job_link_page.sql, job_link_details.sql, job_link_close.sql).
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md)
 import { createHash, randomUUID } from "node:crypto";
 import type { JobDetail, JobLink, MadeJobLink } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { createFakeEmailSender } from "../../../../integrations/email";
 import type { Db } from "../../../../platform/db";
 import { createLogger } from "../../../../platform/logger";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { type Pressed, pressButton, startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
 let pool: Db;
@@ -197,6 +197,9 @@ function browser() {
     reasons: (link: Link, init: RequestInit = {}) => go(`/j/${link.token}/give-back`, init),
     giveBack: (link: Link, reason = "late", headers = {}) =>
       post(`/j/${link.token}/give-back`, `reason=${reason}`, headers),
+    closeForm: (link: Link, init: RequestInit = {}) => go(`/j/${link.token}/close`, init),
+    /** Sends what a button of an open page would send. */
+    send: ({ path, body }: Pressed, headers = {}) => post(path, body.toString(), headers),
   };
 }
 /** Opened the link and took the job. */
@@ -206,6 +209,32 @@ async function takenBy(link: Link) {
   expect((await phone.accept(link)).status).toBe(303);
   return phone;
 }
+
+type Phone = ReturnType<typeof browser>;
+/** Took the job and stands at the door (B656). */
+async function arrivedBy(link: Link) {
+  const phone = await takenBy(link);
+  await phone.move(link, "on_the_way");
+  expect((await phone.move(link, "arrived")).status).toBe(303);
+  return phone;
+}
+/** $150.00 in cash that the tech has, and $12.00 of their own parts. */
+const PAID = { amount: "150.00", method: "cash", paid_to: "tech", parts: "12.00" };
+const checkClose = async (phone: Phone, link: Link, typed: Record<string, string> = PAID) =>
+  phone.send(pressButton((await phone.closeForm(link)).html, "See what you keep", typed));
+const pressClose = (phone: Phone, { html }: { html: string }) =>
+  phone.send(pressButton(html, "Close job"));
+/** A press with no page before it, for a browser that gets no form. */
+const barePress = (link: Link, at: "close" | "close/check"): Pressed => ({
+  path: `/j/${link.token}/${at}`,
+  body: new URLSearchParams({
+    ...PAID,
+    seen_percent: "45",
+    seen_total: "15000",
+    seen_keep: "7410",
+    seen_move: "-7590",
+  }),
+});
 
 const jobOf = async (jobId: string) =>
   (
@@ -224,6 +253,7 @@ async function everything(s: Shop) {
            (select jsonb_agg(to_jsonb(j) order by j.id) from jobs.jobs j where business_id = ${id}) as jobs,
            (select jsonb_agg(to_jsonb(h) order by h.id) from dispatch.hand_backs h where business_id = ${id}) as hand_backs,
            (select count(*) from jobs.job_events where business_id = ${id}) as moves,
+           (select count(*) from ledger.entries where business_id = ${id}) as entries,
            (select count(*) from platform.outbox where business_id = ${id}) as events,
            (select count(*) from messaging.notifications where business_id = ${id}) as notices,
            (select count(*) from audit.log where business_id = ${id}) as audited`;
@@ -265,7 +295,8 @@ const officeEnds: [
     (s, jobId) =>
       inOffice(s, jobId, "close", {
         result: "done",
-        amountCents: 18_500,
+        // Not the price told on the phone: what was paid shows after the close, that price never.
+        amountCents: 20_000,
         parts: [],
         paymentMethod: "cash",
       }),
@@ -690,13 +721,13 @@ describe("the job (B655)", () => {
     expect(shown).not.toMatch(/Cedar|Gate code|185\.00/);
   });
 
-  it("Given the job is closed, when the page opens, then the customer's details are gone", async () => {
-    const { s, jobId, link } = await offered();
+  it("Given the job is closed, when the page opens, then it shows the money and no name, phone, address, note or field", async () => {
+    const { s, jobId, customerPhone, link } = await offered();
     const phone = await takenBy(link);
     const before = await phone.open(link);
     await inOffice(s, jobId, "close", {
       result: "done",
-      amountCents: 18_500,
+      amountCents: 20_000,
       parts: [],
       paymentMethod: "cash",
     });
@@ -705,7 +736,13 @@ describe("the job (B655)", () => {
 
     expect(before.shown).toContain("Grace Kim");
     expect(status).toBe(200);
-    expect(shown).toContain("This job is closed");
+    // The owner closed it: the money shows in the tech's browser too.
+    expect(shown).toContain("Nice work, Rosa. You keep $90.00");
+    expect(shown).toContain("Customer paid $200.00 in cash");
+    expect(shown).not.toContain("This job is closed");
+    for (const secret of [customerPhone, customerPhone.slice(-4)]) {
+      expect(shown).not.toContain(secret);
+    }
     expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
   });
 });
@@ -973,6 +1010,250 @@ describe("only this browser (B655)", () => {
   });
 });
 
+describe("close the job (B656)", () => {
+  const setPercent = (s: Shop, jobId: string, jobPercent: number) =>
+    ok(
+      call(s.bearer, "PUT", `/v1/jobs/${jobId}/percent`, { businessId: s.businessId, jobPercent }),
+    );
+
+  it("Given the form opens, when it is read, then a robot that reads it changes nothing", async () => {
+    const { s, link } = await offered();
+    const phone = await arrivedBy(link);
+    const before = await everything(s);
+
+    const answers = [
+      await phone.closeForm(link),
+      await phone.closeForm(link, { method: "HEAD" }),
+      await browser().closeForm(link),
+    ];
+
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 403]);
+    expect(answers[0]?.shown).toContain("Customer paid");
+    for (const { html } of answers) expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+    expect(await everything(s)).toBe(before);
+  });
+
+  it("Given a filled form, when See what you keep is pressed, then the page shows what they keep, what they give, and how it adds up, and the job is still arrived", async () => {
+    const { s, jobId, link } = await offered();
+    const phone = await arrivedBy(link);
+    const before = await everything(s);
+
+    const { status, html, shown } = await checkClose(phone, link);
+
+    expect(status).toBe(200);
+    for (const words of [
+      "You keep $74.10",
+      "You give Lone Star Locks $75.90",
+      "Customer paid $150.00 in cash",
+      "Your parts back $12.00",
+      "Left to share $138.00",
+      "Your 45% $62.10",
+    ]) {
+      expect(shown).toContain(words);
+    }
+    expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+    expect(await jobOf(jobId)).toMatchObject({ status: "arrived" });
+    expect(await everything(s)).toBe(before);
+  });
+
+  it("Given a form that is badly filled, when it is checked or Close job is pressed, then 400 and nothing changes", async () => {
+    const { s, link } = await offered();
+    const phone = await arrivedBy(link);
+    const before = await everything(s);
+
+    const answers = [await checkClose(phone, link, { ...PAID, amount: "$12,50" })];
+    for (const at of ["close", "close/check"] as const) {
+      const { path, body } = barePress(link, at);
+      body.set("method", "other");
+      answers.push(await phone.send({ path, body }));
+    }
+
+    expect(answers.map(({ status }) => status)).toEqual([400, 400, 400]);
+    expect(await everything(s)).toBe(before);
+  });
+
+  it("Given the job's tax, when it is checked and closed, then the page and the owner have the price, the tax, and what the customer paid with it", async () => {
+    const { s, jobId, link } = await offered();
+    await ok(
+      call(s.bearer, "PATCH", `/v1/jobs/${jobId}`, {
+        businessId: s.businessId,
+        taxBasisPoints: 825,
+      }),
+    );
+    const phone = await arrivedBy(link);
+
+    const check = await checkClose(phone, link);
+    await pressClose(phone, check);
+    const after = await phone.open(link);
+
+    for (const { shown } of [check, after]) {
+      expect(shown).toContain("Customer paid $162.38 in cash");
+      expect(shown).toMatch(/Tax[^$]*\$12\.38/);
+      expect(shown).toContain("$74.10");
+      expect(shown).toContain("You give Lone Star Locks $88.28");
+    }
+    const [row] = await db.admin`
+      select amount_cents::int as amount, tax_basis_points as rate, tax_cents::int as tax
+        from jobs.jobs where id = ${jobId}`;
+    expect(row).toEqual({ amount: 15_000, rate: 825, tax: 1_238 });
+  });
+
+  it('Given the owner changed the share after the check, when Close job is pressed, then 409 with the new numbers and "Something changed. Check the numbers again.", and pressing again closes', async () => {
+    const { s, jobId, link } = await offered();
+    const phone = await arrivedBy(link);
+    const check = await checkClose(phone, link);
+    await setPercent(s, jobId, 60);
+    const before = await everything(s);
+
+    const asked = await pressClose(phone, check);
+    const afterAsked = await everything(s);
+    const again = await pressClose(phone, asked);
+
+    expect(asked.status).toBe(409);
+    for (const words of [
+      "Something changed. Check the numbers again.",
+      "You keep $94.80",
+      "You give Lone Star Locks $55.20",
+      "Your 60% $82.80",
+    ]) {
+      expect(asked.shown).toContain(words);
+    }
+    expect(afterAsked).toBe(before);
+    expect([again.status, again.location]).toEqual([303, `/j/${link.token}`]);
+    expect(await jobOf(jobId)).toMatchObject({ status: "done" });
+    expect((await phone.open(link)).shown).toContain("You keep $94.80");
+  });
+
+  it("Given Close job is pressed, when it is saved, then 303 to the link's own address, which shows `page-6`; the same press again does the same", async () => {
+    const { s, jobId, link } = await offered();
+    const phone = await arrivedBy(link);
+    const check = await checkClose(phone, link);
+
+    const pressed = await pressClose(phone, check);
+    const once = await everything(s);
+    const again = await pressClose(phone, check);
+    const after = await phone.open(link);
+    const stranger = await browser().open(link);
+
+    for (const { status, location } of [pressed, again]) {
+      expect([status, location]).toEqual([303, `/j/${link.token}`]);
+    }
+    expect(await everything(s)).toBe(once);
+    for (const words of [
+      "Job closed, ",
+      "Nice work, Rosa. You keep $74.10",
+      "You give Lone Star Locks $75.90",
+      "Customer paid $150.00 in cash",
+      "Your parts back $12.00",
+      "The customer's details are gone from this page.",
+    ]) {
+      expect(after.shown).toContain(words);
+    }
+    expect(after.html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+    expect(stranger.status).toBe(403);
+    expect(stranger.shown).not.toContain("$");
+    const job = await seenByOwner(s, jobId);
+    expect(job.timeline.slice(-1).map((e) => [e.toStatus, e.byName])).toEqual([
+      ["done", "Rosa Diaz"],
+    ]);
+    expect(await told(s, jobId, "job_closed")).toBe(1);
+  });
+
+  it("Given a closed job, when the owner corrects it, then the page shows the corrected amounts", async () => {
+    const { s, jobId, link } = await offered();
+    const phone = await arrivedBy(link);
+    await pressClose(phone, await checkClose(phone, link));
+
+    await inOffice(s, jobId, "correct-amount", {
+      amountCents: 20_000,
+      reason: "Grace Kim paid more",
+    });
+    const { shown, html } = await phone.open(link);
+
+    // 45% of $188.00, and the $12.00 of parts.
+    expect(shown).toContain("You keep $96.60");
+    expect(shown).toContain("You give Lone Star Locks $103.40");
+    expect(shown).toContain("Customer paid $200.00 in cash");
+    expect(shown).not.toContain("$74.10");
+    expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+  });
+
+  it("Given a job that is not arrived or is closed, when the form, the check or the close is asked for, then 303 to the link's address and nothing changes", async () => {
+    const early = await offered();
+    const late = await offered();
+    const waiting = await takenBy(early.link);
+    const finished = await arrivedBy(late.link);
+    await pressClose(finished, await checkClose(finished, late.link));
+
+    for (const [phone, { s, link }] of [
+      [waiting, early],
+      [finished, late],
+    ] as const) {
+      const before = await everything(s);
+      const answers = [
+        await phone.closeForm(link),
+        await phone.send(barePress(link, "close/check")),
+        await phone.send(barePress(link, "close")),
+      ];
+
+      expect(answers.map(({ status, location }) => [status, location])).toEqual(
+        Array(3).fill([303, `/j/${link.token}`]),
+      );
+      expect(await everything(s)).toBe(before);
+    }
+  });
+
+  it("Given a link that is over, another browser or an unknown token, when any of the three is asked for, then the page of the state, with its status", async () => {
+    const { s, jobId, link } = await offered();
+    const phone = await arrivedBy(link);
+    const unknown = { ...link, token: "A".repeat(43) };
+    const before = await everything(s);
+    const askAll = async (who: Phone, where: Link) => [
+      await who.closeForm(where),
+      await who.send(barePress(where, "close/check")),
+      await who.send(barePress(where, "close")),
+    ];
+
+    const strangers = await askAll(browser(), link);
+    const lost = await askAll(phone, unknown);
+    const untouched = await everything(s);
+    await renew(s, jobId, link);
+    const old = await askAll(phone, link);
+
+    expect(untouched).toBe(before);
+    expect([strangers, lost, old].map((answers) => answers.map(({ status }) => status))).toEqual([
+      [403, 403, 403],
+      [404, 404, 404],
+      [410, 410, 410],
+    ]);
+    for (const { html, shown } of [...strangers, ...lost, ...old]) {
+      expect(html).toMatch(
+        /This job is open somewhere else|This link does not work|There is a newer one/,
+      );
+      expect(shown).not.toContain("$");
+      expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+    }
+    expect(await jobOf(jobId)).toMatchObject({ status: "arrived" });
+  });
+
+  it("Given a press that another website sent, when it arrives, then 403 and nothing changes, for both", async () => {
+    const { s, link } = await offered();
+    const phone = await arrivedBy(link);
+    const before = await everything(s);
+
+    const answers = [];
+    for (const at of ["close/check", "close"] as const) {
+      answers.push(await phone.send(barePress(link, at), { "sec-fetch-site": "cross-site" }));
+    }
+
+    for (const { status, shown } of answers) {
+      expect(status).toBe(403);
+      expect(shown).toContain("This press came from another website.");
+    }
+    expect(await everything(s)).toBe(before);
+  });
+});
+
 describe("logs", () => {
   it("Given any page, when it answers, then no log has the token, cookie, reason or customer", async () => {
     const { link, customerPhone } = await offered();
@@ -1004,6 +1285,36 @@ describe("logs", () => {
       "Gate code",
       "not_my_work",
       "my kind of work",
+    ]) {
+      expect(written).not.toContain(secret);
+    }
+  });
+
+  it("Given any of the new pages, when it answers, then no log has the token, cookie or amounts", async () => {
+    const { link, customerPhone } = await offered();
+    const phone = await arrivedBy(link);
+    lines.length = 0;
+
+    // Long amounts: a time in the log can hold a short one by chance.
+    const check = await checkClose(phone, link, { ...PAID, amount: "90173.45", parts: "1234.56" });
+    await pressClose(phone, check);
+    await phone.open(link);
+
+    const [cookie] = [...phone.jar.values()];
+    const written = lines.join("\n");
+    expect(written).toContain("/j/:token/close/check");
+    expect(cookie).toBeTruthy();
+    for (const secret of [
+      link.token,
+      hash(link.token),
+      cookie,
+      hash(cookie as string),
+      customerPhone,
+      "90173.45",
+      "9017345",
+      "1234.56",
+      "Grace",
+      "Cedar",
     ]) {
       expect(written).not.toContain(secret);
     }

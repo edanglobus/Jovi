@@ -12,6 +12,7 @@ export {
   waitingBehind,
 } from "./gate";
 export { letItRun, noWait } from "./no-wait";
+export { type Pressed, pressButton } from "./press-button";
 export { queueReceipt } from "./queue-receipt";
 export { recordQueries } from "./record-queries";
 export { startTestDb, type TestDb, type TestDbOptions } from "./test-db";

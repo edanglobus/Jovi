@@ -1,9 +1,10 @@
-// B654, B655: words, layout, cookie, headers and statuses of the page behind a job's link, through
+// B654 to B656: words, layout, cookie, headers and statuses of the page behind a job's link, through
 // createApp().request(). The fake database answers dispatch.job_link_page, accept_job_link,
-// decline_job_link, move_job_link and give_back_job_link in the shape of b654.md and b655.md
-// ("Database"); the real ones are in supabase/tests/job_link_page.sql and job_link_details.sql, page
-// and database together in job-link.page.db.test.ts.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md)
+// decline_job_link, move_job_link, give_back_job_link, close_view_job_link and close_job_link in the
+// shape of b654.md, b655.md and b656.md ("Database"); the real ones are in supabase/tests
+// (job_link_page.sql, job_link_details.sql, job_link_close.sql), page and database together in
+// job-link.page.db.test.ts.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md)
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../../app";
@@ -12,6 +13,7 @@ import { createFakeDb } from "../../../../platform/db";
 import { rejectAllTokens } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { type Pressed, pressButton } from "../../../../platform/testing";
 import { makeLogoToken } from "../../../files";
 
 type Answer = Record<string, unknown>;
@@ -70,6 +72,25 @@ const job = {
 };
 const taken = (change: Partial<typeof facts> = {}, more: Partial<typeof job> = {}) =>
   state("taken", { facts: { ...facts, ...change }, job: { ...job, ...more }, was_taken: true });
+/** They are at the door: the job can be closed (B656). */
+const arrived = (more: Partial<typeof job> = {}) => taken({}, { status: "arrived", ...more });
+/** The money of a closed job, as page-6 has it: 22:05 UTC is 4:05 PM in Chicago. */
+const money = {
+  closed_at: "2026-12-28T22:05:00.123456+00:00",
+  amount_cents: 15_000,
+  tax_basis_points: null as number | null,
+  tax_cents: 0,
+  payment_method: "cash",
+  paid_to: "tech",
+  tech_parts_cents: 1_200,
+  tech_percent: 50,
+  tech_share_cents: 8_100,
+  balance_change_cents: -6_900,
+  name: "Ray Ortiz" as string | null,
+  time_zone: "America/Chicago",
+};
+const closed = (change: Partial<typeof money> = {}, more: Answer = {}) =>
+  state("done", { money: { ...money, ...change }, was_taken: true, ...more });
 const nameless = (name: string) => state(name, { business_id: null, business: null });
 
 beforeEach(() => {
@@ -80,6 +101,54 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** What the close reads beside the job: the owner can change it while the tech looks at the check. */
+interface Share {
+  percent: number;
+  techSharesTax: boolean;
+}
+/** The rows close_view_job_link and close_job_link stand on: `page` until a close is saved. */
+function closeRows(page: Answer, share: Share) {
+  const saved: Answer[] = [];
+  const view = () => {
+    const [first] = saved;
+    if (!first) return page;
+    return closed({
+      amount_cents: first.amount_cents as number,
+      tax_basis_points: first.tax_basis_points as number | null,
+      tax_cents: (first.tax_cents as number | null) ?? 0,
+      payment_method: first.payment_method as string,
+      paid_to: first.paid_to as string,
+      tech_parts_cents: (first.parts as { cost_cents: number }[]).reduce(
+        (sum, part) => sum + part.cost_cents,
+        0,
+      ),
+      tech_percent: first.tech_percent as number,
+      tech_share_cents: first.tech_share_cents as number,
+      balance_change_cents: first.balance_change_cents as number,
+    });
+  };
+  const close = () => {
+    const now = view();
+    if (now.state !== "taken") return null;
+    if ((now.job as typeof job | null)?.status !== "arrived") return { outcome: "illegal" };
+    return {
+      outcome: "ready",
+      tech_id: "0193b6a0-7c00-7000-8000-0000000000a1",
+      job_percent: share.percent,
+      job_type_percent: null,
+      tech_percent: null,
+      business_percent: null,
+      tech_owns: false,
+      tech_shares_tax: share.techSharesTax,
+    };
+  };
+  const save = (sent: unknown) => {
+    saved.push(JSON.parse(String(sent)) as Answer);
+    return view();
+  };
+  return { saved, view, readForClose: () => ({ ...view(), close: close() }), save };
+}
+
 /** `page` is what the link shows; the others what that press answers. */
 function setup({
   page = waiting(),
@@ -87,6 +156,7 @@ function setup({
   decline = state("said_no"),
   move = taken({}, { status: "on_the_way" }),
   giveBack = state("given_back", { was_taken: true }),
+  share = { percent: 50, techSharesTax: false },
   dbDown = false,
 }: {
   page?: Answer;
@@ -94,14 +164,18 @@ function setup({
   decline?: Answer;
   move?: Answer;
   giveBack?: Answer;
+  share?: Share;
   dbDown?: boolean;
 } = {}) {
-  const db = createFakeDb((text) => {
+  const rows = closeRows(page, share);
+  const db = createFakeDb((text, params) => {
+    if (text.includes("close_view_job_link")) return [{ answer: rows.readForClose() }];
+    if (text.includes("close_job_link")) return [{ answer: rows.save(params?.[2]) }];
     if (text.includes("accept_job_link")) return [{ answer: accept }];
     if (text.includes("decline_job_link")) return [{ answer: decline }];
     if (text.includes("move_job_link")) return [{ answer: move }];
     if (text.includes("give_back_job_link")) return [{ answer: giveBack }];
-    if (text.includes("job_link_page")) return [{ answer: page }];
+    if (text.includes("job_link_page")) return [{ answer: rows.view() }];
     return [];
   });
   const lines: string[] = [];
@@ -118,7 +192,7 @@ function setup({
     db.calls
       .filter((call) => call.text.includes(name))
       .map((call) => [call.userId, ...call.params]);
-  return { app, db, lines, captured: errorReporter.captured, callsOf };
+  return { app, db, lines, captured: errorReporter.captured, callsOf, saved: rows.saved, share };
 }
 type App = ReturnType<typeof setup>["app"];
 
@@ -945,7 +1019,7 @@ describe("job link page: I'm on my way, I've arrived (B655)", () => {
     ["on_the_way", "On your way, Ray", "On the way", "I've arrived", "arrived"],
     ["arrived", "You've arrived, Ray", "Arrived", null, null],
   ])(
-    "Given each status, when the page opens, then it shows one main button: I'm on my way, then I've arrived, then none until B656 (%s)",
+    "Given each status, when the page opens, then it shows one main button: I'm on my way, then I've arrived, then Close the job (%s)",
     async (status, title, step, button, value) => {
       const { app } = setup({ page: taken({}, { status }) });
 
@@ -969,11 +1043,10 @@ describe("job link page: I'm on my way, I've arrived (B655)", () => {
         const form = tag(html, /<form\b[^>]*>/i);
         expect(form).toMatch(/method="post"/i);
         expect(form).toContain(`action="/j/${TOKEN}/status"`);
-        expect(shown).not.toContain("Finished?");
       } else {
         expect(html).not.toMatch(/<form\b/i);
-        expect(shown).toContain(`Finished? Call ${NAME} to close the job.`);
       }
+      expect(shown).not.toContain("Finished?");
     },
   );
 
@@ -1126,18 +1199,16 @@ describe("job link page: give back (B655)", () => {
 });
 
 describe("job link page: only this browser (B655)", () => {
-  // Rule of b654.md ("Edge cases"), for the two new lines.
-  it("Given a business with no phone, when the job is arrived or it is too late to give it back, then the lines say Ask, not Call", async () => {
+  // Rule of b654.md ("Edge cases").
+  it("Given a business with no phone, when it is too late to give the job back, then the line says Ask, not Call", async () => {
     const page = {
       ...taken({}, { status: "arrived" }),
       business: { ...business, phone: null },
     };
     const { app } = setup({ page });
 
-    const details = await open(app, { cookie: COOKIE });
     const tooLate = await openReasons(app);
 
-    expect(details.shown).toContain(`Finished? Ask ${NAME} to close the job.`);
     expect(tooLate.shown).toContain(`Can't finish? Ask ${NAME}.`);
   });
 
@@ -1317,6 +1388,848 @@ describe("job link page: only this browser (B655)", () => {
     expect(opened.shown).toContain("Nothing changed.");
     expect(captured).toHaveLength(3);
     expect(lines.join() + JSON.stringify(captured)).not.toContain(TOKEN);
+  });
+});
+
+/** The customer, whatever was typed in the form. */
+const CUSTOMER = /Kevin|Brooks|5550177|88 Elm|Gate code|only key|Honda|How many keys/;
+const SEE = "See what you keep";
+/** $150.00 in cash that the tech has, as in page-4. */
+const PAID = { amount: "150.00", method: "cash", paid_to: "tech" };
+
+const openForm = (app: App, { token = TOKEN, cookie = COOKIE as string | null } = {}) =>
+  readPage(app.request(`/j/${token}/close`, { headers: withCookie(cookie) }));
+type Page = Awaited<ReturnType<typeof readPage>>;
+const send = (
+  app: App,
+  { path, body }: Pressed,
+  { cookie = COOKIE, headers = {} }: Pick<Press, "cookie" | "headers"> = {},
+) =>
+  readPage(
+    app.request(path, {
+      method: "POST",
+      headers: { "content-type": FORM, ...withCookie(cookie), ...headers },
+      body: body.toString(),
+    }),
+  );
+/** Presses a button of a page that is open, as a browser would. */
+const pressOn = (app: App, page: Page, button: string, typed: Record<string, string> = {}) =>
+  send(app, pressButton(page.html, button, typed));
+/** Opens the form, fills it and presses See what you keep. */
+const check = async (app: App, typed: Record<string, string> = PAID) =>
+  pressOn(app, await openForm(app), SEE, typed);
+
+const CLOSE_PATHS = { check: `/j/${TOKEN}/close/check`, close: `/j/${TOKEN}/close` };
+const SEEN = { seen_percent: "50", seen_total: "15000", seen_keep: "7500", seen_move: "-7500" };
+/** A press with no page before it: `body` as it is on the wire. */
+const post = (app: App, path: string, body: string, more: Parameters<typeof send>[2] = {}) =>
+  send(app, { path, body: new URLSearchParams(body) }, more);
+const wire = (fields: Record<string, string>) => new URLSearchParams(fields).toString();
+/** Filled well: each press gets past the form. */
+const GOOD_CLOSE = wire({ ...PAID, parts: "", ...SEEN });
+
+const inputOf = (html: string, name: string) =>
+  tag(html, new RegExp(`<input\\b[^>]*\\bname="${name}"[^>]*>`, "i"));
+/** What the radios of a name have picked. */
+const picked = (html: string, name: string) =>
+  (html.match(new RegExp(`<input\\b[^>]*\\bname="${name}"[^>]*>`, "gi")) ?? [])
+    .filter((one) => /\schecked\b/i.test(one))
+    .map((one) => /\bvalue="([^"]*)"/.exec(one)?.[1]);
+/** The field an error is tied to: the first one in, or at, the element it describes. */
+function fieldOfError(html: string, words: string) {
+  // An input has no words of its own: the error comes right after it.
+  const id = [...html.matchAll(/<(?!input\b)\w+\b[^>]*\bid="([^"]+)"[^>]*>/gi)].find(
+    ({ 0: open, index }) =>
+      shownText(html.slice(index + open.length))
+        .trim()
+        .startsWith(words),
+  )?.[1];
+  const tied = [...html.matchAll(/<\w+\b[^>]*\baria-describedby="([^"]*)"[^>]*>/gi)].find(
+    ([, ids = ""]) => id !== undefined && ids.split(" ").includes(id),
+  );
+  return tied ? /\bname="([^"]+)"/.exec(html.slice(tied.index))?.[1] : undefined;
+}
+const focused = (html: string) =>
+  (html.match(/<[^>]*\sautofocus\b[^>]*>/gi) ?? []).map((one) => /\bname="([^"]+)"/.exec(one)?.[1]);
+const barOf = (html: string) => html.slice(html.indexOf('class="bar"'));
+
+const ERRORS = {
+  amount: "Type what the customer paid, like 150.00.",
+  method: "Pick how they paid.",
+  paid_to: "Pick who has the money.",
+  parts: "Type the cost, like 12.00.",
+  tax: "Use 0 to 100, like 8.25.",
+};
+
+describe("job link page: the close form (B656)", () => {
+  it('Given an arrived job, when the page opens, then its one main button is "Close the job", which opens the form; before that there is no such button', async () => {
+    const there = await open(setup({ page: arrived() }).app, { cookie: COOKIE });
+    const before = [];
+    for (const status of ["accepted", "on_the_way"]) {
+      before.push(await open(setup({ page: taken({}, { status }) }).app, { cookie: COOKIE }));
+    }
+
+    expect(linksOf(barOf(there.html))).toEqual([
+      { words: "Close the job", href: `/j/${TOKEN}/close` },
+    ]);
+    expect(there.html).not.toMatch(/<button\b/i);
+    for (const { html, shown } of before) {
+      expect(shown).not.toContain("Close the job");
+      expect(html).not.toContain(`/j/${TOKEN}/close`);
+    }
+  });
+
+  it("Given the form opens, when it is read, then no amount, method or payer is picked, and a robot that reads it changes nothing", async () => {
+    const { app, db, callsOf } = setup({ page: arrived() });
+
+    const { status, html, shown } = await openForm(app);
+    const head = await readPage(
+      app.request(`/j/${TOKEN}/close`, { method: "HEAD", headers: withCookie(COOKIE) }),
+    );
+    const restored = await readPage(app.request(`/j/${TOKEN}/close/check`));
+
+    expect([status, head.status, restored.status]).toEqual([200, 200, 404]);
+    expect(inputOf(html, "amount")).not.toMatch(/\bvalue="[^"]/);
+    expect(inputOf(html, "parts")).not.toMatch(/\bvalue="[^"]/);
+    expect([picked(html, "method"), picked(html, "paid_to")]).toEqual([[], []]);
+    expect(sent(html, "method")).toEqual(["cash", "card", "zelle", "check", "venmo"]);
+    expect(sent(html, "paid_to")).toEqual(["tech", "business"]);
+    // The price told on the phone would be sent by mistake.
+    expect(shown).not.toContain("$150");
+    expect(html).not.toMatch(CUSTOMER);
+    expect(db.calls).toHaveLength(2);
+    expect(callsOf("job_link_page")).toEqual(Array(2).fill(["system", hash(TOKEN), hash(COOKIE)]));
+  });
+
+  it("Given a job with no rate and a business with none, when the form opens, then it asks what `page-4` asks", async () => {
+    for (const start_tax_basis_points of [null, 0]) {
+      const { app } = setup({ page: arrived({ start_tax_basis_points }) });
+
+      const { html, shown } = await openForm(app);
+
+      for (const words of [
+        NAME,
+        "Close the job",
+        "Customer paid",
+        "How",
+        "Cash",
+        "Card",
+        "Zelle",
+        "Check",
+        "Venmo",
+        "Who has the money?",
+        "I have it",
+        `${NAME} has it`,
+        "Parts you paid for",
+        "You get this back first. Leave it empty if you bought nothing.",
+      ]) {
+        expect(shown).toContain(words);
+      }
+      expect(shown).not.toMatch(/\btax\b|\bOther\b|null|undefined/i);
+      expect(html).not.toMatch(/<input\b(?=[^>]*name="tax")(?![^>]*type="hidden")/i);
+      expect(buttons(barOf(html)).trim()).toBe(SEE);
+      expect(pressButton(html, SEE).path).toBe(CLOSE_PATHS.check);
+      const back = linksOf(html).filter(({ href }) => href === `/j/${TOKEN}`);
+      expect(back.map(({ words }) => words.replace(/^‹\s*/, ""))).toEqual(["Job"]);
+    }
+  });
+
+  it('Given a job with a rate, when the form opens, then it asks "Price before tax" and has Tax, filled', async () => {
+    const { app } = setup({ page: arrived({ start_tax_basis_points: 825 }) });
+
+    const { html, shown } = await openForm(app);
+
+    expect(shown).toContain("Price before tax");
+    expect(shown).not.toContain("Customer paid");
+    expect(shown).toMatch(/\bTax\b/);
+    expect(shown).toContain("Added on top of the price");
+    expect(inputOf(html, "tax")).toMatch(/\bvalue="8\.25%?"/);
+    expect(sent(html, "start_tax")).toEqual(["825"]);
+  });
+
+  it("Given the form, when it is read by a phone, then each amount has a label and a number keyboard, and what must be there is required", async () => {
+    const { app } = setup({ page: arrived({ start_tax_basis_points: 825 }) });
+
+    const { html } = await openForm(app);
+
+    for (const name of ["amount", "tax", "parts"]) {
+      const input = inputOf(html, name);
+      const id = /\bid="([^"]+)"/.exec(input)?.[1];
+      expect(input).toContain('inputmode="decimal"');
+      expect(id, name).toBeTruthy();
+      expect(html).toContain(`<label for="${id}"`);
+    }
+    for (const name of ["amount", "method", "paid_to"]) {
+      expect(inputOf(html, name)).toMatch(/\srequired\b/);
+    }
+    expect(inputOf(html, "parts")).not.toMatch(/\srequired\b/);
+  });
+
+  it("Given no amount, words, $12,50, below zero or over $100,000, when it is checked, then 400, the form again with what was typed, the error at its field, and nothing changes", async () => {
+    const { app, saved } = setup({ page: arrived() });
+
+    const answers = [];
+    for (const amount of ["", "words", "$12,50", "-5", "100000.01"]) {
+      const typed = { amount, method: "zelle", paid_to: "business", parts: "12.5" };
+      const checked = await check(app, typed);
+      const pressed = await post(app, CLOSE_PATHS.close, wire({ ...typed, ...SEEN }));
+      answers.push({ typed, page: checked }, { typed, page: pressed });
+    }
+
+    for (const { typed, page } of answers) {
+      expect(page.status, typed.amount).toBe(400);
+      expect(fieldOfError(page.html, ERRORS.amount)).toBe("amount");
+      expect(focused(page.html)).toEqual(["amount"]);
+      expect(Object.fromEntries(pressButton(page.html, SEE).body)).toMatchObject(typed);
+      for (const field of ["method", "paid_to", "parts"] as const) {
+        expect(page.shown).not.toContain(ERRORS[field]);
+      }
+    }
+    expect(saved).toEqual([]);
+  });
+
+  it.each([
+    ["no method", "method", { method: null }],
+    ["no payer", "paid_to", { paid_to: null }],
+    ["a method that is not ours", "method", { method: "other" }],
+    ["a payer that is not ours", "paid_to", { paid_to: "customer" }],
+    ["a bad tax", "tax", { tax: "a lot" }],
+    ["a tax over 100", "tax", { tax: "101" }],
+    ["bad parts", "parts", { parts: "a few" }],
+    ["parts below zero", "parts", { parts: "-1" }],
+    ["the amount twice", "amount", { amount: ["150", "15"] }],
+    ["the method twice", "method", { method: ["cash", "card"] }],
+    ["the payer twice", "paid_to", { paid_to: ["tech", "business"] }],
+    ["the parts twice", "parts", { parts: ["1", "2"] }],
+    ["the tax twice", "tax", { tax: ["1", "2"] }],
+  ] as const)(
+    "Given no method, no payer, a method that is not ours, a bad tax, bad parts or a field sent twice, when it is checked, then the same (%s)",
+    async (_name, field, change) => {
+      const { app, saved } = setup({ page: arrived({ start_tax_basis_points: 825 }) });
+      const good = { ...PAID, parts: "12.00", tax: "9", start_tax: "825" };
+      const fields: Record<string, string | null | readonly string[]> = { ...good, ...change };
+      const body = new URLSearchParams();
+      for (const [name, value] of Object.entries(fields)) {
+        for (const one of [value ?? []].flat()) body.append(name, one);
+      }
+
+      const answers = [];
+      for (const path of Object.values(CLOSE_PATHS)) answers.push(await send(app, { path, body }));
+
+      for (const { status, html, shown } of answers) {
+        expect(status).toBe(400);
+        expect(shown).toContain(ERRORS[field]);
+        expect(fieldOfError(html, ERRORS[field])).toBe(field);
+        expect(focused(html)).toEqual([field]);
+        const { [field]: _bad, ...kept } = good;
+        expect(Object.fromEntries(pressButton(html, SEE).body)).toMatchObject(kept);
+      }
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it("Given a form with nothing in it, or one that is no form, when it is checked, then each field that is missing says so and the first one has the focus", async () => {
+    const { app, saved } = setup({ page: arrived() });
+
+    const answers = [
+      await post(app, CLOSE_PATHS.check, ""),
+      await readPage(
+        app.request(CLOSE_PATHS.check, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...withCookie(COOKIE) },
+          body: JSON.stringify(PAID),
+        }),
+      ),
+    ];
+
+    for (const { status, html } of answers) {
+      expect(status).toBe(400);
+      for (const field of ["amount", "method", "paid_to"] as const) {
+        expect(fieldOfError(html, ERRORS[field])).toBe(field);
+      }
+      expect(html).not.toContain(ERRORS.parts);
+      expect(focused(html)).toEqual(["amount"]);
+    }
+    expect(saved).toEqual([]);
+  });
+
+  it("Given no parts, when it is checked, then they count as $0.00", async () => {
+    const { app } = setup({ page: arrived() });
+
+    const empty = await check(app);
+    const missing = await post(app, CLOSE_PATHS.check, wire(PAID));
+
+    for (const { status, shown } of [empty, missing]) {
+      expect(status).toBe(200);
+      expect(shown).toContain("You keep $75.00");
+      expect(shown).toContain("Left to share $150.00");
+      expect(shown).not.toMatch(/Your parts back \$(?!0\.00)/);
+    }
+  });
+});
+
+describe("job link page: the check (B656)", () => {
+  it("Given a filled form, when See what you keep is pressed, then the page shows what they keep, what they give, and how it adds up", async () => {
+    const { app, saved } = setup({ page: arrived() });
+
+    const { status, html, shown } = await check(app, { ...PAID, parts: "12.00" });
+
+    expect(status).toBe(200);
+    for (const words of [
+      NAME,
+      "Is this right?",
+      "You keep $81.00",
+      `You give ${NAME} $69.00`,
+      "Customer paid $150.00 in cash",
+      "Your parts back $12.00",
+      "Left to share $138.00",
+      "Your 50% $69.00",
+      `Only ${NAME} can change it after you close.`,
+    ]) {
+      expect(shown).toContain(words);
+    }
+    expect(shown).not.toMatch(/\bTax\b|\bPrice\b|null|undefined|NaN/);
+    expect(html).not.toMatch(/role="alert"/);
+    // The check needs nothing of the customer.
+    expect(html).not.toMatch(CUSTOMER);
+    expect(buttons(barOf(html)).trim()).toBe("Close job");
+    expect(pressButton(html, "Close job").path).toBe(CLOSE_PATHS.close);
+    expect(saved).toEqual([]);
+  });
+
+  it("Given each way to pay, when the check shows, then it says which", async () => {
+    const { app } = setup({ page: arrived() });
+
+    const shown: string[] = [];
+    for (const method of ["card", "zelle", "check", "venmo"]) {
+      shown.push((await check(app, { ...PAID, method })).shown);
+    }
+
+    ["card", "zelle", "check", "venmo"].forEach((method, place) => {
+      expect(shown[place]).toMatch(
+        new RegExp(`Customer paid \\$150\\.00 \\w+ (a )?${method}`, "i"),
+      );
+    });
+  });
+
+  it("Given a tax, when the check shows, then it has the price, the tax, and what the customer paid with it", async () => {
+    const { app } = setup({ page: arrived({ start_tax_basis_points: 825 }) });
+
+    // The tax is not touched.
+    const { status, shown } = await check(app, { ...PAID, parts: "12.00" });
+
+    expect(status).toBe(200);
+    expect(shown).toContain("Customer paid $162.38 in cash");
+    expect(shown).toMatch(/Price[^$]*\$150\.00/);
+    expect(shown).toMatch(/Tax[^$]*\$12\.38/);
+    expect(shown).toContain("You keep $81.00");
+    expect(shown).toContain(`You give ${NAME} $81.38`);
+    expect(shown).toContain("Left to share $138.00");
+  });
+
+  it('Given parts above the amount, when the check shows, then it says so and the button is "Close anyway"', async () => {
+    const { app, saved } = setup({ page: arrived() });
+    const typed = { ...PAID, amount: "10.00", parts: "20.00" };
+
+    const above = await check(app, typed);
+    const equal = await check(app, { ...typed, parts: "10.00" });
+    const { path, body } = pressButton(above.html, "Close anyway");
+    const unsure = new URLSearchParams(body);
+    unsure.delete("confirm_parts");
+    const asked = await send(app, { path, body: unsure });
+    const savedWhenAsked = saved.length;
+    const sure = await send(app, { path, body });
+
+    expect(above.status).toBe(200);
+    expect(above.shown).toContain("The parts cost more than the job.");
+    expect(buttons(barOf(above.html)).trim()).toBe("Close anyway");
+    expect(body.has("confirm_parts")).toBe(true);
+    expect(equal.shown).not.toContain("The parts cost more than the job.");
+    expect(buttons(barOf(equal.html)).trim()).toBe("Close job");
+    expect(asked.status).toBe(409);
+    expect(asked.shown).toContain("The parts cost more than the job.");
+    expect(asked.shown).not.toContain("Something changed.");
+    expect(buttons(barOf(asked.html)).trim()).toBe("Close anyway");
+    expect(savedWhenAsked).toBe(0);
+    expect(sure.status).toBe(303);
+    expect(saved).toHaveLength(1);
+  });
+
+  it('Given a share that pays back in the other direction, when the check shows, then it says "Bright Home Services gives you" and never a negative amount to give', async () => {
+    const { app } = setup({ page: arrived() });
+    const whole = setup({ page: arrived(), share: { percent: 100, techSharesTax: false } });
+
+    const loss = await check(app, { ...PAID, amount: "10.00", parts: "20.00" });
+    const theirs = await check(app, { ...PAID, paid_to: "business", parts: "12.00" });
+    const nothing = [await check(whole.app), await check(app, { ...PAID, amount: "0" })];
+
+    expect(loss.shown).toContain("You keep $15.00");
+    expect(loss.shown).toContain(`${NAME} gives you $5.00`);
+    expect(theirs.shown).toContain(`${NAME} gives you $81.00`);
+    for (const { shown } of [loss, theirs]) expect(shown).not.toContain("You give");
+    for (const { shown } of nothing) {
+      expect(shown).toContain(`You give ${NAME} $0.00`);
+      expect(shown).not.toContain("-$0.00");
+    }
+  });
+
+  it("Given Change, when it is pressed, then the form comes back with what was typed, and no amount is ever in the address", async () => {
+    const { app, saved } = setup({ page: arrived({ start_tax_basis_points: 825 }) });
+    const typed = {
+      amount: "$1,150.5",
+      method: "check",
+      paid_to: "business",
+      parts: "12.5",
+      tax: "9",
+    };
+
+    const shown = await check(app, typed);
+    const change = pressButton(shown.html, "Change");
+    const back = await send(app, change);
+
+    expect(back.status).toBe(200);
+    const again = pressButton(back.html, SEE);
+    expect(Object.fromEntries(again.body)).toEqual({ ...typed, start_tax: "825" });
+    // With "=": the style has the name too.
+    expect(back.html).not.toMatch(/role="alert"|aria-invalid=/);
+    // A press with GET, or a link, would put them there.
+    expect([change.path, again.path, pressButton(shown.html, "Close job").path]).toEqual([
+      CLOSE_PATHS.check,
+      CLOSE_PATHS.check,
+      CLOSE_PATHS.close,
+    ]);
+    for (const { href } of [...linksOf(shown.html), ...linksOf(back.html)]) {
+      // The secret token is random and can hold a short number.
+      expect(href.replaceAll(TOKEN, "")).not.toMatch(/\?|150/);
+    }
+    expect(saved).toEqual([]);
+  });
+
+  it('Given the owner changed the share after the check, when Close job is pressed, then 409 with the new numbers and "Something changed. Check the numbers again.", and pressing again closes', async () => {
+    const { app, share, saved } = setup({ page: arrived() });
+    const before = await check(app, { ...PAID, parts: "12.00" });
+    share.percent = 40;
+
+    const asked = await pressOn(app, before, "Close job");
+    const savedWhenAsked = saved.length;
+    const again = await pressOn(app, asked, "Close job");
+
+    expect(asked.status).toBe(409);
+    const alert = /<(\w+)\b[^>]*role="alert"[^>]*>([\s\S]*?)<\/\1>/i.exec(asked.html)?.[2] ?? "";
+    expect(shownText(alert).trim()).toBe("Something changed. Check the numbers again.");
+    for (const words of ["You keep $67.20", `You give ${NAME} $82.80`, "Your 40% $55.20"]) {
+      expect(asked.shown).toContain(words);
+    }
+    expect(asked.shown).not.toMatch(/\$81\.00|\$69\.00|50%/);
+    expect(asked.html).not.toMatch(CUSTOMER);
+    expect(savedWhenAsked).toBe(0);
+    expect(again.status).toBe(303);
+    expect(saved).toEqual([
+      expect.objectContaining({ amount_cents: 15_000, tech_percent: 40, tech_share_cents: 6_720 }),
+    ]);
+  });
+
+  it.each([
+    ["none", null],
+    ["one missing", { seen_move: null }],
+    ["words", { seen_keep: "all" }],
+    ["another form of a number", { seen_total: "15e3" }],
+    ["made up", { seen_keep: "15000", seen_move: "0" }],
+    ["sent twice", { seen_percent: ["50", "50"] }],
+  ] as const)(
+    "Given hidden numbers that are missing or made up, when Close job is pressed, then it asks again and nothing is saved (%s)",
+    async (_name, change) => {
+      const { app, saved } = setup({ page: arrived() });
+      const seen: Record<string, string | null | readonly string[]> = change
+        ? { ...SEEN, ...change }
+        : {};
+      const body = new URLSearchParams({ ...PAID, parts: "" });
+      for (const [name, value] of Object.entries(seen)) {
+        for (const one of [value ?? []].flat()) body.append(name, one);
+      }
+
+      const { status, html, shown } = await send(app, { path: CLOSE_PATHS.close, body });
+
+      expect(status).toBe(409);
+      expect(shown).toContain("Something changed. Check the numbers again.");
+      expect(shown).toContain("You keep $75.00");
+      expect(Object.fromEntries(pressButton(html, "Close job").body)).toMatchObject(SEEN);
+      expect(saved).toEqual([]);
+    },
+  );
+});
+
+describe("job link page: closed (B656)", () => {
+  /** The browser's clock is not asked: `now` is the server's. */
+  const openAt = async (now: string, page: Answer) => {
+    vi.useFakeTimers({ now: new Date(now), toFake: ["Date"] });
+    return open(setup({ page }).app, { cookie: COOKIE });
+  };
+
+  it("Given Close job is pressed, when it is saved, then 303 to the link's own address, which shows `page-6`; the same press again does the same", async () => {
+    const { app, callsOf, saved } = setup({ page: arrived() });
+    const before = await check(app, { ...PAID, parts: "12.00" });
+
+    const answers = [
+      await pressOn(app, before, "Close job"),
+      await pressOn(app, before, "Close job"),
+    ];
+    const after = await open(app, { cookie: COOKIE });
+
+    for (const { status, headers } of answers) {
+      expect([status, headers.get("location")]).toEqual([303, `/j/${TOKEN}`]);
+    }
+    expect(saved).toEqual([
+      expect.objectContaining({
+        amount_cents: 15_000,
+        payment_method: "cash",
+        paid_to: "tech",
+        tech_share_cents: 8_100,
+      }),
+    ]);
+    expect(callsOf("close_job_link")[0]?.slice(0, 3)).toEqual([
+      "system",
+      hash(TOKEN),
+      hash(COOKIE),
+    ]);
+    expect(after.status).toBe(200);
+    for (const words of [
+      NAME,
+      "Nice work, Ray. You keep $81.00",
+      `You give ${NAME} $69.00`,
+      "Customer paid $150.00 in cash",
+      "Your parts back $12.00",
+      `The customer's details are gone from this page. Something wrong? Call ${NAME}.`,
+      "Sent with Servlex",
+    ]) {
+      expect(after.shown).toContain(words);
+    }
+    expect(after.shown).not.toMatch(
+      /This job is closed|\bTax\b|Get your jobs in one app|Run your own business|null|undefined/,
+    );
+    expect(after.html).not.toMatch(/<(form|button|input)\b/i);
+    expect(after.html).not.toMatch(CUSTOMER);
+  });
+
+  it.each([
+    // The same day in Chicago, already the next one in UTC.
+    ["2026-12-28T22:05:00+00:00", "2026-12-29T05:00:00Z", "America/Chicago", "4:05 PM"],
+    [
+      "2026-12-28T22:05:00+00:00",
+      "2026-12-29T07:00:00Z",
+      "America/Chicago",
+      "Mon, Dec 28, 4:05 PM",
+    ],
+    // The same day in UTC, already another one in Chicago.
+    [
+      "2026-12-29T03:30:00+00:00",
+      "2026-12-29T15:00:00Z",
+      "America/Chicago",
+      "Mon, Dec 28, 9:30 PM",
+    ],
+    ["2026-12-28T22:05:00+00:00", "2026-12-28T23:00:00Z", "America/New_York", "5:05 PM"],
+  ])(
+    'Given a job closed today or another day, when the page opens, then the time is the business\'s: "Job closed, 4:05 PM", or "Job closed, Mon, Dec 28, 4:05 PM" (%s read at %s in %s)',
+    async (closed_at, now, time_zone, words) => {
+      const { shown } = await openAt(now, closed({ closed_at, time_zone }));
+
+      expect(shown).toContain(`Job closed, ${words} `);
+    },
+  );
+
+  it("Given a tax, no parts, a share the business gives, or a removed person, when the closed page opens, then it has the rows there are", async () => {
+    const now = "2026-12-28T23:00:00Z";
+    const tax = { tax_basis_points: 825, tax_cents: 1_238, balance_change_cents: -8_138 };
+
+    const taxed = await openAt(now, closed(tax));
+    const bare = await openAt(now, closed({ tech_parts_cents: 0 }));
+    const theirs = await openAt(now, closed({ paid_to: "business", balance_change_cents: 8_100 }));
+    const nobody = await openAt(now, closed({ name: null }));
+
+    expect(taxed.shown).toContain("Customer paid $162.38 in cash");
+    expect(taxed.shown).toMatch(/Tax[^$]*\$12\.38/);
+    expect(taxed.shown).toContain(`You give ${NAME} $81.38`);
+    expect(bare.shown).not.toMatch(/parts|\bTax\b/i);
+    expect(theirs.shown).toContain(`${NAME} gives you $81.00`);
+    expect(theirs.shown).not.toContain("You give");
+    expect(nobody.shown).toContain("Nice work. You keep $81.00");
+    expect(nobody.shown).not.toMatch(/Ray|null|undefined/);
+  });
+
+  // The whole way with the owner's correction is in job-link.page.db.test.ts.
+  it("Given the owner corrected the amount, when the page opens, then it shows the corrected amounts", async () => {
+    const corrected = closed({
+      amount_cents: 20_000,
+      tech_share_cents: 10_600,
+      balance_change_cents: -9_400,
+    });
+
+    const { shown } = await openAt("2026-12-28T23:00:00Z", corrected);
+
+    expect(shown).toContain("You keep $106.00");
+    expect(shown).toContain(`You give ${NAME} $94.00`);
+    expect(shown).toContain("Customer paid $200.00 in cash");
+  });
+
+  it("Given a business with no phone, when the closed page opens, then it says Ask, not Call", async () => {
+    const page = closed({}, { business: { ...business, phone: null } });
+
+    const { html, shown } = await openAt("2026-12-28T23:00:00Z", page);
+
+    expect(shown).toContain(`Something wrong? Ask ${NAME}.`);
+    expect(html).not.toContain("tel:");
+  });
+
+  it.each([
+    ["accepted", taken()],
+    ["on the way", taken({}, { status: "on_the_way" })],
+    ["closed", closed()],
+    ["closed with no split", state("done", { was_taken: true })],
+  ])(
+    "Given a job that is not arrived or is closed, when the form, the check or the close is asked for, then 303 to the link's address and nothing changes (%s)",
+    async (_name, page) => {
+      const { app, saved } = setup({ page });
+
+      const answers = [await openForm(app)];
+      for (const path of Object.values(CLOSE_PATHS)) {
+        answers.push(await post(app, path, GOOD_CLOSE), await post(app, path, "amount=words"));
+        answers.push(await post(app, path, `${GOOD_CLOSE}&change=1`));
+      }
+
+      for (const { status, headers, html } of answers) {
+        expect([status, headers.get("location")]).toEqual([303, `/j/${TOKEN}`]);
+        expect(html).toBe("");
+      }
+      expect(saved).toEqual([]);
+    },
+  );
+});
+
+/** Never cached, indexed or framed, no referrer, no script. */
+function expectClosedOff({ headers, html, status }: Page) {
+  expect(headers.get("cache-control"), `${status}`).toBe("no-store");
+  expect(headers.get("referrer-policy")).toBe("no-referrer");
+  expect(headers.get("x-robots-tag")).toBe("noindex");
+  if (status === 303) return;
+  const csp = headers.get("content-security-policy") ?? "";
+  for (const rule of ["default-src 'none'", "frame-ancestors 'none'", "form-action 'self'"]) {
+    expect(csp).toContain(rule);
+  }
+  expect(csp).not.toMatch(/script-src/);
+  expect(html).not.toMatch(/<script\b/i);
+}
+
+describe("job link page: the close, only this browser (B656)", () => {
+  /** The three, filled well and badly. */
+  const askAll = async (app: App, cookie: string | null = COOKIE) => [
+    await openForm(app, { cookie }),
+    await post(app, CLOSE_PATHS.check, GOOD_CLOSE, { cookie }),
+    await post(app, CLOSE_PATHS.close, GOOD_CLOSE, { cookie }),
+    await post(app, CLOSE_PATHS.check, "", { cookie }),
+    await post(app, CLOSE_PATHS.close, "amount=words", { cookie }),
+    await post(app, CLOSE_PATHS.check, `${GOOD_CLOSE}&change=1`, { cookie }),
+  ];
+
+  it.each([
+    ...over.filter(([name]) => name !== "done"),
+    ["ended", nameless("ended"), 410, ["This link has ended"]] as (typeof over)[number],
+    ["unknown", nameless("not_found"), 404, ["This link does not work"]] as (typeof over)[number],
+  ])(
+    "Given a link that is over, another browser or an unknown token, when any of the three is asked for, then the page of the state, with its status (%s)",
+    async (_name, page, status, words) => {
+      const { app, saved } = setup({ page });
+
+      const answers = [...(await askAll(app)), ...(await askAll(app, null))];
+
+      expect(answers.map((answer) => answer.status)).toEqual(Array(12).fill(status));
+      for (const { html, shown, headers } of answers) {
+        // The page of the state, not the router's own 404.
+        expect(headers.get("cache-control")).toBe("no-store");
+        expect(shown).toContain(words[0]);
+        expect(html).not.toMatch(/<(form|button|input)\b/i);
+        expect(html).not.toMatch(CUSTOMER);
+        expect(shown).not.toContain("$");
+      }
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["waiting", waiting()],
+    ["new_browser", state("new_browser", { was_taken: true })],
+  ])(
+    "Given a link that waits for digits, when any of the three is asked for, then 200 with the digits and nothing changes (%s)",
+    async (_name, page) => {
+      const { app, saved } = setup({ page });
+
+      const answers = await askAll(app);
+
+      for (const { status, shown } of answers) {
+        expect(status).toBe(200);
+        expect(shown).toContain("Last 4 digits of your phone");
+        expect(shown).not.toMatch(/\$|Is this right|Customer paid/);
+      }
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it("Given a token of another shape, when any of the three is asked for, then 404 and the database is not asked", async () => {
+    const { app, db } = setup({ page: arrived() });
+    const token = TOKEN.slice(1);
+
+    const answers = [
+      await openForm(app, { token }),
+      await post(app, `/j/${token}/close/check`, GOOD_CLOSE),
+      await post(app, `/j/${token}/close`, GOOD_CLOSE),
+    ];
+
+    for (const { status, shown } of answers) {
+      expect(status).toBe(404);
+      expect(shown).toContain("This link does not work");
+    }
+    expect(db.calls).toEqual([]);
+  });
+
+  it.each(["cross-site", "same-site"])(
+    "Given a press that another website sent (%s), when it arrives, then 403 and nothing changes, for both",
+    async (site) => {
+      const { app, db } = setup({ page: arrived() });
+      const headers = { "sec-fetch-site": site };
+
+      const answers = [];
+      for (const path of Object.values(CLOSE_PATHS)) {
+        answers.push(await post(app, path, GOOD_CLOSE, { headers }));
+      }
+
+      for (const { status, shown } of answers) {
+        expect(status).toBe(403);
+        expect(shown).toContain("This press came from another website. Nothing changed.");
+      }
+      expect(db.calls).toEqual([]);
+    },
+  );
+
+  it("Given any of the new pages, when it answers, then it is never cached, indexed or framed, sends no referrer, and no log has the token, cookie or amounts", async () => {
+    // Long amounts: a time in the log can hold a short one by chance.
+    const typed = { ...PAID, amount: "90173.45", parts: "1234.56" };
+    const world = setup({ page: arrived() });
+    const down = setup({ dbDown: true });
+    const old = setup({ page: state("replaced") });
+
+    const pages = [await openForm(world.app)];
+    const shown = await check(world.app, typed);
+    pages.push(shown, await pressOn(world.app, shown, "Change"));
+    pages.push(await post(world.app, CLOSE_PATHS.check, wire({ ...typed, method: "gold" })));
+    pages.push(await post(world.app, CLOSE_PATHS.close, wire(typed)));
+    pages.push(await pressOn(world.app, shown, "Close job"));
+    pages.push(await open(world.app, { cookie: COOKIE }));
+    const statuses = pages.map(({ status }) => status);
+    for (const { app } of [down, old]) {
+      pages.push(await openForm(app));
+      for (const path of Object.values(CLOSE_PATHS)) pages.push(await post(app, path, wire(typed)));
+    }
+    const tooBig = [];
+    for (const path of Object.values(CLOSE_PATHS)) {
+      tooBig.push(await post(world.app, path, `amount=${"1".repeat(2_000)}`));
+    }
+
+    expect(statuses).toEqual([200, 200, 200, 400, 409, 303, 200]);
+    expect(tooBig.map(({ status }) => status)).toEqual([413, 413]);
+    for (const page of [...pages, ...tooBig]) expectClosedOff(page);
+    const written = [world, down, old].flatMap(({ lines }) => lines).join("\n");
+    expect(written).toContain("/j/:token/close/check");
+    expect(written).toMatch(/\/j\/:token\/close"/);
+    for (const secret of [
+      TOKEN,
+      hash(TOKEN),
+      COOKIE,
+      hash(COOKIE),
+      "90173.45",
+      "9017345",
+      "1234.56",
+      "Ray",
+    ]) {
+      expect(written, secret).not.toContain(secret);
+    }
+    expect(written).not.toMatch(CUSTOMER);
+  });
+
+  it("Given the database is down, when Close job is pressed, then 503 with a page that says to open the link again to see if it was saved", async () => {
+    const { app, lines, captured } = setup({ dbDown: true });
+
+    const pressed = await post(app, CLOSE_PATHS.close, GOOD_CLOSE);
+    const others = [await openForm(app), await post(app, CLOSE_PATHS.check, GOOD_CLOSE)];
+
+    for (const { status, headers, shown } of [pressed, ...others]) {
+      expect(status).toBe(503);
+      expect(headers.get("content-type")).toMatch(/^text\/html/);
+      expect(shown).toContain("Try again in a minute");
+    }
+    expect(pressed.shown).toMatch(/Open the link again to see if .* was saved\./);
+    expect(pressed.shown).not.toMatch(/nothing (was |has )?changed/i);
+    expect(captured).toHaveLength(3);
+    expect(lines.join() + JSON.stringify(captured)).not.toContain(TOKEN);
+  });
+});
+
+describe("job link page: the close, what people typed (B656)", () => {
+  it("Given a name of the business with HTML in it, or amounts, when any of the pages shows, then they are text", async () => {
+    const named = { ...business, name: "Locks <b>&</b> Keys" };
+    const { app } = setup({ page: { ...arrived(), business: named } });
+    const after = setup({ page: closed({ name: "<i>Ray</i>" }, { business: named }) });
+    const markup = '"><u>5';
+
+    const form = await openForm(app);
+    const bad = await check(app, { amount: markup, parts: markup });
+    const good = await check(app);
+    const done = await open(after.app, { cookie: COOKIE });
+
+    expect([form, bad, good, done].map(({ status }) => status)).toEqual([200, 400, 200, 200]);
+    for (const { html } of [form, bad, good, done]) {
+      expect(html).toContain("Locks &lt;b&gt;&amp;&lt;/b&gt; Keys");
+      expect(html).not.toMatch(/<b>&|<u>5|<i>Ray/);
+    }
+    // Still what was typed, in the field.
+    expect(Object.fromEntries(pressButton(bad.html, SEE).body)).toMatchObject({
+      amount: markup,
+      parts: markup,
+    });
+    expect(done.html).toContain("&lt;i&gt;Ray");
+  });
+
+  // The real look is checked by eye at 320 and 390 px, on the pictures in the PR.
+  it("Given a phone 320 px wide, when the form, the check and the closed page open with $100,000.00 and long names, then nothing is cut and the main button is in reach", async () => {
+    const long = "Bartholomew".repeat(12);
+    const named = { ...business, name: `${long}b` };
+    const { app } = setup({ page: { ...arrived(), business: named } });
+    const after = setup({
+      page: closed(
+        { name: `${long}n`, amount_cents: 10_000_000, tech_share_cents: 5_000_600 },
+        { business: named },
+      ),
+    });
+
+    const form = await openForm(app);
+    const shown = await check(app, { ...PAID, amount: "$100,000.00" });
+    const done = await open(after.app, { cookie: COOKIE });
+
+    expect(form.shown).toContain(`${long}b has it`);
+    expect(shown.shown).toContain("Customer paid $100,000.00 in cash");
+    expect(shown.shown).toContain(`You give ${long}b $50,000.00`);
+    expect(done.shown).toContain(`Nice work, ${long}n. You keep $50,006.00`);
+    for (const { html } of [form, shown, done]) {
+      const css = cssOf(html);
+      expect(html).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1"/);
+      expect(css).toMatch(/overflow-wrap:\s*anywhere/);
+      expect(css).not.toMatch(/text-overflow|white-space:\s*nowrap|line-clamp/);
+    }
+    for (const [page, button] of [
+      [form, SEE],
+      [shown, "Close job"],
+    ] as const) {
+      expect(cssOf(page.html)).toMatch(/\.bar\{[^}]*position:\s*sticky[^}]*bottom:\s*0/);
+      expect(buttons(barOf(page.html)).trim()).toBe(button);
+    }
   });
 });
 

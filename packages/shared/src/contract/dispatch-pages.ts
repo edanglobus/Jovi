@@ -159,4 +159,7 @@ export const dispatchPages = [
   moveJobLink,
   showGiveBack,
   giveBackJobLink,
+  showCloseJobLink,
+  checkCloseJobLink,
+  closeJobLink,
 ] as const;

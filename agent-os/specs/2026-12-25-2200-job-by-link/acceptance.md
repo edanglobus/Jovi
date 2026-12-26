@@ -64,7 +64,7 @@
 - [x] Given a new link on a taken job, when it opens, then it shows nothing of the job until the right 4 digits tie the new browser
 - [x] Given a link that was stopped, ran out or was given back, when the same job is sent to the same person again, then only the new link works
 - [x] Given the owner takes the job back or cancels it, when the page loads or a button is pressed, then nothing changes and no customer detail shows
-- [ ] Given the job is closed, when the page opens, then it shows the money and no name, phone, address, note or field
+- [x] Given the job is closed, when the page opens, then it shows the money and no name, phone, address, note or field
 - [x] Given any page, when it answers, then it is never cached, indexed or framed, sends no referrer, and no log has the token, digits or cookie
 
 ## Doing the job
@@ -75,14 +75,14 @@
 
 ## Money
 
-- [ ] Given $150.00 in cash with the tech, $12.00 of their own parts and 50%, when they check, then they keep $81.00 and give $69.00
-- [ ] Given the same with the money at the business, when it is closed, then the business owes them $81.00
+- [x] Given $150.00 in cash with the tech, $12.00 of their own parts and 50%, when they check, then they keep $81.00 and give $69.00
+- [x] Given the same with the money at the business, when it is closed, then the business owes them $81.00
 - [ ] Given $0.00 paid, when it is closed with a percent, then only their parts come back
-- [ ] Given an odd cent, when it is split, then both sides sum to the amount, as in the app
-- [ ] Given the owner changed the share after the check, when Close is pressed, then it asks again with the new numbers
+- [x] Given an odd cent, when it is split, then both sides sum to the amount, as in the app
+- [x] Given the owner changed the share after the check, when Close is pressed, then it asks again with the new numbers
 - [x] Given the job is taken back or given back, when an app tech takes it, then they get their own share, not the outside tech's
-- [ ] Given Close twice, when both arrive, then there is one ledger line
-- [ ] Given a closed job, when the owner settles up or corrects it, then it works as with any tech, and the page shows the corrected amounts
+- [x] Given Close twice, when both arrive, then there is one ledger line
+- [x] Given a closed job, when the owner settles up or corrects it, then it works as with any tech, and the page shows the corrected amounts
 - [ ] Given a fixed $90.00 and $12.00 of own parts, when the customer paid $150.00, $50.00 or nothing, then the tech keeps $102.00 (B659)
 - [ ] Given a fixed amount, when the job is canceled, then no line is written (B659)
 
