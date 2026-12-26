@@ -2,11 +2,12 @@
 // close it. A yes saves the push token at once (B359). Someone who sends jobs reads what they hear about (B790).
 import { Button, GroupCard, SheetPage } from "@jovi/ui";
 import { router } from "expo-router";
+import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { deviceStorage, useSignedIn } from "../../auth";
 import { CheckRow } from "../../shell";
-import { forgetAsk } from "../ask-once";
+import { forgetAsk, noteAsk } from "../ask-once";
 import { hearRows, sendsJobs } from "../hear";
 import { phonePermission } from "../hooks/use-phone-permission";
 import { pushSignUp } from "../hooks/use-push-sign-up";
@@ -17,11 +18,15 @@ export function PermissionExplainerScreen() {
   const signedIn = useSignedIn();
   const businesses = signedIn?.businesses ?? {};
   const isOffice = sendsJobs(businesses);
+  const kept = signedIn && { storage: deviceStorage, userId: signedIn.userId };
   const onYes = async () => {
     void pushSignUp.signUp();
-    if (signedIn) await forgetAsk({ storage: deviceStorage, userId: signedIn.userId });
+    // Android keeps nothing for a new phone, and can be asked again after a yes was taken back.
+    if (kept && Platform.OS === "ios") await forgetAsk(kept);
   };
   const answer = async (choice: "turn_on" | "not_now") => {
+    // Opened from Me: Today must not ask again after it. Without the note the page still works.
+    if (kept) await noteAsk(kept).catch(() => undefined);
     if (await explainerAnswer(choice, phonePermission, onYes)) router.back();
   };
   return (

@@ -25,13 +25,16 @@ export async function askOnce({
   if ((await readPermission(phone)) !== "undetermined") return;
   try {
     if ((await storage.getItem(keyOf(userId))) !== null || !isInFront()) return;
-    await storage.setItem(keyOf(userId), "yes");
+    await noteAsk({ storage, userId });
   } catch (error) {
     console.warn("notification ask note failed", error instanceof Error ? error.name : "unknown");
     return;
   }
   open();
 }
+
+/** The person has seen the page, from Today or from Me. */
+export const noteAsk = ({ storage, userId }: Kept) => storage.setItem(keyOf(userId), "yes");
 
 /** After a yes: an iPhone moves the note to a new phone, which has to be asked again. */
 export async function forgetAsk({ storage, userId }: Kept): Promise<void> {

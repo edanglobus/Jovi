@@ -1,6 +1,7 @@
 // Spec: agent-os/specs/2026-12-26-2030-ask-for-notifications (B790): the real Today, its kept invite and
 // the page run on the stand-in.
 import { permissionKeys } from "@jovi/shared";
+import { Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leave, open, seen, settle, signInAs, start } from "../../../test/screen.fake";
 import TodayRoute from "../../app/(tabs)/today";
@@ -91,6 +92,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   await leave();
+  Platform.OS = "ios";
   vi.useRealTimers();
 });
 
@@ -123,6 +125,14 @@ describe("when Today asks", () => {
 
     expect(before).toEqual([]);
     expect(opened()).toEqual([PAGE]);
+  });
+
+  it("Given a person in a business that sends them nothing, then nothing opens", async () => {
+    seen.businesses = { [A]: [] };
+
+    await open(TodayRoute);
+
+    expect(opened()).toEqual([]);
   });
 
   it.each(["granted", "denied", "unavailable"] as const)(
@@ -205,6 +215,28 @@ describe("only once", () => {
 
     expect(phone.asked).toBe(1);
     expect(opened()).toEqual([PAGE, PAGE]);
+  });
+
+  it("Given the page was answered from Me, also with a no that Android would ask again after, then Today does not open it", async () => {
+    phone.answer = "undetermined";
+    const page = await open(PermissionRoute);
+    await page.press("Turn on notifications");
+
+    await open(TodayRoute);
+
+    expect(phone.asked).toBe(1);
+    expect(opened()).toEqual([]);
+  });
+
+  it("Given an Android phone that said yes, when its notifications are turned off later, then nothing opens", async () => {
+    Platform.OS = "android";
+    const page = await open(PermissionRoute);
+    await page.press("Turn on notifications");
+    phone.permission = "undetermined";
+
+    await open(TodayRoute);
+
+    expect(opened()).toEqual([]);
   });
 
   it("Given another person signs in on the phone, then they are asked too", async () => {
