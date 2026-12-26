@@ -50,7 +50,8 @@ quoted price. The customer decides by email link, or the owner marks it by hand 
 draft never sent. Events `EstimateSent` (messaging emails the link, B333), `EstimateDecided` (outbox, no listener).
 
 Paid features (B677) are data: `billing.take` is the one check before a call that costs us money. `app.ts` wraps
-the port with it, so modules get only the counted one (address search, B678). Paying for
+the port with it, so modules get only the counted one (address search, B678). Customer emails are counted in
+`messaging` and finished job photos in `files` (B684): counted, never stopped by a plan or a number. Paying for
 a plan (F13, `SubscriptionChanged`; its screens only in `apps/web`) joins `billing` later.
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `inventory` (F14, `StockLow`), `trade-packs`

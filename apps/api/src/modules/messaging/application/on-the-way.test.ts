@@ -13,7 +13,7 @@ import type { LogFields, Logger } from "../../../platform/logger";
 import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { createOutboxDeliverer } from "../../../platform/outbox";
 import { outsideTransaction } from "../../../platform/outside-transaction";
-import { createTestEmailCap } from "../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../platform/testing";
 import { TryLater } from "../../../platform/try-later";
 import { createMessagingModule, readUnsubscribeToken, subscribeMessaging } from "../index";
 
@@ -161,6 +161,7 @@ function setup({
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
     emailCap,
+    uses: createTestUses(),
     db,
     push: { send: async () => undefined },
     logger,

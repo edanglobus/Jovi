@@ -92,6 +92,8 @@
 - The switch and the number a day (B679): change them only with `billing.set_feature`, granted to no one (runbook in
   `infra/README.md`), or there is no history. `billing.admin_changes` is that history, append-only for the owner too; no
   role reads it. `take_at` writes one `PaidFeatureDayFull` a day per feature (`usage_days.full_at`)
+- A feature of kind `counts` (emails, photos) goes over its month number and is still counted (B684): `take` never
+  answers `limit_reached` for it
 - One person's number a day (B734): `billing.features.person_day_limit`, counted in `platform.rate_limit_counters`
   under `billing.person_day_key`. `platform.give_back_rate_limit` takes one hit back. Both granted to no one
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`

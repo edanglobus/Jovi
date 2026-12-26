@@ -270,7 +270,10 @@ select changed_at, changed_by, what, before, after, reason from billing.admin_ch
 - One person far above the others meets their own number first: 100 new address searches a UTC day, in all their businesses (B734). No email comes
 - Turning the switch on does not lift a full day; only a higher number does
 - 1,000 more address searches cost at most about $40 a day
-- **Today only `address_search` asks the switch.** Pausing `texts`, `emails` or `photos` is saved but stops nothing until B687 and B684. To stop our emails now, use Resend
+- **`address_search` and `emails` ask the switch.** Pausing `texts` is saved but stops nothing until B687
+- Pausing `emails` holds customer emails, it does not drop them (B684): each waits for the next UTC day, also when you turn it back on before.
+  Only "on the way" is skipped. Login codes, invites and our own notices still go: to stop those too, use Resend
+- Pausing `photos` only stops the count. A photo is always saved
 
 ## Link tokens stay out of Google's request log (B534)
 

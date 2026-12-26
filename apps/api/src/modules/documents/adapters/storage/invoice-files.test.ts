@@ -23,7 +23,7 @@ import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { outsideTransaction } from "../../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../../platform/queue";
 import { createMemoryRateLimits } from "../../../../platform/rate-limit";
-import { createTestEmailCap } from "../../../../platform/testing";
+import { createTestEmailCap, createTestUses } from "../../../../platform/testing";
 import { TryLater } from "../../../../platform/try-later";
 import { createFilesModule } from "../../../files";
 import { createMessagingModule } from "../../../messaging";
@@ -186,6 +186,7 @@ function setup() {
   const files = createFakeFileStorage();
   const messaging = createMessagingModule({
     emailCap: createTestEmailCap(),
+    uses: createTestUses(),
     db,
     push: { send: async () => undefined },
     logger,
@@ -215,6 +216,8 @@ function setup() {
     rateLimits: createMemoryRateLimits(),
     logoReader,
     emailLinks: { secret: "test-email-link-secret-0123456789abcdef", publicApiUrl: "https://x" },
+    uses: createTestUses(),
+    logger,
   });
   const handlerDeps = {
     pdf: {

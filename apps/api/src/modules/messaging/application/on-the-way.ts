@@ -15,7 +15,7 @@ import {
   type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
-import type { CustomerEmailMessage, EmailPort, EmailRepo, OnTheWayFacts } from "./ports";
+import type { CountedEmailPort, CustomerEmailMessage, EmailRepo, OnTheWayFacts } from "./ports";
 import { sendKey } from "./send-key";
 
 /** Written by the jobs trigger queue_on_the_way (migration 20261219091000): ids only. */
@@ -30,7 +30,7 @@ const payloadSchema = z.object({ jobId: z.uuid(), eventId: z.uuid() });
 
 interface Deps {
   emails: EmailRepo;
-  email: EmailPort;
+  email: CountedEmailPort;
   emailCap: EmailCap;
   unsubscribeUrl: (businessId: string, email: string) => string;
   /** B148: the logo link; not set, no logo. */
@@ -72,7 +72,7 @@ export const sendOnTheWay =
     /** False when the provider will not take it, so another try is no use. */
     const deliver = async (message: CustomerEmailMessage): Promise<boolean> => {
       try {
-        await email.send(message);
+        await email.send({ businessId, message });
         return true;
       } catch (error) {
         // The provider's own quota is used up (B526): as useless tomorrow as over our cap.
