@@ -554,6 +554,7 @@ select is(
         'identity.reserved_usernames', -- HMACs of used usernames, global (B37)
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
+        'platform.acting_person', -- who a core acts for, never seen committed (B662): job_doors.sql
         'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
         'audit.columns',         -- global list of audited columns, no one reads it
         'audit.login_events',    -- login log, a login has no business (B229): login_events.sql
