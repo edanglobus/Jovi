@@ -30,8 +30,8 @@ permission changes.
   answer keeps its shape here: a `Refused` in that cache would break those screens. A refusal there stays an error, which the
   next failed read replaces. So Month detail turns this business's held job lists into the refusal (`refuseLists`), stops one on
   its way, and asks for none until the numbers are back
-- **Held copies**: every month, filter and tech chip has its own copy. A refused month or settle-ups list takes all copies of
-  that list in the business. A refused list is old at once (`listStaleTime`), so it is asked again as soon as it opens
+- **Held copies**: every month, filter, tech chip and tech's lines has its own copy. A refused month (its numbers or its job
+  list, under any filter), settle-ups list or lines list takes all copies of that list in the business. A refused list is old at once (`listStaleTime`), so it is asked again as soon as it opens
 - **The check**: `useSettle` is told that the balances are refused. It shows no check and no note, and the settle desk drops
   both (`desk.drop()`), so they don't open again by themselves
 - Jobs to settle and the settle-up day handle a refusal already

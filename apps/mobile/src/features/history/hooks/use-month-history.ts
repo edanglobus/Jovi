@@ -36,14 +36,9 @@ export function useMonthHistory(businessId: string, month: string | null, filter
     ? { businessId, month: numbers.data.month, timeZone: numbers.data.timeZone }
     : null;
   // Other features read this key too, so its refusal stays an error, which the next failed read
-  // replaces. So it empties the held job lists, and none is asked until the numbers are back (B731).
+  // replaces. So it empties the held job lists below, and none is asked until the numbers are back (B731).
   const numbersCode = codeOf(numbers.error);
   const refusedCode = isGoneCode(numbersCode) ? numbersCode : null;
-  const client = useQueryClient();
-  useEffect(() => {
-    if (refusedCode) void refuseLists(client, ["history", { businessId }], refusedCode);
-  }, [client, businessId, refusedCode]);
-
   const list = useInfiniteQuery({
     queryKey: ["history", ctx, filters],
     enabled: ctx !== null && refusedCode === null,
@@ -61,8 +56,15 @@ export function useMonthHistory(businessId: string, month: string | null, filter
     getNextPageParam: nextHistoryCursor,
   });
 
-  const failed = numbers.error ?? list.error;
   const read = pagesOrRefused(list.data?.pages);
+  // Every month and filter has its own copy of the names, so one refusal, of the numbers or a list, takes them all.
+  const goneCode = refusedCode ?? (isRefused(read) ? read.refused : null);
+  const client = useQueryClient();
+  useEffect(() => {
+    if (goneCode) void refuseLists(client, ["history", { businessId }], goneCode);
+  }, [client, businessId, goneCode]);
+
+  const failed = numbers.error ?? list.error;
   const pages = isRefused(read) ? undefined : read;
   const first = pages?.[0];
   const state: HistoryState = historyState({

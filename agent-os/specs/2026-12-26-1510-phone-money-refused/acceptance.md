@@ -20,6 +20,7 @@ Sources: `reference/v0-acceptance.md` ("Disabling a tech blocks that business at
 - [x] Given a tech's lines, when they are refused, then every line is gone and the refused line and Try again show
 - [x] Given two pages of lines, when Show more is refused for the third, then the first two are gone too
 - [x] Given refused lines, when the next read has no network, then no line comes back
+- [x] Given two techs' lines read before, when one tech's are refused, then the other's page shows no line with no network
 - [x] Given a person's own balance card, when its balance is refused, then the amount and the lines are gone, also after a next read with no network
 
 - [x] Given a tech's lines, when only they are refused, then the refused line speaks of lines, not balances
@@ -38,6 +39,8 @@ Sources: `reference/v0-acceptance.md` ("Disabling a tech blocks that business at
 - [x] Given a month's jobs, when the list or its next page is refused, then customers, techs, amounts and tiles are gone, also after a next read with no network
 - [x] Given a month or the months list, when its numbers are refused, then "You no longer have access to this business." shows and no amount does
 - [x] Given a month's jobs, when only its numbers are refused, then no job comes back after a read with no network, nor when the month is opened again
+- [x] Given a month's jobs, when the jobs under the Closed chip are refused, then no job shows when the month is opened again, with no
+      network or right away
 - [x] Given jobs still on their way, when the month's numbers are refused and the jobs then land, then no job shows with no network
 - [x] Given two months read before, when one's numbers are refused, then the other shows no job with no network
 - [x] Given a month gone because its list or its numbers were refused, when access is back and it is opened or read again right away, then the jobs show

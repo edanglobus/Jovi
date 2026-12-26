@@ -349,6 +349,25 @@ describe("lines and a person's own balance", () => {
     expect(shown(page, LINES)).toEqual([]);
   });
 
+  it("Given two techs' lines read before, when one tech's are refused, then the other's page shows no line with no network", async () => {
+    api.routes.listBalances = () =>
+      balances(balanceOf(DANI, "Dani", -31_000), balanceOf(CARLOS, "Carlos", -9_000));
+    const openCarlos = () => open(TechBalanceRoute, { businessId: A, techId: CARLOS });
+    const before = shown(await openCarlos(), LINES);
+    await leave();
+    await openTech();
+    await answerWith("listLedgerEntries", refuse);
+    await leave();
+
+    seen.offline = true;
+    for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+    const other = await openCarlos();
+
+    expect(before).toEqual(LINES);
+    expect(other.text()).toContain("Carlos");
+    expect(shown(other, LINES)).toEqual([]);
+  });
+
   it.each(REFUSALS)(
     "Given a person's own balance card, when its balance is refused (%s), then the amount and the lines are gone, also after a next read with no network",
     async (code, status) => {

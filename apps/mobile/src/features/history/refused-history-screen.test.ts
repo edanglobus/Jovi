@@ -255,6 +255,34 @@ describe("a month's jobs", () => {
     },
   );
 
+  // B731, second review: each filter has its own copy of the names.
+  it.each([
+    { way: "with no network", isOffline: true },
+    { way: "right away, still refused", isOffline: false },
+  ])(
+    "Given a month's jobs, when the jobs under the Closed chip are refused, then no job shows when the month is opened again $way",
+    async ({ isOffline }) => {
+      keepFresh();
+      const page = await openMonth();
+      const before = shown(page, MONTH);
+      api.routes.searchJobs = () => bad("permission_denied", 403);
+      await page.press("Closed");
+      await settle();
+      const refused = page.text();
+      const afterRefusal = shown(page, MONTH);
+      await leave();
+
+      seen.offline = isOffline;
+      if (isOffline) for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+      const again = await openMonth();
+
+      expect(before).toEqual(MONTH);
+      expect(refused).toContain(GONE);
+      expect(afterRefusal).toEqual([]);
+      expect(shown(again, MONTH)).toEqual([]);
+    },
+  );
+
   it("Given a month whose jobs are still on their way, when its numbers are refused and the jobs then land, then no job shows with no network", async () => {
     const page = await openMonth();
     const late = held();
