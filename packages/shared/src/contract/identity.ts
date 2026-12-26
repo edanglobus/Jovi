@@ -1192,7 +1192,12 @@ export const confirmPasswordReset = defineRoute({
     {
       status: 503,
       code: "auth_unavailable",
-      when: "The reset could not finish, or the leaked-password check could not be reached. The code is not spent; retry",
+      when: "The leaked-password check could not be reached. Nothing is saved and the code is not spent; retry",
+    },
+    {
+      status: 503,
+      code: "password_saved",
+      when: "The new password is saved, but the session could not be made. Log in with the new password",
     },
     databaseBusy,
   ],
