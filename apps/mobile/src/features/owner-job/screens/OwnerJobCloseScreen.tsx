@@ -16,6 +16,8 @@ export type ClosePage = ComponentType<{
   jobId: string;
   mode: "done";
   number: number;
+  /** The job's tax rate as they saw it (B720); null: it has none. */
+  jobRate: number | null;
   /** Null: the person closes their own job. */
   owner: { tech: { techId: string; name: string }; onLeave: () => void } | null;
 }>;
@@ -80,6 +82,7 @@ function Page({
       jobId={job.id}
       mode="done"
       number={job.number}
+      jobRate={job.taxBasisPoints ?? null}
       owner={isOwn ? null : { tech, onLeave }}
     />
   );

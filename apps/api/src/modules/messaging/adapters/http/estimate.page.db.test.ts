@@ -436,7 +436,7 @@ describe("estimate page on real rows", () => {
     expect(await everything(s)).toBe(before);
   });
 
-  it('Given an open estimate, when Approve is pressed, then it answers 200 "Estimate approved", the estimate is approved by `email_link` and the job\'s quoted price is its total', async () => {
+  it('Given an open estimate, when Approve is pressed, then it answers 200 "Estimate approved", the estimate is approved by `email_link` and the job\'s quoted price is its subtotal', async () => {
     const world = makeWorld();
     const s = await shop(world);
     const { jobId, estimate, path } = await sent(s);
@@ -450,7 +450,7 @@ describe("estimate page on real rows", () => {
       decided_how: "email_link",
       decided_by: null,
     });
-    expect(await quotedPrice(jobId)).toBe(46_981);
+    expect(await quotedPrice(jobId)).toBe(43_400);
   });
 
   it('Given an open estimate, when Decline is pressed, then it answers 200 "Estimate declined" and the job\'s quoted price does not change', async () => {
@@ -1059,7 +1059,7 @@ describe("estimate link after the email is corrected (B533)", () => {
   });
 
   it.each([
-    ["approved", 46_981],
+    ["approved", 43_400],
     ["declined", 13_000],
   ])(
     "Given an estimate approved or declined by link (%s), when the email is corrected, then the link is closed, also for the same press again, and the decision and the job's price stay",
@@ -1295,7 +1295,7 @@ describe("estimate link after the email is corrected (B533)", () => {
       expect(page.html).toContain("Estimate approved");
       expect(corrected.status).toBe(200);
       expect((await rowOf(estimate.id))?.status).toBe("approved");
-      expect(await quotedPrice(jobId)).toBe(46_981);
+      expect(await quotedPrice(jobId)).toBe(43_400);
       expectClosed(await open(s, path));
     });
   });

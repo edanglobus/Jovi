@@ -124,7 +124,7 @@ async function askInCorrection() {
   api.answers.correctJobAmount = () => failed("parts_above_amount_not_confirmed");
   await openJob(<JobsPage />, doneJob());
   await press(inDialog("Correct the amount"));
-  await fill("New amount", "5");
+  await fill("New price", "5");
   const reason = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>
     words(one).startsWith("Reason"),
   );
@@ -229,8 +229,8 @@ describe("checks over a panel", () => {
   });
 
   const asks = [
-    ["a correction", askInCorrection, "Save anyway", "New amount", "5", "correctJobAmount", 1],
-    ["a close", askInClose, "Close anyway", "Customer paid", "130.00", "closeJob", 0],
+    ["a correction", askInCorrection, "Save anyway", "New price", "5", "correctJobAmount", 1],
+    ["a close", askInClose, "Close anyway", "Price", "130.00", "closeJob", 0],
   ] as const;
   it.each(
     asks.flatMap(([where, ask, anyway, field, value, route, sent]) =>

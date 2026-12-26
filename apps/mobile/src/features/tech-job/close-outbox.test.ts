@@ -65,6 +65,11 @@ const fail = (code: string, status = 409): Sent => ({
   error: { code, message: code },
 });
 const offline = fail("service_unavailable", 503);
+/** The person left before the answer came (B697): it may have landed. */
+const sessionEnded: Sent = {
+  ok: false,
+  error: { code: "session_ended", message: "The session ended" },
+};
 
 function memoryStorage(): CloseStorage & { values: Map<string, string> } {
   const values = new Map<string, string>();
@@ -123,6 +128,19 @@ describe("closeOrSave", () => {
     // Read again, a body with no `techId` gets the list owner's id (B572).
     const withId = { ...body, techId: ANN };
     expect(again).toEqual([{ ...entry("key-1", JOB, 5), body: withId, notSent: null }]);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-1000-late-answers-after-log-out
+  it("Given a close whose answer was dropped, then it is saved in its person's list with the same key and body", async () => {
+    const outbox = createActionQueue(memoryStorage(), ANN, () => 5);
+    const sent = { key: "key-1", businessId: BUSINESS, jobId: JOB, body };
+
+    expect(await closeOrSave(sessionEnded, sent, outbox)).toEqual({ kind: "saved" });
+
+    const withId = { ...body, techId: ANN };
+    expect(await outbox.list()).toEqual([
+      { ...entry("key-1", JOB, 5), body: withId, notSent: null },
+    ]);
   });
 
   it("Given a close that reached the API, when the answer comes back, then nothing is saved and the answer is shown", async () => {
@@ -209,6 +227,23 @@ describe("send rounds", () => {
     expect(await createActionQueue(storage, ANN).list()).toEqual([]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-1000-late-answers-after-log-out
+  it("Given a round, when a close's answer is dropped, then the round stops, and the close waits and is not marked as refused", async () => {
+    const outbox = createActionQueue(memoryStorage(), ANN);
+    await outbox.save(entry("key-1", JOB, 1));
+    await outbox.save(entry("key-2", JOB_2, 2));
+    const keys: string[] = [];
+    const rounds = createSendRounds(outbox, async (saved) => {
+      keys.push(saved.key);
+      return sessionEnded;
+    });
+
+    await rounds.run();
+
+    expect(keys).toEqual(["key-1"]);
+    expect((await outbox.list()).map((s) => s.notSent)).toEqual([null, null]);
+  });
+
   it("Given two saved closes, when the first still has no network, then the round stops and keeps both, oldest first", async () => {
     const outbox = createActionQueue(memoryStorage(), ANN);
     await outbox.save(entry("key-2", JOB_2, 2));
@@ -224,7 +259,8 @@ describe("send rounds", () => {
   });
 
   it.each([
-    ["401", fail("unauthorized", 401)],
+    ["401 `not_signed_in`", fail("not_signed_in", 401)],
+    ["401 `token_invalid`", fail("token_invalid", 401)],
     ["429", fail("rate_limited", 429)],
     ["500", fail("internal_error", 500)],
     ["503", offline],
@@ -388,6 +424,11 @@ describe("what the screens show", () => {
     ];
     const summary = queueSummary(items);
     expect(savedMoney(body)).toEqual({ amountCents: 18500, method: "cash" });
+    // With tax (B720): what the customer paid, not the price.
+    expect(savedMoney({ ...body, taxBasisPoints: 825 } as typeof body)).toEqual({
+      amountCents: 20026,
+      method: "cash",
+    });
     expect(
       savedMoney({ businessId: BUSINESS, result: "customer_canceled", cancelReason: "No show" }),
     ).toBeNull();

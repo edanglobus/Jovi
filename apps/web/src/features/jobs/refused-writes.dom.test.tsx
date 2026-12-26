@@ -116,7 +116,7 @@ async function edit() {
 async function correct() {
   await open(doneJob());
   await press(inDialog("Correct the amount"));
-  await fill("New amount", "150");
+  await fill("New price", "150");
   const reason = [...(dialog()?.querySelectorAll("label") ?? [])].find((one) =>
     words(one).startsWith("Reason"),
   );

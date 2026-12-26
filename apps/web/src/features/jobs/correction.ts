@@ -8,11 +8,13 @@ import {
   formatMoney,
   hasNoSplit,
   type JobListItem,
+  taxOf,
+  taxRateOfText,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { changeText, correctionCents, correctionErrorText } from "../ui";
+import { changeText, correctionCents, correctionErrorText, priceAndTax, withTax } from "../ui";
 import { mayHaveSaved } from "./close";
-import { jobTechName, shortDateTime, techFirstName } from "./jobs";
+import { jobTechName, shortDateTime, techFirstName, totalText } from "./jobs";
 import { needsPartsConfirm } from "./parts-confirm";
 
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
@@ -32,7 +34,7 @@ const techGets = (job: JobListItem) => {
 
 /** kind names the row, so the drawer finds the Tech share row without matching its label. */
 export type MoneyLine = {
-  kind: "paid" | "parts" | "share" | "techGets";
+  kind: "price" | "tax" | "paid" | "parts" | "share" | "techGets";
   label: string;
   value: string;
 };
@@ -55,7 +57,12 @@ export function moneyCard(
   return {
     closed,
     lines: [
-      { kind: "paid", label: t("jobs.money.paid"), value: money(preview.now.amountCents) },
+      ...priceAndTax(preview.now).map(({ key, ...line }) => ({ kind: key, ...line })),
+      {
+        kind: "paid",
+        label: t("jobs.money.paid"),
+        value: money(withTax(preview.now.amountCents, preview.now)),
+      },
       { kind: "parts", label: t("jobs.money.parts"), value: money(preview.partsCents) },
       {
         kind: "share",
@@ -65,6 +72,20 @@ export function moneyCard(
       { kind: "techGets", label: techGets(job), value: money(preview.now.techShareCents) },
     ],
   };
+}
+
+/** What the customer paid for a done job, with its price and tax lines when there is a tax. */
+export function paidWithTax(job: JobListItem, taxBasisPoints: number | null = null) {
+  if (job.status !== "done" || job.amountCents === null) {
+    return { amount: totalText(job), lines: [] };
+  }
+  const { amountCents } = job;
+  const now = {
+    amountCents,
+    taxBasisPoints,
+    taxCents: taxOf(amountCents as Cents, taxBasisPoints),
+  };
+  return { amount: money(withTax(amountCents, now)), lines: [...priceAndTax(now)] };
 }
 
 export interface DoneMoney {
@@ -80,7 +101,7 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
   const name = techFirstName(job) ?? t("jobs.money.theTech");
   const method = job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : t("jobs.none");
   const techHasIt = paidTo === "tech";
-  const yours = techHasIt ? now.businessShareCents : now.businessKeepsCents;
+  const yours = withTax(techHasIt ? now.businessShareCents : now.businessKeepsCents, now);
   // An owner did the job (B641): nothing goes between them and the business.
   const isNoSplit =
     !techHasIt &&
@@ -88,8 +109,9 @@ export function doneMoney(job: JobListItem, preview: CorrectionPreview): DoneMon
   const techLine = techHasIt ? "jobs.money.keeps" : "jobs.money.youGive";
   return {
     who: t(techHasIt ? "jobs.money.techHasIt" : "jobs.money.youHaveIt", { method, name }),
-    amount: money(now.amountCents),
+    amount: money(withTax(now.amountCents, now)),
     lines: [
+      ...priceAndTax(now),
       ...(partsCents === 0
         ? []
         : [{ key: "parts", label: t("jobs.money.parts"), value: money(partsCents) }]),
@@ -125,7 +147,10 @@ export function changeLines(
     { label: techGets(job), change: changeText(now.techShareCents, after.techShareCents) },
     {
       label: t("jobs.correct.keeps"),
-      change: changeText(now.businessKeepsCents, after.businessKeepsCents),
+      change: changeText(
+        withTax(now.businessKeepsCents, now),
+        withTax(after.businessKeepsCents, after),
+      ),
     },
   ];
 }
@@ -137,23 +162,38 @@ export const changedPercent = (
 ): number | null =>
   percent === null || preview === undefined || percent === preview.techPercent ? null : percent;
 
+/** The typed rate when it differs from the saved one; null: nothing to send, undefined: not a rate. */
+export function changedRate(
+  tax: string | null,
+  preview: CorrectionPreview | undefined,
+): number | null | undefined {
+  const typed = tax === null ? null : taxRateOfText(tax);
+  if (typed === undefined) return undefined;
+  if (tax === null || preview === undefined) return null;
+  const rate = typed ?? 0;
+  return rate === (preview.now.taxBasisPoints ?? 0) ? null : rate;
+}
+
 /**
  * The amount and percent Save sends, or null when Save is off: a reason (B259), and a valid new
- * amount or a changed percent (B260). An empty amount box sends the saved amount.
+ * amount, a changed percent (B260) or tax rate (B719). An empty amount box sends the saved amount.
  */
 export function correctionToSave(
   text: string,
   percent: number | null,
   preview: CorrectionPreview | undefined,
   reason: string,
-): { cents: number; techPercent: number | null } | null {
+  tax: string | null = null,
+): { cents: number; techPercent: number | null; taxBasisPoints: number | null } | null {
   if (preview === undefined || cleanLines(reason) === "") return null;
   const blank = text.trim() === "";
   const cents = blank ? preview.now.amountCents : correctionCents(text);
   if (cents === null) return null;
   const techPercent = changedPercent(percent, preview);
-  if (cents === preview.now.amountCents && techPercent === null) return null;
-  return { cents, techPercent };
+  const taxBasisPoints = changedRate(tax, preview);
+  if (taxBasisPoints === undefined) return null;
+  const isSame = cents === preview.now.amountCents && techPercent === null;
+  return isSame && taxBasisPoints === null ? null : { cents, techPercent, taxBasisPoints };
 }
 
 /** Save is on for a valid amount or percent that differs from the saved one, with a reason. */
@@ -177,10 +217,12 @@ export function lateCorrection(
 
 /** After a lost answer: the money read again is what was sent, so it saved. */
 export const didSave = (
-  sent: { cents: number; techPercent: number | null },
+  sent: { cents: number; techPercent: number | null; taxBasisPoints?: number | null },
   preview: CorrectionPreview | undefined,
 ): boolean =>
   preview?.now.amountCents === sent.cents &&
+  ((sent.taxBasisPoints ?? null) === null ||
+    sent.taxBasisPoints === (preview.now.taxBasisPoints ?? 0)) &&
   (sent.techPercent === null || sent.techPercent === preview.techPercent);
 
 /** "Dani sees this reason." under the Reason box (B259). */

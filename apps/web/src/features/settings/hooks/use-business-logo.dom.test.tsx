@@ -326,6 +326,43 @@ describe("Logo row (B148)", () => {
     expect(words(logoRow())).not.toContain("Uploading...");
   });
 
+  // B696: agent-os/specs/2026-12-26-1140-upload-time-limits (Uploads)
+  it("Given a logo whose upload never ends, when its limit is over, then the web says it wasn't sent, the button is on again and the request is stopped", async () => {
+    savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
+    storage.hold = true;
+    await show();
+    await pick(png("new-logo.png", 80_000));
+    const signal = vi.mocked(fetch).mock.calls[0]?.[1]?.signal;
+
+    // 35 s and 10 s more for 80,000 bytes.
+    await act(() => vi.advanceTimersByTimeAsync(44_000));
+    expect(words(logoRow())).toContain("Uploading...");
+    expect(signal?.aborted).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(redLine()).toBe("The logo did not upload. Try again.");
+    expect(named(logoRow(), "Replace")?.disabled).toBe(false);
+    expect(shownImage()?.getAttribute("src")).toBe(savedLogo.url);
+    expect(signal?.aborted).toBe(true);
+    // The file lands after all: it is still not finished.
+    storage.release();
+    await settle();
+    expect(callsOf("finishBusinessLogo")).toEqual([]);
+  });
+
+  it("Given a slow logo upload that ends just inside its limit, when it lands, then the logo is saved", async () => {
+    storage.hold = true;
+    await show();
+    await pick(png("new-logo.png", 80_000));
+
+    await act(() => vi.advanceTimersByTimeAsync(44_000));
+    storage.release();
+    await settle();
+
+    expect(words(logoRow())).toContain("new-logo.png");
+    expect(redLine()).toBe("");
+  });
+
   // B390: agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out (Answers still on their way)
   it("Given a logo file on its way to Storage, when the session ends before it is stored, then the finish is not sent in the next person's name", async () => {
     storage.hold = true;

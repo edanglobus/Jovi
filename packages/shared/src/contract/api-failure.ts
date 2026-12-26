@@ -44,6 +44,10 @@ export const refusedOf = (answer: ApiResult<unknown>): Refused | null =>
 export const isRefused = (data: unknown): data is Refused =>
   typeof data === "object" && data !== null && "refused" in data;
 
+/** What the read may show; undefined: no answer yet, or a refusal. */
+export const unlessRefused = <T>(data: T | Refused | undefined): T | undefined =>
+  isRefused(data) ? undefined : data;
+
 /**
  * A read whose refusal is an answer, not an error: TanStack Query keeps the last good data under an
  * error, so names and addresses would come back when the next read gets no answer.

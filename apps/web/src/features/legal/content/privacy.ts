@@ -52,14 +52,14 @@ export const privacyText: LegalText = (facts) => ({
       title: "Who can see it",
       blocks: [
         "**People in the business.** The owner sees the business's jobs, customers, team and money. A tech who gets a job offer sees the kind of job, the time and the city or ZIP. They see the customer's name, phone, address and notes only while the job is theirs, until they close it. A tech sees their own pay, not other techs' pay. One business can't see another business's data.",
-        "**The customer.** Emails and invoices show the business's name, logo and postal address. The \"on the way\" email names the tech. A receipt has a link: for 7 days after it was last sent, anyone with the link sees the customer's first name and last initial, the address, the job, the amount, how it was paid, the tech's first name and last initial, and the business's phone. After that it shows only how to reach the business.",
+        "**The customer.** Emails and invoices show the business's name, logo and postal address. These emails carry the email the business's owner logs in with, so the customer can see it. Replies go there. The \"on the way\" email names the tech. A receipt has a link: for 7 days after it was last sent, anyone with the link sees the customer's first name and last initial, the address, the job, the amount, how it was paid, the tech's first name and last initial, and the business's phone. After that it shows only how to reach the business.",
         "**Companies that work for us.** They get only what their part needs:",
         {
           list: [
             "**Supabase**: our database, files and log in sessions, in the United States",
             "**Google Cloud**: our servers, their technical records and our backups, in the United States",
             "**Google Maps**: what is typed when someone searches for an address or business, and the place they pick",
-            "**Resend**: sends our emails, so it gets the email address and what the email says, with an invoice's PDF",
+            "**Resend**: sends our emails, so it gets the email address, the owner's email for replies, and what the email says, with an invoice's PDF",
             "**Expo**, then **Apple** or **Google**: bring notifications to phones. They get the notice's words and the phone's notification address. An offer says the kind of job and the city or ZIP. An owner's evening summary has totals",
             "**Cloudflare**: passes on the emails and feedback that go to our support address",
             "**Have I Been Pwned**: tells us if a new password is on a list of leaked ones. It gets 5 characters of a scrambled form, never the password or who you are",
@@ -100,7 +100,7 @@ export const privacyText: LegalText = (facts) => ({
     {
       title: "Emails",
       blocks: [
-        `A business can use ${PRODUCT_NAME} to email its customers: when a tech is on the way, a receipt, an invoice, and one request for a review after a job. They go only to an address given to that business. Each one has the business's postal address and an Unsubscribe link. Unsubscribe stops the "on the way" and review emails from that business. Receipts and invoices still come, as they are about work you bought. We keep a scrambled form of the address so we remember.`,
+        `A business can use ${PRODUCT_NAME} to email its customers: when a tech is on the way, a receipt, an estimate, an invoice, and one request for a review after a job. They go only to an address given to that business. Each one has the business's postal address and an Unsubscribe link. Unsubscribe stops the "on the way" and review emails from that business. Receipts, estimates and invoices still come, as they are about work you asked for. We keep a scrambled form of the address so we remember.`,
         "We email people with an account about the account itself, like codes, and we email invites a business sends. We send no ads.",
       ],
     },

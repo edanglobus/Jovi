@@ -1,0 +1,58 @@
+/* The mascot's street (B673, design/v4/backgrounds/web-street). Out of the flow and behind the words:
+   the page is the same with and without it. */
+.street {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: -1;
+  display: block;
+  /* What does not fit is cut at the page's end. The fade runs on under the first card. */
+  overflow-x: clip;
+  pointer-events: none;
+}
+
+/* The last 150 px fade into the page's color. */
+.street-sky {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  block-size: calc(100% + 150px);
+}
+
+/* Starts at the first house, so the hill before it (86 of the picture's 836 px) runs behind the words. */
+.street-houses {
+  position: absolute;
+  inset-block-end: 0;
+  display: block;
+  block-size: 134px;
+  aspect-ratio: 836 / 134;
+}
+
+.street-houses img:first-child {
+  display: block;
+  block-size: 100%;
+  max-inline-size: none;
+  transform: translateX(-10.3%);
+}
+
+.street-houses .street-mascot {
+  position: absolute;
+  inset-block-end: -5%;
+  inset-inline-start: 19%;
+  block-size: 80.6%;
+}
+
+/* In the small picture of a page every size is a share of it. */
+.street-small {
+  z-index: 0;
+  block-size: 35%;
+}
+
+.street-small .street-houses {
+  block-size: 100%;
+}
+
+.street-small .street-mascot {
+  inset-inline-start: 3%;
+}

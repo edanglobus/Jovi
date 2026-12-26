@@ -28,6 +28,7 @@ import { useOwnerJob } from "../hooks/use-owner-job";
 import {
   closeJobButton,
   editJobButton,
+  type JobHolder,
   type OwnerJobRow,
   ownerJobStateCard,
   ownerJobView,
@@ -40,7 +41,9 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
   const owner = useOwnerJob(businessId, jobId);
   const [sheet, setSheet] = useState<Sheet>("shut");
 
-  const { job, share, timeZone } = owner;
+  const { job, share, timeZone, holder } = owner;
+  // It closes with a refusal and when an owner gets the job, and doesn't open again by itself.
+  if (sheet === "open" && (owner.state !== "ready" || holder === "owner")) setSheet("shut");
   // Before the other reads count: the API refuses the tech share of a closed job.
   if (job?.status === "done" && sheet === "shut") {
     return <Redirect href={pastJobRoute(jobId, businessId)} />;
@@ -62,7 +65,16 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
     );
   }
 
-  return <OpenJob job={job} share={share} timeZone={timeZone} sheet={sheet} onSheet={setSheet} />;
+  return (
+    <OpenJob
+      job={job}
+      share={share}
+      holder={holder}
+      timeZone={timeZone}
+      sheet={sheet}
+      onSheet={setSheet}
+    />
+  );
 }
 
 function Back() {
@@ -82,12 +94,14 @@ function Back() {
 function OpenJob({
   job,
   share,
+  holder,
   timeZone,
   sheet,
   onSheet,
 }: {
   job: JobDetail;
   share: JobPercentPreview;
+  holder: JobHolder;
   timeZone: string;
   sheet: Sheet;
   onSheet: (sheet: Sheet) => void;
@@ -95,7 +109,7 @@ function OpenJob({
   const router = useRouter();
   const { id: jobId, businessId } = job;
   const businesses = useSignedIn()?.businesses ?? {};
-  const view = ownerJobView(job, share.followPercent, { timeZone, now: new Date() });
+  const view = ownerJobView(job, share.followPercent, { timeZone, now: new Date() }, holder);
   const edit = editJobButton(job, businesses);
   const close = closeJobButton(job, businesses);
   const assign = whoTakesItRoute(job, businessId, businesses);
@@ -126,7 +140,7 @@ function OpenJob({
               key={row.key}
               row={row}
               first={index === 0}
-              onPress={row.key === "techShare" ? () => onSheet("open") : undefined}
+              onPress={row.opens ? () => onSheet("open") : undefined}
             />
           ))}
         </View>

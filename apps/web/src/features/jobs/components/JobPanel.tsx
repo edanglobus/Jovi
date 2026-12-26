@@ -7,11 +7,13 @@ import { JobDrawer, type JobDrawerProps } from "./JobDrawer";
 
 export type JobPanelProps = Pick<
   JobDrawerProps,
-  "timeZone" | "back" | "returnTo" | "isFromCustomer" | "onClose"
+  "timeZone" | "back" | "returnTo" | "isFromCustomer" | "otherBusiness" | "onClose"
 > & { view: JobPanelView };
 
 export function JobPanel({ view, ...place }: JobPanelProps) {
   const { openJob, documentsOf, canSeeCustomer, late: _, ...parts } = view;
+  // Their pages name the business when it isn't the first one, which they open by themselves.
+  const linkBusiness = place.otherBusiness?.id;
   return (
     <JobDrawer
       {...parts}
@@ -22,8 +24,18 @@ export function JobPanel({ view, ...place }: JobPanelProps) {
           ? undefined
           : (job) => (
               <Fragment key={job.id}>
-                <EstimateCard businessId={documentsOf} jobId={job.id} status={job.status} />
-                <InvoiceCard businessId={documentsOf} job={job} canSeeCustomer={canSeeCustomer} />
+                <EstimateCard
+                  businessId={documentsOf}
+                  jobId={job.id}
+                  status={job.status}
+                  linkBusiness={linkBusiness}
+                />
+                <InvoiceCard
+                  businessId={documentsOf}
+                  job={job}
+                  canSeeCustomer={canSeeCustomer}
+                  linkBusiness={linkBusiness}
+                />
               </Fragment>
             )
       }

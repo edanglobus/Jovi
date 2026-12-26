@@ -94,6 +94,7 @@ export function toOwnBody(
     leadSource: _source,
     urgent: _urgent,
     durationMinutes: _length,
+    taxBasisPoints: _tax,
     ...body
   } = toCreateBody(draft, options);
   return body;

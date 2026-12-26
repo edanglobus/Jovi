@@ -67,6 +67,7 @@ const job = (n: number) => ({
   payment_method: n % 7 === 0 ? null : "cash",
   unpaid_invoice: null,
   quoted_price_cents: null,
+  tax_basis_points: null,
   notes: null,
 });
 

@@ -20,7 +20,19 @@ const phone = vi.hoisted(() => {
     appStateListeners: new Set<(state: string) => void>(),
     /** The error every keychain read throws, or null. */
     readFail: null as Error | null,
+    /** The `fetch` our client gave auth-js last. */
+    authFetch: undefined as typeof fetch | undefined,
   };
+});
+vi.mock("@supabase/auth-js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@supabase/auth-js")>();
+  class AuthClient extends real.AuthClient {
+    constructor(options: ConstructorParameters<typeof real.AuthClient>[0]) {
+      super(options);
+      phone.authFetch = options.fetch as typeof fetch;
+    }
+  }
+  return { ...real, AuthClient };
 });
 vi.mock("expo-secure-store", () => ({
   getItemAsync: async (key: string) => {
@@ -425,5 +437,165 @@ describe("Is a session still saved (B512)", () => {
     const answer = await client.hasSavedSession().catch((error: unknown) => error);
 
     expect(answer).toBe(phone.readFail);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1140-upload-time-limits (B696), "Supabase calls".
+describe("A call that hangs (B696)", () => {
+  const LIMIT_MS = 30_000;
+
+  /**
+   * Dani is signed in unless `isNew`. Then calls to `path` wait `waitMs` (default: for ever), or with
+   * `noBody` answer at once with a body that never ends: Expo's fetch answers at the headers.
+   */
+  async function hanging(
+    path: string,
+    { isNew = false, waitMs = Number.POSITIVE_INFINITY, noBody = false } = {},
+  ) {
+    fakeServer();
+    const client = startNewClient(URL_HOSTED);
+    if (!isNew) await client.adoptSession(tokens("saved"));
+    await settle();
+    const people: (string | null)[] = [];
+    client.onSessionChange((session) => people.push(session?.userId ?? null));
+    await settle();
+    people.length = 0;
+    const answered = globalThis.fetch;
+    const held = { isOn: true, signals: [] as (AbortSignal | null | undefined)[] };
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      if (held.isOn && new URL(input).pathname.endsWith(`/${path}`)) {
+        held.signals.push(init?.signal);
+        if (noBody) return new Response(new ReadableStream());
+        await new Promise<void>((done) => {
+          if (Number.isFinite(waitMs)) setTimeout(done, waitMs);
+        });
+      }
+      return answered(input, init);
+    });
+    return { client, held, people };
+  }
+
+  /** What a call came to after `time`; "waits" when it is still on its way. */
+  async function endAfter<T>(time: number, call: Promise<T>): Promise<T | "waits"> {
+    let end: T | "waits" = "waits";
+    void call.then((value) => {
+      end = value;
+    });
+    await settle();
+    await vi.advanceTimersByTimeAsync(time);
+    await settle();
+    return end;
+  }
+
+  it.each([
+    ["that never answers", false],
+    ["whose body never comes", true],
+  ])(
+    "Given a refresh %s, when the limit is over, then the person stays signed in, the session is still saved, and a later refresh works",
+    async (_name, noBody) => {
+      const { client, held, people } = await hanging("token", { noBody });
+      const before = await client.getSession();
+
+      expect(await endAfter(LIMIT_MS, client.refreshSession())).toBeUndefined();
+
+      expect(held.signals[0]?.aborted).toBe(true);
+      expect(people).not.toContain(null);
+      expect(await client.hasSavedSession()).toBe(true);
+      expect(await client.getSession()).toEqual(before);
+      held.isOn = false;
+      await vi.advanceTimersByTimeAsync(2 * MINUTE);
+      await client.refreshSession();
+      expect((await client.getSession())?.accessToken).not.toBe(before?.accessToken);
+    },
+  );
+
+  it("Given a saved session that has expired and a refresh that never answers, when the app opens, then it goes on after the limit and the session is still saved", async () => {
+    const { held } = await hanging("token");
+    closeApp();
+    vi.setSystemTime(NOW.getTime() + 2 * HOUR);
+    const opened = startNewClient(URL_HOSTED);
+
+    expect(await endAfter(LIMIT_MS, opened.getSession())).toBeNull();
+
+    expect(await opened.hasSavedSession()).toBe(true);
+    held.isOn = false;
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
+    await settle();
+    expect(await opened.getSession()).toMatchObject({ userId: DANI });
+  });
+
+  it.each([
+    ["never answers", false],
+    ["answers with no end to its body", true],
+  ])(
+    'Given a code check that %s, when the limit is over, then it says "try again", not that the code is wrong',
+    async (_name, noBody) => {
+      const { client } = await hanging("verify", { isNew: true, noBody });
+
+      expect(await endAfter(LIMIT_MS, client.verifyCode(PHONE, CODE))).toEqual({
+        ok: false,
+        error: "verify_failed",
+      });
+    },
+  );
+
+  it("Given a code send that never answers, when the limit is over, then it fails", async () => {
+    const { client } = await hanging("otp", { isNew: true });
+
+    expect(await endAfter(LIMIT_MS, client.sendCode(PHONE))).toEqual({
+      ok: false,
+      error: "send_failed",
+    });
+  });
+
+  it("Given a session from a log in that Supabase never confirms, when the limit is over, then it is not kept and no one is signed in later", async () => {
+    const { client, people } = await hanging("user", { isNew: true });
+
+    expect(await endAfter(LIMIT_MS, client.adoptSession(tokens("adopted")))).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    await settle();
+    expect(people.filter((person) => person !== null)).toEqual([]);
+    expect(phone.keychain.size).toBe(0);
+  });
+
+  it("Given a slow answer inside the limit, then it is used", async () => {
+    const { client } = await hanging("user", { isNew: true, waitMs: LIMIT_MS - 1000 });
+
+    expect(await endAfter(LIMIT_MS, client.adoptSession(tokens("adopted")))).toBe(true);
+  });
+
+  it("Given a log out that Supabase never answers, when the limit is over, then it ends and the session is gone from the phone", async () => {
+    const { client, people } = await hanging("logout");
+
+    expect(await endAfter(LIMIT_MS, client.signOut())).toBeUndefined();
+
+    expect(people.at(-1)).toBeNull();
+    expect(phone.keychain.size).toBe(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1515-lost-answer-sign-up (B732), "A caller's stop signal".
+describe("A call its caller can stop (B732)", () => {
+  it("Given a Supabase call with a caller's signal, when the caller stops it, then the request is stopped", async () => {
+    fakeServer();
+    startNewClient(URL_HOSTED);
+    await settle();
+    let sent: AbortSignal | null | undefined;
+    vi.stubGlobal("fetch", (_input: string, init?: RequestInit) => {
+      sent = init?.signal;
+      return new Promise(() => undefined);
+    });
+    const caller = new AbortController();
+    // auth-js passes no signal of a caller today, so its `fetch` is called as it would.
+    const call = phone.authFetch?.(`${URL_HOSTED}/auth/v1/user`, { signal: caller.signal });
+    call?.catch(() => undefined);
+    await settle();
+    const before = sent?.aborted;
+
+    caller.abort();
+
+    expect(before).toBe(false);
+    expect(sent?.aborted).toBe(true);
   });
 });

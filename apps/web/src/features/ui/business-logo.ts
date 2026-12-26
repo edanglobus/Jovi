@@ -7,6 +7,8 @@ import {
   finishBusinessLogo,
   oneLine,
   startBusinessLogo,
+  stopAfter,
+  uploadLimitMs,
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { t } from "../../i18n";
@@ -34,16 +36,14 @@ export function fileProblem(file: { name: string; type: string; size: number }):
   return null;
 }
 
-/** PUTs the file to the signed link; true when Storage kept it. */
+/** PUTs the file to the signed link; true when Storage kept it. A caller with a `signal` stops it sooner. */
 async function put(url: string, file: File, signal: AbortSignal | undefined): Promise<boolean> {
   try {
-    const answer = await fetch(url, {
-      method: "PUT",
-      headers: { "Content-Type": file.type },
-      body: file,
-      ...(signal && { signal }),
-    });
-    return answer.ok;
+    const send = async (stop: AbortSignal) => {
+      const headers = { "Content-Type": file.type };
+      return (await fetch(url, { method: "PUT", headers, body: file, signal: stop })).ok;
+    };
+    return await stopAfter(uploadLimitMs(file.size), send, signal);
   } catch {
     return false;
   }

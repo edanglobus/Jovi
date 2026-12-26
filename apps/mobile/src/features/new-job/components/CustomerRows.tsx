@@ -63,6 +63,7 @@ export function CustomerRows({
         onChangeText={form.typeStreet}
         onFocus={() => setAddressLeft(false)}
         onBlur={() => setAddressLeft(true)}
+        {...(addresses.isOff && { hint: t("newJob.address.off") })}
         {...(isTown && { hint: t("newJob.address.noNumber") })}
         {...(isLastAddress(draft.street, customer) && { hint: t("newJob.address.lastUsed") })}
         error={errors.address}

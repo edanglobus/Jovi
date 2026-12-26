@@ -13,18 +13,33 @@ const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+const BOB = "0193b6a0-7c00-7000-8000-0000000000a3";
 const TIA = "0193b6a0-7c00-7000-8000-0000000000a2";
 const TOKEN = "0193b6a0-7c00-7000-8000-0000000000aa";
 
 const callers: Record<string, Caller> = {
   olive: { userId: OLIVE, businesses: { [BUSINESS]: ["job.create"] } },
   ann: { userId: ANN, businesses: { [BUSINESS]: ["job.accept"] } },
+  bob: { userId: BOB, businesses: { [OTHER_BUSINESS]: ["job.create"] } },
   // B435: a tech who may add a job.
   tia: { userId: TIA, businesses: { [BUSINESS]: ["job.accept", "job.add_own"] } },
 };
 
 // The live job.create check (jobs.check_job_create) passes unless a test says no.
-const liveAllows = () => createFakeDb(() => [{ check_job_create: null }]);
+const liveAllows = () => checkedDb(() => "taken");
+
+/** A database whose check of the paid feature (B678) answers `take`. */
+function checkedDb(
+  take: (businessId: unknown, key: unknown) => string,
+  area?: { lat: number | null; lng: number | null; text: string | null },
+) {
+  return createFakeDb((text, [businessId, , key]) => {
+    if (text.includes("billing.take")) return [{ answer: { outcome: take(businessId, key) } }];
+    if (text.includes("billing.give_back")) return [{ answer: { outcome: "given_back" } }];
+    if (area && text.includes("usual_area")) return [{ area }];
+    return [{ check_job_create: null }];
+  });
+}
 
 function setup(maps = createFakeMapsProvider(), db = liveAllows(), deps: Partial<AppDeps> = {}) {
   const app = createApp({
@@ -68,11 +83,7 @@ const downProvider = (reason: "unavailable" | "not_allowed") => {
 describe("address routes", () => {
   // Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B626)
   it("Given a business that works in Austin, when 'ave' is typed, then Austin's address comes before Brooklyn's", async () => {
-    const db = createFakeDb((sql) =>
-      sql.includes("usual_area")
-        ? [{ area: { lat: 30.27, lng: -97.74, text: null } }]
-        : [{ check_job_create: null }],
-    );
+    const db = checkedDb(() => "taken", { lat: 30.27, lng: -97.74, text: null });
     const { suggest } = setup(createFakeMapsProvider(), db);
 
     const found = (await (await suggest("ave")).json()) as { suggestions: { placeId: string }[] };
@@ -323,5 +334,198 @@ describe("address routes permissions", () => {
 
     expect(response.status).toBe(401);
     expect(maps.calls).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (The routes, A job never stops)
+describe("address search asks the check (B678)", () => {
+  const takes = (db: ReturnType<typeof createFakeDb>) =>
+    db.calls.filter((call) => call.text.includes("billing.take"));
+
+  /** One app whose vendor calls and log lines are kept. */
+  function watched(db: ReturnType<typeof createFakeDb>) {
+    const vendor = createFakeMapsProvider();
+    const asked: string[] = [];
+    const maps: typeof vendor = {
+      ...vendor,
+      suggest: async (input) => {
+        asked.push(input.text);
+        return vendor.suggest(input);
+      },
+      resolve: async (input) => {
+        asked.push(input.placeId);
+        return vendor.resolve(input);
+      },
+    };
+    const lines: string[] = [];
+    const errorReporter = createFakeErrorReporter();
+    const app = setup(maps, db, {
+      logger: createLogger("debug", {}, (line) => lines.push(line)),
+      errorReporter,
+    });
+    const ask = (which: "suggest" | "resolve", token = "olive") =>
+      which === "suggest" ? app.suggest("412 7th", token) : app.resolve("fake-412-7th-ave", token);
+    return { ...app, ask, asked, lines, errorReporter };
+  }
+
+  const both = ["suggest", "resolve"] as const;
+  const refusals = [
+    ["a business with no address search", "not_in_plan", 403, "feature_off"],
+    ["the limit is reached", "limit_reached", 503, "address_search_off"],
+    ["the feature is paused", "paused", 503, "address_search_off"],
+  ] as const;
+
+  it.each(both.flatMap((which) => refusals.map((one) => [which, ...one] as const)))(
+    "Given %s and %s (%s), when it is called by hand, then the answer is %i `%s` and no vendor is called",
+    async (which, _name, outcome, status, code) => {
+      const { ask, asked } = watched(checkedDb(() => outcome));
+
+      const response = await ask(which);
+
+      expect(response.status).toBe(status);
+      expect((await errorOf(response)).code).toBe(code);
+      expect(asked).toEqual([]);
+    },
+  );
+
+  it.each(both)(
+    "Given the check fails, when %s is called, then the answer is 503 `maps_unavailable` and no vendor is called",
+    async (which) => {
+      const { ask, asked } = watched(
+        checkedDb(() => {
+          throw new Error("connection lost");
+        }),
+      );
+
+      const response = await ask(which);
+
+      expect(response.status).toBe(503);
+      expect((await errorOf(response)).code).toBe("maps_unavailable");
+      expect(asked).toEqual([]);
+    },
+  );
+
+  it.each(both.flatMap((which) => refusals.map(([, outcome]) => [which, outcome] as const)))(
+    "Given a refusal of the check (%s, `%s`), when it is logged, then it is no error and the line has no address, token or place",
+    async (which, outcome) => {
+      const { ask, lines, errorReporter } = watched(checkedDb(() => outcome));
+
+      await ask(which);
+
+      const said = lines
+        .map((line) => JSON.parse(line) as { severity: string; message: string; code?: string })
+        .filter((line) => !["INFO", "DEBUG"].includes(line.severity));
+      expect(new Set(said.map((line) => line.severity))).toEqual(new Set(["WARNING"]));
+      // One line says why; the other one is the access line every refused request has.
+      expect(said.filter((line) => !/^request /.test(line.message))).toEqual([
+        expect.objectContaining({
+          code: outcome === "not_in_plan" ? "feature_off" : "address_search_off",
+        }),
+      ]);
+      expect(errorReporter.captured).toEqual([]);
+      const logged = lines.join("\n");
+      for (const secret of ["412 7th", "7th-ave", TOKEN]) expect(logged).not.toContain(secret);
+    },
+  );
+
+  it("Given a caller with no right, or over the limit per minute, when they ask, then nothing is counted; each other call asks once, with the session token", async () => {
+    const { suggest, resolve, db } = watched(checkedDb(() => "taken"));
+
+    await suggest("412 7th", "ann");
+    await resolve("fake-412-7th-ave", "ann");
+    await suggest("412 7th", "olive", OTHER_BUSINESS);
+    const refused = takes(db).length;
+    for (let i = 0; i < 61; i++) await resolve("fake-412-7th-ave");
+
+    expect(refused).toBe(0);
+    expect(takes(db)).toHaveLength(60);
+    expect(takes(db)[0]).toMatchObject({
+      userId: OLIVE,
+      params: [BUSINESS, "address_search", TOKEN, 1],
+    });
+  });
+
+  it("Given a person whose live right was taken away, when they ask, then nothing is counted", async () => {
+    let isRefused = true;
+    const db = createFakeDb((text) => {
+      if (text.includes("billing.take")) return [{ answer: { outcome: "taken" } }];
+      if (isRefused) throw dbRefused();
+      return [{ check_job_create: null }];
+    });
+    const { suggest } = watched(db);
+
+    await suggest("412 7th");
+    const whileRefused = takes(db).length;
+    isRefused = false;
+    await suggest("412 7th");
+
+    expect([whileRefused, takes(db).length]).toEqual([0, 1]);
+  });
+
+  it("Given business A at its limit, when business B searches, then B gets suggestions", async () => {
+    const { suggest, asked } = watched(
+      checkedDb((businessId) => (businessId === BUSINESS ? "limit_reached" : "taken")),
+    );
+
+    const ofA = await suggest("412 7th");
+    const ofB = await suggest("412 7th", "bob", OTHER_BUSINESS);
+
+    expect([ofA.status, ofB.status]).toEqual([503, 200]);
+    const { suggestions } = (await ofB.json()) as { suggestions: unknown[] };
+    expect(suggestions.length).toBeGreaterThan(0);
+    expect(asked).toEqual(["412 7th"]);
+  });
+
+  it.each(both)(
+    "Given a tech at the limit, when they search in Add a job (%s), then no answer names a plan or a limit",
+    async (which) => {
+      const answersFor = async (outcome: string) => {
+        const response = await watched(checkedDb(() => outcome)).ask(which, "tia");
+        const { error } = (await response.json()) as Partial<ApiError>;
+        return { status: response.status, code: error?.code, message: error?.message };
+      };
+
+      const atLimit = await answersFor("limit_reached");
+      const paused = await answersFor("paused");
+
+      expect(atLimit).toMatchObject({ status: 503, code: "address_search_off" });
+      // The same words, so no answer tells which.
+      expect(paused).toEqual(atLimit);
+      expect(atLimit.message).not.toMatch(/limit|plan|month|paused|upgrade/i);
+    },
+  );
+
+  const austin = { lat: null, lng: null, text: "Austin" };
+
+  it("Given a business with no point yet, when its usual area is looked up, then that search asks the check too, once for both calls", async () => {
+    const { suggest, db } = watched(checkedDb(() => "taken", austin));
+
+    const response = await suggest("ave");
+
+    const { suggestions } = (await response.json()) as { suggestions: { placeId: string }[] };
+    expect(suggestions[0]?.placeId).toBe("fake-9-oak-ave");
+    // Its two calls have one key of their own, so they count as one search.
+    const [first, ...area] = takes(db).map((call) => call.params[2]);
+    expect(first).toBe(TOKEN);
+    expect(area).toHaveLength(2);
+    expect(new Set(area).size).toBe(1);
+    expect(area[0]).not.toBe(TOKEN);
+  });
+
+  it("Given the last search of the month, when an address is typed, then the person's search takes it, and only the order of the list is lost", async () => {
+    const counted = new Set<unknown>();
+    const oneLeft = (_business: unknown, key: unknown) => {
+      if (counted.size === 0) counted.add(key);
+      return counted.has(key) ? "taken" : "limit_reached";
+    };
+    const { suggest, asked } = watched(checkedDb(oneLeft, austin));
+
+    const response = await suggest("ave");
+
+    expect(response.status).toBe(200);
+    const { suggestions } = (await response.json()) as { suggestions: unknown[] };
+    expect(suggestions).toHaveLength(3);
+    expect([...counted]).toEqual([TOKEN]);
+    expect(asked).toEqual(["ave"]);
   });
 });

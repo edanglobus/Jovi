@@ -23,6 +23,7 @@ const savedJob = {
   scheduled_at: "2026-12-14T15:00:00+00:00",
   urgent: true,
   quoted_price_cents: 15000,
+  tax_basis_points: null,
   lead_source: "google",
   notes: "Gate 42",
   custom_fields: { car_make: "Honda" },
@@ -72,6 +73,7 @@ describe("jobs repo", () => {
         scheduledAt: "2026-12-14T15:00:00.000Z",
         urgent: true,
         quotedPriceCents: 15000,
+        taxBasisPoints: null,
         leadSource: "google",
         notes: "Gate 42",
         customFields: { car_make: "Honda" },
@@ -108,6 +110,8 @@ describe("jobs repo", () => {
       JSON.stringify({ car_make: "Honda" }),
       false,
       // No length sent: the database takes the job type's.
+      null,
+      // No tax rate sent.
       null,
     ]);
   });

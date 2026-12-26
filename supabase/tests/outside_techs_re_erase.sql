@@ -1,10 +1,11 @@
 -- B652: a removed outside tech stays gone after a restore.
 -- Spec: agent-os/specs/2026-12-25-2200-job-by-link/b652.md ("Erase, and replay after a restore").
 -- An older copy is made by putting the values back with triggers off, like a dump restore.
+-- B714: the same after the timer of a closed business (agent-os/specs/2026-12-26-1130-outside-techs-erased).
 -- platform.re_erase runs as the database owner. With real dumps: scripts/restore/restore.db.test.mjs.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(8);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b652 re-erase ' || name)::uuid $$;
@@ -140,6 +141,55 @@ select results_eq(
   $$select answer, pg_temp.state_of(nell) from wiped, saved$$,
   $$values ('true', '- - 45 deleted t t accepted 0 waiting 0')$$,
   'Given the monthly backup lists everyone as a deleted account, when an outside tech''s account data is erased, then their name and phone are gone'
+);
+
+-- B714: Key Pro here is business k. It closed 31 days ago, and the timer erased its Otis.
+insert into identity.businesses (id, name, time_zone, default_tech_percent) values
+  (pg_temp.id('k'), 'Key Pro', 'America/New_York', 40);
+create temp table closed as
+  select (identity.outside_tech_to_send(pg_temp.id('k'), null, 'Otis', '+15556549001', 45::smallint) ->> 'tech_id')::uuid as otis;
+select identity.close_business(pg_temp.id('k'), null, now() - interval '31 days');
+create temp table timer as select pg_temp.value_of('select identity.erase_closed_outside_techs(500)') as answer;
+
+-- The copy: he is there again, and the business is open or closed. The lists stay.
+create function pg_temp.copy_of(closed_at timestamptz) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update identity.businesses set deleted_at = closed_at where id = pg_temp.id('k');
+  update identity.users set deleted_at = null where id = (select otis from closed);
+  update identity.outside_techs set name = 'Otis', phone = '+15556549001', deleted_at = null
+   where user_id = (select otis from closed);
+  set local session_replication_role = origin;
+end
+$$;
+create function pg_temp.key_pro() returns text language sql as $$
+  select concat_ws(' ', case when b.deleted_at is null then 'open' when b.deleted_at = now() - interval '31 days' then 'closed'
+                             else 'closed at another time' end, coalesce(o.name, '-'), coalesce(o.phone, '-'))
+    from identity.businesses b join identity.outside_techs o on o.business_id = b.id where b.id = pg_temp.id('k')
+$$;
+create temp table replays (n integer primary key, step text, erased integer, key_pro text);
+select pg_temp.copy_of(null);
+insert into replays values (1, 'copy', null, pg_temp.key_pro());
+insert into replays values (2, 'replayed', platform.re_erase(), null);
+update replays set key_pro = pg_temp.key_pro() where n = 2;
+select pg_temp.copy_of(now() - interval '31 days');
+insert into replays values (3, 'copy', null, pg_temp.key_pro());
+insert into replays values (4, 'replayed', platform.re_erase(), null);
+update replays set key_pro = pg_temp.key_pro() where n = 4;
+insert into replays values (5, 'replayed twice', platform.re_erase(), null);
+update replays set key_pro = pg_temp.key_pro() where n = 5;
+
+select results_eq(
+  $$select t.answer, r.step, r.erased, r.key_pro from timer t, replays r where r.n <= 2 order by r.n$$,
+  $$values ('1', 'copy', null::integer, 'open Otis +15556549001'), ('1', 'replayed', 2, 'closed - -')$$,
+  'Given a copy from before the close, when the replay runs, then Key Pro is closed and Otis has no name and no phone'
+);
+
+select results_eq(
+  $$select t.answer, r.step, r.erased, r.key_pro from timer t, replays r where r.n > 2 order by r.n$$,
+  $$values ('1', 'copy', null::integer, 'closed Otis +15556549001'), ('1', 'replayed', 1, 'closed - -'),
+           ('1', 'replayed twice', 0, 'closed - -')$$,
+  'Given a copy from after the close and before the erase, when the replay runs, then Otis has no name and no phone, and a second replay answers 0'
 );
 
 select * from finish();

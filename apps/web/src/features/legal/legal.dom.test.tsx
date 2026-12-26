@@ -298,6 +298,7 @@ describe("the facts (B325)", () => {
     "auth-session/supabase": "Supabase",
     "email/resend": "Resend",
     "leaked-passwords/pwned-passwords": "Have I Been Pwned",
+    "maps/counted": null,
     "maps/google": "Google Maps",
     "pdf/any-script": null,
     "pdf/fonts": null,
@@ -384,5 +385,23 @@ describe("permissions (B325)", () => {
 
     expect(page()).toBe("loading");
     expectPage(path);
+  });
+});
+
+// B722. Spec: agent-os/specs/2026-12-26-1300-customer-reply-address
+describe("the Privacy Policy and customer replies (B722)", () => {
+  it("Given the Privacy Policy, then it says that customer emails carry the owner's login email, so the customer can see it, and replies go there, that Resend gets it, and that estimates are emailed too", async () => {
+    await open("/privacy");
+
+    expect(words()).toContain(
+      "These emails carry the email the business's owner logs in with, so the customer can see it. Replies go there.",
+    );
+    expect(words()).toContain(
+      "sends our emails, so it gets the email address, the owner's email for replies, and what the email says, with an invoice's PDF",
+    );
+    const emails = words().slice(words().indexOf("to email its customers"));
+    expect(emails.slice(0, emails.indexOf("They go only"))).toContain("estimate");
+    const still = words().slice(words().indexOf("Receipts"));
+    expect(still.slice(0, still.indexOf("still come"))).toContain("estimate");
   });
 });

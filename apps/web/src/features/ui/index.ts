@@ -38,8 +38,10 @@ export {
   changeText,
   correctionCents,
   correctionErrorText,
+  priceAndTax,
   readCorrectionPreview,
   saveCorrection,
+  withTax,
 } from "./correction";
 export { customerEmailQuery } from "./customer-email";
 export { DayField, TimeField, timeOptions } from "./DayTimeFields";
@@ -127,6 +129,7 @@ export { PanelCheck, type PanelCheckProps } from "./PanelCheck";
 export { PercentStepper } from "./PercentStepper";
 export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
 export { PricedItems, TaxAndNote } from "./PricedFields";
+export { pageBusiness } from "./page-business";
 export { heldState, type PageState, pageState, type QueryView, showsData } from "./page-state";
 export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
@@ -159,6 +162,7 @@ export {
 } from "./styles";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
+export { taxRateQuery } from "./tax-rate";
 export { EXAMPLE_WORDS, exampleShares } from "./tech-share";
 export { daysOffText, offThroughText, useTimeOff } from "./time-off";
 export { ConflictBanner, LeaveCheck } from "./Unsaved";
@@ -180,3 +184,4 @@ export { useVisible } from "./use-visible";
 // After a refused read (B566): what the query client can't drop.
 export { useUnlessRefused, useWasRefused, withDay } from "./use-was-refused";
 export { WaitingEmail } from "./WaitingEmail";
+export { BackLink, JobsLink } from "./way-back";

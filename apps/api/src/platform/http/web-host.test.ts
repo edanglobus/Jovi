@@ -25,6 +25,7 @@ beforeAll(() => {
   mkdirSync(join(webDir, "assets"), { recursive: true });
   writeFileSync(join(webDir, "index.html"), INDEX);
   writeFileSync(join(webDir, "assets", "index-abc123.js"), SCRIPT);
+  writeFileSync(join(webDir, "look.js"), "(() => {})();");
   writeFileSync(join(webDir, "favicon.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
   // The build ships public/config.json for local use; the API's answer must win (HW11).
   writeFileSync(join(webDir, "config.json"), '{"EXPO_PUBLIC_APP_ENV":"local"}');
@@ -136,6 +137,18 @@ describe("pages and files", () => {
     }
   });
 
+  // B673: /look.js sets the look before the first paint; an old copy for an hour would flash.
+  it("Given the web has a new version, when GET /look.js, then the browser asks again each time (no-cache); another file with no hash stays for an hour", async () => {
+    const app = appWith(devEnv);
+
+    const look = await app.request("/look.js");
+    const icon = await app.request("/favicon.svg");
+
+    expect(look.headers.get("content-type")).toMatch(/javascript/);
+    expect(look.headers.get("cache-control")).toBe("no-cache");
+    expect(icon.headers.get("cache-control")).toBe("public, max-age=3600");
+  });
+
   it("HW4. Given a web folder, when GET /assets/index-abc123.js, then it answers the file as JavaScript with cache-control: public, max-age=31536000, immutable", async () => {
     const response = await appWith(devEnv).request("/assets/index-abc123.js");
 
@@ -207,6 +220,18 @@ describe("pages and files", () => {
     const app = appWith(devEnv);
 
     for (const path of ["/e", "/e/", "/e/nope", "/e/nope/more"]) {
+      const response = await app.request(path);
+
+      expect(response.status, path).toBe(404);
+      expect(await response.text(), path).not.toBe(INDEX);
+    }
+  });
+
+  // B654. Spec: agent-os/specs/2026-12-25-2200-job-by-link/b654.md
+  it("Given the owner web is hosted, when `/j`, `/j/` or an unknown path under it is asked for, then the API answers, never the web page", async () => {
+    const app = appWith(devEnv);
+
+    for (const path of ["/j", "/j/", "/j/nope", "/j/nope/more", "/j/nope/accept"]) {
       const response = await app.request(path);
 
       expect(response.status, path).toBe(404);

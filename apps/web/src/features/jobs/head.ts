@@ -39,14 +39,19 @@ const whenFact = ({ start, plannedStart }: JobListItem, timeZone: string, now: D
       })
     : dayTime(start, timeZone, now);
 
-/** "Car key · Today, 3:00 PM · about 1 hr · Dani Reyes"; the length only while the job is open. */
+/**
+ * "Car key · Today, 3:00 PM · about 1 hr · Dani Reyes"; the length only while the job is open.
+ * `otherBusiness`: the name of a business that isn't the page's, said first (B708).
+ */
 export function panelFacts(
   job: JobListItem,
   detail: HeadDetail,
   timeZone: string,
   now: Date,
+  otherBusiness: string | null = null,
 ): string {
   return [
+    otherBusiness,
     customerName(job, detail) === null ? null : job.jobType.name,
     whenFact(job, timeZone, now),
     detail && isJobOpen(job.status) ? aboutLength(detail.durationMinutes) : null,

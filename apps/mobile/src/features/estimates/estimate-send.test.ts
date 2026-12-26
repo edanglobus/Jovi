@@ -358,7 +358,7 @@ describe("a new version", () => {
 
 describe("decided by hand", () => {
   it.each(["draft", "sent", "expired"] as const)(
-    "Given a %s estimate with items, when Mark approved is pressed, then the card asks with the total, says it becomes the job's price and can't be undone, and Confirm is off until a way is picked",
+    "Given a %s estimate with items, when Mark approved is pressed, then the card asks with the total, says it becomes the job's price and tax, and can't be undone, and Confirm is off until a way is picked",
     async (status) => {
       const page = await openAs(status);
       await page.press("Mark approved");
@@ -372,7 +372,7 @@ describe("decided by hand", () => {
       }
 
       expect(words).toContain("Mark E-1007 approved for $469.81?");
-      expect(words).toContain("This becomes the job's price and can't be undone.");
+      expect(words).toContain("This becomes the job's price and tax, and can't be undone.");
       expect(before).toBe(true);
       expect(after).toEqual([false, false, false]);
       expect(api.writes()).toEqual([]);

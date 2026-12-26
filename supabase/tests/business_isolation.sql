@@ -357,6 +357,12 @@ begin
                  select id, 'texts', 'iso', 'taken', 1, 1, now() from identity.businesses
                   where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
   end if;
+  -- B679: the history of changes. A row for everyone has no business; these two have one.
+  if to_regclass('billing.admin_changes') is not null then
+    execute $q$insert into billing.admin_changes (business_id, what, before, after, reason)
+                 select id, 'feature.texts', '{}', '{}', 'isolation' from identity.businesses
+                  where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
 end
 $$;
 -- dispatch.job_links (B653): one link per offer of a person with no login; no role reads it, only
@@ -770,9 +776,12 @@ select is(
         'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer,boolean)',
+        'dispatch.accept_job_link(bytea,bytea,text)', -- B654
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
+        'dispatch.decline_job_link(bytea)', -- B654
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.job_link_page(bytea,bytea)', -- B654
         'dispatch.job_links_of(uuid,uuid)', -- B653
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
@@ -858,7 +867,7 @@ select is(
         'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.team_members(uuid)',
-        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean)',
+        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean,boolean)',
         'identity.user_id_by_phone(text)', 'identity.user_login_by_email(text)',
         'identity.user_login_by_username(text)', 'identity.user_login_email_taken(text)',
         'identity.user_login_of(uuid)',
@@ -876,7 +885,7 @@ select is(
         'jobs.corrected_job(uuid,uuid)',
         'jobs.correction_peek(uuid,uuid)',
         'jobs.create_estimate(uuid,uuid,jsonb)',
-        'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
+        'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer,integer)',
         'jobs.decide_estimate(uuid,uuid,text,text)', -- B533
         'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
@@ -933,6 +942,7 @@ select is(
         'messaging.register_push_token(text,uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
         'messaging.remove_push_token(text)',
+        'messaging.reply_address(uuid)',
         'messaging.review_request_email(uuid,uuid)',
         'messaging.set_quiet_hours(uuid,time without time zone,time without time zone)',
         'messaging.set_setting(uuid,text,boolean)',

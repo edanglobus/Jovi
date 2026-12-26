@@ -7,6 +7,7 @@ import type { Context, Hono } from "hono";
 import { AppError, notFound, rateLimited } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
 import type { Limiter } from "../../../../platform/rate-limit";
+import { addressSearchOff, featureOff } from "../../../billing";
 import type { AddressLookupFailure } from "../../application/ports";
 import type { resolveAddress } from "../../application/resolve-address";
 import type { suggestAddresses } from "../../application/suggest-addresses";
@@ -16,7 +17,9 @@ export interface AddressRouteDeps {
   resolveAddress: ReturnType<typeof resolveAddress>;
 }
 
-const mapsUnavailable = (c: Context<AppEnv>, reason: AddressLookupFailure) => {
+const lookupFailed = (c: Context<AppEnv>, reason: AddressLookupFailure) => {
+  if (reason === "not_in_plan") return featureOff();
+  if (reason === "search_off") return addressSearchOff();
   // not_allowed is our key or its limits: a config problem worth an alert.
   const logger = c.get("logger");
   if (reason === "not_allowed") logger.error("maps call failed", { reason });
@@ -40,7 +43,7 @@ export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps, pe
       text: body.text,
       sessionToken: body.sessionToken,
     });
-    if (!found.ok) throw mapsUnavailable(c, found.error);
+    if (!found.ok) throw lookupFailed(c, found.error);
     return { suggestions: found.value };
   });
 
@@ -51,7 +54,7 @@ export function mountAddressRoutes(app: Hono<AppEnv>, deps: AddressRouteDeps, pe
       placeId: body.placeId,
       sessionToken: body.sessionToken,
     });
-    if (!found.ok) throw mapsUnavailable(c, found.error);
+    if (!found.ok) throw lookupFailed(c, found.error);
     if (!found.value) throw notFound("not_found", "Not found");
     return { address: found.value };
   });

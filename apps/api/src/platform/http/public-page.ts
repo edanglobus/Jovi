@@ -1,9 +1,13 @@
-// The parts every page a customer opens from an email shares: receipt (B126) and estimate (B333).
-// Tiny HTML, no login, no script. The link token is never logged.
+// The parts the pages with no login share: receipt (B126), estimate (B333) and a job's link (B654).
+// Tiny HTML, no script. The link token is never logged.
 import { PRODUCT_NAME, usPhoneText } from "@jovi/shared";
 import type { Context } from "hono";
-import { escapeHtml } from "../../../../platform/html";
-import type { AppEnv } from "../../../../platform/http";
+import { routePath } from "hono/route";
+import { isConnectionLost } from "../db";
+import { escapeHtml } from "../html";
+import type { ErrorReporter } from "../monitoring";
+import type { AppEnv } from "./context";
+import { toAppError } from "./errors";
 
 const csp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 
@@ -26,12 +30,29 @@ const headers = ({ images = [], form = false }: HeaderNeeds) => ({
   ].join("; "),
 });
 
+export type PageStatus = 200 | 400 | 403 | 404 | 409 | 410 | 413 | 422 | 503;
+
 export const answerPage = (
   c: Context<AppEnv>,
-  status: 200 | 400 | 404 | 409 | 410 | 413 | 503,
+  status: PageStatus,
   html: string,
   needs: HeaderNeeds = {},
 ) => c.body(html, status, headers(needs));
+
+/** After a press that worked: loading the page again never repeats it. */
+export function seePage(c: Context<AppEnv>, path: string) {
+  const {
+    "Cache-Control": cache,
+    "Referrer-Policy": referrer,
+    "X-Robots-Tag": robots,
+  } = headers({});
+  return c.body(null, 303, {
+    Location: path,
+    "Cache-Control": cache,
+    "Referrer-Policy": referrer,
+    "X-Robots-Tag": robots,
+  });
+}
 
 const style = [
   "body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;color:#1f2933;background:#f6f7f9}",
@@ -75,11 +96,12 @@ const mark = (business: PageBusiness, logoUrl: string | null) =>
     ? `<img class="logo" src="${escapeHtml(logoUrl)}" alt="" width="48" height="48">`
     : `<div class="badge" aria-hidden="true">${escapeHtml(initials(business.name))}</div>`;
 
-export function businessHeader(business: PageBusiness, logoUrl: string | null) {
+/** `action` is HTML we wrote, at the end of the line: a Call link. */
+export function businessHeader(business: PageBusiness, logoUrl: string | null, action = "") {
   const { name, phone, city, region } = business;
   const place = city && region ? `${city}, ${region}` : null;
   const reach = [phone && usPhoneText(phone), place].filter(Boolean).join(" · ");
-  return `<div class="biz">${mark(business, logoUrl)}<div><div class="name">${escapeHtml(name)}</div>${reach ? `<div class="muted">${escapeHtml(reach)}</div>` : ""}</div></div>`;
+  return `<div class="biz">${mark(business, logoUrl)}<div><div class="name">${escapeHtml(name)}</div>${reach ? `<div class="muted">${escapeHtml(reach)}</div>` : ""}</div>${action}</div>`;
 }
 
 export const poweredBy = `<footer class="muted">Powered by ${PRODUCT_NAME}</footer>`;
@@ -91,3 +113,39 @@ export const messageBody = (
   shown?: { business: PageBusiness; logoUrl: string | null },
 ) =>
   `${shown ? businessHeader(shown.business, shown.logoUrl) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(line)}</p>${poweredBy}`;
+
+/** The one value of a field in a posted form. Null: none, given twice, or not a form post. */
+export async function formValue(c: Context<AppEnv>, field: string): Promise<string | null> {
+  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (type !== "application/x-www-form-urlencoded") return null;
+  const [value, ...more] = new URLSearchParams(await c.req.text()).getAll(field);
+  return value !== undefined && more.length === 0 ? value : null;
+}
+
+/**
+ * Runs a page's work; a database that is down answers `down`, a page and not JSON. The error handler
+ * never sees that 503, so it is logged and reported here, by the page's `name`. Never the token.
+ */
+export async function orDownPage(
+  c: Context<AppEnv>,
+  { name, errorReporter }: { name: string; errorReporter: ErrorReporter },
+  work: () => Promise<Response>,
+  down: () => Response,
+): Promise<Response> {
+  try {
+    return await work();
+  } catch (error) {
+    const appError = toAppError(error);
+    if (!isConnectionLost(error) && appError.kind !== "unavailable") throw error;
+    const original = appError.cause ?? appError;
+    const context = { requestId: c.get("requestId"), route: routePath(c, -1) };
+    c.get("logger").error(`${name} without the database`, {
+      code: appError.code,
+      route: context.route,
+      error: original,
+    });
+    errorReporter.capture(original, context);
+    c.set("errorReported", true);
+    return down();
+  }
+}

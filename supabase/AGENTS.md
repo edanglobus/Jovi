@@ -84,6 +84,9 @@
   call. Who has what is only in `billing.rules_of`. Lock order: key row, month row, day row. The day row is one
   for every business, so never call them inside a longer transaction. A new business gets its plan by the
   trigger `start_plan`. pg_cron `delete-old-usage-keys` (`23 4 * * *`) deletes keys after 35 days
+- The switch and the number a day (B679): change them only with `billing.set_feature`, granted to no one (runbook in
+  `infra/README.md`), or there is no history. `billing.admin_changes` is that history, append-only for the owner too; no
+  role reads it. `take_at` writes one `PaidFeatureDayFull` a day per feature (`usage_days.full_at`)
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`
@@ -196,7 +199,10 @@
   `messaging.evening_summary` (`jovi_api`, door `jobs.day_summary` granted to no one, day marked
   in `messaging.evening_summaries`) and pushes the words. `give-up-exports` (`7-57/10 * * * *`, B173)
   runs `analytics.give_up_exports()`: `building` exports past 60 minutes become `failed`, filters
-  cleared (a parked or dropped item never ends them). One-off timed sends are queue items, not cron
+  cleared (a parked or dropped item never ends them). `erase-closed-outside-techs` (`11 4 * * *`, B714)
+  runs `identity.erase_closed_outside_techs(500)`, granted to no one: 30 days after a business closed, its
+  outside techs are erased as a removal by hand does. One that fails leaves a warning (ids and SQLSTATE) and is tried
+  again the next night, the others go on. One-off timed sends are queue items, not cron
   jobs (B201): SQL inserts into `platform.queue` directly (no requester, no `queue_kinds` row) with
   `run_at` as the schedule. Remove a job with `cron.unschedule(name)` (stubbed). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
@@ -230,7 +236,9 @@
 - A customer's saved email (B496): without `job.create`, `jobs.save_customer_email` only fills an empty one and
   always answers `saved`, so nobody learns there was one. A new way to save it for a tech uses the door
   `customers.fill_email`, never `customers.set_email`. Who typed it (B596) is `customers.email_added_by` (granted
-  to no one), from `audit.log`: a rename of `customers.customers.email` or `jobs.tech_adds.filled` changes it too
+  to no one), from `audit.log`: a rename of `customers.customers.email` or `jobs.tech_adds.filled` changes it too.
+  Office or tech is asked of their newest membership, live or ended (`identity.last_role_can`, B699, display only,
+  granted to no one): `platform.person_can` says no for everyone who left
 - A job a tech added (B435): `jobs.add_own_job`, `jobs.undo_own_job` (`jovi_api`, `job.add_own` live) and
   `messaging.tell_job_added` (no caller, queue). `jobs.tech_adds` (no grant) keeps what they typed. Nothing
   the adder reads may tell that the business knew the phone: `jobs.my_typed_contacts` is the rule, granted
@@ -270,8 +278,12 @@
   `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one.
   `unpaid` (B590) is `jobs.unpaid_waiting`: done jobs' invoices sent over 7 business days ago (`UNPAID_NEW_DAYS`),
   null without `job.close`. Never a `needs_you` reason: an installed app fails on one it doesn't know
-- Tax rate (B487): `identity.businesses.tax_basis_points` is only what a new estimate's form starts with. Nothing in
-  `jobs` or `documents` reads it: a saved estimate or invoice keeps its own
+- Tax rate (B487): `identity.businesses.tax_basis_points` is what a new job's or estimate's form starts with, and an
+  invoice for an open job with no rate of its own (`identity.saved_tax_rate`). A saved job, estimate or invoice keeps its own
+- Tax on a job (B718): a price never has the tax in it. `jobs.jobs` keeps `tax_basis_points`, and from the close `tax_cents`
+  and who kept it (`tech_shares_tax`, the business's setting that day: a later change or fix never moves it). The shares still
+  add up to the price; `jobs.tech_move_cents` is the one place that adds the tax to the tech's ledger move. An approved
+  estimate sets the price (its subtotal) and the rate
 - Setup answers (B537): `identity.businesses.trade` (the first one stays, unless it was `other`; only
   `identity.create_business` writes it) and `works_alone` (`identity.update_business`), null when not
   known. `analytics.get_started_needed` (`jovi_api`) is `analytics.get_started` without the two steps
@@ -349,7 +361,12 @@
   `edit_outside_tech`, `remove_outside_tech` for `jovi_api`, each right live). Read a name with
   `identity.member_name`, never from `identity.users`. They are in no list built from memberships, and
   `messaging.record` writes them no notice. New ones come only from `identity.outside_tech_to_send`,
-  granted to no one: it checks no right, so its caller must
+  granted to no one: it checks no right, so its caller must.
+  They can't be a member (B714): `memberships_login_fkey` refuses them (23503) for every role. A business
+  closed for 30 days loses their names and phones (cron above). The time counts from `businesses.deleted_at`,
+  so an undo of a close sets it to null, which stops the timer. After a restore that is not enough:
+  `identity.closed_businesses` still lists the first close, and `platform.re_erase()` closes the business again at
+  that time. The undo (B387) must take the close off the replay too
 - Job links (B653, ADR 0024): `dispatch.job_links` is one row per link, the token only as SHA-256 (RLS on, no
   policy; `dispatch.send_link`, `renew_link`, their `_again` for a repeat of a key, `job_links_of` and `stop_link`
   for `jovi_api`, rights live). The offer decides: write `job_offers.answer` and the trigger `end_links_with_offer`
@@ -358,6 +375,11 @@
   job, offer, link. After closing an offer with no accept call `dispatch.need_tech_again`. `ended_at` null does not mean open:
   the timer can be a minute late, so check `ends_at` too (null: accepted). The newest link of a person is the
   highest id, not `created_at` (a send that waited started earlier). `end-old-job-links` (`* * * * *`) runs `dispatch.end_old_links(200)`
+- The page of a job link (B654): `dispatch.job_link_page`, `accept_job_link` and `decline_job_link` (`jovi_api`, no
+  caller, 42501 with one; only SHA-256 hashes come in). What a link shows is decided only in `dispatch.link_view`, granted
+  to no one: add facts there, never in the HTML. `accepted_at` and `job_percent_before` of a link are what Accept left;
+  `end_links_with_offer` puts the percent back when the job leaves them, and `renew_link` copies both. A wrong try is an
+  answer, never an exception, or it is not counted
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

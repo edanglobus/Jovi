@@ -101,6 +101,7 @@ const job = (n: number) => ({
   payment_method: "cash",
   unpaid_invoice: null,
   quoted_price_cents: null,
+  tax_basis_points: null,
   notes: null,
 });
 

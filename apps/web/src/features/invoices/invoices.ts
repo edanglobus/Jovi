@@ -24,7 +24,9 @@ export const paidNotice = ({ status, number }: Invoice): LineNotice =>
     ? { kind: "done", line: t("invoices.markedPaid", { number }) }
     : { kind: "refused", line: t("invoices.refused.notPaid") };
 
-export const invoiceHref = (jobId: string): string => `/jobs/${encodeURIComponent(jobId)}/invoice`;
+/** `businessId` only when it isn't the one the page opens by itself (B708). */
+export const invoiceHref = (jobId: string, businessId?: string): string =>
+  `/jobs/${encodeURIComponent(jobId)}/invoice${businessId ? `?business=${businessId}` : ""}`;
 
 /** "Dec 22, 2026" by the business's day. */
 export const dayText = (at: string, timeZone: string): string =>

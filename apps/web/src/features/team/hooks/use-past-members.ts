@@ -26,6 +26,9 @@ export function usePastMembers(
   businessId: string | null,
   isRefused: boolean,
   onLost: () => void,
+  /** It failed after a refusal closed its confirm: the page says so (B700). */
+  onHiddenFailure: (code: string, userId: string) => void,
+  onErased: (userId: string) => void,
 ): PastMembersView {
   const queryClient = useQueryClient();
   const [erasing, setErasing] = useState<Target | null>(null);
@@ -65,6 +68,7 @@ export function usePastMembers(
     mutationFn: (target: Target) => eraseData(target.businessId, target.userId),
     onSuccess: (_answer, target) => {
       void queryClient.invalidateQueries({ queryKey: teamKey(target.businessId) });
+      if (target.businessId === businessId) onErased(target.userId);
       if (!isOpenNow(target)) return;
       isErased.current = true;
       open(null);
@@ -72,6 +76,8 @@ export function usePastMembers(
     onError: (error, target) => {
       if (target.businessId !== businessId) return;
       const code = codeOf(error) ?? "internal_error";
+      // The person's own close clears `openNow`, a refusal doesn't.
+      if (isOpenNow(target) && erasing === null) onHiddenFailure(code, target.userId);
       if (isGoneCode(code)) {
         open(null);
         onLost();

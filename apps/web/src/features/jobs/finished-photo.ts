@@ -6,7 +6,9 @@ import {
   isAlreadyStored,
   photoRuleFor,
   startAttachmentUpload,
+  stopAfter,
   storageBuckets,
+  uploadLimitMs,
 } from "@jovi/shared";
 import { getApi } from "../../api";
 import { getWebAuth } from "../auth";
@@ -58,13 +60,12 @@ export async function preparePhoto(picked: File): Promise<FinishedPhoto | null> 
 /** PUTs the file to the signed link; true when Storage has it (also when it had it already). */
 async function put(url: string, file: Blob): Promise<boolean> {
   try {
-    const answer = await fetch(url, {
-      method: "PUT",
-      headers: { "Content-Type": JPEG },
-      body: file,
+    return await stopAfter(uploadLimitMs(file.size), async (signal) => {
+      const headers = { "Content-Type": JPEG };
+      const answer = await fetch(url, { method: "PUT", headers, body: file, signal });
+      if (answer.ok) return true;
+      return isAlreadyStored(answer.status, await answer.text().catch(() => ""));
     });
-    if (answer.ok) return true;
-    return isAlreadyStored(answer.status, await answer.text().catch(() => ""));
   } catch {
     return false;
   }

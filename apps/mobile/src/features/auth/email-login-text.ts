@@ -57,6 +57,10 @@ export function finishErrorKey(result: FinishResult): TextKey | null {
       return "auth.emailCode.limited";
     case "failed":
       return "auth.emailCode.failed";
+    case "log_in_next":
+      return "auth.emailCode.logInNext";
+    case "unknown":
+      return "auth.emailCode.maybeSaved";
     case "password":
       return result.problem === "leaked"
         ? "auth.password.leaked"

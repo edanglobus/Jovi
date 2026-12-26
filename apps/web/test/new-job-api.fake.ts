@@ -6,11 +6,13 @@ import {
   createJob,
   getBoard,
   getBusinessSplit,
+  getBusinessTaxRate,
   getCalendar,
   getFreeTechs,
   type Job,
   type JobType,
   listJobTypes,
+  listMembers,
   listTechsFreeAt,
   lookupCustomer,
   sendOffers,
@@ -202,6 +204,7 @@ export const defaults = (): Record<string, Handler> => ({
 const routes = Object.fromEntries(
   [
     listJobTypes,
+    listMembers,
     listTechsFreeAt,
     lookupCustomer,
     suggestAddresses,
@@ -212,6 +215,7 @@ const routes = Object.fromEntries(
     getFreeTechs,
     getBusinessSplit,
     getCalendar,
+    getBusinessTaxRate,
   ].map((route) => [route.id, route]),
 );
 

@@ -1,6 +1,8 @@
 // The reads of Settings, Job types (B475): the list, and with team.manage in this business each
 // one's own share and the business default. Without it neither is asked. The API decides.
 import {
+  codeOf,
+  isGoneCode,
   type JobType,
   type JobTypePercent,
   listJobTypePercents,
@@ -9,7 +11,7 @@ import {
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApi } from "../../../api";
-import type { SavedJobType } from "../../ui";
+import { type SavedJobType, useWasRefused } from "../../ui";
 import { type Share, shareOfType } from "../job-types";
 import { useBusinessSplit } from "./use-team-rows";
 
@@ -39,6 +41,9 @@ export function useJobTypes(businessId: string, seesShare: boolean) {
     enabled: seesShare,
     ...FRESH,
   });
+  /** The panel's copies go with these (B700). */
+  const isRefused = isGoneCode(codeOf(list.error));
+  const areSharesRefused = useWasRefused(percents, businessId);
   const split = useBusinessSplit(businessId, seesShare);
 
   /** Every read on screen, and Get started when Today opens. */
@@ -46,6 +51,8 @@ export function useJobTypes(businessId: string, seesShare: boolean) {
 
   return {
     jobTypes: list.data,
+    isRefused,
+    areSharesRefused,
     failed: list.isError && !list.isFetching && list.data === undefined,
     retry: () => void list.refetch(),
     /** After a 404: the list now; null when it couldn't be read. */

@@ -10,6 +10,7 @@ const ROW_KEYS = [
   "share",
   "settleUp",
   "taxRate",
+  "taxShare",
   "timeZone",
 ] as const;
 export type RowKey = (typeof ROW_KEYS)[number];

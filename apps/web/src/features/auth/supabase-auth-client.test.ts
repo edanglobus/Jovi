@@ -607,3 +607,122 @@ describe("web Supabase auth client: refreshSession (B275)", () => {
     expect(refreshed).toBe(false);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-1140-upload-time-limits (B696), "Supabase calls".
+describe("web Supabase auth client: a call that hangs (B696)", () => {
+  /** Answers Supabase's calls to `path` with `answer` until `isOn` is off. Keeps their signals. */
+  function hang(path: string, answer: () => Promise<Response>) {
+    const listed = globalThis.fetch;
+    const held = { isOn: true, signals: [] as (AbortSignal | null | undefined)[] };
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+      if (!held.isOn || !String(input).includes(`/auth/v1/${path}`)) return listed(input, init);
+      held.signals.push(init?.signal);
+      return answer();
+    });
+    return held;
+  }
+  const never = () => new Promise<Response>(() => undefined);
+  const noBody = async () =>
+    new Response(new ReadableStream(), { headers: { "content-type": "application/json" } });
+
+  it.each([
+    ["that never answers", never],
+    ["whose body never comes", noBody],
+  ])(
+    "Given a refresh %s, when the limit is over, then the person stays signed in, the session is still saved, and a later refresh works",
+    async (_name, answer) => {
+      fakeClock();
+      const { tab } = stubBrowser();
+      const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY);
+      await web.authClient.verifyCode(PHONE, CODE);
+      const told: (string | null)[] = [];
+      web.authClient.onSessionChange((session) => told.push(session?.userId ?? null));
+      const held = hang("token", answer);
+
+      let refreshed: boolean | undefined;
+      void web.refresher.refreshSession().then((isDone) => {
+        refreshed = isDone;
+      });
+      // Each try has 10 s; supabase-js stops trying after 30 s.
+      await vi.advanceTimersByTimeAsync(35_000);
+
+      expect(refreshed).toBe(false);
+      expect(held.signals.every((signal) => signal?.aborted)).toBe(true);
+      expect(told).not.toContain(null);
+      expect(tab.length).toBeGreaterThan(0);
+      expect(await web.authClient.getSession()).toMatchObject({ userId: "user-1" });
+
+      held.isOn = false;
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(await web.refresher.refreshSession()).toBe(true);
+    },
+  );
+
+  it.each([
+    ["never answers", never],
+    ["answers with no end to its body", noBody],
+  ])(
+    'Given a code check that %s, when the limit is over, then it says "try again", not that the code is wrong',
+    async (_name, answer) => {
+      fakeClock();
+      const { tab } = stubBrowser();
+      const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY);
+      hang("verify", answer);
+
+      let result: unknown;
+      void web.authClient.verifyCode(PHONE, CODE).then((end) => {
+        result = end;
+      });
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(result).toEqual({ ok: false, error: "verify_failed" });
+      expect(tab.length).toBe(0);
+    },
+  );
+
+  it("Given a code send that never answers, when the limit is over, then it fails", async () => {
+    fakeClock();
+    stubBrowser();
+    const web = createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY);
+    hang("otp", never);
+
+    let result: unknown;
+    void web.authClient.sendCode(PHONE).then((end) => {
+      result = end;
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(result).toEqual({ ok: false, error: "send_failed" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1515-lost-answer-sign-up (B732), "A caller's stop signal".
+describe("web Supabase client: a call its caller can stop (B732)", () => {
+  it("Given a Supabase call with a caller's signal, when the caller stops it, then the request is stopped", async () => {
+    fakeClock();
+    stubBrowser();
+    createSupabaseWeb(SUPABASE_URL, PUBLISHABLE_KEY);
+    // auth-js passes no signal of a caller, so a table read goes through the same `fetch`.
+    const supabase = clients.at(-1) as SupabaseClient;
+    const listed = globalThis.fetch;
+    let sent: AbortSignal | null | undefined;
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+      if (!String(input).includes("/rest/v1/")) return listed(input, init);
+      sent = init?.signal;
+      return new Promise(() => undefined);
+    });
+    const caller = new AbortController();
+    void supabase
+      .from("any")
+      .select()
+      .abortSignal(caller.signal)
+      .then(() => undefined);
+    await vi.advanceTimersByTimeAsync(1000);
+    const before = sent?.aborted;
+
+    caller.abort();
+
+    expect(before).toBe(false);
+    expect(sent?.aborted).toBe(true);
+  });
+});

@@ -33,7 +33,7 @@ stays white with an ink line.
 | `page-8-taken`               | 434:7400 | B654, B668 | Someone else took it                                      |
 | `page-9-ended`               | 434:7472 | B654, B668 | The link ended                                            |
 | `page-10-other-phone`        | 434:6891 | B654       | Another phone or browser                                  |
-| `page-11-taken-back`         | 434:6933 | B655       | The owner took it back                                    |
+| `page-11-taken-back`         | 434:6933 | B654       | The owner took it back                                    |
 | `page-12-open-job`           | 434:7543 | B663       | Open link: name and phone                                 |
 | `page-13-asked`              | 434:7635 | B663       | Waiting for the owner to pick                             |
 | `page-14-picked`             | 434:7722 | B663       | Picked: open the message                                  |

@@ -473,3 +473,30 @@ describe("a 429 from Resend", () => {
     expect(quota).toBe("quota");
   });
 });
+
+// B722. Spec: agent-os/specs/2026-12-26-1300-customer-reply-address
+describe("a 409 from Resend", () => {
+  const conflict = (name: string) =>
+    fakeFetch(() => Response.json({ statusCode: 409, name, message: "no" }, { status: 409 })).fetch;
+
+  it("Given Resend answers 409 `invalid_idempotent_request`, when an email is sent, then it throws reason `already_sent`", async () => {
+    const error = await failure(conflict("invalid_idempotent_request"));
+
+    expect(error).toBeInstanceOf(EmailSendFailed);
+    expect(error).toMatchObject({ reason: "already_sent", status: 409 });
+  });
+
+  it("Given Resend answers 409 `concurrent_idempotent_requests`, another name or no JSON, then the reason is `unavailable`", async () => {
+    const notJson = fakeFetch(() => new Response("<html>busy</html>", { status: 409 })).fetch;
+    const others = [
+      conflict("concurrent_idempotent_requests"),
+      conflict("something_else"),
+      notJson,
+    ];
+
+    const reasons = [];
+    for (const fetch of others) reasons.push((await failure(fetch))?.reason);
+
+    expect(reasons).toEqual(["unavailable", "unavailable", "unavailable"]);
+  });
+});

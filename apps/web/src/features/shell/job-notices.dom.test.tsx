@@ -230,14 +230,15 @@ describe("a job the person may not open", () => {
 });
 
 describe("permissions", () => {
-  it("Given a notice of business B while Jobs shows business A, then its row is no link", async () => {
+  // B708 opens it: agent-os/specs/2026-12-26-0800-other-business-notices, first line. Before, it was no link.
+  it("Given a notice of B about a job, then its row is a link to `/jobs?job=<id>&business=<B>`", async () => {
     auth.businesses = { [A]: OWNER, [B]: OWNER };
-    // The same notice of A is the link: only the business makes the difference.
+    // The same notice of A names no business: Jobs shows A.
     listNotices(notice({ businessId: B }), notice());
 
     await openBell();
 
-    expect(links()).toEqual([null, urlOf(omar)]);
+    expect(links()).toEqual([`${urlOf(omar)}&business=${B}`, urlOf(omar)]);
   });
 
   it("Given a person who sees every job in A and only takes jobs in B, then a `job_offer` of A is a link and one of B is not", async () => {

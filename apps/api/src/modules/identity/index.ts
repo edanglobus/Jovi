@@ -1,7 +1,7 @@
 // Module: identity. Businesses, users, roles and permissions. Publishes: TechnicianAdded.
 // This file is the only public door into the module. Other modules import from here only.
 import { randomBytes } from "node:crypto";
-import type { MapsProvider } from "../../integrations/maps";
+import type { CountedMaps } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
 import type { EmailCap } from "../../platform/email-cap";
 import type { TokenVerifier } from "../../platform/http";
@@ -150,7 +150,7 @@ export interface IdentityModuleDeps {
   /** Join and web session limits, shared by every API instance (B178). */
   rateLimits: RateLimits;
   /** The Google review link search (B295). */
-  maps: MapsProvider;
+  maps: CountedMaps;
   /** The per-caller Places limit, the one address search uses (B295). */
   placesLimit: Limiter;
 }

@@ -385,6 +385,75 @@ describe("photo: try again after a lost answer", () => {
   );
 });
 
+// Spec: agent-os/specs/2026-12-26-1140-upload-time-limits (B696).
+describe("photo: an upload that takes too long", () => {
+  /** Holds the PUT open. Answers its signal, and how to let the file land. */
+  function holdPut() {
+    const held = { signal: undefined as AbortSignal | undefined, land: (): void => undefined };
+    vi.stubGlobal("fetch", (_url: unknown, init?: RequestInit) => {
+      order.push("PUT");
+      held.signal = init?.signal ?? undefined;
+      return new Promise<Response>((done) => {
+        held.land = () => done(new Response(null, { status: 200 }));
+      });
+    });
+    return held;
+  }
+  const alert = () => dialog()?.querySelector('[role="alert"]')?.textContent ?? "";
+
+  it("Given a photo whose upload never ends, when its limit is over, then the web says it wasn't sent, the button is on again and the request is stopped", async () => {
+    const held = holdPut();
+    await filled();
+    await choose();
+
+    await press(closeButton());
+    await wait(34_000);
+    expect(order).toEqual(["startAttachmentUpload", "PUT"]);
+    expect(alert()).toBe("");
+    expect(held.signal?.aborted).toBe(false);
+    await wait(2000);
+
+    expect(alert()).toContain("Couldn't send the photo");
+    expect(alert()).toContain("The job isn't closed.");
+    expect(inPanel("Try again")?.disabled).toBe(false);
+    expect(held.signal?.aborted).toBe(true);
+    expect(order).toEqual(["startAttachmentUpload", "PUT"]);
+  });
+
+  it("Given a slow upload that ends just inside its limit, when it lands, then the photo is saved and the job closes", async () => {
+    const held = holdPut();
+    await filled();
+    await choose();
+
+    await press(closeButton());
+    await wait(34_000);
+    held.land();
+    await settlePhoto();
+
+    expect(order).toEqual(["startAttachmentUpload", "PUT", "finishAttachmentUpload", "closeJob"]);
+  });
+
+  it("Given a close photo that timed out, when it is sent again and Storage has it already, then the job closes with it", async () => {
+    holdPut();
+    await filled();
+    await choose();
+    await press(closeButton());
+    await wait(36_000);
+    vi.stubGlobal("fetch", async () => {
+      order.push("PUT");
+      return new Response(JSON.stringify({ statusCode: "409", error: "Duplicate" }), {
+        status: 400,
+      });
+    });
+    order.length = 0;
+
+    await press(inPanel("Try again"));
+    await settlePhoto();
+
+    expect(order).toEqual(["startAttachmentUpload", "PUT", "finishAttachmentUpload", "closeJob"]);
+  });
+});
+
 // Spec: agent-os/specs/2026-12-24-1100-web-no-business (B566).
 describe("photo: refused", () => {
   it.each(["permission_denied", "no_business"])(
@@ -422,7 +491,7 @@ describe("photo: whose job it was", () => {
   };
   const refusedPhoto = async () => {
     const row = await filled();
-    await fill("Customer paid", "150.25");
+    await fill("Price", "150.25");
     await choose("door.jpg");
     api.answers.startAttachmentUpload = () => refusedForMike(row);
     const reads = sentTo("getJobDetail").length;
@@ -473,7 +542,7 @@ describe("photo: whose job it was", () => {
 
     expect(panel()).toContain(CHANGED);
     expect(panel()).toContain("Mike has this job now.");
-    expect(field("Customer paid")?.value).toBe("150.25");
+    expect(field("Price")?.value).toBe("150.25");
     expect(panel()).toContain("door.jpg");
     expect(isOff(closeButton())).toBe(true);
     expect(panel()).not.toContain("Couldn't send the photo");

@@ -43,13 +43,14 @@ agent-os/              Product, standards, specs, decisions, learnings
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                      |
 | support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                     |
 | documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451) |
-| billing   | plans, paid features, what was used (B677)       | nothing yet                                                                                      |
+| billing   | plans, paid features, what was used (B677)       | PaidFeatureDayFull (outbox; its own listener emails SUPPORT_EMAIL, B679)                         |
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
 draft never sent. Events `EstimateSent` (messaging emails the link, B333), `EstimateDecided` (outbox, no listener).
 
-Paid features (B677) are data: `billing.take` is the one check before a call that costs us money. Paying for
+Paid features (B677) are data: `billing.take` is the one check before a call that costs us money. `app.ts` wraps
+the port with it, so modules get only the counted one (address search, B678). Paying for
 a plan (F13, `SubscriptionChanged`; its screens only in `apps/web`) joins `billing` later.
 
 Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `inventory` (F14, `StockLow`), `trade-packs`
@@ -122,10 +123,14 @@ The estimate email (B333): `jobs.send_estimate` writes `EstimateSent`; the liste
 customer's saved email is another one the link is closed, B533). GET shows `messaging.estimate_page`; only
 the POST decides, through `jobs.decideEstimate` (app.ts). `jobs.save_estimate_decision` tells the `job.view_all`
 holders and the tech in its own transaction, through the door `messaging.notify_estimate_decided`.
+A job's link (B654, ADR 0024): `/j/{token}` for a person with no login. GET shows `dispatch.job_link_page`; the POSTs
+`accept` and `decline` run `accept_job_link` and `decline_job_link`, and the first right 4 digits tie one browser by cookie.
 How an email ended (B532): the listener, or the queue item `messaging.estimate_email_failed` that a trigger
 on `platform.outbox` plans when `EstimateSent` fails for good, runs `messaging.settle_estimate_email`. It marks
 the estimate through `jobs.mark_estimate_email` and tells each `job.view_all` holder once.
 `jobs.resend_estimate` writes another `EstimateSent`, only when a mark is there.
+Every customer email has the owner's login email as `Reply-To` (B722): the listener reads `messaging.reply_address`
+(asSystem) right before the send. A retry the provider calls `already_sent` counts as sent, for messaging only.
 The review request (B127, B201): trigger `jobs.plan_review_request` plans a
 `messaging.review_requests` row and a `messaging.review_request` queue item {jobId} 2 hours after
 the close; the queue handler reads `messaging.review_request_email` (asSystem, 24 hours at most).

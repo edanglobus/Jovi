@@ -37,7 +37,7 @@ export const jobLinkSchema = z.object({
   state: z
     .enum(jobLinkStates)
     .describe(
-      "waiting: no answer yet. accepted: they took the job, also after it is closed. The rest are over for good: said_no, ran_out (no answer in time), stopped (by the business), wrong_digits (5 wrong tries), someone_else (took the job), taken_back, given_back, canceled (the job)",
+      "waiting: no answer yet. accepted: they took the job, also after it is closed. The rest are over for good: said_no, ran_out (no answer in time), stopped (by the business), wrong_digits (5 wrong tries; if they have the job it stays theirs: make a new link), someone_else (took the job), taken_back, given_back, canceled (the job)",
     ),
   madeAt: z.iso.datetime(),
   endsAt: z.iso
@@ -154,8 +154,8 @@ export const renewJobLink = defineRoute({
   path: "/v1/jobs/{jobId}/links/{linkId}/renew",
   tag: "dispatch",
   summary:
-    "A new link for the same person and share, e.g. for a lost phone. The old link and the browser that used it stop at once; the job keeps its status. A repeat of the Idempotency-Key makes the unused link new",
-  access: "job.assign",
+    "A new link for the same person and share, e.g. for a lost phone. The old link and the browser that used it stop at once; the job keeps its status. A repeat of the Idempotency-Key makes the unused link new. Needs job.assign too: the link shows the share",
+  access: "team.manage",
   idempotent: true,
   params: linkParams,
   body: z.object({ businessId: z.uuid() }),

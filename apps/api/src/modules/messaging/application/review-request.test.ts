@@ -55,6 +55,8 @@ const QUEUE_ITEM = "0193b6a0-7c00-7000-8000-0000000000f1";
 const SECRET = "test-email-link-secret-0123456789abcdef";
 const PUBLIC_API_URL = "https://api.example.com";
 const MARIA = "maria@example.com";
+/** B722: the key ends with a digest of the address. */
+const KEY = new RegExp(`^review-request-${JOB}-[0-9a-f]{16}$`);
 const PLACE_ID = "ChIJabc-123_x";
 const REVIEW_LINK = `https://search.google.com/local/writereview?placeid=${PLACE_ID}`;
 
@@ -238,7 +240,7 @@ const footerOf = (name: string, url: string) =>
   ].join("\n");
 
 describe("review request handler", () => {
-  it('Given a \'messaging.review_request\' item for a done job of "Lock Pros" with Place ID "ChIJabc-123_x", when the worker runs it, then one email goes with subject "How did Lock Pros do?", the review link, the B125 footer and idempotencyKey "review-request-<jobId>", and the item is done', async () => {
+  it('Given a \'messaging.review_request\' item for a done job of "Lock Pros" with Place ID "ChIJabc-123_x", when the worker runs it, then one email goes with subject "How did Lock Pros do?", the review link, the B125 footer and idempotencyKey "review-request-<jobId>-<address digest>", and the item is done', async () => {
     const { runItem, sent, marked, factCalls } = setup();
 
     await runItem();
@@ -249,7 +251,7 @@ describe("review request handler", () => {
       to: MARIA,
       subject: "How did Lock Pros do?",
       senderName: "Lock Pros",
-      idempotencyKey: `review-request-${JOB}`,
+      idempotencyKey: expect.stringMatching(KEY),
     });
     expect(sent[0]?.replyTo).toBeUndefined();
     const text = String(sent[0]?.text);
@@ -338,7 +340,7 @@ describe("review request handler", () => {
     },
   );
 
-  it("Given the same 'messaging.review_request' item run twice, when both sends go out, then both carry idempotencyKey \"review-request-<jobId>\" and the same text and html", async () => {
+  it("Given the same 'messaging.review_request' item run twice, when both sends go out, then both carry idempotencyKey \"review-request-<jobId>-<address digest>\" and the same text and html", async () => {
     const { runItem, sent } = setup();
 
     await runItem();
@@ -346,8 +348,8 @@ describe("review request handler", () => {
 
     expect(sent).toHaveLength(2);
     expect(sent.map((message) => message.idempotencyKey)).toEqual([
-      `review-request-${JOB}`,
-      `review-request-${JOB}`,
+      expect.stringMatching(KEY),
+      expect.stringMatching(KEY),
     ]);
     expect(sent[1]?.text).toBe(sent[0]?.text);
     expect(sent[1]?.html).toBe(sent[0]?.html);

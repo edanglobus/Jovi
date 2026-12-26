@@ -21,6 +21,7 @@ export type Change = (next: (now: CloseDraft) => CloseDraft) => void;
 
 export const fieldsOf = (change: Change) => ({
   onAmount: (amount: string) => change((now) => ({ ...now, amount, amountTyped: true })),
+  onTax: (tax: string) => change((now) => ({ ...now, tax, taxTyped: true })),
   onHow: (how: Parameters<typeof pickHow>[1]) => change((now) => pickHow(now, how)),
   onOther: (method: PaymentMethod) => change((now) => pickOther(now, method)),
   onPaidTo: (paidTo: MoneyParty) => change((now) => pickPaidTo(now, paidTo)),

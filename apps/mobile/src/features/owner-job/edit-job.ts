@@ -109,6 +109,9 @@ function outcomeOf(result: ApiResult<unknown>, at: string): EditOutcome {
   return { kind: "failed", message: t("ownerJob.edit.failed") };
 }
 
+/** The body path of an extra with another name. */
+const EXTRA_PATHS: Record<string, string> = { price: "quotedPriceCents", tax: "taxBasisPoints" };
+
 /** One job's edit: the owner's picks, kept until saved or closed. */
 export function createEditJobFlow(options: {
   call: EditCallApi;
@@ -240,7 +243,7 @@ export function createEditJobFlow(options: {
     },
     editExtras(next: Partial<JobEditExtras>) {
       extras = { ...extras, ...next };
-      const typed = Object.keys(next).map((key) => (key === "price" ? "quotedPriceCents" : key));
+      const typed = Object.keys(next).map((key) => EXTRA_PATHS[key] ?? key);
       fieldErrors = Object.fromEntries(
         Object.entries(fieldErrors).filter(([path]) => !typed.includes(path)),
       );

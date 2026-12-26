@@ -19,8 +19,8 @@
 - [ ] Given a key that is missing in that list, when a screen asks, then the feature is hidden
 - [ ] Given a feature turned off while the app is open, when it is used, then the server refuses and the next read hides it
 - [ ] Given something made with a feature, when the feature is turned off, then it can still be read
-- [ ] Given a business with no address search, when an address is typed, then there are no suggestions and no notice, and the job saves
-- [ ] Given a feature that is on but at its limit or paused, when its screen opens, then it is still there and says what to do
+- [x] Given a business with no address search, when an address is typed, then there are no suggestions and no notice, and the job saves
+- [x] Given a feature that is on but at its limit or paused, when its screen opens, then it is still there and says what to do (address search, B678)
 
 ## Counting
 
@@ -28,19 +28,19 @@
 - [ ] Given the same key twice, also at once, when it is asked, then one is counted
 - [ ] Given a text of two parts and one left, when it is asked, then it is `limit_reached` and nothing is counted
 - [ ] Given the vendor refused the call, when it is given back twice, then one goes back, to the month it was taken from
-- [ ] Given a vendor time out, when the call ends, then it stays counted
+- [x] Given a vendor time out, when the call ends, then it stays counted (address search, B678)
 - [ ] Given one session token, when 12 calls use it, then one search is counted; the 13th counts one more
 - [ ] Given the last second of a month in UTC, when the next month starts, then the count starts at 0
 - [ ] Given a limit lowered under what was used, when it is asked, then it is `limit_reached`
-- [ ] Given the day's number for all businesses is full, when a business asks, then it is `paused` and its month is not counted
+- [x] Given the day's number for all businesses is full, when a business asks, then it is `paused` and its month is not counted
 - [ ] Given businesses that ask at once, when many run, then none deadlocks
 - [ ] Given a usage key older than 35 days, when the daily clean up runs, then it is deleted and the month's count stays
 - [ ] Given business A at its limit, when business B asks, then B is `taken`
 
 ## A job never stops
 
-- [ ] Given no address searches left, when an address is typed, then no Google call is made, the hint shows and the job saves
-- [ ] Given no address searches left, when a job is saved with a picked place, then it saves with the address as typed
+- [x] Given no address searches left, when an address is typed, then no Google call is made, the hint shows and the job saves
+- [x] Given no address searches left, when a job is saved with a picked place, then it saves with the address as typed
 - [ ] Given no texts left and a customer with an email, when the tech is on the way, then the customer gets the email
 - [ ] Given no texts left and no email, when the tech is on the way, then the move is saved and the job shows "Tell Kevin you're on the way"
 - [ ] Given a job the tech added, when nothing was sent, then that card is not shown
@@ -71,7 +71,7 @@
 - [ ] Given any admin answer, when it is read, then of people it holds only the owner's name and email, and no tech, customer, job, address or money
 - [ ] Given a write with a reason, when it is saved or fails, then the reason is in no log line
 - [ ] Given a plan with a feature of kind `stops` turned on, when it is saved with no limit, then the answer is 409 `limit_needed`
-- [ ] Given a feature is paused, when the next request asks, then it is `paused`; turned back on, the next is `taken`
+- [x] Given a feature is paused, when the next request asks, then it is `paused`; turned back on, the next is `taken`
 - [ ] Given emails are paused, when a login code is asked, then it is sent
 - [ ] Given a phone 320 px wide, when Switches opens, then every switch can be used
 - [ ] Given the web's first load, when it is measured, then the admin pages are not in it

@@ -1,6 +1,5 @@
 // A new estimate starts with the business's saved tax rate (B487).
 // Spec: agent-os/specs/2026-12-24-0350-saved-tax-rate. Markup assumed in test/estimate-page.fake.tsx.
-import type { BusinessDetails } from "@jovi/shared";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -38,20 +37,10 @@ vi.mock(
   async () => (await import("../../../test/estimate-session.fake")).fakeSession,
 );
 
-const business = (taxBasisPoints?: number): BusinessDetails => ({
-  id: A,
-  name: "Bright Home Services",
-  phone: null,
-  address: null,
-  timeZone: "America/Chicago",
-  googlePlace: null,
-  settleUp: { weekday: 5, nextOn: "2026-12-25" },
-  ...(taxBasisPoints === undefined ? {} : { taxBasisPoints }),
-});
-const answerRate = (taxBasisPoints?: number) => {
-  server.answers.getBusinessDetails = () => ok({ business: business(taxBasisPoints) });
+const answerRate = (taxBasisPoints: number | null = null) => {
+  server.answers.getBusinessTaxRate = () => ok({ taxBasisPoints });
 };
-const asks = () => sentTo("getBusinessDetails").length;
+const asks = () => sentTo("getBusinessTaxRate").length;
 const created = () => sentTo("createEstimate").map((one) => one.body?.taxBasisPoints);
 const saveIsOff = () => button("Save draft")?.disabled;
 const readEverything = async () => {
@@ -156,6 +145,18 @@ describe("a new estimate starts with the saved tax rate (B487)", () => {
     expect(asks()).toBe(1);
   });
 
+  it("Given a job with its own rate, also 0, when the page opens, then a new estimate starts with it and the business isn't asked (B719)", async () => {
+    for (const [points, text] of [
+      [500, "5%"],
+      [0, "0%"],
+    ] as const) {
+      server.jobTaxBasisPoints = points;
+      await open(EstimatePage);
+      expect(values("taxPercent")).toEqual([text]);
+    }
+    expect(asks()).toBe(0);
+  });
+
   it("Given a done or canceled job with no estimate, when the page opens, then the business isn't asked for its rate", async () => {
     for (const status of ["done", "canceled"] as const) {
       server.jobStatus = status;
@@ -172,19 +173,19 @@ describe("a new estimate starts with the saved tax rate (B487)", () => {
 
   it("Given the rate is still loading, when the page opens, then it shows loading and no form", async () => {
     const rate = held();
-    server.answers.getBusinessDetails = rate.answer;
+    server.answers.getBusinessTaxRate = rate.answer;
 
     await open(EstimatePage);
 
     expect(shown()).toContain("Loading the estimate");
     expect(fields("taxPercent")).toEqual([]);
-    rate.release(ok({ business: business(825) }));
+    rate.release(ok({ taxBasisPoints: 825 }));
     await settle();
     expect(values("taxPercent")).toEqual(["8.25%"]);
   });
 
   it("Given the rate can't be read, when the page opens, then it says the estimate couldn't load, and Try again reads the rate again and shows the form with it", async () => {
-    server.answers.getBusinessDetails = () => failed(503, "database_busy");
+    server.answers.getBusinessTaxRate = () => failed(503, "database_busy");
     await open(EstimatePage);
     expect(shown()).toContain("Couldn't load the estimate");
     expect(fields("taxPercent")).toEqual([]);
@@ -200,11 +201,8 @@ describe("a new estimate starts with the saved tax rate (B487)", () => {
     await open(EstimatePage);
     await type("text", "My line");
 
-    for (const answer of [
-      () => ok({ business: business(700) }),
-      () => failed(503, "database_busy"),
-    ]) {
-      server.answers.getBusinessDetails = answer;
+    for (const answer of [() => ok({ taxBasisPoints: 700 }), () => failed(503, "database_busy")]) {
+      server.answers.getBusinessTaxRate = answer;
       const before = asks();
 
       await readEverything();
@@ -243,7 +241,7 @@ describe("a new estimate starts with the saved tax rate (B487)", () => {
     expect(asks()).toBe(0);
 
     signedIn({ businesses: { [A]: [...OWNER, "business.manage"] } });
-    server.answers.getBusinessDetails = () => failed(403, "permission_denied");
+    server.answers.getBusinessTaxRate = () => failed(403, "permission_denied");
     await buildOne();
 
     expect(asks()).toBe(1);

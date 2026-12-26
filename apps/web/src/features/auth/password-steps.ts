@@ -135,6 +135,10 @@ export async function saveNewPassword(
       return { ...cleared, error: PASSWORD_LINES[result.problem] };
     case "limited":
       return { ...cleared, error: "logIn.limited" };
+    case "log_in_next":
+      return { ...cleared, error: "logIn.useNewPassword" };
+    case "unknown":
+      return { ...cleared, error: "logIn.maybeSaved" };
     default:
       return { ...cleared, error: "logIn.reset.failed" };
   }

@@ -7,10 +7,12 @@ A job's price and amount are **before tax**. The tax is a percent on top. The cu
 
 ## Who sets it, and when
 
-- The owner on New job and Edit job, next to the price (`job.create`). It starts with the business's saved rate (B487)
+- The owner on New job and Edit job, next to the price (`job.create`). New job starts with the
+  business's saved rate (B487); Edit job shows only the job's own rate, so opening it changes nothing
 - Whoever closes the job, tech or owner, on the close form (`job.close`). It starts with the job's rate, else the saved one
 - Who keeps the tax: Settings, Business, under the tax rate (web B719, phone B720)
-- The owner after the close, with Correct amount (`job.change_amount_after_close`)
+- The owner after the close, with Correct amount (`job.change_amount_after_close`). "Accept and pay"
+  keeps the rate and asks for the price before tax
 - Empty means no tax. 0 to 100 with two decimals, as on an estimate
 
 ## Money
@@ -46,18 +48,25 @@ at close). Jobs closed before have null and count as no tax: nobody is billed ag
 | Route                                                  | Change                                                              |
 | ------------------------------------------------------ | ------------------------------------------------------------------- |
 | `createJob`, `editJob`                                 | body `taxBasisPoints`, null clears it                               |
-| `closeJob`, `previewJobClose`                          | body `taxBasisPoints`, left out: no tax (an older app shows none)   |
-| `correctJobAmount`, `previewJobCorrection`             | `taxBasisPoints`, left out: the rate it closed with                 |
+| `closeJob`, `previewJobClose`                          | body `taxBasisPoints`, left out, null or 0: no tax                  |
+| `correctJobAmount`, `previewJobCorrection`             | `taxBasisPoints`, left out: the rate it closed with; 0: no tax      |
 | `getBusinessDetails`, `updateBusinessDetails`          | `techSharesTax` (`business.manage`)                                 |
 | the job routes' answers, `getJobMoney`, `getJobDetail` | `taxBasisPoints`, `taxCents`, `totalCents` where there is an amount |
 
+A tech may close with another rate than the owner's (Edan: "the one who closed the job"). The new close form starts with
+the job's rate, else the saved one, and sends it. An app from before this asks for "Customer paid" and sends no rate: its
+number is all the customer paid, so tax is never added on top of it. The owner always sees a job's rate and tax on the job.
+
+The owner's preview of a tech percent (`previewJobPercent`) counts the shared tax too, so it says what the close will do.
+
 ## Documents
 
-- **Receipt**: with tax it shows the price, "Tax (8.25%)" and the total paid; the email says the total
+- **Receipt**: with tax it shows the price, "Tax 8.25%" and the total paid; the email says the total
 - **Invoice** made without an approved estimate: a done job's own rate; an open job's own rate, else the saved one. A done job
   with no tax gets none: the invoice must equal what was charged
 - **Approved estimate**: today its total with tax becomes the job's price. Now its amount before tax becomes the price and its rate
-  the job's rate. Jobs priced before this keep their number and have no rate, so nothing is taxed twice
+  the job's rate. Open jobs priced before this are changed the same way, so nothing is taxed twice.
+  Closed ones keep what was charged
 
 ## Slices
 

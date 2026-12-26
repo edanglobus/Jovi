@@ -79,6 +79,12 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   network (B604): a write may still have worked, so its words never say that nothing was sent or saved
   (`ui.noAnswer` on the web, `common.noAnswer` on the phone). Cloud Run ends a request at 30 s
   (`infra/terraform/modules/api-service`): change it and the 35 s together
+- A call outside that client has its own limit, with `stopAfter` of `@jovi/shared` (B696): a file's PUT to Storage gets
+  `uploadLimitMs(bytes)` (35 s and 1 s more for each 8 KB), a Supabase call 10 s on the web and 30 s on the phone. Never a bare `fetch`.
+  `fetch` answers at the headers, also on the phone (Expo's own `fetch`): read the body inside the limit too.
+  A caller's own signal goes in as the third argument: put in `init` beside the limit's, one replaces the other (B732)
+- `mayHaveWorked(answer)` of `@jovi/shared` says if a failed write may be saved. False when nothing was sent: the client's own check
+  failed, or config has no API URL (`isUnsent`)
 - Errors: the one body `{ error: { code, message, requestId, details? } }` (`standards/global/errors.md`).
   List each route-specific code in `errors: [{ status, code, when }]`. Common codes (400, 401,
   403, 413 for a body over 256 KiB, 500) are added by `errorsOf` in `contract/openapi.ts`
@@ -129,15 +135,21 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 
 ## Pages (HTML, no login)
 
-- For people with no app and no login (email unsubscribe, B125; receipt, B126; estimate, B333). `definePage` in
+- For people with no app and no login (email unsubscribe, B125; receipt, B126; estimate, B333; a job's link, B654). `definePage` in
   `packages/shared/src/contract/page.ts`, listed in `pageRoutes`; not in `apiRoutes` or
   `openapi.yaml`. Paths outside `/v1` and `/auth`, kebab-case; the app serves exactly
   `apiRoutes` + `pageRoutes` (drift test)
 - GET never changes anything (mail scanners open links); a form POST to the same path does.
-  Body at most `MAX_PAGE_BODY_BYTES`. A link token is opaque and encrypted: no personal data
-  in the URL, and the access log keeps the route pattern only
+  Body at most `MAX_PAGE_BODY_BYTES`. A link token is opaque: encrypted, or random with only its hash saved
+  (`/j/`). No personal data in the URL, and the access log keeps the route pattern only
 - Every answer is HTML with `no-store`, `no-referrer`, `noindex` and a `default-src 'none'`
-  CSP; text is escaped; a down database is a 503 page, not JSON
+  CSP; text is escaped; a down database is a 503 page, not JSON.
+  The shell, headers, form reader and 503 page are in `platform/http/public-page.ts`: reuse them
+- A page with more than one press (`/j/{token}`) posts each to its own path under the link, and a press that
+  worked answers 303 back to the link (`seePage`), so loading again never repeats it
+- A page tied to one browser keeps a `__Secure-` cookie (`HttpOnly`, `SameSite=Lax`, on its own path), set by GET
+  only; the database holds its hash. Refuse a press by `Sec-Fetch-Site`, never by `Origin` (`hono/csrf`): our
+  `no-referrer` makes browsers send `Origin: null` on our own form
 
 ## Versions
 

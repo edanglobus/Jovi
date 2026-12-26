@@ -2,8 +2,8 @@
 // Checks the caller's live right before the paid vendor call (B29). Remembers the caller's pick,
 // so the job made from it pays no second lookup (B226).
 import type { ResolvedAddress } from "@jovi/shared";
+import { failureReason } from "../../../platform/errors";
 import type { Logger } from "../../../platform/logger";
-import { failureReason } from "./place-lookup";
 import type { AddressFinder, AddressLookup, JobCreateCheck, PickedPlaces } from "./ports";
 
 export const resolveAddress =
@@ -24,7 +24,7 @@ export const resolveAddress =
     input: { placeId: string; sessionToken: string },
   ): Promise<AddressLookup<ResolvedAddress | null>> => {
     await rights.check(userId, businessId);
-    const found = await addresses.resolve(input);
+    const found = await addresses.resolve({ userId, businessId }, input);
     if (found.ok && found.value) {
       const { lat, lng, city, postalCode } = found.value;
       try {
