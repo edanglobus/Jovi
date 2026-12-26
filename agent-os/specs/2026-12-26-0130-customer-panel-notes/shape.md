@@ -33,7 +33,7 @@ Notes can hold a gate code. The API gives them only with `customerId`, and only 
 ## B703
 
 B703 ("old pages are dropped after a refusal") is marked "Before B650" and is still `ready`. The refusal lines here cover
-it for the jobs in this panel, so the notes do not ship without it.
+it for the jobs in this panel, so the notes do not ship without it. This PR closes both rows.
 
 ## Touches
 

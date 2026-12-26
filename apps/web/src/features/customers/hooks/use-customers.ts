@@ -33,6 +33,7 @@ import {
   heldPage,
   jobsBody,
   searchBody,
+  withoutNotes,
 } from "../customers";
 
 /** What the drawer shows for the open customer's jobs. */
@@ -47,7 +48,11 @@ export type CustomerJobsView = {
   onRetry: () => void;
 };
 
-function useCustomerJobs(businessId: string | null, customerId: string | null): CustomerJobsView {
+function useCustomerJobs(
+  businessId: string | null,
+  customerId: string | null,
+  hidesNotes: boolean,
+): CustomerJobsView {
   const query = useInfiniteQuery({
     // Under ["jobs"]: every job action reads it again.
     queryKey: ["jobs", "of-customer", businessId, customerId],
@@ -62,7 +67,7 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: businessId !== null && customerId !== null,
-    // Addresses and amounts leave memory with the drawer.
+    // Addresses, amounts and notes leave memory with the drawer.
     gcTime: 0,
   });
   // Gone, or no longer theirs: what was read before must not stay on screen.
@@ -74,7 +79,7 @@ function useCustomerJobs(businessId: string | null, customerId: string | null): 
     return query.isFetchNextPageError ? "more_failed" : "stale";
   };
   return {
-    pages,
+    pages: hidesNotes ? withoutNotes(pages) : pages,
     readAt: query.dataUpdatedAt,
     state: state(),
     hasMore: query.hasNextPage,
@@ -128,6 +133,8 @@ function useOpenCustomer(
     retry: false,
     gcTime: 0,
   });
+  // Their row can still be in the list. Not by the error: a new try clears it.
+  const cardRefused = useWasRefused(single, selectedId);
   const code = single.isError ? codeOf(single.error) : null;
   const refused = listRefused || (!onPage && isGoneCode(code));
   const card = !isGoneCode(code) && single.data?.id === selectedId ? single.data : undefined;
@@ -139,7 +146,7 @@ function useOpenCustomer(
   // Refused is not a failure to try again: the list says that itself.
   const retryCard =
     single.isError && !card && !isGoneCode(code) ? () => void single.refetch() : undefined;
-  return { open, card, retryCard, gone: !onPage && code === "not_found" };
+  return { open, card, cardRefused, retryCard, gone: !onPage && code === "not_found" };
 }
 
 export function useCustomers() {
@@ -190,8 +197,13 @@ export function useCustomers() {
   const wasRefused = useWasRefused(withDay(query, day), businessId);
   const pages = wasRefused ? undefined : query.data?.pages;
   const page = useMemo(() => heldPage(pages ?? []), [pages]);
-  const { open, card, retryCard, gone } = useOpenCustomer(businessId, page, selectedId, wasRefused);
-  const jobs = useCustomerJobs(businessId, open?.id ?? null);
+  const { open, card, cardRefused, retryCard, gone } = useOpenCustomer(
+    businessId,
+    page,
+    selectedId,
+    wasRefused,
+  );
+  const jobs = useCustomerJobs(businessId, open?.id ?? null, cardRefused);
 
   const state: CustomersPageState =
     businessId === null

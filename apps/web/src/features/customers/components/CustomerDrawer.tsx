@@ -21,7 +21,7 @@ import { ContactLinks, phoneText, useNow, useOpenNewJob } from "../../ui";
 import {
   type DrawerCustomer,
   doneAmount,
-  jobLine,
+  jobRowLine,
   nameText,
   newJobText,
   statsOf,
@@ -141,18 +141,21 @@ function Jobs({
           {t("customers.stale")}
         </DrawerNote>
       ) : null}
-      <DrawerPeople>
-        {rows.map((job) => (
-          <DrawerOpenRow
-            key={job.id}
-            title={job.jobType.name}
-            line={jobLine(job, timeZone)}
-            amount={doneAmount(job)}
-            badge={headStatus(job)}
-            onOpen={() => onOpenJob(job.id)}
-          />
-        ))}
-      </DrawerPeople>
+      {/* The notes keep their line breaks. */}
+      <div className="whitespace-pre-line">
+        <DrawerPeople>
+          {rows.map((job) => (
+            <DrawerOpenRow
+              key={job.id}
+              title={job.jobType.name}
+              line={jobRowLine(job, timeZone)}
+              amount={doneAmount(job)}
+              badge={headStatus(job)}
+              onOpen={() => onOpenJob(job.id)}
+            />
+          ))}
+        </DrawerPeople>
+      </div>
       {jobs.state === "more_failed" ? (
         <DrawerNote role="alert" action={retry(jobs.onMore)}>
           {t("customers.drawer.moreError")}
