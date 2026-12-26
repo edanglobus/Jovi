@@ -833,6 +833,7 @@ select is(
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'ledger.fix_requests_page(uuid,text,timestamp with time zone,uuid,integer)',
         'ledger.job_line(uuid,uuid)',
+        'ledger.jobs_to_settle(uuid,integer)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_stuck_job(uuid,uuid)',

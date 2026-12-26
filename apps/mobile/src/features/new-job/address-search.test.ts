@@ -216,3 +216,21 @@ describe("address search pick with its place", () => {
     expect(search.typed).toBe("12 Elm");
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+describe("odd characters in the address search (B595)", () => {
+  it("Given a business or address search with an odd character, when it is asked, then the text sent is clean; under 3 characters once clean, an emoji counting as one, nothing is asked", async () => {
+    const { search, suggest } = setup();
+
+    search.type("a😀");
+    await vi.advanceTimersByTimeAsync(1000);
+    search.type("9\u0007\u0001");
+    await vi.advanceTimersByTimeAsync(1000);
+    const short = suggest.mock.calls.length;
+    search.type("9 Oak\u0000St \ud83d");
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(short).toBe(0);
+    expect(suggest.mock.calls.map(([input]) => input.text)).toEqual(["9 Oak St"]);
+  });
+});

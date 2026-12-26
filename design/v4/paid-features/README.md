@@ -1,6 +1,6 @@
 # Paid features and the admin page (Ledger v4.4, approved 2026-12-25)
 
-**Approved by Edan 2026-12-25.** `web-7-two-step-code` depends on ADR 0025, which still waits for his answer. Figma page "08 New look · v4", section 444:6589, file
+**Approved by Edan 2026-12-25.** Figma page "08 New look · v4", section 444:6589, file
 https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/2026-12-25-2350-paid-features`.
 
 | Picture                       | Figma    | Row  | Shows                                                |

@@ -1357,6 +1357,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-24 [testing] (#902) `pnpm test:db` answered 500 in random tests: "remaining connection slots are reserved" in the Postgres log -> run it with `--no-file-parallelism` when the local server has 100 connections
 - 2026-12-24 [testing] (#902) a feature door that requires its screen lazily can't run in vitest when another feature draws its card -> mock the door in that test
 - 2026-12-24 [mobile] (#902) a write's answer that isn't a save moved typed text onto the newest read, so the next save passed the "changed" check and wrote over another person -> only a save moves the version typed text started from
+- 2026-12-26 [mobile] (B522) Owner job can't import Tech job: `job-words` reads Owner job's routes and Tech job reads `job-words` -> the route file hands a page of one feature to the other as a prop; run `pnpm boundaries` before writing the tests
 - 2026-12-24 [web] (#905) a list that waits for the business day has its own read turned off when the day is refused, so the old rows come back -> count the day's refusal as the list's (`withDay`)
 - 2026-12-24 [web] (#905) TanStack Query gives a refused read status `pending` on its next try, and `placeholderData` can bring back an older query's rows -> hide copies with `useWasRefused`, never by `error`
 - 2026-12-24 [web] (#905) `await invalidateQueries()` never ends under fake timers when the client tries again -> start it without waiting, then move the timers

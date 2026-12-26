@@ -284,6 +284,28 @@ async function closeWith(s: Setup, photo: unknown, key = "close-key-1", business
 
 const offline = () => fail("service_unavailable", 503);
 
+// Spec: agent-os/specs/2026-12-26-0500-phone-owner-close (B522)
+describe("whose job the photo was seen as", () => {
+  it("Given an owner closes a tech's job with a photo and no network, then the photo waits with the tech's id, as the close does", async () => {
+    const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
+    const s = setup({ start: offline, close: offline });
+    const { sendCloseInOrder } = await closeOrder();
+    const photo = (await addPhoto(s)) as Parameters<typeof sendCloseInOrder>[0]["photo"];
+    const body = { ...closeBody, techId: DANI };
+
+    await sendCloseInOrder(
+      { key: "close-key-1", businessId: BUSINESS_A, jobId: JOB, body, photo },
+      { queue: s.queue, rounds: s.rounds, send: s.send, device: s.device },
+    );
+
+    const waiting = await s.queue.list();
+    expect(waiting.map((one) => [one.kind, one.body.techId])).toEqual([
+      ["photo", DANI],
+      ["close", DANI],
+    ]);
+  });
+});
+
 describe("pick", () => {
   it("Given Check and close with no photo, when the tech opens Add a photo, then the sheet offers Take a photo and Choose from photos, and no Remove photo", async () => {
     const { sheetRows, noPhoto } = await closePhoto();
