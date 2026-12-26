@@ -3,7 +3,14 @@
 import { useState } from "react";
 
 /** One of the page's banners for a call that failed after its panel closed. */
-export type LateFailure = { jobId: string; title: string; reason: string; onClose: () => void };
+export type LateFailure = {
+  jobId: string;
+  title: string;
+  reason: string;
+  /** It worked, and only the page can say so (B700). */
+  isDone?: true;
+  onClose: () => void;
+};
 
 /** Two panels of one page can fail for the same job: one line for it. */
 export function lateOnce(first: LateFailure[], second: LateFailure[]): LateFailure[] {

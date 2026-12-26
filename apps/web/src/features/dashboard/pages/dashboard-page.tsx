@@ -127,6 +127,8 @@ export function DashboardPage() {
     return (
       // Its own layer, as below: the street stands behind it.
       <div style={{ isolation: "isolate" }}>
+        {/* The other lines name a job, which may not show now. */}
+        <LateAssigns late={side.panel.late.filter((one) => one.isDone)} />
         <TodayStreet now={now} jobs={null} hasMascot={false}>
           <PageHeader title={t("dashboard.title")} />
         </TodayStreet>

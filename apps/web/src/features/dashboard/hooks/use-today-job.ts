@@ -18,7 +18,7 @@ export function useTodayJob(
   const client = useQueryClient();
   const calendar = schedule.show === "ready" ? schedule.calendar : null;
   const jobs = useMemo(() => board && openableJobs(board, calendar), [board, calendar]);
-  const side = useCalendarJob(board ? businessId : null, jobs);
+  const side = useCalendarJob(businessId, jobs, board === undefined);
   const openId = side.job?.id ?? null;
   const { detail, close, edit, resend, correction, openJob } = side.panel;
   const hasForm = close.open || edit.open || resend.open || (correction.shown && correction.open);

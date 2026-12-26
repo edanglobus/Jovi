@@ -1,7 +1,9 @@
 // Who gets it: the board's techs while the drawer is open, who of them is free at the chosen time, and
 // what the pick sends. Spec: agent-os/specs/2026-12-23-2115-who-is-free-later
 import {
+  codeOf,
   freeThen,
+  isGoneCode,
   type JobType,
   type LaterTime,
   laterTime,
@@ -100,6 +102,7 @@ export function useWho({
     },
     tech,
     isLoading: board.isLoading,
+    isRefused: isGoneCode(codeOf(board.error)),
     retry: () => void board.refetch(),
     label: mainLabel({
       who,
