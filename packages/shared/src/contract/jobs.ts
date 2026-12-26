@@ -11,6 +11,7 @@ import {
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
+import { receiptSchema } from "./receipts";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 import { cleanLine, linesInput, searchInput } from "./text-inputs";
 
@@ -422,7 +423,7 @@ export const closeJob = defineRoute({
   path: "/v1/jobs/{jobId}/close",
   tag: "jobs",
   summary:
-    "Close an arrived job with the money and parts (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no receipt or review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
+    "Close an arrived job with the money and parts (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
   access: "job.close",
   idempotent: true,
   params: z.object({ jobId: z.uuid() }),
@@ -1195,6 +1196,33 @@ export const jobDetailSchema = z.object({
     .describe(
       "The job is on the way and no message about it went out to the customer; false when customer is null",
     ),
+  // Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt (B717)
+  receipt: receiptSchema
+    .nullable()
+    .optional()
+    .describe("A done job's receipt; null on a job that is not done, and when customer is null"),
+  // Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits (B692)
+  receiptWaitsUntil: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      "When today's email limit holds the receipt email back: it goes out by itself after this time. Null when it doesn't wait, once that time has passed, and when customer is null",
+    ),
+  receiptFailedAt: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      "When the receipt email failed for good; null when it didn't, once an invoice was emailed instead, and when customer is null",
+    ),
+  reviewRequestWaitsUntil: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      "When today's email limit holds the review request back: it goes out by itself after this time. Null when it doesn't wait or would be too late to send, once that time has passed, and when customer is null",
+    ),
 });
 
 export type JobDetail = z.infer<typeof jobDetailSchema>;
@@ -1241,7 +1269,7 @@ export const jobMoneySchema = z.object({
     .datetime()
     .nullable()
     .describe(
-      "When the receipt email went out; null when none was sent (no email, failed, or closed before B319)",
+      "When the receipt email went out; null when none was sent: only the owner sends it (sendReceipt)",
     ),
 });
 export type JobMoney = z.infer<typeof jobMoneySchema>;

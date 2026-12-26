@@ -7,6 +7,8 @@ import type {
   NotificationCategory,
   PaymentMethod,
   QuietHours,
+  Receipt,
+  Result,
 } from "@jovi/shared";
 
 /** A center row with its owner and the raw database time (for the cursor). */
@@ -154,6 +156,8 @@ export type ReceiptFacts =
   | {
       outcome: "send";
       to: string;
+      /** The hash of `to`, for the link. Personal data: never log it. */
+      inbox: string;
       name: string;
       address: PostalAddress | null;
       suppressed: boolean;
@@ -288,6 +292,8 @@ export type ReviewRequestFacts =
 export interface ReviewRequestRepo {
   /** For the review request queue item: a done job of this business, closed 24 hours ago at most. */
   facts(businessId: string, jobId: string): Promise<ReviewRequestFacts>;
+  /** B692: saves that it waits until then, for the job's page. */
+  hold(businessId: string, jobId: string, until: Date): Promise<void>;
 }
 
 /** What messaging.alert_stuck_job answers (B201): how many people it told, or why none. */
@@ -354,14 +360,42 @@ export interface EmailRepo {
   unsubscribe(businessId: string, email: string): Promise<UnsubscribeOutcome>;
 }
 
+/** Why the owner can't send a receipt (B717). */
+export const receiptRefusals = [
+  "not_found",
+  "illegal",
+  "job_invoiced",
+  "no_customer_email",
+  "no_business_address",
+] as const;
+export type ReceiptRefusal = (typeof receiptRefusals)[number];
+
+/** The owner's side of a receipt (B717), as the caller with their rights of now. */
+export interface ReceiptAsksRepo {
+  /**
+   * Writes JobDone once per key; nothing while one is on its way or waits. Throws 429 when the hour is full.
+   */
+  ask(
+    userId: string,
+    input: { businessId: string; jobId: string; customerEmail?: string | undefined },
+    once: { key: string; requestHash: string },
+  ): Promise<Result<void, ReceiptRefusal | "idempotency_key_reused">>;
+  /** The receipt as it is now; null: not theirs to see, or the job is not done. */
+  state(userId: string, businessId: string, jobId: string): Promise<Receipt | null>;
+}
+
 /** The receipt's reads (B126), with no caller. */
 export interface ReceiptRepo {
   /** For the JobDone listener: the job's done event of this business. */
   facts(businessId: string, jobId: string, eventId: string): Promise<ReceiptFacts>;
   /** For the receipt page, after the link token checked out. */
-  page(businessId: string, jobId: string): Promise<ReceiptPageFacts>;
+  page(businessId: string, jobId: string, inbox: string | null): Promise<ReceiptPageFacts>;
   /** B319: saves that the job's receipt went out; a second mark keeps the first time. */
   markSent(businessId: string, jobId: string): Promise<void>;
+  /** B692: saves that it waits until then; not once it was sent or failed. */
+  hold(businessId: string, jobId: string, until: Date): Promise<void>;
+  /** B692: saves that it won't go out by itself; not once it was sent. */
+  markFailed(businessId: string, jobId: string): Promise<void>;
 }
 
 /**

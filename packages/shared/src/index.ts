@@ -6,6 +6,15 @@ export { type ActionKeys, actionKeys } from "./action-keys";
 export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export { addressWithNote, lacksStreetNumber } from "./address";
+// Which look the app shows, the same in both apps (B672).
+export {
+  DEFAULT_LOOK_CHOICE,
+  LOOK_CHOICES,
+  type Look,
+  type LookChoice,
+  lookChoiceOf,
+  shownLook,
+} from "./appearance";
 export {
   type AskCodeResult,
   type AuthClient,
@@ -821,6 +830,7 @@ export {
   type PageRoute,
   pageTokenSchema,
 } from "./contract/page";
+export { type Receipt, receiptSchema, sendReceipt } from "./contract/receipts";
 export {
   contractProblems,
   defineRoute,
@@ -1105,6 +1115,13 @@ export {
   pricedFormChanged,
   taxPercentText,
 } from "./priced-form";
+export {
+  type ReceiptProblem,
+  type ReceiptStand,
+  type ReceiptView,
+  receiptProblem,
+  receiptView,
+} from "./receipt-rules";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,

@@ -10,7 +10,7 @@ import { type CountedEmail, createEmailCap } from "./email-cap";
 import { createLogger } from "./logger";
 import { createFakeErrorReporter } from "./monitoring";
 import { createPostgresRateLimits } from "./rate-limit";
-import { startTestDb, type TestDb } from "./testing";
+import { queueReceipt, startTestDb, type TestDb } from "./testing";
 
 let db: TestDb;
 let pool: ReturnType<TestDb["openDb"]>;
@@ -248,6 +248,7 @@ async function closedJob(s: Shop) {
     parts: [],
     paymentMethod: "cash",
   });
+  await queueReceipt(db.admin, jobId);
   return jobId;
 }
 
@@ -436,6 +437,7 @@ describe("fair order for held receipts", () => {
       parts: [],
       paymentMethod: "cash",
     });
+    await queueReceipt(db.admin, jobId);
   }
 
   /** One minute past the first UTC midnight that is still ahead when the test ends. The database

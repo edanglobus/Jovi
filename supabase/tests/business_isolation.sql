@@ -915,19 +915,24 @@ select is(
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
+        'messaging.ask_receipt(uuid,uuid,text)', -- B717
         'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)',
         'messaging.estimate_email(uuid,uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B532, B533
         'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
         'messaging.hold_estimate_email(uuid,uuid,uuid,timestamp with time zone)', -- B525
+        'messaging.hold_receipt(uuid,uuid,timestamp with time zone)', -- B692
+        'messaging.hold_review_request(uuid,uuid,timestamp with time zone)', -- B692
         'messaging.keep_push_tickets(uuid,jsonb)',
-        'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',
+        'messaging.mark_read(uuid)',
+        'messaging.mark_receipt_failed(uuid,uuid)', 'messaging.mark_receipt_sent(uuid,uuid)', -- B692
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.on_the_way_email(uuid,uuid,uuid)',
         'messaging.push_tokens_of(uuid)',
         'messaging.quiet_hours_of(uuid)',
-        'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid)',
+        'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid,text)',
+        'messaging.receipt_state(uuid,uuid)', -- B717
         'messaging.register_push_token(text,uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
         'messaging.remove_push_token(text)',

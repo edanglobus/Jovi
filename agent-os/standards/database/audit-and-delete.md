@@ -49,7 +49,7 @@
   saves the change (`identity.audit_login_change`), never through a client
 - `jobs.tech_adds` (B435, what a tech typed on a job they added) has the audit trigger but
   `undone_at` instead of `deleted_at`: an undone add keeps its row, its personal values wiped
-- `messaging.receipt_sends` (B319) and `messaging.untold_moves` (B686) have the audit
+- `messaging.receipt_sends` (B319, B692) and `messaging.untold_moves` (B686) have the audit
   trigger but no `updated_at` or `deleted_at`
 - Audit log and ledger are append-only, enforced in the DB (grants + trigger), not only in code
 - Business data must never be lost. When in doubt, keep it

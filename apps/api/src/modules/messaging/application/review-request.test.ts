@@ -18,6 +18,7 @@ import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { outsideTransaction } from "../../../platform/outside-transaction";
 import { createQueueWorker } from "../../../platform/queue";
 import { createTestEmailCap } from "../../../platform/testing";
+import { TryLater } from "../../../platform/try-later";
 import {
   createMessagingModule,
   messagingQueueHandlers,
@@ -119,20 +120,44 @@ const LOGO = "0193b6a0-7c00-7000-8000-0000000000d1";
 const fakeLogoUrl = (businessId: string, logoId: string): string | null =>
   `${PUBLIC_API_URL}/logo/v1.fake-${businessId}-${logoId}`;
 
+/** B692: one minute past the next UTC midnight, when a held back email may go. */
+const UNTIL = new Date("2026-12-19T00:01:00.000Z");
+type HeldBy = "cap" | "quota";
+/** A cap whose day is full. */
+const fullDay = () => ({
+  ...createTestEmailCap(),
+  takeOrWait: async () => {
+    throw new TryLater(UNTIL);
+  },
+});
+
+/** Throws like a database that is down when this query calls one of the functions set to true. */
+function failOn(text: string, failing: Record<string, boolean>) {
+  for (const [name, fails] of Object.entries(failing))
+    if (fails && text.includes(name)) throw new Error("db down");
+}
+
 function setup({
   facts = sendFacts() as Record<string, unknown>,
   emailFails,
   dbFails = false,
+  heldBy,
+  holdFails = false,
   logoUrl = fakeLogoUrl,
 }: {
   facts?: Record<string, unknown>;
   emailFails?: EmailFailReason;
   dbFails?: boolean;
+  /** B692: what holds the email back until UNTIL, our cap or the provider's quota. */
+  heldBy?: HeldBy;
+  /** B692: saving the wait fails (messaging.hold_review_request). */
+  holdFails?: boolean;
   /** B148: the files module's logoUrl door; null when the logo reader is `off`. */
   logoUrl?: (businessId: string, logoId: string) => string | null;
 } = {}) {
   let due: unknown[] = [];
   const db = createFakeDb((text) => {
+    failOn(text, { hold_review_request: holdFails });
     if (text.includes("claim_queue")) return due.splice(0, 1);
     if (text.includes("queue_failed")) return [{ state: "waiting" }];
     if (text.includes("queue_done")) return [];
@@ -145,6 +170,7 @@ function setup({
   const sent: SentEmail[] = [];
   const email = outsideTransaction("email", {
     async send(message: SentEmail) {
+      if (heldBy === "quota") throw new TryLater(UNTIL);
       if (emailFails) throw emailSendFailed(emailFails);
       sent.push(structuredClone(message));
       return { providerMessageId: `fake-${sent.length}` };
@@ -154,7 +180,7 @@ function setup({
   const logger = recordingLogger(lines);
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
-    emailCap: createTestEmailCap(),
+    emailCap: heldBy === "cap" ? fullDay() : createTestEmailCap(),
     db,
     push: { send: async () => undefined },
     logger,
@@ -180,7 +206,21 @@ function setup({
   const marked = (step: "queue_done" | "queue_failed") =>
     db.calls.filter((call) => call.text.includes(step));
   const factCalls = () => db.calls.filter((call) => call.text.includes("review_request_email"));
-  return { sent, lines, workerLines, reporter, runItem, marked, factCalls };
+  /** B692: each saved wait as [caller, business, job, until]. */
+  const holds = () =>
+    db.calls
+      .filter((call) => call.text.includes("hold_review_request"))
+      .map((call) => [
+        call.userId,
+        ...call.params.slice(0, 2),
+        new Date(call.params[2] as string | Date),
+      ]);
+  /** B692: the time each item was put back for (platform.queue_later). */
+  const putBack = () =>
+    db.calls
+      .filter((call) => call.text.includes("queue_later"))
+      .map((call) => new Date(call.params[1] as string | Date));
+  return { sent, lines, workerLines, reporter, runItem, marked, factCalls, holds, putBack };
 }
 
 const footerOf = (name: string, url: string) =>
@@ -532,5 +572,37 @@ describe("The review request email logo (B148)", () => {
     await runItem();
 
     expect(JSON.stringify(lines)).not.toContain("/logo/");
+  });
+});
+
+// B692: the job says that its review request waits. Assumed door (the builder writes it), with no caller:
+// `messaging.hold_review_request($1, $2, $3)` with [businessId, jobId, until]. What it writes is in
+// supabase/tests/receipt_email_waits.sql.
+// Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits
+describe("a review request that waits (B692)", () => {
+  it.each(["cap", "quota"] as const)(
+    "Given a full day or Resend's quota used up (%s), when the review request is tried, then the same happens for it: the wait is saved with the time of the `TryLater` and the item waits until then",
+    async (heldBy) => {
+      const { runItem, sent, holds, putBack, marked } = setup({ heldBy });
+
+      await runItem();
+
+      expect(holds()).toEqual([["system", BUSINESS, JOB, UNTIL]]);
+      // A TryLater puts the item back; any other error would spend one of its tries.
+      expect(putBack()).toEqual([UNTIL]);
+      expect([sent, marked("queue_failed"), marked("queue_done")]).toEqual([[], [], []]);
+    },
+  );
+
+  it("Given a wait that can't be saved, then the email still waits and one warning is logged with no address or name (review request)", async () => {
+    const { runItem, lines, reporter, holds, putBack } = setup({ heldBy: "cap", holdFails: true });
+
+    await runItem();
+
+    expect(holds()).toHaveLength(1);
+    expect(putBack()).toEqual([UNTIL]);
+    const warnings = lines.filter((line) => line.level === "warn");
+    expect(warnings.map((line) => line.fields.jobId)).toEqual([JOB]);
+    expect(JSON.stringify([lines, reporter.captured])).not.toMatch(/maria|example\.com|Lock Pros/i);
   });
 });

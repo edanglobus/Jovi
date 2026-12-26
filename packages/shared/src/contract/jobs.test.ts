@@ -1504,3 +1504,29 @@ describe("customerNotTold", () => {
     expect(ofDetail.safeParse(undefined).success).toBe(true);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits (B692)
+describe("the marks of a done job's emails", () => {
+  it("Given a saved answer without the three fields, when it is read, then it is valid", () => {
+    const marks = getJobDetail.response.schema.shape.job.pick({
+      receiptWaitsUntil: true,
+      receiptFailedAt: true,
+      reviewRequestWaitsUntil: true,
+    });
+    const at = "2026-12-27T00:01:00.000Z";
+
+    const older = marks.safeParse({});
+    const newer = marks.safeParse({
+      receiptWaitsUntil: at,
+      receiptFailedAt: null,
+      reviewRequestWaitsUntil: at,
+    });
+
+    expect(older).toMatchObject({ success: true, data: {} });
+    expect(newer.data).toEqual({
+      receiptWaitsUntil: at,
+      receiptFailedAt: null,
+      reviewRequestWaitsUntil: at,
+    });
+  });
+});

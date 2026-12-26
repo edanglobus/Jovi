@@ -7,7 +7,7 @@
 // review_request_email.sql.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createFakeEmailSender } from "../../../../integrations/email";
+import { createFakeEmailSender, EmailSendFailed } from "../../../../integrations/email";
 import type { LogFields, Logger } from "../../../../platform/logger";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
@@ -271,6 +271,36 @@ describe("review request email with the owner's Google place (B295)", () => {
     );
     expect(skips.map((line) => line.fields.reason)).toEqual(["no_place_id"]);
   });
+});
+
+// B692: the review request's wait is saved. When the job shows it is in
+// supabase/tests/receipt_email_waits.sql.
+// Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits
+describe("a review request that waits, on a real database (B692)", () => {
+  it("Given a full day or Resend's quota used up, when the review request is tried, then the wait is saved with the time it goes out", async () => {
+    const app = db.app({
+      email: {
+        send: async () => {
+          throw new EmailSendFailed("quota", 429);
+        },
+      },
+    } as Parameters<TestDb["app"]>[0]);
+    const s = await arrivedJob(app);
+    await db.admin`
+      update identity.businesses set google_place_id = 'ChIJabc-123_x', google_place_name = name
+       where id = ${s.businessId}`;
+    const closed = await closeDone(app, s);
+    expect(closed.status, await closed.clone().text()).toBe(200);
+    await closedAgo(s.jobId, "2 hours 1 minute");
+
+    await app.queue.runDue();
+
+    expect(await items(s.jobId)).toEqual([{ state: "waiting" }]);
+    const [row] = await db.admin<{ waits_until: Date | null }[]>`
+      select waits_until from messaging.review_requests where job_id = ${s.jobId}`;
+    // One minute past the next UTC midnight.
+    expect(row?.waits_until?.toISOString()).toMatch(/T00:01:00\.000Z$/);
+  }, 60_000);
 });
 
 // The backfill step of 20261219182100 runs once and is dropped, so this database stops before
