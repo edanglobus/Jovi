@@ -48,7 +48,7 @@ export function TabPage({
   const { wordsEnd, measure } = useWordsEnd(Boolean(subtitle));
   const line = subtitle ? (
     // As wide as its words, so they can be measured.
-    <View className="max-w-full self-start" onLayout={measure("line")}>
+    <View className="max-w-full self-start" onLayout={measure("line", 0)}>
       <Text className="font-sans text-body text-text-tertiary">{subtitle}</Text>
     </View>
   ) : null;
@@ -82,7 +82,7 @@ export function TabPage({
           ) : (
             <Text
               role="heading"
-              onLayout={measure("title")}
+              onLayout={measure("title", SIDE)}
               // A page under a tab: with large text the button goes under the title, not into it.
               className={`font-sans text-large-title text-text-primary ${back ? "shrink grow basis-auto" : titleWidth}`}
             >
@@ -101,10 +101,11 @@ export function TabPage({
 /** Where the longest of the title and its line ends; null until both are measured. */
 function useWordsEnd(hasLine: boolean) {
   const [ends, setEnds] = useState({ title: 0, line: 0 });
+  /** `from`: where its parent starts; `x` counts from there. */
   const measure =
-    (part: "title" | "line") =>
+    (part: "title" | "line", from: number) =>
     ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
-      setEnds((all) => ({ ...all, [part]: SIDE + layout.x + layout.width }));
+      setEnds((all) => ({ ...all, [part]: from + layout.x + layout.width }));
   const shown = hasLine ? [ends.title, ends.line] : [ends.title];
   return { wordsEnd: shown.includes(0) ? null : Math.max(...shown), measure };
 }
