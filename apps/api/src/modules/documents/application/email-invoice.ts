@@ -2,9 +2,10 @@
 // then emails it. The save comes first, so what the customer has is always on file. How the email
 // ended is settled on the invoice (B451). The saved PDF is always the invoice as it was sent; one
 // marked paid later is emailed as a paid copy, which is never saved (B452). One held back by the daily
-// limit is marked as waiting (B525).
+// limit is marked as waiting (B525). A PDF that is too big fails at once (B704).
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0321-invoice-email-failed,
-// 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-25-1901-email-waits-for-tomorrow
+// 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-25-1901-email-waits-for-tomorrow,
+// 2026-12-26-0140-invoice-too-big
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -13,7 +14,7 @@ import { TryLater } from "../../../platform/try-later";
 import type { InvoiceEmail } from "../../messaging";
 import { invoiceDocument, type PaidMark, paidWhenSent } from "./invoice-document";
 import { invoiceFile } from "./invoice-file";
-import type { InvoiceFileWriter, InvoicesRepo, PdfPort } from "./ports";
+import { type InvoiceFileWriter, type InvoicesRepo, PDF_TOO_BIG, type PdfPort } from "./ports";
 import type { EmailInvoicePayload } from "./queue-kinds";
 import { settleFailedEmail } from "./settle-failed-email";
 
@@ -35,14 +36,31 @@ function whyNotSent(answer: Awaited<ReturnType<InvoicesRepo["toEmail"]>>) {
   return answer.invoice.newerEmail ? "newer_email" : null;
 }
 
+type EmailInvoiceItem = Parameters<QueueRun<EmailInvoicePayload>>[0];
+
+/** Trying again can't help: reports it once and marks the invoice. */
+async function failForGood(
+  deps: EmailInvoiceDeps,
+  item: EmailInvoiceItem,
+  error: unknown,
+  reason: string,
+) {
+  const { id: queueItemId, businessId, payload } = item;
+  const { invoiceId, emailId } = payload;
+  const ids = { queueItemId, businessId, invoiceId, emailId };
+  deps.logger.child(ids).error("invoice email failed", { error, reason });
+  deps.errorReporter.capture(error, { ...ids, reason });
+  await settleFailedEmail(deps)(item);
+}
+
 /** Marks why the email did not go out. Throws again when the queue must try it later. */
 async function notSent(
   deps: EmailInvoiceDeps,
-  item: Parameters<QueueRun<EmailInvoicePayload>>[0],
+  item: EmailInvoiceItem,
   log: Logger,
   error: unknown,
 ) {
-  const { id: queueItemId, businessId, payload } = item;
+  const { businessId, payload } = item;
   const { invoiceId, emailId } = payload;
   if (error instanceof TryLater) {
     // Only what the owner sees: without it the email waits all the same.
@@ -54,17 +72,19 @@ async function notSent(
   }
   const reason = notRetriedReason(error);
   if (reason === undefined) throw error;
-  log.error("invoice email failed", { error, reason });
-  deps.errorReporter.capture(error, { queueItemId, businessId, invoiceId, emailId, reason });
-  await settleFailedEmail(deps)(item);
+  await failForGood(deps, item, error, reason);
 }
+
+/** By its shape: application code may not import integrations. */
+const isTooBig = (error: unknown) =>
+  (error as { reason?: unknown } | null | undefined)?.reason === PDF_TOO_BIG;
 
 /**
  * Idempotent: a retry saves the same bytes to the same path and sends with the same key and
  * body. A database, PDF or Storage error, or a provider that is down, throws, so the queue tries
  * again. Logs ids, counts and reasons only, never a name, an address, the path or a text.
  */
-export const emailInvoice =
+const buildAndSend =
   (deps: EmailInvoiceDeps): QueueRun<EmailInvoicePayload> =>
   async (item, { signal }) => {
     const { id: queueItemId, businessId, payload } = item;
@@ -112,4 +132,16 @@ export const emailInvoice =
     log.info("invoice email sent", { reason: "sent" });
     // Clears the mark of an earlier try. An error here sends again with the same key: one email.
     await deps.invoices.settleEmail({ businessId, invoiceId, emailId, failed: false });
+  };
+
+/** The same invoice always gives the same file, so one that is too big is not tried again (B704). */
+export const emailInvoice =
+  (deps: EmailInvoiceDeps): QueueRun<EmailInvoicePayload> =>
+  async (item, run) => {
+    try {
+      await buildAndSend(deps)(item, run);
+    } catch (error) {
+      if (!isTooBig(error)) throw error;
+      await failForGood(deps, item, error, PDF_TOO_BIG);
+    }
   };
