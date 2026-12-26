@@ -5,6 +5,10 @@
 - [x] Given a told price and another closing price, then both are answered as text, without ".00" on whole dollars
 - [x] Given no told price, no closing price, or two equal ones, then there is nothing to show; $0 told is a price
 
+## Database
+
+- [x] Given a job told $200 and closed at $100, then its detail still has the price told
+
 ## Web: Money in the job panel
 
 - [x] Given a job told $150 and closed at $220, then Money shows "Told $150, closed at $220", also for a person who can't correct it

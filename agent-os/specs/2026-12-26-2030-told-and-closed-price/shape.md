@@ -12,6 +12,8 @@ words only: no route, table or money rule changes, and the split keeps using the
 - **When**: a price was told and it is not the closing price. No limit for "big": the owner judges
 - **Before tax, both**: the told price never has tax. With a tax on the job the line ends in ", before
   tax", as the amount above it has the tax in it
+  - Not so for a job closed before B718 with an approved estimate that had tax: its told price is the
+    total. Rare, and left as it is
 - **The closing price is the saved one**: after a correction the line has the corrected amount
 - **The told price is the job's last one**: an edited price or an approved estimate replaces it, as
   that is what the customer agreed to
