@@ -71,46 +71,6 @@ body the provider refuses the retry and a sent invoice looks failed.
 - `../2026-12-23-0002-undo-invoice-paid`, `../2026-12-23-0321-invoice-email-failed`;
   design `design/v4/v0-release/web-invoice.png`
 
-## Later: the logo (B454, waits for #795)
+## Later: the logo (B454)
 
-Not part of B452. The invoice PDF shows the business logo (Edan's yes, issue #714, ADR 0015).
-
-**Question for Edan (issue #795)**: ADR 0015 says "the business's own **current** logo". Here that is
-the logo that was current when the email was asked for, minutes earlier. Same business, bucket, key and
-reader. Suggested: yes
-
-- **Which logo**: the `logoId` already in the queue item, which was the current one when the email was
-  asked for (the email body shows the same one). B410 has an accepted line that a logo changed between
-  two tries does not change the email, now also its file. A replaced logo's file stays a day
-  (B318), tries end after about 8 minutes
-- New `files.logo_for_invoice(business, logo)`, for `jovi_api` with no caller (42501 with one): the path
-  of a logo of that business that was finished and whose file is not removed, else null. A pending
-  upload is never answered. `files.logo_target`, the public link's rule, does not change
-- `LogoReader` stays the only thing with the key and only the files module holds it. It gains
-  `read({bucket, path, signal}) -> bytes`: signs its short link as today, then a plain GET of that link
-  with no key, 5 s limit, no redirect, 2 MB cap. Same checks on bucket and path. Fake and off too
-- The files module's door gains `readInvoiceLogo(businessId, logoId, signal)`; `app.ts` gives it to
-  `documentsQueueHandlers` and nothing else. `documents` gets bytes, never a link or a reader
-- **Layout**: the design draws no logo on the paper. It goes top left above the business name, in a box
-  of 160 x 48 pt, shape kept. The name, address and phone always stay
-
-### Never a failed invoice (logo)
-
-| What happens                                                                            | Result                                                                           |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| No logo, reader off, file gone, Storage refuses                                         | Business name only, as today                                                     |
-| Storage down or slow                                                                    | Tries 1 and 2 throw, so the queue tries again; from try 3 (about 90 s) name only |
-| Not a PNG or JPG, cut off, over 4 million pixels, or unpacks to more than its size says | Name only                                                                        |
-| The PDF with the logo is over 1 MB (a logo may be 2 MB)                                 | Built again without it                                                           |
-
-- Why throw at first: a try that already sent with the logo must not be followed by one without it. The
-  three last rows give the same answer each time, so every try has the same file
-- **Known limit**: if a try was sent but its answer was lost, and the logo can't be read any more, the
-  retry has another file under the same key. The customer still gets one email; at worst the invoice
-  is marked "email failed" (B451)
-- **The picture is checked before pdfkit unpacks it.** Spike (pdfkit 0.21.0): a 292 KB PNG that says it
-  is 200 x 200 took the process to 688 MB, over our 512 MB, which would stop every business. So the
-  adapter reads the size from the header and unpacks with a hard limit first. Also from the spike: a
-  picture gives the same bytes in two builds, and a bad file throws
-- Left out logos are logged with ids and a reason word, never a link, path or name
-- Database: `files.logo_for_invoice` gets its own migration. Reference: `../2026-12-21-2227-logo-reader`
+See `../2026-12-26-1700-invoice-logo`.

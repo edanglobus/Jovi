@@ -162,8 +162,25 @@ export const PDF_TOO_BIG = "pdf_too_big";
 export interface PdfPort {
   /** Throws an error with the reason PDF_TOO_BIG when the file is over 1 MB: always, for this document.
    * missing: characters printed as "?" because the font has no letter for them. */
-  write(document: InvoiceDocument): Promise<{ bytes: Uint8Array; missing: number }>;
+  write(
+    document: InvoiceDocument,
+    logo: Uint8Array | null,
+  ): Promise<{
+    bytes: Uint8Array;
+    missing: number;
+    /** Why the file has no logo although it got one. */
+    logoLeftOut?: string;
+    /** The class name of the error that drawing it threw. */
+    logoError?: string;
+  }>;
 }
+
+/** The logo an email was asked with, or why there is none (the files module's door, B454). */
+export type ReadInvoiceLogo = (
+  businessId: string,
+  logoId: string,
+  signal: AbortSignal,
+) => Promise<Result<Uint8Array, string>>;
 
 /** Saves a PDF with the secret key; only the queue handler gets it (ADR 0015). Throws. */
 export interface InvoiceFileWriter {
