@@ -73,11 +73,21 @@ type LinkedView = "unpaid";
 export const linkedView = (search: Record<string, unknown>): LinkedView | null =>
   search.view === "unpaid" && search.month === undefined ? "unpaid" : null;
 
-/** The one job a link opens (`jobHref`, B438); a month, a view or the estimates win over it. */
-export function linkedJob(search: Record<string, unknown>): string | null {
-  const { job, month, view, estimates } = search;
+/** `business` only when the link names one (B708). */
+export type LinkedJob = { job: string; business?: string };
+
+const isId = (value: unknown): value is string => typeof value === "string" && isUuid(value);
+
+/**
+ * The one job a link opens (`jobHref`, B438); a month, a view or the estimates win over it. With a bad
+ * `business` no job opens: it must never be asked of the business Jobs shows.
+ */
+export function linkedJob(search: Record<string, unknown>): LinkedJob | null {
+  const { job, business, month, view, estimates } = search;
   if (month !== undefined || view !== undefined || estimates !== undefined) return null;
-  return typeof job === "string" && isUuid(job) ? job : null;
+  if (!isId(job)) return null;
+  if (business === undefined) return { job };
+  return isId(business) ? { job, business } : null;
 }
 
 /**
@@ -86,9 +96,8 @@ export function linkedJob(search: Record<string, unknown>): string | null {
  */
 export const jobsSearch = (
   search: Record<string, unknown>,
-): Partial<JobsDrill> & Partial<EstimatesDrill> & { view?: LinkedView; job?: string } => {
+): Partial<JobsDrill> & Partial<EstimatesDrill> & Partial<LinkedJob> & { view?: LinkedView } => {
   const view = linkedView(search);
   if (view) return { view };
-  const job = linkedJob(search);
-  return job ? { job } : (jobsPageDrill(search) ?? {});
+  return linkedJob(search) ?? jobsPageDrill(search) ?? {};
 };
