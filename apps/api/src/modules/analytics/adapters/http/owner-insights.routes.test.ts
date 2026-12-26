@@ -69,6 +69,7 @@ const booked = (
 ) => ({
   day,
   quoted_price_cents: price,
+  tax_basis_points: null,
   job_percent: percents.job ?? null,
   job_type_percent: percents.jobType ?? null,
   tech_percent: percents.tech ?? null,

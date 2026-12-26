@@ -68,6 +68,7 @@ function fakeDb() {
     time_zone: "America/Chicago",
     google_place: state.googlePlace,
     settle_up_weekday: 5,
+    tech_shares_tax: false,
     trade: null,
     works_alone: null,
   });

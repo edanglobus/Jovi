@@ -50,6 +50,8 @@ export interface NewJobRow {
   scheduledAt?: string | undefined;
   urgent: boolean;
   quotedPriceCents?: number | undefined;
+  /** Tax on top of the price (B718): 825 is 8.25%. */
+  taxBasisPoints?: number | undefined;
   leadSource?: LeadSource | undefined;
   notes?: string | undefined;
   customFields: CustomFields;
@@ -125,6 +127,8 @@ export interface JobChanges {
   scheduledAt?: string | null | undefined;
   urgent?: boolean | undefined;
   quotedPriceCents?: number | null | undefined;
+  /** Tax on top of the price (B718); null clears it. */
+  taxBasisPoints?: number | null | undefined;
   leadSource?: LeadSource | null | undefined;
   notes?: string | null | undefined;
   /** Minutes. A new job type without it takes that type's length (B143). */
@@ -178,7 +182,11 @@ export interface JobDetailRepo {
 
 /** A done job's money as saved on jobs.jobs, with the parts total of each payer (B316). */
 export interface SavedJobMoney {
+  /** Before tax. */
   amountCents: number;
+  taxBasisPoints: number | null;
+  taxCents: number;
+  totalCents: number;
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
   techPercent: number;
@@ -255,6 +263,9 @@ export interface CloseMoney {
   techShareCents: Cents;
   businessShareCents: Cents;
   balanceChangeCents: Cents;
+  taxBasisPoints: number | null;
+  taxCents: Cents;
+  techSharesTax: boolean;
 }
 
 export type CloseWrite =
@@ -297,15 +308,20 @@ export interface JobCloseRepo {
   ): Promise<CloseOutcome>;
 }
 
-/** What a correction splits again, read with the job locked: the saved percent, payer, parts. */
+/** What a correction splits again, read with the job locked: the saved percent, payer, parts, tax. */
 export interface CorrectView {
   techPercent: number;
   paidTo: MoneyParty;
   parts: { costCents: Cents; paidBy: MoneyParty }[];
+  taxBasisPoints: number | null;
+  /** The business's choice when the job closed (B718), not the one now. */
+  techSharesTax: boolean;
 }
 
 export interface CorrectMoney {
   amountCents: Cents;
+  taxBasisPoints: number | null;
+  taxCents: Cents;
   /** The new percent; undefined keeps the saved one (B260). */
   techPercent?: number | undefined;
   techShareCents: Cents;
@@ -351,6 +367,7 @@ export interface JobCorrectRepo {
 /** A done job's saved money and what a correction splits again, read with no lock (B240). */
 export interface CorrectionPeek extends CorrectView {
   amountCents: Cents;
+  taxCents: Cents;
   techShareCents: Cents;
   businessShareCents: Cents;
 }
@@ -366,6 +383,8 @@ export interface CorrectionPreviewRepo {
 
 /** An open job's saved tech share and what the preview splits, read with no lock (B187). */
 export interface JobPercentPeek extends SplitView {
+  /** The job's own tax rate (B718); null: nobody set one. */
+  jobTaxBasisPoints: number | null;
   techName: string | null;
   quotedPriceCents: number | null;
   partsCents: number;

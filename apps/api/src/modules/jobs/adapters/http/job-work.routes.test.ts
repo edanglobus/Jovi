@@ -33,6 +33,7 @@ const savedJob = {
   scheduled_at: null,
   urgent: false,
   quoted_price_cents: null,
+  tax_basis_points: null,
   lead_source: null,
   notes: "Gate 42",
   custom_fields: {},

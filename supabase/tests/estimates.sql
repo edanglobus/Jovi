@@ -209,8 +209,8 @@ select pg_temp.decide(1, 'approved') as answer \gset first_
 select is(
   array[pg_temp.state(1),
         pg_temp.q(format('select (decided_at = now())::text from jobs.estimates where id = %L', pg_temp.est(1)))],
-  array['approved true 9743', 'true'],
-  'Given a sent estimate on a job with quoted price 30000, when jobs.decide_estimate approves it, then the estimate is approved with decidedAt now and the job''s quoted_price_cents is its total, in one transaction'
+  array['approved true 9000', 'true'],
+  'Given a sent estimate on a job with quoted price 30000, when jobs.decide_estimate approves it, then the estimate is approved with decidedAt now and the job''s quoted_price_cents is its amount before tax (B718), in one transaction'
 );
 select pg_temp.decide(2, 'declined') as answer \gset
 select is(pg_temp.state(2), 'declined true 30000',
@@ -226,7 +226,7 @@ select pg_temp.decide(1, 'approved') as answer \gset again_
 select is(
   array[(:'again_answer' = :'first_answer')::text, pg_temp.outcome(pg_temp.decide(1, 'declined')), pg_temp.state(1),
         pg_temp.events(1)],
-  array['true', 'already_decided', 'approved true 9743',
+  array['true', 'already_decided', 'approved true 9000',
         jsonb_build_object('estimateId', pg_temp.est(1), 'decision', 'approved')::text],
   'Given an approved estimate, when the same approve comes again, then it answers the same and writes no second event; a decline after it answers already_decided and nothing changes'
 );
@@ -299,15 +299,15 @@ select is(
         pg_temp.as_ann(format('select jobs.revise_estimate(%L, %L)::text', pg_temp.a(), pg_temp.est(46))),
         pg_temp.q(format('select status from jobs.estimates where id = %L', pg_temp.est(46))),
         pg_temp.state(16)],
-  array['estimate_approved', 'estimate_approved', 'estimate_approved', 'draft', 'approved true 9743'],
+  array['estimate_approved', 'estimate_approved', 'estimate_approved', 'draft', 'approved true 9000'],
   'Given version 1 approved and a version 2 draft, when version 2 is sent, edited or revised, then it answers estimate_approved and nothing changes'
 );
 select is(
   array[pg_temp.outcome(pg_temp.decide(47, 'approved')), pg_temp.outcome(pg_temp.decide(47, 'declined')),
         pg_temp.q(format('select status from jobs.estimates where id = %L', pg_temp.est(47))),
         pg_temp.state(17), pg_temp.events(47)],
-  array['already_decided', 'already_decided', 'sent', 'approved true 9743', ''],
-  'Given version 1 approved and a version 2 sent around the API, when version 2 is decided, then it answers already_decided and the quoted price stays version 1''s total'
+  array['already_decided', 'already_decided', 'sent', 'approved true 9000', ''],
+  'Given version 1 approved and a version 2 sent around the API, when version 2 is decided, then it answers already_decided and the quoted price stays version 1''s price'
 );
 
 -- Bad lines
@@ -466,7 +466,7 @@ select is(
              from jobs.estimates where id = %L', pg_temp.est(20))))::text,
         pg_temp.outcome(pg_temp.decide(20, 'declined')), pg_temp.state(20), pg_temp.decided(20),
         pg_temp.events(20)],
-  array['decided', 'decided', 'true', 'already_decided', 'approved true 9743',
+  array['decided', 'decided', 'true', 'already_decided', 'approved true 9000',
         'approved phone 00000000-0000-0000-0000-0000000332a1',
         jsonb_build_object('estimateId', pg_temp.est(20), 'decision', 'approved')::text],
   'Given an estimate approved by hand, when the email link approves it, then jobs.decide_estimate answers the first decision; when the link declines it, then it answers already_decided'
@@ -582,7 +582,7 @@ select pg_temp.by_hand_seen(40, '2026-12-22T10:00:00.123Z') as seen_40 \gset
 select pg_temp.by_hand_seen(41, '2026-12-22T10:00:00.999Z') as seen_41 \gset
 select is(
   array[:'seen_40', pg_temp.state(40), :'seen_41', pg_temp.state(41)],
-  array['decided', 'approved true 9743', 'decided', 'approved true 9743'],
+  array['decided', 'approved true 9000', 'decided', 'approved true 9000'],
   'Given an estimate saved at 10:00:00.123456, when the owner decides it with updatedAt 10:00:00.123Z, then it is decided; at 10:00:00.999999 with 10:00:00.999Z too (cut, never rounded)'
 );
 
@@ -609,7 +609,7 @@ select is(
 select pg_temp.by_hand(44, 'approved', 'phone') as by_hand_44 \gset
 select is(
   array[:'by_hand_44', pg_temp.state(44), pg_temp.decided(44)],
-  array['decided', 'approved true 9743', 'approved phone 00000000-0000-0000-0000-0000000332a1'],
+  array['decided', 'approved true 9000', 'approved phone 00000000-0000-0000-0000-0000000332a1'],
   'Given the API version from before this change, when it calls jobs.decide_estimate_by_hand with five arguments, then the decision is saved as before'
 );
 

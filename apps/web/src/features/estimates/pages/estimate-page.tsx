@@ -1,5 +1,5 @@
 import { isUuid } from "@jovi/shared";
-import { useParams } from "@tanstack/react-router";
+import { useParams, useSearch } from "@tanstack/react-router";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import {
@@ -8,7 +8,7 @@ import {
   ErrorState,
   LoadingState,
   OfflineBanner,
-  viewAllBusiness,
+  pageBusiness,
 } from "../../ui";
 import { EstimateScreen } from "../components/EstimateScreen";
 import { type NotReadyState, useJobEstimate } from "../hooks/use-job-estimate";
@@ -17,7 +17,8 @@ import { type NotReadyState, useJobEstimate } from "../hooks/use-job-estimate";
 export function EstimatePage() {
   const { jobId = "" } = useParams({ strict: false }) as { jobId?: string };
   const businesses = useBusinesses();
-  const businessId = viewAllBusiness(businesses);
+  const { business } = useSearch({ strict: false }) as { business?: unknown };
+  const businessId = pageBusiness(businesses, business);
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   if (businessId === null || !actions.includes("job.close")) {
     return (

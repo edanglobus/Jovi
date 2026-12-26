@@ -180,7 +180,7 @@ select is(
   jobs.close_view('00000000-0000-0000-0000-00000000400a', pg_temp.job('c1'), 'done'),
   jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000040a1',
                      'tech_percent', 30, 'business_percent', 40, 'tech_owns', false, 'job_percent', null,
-                     'job_type_percent', null),
+                     'job_type_percent', null, 'tax_basis_points', null, 'tech_shares_tax', false),
   'Given the tech''s arrived job, when it is read for close, then the answer has the tech and both percents'
 );
 
@@ -197,7 +197,8 @@ select is(
   array[jsonb_build_object('status', 'done', 'tech_id', '00000000-0000-0000-0000-0000000040a1',
                            'amount_cents', 20000, 'payment_method', 'cash', 'paid_to', 'tech',
                            'tech_percent', 30, 'tech_share_cents', 7800, 'business_share_cents', 12200,
-                           'closed_by', '00000000-0000-0000-0000-0000000040a1', 'cancel_reason', null),
+                           'closed_by', '00000000-0000-0000-0000-0000000040a1', 'cancel_reason', null,
+                           'tax_basis_points', null, 'tax_cents', null, 'tech_shares_tax', false),
         '["Cylinder x1 3000 tech", "Screws x2 1000 business"]'::jsonb, '[-12200]'::jsonb, 'true'::jsonb],
   'Given the tech''s arrived job, when they close it as done with money, then the job keeps its money, closer and time, its part lines are saved and one ledger move for the tech has the balance change'
 );

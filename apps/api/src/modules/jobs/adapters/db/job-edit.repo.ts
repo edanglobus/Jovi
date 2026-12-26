@@ -21,6 +21,7 @@ const columns: Record<Exclude<keyof JobChanges, "place">, string> = {
   scheduledAt: "scheduled_at",
   urgent: "urgent",
   quotedPriceCents: "quoted_price_cents",
+  taxBasisPoints: "tax_basis_points",
   leadSource: "lead_source",
   notes: "notes",
   durationMinutes: "duration_minutes",

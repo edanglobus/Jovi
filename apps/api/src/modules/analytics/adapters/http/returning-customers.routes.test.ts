@@ -30,6 +30,7 @@ const day = (n: number, cameBack: boolean, jobs: number, charged: number, kept: 
 const booked = (n: number, price: number | null) => ({
   day: n,
   quoted_price_cents: price,
+  tax_basis_points: null,
   job_percent: null,
   job_type_percent: null,
   tech_percent: 35,

@@ -699,7 +699,7 @@ describe("estimates: revise (new version)", () => {
     await refused(response, 409, "estimate_approved");
   });
 
-  it("Given version 1 approved while a version 2 draft exists, when version 2 is sent, edited or revised, then it answers 409 estimate_approved and the job's quoted price stays version 1's total", async () => {
+  it("Given version 1 approved while a version 2 draft exists, when version 2 is sent, edited or revised, then it answers 409 estimate_approved and the job's quoted price stays version 1's subtotal", async () => {
     const s = await shop();
     const { jobId, estimate } = await sent(s);
     const next = await answer(await revise(s, s.owner, estimate.id), 201);
@@ -710,7 +710,7 @@ describe("estimates: revise (new version)", () => {
     await refused(await revise(s, s.owner, next.id), 409, "estimate_approved");
     expect((await answer(await read(s, s.owner, next.id))).status).toBe("draft");
     const [job] = await db.admin`select quoted_price_cents from jobs.jobs where id = ${jobId}`;
-    expect(job?.quoted_price_cents).toBe(estimate.totalCents);
+    expect(job?.quoted_price_cents).toBe(estimate.subtotalCents);
   });
 
   it("Given version 1 when version 2 exists, when version 1 is revised, then it answers 409 not_newest", async () => {
@@ -1017,7 +1017,7 @@ const expectNow = (time: string | null) =>
 const decisions = ["approved", "declined"] as const;
 
 describe("estimates by hand: approve and decline", () => {
-  it("Given a sent estimate of total 46981 on a job with quoted price 30000, when the owner approves it by hand with how phone, then it answers 200 with status approved, decidedAt now, decidedHow phone, decidedBy the owner, and the job's quoted price is 46981", async () => {
+  it("Given a sent estimate of total 46981 on a job with quoted price 30000, when the owner approves it by hand with how phone, then it answers 200 with status approved, decidedAt now, decidedHow phone, decidedBy the owner, and the job's quoted price is 43400, before tax (B718)", async () => {
     const s = await shop();
     const { jobId, estimate } = await quotedSent(s);
 
@@ -1033,7 +1033,7 @@ describe("estimates by hand: approve and decline", () => {
       sentAt: estimate.sentAt,
     });
     expectNow(after.decidedAt);
-    expect(await quotedPrice(jobId)).toBe(46_981);
+    expect(await quotedPrice(jobId)).toBe(43_400);
     expect(await answer(await read(s, s.owner, estimate.id))).toEqual(after);
   });
 
@@ -1056,7 +1056,7 @@ describe("estimates by hand: approve and decline", () => {
     expect(await quotedPrice(jobId)).toBe(30_000);
   });
 
-  it("Given a draft with lines on a job whose customer has no email, when the owner approves it by hand, then it is approved, sentAt and validUntil are null, and the job's quoted price is its total", async () => {
+  it("Given a draft with lines on a job whose customer has no email, when the owner approves it by hand, then it is approved, sentAt and validUntil are null, and the job's quoted price is its subtotal (B718)", async () => {
     const s = await shop();
     const { jobId, estimate } = await phoneDraft(s);
 
@@ -1068,7 +1068,7 @@ describe("estimates by hand: approve and decline", () => {
       validUntil: null,
       lines: estimate.lines,
     });
-    expect(await quotedPrice(jobId)).toBe(46_981);
+    expect(await quotedPrice(jobId)).toBe(43_400);
   });
 
   it("Given a draft with lines, when the owner declines it by hand, then it is declined with sentAt null, and it can be revised into a new draft", async () => {
@@ -1103,7 +1103,7 @@ describe("estimates by hand: approve and decline", () => {
     expect(estimate.status).toBe("draft");
   });
 
-  it("Given an estimate past validUntil, when the owner approves it by hand, then it is approved and the job's quoted price is its total", async () => {
+  it("Given an estimate past validUntil, when the owner approves it by hand, then it is approved and the job's quoted price is its subtotal (B718)", async () => {
     const s = await shop();
     const { jobId, estimate } = await quotedSent(s);
     await expire(estimate.id);
@@ -1111,7 +1111,7 @@ describe("estimates by hand: approve and decline", () => {
     const response = await byHand(s, s.owner, estimate.id);
 
     expect((await answer(response)).status).toBe("approved");
-    expect(await quotedPrice(jobId)).toBe(46_981);
+    expect(await quotedPrice(jobId)).toBe(43_400);
   });
 
   it("Given a replaced estimate, when the owner approves it by hand, then it answers 409 estimate_replaced and nothing changes", async () => {
@@ -1245,7 +1245,7 @@ describe("estimates by hand: decided once", () => {
     }
   });
 
-  it("Given version 1 approved while a version 2 draft exists, when the owner decides version 2 by hand, then it answers 409 already_decided and the quoted price stays version 1's total", async () => {
+  it("Given version 1 approved while a version 2 draft exists, when the owner decides version 2 by hand, then it answers 409 already_decided and the quoted price stays version 1's subtotal", async () => {
     const s = await shop();
     const { jobId, first, second } = await twoVersions(s);
     const cheaper = await answer(await edit(s, s.owner, second.id, { taxBasisPoints: 0 }));
@@ -1261,7 +1261,7 @@ describe("estimates by hand: decided once", () => {
       await refused(response, 409, "already_decided");
     }
     expect(await stateOf(s, jobId)).toEqual(before);
-    expect(before.quotedPriceCents).toBe(first.totalCents);
+    expect(before.quotedPriceCents).toBe(first.subtotalCents);
   });
 
   it("Given a decide by hand, when it comes again with the same Idempotency-Key, then it answers the first answer; the same key with another body answers 409 idempotency_key_reused", async () => {
@@ -1313,7 +1313,7 @@ describe("estimates by hand: decided once", () => {
       { estimateId: handWins.estimate.id, decision: "approved" },
       { estimateId: linkWins.estimate.id, decision: "declined" },
     ]);
-    expect(await quotedPrice(handWins.jobId)).toBe(46_981);
+    expect(await quotedPrice(handWins.jobId)).toBe(43_400);
     expect(await quotedPrice(linkWins.jobId)).toBe(30_000);
   });
 });

@@ -36,6 +36,7 @@ const savedJob = (status: string) => ({
   scheduled_at: null,
   urgent: false,
   quoted_price_cents: null,
+  tax_basis_points: null,
   lead_source: null,
   notes: null,
   custom_fields: {},
@@ -58,6 +59,7 @@ function closedAnswer(params: readonly unknown[]) {
       cancel_reason: reason ?? null,
       money: m && {
         ...m,
+        tax_cents: m.tax_cents ?? 0,
         parts_cents: m.parts.reduce(
           (sum: number, p: { cost_cents: number }) => sum + p.cost_cents,
           0,
@@ -81,6 +83,8 @@ function viewAnswer(params: readonly unknown[]) {
     job_percent: jobPercent,
     job_type_percent: null,
     tech_owns: false,
+    tax_basis_points: null,
+    tech_shares_tax: false,
   };
 }
 
