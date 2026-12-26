@@ -69,8 +69,8 @@
   --color-bg-top: initial;
 }
 
-/* Over the street. */
-.look-page > :not(.street) {
+/* Over the picture. */
+.look-page > :not(.behind-title) {
   position: relative;
 }
 

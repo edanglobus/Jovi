@@ -4,11 +4,12 @@
 // marked paid later is emailed as a paid copy, which is never saved (B452). One held back by the daily
 // limit is marked as waiting (B525); marked paid or undone meanwhile, the database puts a new email in
 // its place when its turn comes (B693). One canceled meanwhile is saved, not sent (B591). A PDF that is
-// too big fails at once (B704).
+// too big fails at once (B704). The logo is read once and never stops the invoice: without it the PDF has
+// the business name only (B454).
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-25-1901-email-waits-for-tomorrow,
 // 2026-12-26-0140-invoice-too-big, 2026-12-26-0430-invoice-waits-paid,
-// 2026-12-26-1400-cancel-invoice
+// 2026-12-26-1400-cancel-invoice, 2026-12-26-1700-invoice-logo
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -17,7 +18,13 @@ import { TryLater } from "../../../platform/try-later";
 import type { InvoiceEmail } from "../../messaging";
 import { invoiceDocument, type PaidMark, paidWhenSent } from "./invoice-document";
 import { invoiceFile } from "./invoice-file";
-import { type InvoiceFileWriter, type InvoicesRepo, PDF_TOO_BIG, type PdfPort } from "./ports";
+import {
+  type InvoiceFileWriter,
+  type InvoicesRepo,
+  PDF_TOO_BIG,
+  type PdfPort,
+  type ReadInvoiceLogo,
+} from "./ports";
 import type { EmailInvoicePayload } from "./queue-kinds";
 import { settleFailedEmail } from "./settle-failed-email";
 
@@ -25,6 +32,7 @@ export interface EmailInvoiceDeps {
   invoices: Pick<InvoicesRepo, "toEmail" | "holdEmail" | "settleEmail">;
   pdf: PdfPort;
   files: InvoiceFileWriter;
+  readInvoiceLogo: ReadInvoiceLogo;
   sendInvoiceEmail: (email: InvoiceEmail) => Promise<void>;
   logger: Logger;
   errorReporter: ErrorReporter;
@@ -84,8 +92,8 @@ const isTooBig = (error: unknown) =>
   (error as { reason?: unknown } | null | undefined)?.reason === PDF_TOO_BIG;
 
 /**
- * Idempotent: a retry saves the same bytes to the same path and sends with the same key and
- * body. A database, PDF or Storage error, or a provider that is down, throws, so the queue tries
+ * Idempotent: a retry saves to the same path and sends with the same key. Its bytes differ only when
+ * one try had no logo; the provider then keeps the first email (B722). A database, PDF or Storage error, or a provider that is down, throws, so the queue tries
  * again. Logs ids, counts and reasons only, never a name, an address, the path or a text.
  */
 const buildAndSend =
@@ -100,10 +108,22 @@ const buildAndSend =
     const answer = await read();
     if (answer.outcome === "skipped") return skipped(answer.reason);
     const { invoice } = answer;
+    let logo: Uint8Array | null = null;
+    const leaveOutLogo = (reason: string, errorName?: string) => {
+      logo = null;
+      log.warn("invoice logo left out", { reason, ...(errorName ? { errorName } : {}) });
+    };
+    if (logoId) {
+      const found = await deps.readInvoiceLogo(businessId, logoId, signal);
+      signal.throwIfAborted();
+      if (found.ok) logo = found.value;
+      else leaveOutLogo(found.error);
+    }
     const build = async (mark: PaidMark | null) => {
-      const { bytes, missing } = await deps.pdf.write(invoiceDocument(invoice, mark));
-      if (missing > 0) log.warn("invoice pdf lacks letters", { missing });
-      return bytes;
+      const built = await deps.pdf.write(invoiceDocument(invoice, mark), logo);
+      if (built.missing > 0) log.warn("invoice pdf lacks letters", { missing: built.missing });
+      if (built.logoLeftOut) leaveOutLogo(built.logoLeftOut, built.logoError);
+      return built.bytes;
     };
     const asSent = paidWhenSent(invoice);
     const saved = await build(asSent);

@@ -6,8 +6,9 @@ import type { CloseRights } from "../../jobs";
 import { AppLink } from "../../ui";
 import type { ScheduleView } from "../dashboard";
 import type { OpenTodayJob } from "../hooks/use-today-job";
-import { scheduleRows } from "../today";
+import { type NowJob, type NowRights, scheduleRows } from "../today";
 import { CloseButton } from "./CloseButton";
+import { DoNowButton } from "./DoNow";
 
 /** The day's jobs by start; a row opens its job. Its own read, so its own loading and error. */
 export function Schedule({
@@ -15,7 +16,9 @@ export function Schedule({
   schedule,
   now,
   canClose,
+  rights,
   onOpenJob,
+  onDoNow,
   onRetry,
   canAdd,
   onFirstJob,
@@ -24,7 +27,9 @@ export function Schedule({
   schedule: ScheduleView;
   now: Date;
   canClose: CloseRights;
+  rights: NowRights;
   onOpenJob: OpenTodayJob;
+  onDoNow: (job: NowJob) => void;
   onRetry: () => void;
   /** The person may add a job, so the calendar's free times open New job. */
   canAdd: boolean;
@@ -33,7 +38,7 @@ export function Schedule({
 }) {
   const label = t("dashboard.schedule.openCalendar");
   const rows =
-    schedule.show === "ready" ? scheduleRows(schedule.calendar, board, canClose, now) : [];
+    schedule.show === "ready" ? scheduleRows(schedule.calendar, board, canClose, now, rights) : [];
   return (
     <GroupCard
       title={t("dashboard.schedule")}
@@ -74,6 +79,7 @@ export function Schedule({
               {row.canClose ? (
                 <CloseButton title={row.title} onClick={() => onOpenJob(row.id, "close")} />
               ) : null}
+              {row.now ? <DoNowButton job={row.now} onPress={onDoNow} /> : null}
             </>
           }
           amount={row.price}
