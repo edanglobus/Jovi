@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { numberFormat } from "./format/kept-formats";
 
 /** Money is always a whole number of cents. Never use floats for money. */
 export type Cents = number & { readonly __brand: "Cents" };
@@ -35,7 +36,7 @@ export function formatMoney(
   options: { trimZeroCents?: boolean } = {},
 ): string {
   const whole = options.trimZeroCents && cents % 100 === 0;
-  return new Intl.NumberFormat(locale, {
+  return numberFormat(locale, {
     style: "currency",
     currency,
     ...(whole && { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
