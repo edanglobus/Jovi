@@ -2401,6 +2401,20 @@ describe("an invoice email that waits for the next day", () => {
       expect(said(world)).toEqual(["due"]);
     });
 
+    it("Given a waiting invoice marked paid, when the business is closed before its turn comes, then nothing more is queued and nothing is emailed", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      await markPaid(s, invoice.id);
+      await db.admin`update identity.businesses set deleted_at = now() where id = ${s.businessId}`;
+
+      await runQueue(world);
+      await runQueue(world);
+
+      expect(await items(s)).toMatchObject([{ state: "done" }]);
+      expect(world.invoiceMails()).toEqual([]);
+    });
+
     it("Given a waiting invoice, when it is marked paid while its PDF is made, then only the paid copy goes out", async () => {
       const world = makeWorld();
       const s = await shop(world);

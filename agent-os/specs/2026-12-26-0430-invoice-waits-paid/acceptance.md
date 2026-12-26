@@ -18,6 +18,7 @@ Each line becomes one test with the same words. Rules: `shape.md`.
 - [x] Given a waiting invoice whose earlier try failed, when it is marked paid, then the same email goes out with the same key and words
 - [x] Given an invoice email that went out, when the invoice is marked paid or undone, then nothing is queued
 - [x] Given a waiting invoice, when it is marked paid while its PDF is made, then only the paid copy goes out
+- [x] Given a waiting invoice marked paid, when the business is closed before its turn comes, then nothing more is queued and nothing is emailed
 
 ## Permissions
 

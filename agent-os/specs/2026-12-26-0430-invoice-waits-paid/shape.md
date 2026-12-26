@@ -17,6 +17,7 @@ still one email, and marking paid emails nobody by itself.
 It happens in `documents.invoice_to_email`, which the queue handler reads at the start and again right
 before the send, in one transaction under the invoice's row lock. Only when all are true:
 
+- the business is still there
 - the invoice is `sent` or `paid`, not erased, and this is its newest email
 - the limit held it back (`email_waits_until` is saved)
 - it is surely not sent: its queue item is in its first try (`tries = 1`; a hold gives its try back) and
@@ -53,3 +54,4 @@ paid mark of the saved PDF.
 
 - When the wait could not be saved (B525 logs a warning) the email goes out as it was asked for
 - The swapped email joins the queue as a new one, after those already due
+- Until the new API is live after the migration, the old one can send "due" words with a PDF that says paid

@@ -44,6 +44,10 @@ language plpgsql set search_path = '' as $$
 declare
   current documents.invoices;
 begin
+  -- A business that is gone emails nobody, and its paid mark has no day.
+  if identity.business_for_email(swap_held_email.business) is null then
+    return;
+  end if;
   select i.* into current from documents.invoices i
    where i.business_id = swap_held_email.business and i.id = swap_held_email.invoice_id
      and i.deleted_at is null and i.status in ('sent', 'paid') and i.sent_to is not null
