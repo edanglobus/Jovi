@@ -48,7 +48,7 @@ backup = {
   # Every 6 hours, as on prod: the pilot's real customers are here.
   database_schedule = "7 */6 * * *"
   # The tag is the hash of the image's source files: node scripts/backup/image.mjs --write
-  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-554b8482654b8cb9"
+  image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-452e8b03f7e976e6"
   code_repository = "https://github.com/edanglobus/Jovi.git"
   # false: the jobs log in as the owner. true only after backup-login passed here (infra/README.md).
   read_only_login = false

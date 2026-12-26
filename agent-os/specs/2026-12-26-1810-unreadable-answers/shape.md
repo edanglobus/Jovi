@@ -41,6 +41,9 @@ So neither gets the raw `ZodError`. Both get a plain error that says only where 
 
 `custom_fields` is the only record in a repo's schema. Its keys are the business's field keys, not customer data.
 
+The logo page's read had no schema: `logos.repo.ts` cast the row, so a wrong answer went on to Storage. `target` now reads its row with a
+zod schema. Only that file. PR #1009 moves the same lines into a helper (`fileOf`): who merges second keeps the schema in the helper.
+
 No route, contract or `openapi.yaml` change: 500 is already every route's answer to our bugs.
 
 ## 2. A replayed erase ends the open jobs
@@ -71,6 +74,7 @@ that was open then. `customers.re_erase` clears the customer and leaves that job
 `restore-check.mjs` compares row counts after the replay. Ending a job may add rows to `jobs.job_events`, `analytics.monthly_stats` and
 `jobs.board_changes`, so these three join `MAY_GROW`. Fewer rows still fail. Its **erased** check also counts the open jobs of a listed
 customer and fails above 0, ids and counts only.
+The script is in the backup image, so the image tag in `infra/terraform/envs/*.tfvars` moves with it (`node scripts/backup/image.mjs --write`).
 
 ## Migration
 

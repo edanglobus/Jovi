@@ -5,7 +5,8 @@
 // agent-os/specs/2026-12-22-1601-restore-reerase-people,
 // agent-os/specs/2026-12-22-1806-restore-closed-businesses,
 // agent-os/specs/2026-12-22-2105-restore-login-wiped,
-// agent-os/specs/2026-12-25-2200-job-by-link (b652.md)
+// agent-os/specs/2026-12-25-2200-job-by-link (b652.md),
+// agent-os/specs/2026-12-26-1810-unreadable-answers (B742)
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -866,6 +867,79 @@ describe("restore end to end", () => {
     const line = erasedLine(copy);
 
     assert.match(line, /^ok erased: /);
+  });
+
+  // B742: a copy from before an erase can hold a job that was open then.
+
+  const opal = "00000000-0000-0000-0000-0000000742f1";
+  const opalJob = "00000000-0000-0000-0000-0000000742c1";
+  const opalValues = /5557420011|Opal Orr|8 Reed St|Opal gate/;
+  /** Opal, a customer of Key Pro with a job Ann is on the way to. */
+  const addOpal = (db) =>
+    psql(
+      db,
+      `insert into customers.customers (id, business_id, phone, name, last_address, job_count)
+         values ('${opal}', '${keyPro}', '+15557420011', 'Opal Orr', '8 Reed St', 1);
+       insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, notes, created_by, status, tech_id)
+         values ('${opalJob}', '${keyPro}', '${opal}', '00000000-0000-0000-0000-0000000183e1', '8 Reed St',
+                 'Opal gate 11', '00000000-0000-0000-0000-0000000183a0', 'on_the_way', '${ann}');`,
+    );
+
+  it("Given a dump from before the erase with an open job, and lists exported after it, when it is restored and the lists applied, then the job is canceled and every check passes", () => {
+    const later = copySource("src_open_job");
+    addOpal(later);
+    const dir = join(work, "dump-open-job");
+    const dumpedOpen = run("bash", ["scripts/restore/dump.sh", dir], { db: later });
+    assert.equal(dumpedOpen.code, 0, `dump.sh failed: ${dumpedOpen.out}`);
+    // After the dump the owner cancels the job, then erases Opal, the way the API calls them.
+    const answer = psql(
+      later,
+      `begin;
+       insert into identity.role_permissions (business_id, role_id, permission_key)
+         select '${keyPro}', '00000000-0000-0000-0000-0000000183ad', k
+           from unnest(array['customer.erase', 'job.cancel', 'job.view_all']) k on conflict do nothing;
+       select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000183a0","role":"authenticated"}', true);
+       select jobs.cancel_job('${keyPro}', '${opalJob}', 'Opal gate shut') ->> 'outcome';
+       select customers.erase('${keyPro}', '${opal}') ->> 'outcome';
+       commit;`,
+    );
+    assert.match(answer, /^canceled\nerased$/m);
+    const exported = erased(["export", dir], later);
+    assert.equal(exported.code, 0, `erased.sh export failed: ${exported.out}`);
+
+    const { db: copy, out: restoreOut } = restoreWithLog("open_job", dir);
+    const { code, out } = check(copy, dir);
+
+    const jobIn = (db) =>
+      psql(
+        db,
+        `select concat_ws('|', j.status, j.closed_at = l.erased_at, coalesce(j.closed_by::text, 'no one'), j.tech_id, j.address)
+           from jobs.jobs j join platform.erased_customers l on l.customer_id = j.customer_id where j.id = '${opalJob}'`,
+      );
+    assert.equal(jobIn(copy), `canceled|t|no one|${ann}|erased`);
+    assert.equal(code, 0, out);
+    assert.doesNotMatch(out, /^fail /m);
+    assert.doesNotMatch(`${restoreOut}${out}`, opalValues);
+  });
+
+  it("Given a copy where a listed customer has an open job, when it is checked, then the erased check fails and names only ids and counts", () => {
+    const copy = copySource("check_open_job");
+    addOpal(copy);
+    // On the list and clean, as the erase before B742 left them: only the job is still open.
+    psql(
+      copy,
+      `insert into platform.erased_customers (business_id, customer_id, erased_at) values ('${keyPro}', '${opal}', now());
+       set session_replication_role = replica;
+       update customers.customers set phone = null, name = null, last_address = null, deleted_at = now() where id = '${opal}';
+       update jobs.jobs set address = 'erased', notes = null where id = '${opalJob}';`,
+    );
+
+    const line = erasedLine(copy);
+
+    assert.match(line, new RegExp(`^fail erased: .*${opal}[^;]*\\b1 open jobs\\b`));
+    // Eli is listed too, with only a canceled job.
+    assert.ok(!line.includes(eli), line);
+    assert.doesNotMatch(line, opalValues);
   });
 
   it("Given no reachable Postgres, when `pnpm test:restore` runs, then it fails with a message naming the PG settings; nothing is skipped", () => {
