@@ -56,7 +56,7 @@ panel. The line goes when the same person's erase is tried again and works. An e
 
 ## Touches
 
-In `apps/web/src/features/`: `new-job/` `form.ts`, `index.ts`, `hooks/use-new-job.ts`, `hooks/use-who.ts`;
+In `apps/web/src/features/`: `new-job/` `form.ts`, `index.ts`, `hooks/use-new-job.ts`, `hooks/use-customer.ts`, `hooks/use-who.ts`;
 `jobs/` `hooks/use-close-job.ts`, `hooks/use-hidden-close.ts` (new), `hooks/use-late-failures.ts`, `components/LateAssigns.tsx`;
 `calendar/` `hooks/use-calendar-job.ts`, `pages/calendar-page.tsx`; `dashboard/` `hooks/use-today-job.ts`, `pages/dashboard-page.tsx`;
 `team/` `member.ts`, `hooks/use-team.ts`, `hooks/use-member.ts`, `hooks/use-past-members.ts`, `pages/team-page.tsx`;

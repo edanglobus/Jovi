@@ -72,6 +72,8 @@ export const en = {
   "auth.emailCode.limited": "Too many tries. Try again in a few minutes.",
   "auth.emailCode.sendFailed": "We couldn't send the email. Try again.",
   "auth.emailCode.failed": "We couldn't finish. Try again.",
+  "auth.emailCode.logInNext":
+    "Your password is saved, but we couldn't log you in. Go back and log in with it.",
   // Log in with a password (B44). Design: new-log-in-without-phone-code/log-in-log-in-default.png
   "auth.password.show": "Show",
   "auth.password.hide": "Hide",
@@ -361,6 +363,7 @@ export const en = {
   "newJob.problem.required": "Required",
   "newJob.problem.phoneInvalid": "Enter a valid US phone number.",
   "newJob.problem.priceInvalid": "Enter an amount like 150 or 150.50.",
+  "newJob.problem.taxInvalid": "Use 0 to 100, like 8.25",
   "newJob.problem.numberInvalid": "Enter a number.",
   "newJob.problem.jobTypeMissing": "Pick a job type from the list.",
   "newJob.problem.emailInvalid": "Enter a valid email, like name@example.com.",

@@ -15,7 +15,7 @@ import type { NewJobForm } from "../hooks/use-new-job";
 import { CustomFields } from "./CustomFields";
 import { LengthField } from "./LengthField";
 
-function PriceAndLength({ form }: { form: NewJobForm }) {
+function PriceAndTax({ form }: { form: NewJobForm }) {
   const { draft, errors, jobType } = form;
   const range = usualPrice(jobType);
   return (
@@ -33,16 +33,35 @@ function PriceAndLength({ form }: { form: NewJobForm }) {
           errorPath="quotedPriceCents"
         />
       </div>
-      {jobType ? (
-        // A new job type starts again, so a box left open for the old one closes.
-        <LengthField
-          key={jobType.id}
-          minutes={draftLength(draft, jobType)}
-          error={errors.durationMinutes}
-          onChange={(minutes) => form.setField("durationMinutes", minutes)}
+      <div data-field="taxBasisPoints">
+        <Input
+          name="tax"
+          inputMode="decimal"
+          autoComplete="off"
+          label={t("priced.tax")}
+          placeholder={t("priced.noTax")}
+          hint={t("newJob.tax.hint")}
+          value={form.tax}
+          onChange={(event) => form.setField("tax", event.target.value)}
+          error={errors.taxBasisPoints}
+          errorPath="taxBasisPoints"
         />
-      ) : null}
+      </div>
     </DrawerPair>
+  );
+}
+
+function Length({ form }: { form: NewJobForm }) {
+  const { draft, errors, jobType } = form;
+  if (!jobType) return null;
+  return (
+    // A new job type starts again, so a box left open for the old one closes.
+    <LengthField
+      key={jobType.id}
+      minutes={draftLength(draft, jobType)}
+      error={errors.durationMinutes}
+      onChange={(minutes) => form.setField("durationMinutes", minutes)}
+    />
   );
 }
 
@@ -89,10 +108,11 @@ export function MorePart({ form }: { form: NewJobForm }) {
       hideLabel={t("newJob.more.hide")}
     >
       <CustomFields form={form} required={false} />
-      <PriceAndLength form={form} />
+      <PriceAndTax form={form} />
       {techPercent === null ? null : (
         <DrawerNote>{t("newJob.techShare", { percent: techPercent })}</DrawerNote>
       )}
+      <Length form={form} />
       <AptAndEmail form={form} />
       <div data-field="notes">
         <Textarea

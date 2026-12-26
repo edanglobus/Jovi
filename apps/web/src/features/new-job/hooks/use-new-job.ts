@@ -8,6 +8,7 @@ import {
   hasMoreValue,
   isGoneCode,
   type JobType,
+  taxRateText,
   uuidv7,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,29 +20,28 @@ import {
   myBusinessesQuery,
   type NewJobCustomer,
   type NewJobSlot,
+  taxRateQuery,
   useBusinessDay,
 } from "../../ui";
-import { dispatchCall, jobTypesQuery, readCustomer, splitQuery } from "../api";
+import { dispatchCall, jobTypesQuery, splitQuery } from "../api";
 import { createDispatch, type SendOutcome } from "../dispatch";
 import { clearDraft, readDraft, saveDraft } from "../draft-store";
 import {
   changedPaths,
   emptyDraft,
   type FieldErrors,
-  fillFromCustomer,
   fillFromPick,
   formProblems,
-  lookupPhone,
   type NewJobDraft,
   problemText,
   withAddress,
   withCustomer,
   withFilled,
   withJobType,
-  withoutFilled,
   withSlot,
 } from "../form";
 import { isMade, type LateJob, lateJob } from "../outcome";
+import { useCustomer } from "./use-customer";
 import { useWho } from "./use-who";
 
 /** Lists the drawer changes: asked again after a job is created. "jobs" holds the calendar too. */
@@ -49,8 +49,6 @@ const CHANGED_LISTS = [["dashboard"], ["jobs"], ["customers"]] as const;
 
 const tab = (): Storage => sessionStorage;
 const isRefusal = (error: unknown) => isGoneCode(codeOf(error));
-/** Without the action the lookup is off, so it never answers with a refusal. */
-const isHiddenFrom = (canLookup: boolean, error: unknown) => !canLookup || isRefusal(error);
 /** What New job is opened for; neither is a plain opening. */
 type OpenedFor = { customer?: NewJobCustomer | undefined; slot?: NewJobSlot | undefined };
 
@@ -162,44 +160,23 @@ export function useNewJob({
     keep(next);
   };
 
-  const phone = lookupPhone(draft.phone);
-  const lookup = useQuery({
-    queryKey: ["newJob", "lookup", businessId, phone],
-    queryFn: () => readCustomer(businessId, phone ?? ""),
-    enabled: canLookup && phone !== null,
+  const customer = useCustomer({
+    canLookup,
+    draft,
+    setDraft,
+    setSaved,
+    isSlotOnly,
+    userId,
+    businessId,
   });
-  const customer = phone !== null && canLookup ? (lookup.data ?? null) : null;
-  // Fill once per looked-up customer, so clearing a filled field is not undone.
-  const filledFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!customer || filledFor.current === customer.id) return;
-    filledFor.current = customer.id;
-    setDraft((current) => {
-      const next = fillFromCustomer(current, customer);
-      if (!isSlotOnly.current) {
-        setSaved(saveDraft(tab(), userId, businessId, next) ? "saved" : "refused");
-      }
-      return next;
-    });
-  }, [customer, userId, businessId]);
-
-  // The customer may no longer be seen (B700). Set during render, so no draw shows the name.
-  const [forgotten, setForgotten] = useState(0);
-  if (isHiddenFrom(canLookup, lookup.error) && draft.filled.length > 0) {
-    setDraft(withoutFilled(draft));
-    setForgotten(forgotten + 1);
-  }
-  useEffect(() => {
-    // Not by the error: with the phone gone too, the lookup is off before this runs.
-    if (forgotten === 0) return;
-    filledFor.current = null;
-    // The saved one, not the form's: a slot only looked at is not in it.
-    const kept = readDraft(tab(), userId, businessId);
-    if (kept) saveDraft(tab(), userId, businessId, withoutFilled(kept));
-  }, [forgotten, userId, businessId]);
 
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
+  const rate = useQuery({
+    ...taxRateQuery(businessId),
+    enabled: businessId !== "" && held.includes("job.close"),
+  });
+  const savedRate = rate.data ?? null;
   const who = useWho({ businessId, held, userId, draft, jobType });
 
   // Only the lookup's own refusal says the customer may not be seen, so any other one asks it again.
@@ -275,7 +252,10 @@ export function useNewJob({
     if (Object.keys(problems).length > 0 || !jobType) return;
     const allowOpenJob = outcome?.kind === "open_job";
     void run(() =>
-      dispatch.send({ ...draft, who: who.who }, { jobType, allowOpenJob, ...who.sendTo }),
+      dispatch.send(
+        { ...draft, who: who.who },
+        { jobType, allowOpenJob, savedRate, ...who.sendTo },
+      ),
     );
   }
 
@@ -300,6 +280,8 @@ export function useNewJob({
     who,
     // A read that is off still answers from memory.
     techPercent: canSeeSplit ? (split.data?.defaultTechPercent ?? null) : null,
+    /** The Tax field: what is typed, else the business's saved rate. */
+    tax: draft.tax ?? taxRateText(savedRate),
     more: { open: moreOpen, hasValue: hasMore, setOpen: setMorePressed },
     update,
     setField: <K extends keyof NewJobDraft>(key: K, value: NewJobDraft[K]) =>

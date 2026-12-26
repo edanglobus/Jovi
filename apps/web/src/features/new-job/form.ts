@@ -18,6 +18,7 @@ import {
   type LeadSource,
   leadSources,
   oneLine,
+  taxRateOfText,
   toE164,
   typedFieldProblems,
   typedFieldValues,
@@ -57,6 +58,8 @@ export interface NewJobDraft {
   customFields: Record<string, string | boolean>;
   /** Dollars as typed, like "150" or "$150.50". */
   price: string;
+  /** Tax on top as typed, like "8.25%"; null = the business's saved rate, not touched (B719). */
+  tax: string | null;
   /** `scheduled` is Pick a day; the name is older than Later today (B380). */
   when: When;
   /** The picked time in UTC; null until one is picked. */
@@ -83,6 +86,7 @@ const isTextOrNull = (value: unknown) => value === null || isText(value);
 /** Fields added after the first drafts (B272, B366, B380, B700): a draft saved before them reads as these. */
 const laterFields = {
   durationMinutes: null,
+  tax: null,
   aptNote: "",
   urgent: false,
   leadSource: null,
@@ -110,6 +114,7 @@ export function asDraft(value: unknown): NewJobDraft | null {
     isTextOrNull(draft.jobTypeId) &&
     isTextOrNull(draft.scheduledAt) &&
     isTextOrNull(draft.techId) &&
+    isTextOrNull(draft.tax) &&
     typeof draft.urgent === "boolean" &&
     (leadSource === null || leadSources.includes(leadSource as LeadSource)) &&
     (durationMinutes === null || typeof durationMinutes === "number") &&
@@ -130,6 +135,7 @@ export type FormProblem =
   | "required"
   | "phoneInvalid"
   | "priceInvalid"
+  | "taxInvalid"
   | "numberInvalid"
   | "jobTypeMissing"
   | "scheduledPast"
@@ -163,6 +169,13 @@ export function lookupPhone(phone: string): string | null {
 /** "$1,250.50" -> 125050 cents; blank -> null; not money -> undefined. */
 const priceCents = (price: string): number | null | undefined => centsOfText(price);
 
+function priceProblems({ price, tax }: NewJobDraft): Record<string, FormProblem> {
+  const problems: Record<string, FormProblem> = {};
+  if (priceCents(price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  if (taxRateOfText(tax ?? "") === undefined) problems.taxBasisPoints = "taxInvalid";
+  return problems;
+}
+
 /** What blocks sending, by field path. Empty: the form may be sent. */
 export function formProblems(
   draft: NewJobDraft,
@@ -177,7 +190,7 @@ export function formProblems(
   // Picked, but not in the loaded list (still loading, failed, or gone since the draft).
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
   Object.assign(problems, typedFieldProblems(draft.customFields, jobType?.fields ?? []));
-  if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  Object.assign(problems, priceProblems(draft));
   if (
     draft.durationMinutes !== null &&
     !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
@@ -318,6 +331,7 @@ export const withCustomer = (draft: NewJobDraft, customer: NewJobCustomer): NewJ
   customFields: {},
   price: "",
   filled: fillable,
+  tax: null,
 });
 
 /**
@@ -366,10 +380,19 @@ export function usualPrice(jobType: JobType | undefined): string {
 
 const optional = (value: string) => (blank(value) ? undefined : value.trim());
 
+/** The rate the job is made with: the shown one. Emptied is "no tax" (0); undefined: not known. */
+const draftRate = ({ tax }: NewJobDraft, savedRate: number | null): number | undefined =>
+  tax === null ? (savedRate ?? undefined) : (taxRateOfText(tax) ?? 0);
+
 /** The Create job body. Call after formProblems is empty. */
 export function toCreateBody(
   draft: NewJobDraft,
-  options: { businessId: string; jobType: JobType; allowOpenJob?: boolean },
+  options: {
+    businessId: string;
+    jobType: JobType;
+    allowOpenJob?: boolean;
+    savedRate?: number | null;
+  },
 ): CallInput<typeof createJob>["body"] {
   // A paste may have a tab or line break the person can't see; the API refuses it (B524).
   const address = oneLine(draft.address);
@@ -385,6 +408,7 @@ export function toCreateBody(
     // "Now" sends no time, even if one was picked before.
     scheduledAt: draft.when !== "now" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: priceCents(draft.price) ?? undefined,
+    taxBasisPoints: draftRate(draft, options.savedRate ?? null),
     urgent: draft.urgent,
     leadSource: draft.leadSource ?? undefined,
     notes: optional(cleanLines(draft.notes)),
@@ -404,6 +428,7 @@ export function toCreateBody(
 /** Draft fields whose problem has another request field. */
 const PATHS: Partial<Record<keyof NewJobDraft, string>> = {
   price: "quotedPriceCents",
+  tax: "taxBasisPoints",
   email: "customerEmail",
   when: "scheduledAt",
 };

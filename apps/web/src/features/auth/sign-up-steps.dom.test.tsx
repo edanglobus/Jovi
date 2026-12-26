@@ -466,7 +466,12 @@ describe("code step (B275)", () => {
     ],
     ["the API answers 503", { auth: { signUp: { status: 503, code: "auth_unavailable" } } }, RETRY],
     ["the network fails", { auth: { signUp: "network" } }, RETRY],
-    ["the session can't be kept", { config: { EXPO_PUBLIC_API_URL: API_URL } }, RETRY],
+    [
+      // The account is there and the code is used up: trying again can't work (B696).
+      "the session can't be kept",
+      { config: { EXPO_PUBLIC_API_URL: API_URL } },
+      /^Your password is saved, but we couldn't log you in\. Go back and log in with it\.$/,
+    ],
   ] as [string, OpenOptions, RegExp][])(
     'Given %s, when "Create account" is pressed, then the matching line shows and nobody is signed in',
     async (_case, options, line) => {

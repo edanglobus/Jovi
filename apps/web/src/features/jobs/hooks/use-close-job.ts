@@ -11,7 +11,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { myBusinessesQuery } from "../../ui";
+import { myBusinessesQuery, taxRateQuery } from "../../ui";
 import {
   amountInvalid,
   type CloseDraft,
@@ -29,7 +29,9 @@ import {
   partWaitsFailure,
   photoFailure,
   START_CLOSE,
+  taxInvalid,
   withQuote,
+  withRate,
 } from "../close";
 import { type Change, fieldsOf } from "../close-fields";
 import { jobTitle, techFirstName } from "../jobs";
@@ -63,8 +65,12 @@ type FormTech = Pick<JobDetail, "techId" | "techName">;
 /** The job as last read; no status until it is. */
 const jobNow = (detail: JobDetailView) =>
   detail.state === "ready"
-    ? { status: detail.job.status, quote: detail.job.quotedPriceCents }
-    : { status: null, quote: null };
+    ? {
+        status: detail.job.status,
+        quote: detail.job.quotedPriceCents,
+        rate: detail.job.taxBasisPoints ?? null,
+      }
+    : { status: null, quote: null, rate: null };
 
 const isAnotherTech = (detail: JobDetailView, tech: FormTech | null) =>
   detail.state === "ready" && tech !== null && detail.job.techId !== tech.techId;
@@ -93,19 +99,44 @@ const techToName = (detail: JobDetailView, tech: FormTech | null) =>
 const isGone = (detail: JobDetailView, status: JobStatus | null, rights: CloseRights) =>
   detail.state === "error" || isRefused(detail) || (status !== null && !closeShown(status, rights));
 
-/** The quote as last read. `onNew` runs during render when it is another one. */
+/** The quote and tax rate as last read. `onNew` runs during render when one of them is another. */
 function useQuote(detail: JobDetailView, onNew: () => void) {
-  const { status, quote } = jobNow(detail);
-  const [kept, setKept] = useState(quote);
-  if (status !== null && quote !== kept) {
-    setKept(quote);
+  const { status, quote, rate } = jobNow(detail);
+  const [kept, setKept] = useState({ quote, rate });
+  if (status !== null && (quote !== kept.quote || rate !== kept.rate)) {
+    setKept({ quote, rate });
     onNew();
   }
-  return { status, quote: isRefused(detail) ? null : kept };
+  return { status, ...(isRefused(detail) ? { quote: null, rate: null } : kept) };
 }
+
+/**
+ * The draft with what it starts with, until typed: the quote, and the job's tax rate or else the
+ * business's. `waits` while that rate is read.
+ */
+function useStarts(
+  businessId: string | null,
+  typed: CloseDraft | null,
+  job: { quote: number | null; rate: number | null },
+) {
+  const saved = useQuery({
+    ...taxRateQuery(businessId ?? ""),
+    enabled: typed !== null && businessId !== null && job.rate === null,
+  });
+  return {
+    draft: typed && withRate(withQuote(typed, job.quote), job.rate ?? saved.data ?? null),
+    // A slow read must not close a job without its tax. A failed one leaves the field empty and says so.
+    rateUnread: typed?.taxTyped === false && saved.isError,
+    waits: typed?.taxTyped === false && saved.isFetching && saved.data === undefined,
+  };
+}
+
+const closeNow = (businessId: string | null, draft: CloseDraft | null, tech: FormTech | null) =>
+  businessId === null || draft === null ? null : closeOf(businessId, draft, tech);
 
 const looksOf = (draft: CloseDraft | null, quote: number | null) => ({
   invalid: draft !== null && amountInvalid(draft),
+  taxInvalid: draft !== null && taxInvalid(draft),
   sameAsQuote: draft !== null && isQuote(draft, quote),
   how: draft && howOf(draft),
 });
@@ -183,16 +214,16 @@ export function useCloseJob(
     onFailed: (send, step) =>
       send.visit === visit.current ? failedHere(send, step) : failedLate(send, step),
   });
-  const { status, quote } = useQuote(detail, () => {
-    if (typed?.amountTyped !== false) return;
+  const { status, quote, rate } = useQuote(detail, () => {
+    if (typed === null || (typed.amountTyped && typed.taxTyped)) return;
     // Another amount is another send: the last failure and its question were about the old one.
     setFailed(null);
     setAsking(false);
   });
-  const draft = typed && withQuote(typed, quote);
+  const { draft, rateUnread, waits: rateWaits } = useStarts(businessId, typed, { quote, rate });
   const sending = jobId !== null && sender.waiting.includes(jobId);
   const isOpen = open && draft !== null;
-  const close = businessId !== null && isOpen ? closeOf(businessId, draft, formTech) : null;
+  const close = closeNow(businessId, isOpen && !rateWaits ? draft : null, formTech);
   const anotherTech = isAnotherTech(detail, formTech);
   // The API would answer with the new tech's split, under the old tech's name.
   const splitShows = !anotherTech && !isRefused(detail);
@@ -285,6 +316,7 @@ export function useCloseJob(
     rights,
     open: isOpen,
     draft,
+    rateUnread,
     ...looksOf(draft, quote),
     ...namesOf(techToName(detail, formTech), business),
     preview,
