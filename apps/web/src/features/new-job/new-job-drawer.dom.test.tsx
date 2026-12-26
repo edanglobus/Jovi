@@ -6,7 +6,7 @@
 // (`role="dialog"` on `document.body`); each field's wrapper carries
 // `data-field` in screen order; inputs carry `name` (customerName, phone, customerEmail,
 // address, price, day, time, customFields.<key>); job types, When, Who gets it and lead sources are
-// `role="radio"`; price, length, apt, email, notes, source and urgent need the open part (B380);
+// `role="radio"`; price, length, apt, email, source and urgent need the open part (B380);
 // a field's problem
 // is `[data-error="<path>"]`; a suggestion is a `<button data-place="<placeId>">`.
 import { type CustomerLookup, isUuidV7, type JobType } from "@jovi/shared";
@@ -195,15 +195,15 @@ async function press(target: HTMLElement | undefined | null) {
   await settle();
 }
 
-/** Opens "Price, notes and source" when it is closed. */
+/** Opens "Price, email and source" when it is closed. */
 async function openMore() {
   const link =
-    buttonIn(drawer(), "Add price, notes or source") ??
-    buttonIn(drawer(), "Show price, notes and source");
+    buttonIn(drawer(), "Add price, email or source") ??
+    buttonIn(drawer(), "Show price, email and source");
   if (link) await press(link);
 }
 
-const IN_OPEN_PART = ["price", "aptNote", "customerEmail", "notes", "durationMinutes"];
+const IN_OPEN_PART = ["price", "aptNote", "customerEmail", "durationMinutes"];
 
 async function type(name: string, value: string) {
   if (IN_OPEN_PART.includes(name) && !input(name)) await openMore();
@@ -309,7 +309,15 @@ describe("Opening", () => {
       one.getAttribute("data-field"),
     );
     expect(clean(drawer()?.querySelector("h2"))).toBe("New job");
-    expect(fields).toEqual(["phone", "customerName", "address", "jobTypeId", "when", "who"]);
+    expect(fields).toEqual([
+      "phone",
+      "customerName",
+      "address",
+      "jobTypeId",
+      "notes",
+      "when",
+      "who",
+    ]);
     for (const word of ["Name", "Phone", "Address", "Job type", "When", "Who gets it"]) {
       expect(clean(drawer())).toContain(word);
     }
@@ -689,7 +697,7 @@ describe("Tech share line (B187)", () => {
       const shown = clean(drawer());
       await press(mainButton());
 
-      expect(shown).toContain("Price, notes and source");
+      expect(shown).toContain("Price, email and source");
       expect(shown).not.toContain("Tech share");
       expect(asked("createJob")).toHaveLength(1);
     },
@@ -1130,7 +1138,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     await choose("jobTypeId", DRAIN);
   }
 
-  it('Given the open part, when it opens, then "Apt or gate", Email, "Notes for the tech", "Where did they find you?" (none chosen) and Urgent (off) show in that order', async () => {
+  it('Given the open part, when it opens, then "Apt or gate", Email, "Where did they find you?" (none chosen) and Urgent (off) show in that order', async () => {
     await openDrawer();
 
     await openMore();
@@ -1138,7 +1146,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
       one.getAttribute("data-field"),
     );
 
-    expect(fields.slice(-5)).toEqual(["aptNote", "customerEmail", "notes", "leadSource", "urgent"]);
+    expect(fields.slice(-4)).toEqual(["aptNote", "customerEmail", "leadSource", "urgent"]);
     expect(clean(drawer())).toContain("Apt or gate");
     expect(input("aptNote")?.getAttribute("placeholder")).toBe("Unit, floor, gate code");
     expect(input("customerEmail")?.getAttribute("placeholder")).toBe("For updates and receipts");
@@ -1150,7 +1158,6 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     );
     expect(clean(sources())).toContain("Where did they find you?");
     expect(pickedSources()).toEqual([]);
-    expect(clean(drawer()?.querySelector('[data-field="notes"]'))).toContain("Notes for the tech");
   });
 
   it('Given "Where did they find you?", when it shows, then its choices are Google, Yelp, Repeat, Referral and Other; pressing one chooses only it, and pressing it again clears it', async () => {
@@ -1199,7 +1206,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     expect(errorOf("address")).toBe("Required");
   });
 
-  it("Given the API refuses `address` or `notes` (400 `validation_failed`), when the answer comes back, then its message shows under Address or under Notes for the tech", async () => {
+  it("Given the API refuses `address` or `notes` (400 `validation_failed`), when the answer comes back, then its message shows under Address or under Description (optional)", async () => {
     world.create = () =>
       failed("validation_failed", [
         { path: "address", message: "Address too long" },

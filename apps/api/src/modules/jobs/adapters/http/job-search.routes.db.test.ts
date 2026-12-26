@@ -132,7 +132,7 @@ describe("POST /v1/jobs/search against the real database", () => {
     const ownerAll = (await asOwnerAll.json()) as JobSearchPage;
     expect(ownerAll.items).toHaveLength(3);
     expect(ownerAll.totals).toEqual([
-      { businessId: a.businessId, jobs: 3, amountCents: 0, unpaidCents: 0 },
+      { businessId: a.businessId, jobs: 3, amountCents: 0, taxCents: 0, unpaidCents: 0 },
     ]);
   });
 
@@ -263,13 +263,15 @@ interface Seed {
   at?: string;
   reason?: string | null;
   tech?: string;
+  /** A done job's tax: 800 is 8% of its $100. */
+  rate?: number;
 }
 
 let jobNumber = 4000;
 
 /** One job written as it stands, triggers off. Canceled on March 10 when nothing is said. */
 async function addJob(shop: Shop, seed: Seed = {}): Promise<string> {
-  const { status = "canceled", at = "2026-03-10T18:00:00.000Z", reason = null, tech } = seed;
+  const { status = "canceled", at = "2026-03-10T18:00:00.000Z", reason = null, tech, rate } = seed;
   const id = randomUUID();
   const closing = {
     new: {},
@@ -282,6 +284,7 @@ async function addJob(shop: Shop, seed: Seed = {}): Promise<string> {
       tech_percent: 0,
       tech_share_cents: 0,
       business_share_cents: 10_000,
+      ...(rate !== undefined && { tax_basis_points: rate, tax_cents: rate }),
     },
   }[status];
   await db.admin.begin(async (tx) => {
@@ -344,7 +347,15 @@ async function expectBoth(shop: Shop, filters: object, jobs: string[], userId = 
   expect(lists.table).toEqual(wanted);
   expect(lists.searchTotals).toEqual(
     wanted.length
-      ? [{ businessId: shop.businessId, jobs: wanted.length, amountCents: 0, unpaidCents: 0 }]
+      ? [
+          {
+            businessId: shop.businessId,
+            jobs: wanted.length,
+            amountCents: 0,
+            taxCents: 0,
+            unpaidCents: 0,
+          },
+        ]
       : [],
   );
   expect(lists.tableTotals).toMatchObject({ jobs: wanted.length });
@@ -604,5 +615,66 @@ describe("POST /v1/jobs/search quote and notes", () => {
     expect(response.status).toBe(200);
     const customers = (await response.json()) as { items: { id: string }[] };
     expect(customers.items.map((c) => c.id)).toEqual([later.customerId, earlier.customerId]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("POST /v1/jobs/search: tax", () => {
+  const read = async (userId: string, body: object) => {
+    const response = await search(userId, body);
+    expect(response.status).toBe(200);
+    return (await response.json()) as JobSearchPage;
+  };
+  const taxes = (page: JobSearchPage) =>
+    Object.fromEntries(page.items.map((item) => [item.id, item.taxCents]));
+
+  it("R1. Given a done job with tax, when the jobs are searched, then its row has the tax and the totals have amount and tax apart; R2. a done job without one says 0, a canceled one null", async () => {
+    const shop = await newShop();
+    const taxed = await addJob(shop, { status: "done", rate: 800 });
+    const plain = await addJob(shop, { status: "done" });
+    const canceled = await addJob(shop);
+
+    const page = await read(shop.owner, { businessId: shop.businessId });
+
+    expect(taxes(page)).toEqual({ [taxed]: 800, [plain]: 0, [canceled]: null });
+    expect(page.items.find((item) => item.id === taxed)?.amountCents).toBe(10_000);
+    expect(page.totals).toEqual([
+      { businessId: shop.businessId, jobs: 3, amountCents: 20_000, taxCents: 800, unpaidCents: 0 },
+    ]);
+  });
+
+  it("R4. Given a min or max amount filter, then it compares the price before tax", async () => {
+    const shop = await newShop();
+    const taxed = await addJob(shop, { status: "done", rate: 800 });
+    const { businessId } = shop;
+
+    const price = await read(shop.owner, {
+      businessId,
+      minAmountCents: 10_000,
+      maxAmountCents: 10_000,
+    });
+    const paid = await read(shop.owner, {
+      businessId,
+      minAmountCents: 10_800,
+      maxAmountCents: 10_800,
+    });
+
+    expect(taxes(price)).toEqual({ [taxed]: 800 });
+    expect(paid.items).toEqual([]);
+  });
+
+  it("R25. Given a tech, then they see tax only on their own jobs; business A never sees B's", async () => {
+    const [a, b] = [await newShop(), await newShop()];
+    const tech = await newTech(a);
+    const own = await addJob(a, { status: "done", rate: 800, tech });
+    const other = await addJob(a, { status: "done", rate: 1000 });
+    await addJob(b, { status: "done", rate: 500 });
+
+    const [asTech, asOwner] = [await read(tech, {}), await read(a.owner, {})];
+
+    expect(taxes(asTech)).toEqual({ [own]: 800 });
+    expect(asTech.totals.map((line) => line.taxCents)).toEqual([800]);
+    expect(taxes(asOwner)).toEqual({ [own]: 800, [other]: 1000 });
+    expect(asOwner.totals.map((line) => line.taxCents)).toEqual([1800]);
   });
 });

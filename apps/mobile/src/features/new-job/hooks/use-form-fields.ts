@@ -34,24 +34,19 @@ export function useFormFields(input: {
   /** null: not pressed yet, so the open part is open only with something typed in it. */
   const [morePressed, setMorePressed] = useState<boolean | null>(null);
 
-  const typeOf = useCallback(
-    (of: NewJobDraft | null): JobType | undefined =>
-      jobTypes.data?.find((type) => type.id === of?.jobTypeId),
-    [jobTypes.data],
-  );
-  const jobType = typeOf(draft);
+  const jobType = jobTypes.data?.find((type) => type.id === draft?.jobTypeId);
 
   /** Changes the draft; the problems at these paths (as in the request body) go. */
   const edit = useCallback(
     (next: (current: NewJobDraft) => NewJobDraft, clears: readonly string[] = []) => {
       const before = change(next);
       if (!before) return;
-      setMorePressed((pressed) => moreAfterEdit(pressed, before, typeOf(before)));
+      setMorePressed((pressed) => moreAfterEdit(pressed, before));
       setErrors((current) =>
         Object.fromEntries(Object.entries(current).filter(([path]) => !clears.includes(path))),
       );
     },
-    [change, typeOf],
+    [change],
   );
 
   const update = useCallback(
@@ -77,14 +72,11 @@ export function useFormFields(input: {
   const pickNow = useCallback(() => edit(chooseNow, ["scheduledAt"]), [edit]);
 
   /** Nothing was sent: the problems show, also those in the closed part. */
-  const refuse = useCallback(
-    (problems: FieldErrors) => {
-      setErrors(problems);
-      setMorePressed((pressed) => moreAfterProblems(pressed, problems, jobType));
-      setBanner(t("newJob.check"));
-    },
-    [jobType],
-  );
+  const refuse = useCallback((problems: FieldErrors) => {
+    setErrors(problems);
+    setMorePressed((pressed) => moreAfterProblems(pressed, problems));
+    setBanner(t("newJob.check"));
+  }, []);
   /** The job type of a draft that may be sent; null: its problems show. */
   const check = (current: NewJobDraft): JobType | null => {
     const problems = Object.entries(formProblems(current, jobType));
@@ -107,7 +99,7 @@ export function useFormFields(input: {
     refuse,
     check,
     more: {
-      isOpen: draft !== null && isMoreOpen(morePressed, draft, jobType),
+      isOpen: draft !== null && isMoreOpen(morePressed, draft),
       setOpen: setMorePressed,
     },
   };

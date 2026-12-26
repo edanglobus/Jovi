@@ -1,0 +1,69 @@
+# What a phone build does not need. Expo reads this file instead of .gitignore, so the lines of
+# .gitignore are repeated below (scripts/phone-app-variant.test.mjs fails when one is missing).
+/design/
+/agent-os/
+/infra/
+/supabase/
+/apps/api/src/
+/apps/web/src/
+/packages/ui/visual/
+
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.DS_Store
+
+# Env and secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+credentials.json
+
+# Expo
+.expo/
+web-build/
+expo-env.d.ts
+apps/mobile/ios/
+apps/mobile/android/
+
+# Local agent settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Terraform: state and real tfvars never go in git
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+plan.txt
+changes.txt
+apply.txt
+infra/terraform/bootstrap/terraform.tfvars
+
+# Storybook and Playwright output
+storybook-static/
+test-results/
+playwright-report/
+
+# Claude Code agent worktrees
+.claude/worktrees/
+# Supabase CLI working files
+supabase/.temp/
+supabase/.branches/
+supabase/signing_keys.json
+
+# Perf runs (pnpm perf:web without --save)
+scripts/perf/out/
+
+# Browser test: screenshot and API log of the last run
+scripts/e2e/out/

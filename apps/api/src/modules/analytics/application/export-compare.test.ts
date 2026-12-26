@@ -496,3 +496,39 @@ describe("exportCompare permissions", () => {
     expect(audited).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("exportCompare with tax", () => {
+  it("R15. Given a compare where only one month has tax, when it is built, then both Jobs sheets have the columns and Revenue stays before tax", async () => {
+    const jobs = [
+      job(1, { amountCents: 10000, taxCents: 800 }),
+      job(2, { start: "2025-11-21T18:00:00.000Z", amountCents: 12000, taxCents: 0 }),
+    ];
+    const { run, sheet } = setup({
+      jobs,
+      months: { [BUSINESS]: { "2026-11": { revenueCents: 10000 }, "2025-11": LAST_YEAR } },
+    });
+
+    await run();
+
+    const [taxed, plain] = [sheet("Jobs Nov 2026"), sheet("Jobs Nov 2025")];
+    expect(taxed.columns.slice(-3)).toEqual(["Amount", "Tax", "Total"]);
+    expect(plain.columns).toEqual(taxed.columns);
+    expect(taxed.rows.map((line) => line.slice(-3))).toEqual([[100, 8, 108]]);
+    expect(plain.rows.map((line) => line.slice(-3))).toEqual([[120, 0, 120]]);
+    expect(sheet("Summary").rows[0]?.slice(0, 2)).toEqual(["Nov 2026", 100]);
+  });
+
+  it("R14. Given no taxed job in either month, when the compare is built, then every sheet is exactly today's", async () => {
+    const before = setup({ jobs: novemberJobs(), months: designMonths });
+    const now = setup({
+      jobs: novemberJobs().map((one) => ({ ...one, taxCents: one.status === "done" ? 0 : null })),
+      months: designMonths,
+    });
+
+    await before.run();
+    await now.run();
+
+    expect(now.written).toEqual(before.written);
+  });
+});

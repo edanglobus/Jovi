@@ -92,9 +92,9 @@ function countBySection(keys: string[]): string {
 
 export function wordsWhereUsed(webDir: string): Plugin {
   const src = normalizePath(join(webDir, `src${sep}`));
-  // Shared code that names words itself (B461). Not all of the package: a list of words is no use of them.
-  const shared = normalizePath(
-    join(webDir, "../../packages/shared/src/insights/owner-insights.ts"),
+  // Shared code that names words itself (B461, B465). Not all of the package: a list of words is no use of them.
+  const shared = ["owner-insights.ts", "returning-customers.ts"].map((file) =>
+    normalizePath(join(webDir, "../../packages/shared/src/insights", file)),
   );
   const enFile = `${src}i18n/en.ts`;
   const wordStart = `${enFile}${WORD}`;
@@ -131,7 +131,7 @@ en[${JSON.stringify(key)}] = ${JSON.stringify(words.get(key))};`;
     },
     transform(code, id) {
       if (id === enFile) return { code: "export const en = {};", map: null };
-      if (id !== shared && (!id.startsWith(src) || !/\.tsx?$/.test(id))) return null;
+      if (!shared.includes(id) && (!id.startsWith(src) || !/\.tsx?$/.test(id))) return null;
       const named = keysNamedIn(id, code, keys);
       if (named.size === 0) return null;
       const imports = [...named].map((key) => `import ${JSON.stringify(`${wordStart}${key}.js`)};`);

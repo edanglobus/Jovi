@@ -1,9 +1,9 @@
 // A day or time field (Edit job, B273; a tech's days off, B624): a box that opens the phone's own picker.
 // Its Date carries the business's wall time (features/job-time), never the phone's zone.
-import { Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { Button, radius, space, textStyles, themed, useLook } from "@jovi/ui";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, Text, View } from "react-native";
 import { t } from "../../i18n";
 
 export function PickerField(props: {
@@ -17,6 +17,8 @@ export function PickerField(props: {
   minimum?: Date;
   onPick: (picked: Date) => void;
 }) {
+  const styles = useStyles();
+  const look = useLook();
   const { label, text, mode, value, error, minimum, onPick } = props;
   const [iosValue, setIosValue] = useState<Date | null>(null);
 
@@ -57,6 +59,7 @@ export function PickerField(props: {
               mode={mode}
               display={mode === "date" ? "inline" : "spinner"}
               minuteInterval={15}
+              themeVariant={look}
               {...(minimum && { minimumDate: minimum })}
               onValueChange={(_event, picked) => setIosValue(picked)}
             />
@@ -80,21 +83,21 @@ export function PickerField(props: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   wrap: { gap: space.sm },
-  label: { ...textStyles.subhead, color: colors.inkMuted },
+  label: { ...textStyles.subhead, color: colors.legacy.inkMuted },
   box: {
     minHeight: 54,
     justifyContent: "center",
     paddingHorizontal: space.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
+    borderColor: colors.legacy.separator,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
-  boxError: { borderColor: colors.danger },
-  value: { ...textStyles.body, color: colors.ink },
-  error: { ...textStyles.footnote, color: colors.danger },
-  sheet: { flex: 1, gap: space.lg, padding: space.xl, backgroundColor: colors.surface },
+  boxError: { borderColor: colors.legacy.danger },
+  value: { ...textStyles.body, color: colors.legacy.ink },
+  error: { ...textStyles.footnote, color: colors.legacy.danger },
+  sheet: { flex: 1, gap: space.lg, padding: space.xl, backgroundColor: colors.legacy.surface },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: space.md },
-});
+}));

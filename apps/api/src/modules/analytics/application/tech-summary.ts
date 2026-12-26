@@ -3,7 +3,7 @@
 // Spec: agent-os/specs/2026-12-15-1130-export-tech-summary
 import type { Cents, JobListItem, JobSearchPage } from "@jovi/shared";
 import type { SheetCell } from "./ports";
-import { dollars, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
+import { dollars, hasTax, MONEY_FORMAT, REMOVED_PERSON, taxColumns } from "./sheet-cells";
 
 interface TechLine {
   techId: string | null;
@@ -11,7 +11,9 @@ interface TechLine {
   jobs: number;
   done: number;
   canceled: number;
-  cents: Cents;
+  /** The price before tax, and the tax on top (B721). */
+  amountCents: Cents;
+  taxCents: Cents;
 }
 
 /** Whole cents, half up (cents and done are never negative). */
@@ -28,12 +30,14 @@ function linesOf(jobs: JobListItem[]): TechLine[] {
       jobs: 0,
       done: 0,
       canceled: 0,
-      cents: 0 as Cents,
+      amountCents: 0 as Cents,
+      taxCents: 0 as Cents,
     };
     line.jobs += 1;
     if (job.status === "done") {
       line.done += 1;
-      line.cents = (line.cents + (job.amountCents ?? 0)) as Cents;
+      line.amountCents = (line.amountCents + (job.amountCents ?? 0)) as Cents;
+      line.taxCents = (line.taxCents + (job.taxCents ?? 0)) as Cents;
     }
     if (job.status === "canceled") line.canceled += 1;
     lines.set(job.techId, line);
@@ -47,13 +51,14 @@ const byNameThenId = (a: TechLine, b: TechLine) =>
   a.name.localeCompare(b.name) ||
   (a.techId ?? "").localeCompare(b.techId ?? "");
 
-const rowOf = (line: TechLine): SheetCell[] => [
+const rowOf = (line: TechLine, tax: ReturnType<typeof taxColumns>): SheetCell[] => [
   line.name,
   line.jobs,
   line.done,
   line.canceled,
-  dollars(line.cents),
-  line.done === 0 ? null : dollars(averageCents(line.cents, line.done)),
+  dollars(line.amountCents),
+  ...tax.cells(line),
+  line.done === 0 ? null : dollars(averageCents(line.amountCents, line.done)),
 ];
 
 /** Per business its tech lines, never added across businesses (ADR 0010). */
@@ -62,10 +67,11 @@ export function techSheet(
   totals: JobSearchPage["totals"],
   manyBusinesses: boolean,
 ) {
+  const tax = taxColumns(hasTax(items));
   const rows = totals.flatMap(({ businessId }) =>
     linesOf(items.filter((job) => job.businessId === businessId))
       .sort(byNameThenId)
-      .map((line) => [...rowOf(line), ...(manyBusinesses ? [businessId] : [])]),
+      .map((line) => [...rowOf(line, tax), ...(manyBusinesses ? [businessId] : [])]),
   );
   return {
     name: "Per tech",
@@ -75,10 +81,11 @@ export function techSheet(
       "Done",
       "Canceled",
       "Amount",
+      ...tax.columns,
       "Average",
       ...(manyBusinesses ? ["Business"] : []),
     ],
     rows,
-    formats: { Amount: MONEY_FORMAT, Average: MONEY_FORMAT },
+    formats: { Amount: MONEY_FORMAT, ...tax.formats, Average: MONEY_FORMAT },
   };
 }

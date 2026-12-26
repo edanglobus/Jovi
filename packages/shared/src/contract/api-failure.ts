@@ -61,3 +61,15 @@ export async function orRefused<T>(read: () => Promise<T>): Promise<T | Refused>
     throw error;
   }
 }
+
+/** Pages read one by one, as one answer: one refused page refuses them all. */
+export function pagesOrRefused<T extends object>(
+  pages: readonly (T | Refused)[] | undefined,
+): T[] | Refused | undefined {
+  const allowed: T[] = [];
+  for (const page of pages ?? []) {
+    if (isRefused(page)) return page;
+    allowed.push(page);
+  }
+  return pages && allowed;
+}

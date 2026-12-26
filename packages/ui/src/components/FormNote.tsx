@@ -18,7 +18,7 @@ export function FormNote({
   align = "start",
   children,
 }: FormNoteProps) {
-  useAnnounce(tone === "error" || announce ? children : undefined);
+  useAnnounce(tone === "error" || announce ? children : undefined, tone === "neutral");
   const side = align === "center" ? " text-center" : "";
   return tone === "error" ? (
     <Text

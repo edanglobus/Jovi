@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-14-2350-quiet-hours (acceptance "API", "Permissions"), B75.
 import { randomUUID } from "node:crypto";
-import type { ApiError } from "@jovi/shared";
+import type { ApiError, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
 
@@ -110,5 +110,61 @@ describe("quiet hours against the real database", () => {
     const saved = await db.admin`
       select count(*)::int as n from messaging.quiet_hours where business_id = ${bob.businessId}`;
     expect(saved[0]?.n).toBe(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("closed notice against the real database", () => {
+  it("R8. Given a closed notice, then it has the tax with `balance.view_all`, and neither amount nor tax without it", async () => {
+    const olive = await owner();
+    const { businessId } = olive;
+    // Hal sees every job and no money.
+    const halId = await db.signUp(nextPhone());
+    const roleId = randomUUID();
+    await db.admin`
+      insert into identity.roles (id, business_id, key, name)
+      values (${roleId}, ${businessId}, 'dispatcher', 'Dispatcher')`;
+    await db.admin`
+      insert into identity.role_permissions (business_id, role_id, permission_key)
+      values (${businessId}, ${roleId}, 'job.view_all')`;
+    await db.admin`
+      insert into identity.memberships (business_id, user_id, role_id)
+      values (${businessId}, ${halId}, ${roleId})`;
+    const [customerId, jobId] = [randomUUID(), randomUUID()];
+    await db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        insert into customers.customers (id, business_id, phone, name, job_count)
+        values (${customerId}, ${businessId}, ${nextPhone()}, 'Carla', 1)`;
+      await tx`
+        insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status,
+                               closed_at, amount_cents, tax_basis_points, tax_cents, payment_method,
+                               paid_to, tech_percent, tech_share_cents, business_share_cents, number,
+                               duration_minutes)
+        select ${jobId}, ${businessId}, ${customerId}, id, '1 Main St', ${olive.userId}, 'done',
+               now(), 10000, 800, 800, 'cash', 'business', 0, 0, 10000, 1042, 60
+          from jobs.job_types where business_id = ${businessId} order by sort limit 1`;
+      await tx`
+        insert into messaging.notifications (business_id, user_id, category, job_id)
+        select ${businessId}, u, 'job_closed', ${jobId}
+          from unnest(${[olive.userId, halId]}::uuid[]) u`;
+    });
+    const noticeOf = async (bearer: string) => {
+      const response = await send(
+        olive.app,
+        bearer,
+        "GET",
+        `/v1/notifications?businessId=${businessId}`,
+      );
+      expect(response.status).toBe(200);
+      const page = (await response.json()) as { items: ListedNotification[] };
+      return page.items.find((item) => item.jobId === jobId);
+    };
+
+    const asOwner = await noticeOf(olive.bearer);
+    const asHal = await noticeOf((await db.tokenFor(halId)).bearer);
+
+    expect(asOwner).toMatchObject({ jobNumber: 1042, amountCents: 10_000, taxCents: 800 });
+    expect(asHal).toMatchObject({ jobNumber: 1042, amountCents: null, taxCents: null });
   });
 });

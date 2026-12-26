@@ -1,0 +1,164 @@
+// What every page behind a job's link shares: icons, style, header and the page around them (B654).
+// Layout from design/v4/job-by-link.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, "Pages")
+import { PRODUCT_NAME } from "@jovi/shared";
+import { escapeHtml } from "../../../../platform/html";
+import { businessHeader, htmlPage, type PageStatus } from "../../../../platform/http";
+import { startOf } from "../../application/link-message";
+import type { LinkPageView } from "../../application/ports";
+
+export type Business = NonNullable<LinkPageView["business"]>;
+export type Facts = NonNullable<LinkPageView["facts"]>;
+
+export interface Shown extends LinkPageView {
+  logoUrl: string | null;
+}
+
+// The icons of the pictures (lucide), and the mark of apps/web/public/app-mark.svg.
+const icon = (shapes: string) =>
+  `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;
+export const icons = {
+  phone: icon(
+    '<path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>',
+  ),
+  place: icon(
+    '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  ),
+  wallet: icon(
+    '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  ),
+  check: icon('<path d="M20 6 9 17l-5-5"/>'),
+  personCheck: icon(
+    '<path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
+  ),
+  clock: icon('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+  smartphone: icon(
+    '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  ),
+  back: icon(
+    '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  ),
+  directions: icon(
+    '<path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z"/>',
+  ),
+  message: icon(
+    '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
+  ),
+  briefcase: icon(
+    '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+  ),
+  percent: icon(
+    '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+  ),
+  chevronLeft: icon('<path d="m15 18-6-6 6-6"/>'),
+};
+const productMark =
+  '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="9" fill="url(#a)"/><rect width="36" height="36" rx="9" fill="url(#b)"/><path d="M18.6 9.6H15.4a4.2 4.2 0 0 0 0 8.4h5.2a4.2 4.2 0 0 1 0 8.4h-9.2" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="9.6" r="2.6" fill="#fff"/><defs><linearGradient id="a" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#4A74FF"/><stop offset=".55" stop-color="#2F5BEA"/><stop offset="1" stop-color="#1A36B8"/></linearGradient><radialGradient id="b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(25.2 0 0 25.2 10.8 4.32)"><stop stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs></svg>';
+
+/** "Call X", or "Ask X" when there is no phone to call. */
+export const reach = ({ phone }: Business) => (phone ? "Call" : "Ask");
+
+const text = {
+  tab: (name: string) => `A job from ${name}`,
+  call: "Call",
+  now: "Now",
+  day: { today: "Today", tomorrow: "Tomorrow" },
+  sentWith: "Sent with",
+};
+
+export interface Message {
+  status: PageStatus;
+  icon: string;
+  title: string;
+  line?: string;
+  /** "Sent with Servlex" stands only where the pictures have it: never when a job just ended badly. */
+  isSigned?: boolean;
+}
+
+// Colors from packages/tokens. What people typed may be one long word: it wraps, never widens.
+const style = [
+  "*{box-sizing:border-box}",
+  "body{color:#0E1B2B;background:#F7F6F3;overflow-wrap:anywhere;margin:0 auto;padding:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}",
+  "main{flex:1;padding:1rem;display:grid;gap:.75rem;align-content:start}main>*{min-width:0}",
+  "h1,p{margin:0}h1{font-size:1.5rem;line-height:1.2;font-weight:600;letter-spacing:-.01em}.muted{color:#5A6270}svg{flex:none}",
+  ".biz>div:nth-child(2){flex:1;min-width:0}.badge,.logo{width:2.25rem;height:2.25rem;border-radius:.5rem;flex:none}",
+  ".badge{background:#0E1B2B;font-size:.8125rem}.name{font-size:1rem}.biz .muted{font-size:.875rem}",
+  ".call{display:flex;align-items:center;gap:.5rem;flex:none;min-height:2.75rem;padding:0 .875rem;border:1px solid #D6D2C9;border-radius:999px;background:#fff;color:#3B4350;font-weight:500;text-decoration:none}",
+  ".call svg{width:1rem;height:1rem}",
+  ".card{border-color:#E6E3DC;border-radius:1.25rem;padding:1.25rem;overflow:hidden}",
+  ".offer{padding:0;border-color:#CADCFF}.top{background:#E4EDFF;padding:1.25rem}.top p{color:#3B4350}",
+  ".top h1{font-size:2.125rem;line-height:1.15;letter-spacing:-.02em;margin:.25rem 0 .5rem}.top b{font-size:1.125rem;font-weight:600;color:#0E1B2B}",
+  ".facts{margin:0 1.25rem;border-top:2px dashed #CADCFF}.fact{display:flex;align-items:center;gap:.75rem;padding:.875rem 0}.fact+.fact{border-top:1px solid #E6E3DC}",
+  ".fact>div{min-width:0}.fact b{display:block;font-size:1.0625rem;font-weight:500}.fact .muted{font-size:.9375rem}.keep b{color:#0B7A55}",
+  ".dot{display:flex;align-items:center;justify-content:center;width:2.5rem;height:2.5rem;border-radius:50%;flex:none;background:#EFF4FF;color:#155EEF}",
+  ".say .dot{background:#F1EFEA;color:#3B4350;margin-bottom:.875rem}.say p{margin-top:.5rem;line-height:1.45}",
+  "label{display:block;font-size:1.0625rem;font-weight:600}.ask .muted{font-size:.875rem;margin-top:.125rem}.ask h1{margin-bottom:1rem}",
+  "input{display:block;width:100%;height:3.375rem;margin-top:.75rem;padding:0 1rem;font:inherit;font-size:1.625rem;font-weight:600;letter-spacing:.14em;color:#0E1B2B;background:#fff;border:2px solid #6F7682;border-radius:.75rem;scroll-margin:6rem 0 13rem}",
+  "input:focus{outline:0;border-color:#155EEF;box-shadow:0 0 0 3px #155EEF3D}input[aria-invalid]{border-color:#B42318}",
+  ".error{color:#B42318;margin-top:.625rem;font-size:.9375rem}",
+  ".note{text-align:center;color:#5A6270;font-size:.875rem;padding:.25rem 0}.note span{display:inline-flex;align-items:center;gap:.375rem;margin:0 .5rem}.note svg{width:1rem;height:1rem}",
+  ".bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #E6E3DC;padding:.75rem 1rem max(.75rem,env(safe-area-inset-bottom))}",
+  "button{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:3.25rem;font:inherit;font-size:1.0625rem;font-weight:600;color:#fff;background:#155EEF;border:0;border-radius:999px;cursor:pointer}",
+  "button.quiet{min-height:2.75rem;margin-top:.25rem;font-size:1rem;font-weight:500;color:#3B4350;background:none}",
+  "button:focus-visible,.call:focus-visible{outline:3px solid #0E1B2B;outline-offset:2px}",
+  "footer{display:flex;align-items:center;justify-content:center;gap:.4rem;margin:0;font-size:.8125rem;color:#5A6270}footer b{color:#3B4350;font-weight:600}",
+].join("");
+
+const page = (business: Business | null, title: string, body: string, extraStyle = "") =>
+  htmlPage(business ? text.tab(business.name) : title, body, style + extraStyle);
+
+const header = (business: Business, logoUrl: string | null) =>
+  businessHeader(
+    business,
+    logoUrl,
+    business.phone
+      ? `<a class="call" href="tel:${escapeHtml(business.phone)}">${icons.phone}${text.call}</a>`
+      : "",
+  );
+
+export const p = (words: string, kind: string) => `<p class="${kind}">${escapeHtml(words)}</p>`;
+
+interface Head {
+  business: Business;
+  logoUrl: string | null;
+}
+
+/** The business on top, `parts` under it, and the buttons in a bar that stays in reach. */
+export const barPage = (
+  { business, logoUrl }: Head,
+  parts: string[],
+  buttons: string,
+  extraStyle = "",
+) =>
+  page(
+    business,
+    "",
+    `<main>${header(business, logoUrl)}${parts.join("")}</main>${buttons ? `<div class="bar">${buttons}</div>` : ""}`,
+    extraStyle,
+  );
+
+export const sayCard = (mark: string, title: string, line?: string) =>
+  `<div class="card say"><div class="dot">${mark}</div><h1>${escapeHtml(title)}</h1>${line ? p(line, "muted") : ""}</div>`;
+
+export const messageHtml = ({ icon: mark, title, line, isSigned }: Message, shown?: Head) =>
+  page(
+    shown?.business ?? null,
+    title,
+    [
+      "<main>",
+      shown ? header(shown.business, shown.logoUrl) : "",
+      sayCard(mark, title, line),
+      isSigned
+        ? `<footer>${productMark}<span>${text.sentWith} <b>${PRODUCT_NAME}</b></span></footer>`
+        : "",
+      "</main>",
+    ].join(""),
+  );
+
+export function timeText(facts: Facts, now: Date) {
+  const start = startOf(facts, now);
+  if (!start) return text.now;
+  return `${start.near ? text.day[start.near] : start.date}, ${start.time}`;
+}
+
+export const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || null;

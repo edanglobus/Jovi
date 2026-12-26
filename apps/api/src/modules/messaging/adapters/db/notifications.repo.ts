@@ -65,6 +65,8 @@ const listedRow = notificationFields
     job_title: z.string().nullable(),
     job_number: z.int().nullable(),
     amount_cents: z.int().nullable(),
+    // Left out by a database from before B721.
+    tax_cents: z.int().nullish(),
     // B173: set on export_ready rows (20261220204100).
     export_id: z.uuid().nullish(),
     // B435: set on job_added rows, null when the reader may not see every job (20261223213300).
@@ -86,6 +88,7 @@ const listedRow = notificationFields
         jobTitle: n.job_title,
         jobNumber: n.job_number,
         amountCents: n.amount_cents,
+        taxCents: n.tax_cents,
         exportId: n.export_id ?? null,
         addedJob: n.added_job
           ? {

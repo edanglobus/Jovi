@@ -1,9 +1,9 @@
 // Phone ColumnChart (design/v4/insights/phone-my-month.png, phone-my-week.png): upright bars, a short
 // label under each, inside a ChartCard. With large text it is a list: each column's words over its bars.
 // Stacked (phone-insights.png): the bars are parts of one column, the first at the bottom.
-import { tokens } from "@jovi/tokens";
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
 
 export type ColumnChartTone = "solid" | "light" | "gray" | "striped";
@@ -19,7 +19,13 @@ export type ColumnChartColumn = {
   /** Over the bars, as "$3,457". */
   value?: string;
   /** Side by side, or on each other with `isStacked`; sizes 0 to 1. */
-  bars: readonly { id: string; tone: ColumnChartTone; size: number }[];
+  bars: readonly {
+    id: string;
+    tone: ColumnChartTone;
+    size: number;
+    /** What a stacked part counts, drawn inside it; one too low for it has none. `title` says it aloud. */
+    number?: string;
+  }[];
 };
 
 export type ColumnChartProps = {
@@ -44,6 +50,9 @@ export const CHART_TONES: Record<ColumnChartTone, string> = {
   striped: "overflow-hidden bg-chart-card-tint",
 };
 
+/** The line of a number inside a part, at normal text. */
+const NUMBER_LINE = 18;
+
 const STRIPE_STEP = 5;
 /** Enough stripes for any bar here; the bar cuts off the rest. */
 const STRIPES_WIDE = 80;
@@ -59,14 +68,11 @@ const LYING = stripes(600, 12);
 
 /** What a striped part has inside, so it isn't told apart by color alone. */
 function Stripes({ tone, lying = false }: { tone: ColumnChartTone; lying?: boolean }) {
+  const colors = useColors();
   if (tone !== "striped") return null;
   return (
     <Svg width="100%" height="100%">
-      <Path
-        d={lying ? LYING : STANDING}
-        stroke={tokens.color.semantic.chart.stripe}
-        strokeWidth={1.75}
-      />
+      <Path d={lying ? LYING : STANDING} stroke={colors.chart.stripe} strokeWidth={1.75} />
     </Svg>
   );
 }
@@ -101,16 +107,24 @@ export function ColumnChart({ columns, legend = [], isStacked = false }: ColumnC
 }
 
 function Stack({ bars }: Pick<ColumnChartColumn, "bars">) {
+  const { fontScale } = useWindowDimensions();
   const parts = bars.filter(({ size }) => size > 0);
   return (
     <View className="flex-col-reverse items-stretch gap-0.5 self-center" style={{ width: "62%" }}>
-      {parts.map(({ id, tone, size }) => (
+      {parts.map(({ id, tone, size, number }) => (
         <View
           key={id}
           style={{ height: Math.max(SHORTEST, size * TALLEST_STACK) }}
           className={`rounded-[5px] ${CHART_TONES[tone]}`}
         >
           <Stripes tone={tone} />
+          {number !== undefined && size * TALLEST_STACK >= NUMBER_LINE * fontScale ? (
+            <View aria-hidden className="absolute inset-0 items-center justify-center">
+              <Text className="font-sans text-caption font-[600] tabular-nums text-text-primary">
+                {number}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ))}
       {parts.length === 0 ? (

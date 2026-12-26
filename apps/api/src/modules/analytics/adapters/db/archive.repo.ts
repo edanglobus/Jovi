@@ -111,6 +111,8 @@ const exportAnswer = z.discriminatedUnion("outcome", [
         job_type: z.string(),
         customer_name: z.string().nullable(),
         amount_cents: z.int().nullable(),
+        // Left out by a database from before B721.
+        tax_cents: z.int().nullish(),
         move_cents: z.int(),
       }),
     ),
@@ -142,6 +144,7 @@ export function createSettlementExportRepo(db: Db): SettlementExportRepo {
             jobType: j.job_type,
             customerName: j.customer_name,
             amountCents: j.amount_cents,
+            taxCents: j.tax_cents,
             moveCents: j.move_cents,
           })),
         };

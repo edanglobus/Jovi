@@ -7,9 +7,8 @@
 //     -> { members: TeamMember[] | null, businessDefault: number | null } (null: that read failed)
 //   startPick(techPercent), customPick(techPercent, businessDefault), stepPick(pick, 1 | -1)
 //     picks: { kind: "own" } | { kind: "custom", percent }
-//   jobTypeShareSheet({ techPercent, members, businessDefault }, pick): title, body, ownChoice,
-//     customChoice, save
-//   saveJobTypeShare({ call, businessId, jobTypeId, pick, reload }): sends setJobTypePercent
+//   jobTypeShareSheet({ techPercent, members, businessDefault }, pick): ownChoice, customChoice
+// The sheet's title, its Save and what a save says are on the page since B582: job-type-sheet.test.ts.
 import {
   type ApiResult,
   DEFAULT_TECH_PERCENT,
@@ -24,7 +23,6 @@ import {
   jobTypesView,
   readJobTypes,
   readShareSheet,
-  saveJobTypeShare,
   startPick,
   stepPick,
 } from "./job-types";
@@ -119,22 +117,6 @@ const sheetFor = (
   businessDefault: number | null = 35,
 ) => ({ techPercent, members, businessDefault });
 
-function saveSetup(answer: Answer, jobTypeId = AC) {
-  const { call, sent } = fakeCall({ setJobTypePercent: answer });
-  let reloads = 0;
-  const save = (pick: Parameters<typeof saveJobTypeShare>[0]["pick"]) =>
-    saveJobTypeShare({
-      call,
-      businessId: BUSINESS,
-      jobTypeId,
-      pick,
-      reload: async () => {
-        reloads += 1;
-      },
-    });
-  return { save, sent, reloads: () => reloads };
-}
-
 // The row moved to Business settings (B476): its tests are in business-page.test.ts.
 
 describe("Job types screen", () => {
@@ -196,6 +178,28 @@ describe("Job types screen", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-1635-phone-job-types-edit (B582), "The list".
+  it('Given prices of $150 and $250, then "$150–$250"; only a lowest, "From $120"; only a highest, "Up to $250"; both $120, "$120"; none, only the share part', () => {
+    const lineFor = (min: number | null, max: number | null) =>
+      rowsOf(jobTypesView(loaded(percents, [jobType(AC, "AC service call", min, max)])))[0]?.line;
+
+    const lines = [
+      lineFor(15_000, 25_000),
+      lineFor(12_000, null),
+      lineFor(null, 25_000),
+      lineFor(12_000, 12_000),
+      lineFor(null, null),
+    ];
+
+    expect(lines).toEqual([
+      "$150–$250 · tech's own share",
+      "From $120 · tech's own share",
+      "Up to $250 · tech's own share",
+      "$120 · tech's own share",
+      "tech's own share",
+    ]);
+  });
+
   it("Given the reads are loading, fail, or the phone is offline, when the screen shows, then the loading, error with retry, or offline state card shows, and retry asks both reads again", async () => {
     const failed = fakeCall({ ...listAnswers(), listJobTypes: failure("internal_error", 500) });
     const offline = fakeCall({
@@ -227,15 +231,6 @@ describe("Job types screen", () => {
 });
 
 describe("Tech share sheet", () => {
-  it('Given a row, when it is pressed, then the sheet opens with "Tech share for this job type" and "New jobs of this type use it, unless a job has its own. Closed jobs keep their split."', () => {
-    const sheet = jobTypeShareSheet(sheetFor(null), startPick(null));
-
-    expect(sheet.title).toBe("Tech share for this job type");
-    expect(sheet.body).toBe(
-      "New jobs of this type use it, unless a job has its own. Closed jobs keep their split.",
-    );
-  });
-
   it("Given the sheet opens, then `GET /v1/members` and `GET /v1/businesses/{businessId}/split` are asked with the business id", async () => {
     const { call, sent } = fakeCall({
       listMembers: ok({ members: team }),
@@ -335,7 +330,6 @@ describe("Tech share sheet", () => {
     expect(read.members).toBeNull();
     expect(sheet.ownChoice).toMatchObject({ label: "Each tech's own share", detail: null });
     expect(sheet.customChoice).toMatchObject({ picked: true, percent: 35 });
-    expect(sheet.save.on).toBe(true);
   });
 
   it('Given "Water heater repair" (40%), when the sheet opens, then "Custom for this job type" is picked with `40%` and the hint "Whole percents, 0 to 100"', () => {
@@ -382,121 +376,5 @@ describe("Tech share sheet", () => {
       { kind: "custom", percent: 100 },
       { kind: "custom", percent: 0 },
     ]);
-  });
-
-  it("Given the pick equals the saved value, when the sheet shows, then Save share is off; a different pick turns it on", () => {
-    const sameCustom = jobTypeShareSheet(sheetFor(40), { kind: "custom", percent: 40 });
-    const sameOwn = jobTypeShareSheet(sheetFor(null), { kind: "own" });
-    const zeroIsNotOwn = jobTypeShareSheet(sheetFor(0), { kind: "own" });
-    const changed = jobTypeShareSheet(sheetFor(40), { kind: "custom", percent: 41 });
-
-    expect(sameCustom.save).toEqual({ label: "Save share", on: false });
-    expect(sameOwn.save.on).toBe(false);
-    expect(zeroIsNotOwn.save.on).toBe(true);
-    expect(changed.save.on).toBe(true);
-  });
-});
-
-describe("Save", () => {
-  it('Given "AC service call" with Custom 40, when Save share is pressed, then `PUT /v1/job-types/{jobTypeId}/percent` is sent once with the business id and `techPercent` 40', async () => {
-    const { save, sent } = saveSetup(
-      ok({ percent: { jobTypeId: AC, name: "AC service call", techPercent: 40 } }),
-    );
-
-    await save({ kind: "custom", percent: 40 });
-
-    expect(sent).toEqual([
-      {
-        routeId: "setJobTypePercent",
-        input: { params: { jobTypeId: AC }, body: { businessId: BUSINESS, techPercent: 40 } },
-      },
-    ]);
-  });
-
-  it('Given "Water heater repair" with "Each tech\'s own share" picked, when Save share is pressed, then `techPercent` null is sent', async () => {
-    const { save, sent } = saveSetup(
-      ok({ percent: { jobTypeId: WATER, name: "Water heater repair", techPercent: null } }),
-      WATER,
-    );
-
-    await save({ kind: "own" });
-
-    expect(sent.map((one) => one.input)).toEqual([
-      { params: { jobTypeId: WATER }, body: { businessId: BUSINESS, techPercent: null } },
-    ]);
-  });
-
-  it("Given the save answers 200, when it ends, then both list reads are asked again, the sheet closes and the row shows the new share", async () => {
-    const { save, reloads } = saveSetup(
-      ok({ percent: { jobTypeId: AC, name: "AC service call", techPercent: 40 } }),
-    );
-
-    const outcome = await save({ kind: "custom", percent: 40 });
-    const after = jobTypesView(
-      loaded([{ jobTypeId: AC, name: "AC service call", techPercent: 40 }]),
-    );
-
-    expect(reloads()).toBe(1);
-    expect(outcome).toMatchObject({ kind: "saved", closes: true, row: "tech share 40%" });
-    expect(rowsOf(after)[0]?.line).toBe("$150–$250 · tech share 40%");
-  });
-
-  it('Given the save answers 404, when it ends, then the list reads are asked again, the sheet closes and the screen shows "This job type changed. Pick it again."', async () => {
-    const { save, reloads } = saveSetup(failure("not_found", 404));
-
-    const outcome = await save({ kind: "custom", percent: 40 });
-
-    expect(reloads()).toBe(1);
-    expect(outcome).toEqual({
-      kind: "changed",
-      closes: true,
-      text: "This job type changed. Pick it again.",
-    });
-  });
-
-  it('Given the save answers 503 or the network fails, when it ends, then the sheet stays open with the pick and shows "You\'re offline. Your pick is kept: try again."', async () => {
-    const down = saveSetup(failure("service_unavailable", 503));
-    const noNetwork = saveSetup(failure("service_unavailable"));
-
-    const outcomes = [
-      await down.save({ kind: "custom", percent: 40 }),
-      await noNetwork.save({ kind: "own" }),
-    ];
-
-    expect(outcomes).toEqual([
-      {
-        kind: "offline",
-        closes: false,
-        pick: { kind: "custom", percent: 40 },
-        text: "You're offline. Your pick is kept: try again.",
-      },
-      {
-        kind: "offline",
-        closes: false,
-        pick: { kind: "own" },
-        text: "You're offline. Your pick is kept: try again.",
-      },
-    ]);
-    expect(down.reloads() + noNetwork.reloads()).toBe(0);
-  });
-
-  it('Given the save answers 403 or another failure, when it ends, then the sheet stays open with the pick and shows "The share wasn\'t saved. Try again."', async () => {
-    const forbidden = saveSetup(failure("forbidden", 403));
-    const broken = saveSetup(failure("internal_error", 500));
-
-    const outcomes = [
-      await forbidden.save({ kind: "custom", percent: 40 }),
-      await broken.save({ kind: "custom", percent: 40 }),
-    ];
-
-    for (const outcome of outcomes) {
-      expect(outcome).toEqual({
-        kind: "failed",
-        closes: false,
-        pick: { kind: "custom", percent: 40 },
-        text: "The share wasn't saved. Try again.",
-      });
-    }
-    expect(forbidden.reloads() + broken.reloads()).toBe(0);
   });
 });

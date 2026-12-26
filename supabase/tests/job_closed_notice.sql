@@ -281,13 +281,13 @@ select results_eq(
 
 select is(
   pg_temp.center_row(pg_temp.olive(), 1) - array['id', 'business_id', 'user_id', 'created_at', 'read_at', 'business_name', 'job_title', 'job_id', 'category'],
-  jsonb_build_object('job_number', pg_temp.number_of(1), 'amount_cents', 20000),
+  jsonb_build_object('job_number', pg_temp.number_of(1), 'amount_cents', 20000, 'tax_cents', 0),
   'Given an owner with money rights, when they read their center, then the `job_closed` row has the job''s number and its amount in cents'
 );
 
 select is(
   pg_temp.center_row(pg_temp.hal(), 1) - array['id', 'business_id', 'user_id', 'created_at', 'read_at', 'business_name', 'job_title', 'job_id', 'category'],
-  jsonb_build_object('job_number', pg_temp.number_of(1), 'amount_cents', null),
+  jsonb_build_object('job_number', pg_temp.number_of(1), 'amount_cents', null, 'tax_cents', null),
   'Given a person who sees all jobs but has no money rights, when they read their center, then the `job_closed` row has the job''s number and no amount'
 );
 
@@ -305,7 +305,7 @@ select is(
 update jobs.jobs set deleted_at = now() where id = pg_temp.job(2);
 select is(
   pg_temp.center_row(pg_temp.pia(), 2) - array['id', 'business_id', 'user_id', 'created_at', 'read_at', 'business_name', 'job_title', 'job_id', 'category'],
-  jsonb_build_object('job_number', null, 'amount_cents', null),
+  jsonb_build_object('job_number', null, 'amount_cents', null, 'tax_cents', null),
   'Given a deleted job, when a person with money rights reads the center, then its `job_closed` row has no number and no amount'
 );
 
@@ -314,7 +314,7 @@ insert into messaging.notifications (business_id, user_id, category, job_id)
   values (pg_temp.key_pro(), pg_temp.olive(), 'job_changed', pg_temp.job(7));
 select is(
   pg_temp.center_row(pg_temp.olive(), 7, 'job_changed') - array['id', 'business_id', 'user_id', 'created_at', 'read_at', 'business_name', 'job_title', 'job_id', 'category'],
-  jsonb_build_object('job_number', null, 'amount_cents', null),
+  jsonb_build_object('job_number', null, 'amount_cents', null, 'tax_cents', null),
   'Given a row of another category, when the center is read, then it has no number and no amount'
 );
 

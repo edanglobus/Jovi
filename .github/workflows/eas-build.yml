@@ -3,7 +3,8 @@
 # App settings (EXPO_PUBLIC_*) live in the EAS environment named by the profile in
 # apps/mobile/eas.json, never here. EXPO_TOKEN comes from the GitHub environment and is never
 # printed: no echo, no set -x. Steps for accounts and credentials: infra/README.md "App builds".
-# Only development and preview for now; production joins with the prod environment.
+# `testflight` is for iPhone only and is sent to TestFlight when it is ready.
+# No production yet; it joins with the prod environment.
 name: EAS build
 
 on:
@@ -12,7 +13,7 @@ on:
       profile:
         description: Build profile (apps/mobile/eas.json)
         type: choice
-        options: [preview, development]
+        options: [preview, development, testflight]
       platform:
         description: Platform
         type: choice
@@ -57,4 +58,13 @@ jobs:
         env:
           PROFILE: ${{ inputs.profile }}
           PLATFORM: ${{ inputs.platform }}
-        run: eas build --profile "$PROFILE" --platform "$PLATFORM" --non-interactive --no-wait
+        run: |
+          submit=()
+          if [ "$PROFILE" = testflight ]; then
+            if [ "$PLATFORM" != ios ]; then
+              echo "::error::testflight is for iPhone only: pick platform ios"
+              exit 1
+            fi
+            submit=(--auto-submit)
+          fi
+          eas build --profile "$PROFILE" --platform "$PLATFORM" --non-interactive --no-wait "${submit[@]}"

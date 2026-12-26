@@ -1,9 +1,9 @@
 // Spec: agent-os/specs/2026-12-23-1435-phone-new-job-short (B379): The short form, Customer and address.
 // Assumed:
-//   form.ts: isMoreOpen(pressed, draft, jobType); `pressed` is null until the link or Hide is pressed
-//     moreAfterEdit(pressed, draft, jobType): the next `pressed`, asked with the draft before the edit
-//     moreAfterProblems(pressed, errors, jobType): the next `pressed` after a refused send
-//     moreLabel(draft, jobType), usualPrice(jobType): "" when the type has no range
+//   form.ts: isMoreOpen(pressed, draft); `pressed` is null until the link or Hide is pressed
+//     moreAfterEdit(pressed, draft): the next `pressed`, asked with the draft before the edit
+//     moreAfterProblems(pressed, errors): the next `pressed` after a refused send
+//     moreLabel(draft), usualPrice(jobType): "" when the type has no range
 //   customer-chip.ts: showsName({ name, customer, isKeptOpen }); typing in Name or Change name keeps it open
 // Screens don't load in node, so the order of rows is read from disk. In CustomerRows.tsx and MorePart.tsx the
 // fields stand in the file in the order they show; every word is a t("key") there.
@@ -58,25 +58,24 @@ const expectInOrder = (places: number[]) => {
 const bodyOf = (draft: NewJobDraft) => toCreateBody(draft, { businessId: A, jobType: lockout });
 
 describe("The short form", () => {
-  it('Given a new job, when the sheet opens, then Phone, Name, Address, Job type, When and Who gets it show in that order, and the rest is under "Add price, notes or source"', () => {
+  it('Given a new job, when the sheet opens, then Phone, Name, Address, Job type, When and Who gets it show in that order, and the rest is under "Add price, email or source"', () => {
     const form = read("NewJobForm");
     const customer = read("CustomerRows");
     const rows = ["CustomerRows", "JobTypeRow", "WhenRow", "WhoRow", "MorePart"];
 
-    const isOpen = isMoreOpen(null, emptyDraft(JOB), undefined);
+    const isOpen = isMoreOpen(null, emptyDraft(JOB));
 
     expectInOrder(rows.map((row) => form.indexOf(`<${row}`)));
     expectInOrder(["Phone", "Name", "Address"].map((word) => placeOf(customer, word)));
     expect(isOpen).toBe(false);
-    expect(moreLabel(emptyDraft(JOB), undefined)).toBe("Add price, notes or source");
+    expect(moreLabel(emptyDraft(JOB))).toBe("Add price, email or source");
   });
 
-  it('Given the open part, then it has the optional custom fields, Price, Length, Apt or gate, Email, Notes for the tech, "Where did they find you?" and Urgent in that order', () => {
+  it('Given the open part, then it has Price, Length, Apt or gate, Email, "Where did they find you?" and Urgent in that order', () => {
     const more = read("MorePart");
-    const words = ["Apt or gate", "Email", "Notes for the tech", "Where did they find you?"];
+    const words = ["Apt or gate", "Email", "Where did they find you?"];
 
     const places = [
-      more.indexOf("optionalFields("),
       placeOf(more, "Price"),
       more.indexOf("<LengthChips"),
       ...words.map((word) => placeOf(more, word)),
@@ -91,48 +90,46 @@ describe("The short form", () => {
       { price: "150" },
       { aptNote: "4B" },
       { customerEmail: "sarah@example.com" },
-      { notes: "Dog" },
       { durationMinutes: 90 },
       { leadSource: "yelp" },
       { urgent: true },
-      { customFields: { door: "Front", floors: "2" } },
     ];
 
-    const opened = typed.map((parts) => isMoreOpen(null, filled(parts), lockout));
+    const opened = typed.map((parts) => isMoreOpen(null, filled(parts)));
 
     expect(opened).toEqual(typed.map(() => true));
-    expect(isMoreOpen(null, filled(), lockout)).toBe(false);
+    expect(isMoreOpen(null, filled())).toBe(false);
   });
 
   it("Given a problem on a hidden field, from the form or the API, then that part opens", () => {
     const afterHide = false;
 
-    const price = moreAfterProblems(afterHide, { quotedPriceCents: "Enter an amount" }, lockout);
-    const phone = moreAfterProblems(afterHide, { phone: "Required" }, lockout);
+    const price = moreAfterProblems(afterHide, { quotedPriceCents: "Enter an amount" });
+    const phone = moreAfterProblems(afterHide, { phone: "Required" });
 
-    expect(isMoreOpen(price, filled({ price: "abc" }), lockout)).toBe(true);
-    expect(isMoreOpen(phone, filled({ price: "150" }), lockout)).toBe(false);
+    expect(isMoreOpen(price, filled({ price: "abc" }))).toBe(true);
+    expect(isMoreOpen(phone, filled({ price: "150" }))).toBe(false);
   });
 
-  it('Given Hide after a price was typed, then the link reads "Show price, notes and source" and the price is still sent', () => {
+  it('Given Hide after a price was typed, then the link reads "Show price, email and source" and the price is still sent', () => {
     const draft = filled({ price: "180" });
     const pressedHide = false;
 
-    const isOpen = isMoreOpen(pressedHide, draft, lockout);
+    const isOpen = isMoreOpen(pressedHide, draft);
 
     expect(isOpen).toBe(false);
-    expect(moreLabel(draft, lockout)).toBe("Show price, notes and source");
+    expect(moreLabel(draft)).toBe("Show price, email and source");
     expect(bodyOf(draft).quotedPriceCents).toBe(18000);
   });
 
   it("Given the last value of the open part is emptied, then the part stays open", () => {
     const before = filled({ price: "1" });
 
-    const pressed = moreAfterEdit(null, before, lockout);
+    const pressed = moreAfterEdit(null, before);
 
-    expect(isMoreOpen(pressed, filled({ price: "" }), lockout)).toBe(true);
-    expect(moreAfterEdit(false, before, lockout)).toBe(false);
-    expect(isMoreOpen(moreAfterEdit(null, filled(), lockout), filled(), lockout)).toBe(false);
+    expect(isMoreOpen(pressed, filled({ price: "" }))).toBe(true);
+    expect(moreAfterEdit(false, before)).toBe(false);
+    expect(isMoreOpen(moreAfterEdit(null, filled()), filled())).toBe(false);
   });
 
   it("Given 7 job types, then the first 4 and More show, and More shows them all; given 5, then all show with no More; given the sixth is picked, then it shows too", () => {
@@ -144,14 +141,13 @@ describe("The short form", () => {
     expect(placeOf(row, "More")).toBeGreaterThan(-1);
   });
 
-  it("Given a picked type, then its required fields show under Job type and its optional ones in the open part", () => {
+  it("Given a picked type, then all its questions show under Job type, then the description, and none in the open part", () => {
     const row = read("JobTypeRow");
     const more = read("MorePart");
 
-    expect(row).toContain("requiredFields(");
-    expect(row).not.toContain("optionalFields(");
-    expect(more).toContain("optionalFields(");
-    expect(more).not.toContain("requiredFields(");
+    expectInOrder([row.indexOf("<CustomFields"), placeOf(row, "Description (optional)")]);
+    expect(more).not.toContain("CustomFields");
+    expect(placeOf(more, "Description (optional)")).toBe(-1);
   });
 
   it("Given job types are loading, failed, offline or none, then that line shows in place of the chips", () => {

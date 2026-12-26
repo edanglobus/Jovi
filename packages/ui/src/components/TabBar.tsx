@@ -1,9 +1,9 @@
 // Phone TabBar (design/v4/ux-review/phone-owner-today.png): a white bar that floats over the page,
 // with a round button beside it.
-import { tokens } from "@jovi/tokens";
 import { useEffect, useState } from "react";
 import { Animated, type LayoutChangeEvent, Pressable, Text, View } from "react-native";
 import type { IconName } from "../icons/names";
+import { useColors } from "../look";
 import { springTo, useSpringValue } from "../motion/spring";
 import { usePressScale } from "../motion/use-press-scale";
 import { FLOAT_SHADOW } from "../shadows";
@@ -22,8 +22,6 @@ export type TabBarProps = {
   /** Room the phone's own bar takes, from the app's safe area. */
   bottomInset: number;
 };
-
-const { text } = tokens.color.semantic;
 
 /** The classes `h-16` below. */
 const HEIGHT = 64;
@@ -97,6 +95,7 @@ type TabProps = {
 };
 
 function Tab({ item, isActive, onPress, onLayout }: TabProps) {
+  const colors = useColors();
   const press = usePressScale();
   return (
     <Pressable
@@ -111,7 +110,11 @@ function Tab({ item, isActive, onPress, onLayout }: TabProps) {
       <Animated.View style={press.style}>
         <View className="h-13 items-center justify-center gap-px">
           <View aria-hidden>
-            <Icon name={item.icon} size={22} color={isActive ? text.link : text.secondary} />
+            <Icon
+              name={item.icon}
+              size={22}
+              color={isActive ? colors.text.link : colors.text.secondary}
+            />
           </View>
           <Text
             numberOfLines={1}
@@ -127,6 +130,7 @@ function Tab({ item, isActive, onPress, onLayout }: TabProps) {
 }
 
 function Action({ label, icon, onPress }: NonNullable<TabBarProps["action"]>) {
+  const colors = useColors();
   const press = usePressScale();
   return (
     <Pressable
@@ -143,7 +147,7 @@ function Action({ label, icon, onPress }: NonNullable<TabBarProps["action"]>) {
             className={`h-16 w-16 items-center justify-center rounded-full border border-text-primary ${pressed ? "bg-bg-selected" : "bg-bg-surface"}`}
             style={FLOAT_SHADOW}
           >
-            <Icon name={icon} size={24} color={text.primary} />
+            <Icon name={icon} size={24} color={colors.text.primary} />
           </View>
         </Animated.View>
       )}

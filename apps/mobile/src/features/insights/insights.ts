@@ -62,6 +62,8 @@ export interface InsightsAccess {
   businessId: string;
   canAddJob: boolean;
   canCall: boolean;
+  /** `customer.view`: names, phones and how many to call again. */
+  canSeeCustomers: boolean;
 }
 
 /** The business Insights is about: the first by id where the person sees all of it, as on the web. */
@@ -75,6 +77,7 @@ export function insightsAccess(businesses: BusinessActions): InsightsAccess | nu
     businessId,
     canAddJob: actions.includes("job.create"),
     canCall: actions.includes("team.manage"),
+    canSeeCustomers: actions.includes("customer.view"),
   };
 }
 
@@ -176,15 +179,32 @@ export const readOf = <T>(query: {
 
 const dataOf = ({ data }: OwnerRead) => (data === undefined || isRefused(data) ? null : data);
 
-const refused = () => ({ kind: "refused" as const, text: t("insights.refused") });
+export const refused = () => ({ kind: "refused" as const, text: t("insights.refused") });
 
 /** What shows while there is no number to show. */
-const waiting = ({ errorCode }: OwnerRead) =>
+export const waiting = ({ errorCode }: Pick<OwnerRead, "errorCode">) =>
   errorCode === null ? loadingBody() : failedBody(errorCode);
 
 // ---- Insights ----
 
-/** The money kept and its line by day; each point says its day too. */
+type Lines = ReturnType<typeof words.keptCard>["chart"];
+
+/** A running chart whose points say their day too. */
+export const sayDays = (chart: Lines, month: string, before: string | null): Lines => ({
+  ...chart,
+  lines: chart.lines.map((one) => {
+    const of = one.id === "before" && before ? before : month;
+    return {
+      ...one,
+      points: one.points.map((point) => ({
+        ...point,
+        title: dayAmount(dayOfMonth(of, point.day), point.title),
+      })),
+    };
+  }),
+});
+
+/** The money kept and its line by day. */
 function keptCard(data: OwnerInsights) {
   const { month, before, numbers } = data;
   const { chart, line, ...card } = words.keptCard(data);
@@ -194,19 +214,7 @@ function keptCard(data: OwnerInsights) {
   return {
     ...card,
     line: lines.length > 0 ? lines.join("\n") : null,
-    chart: {
-      ...chart,
-      lines: chart.lines.map((one) => {
-        const of = one.id === "before" && before ? before.month : month;
-        return {
-          ...one,
-          points: one.points.map((point) => ({
-            ...point,
-            title: dayAmount(dayOfMonth(of, point.day), point.title),
-          })),
-        };
-      }),
-    },
+    chart: sayDays(chart, month, before?.month ?? null),
   };
 }
 
@@ -360,6 +368,17 @@ export function insightsPage({ read, month, current, canOpen, canAddJob, now }: 
   return first
     ? { month: null, running, body: firstJobsBody({ data, first, stale, canAddJob, now }) }
     : { month: steps, running, body: monthBody(data, stale) };
+}
+
+/** A row of the card with what to act on (money-to-act-on.ts, customers-back.ts). */
+export interface ActOnRow {
+  id: string;
+  title: string;
+  line?: string;
+  /** The page it opens. */
+  href?: `/insights/customers?month=${string}`;
+  /** It couldn't be read: the words of the button that asks again. */
+  retry?: string;
 }
 
 // ---- One of the four parts ----

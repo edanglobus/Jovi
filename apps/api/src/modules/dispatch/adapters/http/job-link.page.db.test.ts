@@ -1,10 +1,11 @@
-// B654: the page behind a job's link on a real Postgres: open it, press its buttons, and see what
-// the owner sees. Words, layout and headers of every state are in job-link.page.test.ts, the rules
-// that need no page in supabase/tests/job_link_page.sql.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link/b654.md
+// B654, B655: the page behind a job's link on a real Postgres: open it, press its buttons, and see
+// what the owner sees. Words, layout and headers of every state are in job-link.page.test.ts, the
+// rules that need no page in supabase/tests/job_link_page.sql and job_link_details.sql.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md)
 import { createHash, randomUUID } from "node:crypto";
-import type { JobLink, MadeJobLink } from "@jovi/shared";
+import type { JobDetail, JobLink, MadeJobLink } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakeEmailSender } from "../../../../integrations/email";
 import type { Db } from "../../../../platform/db";
 import { createLogger } from "../../../../platform/logger";
 import { createPostgresRateLimits } from "../../../../platform/rate-limit";
@@ -14,12 +15,14 @@ let db: TestDb;
 let pool: Db;
 let app: ReturnType<TestDb["app"]>;
 const lines: string[] = [];
+const email = createFakeEmailSender();
 
 beforeAll(async () => {
   db = await startTestDb();
   pool = db.openDb(4);
   app = db.app({
     db: pool,
+    email,
     rateLimits: createPostgresRateLimits({ db: pool, hmacSecret: "job-link-page-test-secret" }),
     logger: createLogger("debug", {}, (line) => lines.push(line)),
   });
@@ -62,13 +65,22 @@ async function shop() {
     }),
     201,
   );
-  await db.admin`update identity.businesses set phone = '+15125550100' where id = ${businessId}`;
+  // An email to a customer needs the postal address.
+  await db.admin`
+    update identity.businesses
+       set phone = '+15125550100', address_street = '412 7th St', address_city = 'Austin',
+           address_region = 'TX', address_postal_code = '78701', address_country = 'US'
+     where id = ${businessId}`;
   return { businessId, ownerId, bearer: (await db.tokenFor(ownerId)).bearer };
 }
 type Shop = Awaited<ReturnType<typeof shop>>;
 
-/** A job for now with a customer, notes and a price; its address picked, or typed by hand. */
-async function newJob(s: Shop, { picked = true } = {}) {
+/** A job for now with a customer, notes and a price, or `bare`: only what a job must have. Its address
+ * is picked, or typed by hand. */
+async function newJob(
+  s: Shop,
+  { picked = true, bare = false, customerEmail = undefined as string | undefined } = {},
+) {
   const [type] = await db.admin`
     select id, name, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
   const customFields = Object.fromEntries(
@@ -77,17 +89,19 @@ async function newJob(s: Shop, { picked = true } = {}) {
       .map((field) => [field.key, field.type === "number" ? 1 : "fieldword"]),
   );
   const jobId = randomUUID();
+  const customerPhone = nextPhone();
   await ok(
     call(s.bearer, "POST", "/v1/jobs", {
       id: jobId,
       businessId: s.businessId,
-      phone: nextPhone(),
-      customerName: "Grace Kim",
+      phone: customerPhone,
+      ...(bare
+        ? {}
+        : { customerName: "Grace Kim", quotedPriceCents: 18_500, notes: "Gate code nine" }),
+      ...(customerEmail ? { customerEmail } : {}),
       address: "7 Cedar Ct, Dallas",
       jobTypeId: type?.id,
       urgent: true,
-      quotedPriceCents: 18_500,
-      notes: "Gate code nine",
       customFields,
     }),
     201,
@@ -97,7 +111,7 @@ async function newJob(s: Shop, { picked = true } = {}) {
       insert into jobs.job_places (business_id, job_id, city, postal_code, lat, lng)
       values (${s.businessId}, ${jobId}, 'Austin', '78702', 30.26, -97.71)`;
   }
-  return { jobId, typeName: type?.name as string };
+  return { jobId, customerPhone, typeName: type?.name as string };
 }
 
 async function send(
@@ -128,8 +142,8 @@ type Link = ReturnType<typeof linkOf>;
 /** A business with one offered job and its link. */
 async function offered(options: Parameters<typeof newJob>[1] = {}) {
   const s = await shop();
-  const { jobId, typeName } = await newJob(s, options);
-  return { s, jobId, typeName, link: await send(s, jobId) };
+  const job = await newJob(s, options);
+  return { s, ...job, link: await send(s, job.jobId) };
 }
 const renew = async (s: Shop, jobId: string, link: Link) =>
   linkOf(
@@ -162,6 +176,7 @@ function browser() {
       .replace(/<(style|title|svg)[\s\S]*?<\/\1>/gi, " ")
       .replace(/<[^>]+>/g, " ")
       .replace(/&#39;|&rsquo;|’/g, "'")
+      .replaceAll("&middot;", "·")
       .replace(/\s+/g, " ");
     return { status: response.status, location: response.headers.get("location"), html, shown };
   };
@@ -177,6 +192,11 @@ function browser() {
     accept: (link: Link, digits = link.digits, headers = {}) =>
       post(`/j/${link.token}/accept`, `digits=${digits}`, headers),
     decline: (link: Link, headers = {}) => post(`/j/${link.token}/decline`, "", headers),
+    move: (link: Link, status: string, headers = {}) =>
+      post(`/j/${link.token}/status`, `status=${status}`, headers),
+    reasons: (link: Link, init: RequestInit = {}) => go(`/j/${link.token}/give-back`, init),
+    giveBack: (link: Link, reason = "late", headers = {}) =>
+      post(`/j/${link.token}/give-back`, `reason=${reason}`, headers),
   };
 }
 /** Opened the link and took the job. */
@@ -202,6 +222,8 @@ async function everything(s: Shop) {
     select (select jsonb_agg(to_jsonb(l) order by l.id) from dispatch.job_links l where business_id = ${id}) as links,
            (select jsonb_agg(to_jsonb(o) order by o.id) from dispatch.job_offers o where business_id = ${id}) as offers,
            (select jsonb_agg(to_jsonb(j) order by j.id) from jobs.jobs j where business_id = ${id}) as jobs,
+           (select jsonb_agg(to_jsonb(h) order by h.id) from dispatch.hand_backs h where business_id = ${id}) as hand_backs,
+           (select count(*) from jobs.job_events where business_id = ${id}) as moves,
            (select count(*) from platform.outbox where business_id = ${id}) as events,
            (select count(*) from messaging.notifications where business_id = ${id}) as notices,
            (select count(*) from audit.log where business_id = ${id}) as audited`;
@@ -209,12 +231,47 @@ async function everything(s: Shop) {
 }
 const passEnd = (link: Link) =>
   db.admin`update dispatch.job_links set ends_at = now() - interval '1 minute' where id = ${link.id}`;
-const told = async (s: Shop, jobId: string) =>
+const told = async (s: Shop, jobId: string, category = "job_taken") =>
   (
     await db.admin`
       select count(*)::int as n from messaging.notifications
-       where job_id = ${jobId} and user_id = ${s.ownerId} and category = 'job_taken'`
+       where job_id = ${jobId} and user_id = ${s.ownerId} and category = ${category}`
   )[0]?.n as number;
+
+/** The job as the owner reads it. */
+const seenByOwner = async (s: Shop, jobId: string) =>
+  (
+    await ok<{ job: JobDetail }>(
+      call(s.bearer, "GET", `/v1/jobs/${jobId}?businessId=${s.businessId}`),
+    )
+  ).job;
+const inOffice = (s: Shop, jobId: string, route: string, more: object = {}) =>
+  ok(call(s.bearer, "POST", `/v1/jobs/${jobId}/${route}`, { businessId: s.businessId, ...more }));
+/** What an owner does that ends the link or its browser, and the status its page then has. */
+const officeEnds: [
+  name: string,
+  status: number,
+  act: (s: Shop, jobId: string, link: Link) => Promise<unknown>,
+][] = [
+  ["takes the job back", 410, (s, jobId) => inOffice(s, jobId, "take-back")],
+  [
+    "cancels it",
+    410,
+    (s, jobId) => inOffice(s, jobId, "cancel", { reason: "Customer changed their mind" }),
+  ],
+  [
+    "closes it",
+    200,
+    (s, jobId) =>
+      inOffice(s, jobId, "close", {
+        result: "done",
+        amountCents: 18_500,
+        parts: [],
+        paymentMethod: "cash",
+      }),
+  ],
+  ["makes a new link", 410, (s, jobId, link) => renew(s, jobId, link)],
+];
 
 const PRIVATE = /Grace|Kim|Cedar|Dallas|Gate code|fieldword|185/;
 const YOURS = "It's yours, Rosa";
@@ -317,7 +374,6 @@ describe("Accept", () => {
     expect([pressed.status, pressed.location]).toEqual([303, `/j/${link.token}`]);
     expect(await jobOf(jobId)).toMatchObject({ status: "accepted", tech_id: link.techId });
     expect([after.status, after.shown.includes(YOURS)]).toEqual([200, true]);
-    expect(after.html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
   });
 
   it('Given the right 4 digits, when Accept is pressed, then the job is accepted by that person with that share and the owner gets "job taken"', async () => {
@@ -559,9 +615,367 @@ describe("one browser, new link", () => {
   });
 });
 
+describe("the job (B655)", () => {
+  it("Given an accepted job, when its browser opens the link, then it shows the customer's name and phone, address, note, fields, price told and share, and never the email", async () => {
+    const { s, jobId, customerPhone, link } = await offered({ customerEmail: "grace@example.com" });
+    const phone = await takenBy(link);
+
+    const { status, html, shown } = await phone.open(link);
+
+    expect(status).toBe(200);
+    for (const words of [
+      YOURS,
+      "Grace Kim",
+      "7 Cedar Ct, Dallas",
+      "Gate code nine",
+      "$185.00 told on the phone",
+      "You keep 45%, plus parts",
+    ]) {
+      expect(shown).toContain(words);
+    }
+    const { customFieldList } = await seenByOwner(s, jobId);
+    for (const { label, value } of customFieldList) {
+      expect(shown).toContain(`${value} ${label}`);
+    }
+    expect(html).toContain(`href="tel:${customerPhone}"`);
+    expect(html).not.toContain("grace@example.com");
+  });
+
+  it("Given a job with no customer name, note, price or area, when it is accepted, moved and given back, then every press is saved and the page shows what there is", async () => {
+    const { s, jobId, customerPhone, link } = await offered({ picked: false, bare: true });
+    const phone = await takenBy(link);
+
+    const { status, html, shown } = await phone.open(link);
+    const left = await phone.move(link, "on_the_way");
+    const onTheWay = await jobOf(jobId);
+    const given = await phone.giveBack(link);
+
+    expect(status).toBe(200);
+    expect(html).toContain(`href="tel:${customerPhone}"`);
+    expect(shown).toContain("7 Cedar Ct, Dallas");
+    expect(shown).not.toMatch(/· ·|null|undefined|told on the phone/);
+    expect([left.status, onTheWay?.status]).toEqual([303, "on_the_way"]);
+    expect([given.status, (await seenByOwner(s, jobId)).status]).toEqual([200, "new"]);
+  });
+
+  it("Given the owner edits the time, address, note or price, when the page loads again, then it shows the new one", async () => {
+    const { s, jobId, link } = await offered();
+    const phone = await takenBy(link);
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const at = tomorrow.toLocaleTimeString("en-US", {
+      timeZone: "America/Chicago",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
+    await ok(
+      call(s.bearer, "PATCH", `/v1/jobs/${jobId}`, {
+        businessId: s.businessId,
+        scheduledAt: tomorrow.toISOString(),
+        urgent: false,
+        address: "9 Birch Rd, Dallas",
+        notes: "Ring twice\nBlue door",
+        quotedPriceCents: 21_050,
+        taxBasisPoints: 825,
+        allowOverlap: true,
+      }),
+    );
+    const { shown } = await phone.open(link);
+
+    // The formatted time may hold a narrow space; the page's words have plain ones here.
+    expect(shown).toContain(`Tomorrow, ${at.replace(/\s/g, " ")}`);
+    for (const words of ["9 Birch Rd, Dallas", "Ring twice", "Blue door", "$210.50", "8.25%"]) {
+      expect(shown).toContain(words);
+    }
+    expect(shown).not.toMatch(/Cedar|Gate code|185\.00/);
+  });
+
+  it("Given the job is closed, when the page opens, then the customer's details are gone", async () => {
+    const { s, jobId, link } = await offered();
+    const phone = await takenBy(link);
+    const before = await phone.open(link);
+    await inOffice(s, jobId, "close", {
+      result: "done",
+      amountCents: 18_500,
+      parts: [],
+      paymentMethod: "cash",
+    });
+
+    const { status, html, shown } = await phone.open(link);
+
+    expect(before.shown).toContain("Grace Kim");
+    expect(status).toBe(200);
+    expect(shown).toContain("This job is closed");
+    expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+  });
+});
+
+describe("on my way, arrived (B655)", () => {
+  it("Given an accepted job, when I'm on my way and then I've arrived are pressed, then the owner sees each with the tech's name, and the customer gets the same email as from any tech", async () => {
+    const to = `grace-${randomUUID()}@example.com`;
+    const { s, jobId, link } = await offered({ customerEmail: to });
+    const phone = await takenBy(link);
+
+    const left = await phone.move(link, "on_the_way");
+    const onTheWay = await seenByOwner(s, jobId);
+    const driving = await phone.open(link);
+    await app.outbox.deliverDue();
+    const there = await phone.move(link, "arrived");
+    const arrived = await seenByOwner(s, jobId);
+    const atDoor = await phone.open(link);
+
+    for (const { status, location } of [left, there]) {
+      expect([status, location]).toEqual([303, `/j/${link.token}`]);
+    }
+    expect([onTheWay.status, arrived.status]).toEqual(["on_the_way", "arrived"]);
+    expect(arrived.timeline.slice(-2).map((e) => [e.toStatus, e.byName])).toEqual([
+      ["on_the_way", "Rosa Diaz"],
+      ["arrived", "Rosa Diaz"],
+    ]);
+    expect(driving.shown).toContain("On your way, Rosa");
+    expect(atDoor.shown).toContain("You've arrived, Rosa");
+    const emails = email.sent.filter((one) => one.to === to);
+    expect(emails.map((one) => one.subject)).toEqual([
+      "Rosa Diaz from Lone Star Locks is on the way",
+    ]);
+  });
+
+  it("Given a status pressed twice, or an old tab, when the second arrives, then nothing changes and the page shows the job as it is", async () => {
+    const { s, link } = await offered();
+    const phone = await takenBy(link);
+    const fresh = await everything(s);
+
+    const early = await phone.move(link, "arrived");
+    const afterEarly = await everything(s);
+    await phone.move(link, "on_the_way");
+    const once = await everything(s);
+    const again = await phone.move(link, "on_the_way");
+    const twice = await everything(s);
+    await phone.move(link, "arrived");
+    const atDoor = await everything(s);
+    const late = await phone.move(link, "on_the_way");
+
+    expect([early, again, late].map(({ status }) => status)).toEqual([303, 303, 303]);
+    expect(afterEarly).toBe(fresh);
+    expect(once).not.toBe(fresh);
+    expect(twice).toBe(once);
+    expect(await everything(s)).toBe(atDoor);
+    expect((await phone.open(link)).shown).toContain("You've arrived, Rosa");
+  });
+
+  it("Given a status that is not one of the two, none, or two values, when it is posted, then 400 and nothing changes", async () => {
+    const { s, link } = await offered();
+    const phone = await takenBy(link);
+    const before = await everything(s);
+
+    const answers = [];
+    for (const status of ["done", "", "on_the_way&status=arrived"]) {
+      answers.push(await phone.move(link, status));
+    }
+
+    expect(answers.map(({ status }) => status)).toEqual([400, 400, 400]);
+    expect(await everything(s)).toBe(before);
+  });
+});
+
+describe("give back (B655)", () => {
+  it("Given a reason, when the job is given back, then it needs a tech again and the owner gets the notice and reads the reason in the words the tech picked; this link can't take it again", async () => {
+    const { s, jobId, link } = await offered();
+    const phone = await takenBy(link);
+    await phone.move(link, "on_the_way");
+
+    const given = await phone.giveBack(link, "no_part");
+    // Sent on at once, as after a hand back in the app: no event of it waits for the timer.
+    const waiting = await db.admin`
+      select name from platform.outbox
+       where business_id = ${s.businessId} and state = 'waiting' and name <> 'JobMovedOnTheWay'`;
+    const job = await seenByOwner(s, jobId);
+    const after = [await phone.open(link), await phone.accept(link)];
+
+    expect([given.status, given.shown.includes("You gave this job back")]).toEqual([200, true]);
+    expect([...waiting]).toEqual([]);
+    expect([job.status, job.techId, job.givenBack?.techName]).toEqual(["new", null, "Rosa Diaz"]);
+    expect(job.givenBack?.reason.replaceAll("’", "'")).toBe("I don't have the part or tool");
+    expect(await told(s, jobId, "job_handed_back")).toBe(1);
+    expect(after.map(({ status }) => status)).toEqual([410, 410]);
+    for (const { html } of [given, ...after]) {
+      expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+    }
+    expect((await seenByOwner(s, jobId)).status).toBe("new");
+  });
+
+  it("Given the reasons are opened, when the page is asked for, also by a robot, then nothing changes", async () => {
+    const { s, link } = await offered();
+    const phone = await takenBy(link);
+    const before = await everything(s);
+
+    const answers = [
+      await phone.reasons(link),
+      await phone.reasons(link, { method: "HEAD" }),
+      await browser().reasons(link),
+    ];
+
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 403]);
+    expect(answers[0]?.shown).toContain("Give the job back?");
+    expect(await everything(s)).toBe(before);
+  });
+
+  it("Given no reason, an unknown one, or two, when Give it back is pressed, then 400 and nothing changes", async () => {
+    const { s, link } = await offered();
+    const phone = await takenBy(link);
+    const before = await everything(s);
+
+    const answers = [];
+    for (const reason of ["", "bored", "late&reason=other"]) {
+      answers.push(await phone.giveBack(link, reason));
+    }
+
+    expect(answers.map(({ status }) => status)).toEqual([400, 400, 400]);
+    expect(await everything(s)).toBe(before);
+  });
+
+  it("Given the tech has arrived, when the reasons are opened or Give it back is pressed, then 409, the page says to call, and nothing changes", async () => {
+    const { s, link } = await offered();
+    const phone = await takenBy(link);
+    await phone.move(link, "on_the_way");
+    await phone.move(link, "arrived");
+    const before = await everything(s);
+
+    const answers = [await phone.reasons(link), await phone.giveBack(link)];
+
+    for (const { status, shown } of answers) {
+      expect(status).toBe(409);
+      expect(shown).toContain("Can't finish? Call Lone Star Locks");
+    }
+    expect(await everything(s)).toBe(before);
+  });
+
+  it("Given a job was given back and the answer got lost, when it is pressed again, then the page says it was given back and nothing is written", async () => {
+    const { s, link } = await offered();
+    const phone = await takenBy(link);
+    // The first answer never came, so the browser still has its cookie.
+    const cookies = [...phone.jar];
+    await phone.giveBack(link);
+    for (const [name, value] of cookies) phone.jar.set(name, value);
+    const before = await everything(s);
+
+    const again = [await phone.giveBack(link), await browser().giveBack(link, "other")];
+
+    for (const { status, shown } of again) {
+      expect([status, shown.includes("You gave this job back")]).toEqual([200, true]);
+    }
+    expect(await everything(s)).toBe(before);
+  });
+
+  it("Given a job with its own percent, when it is given back on the page, then the job has what it had before Accept", async () => {
+    const { s, jobId, link } = await offered();
+    await ok(
+      call(s.bearer, "PUT", `/v1/jobs/${jobId}/percent`, {
+        businessId: s.businessId,
+        jobPercent: 30,
+      }),
+    );
+    const phone = await takenBy(link);
+    const during = await jobOf(jobId);
+
+    await phone.giveBack(link);
+
+    expect(during?.percent).toBe(45);
+    expect(await jobOf(jobId)).toEqual({ status: "new", tech_id: null, percent: 30 });
+  });
+});
+
+describe("only this browser (B655)", () => {
+  it("Given another browser, no cookie, or an unknown token, when a status or give back is pressed, then 403 or 404, nothing changes and no customer detail shows", async () => {
+    const { s, link } = await offered();
+    const phone = await takenBy(link);
+    const other = browser();
+    // Another browser with a cookie of its own for this link.
+    for (const name of phone.jar.keys()) other.jar.set(name, "B".repeat(43));
+    const unknown = { ...link, token: "A".repeat(43) };
+    const before = await everything(s);
+
+    const answers = [];
+    for (const [who, where] of [
+      [other, link],
+      [browser(), link],
+      [phone, unknown],
+    ] as const) {
+      answers.push(await who.move(where, "on_the_way"), await who.giveBack(where));
+    }
+
+    expect(answers.map(({ status }) => status)).toEqual([403, 403, 403, 403, 404, 404]);
+    for (const { html } of answers) {
+      expect(html).toMatch(/This job is open somewhere else|This link does not work/);
+      expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+    }
+    expect(await everything(s)).toBe(before);
+  });
+
+  it("Given a link that waits for digits, when a status or give back is posted, then nothing changes and the digits show", async () => {
+    const { s, link } = await offered();
+    const phone = browser();
+    await phone.open(link);
+    const before = await everything(s);
+
+    const answers = [await phone.move(link, "on_the_way"), await phone.giveBack(link)];
+
+    for (const { status, html, shown } of answers) {
+      expect([status, shown.includes("Last 4 digits of your phone")]).toEqual([200, true]);
+      expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+    }
+    expect(await everything(s)).toBe(before);
+  });
+
+  it.each(officeEnds)(
+    "Given the owner %s, when a status or give back is pressed, then nothing changes and no customer detail shows",
+    async (_name, status, act) => {
+      const { s, jobId, link } = await offered();
+      const phone = await takenBy(link);
+      const cookies = [...phone.jar];
+      await act(s, jobId, link);
+      const before = await everything(s);
+
+      const answers = [];
+      for (const press of [
+        () => phone.move(link, "on_the_way"),
+        () => phone.giveBack(link),
+        () => phone.reasons(link),
+      ]) {
+        for (const [name, value] of cookies) phone.jar.set(name, value);
+        answers.push(await press());
+      }
+
+      for (const answer of answers) {
+        expect(answer.status).toBe(status);
+        expect(answer.html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+      }
+      expect(await everything(s)).toBe(before);
+    },
+  );
+
+  it("Given a press that another website sent, when it arrives, then 403 and nothing changes, for both", async () => {
+    const { s, link } = await offered();
+    const phone = await takenBy(link);
+    const before = await everything(s);
+    const headers = { "sec-fetch-site": "cross-site" };
+
+    const answers = [
+      await phone.move(link, "on_the_way", headers),
+      await phone.giveBack(link, "late", headers),
+    ];
+
+    for (const { status, shown } of answers) {
+      expect(status).toBe(403);
+      expect(shown).toContain("This press came from another website.");
+    }
+    expect(await everything(s)).toBe(before);
+  });
+});
+
 describe("logs", () => {
-  it("Given any page, when it answers, then no log has the token or cookie", async () => {
-    const { link } = await offered();
+  it("Given any page, when it answers, then no log has the token, cookie, reason or customer", async () => {
+    const { link, customerPhone } = await offered();
     lines.length = 0;
 
     const phone = browser();
@@ -570,9 +984,13 @@ describe("logs", () => {
     await phone.accept(link, "0000");
     await phone.accept(link);
     await phone.open(link);
+    await phone.move(link, "on_the_way");
+    await phone.reasons(link);
+    await phone.giveBack(link, "not_my_work");
 
     const written = lines.join("\n");
-    expect(written).toContain("/j/:token");
+    expect(written).toContain("/j/:token/status");
+    expect(written).toContain("/j/:token/give-back");
     expect(cookie).toBeTruthy();
     for (const secret of [
       link.token,
@@ -580,6 +998,12 @@ describe("logs", () => {
       cookie,
       hash(cookie as string),
       link.phone,
+      customerPhone,
+      "Grace",
+      "Cedar",
+      "Gate code",
+      "not_my_work",
+      "my kind of work",
     ]) {
       expect(written).not.toContain(secret);
     }

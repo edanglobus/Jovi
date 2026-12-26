@@ -1,4 +1,5 @@
 // Spec: agent-os/specs/2026-12-21-0230-job-type-tech-share-phone (B299), "Reuse and text".
+// The share-only sheet is `JobTypeSheet` since B582.
 // File guard (the mobile tests are node only, so we read files instead of rendering).
 import { describe, expect, it } from "vitest";
 
@@ -17,7 +18,7 @@ const read = (root: URL, path: string) =>
 
 const NEW_FILES = [
   "src/features/business-settings/screens/JobTypesScreen.tsx",
-  "src/features/business-settings/components/JobTypeShareSheet.tsx",
+  "src/features/business-settings/components/JobTypeSheet.tsx",
 ];
 
 describe("Reuse and text", () => {

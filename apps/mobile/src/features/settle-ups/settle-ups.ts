@@ -7,7 +7,9 @@ import {
   exportSettlement,
   formatMoney,
   getSettleUp,
+  isRefused,
   listSettleUps,
+  type Refused,
   type SettlementExport,
   type SettleUp,
   type SettleUpDetail,
@@ -49,8 +51,8 @@ export const askSettleUp = <T>(
     query: { businessId },
   });
 
-export const nextSettleUpsCursor = (page: SettleUpsPage): string | undefined =>
-  page.nextCursor ?? undefined;
+export const nextSettleUpsCursor = (page: SettleUpsPage | Refused): string | undefined =>
+  isRefused(page) ? undefined : (page.nextCursor ?? undefined);
 
 // --- Days in the business time zone ---
 
@@ -198,15 +200,16 @@ export const settleUpsEmpty = () => ({
   body: t("settleUps.emptyBody"),
 });
 
-export type SettleUpsState = "loading" | "offline" | "failed" | "empty" | "ready";
+export type SettleUpsState = "loading" | "offline" | "failed" | "refused" | "empty" | "ready";
 
-/** Which state a settle-ups screen shows. A failed reload keeps what was loaded. */
+/** Which state a settle-ups screen shows. A failed reload keeps what was loaded, a refused one doesn't. */
 export function settleUpsState(query: {
-  items: readonly unknown[] | undefined;
+  items: readonly unknown[] | Refused | undefined;
   isPending: boolean;
   errorCode: string | null;
   offline: boolean;
 }): SettleUpsState {
+  if (isRefused(query.items)) return "refused";
   if (query.items) return query.items.length === 0 ? "empty" : "ready";
   if (query.isPending) return "loading";
   return query.offline ? "offline" : "failed";

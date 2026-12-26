@@ -1,4 +1,4 @@
-// Postgres side of JobsToSettleRepo: ledger.jobs_to_settle (migration 20261226160000).
+// Postgres side of JobsToSettleRepo: ledger.jobs_to_settle (migration 20261226160000, tax 20261227170000).
 import type { SettleGroup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
@@ -14,6 +14,8 @@ const jobRow = z.object({
   tech_id: z.uuid().nullable(),
   tech_name: z.string().nullable(),
   tech_percent: z.int().nullable(),
+  // Left out by a database from before B721.
+  tax_cents: z.int().nullish(),
   settled_at: utcTime.nullable(),
   both_open: z.boolean(),
   cents: z.int(),
@@ -55,6 +57,7 @@ const groupRow = z
         techId: row.tech_id,
         techName: row.tech_name,
         techPercent: row.tech_percent,
+        taxCents: row.tax_cents,
         settledAt: row.settled_at,
         bothOpen: row.both_open,
         cents: row.cents,

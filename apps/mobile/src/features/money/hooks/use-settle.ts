@@ -6,7 +6,7 @@ import { haptic } from "@jovi/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { useFocusEffect, useIsFocused } from "expo-router";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { api, sessionStore } from "../../auth";
 import { jobsToSettleKey } from "../jobs-to-settle";
 import { ledgerLinesKey } from "../ledger-lines";
@@ -16,9 +16,17 @@ import { settleDesks } from "../settle-desks";
 
 const desks = settleDesks(sessionStore);
 
-/** With `techId` (their balance screen), the note is only about that tech. */
-export function useSettle(ask: { userId: string; businessId: string; techId?: string }) {
-  const { businessId, techId: noteAbout } = ask;
+/**
+ * With `techId` (their balance screen), the note is only about that tech. `isRefused`: the balances
+ * were refused, so the check and the note go at once and don't come back with them.
+ */
+export function useSettle(ask: {
+  userId: string;
+  businessId: string;
+  techId?: string;
+  isRefused?: boolean;
+}) {
+  const { businessId, techId: noteAbout, isRefused = false } = ask;
   const queryClient = useQueryClient();
   const focused = useIsFocused();
   const desk = desks.find(ask, (onChange) =>
@@ -39,9 +47,12 @@ export function useSettle(ask: { userId: string; businessId: string; techId?: st
   );
   const { dialog, note } = useSyncExternalStore(desk.subscribe, desk.state);
   useFocusEffect(useCallback(() => () => desk.cancel(), [desk]));
+  useEffect(() => {
+    if (isRefused) desk.drop();
+  }, [desk, isRefused]);
   return {
-    dialog: focused ? dialog : null,
-    note: noteAbout === undefined ? note : desk.noteFor(noteAbout),
+    dialog: focused && !isRefused ? dialog : null,
+    note: isRefused ? null : noteAbout === undefined ? note : desk.noteFor(noteAbout),
     open: desk.open,
     cancel: desk.cancel,
     confirm: desk.confirm,

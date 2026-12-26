@@ -3,13 +3,24 @@
 import { monthBounds } from "../calendar";
 import { DEFAULT_LOCALE } from "../constants/locales";
 
-const MONTH_FORMS = { long: { month: "long" }, short: { month: "short" } } as const;
+const MONTH_FORMS = {
+  long: { month: "long" },
+  short: { month: "short" },
+  longYear: { month: "long", year: "numeric" },
+} as const;
 
-/** "October" or "Oct" for "2026-10". */
-export const monthWord = (month: string, form: keyof typeof MONTH_FORMS = "long"): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { ...MONTH_FORMS[form], timeZone: "UTC" }).format(
-    new Date(`${month}-01T00:00:00Z`),
-  );
+type MonthForm = keyof typeof MONTH_FORMS;
+/** A formatter is slow to build, so each is built once, on first use. */
+const monthFormats: Partial<Record<MonthForm, Intl.DateTimeFormat>> = {};
+
+/** "October", "Oct" or "October 2026" for "2026-10". */
+export const monthWord = (month: string, form: MonthForm = "long"): string => {
+  monthFormats[form] ??= new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    ...MONTH_FORMS[form],
+    timeZone: "UTC",
+  });
+  return monthFormats[form].format(new Date(`${month}-01T00:00:00Z`));
+};
 
 /** 31 for "2026-12". */
 export const lastDayOf = (month: string): number =>

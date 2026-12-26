@@ -451,7 +451,7 @@ select is(
   (select array_agg(distinct k order by k)
      from answers, jsonb_array_elements(answer -> 'notifications') n, jsonb_object_keys(n) k
     where name in ('t_eve', 't_olive')),
-  array['amount_cents', 'business_id', 'business_name', 'category', 'created_at', 'id', 'job_id', 'job_number', 'job_title', 'read_at', 'user_id'],
+  array['amount_cents', 'business_id', 'business_name', 'category', 'created_at', 'id', 'job_id', 'job_number', 'job_title', 'read_at', 'tax_cents', 'user_id'],
   'Given a row, when the page is read, then it carries no customer name, phone, address or notes'
 );
 

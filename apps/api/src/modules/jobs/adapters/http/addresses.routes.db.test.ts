@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeMapsProvider, type PlaceAddress } from "../../../../integrations/maps";
 import type { Db } from "../../../../platform/db";
 import { createLogger } from "../../../../platform/logger";
-import { startTestDb, type TestDb } from "../../../../platform/testing";
+import { errorTextWithoutId, startTestDb, type TestDb } from "../../../../platform/testing";
 
 let db: TestDb;
 
@@ -485,6 +485,72 @@ describe("the month's address searches (B678)", () => {
   it("Given no address searches left, when a job is saved with a picked place, then it saves with the address as typed", async () => {
     const owner = await ownerWithBusiness();
     await limitTo(owner.businessId, 0);
+    const { maps, send } = appWith();
+    const job = newJob(owner, { placeId: BROOKLYN });
+
+    const response = await send(owner.bearer, "POST", "/v1/jobs", job);
+
+    expect(response.status).toBe(201);
+    expect(((await response.json()) as { job: { address: string } }).job.address).toBe(job.address);
+    expect(maps.resolves).toEqual([]);
+    expect(await placeOf(job.id)).toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b734.md (The route)
+describe("a person's address searches a day (B734)", () => {
+  /** An owner who used all 100 of their searches today. */
+  async function ownerAtTheirNumber() {
+    const owner = await ownerWithBusiness();
+    await db.admin.begin(async (tx) => {
+      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: owner.userId })}, true)`;
+      await tx`
+        select billing.take(${owner.businessId}, 'address_search', 'before-' || n, 1)
+          from generate_series(1, 100) n`;
+    });
+    const [month] = await db.admin<{ used: number }[]>`
+      select used from billing.usage where business_id = ${owner.businessId}`;
+    expect(month?.used).toBe(100);
+    return owner;
+  }
+
+  it("Given a person at their number, when suggest is called, then the answer is 503 `address_search_off`, no vendor is called, and the answer names no number", async () => {
+    const owner = await ownerAtTheirNumber();
+    const maps = countingMaps();
+    const suggests: string[] = [];
+    const app = db.app({
+      maps: {
+        ...maps,
+        suggest: (input) => {
+          suggests.push(input.text);
+          return maps.suggest(input);
+        },
+      },
+    });
+
+    const response = await app.request("/v1/addresses/suggest", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${owner.bearer}`,
+        "x-request-id": "person-at-their-number",
+      },
+      body: JSON.stringify({
+        businessId: owner.businessId,
+        text: "412 7th",
+        sessionToken: SESSION,
+      }),
+    });
+
+    expect(response.status).toBe(503);
+    const text = await errorTextWithoutId(response, "person-at-their-number");
+    expect((JSON.parse(text) as { error: { code: string } }).error.code).toBe("address_search_off");
+    expect(text).not.toMatch(/\d/);
+    expect(suggests).toEqual([]);
+  });
+
+  it("Given a person at their number, when a job is saved with a picked place that was not read before, then it saves with the address as typed", async () => {
+    const owner = await ownerAtTheirNumber();
     const { maps, send } = appWith();
     const job = newJob(owner, { placeId: BROOKLYN });
 

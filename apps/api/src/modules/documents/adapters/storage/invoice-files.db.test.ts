@@ -5,7 +5,7 @@
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap,
 // 2026-12-23-1721-invoice-went-out-paid, 2026-12-24-0040-clean-after-deploy,
 // 2026-12-24-0040-invoice-pdf-name, 2026-12-25-1901-email-waits-for-tomorrow,
-// 2026-12-26-0430-invoice-waits-paid
+// 2026-12-26-0430-invoice-waits-paid, 2026-12-26-1400-cancel-invoice
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -2810,5 +2810,181 @@ describe("invoice PDF: permissions", () => {
 
     await refused(await resend(s, s.ann, invoice.id), 404, "not_found");
     await refused(await link(s, s.ann, invoice.id), 404, "not_found");
+  });
+});
+
+// B591. Spec: agent-os/specs/2026-12-26-1400-cancel-invoice, "Email, receipt and PDF"
+describe("the email, receipt and PDF of a canceled invoice", () => {
+  const cancel = async (s: Shop, { id, updatedAt }: Invoice) =>
+    answer(
+      await call(
+        s.owner,
+        "POST",
+        `/v1/invoices/${id}/cancel`,
+        { businessId: s.businessId, updatedAt },
+        randomUUID(),
+      ),
+    );
+  /** Cancels it as it is now: an email may have moved its updatedAt. */
+  const cancelNow = async (s: Shop, id: string) => cancel(s, await byId(s, id));
+  const marksOf = ({ canceledAt, emailFailedAt, emailWaitsUntil }: Invoice) => ({
+    isCanceled: typeof canceledAt === "string",
+    emailFailedAt,
+    emailWaitsUntil,
+  });
+  const NO_MARKS = { isCanceled: true, emailFailedAt: null, emailWaitsUntil: null };
+  const skips = (world: World) =>
+    world.lines
+      .map((line) => JSON.parse(line))
+      .filter((entry) => entry.message === "invoice email skipped")
+      .map((entry) => entry.reason);
+  const failedNotices = async (s: Shop) => {
+    const path = `/v1/notifications?businessId=${s.businessId}`;
+    const response = await expectStatus(await call(s.owner, "GET", path), 200);
+    const { items: listed } = (await response.json()) as { items: ListedNotification[] };
+    return listed.filter((n) => n.category === "invoice_email_failed");
+  };
+  /** Every waiting email is tried once while the provider answers this; `during` runs in the try. */
+  async function triedWhile(
+    world: World,
+    reason: "quota" | "rejected",
+    during: () => Promise<unknown> = async () => undefined,
+  ) {
+    const { send: works } = world.email;
+    world.email.send = async () => {
+      await during();
+      throw new EmailSendFailed(reason, 429);
+    };
+    await runQueue(world);
+    world.email.send = works;
+    // The item planned when an email was parked.
+    await world.app.queue.runDue();
+  }
+
+  it("Given an invoice email still in the queue, when the invoice is canceled before its turn, then the PDF is saved, no email goes out, and the log says canceled", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    await cancel(s, invoice);
+
+    await runQueue(world);
+
+    expect(world.puts().map((put) => put.path)).toEqual([pathOf(s, invoice.id)]);
+    expect(world.invoiceMails()).toEqual([]);
+    expect(skips(world)).toEqual(["canceled"]);
+    expect(await items(s)).toMatchObject([{ state: "done" }]);
+  });
+
+  it("Given an invoice canceled while its PDF is made, when the email is about to go out, then it is not sent", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    const { write } = world.pdf;
+    let canceled: Invoice | undefined;
+    world.pdf.write = async (document) => {
+      canceled ??= await cancel(s, invoice);
+      return write(document);
+    };
+
+    await runQueue(world);
+
+    expect(canceled?.canceledAt).toEqual(expect.any(String));
+    expect(world.puts()).toHaveLength(1);
+    expect(world.invoiceMails()).toEqual([]);
+    expect(skips(world)).toEqual(["canceled"]);
+  });
+
+  it("Given an invoice email held back by the daily limit, when the invoice is canceled and its turn comes, then nothing is sent or queued", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    // Its paid mark is undone while it waits: without the cancel a new email takes its place (B693).
+    const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+    await triedWhile(world, "quota");
+    await undoPaid(s, invoice.id);
+    const held = await byId(s, invoice.id);
+    await cancel(s, held);
+
+    await runQueue(world);
+    await runQueue(world);
+
+    expect(held.emailWaitsUntil).toEqual(expect.any(String));
+    expect(world.invoiceMails()).toEqual([]);
+    expect(await items(s)).toMatchObject([{ state: "done" }]);
+    expect(skips(world)).toEqual(["canceled"]);
+  });
+
+  it("Given an invoice canceled while its email is tried, when that email fails for good, then no notice is made and `emailFailedAt` is null", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { invoice } = await sent(s);
+    let canceled: Invoice | undefined;
+
+    await triedWhile(world, "rejected", async () => {
+      canceled = await cancel(s, invoice);
+    });
+
+    expect(canceled?.canceledAt).toEqual(expect.any(String));
+    expect(await failedNotices(s)).toEqual([]);
+    expect(marksOf(await byId(s, invoice.id))).toEqual(NO_MARKS);
+    const [row] = await db.admin`
+      select email_failed_at from documents.invoices where id = ${invoice.id}`;
+    expect(row?.email_failed_at).toBeNull();
+  });
+
+  it("Given an invoice whose email failed or waits, when it is canceled, then `emailFailedAt` and `emailWaitsUntil` are null, and a notice given before stays", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const failed = await sent(s);
+    await triedWhile(world, "rejected");
+    const waiting = await sent(s);
+    await triedWhile(world, "quota");
+    const before = [await byId(s, failed.invoice.id), await byId(s, waiting.invoice.id)];
+
+    const canceled = [
+      await cancelNow(s, failed.invoice.id),
+      await cancelNow(s, waiting.invoice.id),
+    ];
+
+    expect(before.map((one) => one.emailFailedAt !== null)).toEqual([true, false]);
+    expect(before.map((one) => one.emailWaitsUntil !== null)).toEqual([false, true]);
+    expect(canceled.map(marksOf)).toEqual([NO_MARKS, NO_MARKS]);
+    expect(marksOf(await byId(s, failed.invoice.id))).toEqual(NO_MARKS);
+    expect(marksOf(await byId(s, waiting.invoice.id))).toEqual(NO_MARKS);
+    expect(await failedNotices(s)).toMatchObject([{ jobId: failed.jobId }]);
+  });
+
+  it("Given a canceled invoice, when its PDF is asked for, then it answers the PDF as it was sent; a tech off the job gets 404", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await mailed(s);
+    const saved = world.puts();
+    await cancel(s, invoice);
+
+    const owners = await link(s, s.owner, invoice.id);
+    const offTheJob = await link(s, s.ann, invoice.id);
+    await assign(s, jobId);
+    const onTheJob = await link(s, s.ann, invoice.id);
+
+    await expectStatus(owners, 200);
+    await refused(offTheJob, 404, "not_found");
+    await expectStatus(onTheJob, 200);
+    // No new file: the one link is to the file of the send.
+    expect(saved.map((put) => put.path)).toEqual([pathOf(s, invoice.id)]);
+    expect(world.puts()).toEqual(saved);
+    expect(world.storage.calls.at(-1)).toMatchObject({ path: pathOf(s, invoice.id) });
+  });
+
+  it("Given an open job whose only sent invoice was canceled, when the job is closed with a receipt asked, then the receipt goes out", async () => {
+    const world = makeWorld();
+    const s = await shop(world);
+    const { jobId, invoice } = await mailed(s);
+    await cancel(s, invoice);
+    const receipts = () => world.email.sent.filter((m) => m.subject.startsWith("Your receipt"));
+
+    await closeDone(s, jobId);
+    await queueReceipt(db.admin, jobId);
+    await world.app.outbox.deliverDue();
+
+    expect(receipts()).toHaveLength(1);
   });
 });

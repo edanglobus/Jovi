@@ -15,7 +15,8 @@
   `identity.sms_verify_attempts`, `identity.login_emails` (B42: a login has no business yet; RLS
   on, no policy, no table grant; `jovi_api` uses definer functions only), and
   `platform.rate_limit_counters` (B178: a limit is per person or address across businesses;
-  keys as HMAC only, same rules), and `platform.queue_kinds` (B224: global catalog of queue
+  keys as HMAC only, except `paid_feature_person_day` (B734), a plain sha256 over a random user id,
+  as the database makes it without the secret; same rules), and `platform.queue_kinds` (B224: global catalog of queue
   kinds and their action; same rules, only `platform.enqueue` reads it), and
   `audit.login_events` (B229: one row per minted session, a login has no business; same rules,
   `jovi_api` writes only through `audit.record_login`, append-only), and the email login tables

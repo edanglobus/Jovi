@@ -1,7 +1,8 @@
 // Figma "Components · Icon Buttons" (node 42:418): Style x Size. The back button on login
 // screens is Plain 48 with chevron-left.
 import { Pressable, StyleSheet } from "react-native";
-import { colors, radius } from "../tokens";
+import { themed } from "../look";
+import { radius } from "../tokens";
 import { Icon, type IconName } from "./Icon";
 
 export type IconButtonStyle = "plain" | "tinted" | "filled" | "bare";
@@ -20,13 +21,27 @@ export interface IconButtonProps {
   disabled?: boolean;
 }
 
-const looks: Record<IconButtonStyle, { background: string; border: string; ink: string }> = {
-  plain: { background: colors.surface, border: colors.separator, ink: colors.ink },
-  tinted: { background: colors.accentSoft, border: colors.accentSoft, ink: colors.accent },
-  filled: { background: colors.ink, border: colors.ink, ink: colors.surface },
-  // Quiet, with no box: the X of a card.
-  bare: { background: "transparent", border: "transparent", ink: colors.inkMuted },
-};
+const useLooks = themed(
+  (colors): Record<IconButtonStyle, { background: string; border: string; ink: string }> => ({
+    plain: {
+      background: colors.legacy.surface,
+      border: colors.legacy.separator,
+      ink: colors.legacy.ink,
+    },
+    tinted: {
+      background: colors.legacy.accentSoft,
+      border: colors.legacy.accentSoft,
+      ink: colors.legacy.accent,
+    },
+    filled: {
+      background: colors.legacy.ink,
+      border: colors.legacy.ink,
+      ink: colors.legacy.surface,
+    },
+    // Quiet, with no box: the X of a card.
+    bare: { background: "transparent", border: "transparent", ink: colors.legacy.inkMuted },
+  }),
+);
 
 export function IconButton({
   icon,
@@ -37,7 +52,7 @@ export function IconButton({
   busy = false,
   disabled = false,
 }: IconButtonProps) {
-  const colorsFor = looks[look];
+  const colorsFor = useLooks()[look];
   // Smaller buttons keep a 44 pt tap (ui-and-design.md).
   const slop = Math.max(0, (44 - size) / 2);
   return (

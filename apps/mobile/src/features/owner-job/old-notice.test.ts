@@ -31,6 +31,7 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 

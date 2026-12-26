@@ -884,3 +884,46 @@ describe("history months settle-up day (B195)", () => {
     });
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("GET /v1/exports/settlements/{settlementId} with tax", () => {
+  const withTax = (taxOf: (jobId: string) => number) => ({
+    ...exportAnswer,
+    jobs: exportAnswer.jobs.map((one) => ({ ...one, tax_cents: taxOf(one.id) })),
+  });
+
+  it("R17. Given a settle-up with a taxed job, when its Excel file is made, then Jobs has Tax and Total after Amount, and the moves are as before", async () => {
+    // 8% of $40.00; the $183.75 job had no tax.
+    const exported = withTax((jobId) => (jobId === JOB_2 ? 320 : 0));
+    const { exportSettlement, sheet } = setup({ exported });
+
+    await exportSettlement();
+
+    const jobs = sheet("Jobs");
+    expect(jobs.columns).toEqual([
+      "Closed",
+      "Job type",
+      "Customer",
+      "Amount",
+      "Tax",
+      "Total",
+      "Tech move",
+    ]);
+    expect(jobs.rows.map((line) => line.slice(3))).toEqual([
+      [40, 3.2, 43.2, 16],
+      [183.75, 0, 183.75, 63.5],
+    ]);
+    expect(jobs.formats).toMatchObject({ Tax: MONEY_FORMAT, Total: MONEY_FORMAT });
+    expect(sheet("Moves").rows.map((line) => line[3])).toEqual([16, -10, 73.5]);
+  });
+
+  it("R14. Given a settle-up with no taxed job, when its Excel file is made, then every sheet is exactly today's", async () => {
+    const before = setup();
+    const now = setup({ exported: withTax(() => 0) });
+
+    await before.exportSettlement();
+    await now.exportSettlement();
+
+    expect(now.spreadsheet.built).toEqual(before.spreadsheet.built);
+  });
+});

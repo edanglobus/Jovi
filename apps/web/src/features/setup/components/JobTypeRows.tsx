@@ -1,4 +1,5 @@
 // The ticked list of setup step 3 (B322, design v4/onboarding/web-setup-3-jobs-and-prices).
+import type { JobTypeLineCode } from "@jovi/shared";
 import { Checkbox, Input, TextLink } from "@jovi/ui/web";
 import { useEffect, useId } from "react";
 import { type TextKey, t } from "../../../i18n";
@@ -8,7 +9,7 @@ import type { JobTypeRow } from "../job-types-steps";
 
 type Rows = SetupJobTypesState;
 
-function Line({ id, line }: { id: string; line: TextKey | undefined }) {
+function Line({ id, line }: { id: string; line: JobTypeLineCode | undefined }) {
   return line ? (
     <p id={id} role="alert" className="setup-line" data-wrong="">
       {lineText(line)}

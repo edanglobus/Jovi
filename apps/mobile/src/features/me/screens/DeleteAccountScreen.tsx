@@ -1,11 +1,10 @@
 import { tokens } from "@jovi/shared";
-import { Button, FormNote, Icon, Input } from "@jovi/ui";
+import { Button, FormNote, Icon, Input, themed, useColors } from "@jovi/ui";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -18,6 +17,8 @@ import { useDeleteAccount } from "../hooks/use-delete-account";
 /** Design: v4/v0-release/phone-delete-account.png (B324). The code step has no picture: it is the
  * approved email code step in the same sheet. */
 export function DeleteAccountScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const { flow, view } = useDeleteAccount();
   const isBusy = view.button?.busy === true;
   return (
@@ -28,7 +29,7 @@ export function DeleteAccountScreen() {
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.icon}>
-            <Icon name="x" color={status.danger} />
+            <Icon name="x" color={colors.status.danger} />
           </View>
           <View style={styles.copy}>
             <Text accessibilityRole="header" style={styles.title}>
@@ -37,7 +38,10 @@ export function DeleteAccountScreen() {
             {view.body ? <Text style={styles.body}>{view.body}</Text> : null}
           </View>
           {view.isLoading ? (
-            <ActivityIndicator accessibilityLabel={t("me.delete.loading")} color={text.primary} />
+            <ActivityIndicator
+              accessibilityLabel={t("me.delete.loading")}
+              color={colors.text.primary}
+            />
           ) : null}
           <DeleteLines lines={view.lines} isWarning={view.blocked} />
           {view.unsent ? (
@@ -94,10 +98,8 @@ export function DeleteAccountScreen() {
   );
 }
 
-const { bg, status, text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: bg.surface },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.bg.surface },
   content: { gap: tokens.space[4], padding: tokens.space[5] },
   icon: {
     width: 48,
@@ -105,9 +107,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: tokens.radius.full,
-    backgroundColor: status.dangerBg,
+    backgroundColor: colors.status.dangerBg,
   },
   copy: { gap: tokens.space[2] },
-  title: { ...tokens.text.heading2, color: text.primary },
-  body: { ...tokens.text.body, color: text.secondary },
-});
+  title: { ...tokens.text.heading2, color: colors.text.primary },
+  body: { ...tokens.text.body, color: colors.text.secondary },
+}));

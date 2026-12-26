@@ -347,6 +347,7 @@ describe("GET /v1/settle-ups/{settlementId}", () => {
     expect((await detailOf(response)).totals).toEqual({
       jobsClosed: 2,
       collectedCents: 60000,
+      taxCents: 0,
       partsPaidBackCents: 24000,
       techShareCents: 67900,
     });
@@ -559,5 +560,22 @@ describe("settle-ups permissions", () => {
     expect(response.status).toBe(404);
     expect((await errorOf(response)).code).toBe("not_found");
     expect(db.calls.some((c) => c.text.includes("analytics.settle_up("))).toBe(true);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("GET /v1/settle-ups/{settlementId} with tax", () => {
+  it("R17. Given a settle-up with a taxed job, when it is opened, then `collectedCents` is what customers paid, `taxCents` the tax in it, and the job's `amountCents` stays before tax", async () => {
+    const taxed = job({ amount_cents: 10000, tax_cents: 800 });
+    const plain = job({ job_id: JOB_CARD, number: 1042, amount_cents: 5000, tax_cents: 0 });
+    const { open } = setup({ jobs: [taxed, plain] });
+
+    const body = await detailOf(await open(danisDec12.id));
+
+    expect(body.totals).toMatchObject({ jobsClosed: 2, collectedCents: 15800, taxCents: 800 });
+    expect(body.jobs.map((one) => [one.amountCents, one.taxCents])).toEqual([
+      [10000, 800],
+      [5000, 0],
+    ]);
   });
 });

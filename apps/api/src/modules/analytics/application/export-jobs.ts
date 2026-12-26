@@ -19,7 +19,14 @@ import {
 } from "@jovi/shared";
 import { AppError } from "../../../platform/errors";
 import type { ExportAuditRepo, JobListPort, SheetCell, SheetPort, TimeZoneRepo } from "./ports";
-import { dollars, localTime, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
+import {
+  dollars,
+  hasTax,
+  localTime,
+  MONEY_FORMAT,
+  REMOVED_PERSON,
+  taxColumns,
+} from "./sheet-cells";
 import { techSheet } from "./tech-summary";
 
 /** Rows per read of the list. */
@@ -33,11 +40,14 @@ const methodWords: Record<PaymentMethod, string> = {
   venmo: "Venmo",
 };
 
+/** `withTax`: show the Tax and Total columns; a compare decides once for its two months (B721). */
 export function jobsSheet(
   items: JobListItem[],
   zones: Map<string, string>,
   manyBusinesses: boolean,
+  withTax = hasTax(items),
 ) {
+  const tax = taxColumns(withTax);
   const columns = [
     "Date",
     "Job type",
@@ -47,6 +57,7 @@ export function jobsSheet(
     "Status",
     "Payment",
     "Amount",
+    ...tax.columns,
     ...(manyBusinesses ? ["Business"] : []),
   ];
   const rows = items.map((job): SheetCell[] => [
@@ -58,18 +69,25 @@ export function jobsSheet(
     statusTexts[`status.${statusWord(job.status)}`],
     job.paymentMethod === null ? null : methodWords[job.paymentMethod],
     job.amountCents === null ? null : dollars(job.amountCents),
+    ...tax.cells(job),
     ...(manyBusinesses ? [job.businessId] : []),
   ]);
-  return { name: "Jobs", columns, rows, formats: { Amount: MONEY_FORMAT } };
+  return { name: "Jobs", columns, rows, formats: { Amount: MONEY_FORMAT, ...tax.formats } };
 }
 
 /** One line per business: all listed jobs and the done amount (the list's totals). */
-function summarySheet(totals: JobSearchPage["totals"]) {
+function summarySheet(totals: JobSearchPage["totals"], withTax: boolean) {
+  const tax = taxColumns(withTax);
   return {
     name: "Summary",
-    columns: ["Business", "Jobs", "Amount"],
-    rows: totals.map((t): SheetCell[] => [t.businessId, t.jobs, dollars(t.amountCents)]),
-    formats: { Amount: MONEY_FORMAT },
+    columns: ["Business", "Jobs", "Amount", ...tax.columns],
+    rows: totals.map((t): SheetCell[] => [
+      t.businessId,
+      t.jobs,
+      dollars(t.amountCents),
+      ...tax.cells(t),
+    ]),
+    formats: { Amount: MONEY_FORMAT, ...tax.formats },
   };
 }
 
@@ -157,7 +175,7 @@ export async function jobsExportFile(
   const file = await deps.sheets.write({
     sheets: [
       jobsSheet(items, zones, manyBusinesses),
-      summarySheet(totals),
+      summarySheet(totals, hasTax(items)),
       techSheet(items, totals, manyBusinesses),
     ],
   });

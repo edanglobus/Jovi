@@ -61,14 +61,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const SHORT = ["phone", "customerName", "address", "jobTypeId", "when", "who"];
+const SHORT = ["phone", "customerName", "address", "jobTypeId", "notes", "when", "who"];
 const MORE = [
   "quotedPriceCents",
   "taxBasisPoints",
   "durationMinutes",
   "aptNote",
   "customerEmail",
-  "notes",
   "leadSource",
   "urgent",
 ];
@@ -78,24 +77,24 @@ const urgent = () =>
   field("urgent")?.querySelector<HTMLElement>('[role="checkbox"], input[type="checkbox"]');
 
 describe("The short form", () => {
-  it('Given a new job, when the panel opens, then Phone, Name, Address, Job type, When and Who gets it show in that order, and the rest is under "Add price, notes or source"', async () => {
+  it('Given a new job, when the panel opens, then Phone, Name, Address, Job type, Description, When and Who gets it show in that order, and the rest is under "Add price, email or source"', async () => {
     await open();
 
     const shown = fields();
 
     expect(shown).toEqual(SHORT);
-    expect(button("Add price, notes or source")).toBeDefined();
+    expect(button("Add price, email or source")).toBeDefined();
   });
 
-  it('Given the link, when it is pressed, then "Price, notes and source" shows Price, Length, Apt or gate, Email, Notes for the tech, "Where did they find you?" and Urgent in that order, with the focus in the first field', async () => {
+  it('Given the link, when it is pressed, then "Price, email and source" shows Price, Length, Apt or gate, Email, "Where did they find you?" and Urgent in that order, with the focus in the first field', async () => {
     await open();
     await pick("jobTypeId", "Drain cleaning");
 
-    await pressButton("Add price, notes or source");
+    await pressButton("Add price, email or source");
 
-    expect(text()).toContain("Price, notes and source");
+    expect(text()).toContain("Price, email and source");
     expect(fields().slice(SHORT.length)).toEqual(MORE);
-    for (const word of ["Price", "Length", "Apt or gate", "Email", "Notes for the tech"]) {
+    for (const word of ["Price", "Length", "Apt or gate", "Email"]) {
       expect(text()).toContain(word);
     }
     expect(text()).toContain("Where did they find you?");
@@ -103,7 +102,7 @@ describe("The short form", () => {
     expect(document.activeElement).toBe(input("price"));
   });
 
-  it('Given Hide is pressed after a price was typed, then the part closes, the focus is on "Show price, notes and source", and the price is still sent', async () => {
+  it('Given Hide is pressed after a price was typed, then the part closes, the focus is on "Show price, email and source", and the price is still sent', async () => {
     await open();
     await fillJob();
     await openMore();
@@ -115,22 +114,22 @@ describe("The short form", () => {
     await pressMain();
 
     expect(closed).toBe(true);
-    expect(focused).toBe("Show price, notes and source");
+    expect(focused).toBe("Show price, email and source");
     expect(bodyOf("createJob")).toMatchObject({ quotedPriceCents: 15000 });
   });
 
   it("Given a draft with a value in a hidden field, then that part opens by itself; given only the job type's own length, then it stays closed", async () => {
-    keepDraft({ notes: "Dog in the yard" });
+    keepDraft({ aptNote: "Gate 4" });
     await open();
-    const withNote = isOpen();
+    const withApt = isOpen();
     await pressButton("Cancel");
     keepDraft();
 
     await openNewJob();
 
-    expect(withNote).toBe(true);
+    expect(withApt).toBe(true);
     expect(isOpen()).toBe(false);
-    expect(button("Add price, notes or source")).toBeDefined();
+    expect(button("Add price, email or source")).toBeDefined();
   });
 
   it("Given a problem on a hidden field, from the form or the API, then that part opens and shows it", async () => {
@@ -144,13 +143,13 @@ describe("The short form", () => {
     await type("price", "");
     await pressButton("Hide");
     api.answers.createJob = () =>
-      failed("validation_failed", [{ path: "notes", message: "Notes too long" }]);
+      failed("validation_failed", [{ path: "customerEmail", message: "Not an email" }]);
 
     await pressMain();
 
     expect(fromForm).toBe("Enter an amount like 150 or 150.50.");
     expect(isOpen()).toBe(true);
-    expect(errorOf("notes")).toBe("Notes too long");
+    expect(errorOf("customerEmail")).toBe("Not an email");
   });
 
   it("Given typed text, when the dimmed page is clicked, then the form stays open with the text", async () => {
@@ -192,7 +191,7 @@ describe("The short form", () => {
 
     expect(modal).toBe("true");
     expect(seen).toEqual([null, "412 7th Ave", null, "412 7th Ave", null, "412 7th Ave"]);
-    expect(button("Add price, notes or source")).toBeDefined();
+    expect(button("Add price, email or source")).toBeDefined();
   });
 
   it('Given a saved draft, then the footer reads "Draft saved"; given the tab refused it, then "We couldn\'t save the draft in this tab."', async () => {
@@ -228,7 +227,7 @@ describe("The short form", () => {
       <Drawer open modal={false} title="Kevin Brooks" closeLabel="Close" {...{ onOpenChange }} />,
     );
     await openNewJob();
-    const link = button("Add price, notes or source");
+    const link = button("Add price, email or source");
 
     await act(async () => {
       panel()?.dispatchEvent(
@@ -419,7 +418,7 @@ describe("Job type, fields, price and length", () => {
     expect(picked("jobTypeId")).toEqual(["Install"]);
   });
 
-  it("Given a picked type, then its required fields show under Job type and its optional ones first in the open part", async () => {
+  it("Given a picked type, then all its questions show under Job type, then the description, and none in the open part", async () => {
     api.answers.listJobTypes = () =>
       ok({
         jobTypes: [
@@ -435,16 +434,42 @@ describe("Job type, fields, price and length", () => {
     await open();
 
     await pick("jobTypeId", "AC service call");
-    const closed = [input("customFields.unit") !== null, input("customFields.color") !== null];
-    await openMore();
-    const names = [...(panel()?.querySelectorAll<HTMLInputElement>("input[name]") ?? [])].map(
-      (one) => one.name,
-    );
+    const labels = [text().includes("Color (optional)"), text().includes("Unit (optional)")];
+    const isPartOpen = isOpen();
+    const named = panel()?.querySelectorAll<HTMLInputElement>("input[name], textarea[name]");
+    const names = [...(named ?? [])].map((one) => one.name);
 
-    expect(closed).toEqual([true, false]);
+    expect(isPartOpen).toBe(false);
+    // "Given an optional question, then its label says so; given a required one, then it does not"
+    expect(labels).toEqual([true, false]);
     expect(names.indexOf("customFields.unit")).toBeGreaterThan(names.indexOf("address"));
     expect(names.indexOf("customFields.unit")).toBeLessThan(names.indexOf("customFields.color"));
-    expect(names.indexOf("customFields.color")).toBeLessThan(names.indexOf("price"));
+    expect(names.indexOf("customFields.color")).toBeLessThan(names.indexOf("notes"));
+  });
+
+  it("Given optional questions left empty, when the job is sent, then it is made without them", async () => {
+    const fields = [{ key: "color", label: "Color", type: "text" as const, required: false }];
+    api.answers.listJobTypes = () => ok({ jobTypes: [{ ...acType, fields }] });
+    await open();
+    await type("phone", "7185550142");
+    await type("address", "412 7th Ave");
+    await pick("jobTypeId", "AC service call");
+
+    await pressMain();
+
+    expect(bodyOf("createJob")).toMatchObject({ customFields: {} });
+  });
+
+  it("Given a problem on the description, then it shows beside it and the open part stays closed", async () => {
+    await open();
+    await fillJob();
+    api.answers.createJob = () =>
+      failed("validation_failed", [{ path: "notes", message: "Description too long" }]);
+
+    await pressMain();
+
+    expect(errorOf("notes")).toBe("Description too long");
+    expect(isOpen()).toBe(false);
   });
 
   it('Given a required field left empty, when the main button is pressed, then "Required" shows and nothing is sent', async () => {
@@ -475,7 +500,7 @@ describe("Job type, fields, price and length", () => {
     expect(broken[0]).toContain("We couldn't load your job types.");
     expect(clean(field("jobTypeId"))).toContain("No job types yet.");
     expect(fields()).toEqual(SHORT);
-    expect(button("Add price, notes or source")).toBeDefined();
+    expect(button("Add price, email or source")).toBeDefined();
   });
 
   it.each([

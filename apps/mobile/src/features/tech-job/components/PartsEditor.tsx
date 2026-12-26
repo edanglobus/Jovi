@@ -1,7 +1,7 @@
 // Close the job / parts: the lines on this job with a count, and the part being typed. Van search,
 // scan and recent parts wait on inventory (later versions). Rules: ../close-form.ts
-import { type Cents, formatMoney, MAX_PART_NAME } from "@jovi/shared";
-import { Button, CountRow, FormNote, Input, Segmented, space } from "@jovi/ui";
+import { type Cents, formatMoney, MAX_PART_NAME, tokens } from "@jovi/shared";
+import { Button, CountRow, FormNote, Input, Segmented } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
@@ -177,6 +177,10 @@ function AddPart({
 }
 
 const styles = StyleSheet.create({
-  lines: { gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.lg },
-  fields: { gap: space.md },
+  lines: {
+    gap: tokens.space[4],
+    paddingHorizontal: tokens.space[4],
+    paddingBottom: tokens.space[4],
+  },
+  fields: { gap: tokens.space[3] },
 });

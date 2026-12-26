@@ -17,6 +17,7 @@ export const invoiceRefusals = [
   "invoice_exists",
   "invoice_frozen",
   "invoice_paid",
+  "invoice_canceled",
   "invoice_changed",
   "invoice_draft",
   "invoice_replaced",
@@ -58,7 +59,7 @@ export interface InvoicesRepo {
     input: { businessId: string; jobId: string } & InvoiceChanges,
     once: OnceRequest,
   ): InvoiceResult;
-  /** The job's paid version, else its newest. */
+  /** The job's paid version, else the newest of its highest number; a canceled one until a new one is made. */
   forJob(userId: string, input: { businessId: string; jobId: string }): InvoiceResult;
   byId(userId: string, input: OneInvoice): InvoiceResult;
   edit(userId: string, input: SeenInvoice & InvoiceChanges): InvoiceResult;
@@ -79,6 +80,13 @@ export interface InvoicesRepo {
   /** Makes a paid invoice unpaid (sent) again (B421). Also needs job.change_amount_after_close,
    * checked live by the database. */
   undoPaid(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
+  /** Deletes a draft (answers null), or cancels a sent, unpaid invoice (B591). updatedAt as the person saw
+   * it. Also needs job.change_amount_after_close, checked live by the database. */
+  cancel(
+    userId: string,
+    input: OneInvoice & { updatedAt: string },
+    once: OnceRequest,
+  ): Promise<Result<Invoice | null, InvoiceRefusal>>;
   /** Queues one more email of a sent or paid invoice (B410). */
   resend(userId: string, input: OneInvoice, once: OnceRequest): InvoiceResult;
   /** Where the saved PDF is, older versions too, and the invoice's number for its name. */
@@ -113,6 +121,8 @@ export interface InvoiceToEmail {
   number: number;
   /** A newer version was sent since: its PDF is kept as history, not emailed. */
   replaced: boolean;
+  /** Canceled since: as replaced, which is then true too (B591). */
+  canceled: boolean;
   /** Another email was asked for since: only that one goes out (B525). */
   newerEmail: boolean;
   /** `yyyy-mm-dd`, the send day in the business's time zone. */

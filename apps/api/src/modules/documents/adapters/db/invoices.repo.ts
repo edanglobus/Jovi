@@ -1,6 +1,6 @@
 // Postgres side of InvoicesRepo: the documents.* invoice functions (migrations 20261222190000,
 // 20261223070000, 20261223201000, 20261223212000, 20261223221000, 20261223225000, 20261224001000,
-// 20261224160000 and 20261226130000), with the Idempotency-Key claimed in the write's own transaction.
+// 20261224160000, 20261226130000 and 20261227180100), with the Idempotency-Key claimed in the write's own transaction.
 import {
   centsSchema,
   err,
@@ -37,6 +37,8 @@ const invoiceRow = z
     version: z.int(),
     previous_version_id: z.uuid().nullable(),
     status: z.enum(invoiceStatuses),
+    canceled_at: utcTime.nullable(),
+    canceled_invoices: z.array(z.object({ id: z.uuid(), number: z.int() })),
     estimate_number: z.int().nullable(),
     from: z.object({
       name: z.string(),
@@ -86,6 +88,8 @@ const invoiceRow = z
       version: i.version,
       previousVersionId: i.previous_version_id,
       status: i.status,
+      canceledAt: i.canceled_at,
+      canceledInvoices: i.canceled_invoices,
       estimateNumber: i.estimate_number,
       from: i.from,
       billTo: i.bill_to,
@@ -114,9 +118,20 @@ const invoiceRow = z
 
 const dbAnswer = z.union([
   z.object({
-    outcome: z.enum(["created", "found", "edited", "sent", "revised", "paid", "undone", "resent"]),
+    outcome: z.enum([
+      "created",
+      "found",
+      "edited",
+      "sent",
+      "revised",
+      "paid",
+      "undone",
+      "resent",
+      "canceled",
+    ]),
     invoice: invoiceRow,
   }),
+  z.object({ outcome: z.literal("deleted") }),
   z.object({ outcome: z.enum(invoiceRefusals) }),
 ]);
 
@@ -132,6 +147,7 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
       .object({
         number: z.int(),
         replaced: z.boolean(),
+        canceled: z.boolean().default(false),
         newer_email: z.boolean().default(false),
         issued_on: z.iso.date(),
         sent_at: utcTime,
@@ -175,6 +191,7 @@ const toEmailAnswer = z.discriminatedUnion("outcome", [
       .transform((i) => ({
         number: i.number,
         replaced: i.replaced,
+        canceled: i.canceled,
         newerEmail: i.newer_email,
         issuedOn: i.issued_on,
         sentAt: i.sent_at,
@@ -210,12 +227,21 @@ const changesJson = ({ lines, taxBasisPoints, note }: InvoiceChanges) =>
     note,
   });
 
-/** Runs one invoice function; a refusal throws, so nothing it did (or the key) is kept. */
-async function run(query: Query, sql: string, params: unknown[]): Promise<Invoice> {
+/** Runs one invoice function; a refusal throws, so nothing it did (or the key) is kept. Null: the draft is
+ * deleted. */
+async function runOrDelete(query: Query, sql: string, params: unknown[]): Promise<Invoice | null> {
   const [row] = await query<{ answer: unknown }>(`select ${sql} as answer`, params);
   const answer = dbAnswer.parse(row?.answer);
   if ("invoice" in answer) return answer.invoice;
+  if (answer.outcome === "deleted") return null;
   throw new Refused<InvoiceRefusal>(answer.outcome);
+}
+
+/** Every function but the two of a cancel answers an invoice. */
+async function run(query: Query, sql: string, params: unknown[]): Promise<Invoice> {
+  const invoice = await runOrDelete(query, sql, params);
+  if (!invoice) throw new Error("An invoice function answered a deleted draft");
+  return invoice;
 }
 
 export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo {
@@ -317,6 +343,30 @@ export function createInvoicesRepo(db: Db, rateLimits: RateLimits): InvoicesRepo
         [businessId, invoiceId],
         { readAgainWith: "documents.undone_invoice($1, $2)" },
       ),
+    // Not callOnce: a deleted draft's answer has no invoice, so a repeat takes the id from the request.
+    cancel: async (userId, { businessId, invoiceId, updatedAt }, once) => {
+      const done = await onceAsCaller<{ invoice: Invoice | null }, InvoiceRefusal>(
+        db,
+        userId,
+        { businessId, ...once },
+        {
+          work: async (query) => ({
+            invoice: await runOrDelete(query, "documents.cancel_invoice($1, $2, $3)", [
+              businessId,
+              invoiceId,
+              updatedAt,
+            ]),
+          }),
+          readAgain: async (query) => ({
+            invoice: await runOrDelete(query, "documents.canceled_invoice($1, $2)", [
+              businessId,
+              invoiceId,
+            ]),
+          }),
+        },
+      );
+      return done.ok ? ok(done.value.value.invoice) : done;
+    },
     resend: (userId, { businessId, invoiceId }, once) =>
       callOnce(
         userId,

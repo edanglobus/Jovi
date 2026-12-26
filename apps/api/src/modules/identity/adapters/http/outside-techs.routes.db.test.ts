@@ -185,8 +185,12 @@ const auditRows = async (s: Shop) => {
 describe("the list of outside techs", () => {
   it("Given saved outside techs, when the list is read, then each has name, phone, last share, jobs count and asked to join, newest first, in pages", async () => {
     const s = await shop();
+    // Newest first goes by the time in the id, in ms: each is saved in a later one.
+    const nextMs = () => db.admin`select pg_sleep(0.002)`;
     const zoe = await saveTech(s, "Zoe Lane", { percent: 45 });
+    await nextMs();
     const marco = await saveTech(s, "Marco Diaz");
+    await nextMs();
     const ida = await saveTech(s, "Ida Holt", { percent: 0 });
     await closeJob(s, await heldJob(s, zoe.techId));
     await heldJob(s, zoe.techId);
@@ -502,8 +506,16 @@ describe("who may use outside techs", () => {
     );
 
     expect(inA.techId).not.toBe(inB.techId);
-    expect(lists[0]?.at(-1)).toMatchObject({ techId: inA.techId, name: "Otis Reed", jobs: 1 });
-    expect(lists[1]?.at(-1)).toEqual({
+    // By id, not by place: two saved in the same millisecond may come in either order.
+    const found = (items: OutsideTech[] | undefined, techId: string) =>
+      items?.find((tech) => tech.techId === techId);
+    expect(lists.map((items) => items.length)).toEqual([2, 2]);
+    expect(found(lists[0], inA.techId)).toMatchObject({
+      techId: inA.techId,
+      name: "Otis Reed",
+      jobs: 1,
+    });
+    expect(found(lists[1], inB.techId)).toEqual({
       techId: inB.techId,
       name: "Big O",
       phone,

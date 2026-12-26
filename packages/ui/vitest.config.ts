@@ -30,6 +30,10 @@ export default defineConfig({
           "lib/module/index.js",
         ),
       },
+      {
+        find: /^uniwind$/,
+        replacement: join(import.meta.dirname, "testing/uniwind.fake.ts"),
+      },
       // Same alias as .storybook/main.ts: RN 0.88 no longer ships this file.
       {
         find: "@react-native/assets-registry/registry",

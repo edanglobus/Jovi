@@ -1,15 +1,18 @@
 // Unpaid money and estimates on Insights (B593, design/v4/insights/phone-insights.png), as of today: the read
-// and what the card says. The API decides every number.
+// and what their card says, with the row of customers who come back under them (B465). The API decides every number.
 // Spec: agent-os/specs/2026-12-25-1946-phone-insights-cards
 import {
   getMoneyToActOn,
   isRefused,
   type MoneyToActOn,
   refusedOf,
+  unlessRefused,
   valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
+import type { ComeBackRow } from "./customers-back";
+import type { ActOnRow } from "./insights";
 import {
   dollars,
   loadingBody,
@@ -34,13 +37,7 @@ export const moneyToActOnOptions = (ask: OwnAsk) => {
   });
 };
 
-interface MoneyRow {
-  id: string;
-  title: string;
-  line?: string;
-}
-
-function unpaidRow({ title }: MoneyToActOn["unpaid"]): MoneyRow {
+function unpaidRow({ title }: MoneyToActOn["unpaid"]): ActOnRow {
   const id = "unpaid";
   if (title.kind === "nothing_unpaid") return { id, title: t("insights.nothingUnpaid") };
   return {
@@ -52,7 +49,7 @@ function unpaidRow({ title }: MoneyToActOn["unpaid"]): MoneyRow {
   };
 }
 
-function estimatesRow({ title, results }: MoneyToActOn["estimates"]): MoneyRow {
+function estimatesRow({ title, results }: MoneyToActOn["estimates"]): ActOnRow {
   const id = "estimates";
   if (title.kind === "no_estimates") return { id, title: t("insights.noEstimates") };
   const waiting = results.find((row) => row.result === "waiting" && row.estimates > 0);
@@ -73,26 +70,35 @@ function estimatesRow({ title, results }: MoneyToActOn["estimates"]): MoneyRow {
 export interface MoneyToActOnCard {
   /** On an earlier month: the numbers are still today's. */
   title: string | null;
-  rows: MoneyRow[];
+  rows: ActOnRow[];
   /** The rows are from before. */
   note: string | null;
-  /** Nothing could be read: the words of the button that asks again. */
-  retry: string | null;
 }
 
-/** Null: no card. `earlier`: the page shows a month before the running one. */
+function moneyRows({ data, errorCode }: Read<MoneyToActOn>): ActOnRow[] {
+  const money = unlessRefused(data);
+  if (money) return [unpaidRow(money.unpaid), estimatesRow(money.estimates)];
+  return errorCode === null
+    ? [{ id: "loading", title: loadingBody().text }]
+    : [{ id: "failed", title: t("insights.toActOnError"), retry: t("myMonth.retry") }];
+}
+
+/**
+ * Null: no card. `earlier`: the page shows a month before the running one. `comeBack` null: that read is
+ * refused. With both reads on their way there is one row for both.
+ */
 export function moneyToActOnCard(input: {
   read: Read<MoneyToActOn>;
+  comeBack: ComeBackRow | null;
   earlier: boolean;
 }): MoneyToActOnCard | null {
-  const { data, errorCode } = input.read;
-  if (isRefused(data)) return null;
-  const card = { title: input.earlier ? t("insights.today") : null, note: null, retry: null };
-  if (data) {
-    const rows = [unpaidRow(data.unpaid), estimatesRow(data.estimates)];
-    return { ...card, rows, note: staleLine(errorCode) };
-  }
-  if (errorCode === null) return { ...card, rows: [{ id: "loading", title: loadingBody().text }] };
-  const rows = [{ id: "failed", title: t("insights.toActOnError") }];
-  return { ...card, rows, retry: t("myMonth.retry") };
+  const { read, comeBack, earlier } = input;
+  if (isRefused(read.data)) return null;
+  const isLoading = read.data === undefined && read.errorCode === null;
+  const second = comeBack && !(isLoading && comeBack.isLoading) ? [comeBack.row] : [];
+  return {
+    title: earlier ? t("insights.today") : null,
+    rows: [...moneyRows(read), ...second],
+    note: (read.data && staleLine(read.errorCode)) ?? comeBack?.note ?? null,
+  };
 }

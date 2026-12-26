@@ -1,15 +1,16 @@
 // Team, opened from Business settings (B480, design/v4/invite-tech/phone-team.png): who is waiting to join, then the techs.
 // ../team.ts says what shows; this draws it.
-import { Button, colors, FormNote, GroupCard, ListRow, space, TabPage, textStyles } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, space, TabPage, textStyles, themed } from "@jovi/ui";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { backToBusiness, useTeam } from "../hooks/use-team";
 import type { TeamView, TechRow, WaitingRow } from "../team";
 
 export function TeamScreen({ businessId }: { businessId: string }) {
+  const styles = useStyles();
   const { view, isReading, isPulled, pull, readAgain } = useTeam(businessId);
   const { top, bottom } = useSafeAreaInsets();
   const ready = view.kind === "ready" ? view : null;
@@ -47,6 +48,7 @@ function Content({
   isReading: boolean;
   onReadAgain: () => void;
 }) {
+  const styles = useStyles();
   if (view.kind === "failed") {
     return (
       <>
@@ -75,6 +77,7 @@ function Content({
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -120,9 +123,9 @@ function techRow({ id, avatar, name, line, percent, href }: TechRow) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   content: { gap: space.xl },
   section: { gap: space.sm },
-  sectionTitle: { ...textStyles.subhead, color: colors.inkMuted },
-  empty: { ...textStyles.body, color: colors.inkMuted },
-});
+  sectionTitle: { ...textStyles.subhead, color: colors.legacy.inkMuted },
+  empty: { ...textStyles.body, color: colors.legacy.inkMuted },
+}));

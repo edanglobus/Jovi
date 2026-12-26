@@ -1,6 +1,5 @@
 // The cards of a month of the business (B461, design/v4/insights/phone-insights.png). ../insights.ts says
 // what shows.
-import { tokens } from "@jovi/shared";
 import {
   BarList,
   Button,
@@ -13,13 +12,12 @@ import {
   ListRow,
   RunningChart,
   StatStrip,
-  space,
 } from "@jovi/ui";
 import { router } from "expo-router";
-import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { OwnerMonthBody } from "../insights";
 import type { MoneyToActOnCard } from "../money-to-act-on";
+import { ChartRows } from "./ChartRows";
 
 interface OwnerCardsProps {
   body: OwnerMonthBody;
@@ -63,15 +61,16 @@ export function OwnerCards({ body, toActOn, onReadAgain }: OwnerCardsProps) {
   );
 }
 
-/** Its rows open nothing yet (B592, B589). */
+/** Unpaid and Estimates open nothing yet (B592, B589). */
 function ToActOn({ card, onReadAgain }: { card: MoneyToActOnCard; onReadAgain: () => void }) {
-  const { title, rows, note, retry } = card;
+  const { title, rows, note } = card;
   return (
     <GroupCard {...(title && { title })} {...(note && { note })}>
-      {rows.map(({ id, ...row }) => (
+      {rows.map(({ id, href, retry, ...row }) => (
         <ListRow
           key={id}
           {...row}
+          {...(href && { onPress: () => router.push(href) })}
           {...(retry && {
             end: (
               <Button variant="secondary" size="sm" onPress={onReadAgain}>
@@ -88,26 +87,18 @@ function ToActOn({ card, onReadAgain }: { card: MoneyToActOnCard; onReadAgain: (
 function Techs({ techs }: { techs: NonNullable<OwnerMonthBody["techs"]> }) {
   return (
     <ChartCard topic={techs.topic} title={techs.title}>
-      <View>
+      <ChartRows>
         {techs.rows.map(({ id, title, line, amount, avatar, href }) => (
-          <View key={id} style={styles.line}>
-            <ListRow
-              style={styles.row}
-              title={title}
-              line={line}
-              amount={amount}
-              {...(avatar && { avatar })}
-              {...(href && { onPress: () => router.push(href) })}
-            />
-          </View>
+          <ListRow
+            key={id}
+            title={title}
+            line={line}
+            amount={amount}
+            {...(avatar && { avatar })}
+            {...(href && { onPress: () => router.push(href) })}
+          />
         ))}
-      </View>
+      </ChartRows>
     </ChartCard>
   );
 }
-
-const styles = StyleSheet.create({
-  line: { borderTopWidth: 1, borderColor: tokens.color.semantic.border.default },
-  // The row's own sides: its words start where the card's title does.
-  row: { marginHorizontal: -space.lg },
-});

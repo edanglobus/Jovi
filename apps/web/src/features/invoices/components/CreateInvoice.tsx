@@ -3,7 +3,9 @@ import { Button, PageHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { Banner, EmptyState } from "../../ui";
 import { useCreateInvoice } from "../hooks/use-create-invoice";
+import type { Arrived } from "../invoices";
 import { JobCrumb } from "./JobCrumb";
+import { NoticeLine } from "./NoticeLine";
 
 /** The page of a job with no invoice yet (B562). Looking makes nothing: its number is used at once. */
 export function CreateInvoice({
@@ -11,18 +13,21 @@ export function CreateInvoice({
   job,
   canSeeCustomer,
   online,
+  arrived,
   onArrive,
 }: {
   businessId: string;
   job: JobDetail;
   canSeeCustomer: boolean;
   online: boolean;
-  onArrive: (line: string | null) => void;
+  arrived: Arrived | null;
+  onArrive: (arrived: Arrived | null) => void;
 }) {
   const { root, busy, notice, onCreate } = useCreateInvoice({
     businessId,
     jobId: job.id,
     online,
+    arrived,
     onArrive,
   });
   const canPress = online && !busy;
@@ -42,7 +47,7 @@ export function CreateInvoice({
           action={{ label: t("ui.error.retry"), onPress: notice.onRetry, disabled: !canPress }}
         />
       ) : null}
-      {notice?.kind === "refused" ? <Banner type="warning" title={notice.line} body="" /> : null}
+      {notice && notice.kind !== "failed" ? <NoticeLine notice={notice} /> : null}
       <EmptyState
         icon="briefcase"
         title={t("invoices.none")}

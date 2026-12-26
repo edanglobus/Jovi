@@ -1,17 +1,18 @@
 // Give job back (B115): the Reason prompt (design job-flow, Cancel job / Reason prompt) and its
 // states (design states-job-flow: Empty, Loading, Error, Offline, Long content), with words for a
 // hand-back. What shows and what is sent is decided in ../hand-back.ts.
-import { LegacyButton as Button, colors, radius, space, TextField, textStyles } from "@jovi/ui";
-import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Button, GroupCard, Input, ListRow, SheetPage } from "@jovi/ui";
+import { type ComponentProps, useState } from "react";
+import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { ReasonRow } from "../components/ReasonRow";
+import { ReadNote } from "../../shell";
 import { HAND_BACK_REASONS, type HandBackChoice, noteMaxLength } from "../hand-back";
 import { useHandBack } from "../hooks/use-hand-back";
 
 export function HandBackScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const { give, keep, sending, outcome, clearOutcome } = useHandBack(businessId, jobId);
+  const { top, bottom } = useSafeAreaInsets();
   const [choice, setChoice] = useState<HandBackChoice | null>(null);
   const [note, setNote] = useState("");
   const send = () => void give(choice, note);
@@ -21,48 +22,48 @@ export function HandBackScreen({ businessId, jobId }: { businessId: string; jobI
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={styles.heading}>
-          {t("techJob.handBack.heading")}
-        </Text>
-        <StateCard outcome={outcome} sending={sending} />
-        <View style={styles.sheet}>
-          <Text style={styles.title}>{t("techJob.handBack.title")}</Text>
-          <Text style={styles.muted}>{t("techJob.handBack.who")}</Text>
-          <View accessibilityRole="radiogroup" accessibilityLabel={t("techJob.handBack.reasons")}>
-            <View style={styles.rows}>
-              {HAND_BACK_REASONS.map((reason) => (
-                <ReasonRow
-                  key={reason.value}
-                  label={t(reason.label)}
-                  picked={choice === reason.value}
-                  onPick={() => pick(reason.value)}
-                />
-              ))}
-            </View>
-          </View>
-          <TextField
-            label={t("techJob.handBack.note")}
-            value={note}
-            onChangeText={setNote}
-            multiline
-            maxLength={noteMaxLength(choice)}
-            editable={!sending}
-            error={outcome?.kind === "needs_note" ? t("techJob.handBack.noteNeeded") : null}
+    <SheetPage
+      title={t("techJob.handBack.heading")}
+      topInset={top}
+      bottomInset={bottom}
+      footer={
+        <>
+          <Answer outcome={outcome} sending={sending} />
+          <Actions
+            outcome={outcome}
+            sending={sending}
+            canSend={choice !== null}
+            onSend={send}
+            onKeep={keep}
           />
-        </View>
-      </ScrollView>
-      <View style={styles.actions}>
-        <Actions
-          outcome={outcome}
-          sending={sending}
-          canSend={choice !== null}
-          onSend={send}
-          onKeep={keep}
-        />
-      </View>
-    </SafeAreaView>
+        </>
+      }
+    >
+      <GroupCard
+        role="radiogroup"
+        aria-label={t("techJob.handBack.reasons")}
+        title={t("techJob.handBack.title")}
+        line={t("techJob.handBack.who")}
+      >
+        {HAND_BACK_REASONS.map(({ value, label }) => (
+          <ListRow
+            key={value}
+            title={t(label)}
+            picked={choice === value}
+            onPress={() => pick(value)}
+          />
+        ))}
+      </GroupCard>
+      <Input
+        label={t("techJob.handBack.note")}
+        value={note}
+        onChangeText={setNote}
+        multiline
+        maxLength={noteMaxLength(choice)}
+        disabled={sending}
+        {...(outcome?.kind === "needs_note" && { error: t("techJob.handBack.noteNeeded") })}
+      />
+    </SheetPage>
   );
 }
 
@@ -91,81 +92,58 @@ function Actions({
   return (
     <>
       {again ? (
-        <Button variant="accent" label={again} loading={sending} onPress={onSend} />
+        <Button loading={sending} onPress={onSend}>
+          {again}
+        </Button>
       ) : (
         <Button
           variant="destructive"
-          label={t("techJob.handBack.give")}
           loading={sending}
           disabled={!canSend && outcome?.kind === "empty"}
           onPress={onSend}
-        />
+        >
+          {t("techJob.handBack.give")}
+        </Button>
       )}
-      <Button
-        variant={again ? "tinted" : "accent"}
-        label={t("techJob.handBack.keep")}
-        disabled={sending}
-        onPress={onKeep}
-      />
+      <Button variant="secondary" disabled={sending} onPress={onKeep}>
+        {t("techJob.handBack.keep")}
+      </Button>
     </>
   );
 }
 
-/** The state above the prompt: Loading, Empty, Error or Offline (states-job-flow). */
-function StateCard({ outcome, sending }: { outcome: Outcome; sending: boolean }) {
+/** Both sentences in one alert. */
+function AnswerNote(note: ComponentProps<typeof ReadNote>) {
+  return (
+    <View role="alert">
+      <ReadNote {...note} />
+    </View>
+  );
+}
+
+/** What the last press answered, over the buttons. Only a send that failed is red. */
+function Answer({ outcome, sending }: { outcome: Outcome; sending: boolean }) {
   if (sending) {
     return (
-      <Card title={t("techJob.handBack.loading.title")} body={t("techJob.handBack.loading.body")} />
+      <AnswerNote
+        text={t("techJob.handBack.loading.title")}
+        line={t("techJob.handBack.loading.body")}
+      />
     );
   }
   switch (outcome?.kind) {
     case "empty":
-      return <Card title={outcome.text} body={t("techJob.handBack.empty.body")} />;
+      return <AnswerNote text={outcome.text} line={t("techJob.handBack.empty.body")} />;
     case "failed":
-      return <Card tone="danger" title={outcome.text} body={t("techJob.handBack.error.body")} />;
+      return <AnswerNote isError text={outcome.text} line={t("techJob.handBack.error.body")} />;
     case "offline":
       return (
-        <Card
-          title={t("techJob.handBack.offline.title")}
-          body={t("techJob.handBack.offline.body")}
+        <AnswerNote
+          text={t("techJob.handBack.offline.title")}
+          line={t("techJob.handBack.offline.body")}
         />
       );
     default:
       return null;
   }
 }
-
-function Card({ title, body, tone }: { title: string; body: string; tone?: "danger" }) {
-  return (
-    <View style={[styles.card, tone === "danger" && styles.cardDanger]} accessibilityRole="alert">
-      <Text style={styles.cardTitle}>{title}</Text>
-      <Text style={styles.muted}>{body}</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: space.lg, gap: space.lg },
-  heading: { ...textStyles.largeTitle, color: colors.ink },
-  sheet: {
-    gap: space.lg,
-    padding: space.xl,
-    borderRadius: radius.xl,
-    backgroundColor: colors.surface,
-  },
-  title: { ...textStyles.title2, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  rows: { gap: space.md },
-  actions: { gap: space.sm, padding: space.lg },
-  card: {
-    gap: space.sm,
-    padding: space.xl,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
-  },
-  cardDanger: { backgroundColor: colors.dangerSoft },
-  cardTitle: { ...textStyles.headline, color: colors.ink },
-});

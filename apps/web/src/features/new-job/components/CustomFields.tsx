@@ -1,14 +1,8 @@
 // A job type's custom fields, built from their definitions (product spec F1: a new job type needs
 // no code). Text, number, yes/no or a list of options.
-import {
-  type FieldDefinition as Field,
-  optionalFields,
-  requiredFields,
-  type TypedFields,
-} from "@jovi/shared";
+import type { FieldDefinition as Field, TypedFields } from "@jovi/shared";
 import { ChoiceChips, DrawerPair, Input, Select } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import type { NewJobForm } from "../hooks/use-new-job";
 
 function CustomField({
   field,
@@ -22,7 +16,8 @@ function CustomField({
   onChange: (value: string | boolean) => void;
 }) {
   const name = `customFields.${field.key}`;
-  const common = { label: field.label, error, errorPath: name };
+  const label = field.required ? field.label : t("newJob.optionalField", { label: field.label });
+  const common = { label, error, errorPath: name };
   const typed = typeof value === "string" ? value : "";
   if (field.type === "boolean") {
     return (
@@ -84,17 +79,4 @@ export function FieldInputs({
   ));
   if (inputs.length === 0) return null;
   return inputs.length === 1 ? inputs : <DrawerPair>{inputs}</DrawerPair>;
-}
-
-/** The picked type's required fields, or its optional ones. */
-export function CustomFields({ form, required }: { form: NewJobForm; required: boolean }) {
-  const { draft, errors, jobType } = form;
-  return (
-    <FieldInputs
-      fields={required ? requiredFields(jobType) : optionalFields(jobType)}
-      values={draft.customFields}
-      errors={errors}
-      onChange={form.setCustomField}
-    />
-  );
 }

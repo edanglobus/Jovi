@@ -5,12 +5,13 @@ import {
   LegacyButton as Button,
   type Choice,
   ChoiceChips,
-  colors,
   radius,
   space,
   textStyles,
+  themed,
+  useColors,
 } from "@jovi/ui";
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import {
   dateChoices,
@@ -59,6 +60,8 @@ export function FilterSheet({
   /** iPhone only: the sheet has gone, so the next one can open. */
   onDismiss: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const dates: Choice<SavedDateRange>[] = dateChoices.map((value) => ({
     value,
     label: dateLabel(value, today),
@@ -137,7 +140,7 @@ export function FilterSheet({
                 value={toggle.saved || saveOn}
                 disabled={toggle.saved}
                 onValueChange={onSaveOn}
-                trackColor={{ true: colors.success, false: colors.separator }}
+                trackColor={{ true: colors.legacy.success, false: colors.legacy.separator }}
               />
             </View>
           ) : null}
@@ -160,7 +163,7 @@ export function FilterSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     maxHeight: "90%",
@@ -169,14 +172,14 @@ const styles = StyleSheet.create({
     paddingBottom: space.xxl,
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
     height: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.separator,
+    backgroundColor: colors.legacy.separator,
   },
   head: {
     flexDirection: "row",
@@ -185,12 +188,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space.sm,
   },
-  title: { ...textStyles.title2, color: colors.ink },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
   groups: { gap: space.lg },
   save: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  saveText: { ...textStyles.body, color: colors.ink, flex: 1 },
-  message: { ...textStyles.callout, color: colors.danger },
+  saveText: { ...textStyles.body, color: colors.legacy.ink, flex: 1 },
+  message: { ...textStyles.callout, color: colors.legacy.danger },
   buttons: { flexDirection: "row", gap: space.md },
   reset: { flex: 1 },
   show: { flex: 2 },
-});
+}));

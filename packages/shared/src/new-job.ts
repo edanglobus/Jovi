@@ -7,8 +7,6 @@ import type { CustomFieldList, CustomFields } from "./contract/jobs";
 import { oneLine } from "./control-characters";
 import type { FieldDefinition } from "./trade-packs";
 
-type TypeWithFields = { fields: readonly FieldDefinition[] } | undefined;
-
 /** `scheduled` is Pick a day; the name is older than Later today (B380) and saved in drafts. */
 export const whenChoices = ["now", "today", "scheduled"] as const;
 export type When = (typeof whenChoices)[number];
@@ -19,36 +17,25 @@ export const todayIn = (now: Date, timeZone: string): string => businessClock(no
 const isBlank = (value: string | boolean | null | undefined): boolean =>
   value == null || (typeof value === "string" && oneLine(value) === "");
 
-/** The picked type's fields shown right under Job type. */
-export const requiredFields = (jobType: TypeWithFields): FieldDefinition[] =>
-  (jobType?.fields ?? []).filter((field) => field.required);
-
-/** Its other fields, in the part under "Add price, notes or source". */
-export const optionalFields = (jobType: TypeWithFields): FieldDefinition[] =>
-  (jobType?.fields ?? []).filter((field) => !field.required);
-
 export interface MoreValues {
   price: string;
   /** null: the business's saved rate, not touched. Left out by a form with no Tax field. */
   tax?: string | null;
   aptNote: string;
   email: string;
-  notes: string;
   /** null: the job type's own length. */
   durationMinutes: number | null;
   leadSource: string | null;
   urgent: boolean;
-  customFields: Record<string, string | boolean>;
 }
 
-/** Is something typed in the part under "Add price, notes or source"? The type's length is not. */
-export const hasMoreValue = (values: MoreValues, jobType: TypeWithFields): boolean =>
-  [values.price, values.aptNote, values.email, values.notes].some((value) => !isBlank(value)) ||
+/** Is something typed in the part under "Add price, email or source"? The type's length is not. */
+export const hasMoreValue = (values: MoreValues): boolean =>
+  [values.price, values.aptNote, values.email].some((value) => !isBlank(value)) ||
   values.durationMinutes !== null ||
   (values.tax ?? null) !== null ||
   values.leadSource !== null ||
-  values.urgent ||
-  optionalFields(jobType).some((field) => !isBlank(values.customFields[field.key]));
+  values.urgent;
 
 /** Request fields that show in that part. */
 const MORE_PATHS = [
@@ -56,19 +43,13 @@ const MORE_PATHS = [
   "taxBasisPoints",
   "durationMinutes",
   "customerEmail",
-  "notes",
   "leadSource",
   "urgent",
 ];
 
 /** Is one of the problems (by request field) on a field of that part? */
-export const hasMoreProblem = (
-  errors: Readonly<Record<string, string>>,
-  jobType: TypeWithFields,
-): boolean =>
-  [...MORE_PATHS, ...optionalFields(jobType).map((field) => `customFields.${field.key}`)].some(
-    (path) => errors[path] !== undefined,
-  );
+export const hasMoreProblem = (errors: Readonly<Record<string, string>>): boolean =>
+  MORE_PATHS.some((path) => errors[path] !== undefined);
 
 /** Shown before More, in the API's order. */
 const FIRST_TYPES = 4;

@@ -176,17 +176,18 @@ describe("release gate", () => {
     );
   });
 
-  it("Given an environment's database schedule, when it is read, then only the frequent job follows it, dev has none and prod runs every 6 hours", () => {
+  it("Given an environment's database schedule, when it is read, then only the frequent job follows it, and dev (the pilot) and prod run every 6 hours", () => {
     const jobs = read("infra/terraform/modules/backup/jobs.tf");
     const stack = read("infra/terraform/stack/main.tf");
 
     assert.match(jobs, /frequent = \{\n\s+schedule = var\.database_schedule,/);
     assert.match(jobs, /var\.database_schedule == "" \? \{\} : \{\n\s+frequent = /);
-    assert.match(read("infra/terraform/envs/dev.tfvars"), /database_schedule\s+= ""/);
-    assert.match(
-      read("infra/terraform/envs/prod.tfvars"),
-      /database_schedule\s+= "7 \*\/6 \* \* \*"/,
-    );
+    for (const env of ["dev", "prod"]) {
+      assert.match(
+        read(`infra/terraform/envs/${env}.tfvars`),
+        /database_schedule\s+= "7 \*\/6 \* \* \*"/,
+      );
+    }
     assert.match(stack, /database_schedule\s+= var\.backup\.database_schedule/);
   });
 });

@@ -32,3 +32,25 @@ describe("techSheet average", () => {
     expect(averageOf([job("canceled", null), job("on_the_way", null)])).toBeNull();
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("techSheet with tax", () => {
+  const taxed = (amountCents: number, taxCents: number) => ({
+    ...job("done", amountCents),
+    taxCents,
+  });
+
+  it("R13. Given a tech with a taxed and an untaxed job, when built, then Tax and Total come after Amount and the average stays before tax", () => {
+    const sheet = techSheet([taxed(10000, 800), taxed(5000, 0)], totals, false);
+
+    expect(sheet.columns.slice(4)).toEqual(["Amount", "Tax", "Total", "Average"]);
+    expect(sheet.rows).toEqual([["Mike", 2, 2, 0, 150, 8, 158, 75]]);
+  });
+
+  it("R14. Given no taxed job, when built, then the sheet is exactly today's", () => {
+    const sheet = techSheet([taxed(5000, 0), job("canceled", null)], totals, false);
+
+    expect(sheet).toEqual(techSheet([job("done", 5000), job("canceled", null)], totals, false));
+    expect(sheet.columns).not.toContain("Tax");
+  });
+});

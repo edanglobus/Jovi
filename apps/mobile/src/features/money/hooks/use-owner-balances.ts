@@ -1,7 +1,7 @@
 // One business's balances by tech, for the owner (F5, B89). Read again each time the screen
 // shows, so a close or a settlement is there at once. A failed reload keeps the last list, but nothing
-// is settled from it (B711).
-import { codeOf } from "@jovi/shared";
+// is settled from it (B711). A refusal is the answer, so it takes the names and amounts away (B731).
+import { codeOf, isRefused, orRefused } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
@@ -15,9 +15,12 @@ export function useOwnerBalances(businessId: string, actions: readonly string[])
   const timeZone = useBusinessTimeZone(businessId);
   const query = useQuery({
     queryKey: balancesKey(businessId),
-    queryFn: async () =>
-      valueOrThrow(await askBalances((route, input) => api.call(route, input), businessId))
-        .balances,
+    queryFn: () =>
+      orRefused(
+        async () =>
+          valueOrThrow(await askBalances((route, input) => api.call(route, input), businessId))
+            .balances,
+      ),
   });
   const { refetch } = query;
   useFocusEffect(
@@ -33,12 +36,13 @@ export function useOwnerBalances(businessId: string, actions: readonly string[])
     errorCode,
     look: { actions, timeZone },
   });
+  const balances = isRefused(query.data) ? undefined : query.data;
   const { saved, canSend } =
-    query.data === undefined
+    balances === undefined
       ? { saved: null, canSend: false }
       : savedView({ errorCode, dataUpdatedAt: query.dataUpdatedAt }, offline, {
           timeZone,
           now: new Date(),
         });
-  return { query, view, saved, canSend };
+  return { query, balances, view, saved, canSend };
 }

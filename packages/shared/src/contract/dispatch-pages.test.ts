@@ -1,5 +1,5 @@
-// B654: the contract of the pages behind a job's link.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link/b654.md ("Pages")
+// B654, B655: the contract of the pages behind a job's link.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md and b655.md, "Pages")
 import { describe, expect, it } from "vitest";
 import { dispatchPages, jobLinkDigitsFormSchema, jobLinkTokenSchema } from "./dispatch-pages";
 import { pageRoutes } from "./routes";
@@ -7,13 +7,16 @@ import { pageRoutes } from "./routes";
 const TOKEN = `${"aB3_-".repeat(8)}xyz`;
 
 describe("the pages behind a job's link", () => {
-  it("Given the three pages, when the pages the API serves are read, then each is in them", () => {
+  it("Given the six pages, when the pages the API serves are read, then each is in them", () => {
     const served = pageRoutes as readonly unknown[];
 
     expect(dispatchPages.map((page) => `${page.method} ${page.path}`)).toEqual([
       "get /j/{token}",
       "post /j/{token}/accept",
       "post /j/{token}/decline",
+      "post /j/{token}/status",
+      "get /j/{token}/give-back",
+      "post /j/{token}/give-back",
     ]);
     expect(dispatchPages.filter((page) => !served.includes(page))).toEqual([]);
   });

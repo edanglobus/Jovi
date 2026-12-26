@@ -11,8 +11,10 @@ import {
   DEFAULT_LOCALE,
   formatDay,
   formatMoney,
+  isRefused,
   type ListedBalance,
   listBalances,
+  type Refused,
   weekdayName,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
@@ -101,7 +103,7 @@ export function balanceRows(balances: readonly ListedBalance[], look?: BalancesL
 }
 
 export type BalancesView = {
-  state: "loading" | "offline" | "failed" | "empty" | "ready";
+  state: "loading" | "offline" | "failed" | "refused" | "empty" | "ready";
   rows: BalanceRow[];
   /** The words for a state without rows; null when rows show. */
   message: string | null;
@@ -109,12 +111,13 @@ export type BalancesView = {
 
 /** Which state the Balances block shows. A failed reload keeps the last list. */
 export function balancesView(query: {
-  balances: readonly ListedBalance[] | undefined;
+  balances: readonly ListedBalance[] | Refused | undefined;
   isPending: boolean;
   errorCode: string | null;
   look?: BalancesLook;
 }): BalancesView {
   const { balances } = query;
+  if (isRefused(balances)) return { state: "refused", rows: [], message: t("money.refused") };
   if (balances === undefined) {
     const state = balanceState({ ...query, hasData: false });
     // balanceState never says ready without data; this only narrows the type for the message key.

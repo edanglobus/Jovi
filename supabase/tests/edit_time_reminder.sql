@@ -374,7 +374,8 @@ select results_eq(
   $$select count(*) > 0,
            bool_and(array(select jsonb_object_keys(n) order by 1)
                     = array['amount_cents', 'business_id', 'business_name', 'category', 'created_at',
-                            'id', 'job_id', 'job_number', 'job_title', 'read_at', 'user_id'])
+                            'id', 'job_id', 'job_number', 'job_title', 'read_at', 'tax_cents',
+                            'user_id'])
       from answers a, jsonb_array_elements(a.answer -> 'notifications') n
      where a.name = 'ann_page' and n ->> 'category' = 'job_reminder'$$,
   $$values (true, true)$$,

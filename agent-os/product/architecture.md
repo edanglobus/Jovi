@@ -125,6 +125,7 @@ the POST decides, through `jobs.decideEstimate` (app.ts). `jobs.save_estimate_de
 holders and the tech in its own transaction, through the door `messaging.notify_estimate_decided`.
 A job's link (B654, ADR 0024): `/j/{token}` for a person with no login. GET shows `dispatch.job_link_page`; the POSTs
 `accept` and `decline` run `accept_job_link` and `decline_job_link`, and the first right 4 digits tie one browser by cookie.
+In that browser the job shows until it is closed (B655): `status` runs `move_job_link`, `give-back` runs `give_back_job_link`.
 How an email ended (B532): the listener, or the queue item `messaging.estimate_email_failed` that a trigger
 on `platform.outbox` plans when `EstimateSent` fails for good, runs `messaging.settle_estimate_email`. It marks
 the estimate through `jobs.mark_estimate_email` and tells each `job.view_all` holder once.

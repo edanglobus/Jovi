@@ -4,16 +4,13 @@
 import {
   type ApiClient,
   type BusinessDetails,
-  createBusiness,
-  DEFAULT_TECH_PERCENT,
   isBusinessName,
   isTimeZone,
-  type JobType,
+  type MadeBusiness,
+  makeBusiness,
   oneLine,
   type TradePackKey,
   toUsPhone,
-  tradePackKeys,
-  tradePacks,
   updateBusinessDetails,
 } from "@jovi/shared";
 import type { TextKey } from "../../i18n";
@@ -48,68 +45,24 @@ export function browserTimeZone(): string | null {
   return zone && isTimeZone(zone) ? zone : null;
 }
 
-/** The pack these job types came from, or null when none has just these. */
-function packOf(jobTypes: readonly JobType[]): TradePackKey | null {
-  const has = new Set(jobTypes.map((one) => one.key));
-  const isThis = (pack: TradePackKey) =>
-    tradePacks[pack].jobTypes.length === has.size &&
-    tradePacks[pack].jobTypes.every((one) => has.has(one.key));
-  return tradePackKeys.find(isThis) ?? null;
-}
-
 export type NewBusinessResult =
-  /** `savedPack`: an earlier try saved this other trade, and the API keeps the first. */
-  | { kind: "done"; savedPack: TradePackKey | null }
+  | Exclude<MadeBusiness, { kind: "failed" }>
   /** `isMade`: the business is there, so its trade can't change any more. */
-  | { kind: "failed"; error: TextKey; isMade: boolean }
-  /** The id is someone else's: the next try needs a new one. */
-  | { kind: "id_taken" };
+  | { kind: "failed"; error: TextKey; isMade: boolean };
 
-const failed = (isMade: boolean): NewBusinessResult => ({
-  kind: "failed",
-  error: "setUp.failed",
-  isMade,
-});
-
-/**
- * Makes the business of a checked form. A retry sends the same `id`: the API answers the saved one,
- * so there is never a second.
- */
+/** `makeBusiness` of `@jovi/shared`, with the web's words. */
 export async function saveNewBusiness(
   api: Api,
   refresher: SessionRefresher,
   input: { form: BusinessForm; id: string; trade: TradePackKey; timeZone: string | null },
 ): Promise<NewBusinessResult> {
-  const name = oneLine(input.form.name);
-  const phone = toUsPhone(input.form.phone);
-  if (input.timeZone === null || phone === null) return failed(false);
-  const created = await api.call(createBusiness, {
-    body: {
-      id: input.id,
-      name,
-      timeZone: input.timeZone,
-      tradePack: input.trade,
-      defaultTechPercent: DEFAULT_TECH_PERCENT,
-    },
-  });
-  if (!created.ok) {
-    const { code } = created.error;
-    if (code === "business_id_taken") return { kind: "id_taken" };
-    // On purpose every other error is the retry line: never show the server's reason.
-    return code === "business_limit_reached"
-      ? { kind: "failed", error: "setUp.limitReached", isMade: false }
-      : failed(false);
-  }
-  // The token must hold the business before PATCH (`business.manage` is read from it).
-  if (!(await refresher.refreshSession())) return failed(true);
-  const isRenamed = created.value.business.name !== name;
-  const saved = await api.call(updateBusinessDetails, {
-    params: { businessId: input.id },
-    body: { ...(isRenamed && { name }), phone },
-  });
-  if (!saved.ok) return failed(true);
-  const pack = packOf(created.value.jobTypes);
-  return { kind: "done", savedPack: pack === input.trade ? null : pack };
+  const { form, ...rest } = input;
+  const made = await makeBusiness(api, () => refresher.refreshSession(), { ...form, ...rest });
+  if (made.kind !== "failed") return made;
+  const { code, isMade } = made;
+  // On purpose every other error is the retry line: never show the server's reason.
+  const error = code === "business_limit_reached" ? "setUp.limitReached" : "setUp.failed";
+  return { kind: "failed", error, isMade };
 }
 
 /**

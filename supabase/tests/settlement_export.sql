@@ -164,7 +164,7 @@ select is(
   'its jobs come closed newest first, with their job type');
 select is((analytics.settlement_export(pg_temp.id('0a'), pg_temp.id('51')) #> '{jobs,1}') - 'closed_at',
   jsonb_build_object('id', pg_temp.id('c1'), 'job_type', 'Car lockout', 'customer_name', 'Carla',
-                     'amount_cents', 18375, 'move_cents', 6350),
+                     'amount_cents', 18375, 'tax_cents', 0, 'move_cents', 6350),
   'a job carries its customer, its amount and the sum of its settled moves');
 select is(analytics.settlement_export(pg_temp.id('0a'), pg_temp.id('51')) -> 'settlement',
   (select (ledger.settlement_view(pg_temp.id('0a'), pg_temp.id('51')) -> 'settlement')),

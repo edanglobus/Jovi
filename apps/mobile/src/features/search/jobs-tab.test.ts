@@ -723,3 +723,19 @@ describe("permissions", () => {
     expect(row).toMatchObject({ line: "3:00 PM, no tech yet", button: null });
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("Jobs tab: tax", () => {
+  it("R24. Given a done row with tax on the Jobs tab, then it shows amount + tax; an open row its quote as before", () => {
+    const done = job({ status: "done", amountCents: 10000, taxCents: 825 });
+    const older = job({ id: "older", status: "done", amountCents: 10000 });
+    const open = job({ id: "open", quotedPriceCents: 13000, taxCents: null });
+    const zone = { ...view(tech), timeZone: ctx.timeZone };
+
+    const shared = jobGroups(page([done, older, open]), view()).flatMap((group) => group.rows);
+    const own = ownRows([done, older, open], zone);
+
+    expect(shared.map((row) => row.amount)).toEqual(["$108.25", "$100", "Quote $130"]);
+    expect(own.map((row) => row.amount)).toEqual(["$108.25", "$100", null]);
+  });
+});

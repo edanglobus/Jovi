@@ -19,6 +19,7 @@ import { t } from "../../i18n";
 import {
   askSettleUps,
   canOpenSettleUps,
+  type SettleUpsState,
   settleUpPeriod,
   settleUpRoute,
   shortDay,
@@ -210,19 +211,22 @@ export function pastSection(input: {
 
 // --- States ---
 
-export type MySettleUpsState = "loading" | "offline" | "failed" | "empty" | "ready";
+export type MySettleUpsState = SettleUpsState;
 
 /**
  * One state for the screen, from the balance and settle-ups reads (undefined until loaded). A
  * failed name or settle-up day only drops its words, so it is not asked here.
  */
 export function mySettleUpsState(input: {
+  /** Either read was refused: neither shows. */
+  refused?: boolean;
   isPending: boolean;
   errorCode: string | null;
   offline: boolean;
   balanceCents: number | undefined;
   settleUpCount: number | undefined;
 }): MySettleUpsState {
+  if (input.refused) return "refused";
   if (input.balanceCents !== undefined && input.settleUpCount !== undefined) {
     return input.balanceCents === 0 && input.settleUpCount === 0 ? "empty" : "ready";
   }
@@ -253,6 +257,8 @@ export function mySettleUpsStateCard(state: MySettleUpsState): MySettleUpsStateC
         body: t("mySettleUps.failedBody"),
         action: t("mySettleUps.retry"),
       };
+    case "refused":
+      return { title: t("settleUps.refused"), body: null, action: t("mySettleUps.retry") };
     case "empty":
       return { ...myEmpty(), action: null };
     case "ready":

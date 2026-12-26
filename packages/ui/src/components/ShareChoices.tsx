@@ -22,11 +22,24 @@ export interface ShareChoicesProps {
   };
   onPick: (choice: ShareChoice) => void;
   onStep: (step: 1 | -1) => void;
+  /** While a save is on its way. */
+  disabled?: boolean;
 }
 
-export function ShareChoices({ label, follow, custom, onPick, onStep }: ShareChoicesProps) {
+export function ShareChoices({
+  label,
+  follow,
+  custom,
+  onPick,
+  onStep,
+  disabled = false,
+}: ShareChoicesProps) {
   return (
-    <View role="radiogroup" aria-label={label} className="gap-2">
+    <View
+      role="radiogroup"
+      aria-label={label}
+      className={`gap-2 ${disabled ? "opacity-50" : "opacity-100"}`}
+    >
       {label ? (
         <Text aria-hidden className="font-sans text-label font-[500] text-text-secondary">
           {label}
@@ -36,24 +49,26 @@ export function ShareChoices({ label, follow, custom, onPick, onStep }: ShareCho
         label={follow.label}
         line={follow.detail ?? null}
         picked={follow.picked}
+        disabled={disabled}
         onPress={() => onPick("follow")}
       />
       <Choice
         label={custom.label}
         line={custom.hint}
         picked={custom.picked}
+        disabled={disabled}
         onPress={() => onPick("custom")}
       >
         {custom.picked ? (
           <View className="ms-auto flex-row items-center px-1.5">
-            <Step sign="−" name={custom.less} onPress={() => onStep(-1)} />
+            <Step sign="−" name={custom.less} disabled={disabled} onPress={() => onStep(-1)} />
             <Text
               aria-live="polite"
               className="min-w-11 text-center font-sans text-title tabular-nums text-text-primary"
             >
               {`${custom.percent}%`}
             </Text>
-            <Step sign="+" name={custom.more} onPress={() => onStep(1)} />
+            <Step sign="+" name={custom.more} disabled={disabled} onPress={() => onStep(1)} />
           </View>
         ) : null}
       </Choice>
@@ -65,12 +80,13 @@ type ChoiceProps = {
   label: string;
   line: string | null;
   picked: boolean;
+  disabled: boolean;
   onPress: () => void;
   /** Beside the radio, not in it: a radio is read as one thing. It goes under when narrow. */
   children?: ReactNode;
 };
 
-function Choice({ label, line, picked, onPress, children }: ChoiceProps) {
+function Choice({ label, line, picked, disabled, onPress, children }: ChoiceProps) {
   return (
     <View
       className={`flex-row flex-wrap items-center rounded-card border bg-bg-surface ${picked ? "border-border-brand" : "border-border-default"}`}
@@ -79,6 +95,8 @@ function Choice({ label, line, picked, onPress, children }: ChoiceProps) {
       <Pressable
         role="radio"
         aria-checked={picked}
+        aria-disabled={disabled}
+        disabled={disabled}
         onPress={onPress}
         className="min-h-12 shrink grow basis-40 flex-row items-center gap-3 px-3.5 py-3"
       >
@@ -98,11 +116,15 @@ function Choice({ label, line, picked, onPress, children }: ChoiceProps) {
   );
 }
 
-function Step({ sign, name, onPress }: { sign: string; name: string; onPress: () => void }) {
+type StepProps = { sign: string; name: string; disabled: boolean; onPress: () => void };
+
+function Step({ sign, name, disabled, onPress }: StepProps) {
   return (
     <Pressable
       role="button"
       aria-label={name}
+      aria-disabled={disabled}
+      disabled={disabled}
       onPress={onPress}
       className="size-11 items-center justify-center"
     >

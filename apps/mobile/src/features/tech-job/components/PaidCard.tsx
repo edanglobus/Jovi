@@ -1,6 +1,7 @@
 // Close the job, the first card (design/v4/ux-review/phone-close-job.png): the price, the tax
 // on top, how they paid, and who has the money now.
-import { AmountInput, Card, Input, Segmented, space } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { AmountInput, Card, Input, Segmented } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { type CloseForm, howOf, pickHow, pickMethod, pickPaidTo, typedAmount } from "../close-form";
@@ -91,4 +92,4 @@ export function PaidCard({
   );
 }
 
-const styles = StyleSheet.create({ fields: { gap: space.lg } });
+const styles = StyleSheet.create({ fields: { gap: tokens.space[4] } });

@@ -1,21 +1,22 @@
 // The panel of Settings, Job types (B475): one job type open for typing, or a new one; one save at a
-// time; and Stop offering. The save is `features/ui`'s job-type-save.ts.
-import type { JobType } from "@jovi/shared";
-import { useRef, useState } from "react";
-import { getApi } from "../../../api";
-import type { TextKey } from "../../../i18n";
+// time; and Stop offering. The checks and the save are shared.
 import {
+  type JobType,
+  type JobTypeFailure,
   type JobTypeLines,
   type JobTypeSaveResult,
+  linesOf,
   NOTHING_UNSURE,
   percentText,
   type SavedJobType,
   saveJobType,
   stopOffering,
   type TypedJobType,
+  typedOf,
   type Unsure,
-} from "../../ui";
-import { linesOf, typedOf } from "../job-types";
+} from "@jovi/shared";
+import { useRef, useState } from "react";
+import { getApi } from "../../../api";
 import type { JobTypesReads } from "./use-job-types";
 
 type Panel = {
@@ -30,7 +31,7 @@ type Panel = {
   isChecked: boolean;
   /** Lines from the API's answer, until the next change. */
   refused: JobTypeLines;
-  failure: TextKey | null;
+  failure: JobTypeFailure | null;
   /** Save can't help any more. */
   isOver: boolean;
   /** Its row is gone, so the focus can't go back there. */
@@ -58,7 +59,7 @@ const withoutShare = (panel: Panel): Panel => ({
   typed: { ...panel.typed, isOwnShare: false, percent: "" },
 });
 
-type StopCheck = { failure: TextKey | null };
+type StopCheck = { failure: JobTypeFailure | null };
 
 export function useJobTypePanel(businessId: string, seesShare: boolean, reads: JobTypesReads) {
   // Kept after closing: the panel slides out with its words.
@@ -156,7 +157,7 @@ export function useJobTypePanel(businessId: string, seesShare: boolean, reads: J
       if (end !== "stopped" && end !== "changed") return setStopCheck({ failure: end });
       setStopCheck(null);
       if (end === "changed") {
-        return update({ failure: "settings.jobTypes.changed", isOver: true });
+        return update({ failure: "changed", isOver: true });
       }
       update({ isStopped: true });
       setOpen(false);

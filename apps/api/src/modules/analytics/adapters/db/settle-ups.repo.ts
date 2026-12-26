@@ -63,6 +63,8 @@ const jobRow = z
     closed_at: utcTime.nullable(),
     payment_method: z.enum(paymentMethods).nullable(),
     amount_cents: z.int().nullable(),
+    // Left out by a database from before B721.
+    tax_cents: z.int().nullish(),
     status: z.string(),
     parts_paid_cents: z.int(),
     tech_share_cents: z.int().nullable(),
@@ -74,6 +76,7 @@ const jobRow = z
     closedAt: j.closed_at,
     paymentMethod: j.payment_method,
     amountCents: j.amount_cents,
+    taxCents: j.tax_cents,
     status: j.status,
     partsPaidCents: j.parts_paid_cents,
     techShareCents: j.tech_share_cents,

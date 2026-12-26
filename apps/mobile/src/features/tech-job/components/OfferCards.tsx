@@ -1,8 +1,9 @@
 // The open offers on top of a tech's Today, a card each with Pass and Accept job (B352). The answer
 // stays on Today; a tap on the words opens the offer's page. Rules in ../today-offers.ts.
-import { Button, FormNote, StateCard } from "@jovi/ui";
+import { Button, FormNote } from "@jovi/ui";
 import { useState } from "react";
 import { t } from "../../../i18n";
+import { ReadNote } from "../../shell";
 import type { useTodayOffers } from "../hooks/use-today-offers";
 import { CardButtons, TodayCard } from "./TodayCard";
 
@@ -13,12 +14,7 @@ export function OfferCards({ offers }: { offers: Offers }) {
   return (
     <>
       {problem ? (
-        <StateCard
-          inline
-          tone="neutral"
-          title={problem.text}
-          action={{ label: problem.action, onPress: refetch }}
-        />
+        <ReadNote text={problem.text} retry={{ label: problem.action, onPress: refetch }} />
       ) : null}
       {line ? <FormNote announce>{line}</FormNote> : null}
       {cards.map((card) => (

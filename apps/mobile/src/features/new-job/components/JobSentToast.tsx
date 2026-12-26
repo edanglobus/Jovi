@@ -1,9 +1,9 @@
 // "Job sent · Offered to 3 · waiting" (design owner-companion-new-job, Today / Job sent) or "Added for Bright
 // Home Services" (B436) above the tab bar, with Undo on the right. Undo rules live in ../sent-toast.ts (B233).
-import { colors, radius, space, textStyles } from "@jovi/ui";
+import { radius, space, textStyles, themed } from "@jovi/ui";
 import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { api } from "../../auth";
 import { isGoodNews, readAgain, sentToast } from "../sent-toast";
@@ -17,6 +17,7 @@ export function JobSentToast({
 }: {
   shownIn: readonly ((businessId: string) => QueryKey)[];
 }) {
+  const styles = useStyles();
   const view = useSyncExternalStore(sentToast.listen, sentToast.read);
   const queryClient = useQueryClient();
   if (!view) return null;
@@ -45,7 +46,7 @@ export function JobSentToast({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   toast: {
     position: "absolute",
     start: space.xl,
@@ -56,10 +57,12 @@ const styles = StyleSheet.create({
     gap: space.md,
     padding: space.lg,
     borderRadius: radius.lg,
-    backgroundColor: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.stage.line,
+    backgroundColor: colors.stage.back,
   },
-  check: { ...textStyles.headline, color: colors.success },
-  text: { ...textStyles.callout, color: colors.surface, flex: 1 },
-  undo: { ...textStyles.headline, color: colors.surface },
+  check: { ...textStyles.headline, color: colors.stage.success },
+  text: { ...textStyles.callout, color: colors.stage.words, flex: 1 },
+  undo: { ...textStyles.headline, color: colors.stage.words },
   dim: { opacity: 0.5 },
-});
+}));

@@ -1,11 +1,12 @@
 import "@jovi/ui/styles.css";
-import { colors, StartPage, space } from "@jovi/ui";
-import { type ErrorBoundaryProps, Stack } from "expo-router";
+import { StartPage, space, themed, useColors, useLook } from "@jovi/ui";
+import { type ErrorBoundaryProps, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
+import { isAlwaysLight, useLookOnPhone } from "../features/appearance";
 import { useShellScreen } from "../features/auth";
 import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
@@ -26,7 +27,11 @@ export default function RootLayout() {
   const screen = useShellScreen();
   useOfferPresses(useOpenOffer(screen === "tabs"));
   usePushTaps(screen === "tabs");
+  useLookOnPhone(isAlwaysLight({ path: usePathname(), screen }));
+  const { bg } = useColors();
+  const look = useLook();
   // The same picture as the start screen in app.json, so nothing jumps while the session loads.
+  // The phone's start screen is always light; in Dark this page is already dark.
   if (screen === "loading") {
     return (
       <StartPage
@@ -38,8 +43,9 @@ export default function RootLayout() {
   }
   return (
     <QueryProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <StatusBar style={look === "dark" ? "light" : "dark"} />
+      {/* The color behind a page while it slides in. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg.page } }}>
         <Stack.Screen name="index" />
         {/* A join link opens it signed in or out (B38). */}
         <Stack.Screen name="join" />
@@ -48,6 +54,7 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="set-up" />
           <Stack.Screen name="new-job" options={fullSheetOptions(Platform.OS)} />
           <Stack.Screen name="add-job" options={fullSheetOptions(Platform.OS)} />
           <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
@@ -66,6 +73,8 @@ export default function RootLayout() {
           <Stack.Screen name="insights/index" />
           <Stack.Screen name="insights/techs/[techId]" />
           <Stack.Screen name="insights/parts/[part]" />
+          <Stack.Screen name="insights/customers" />
+          <Stack.Screen name="insights/call-again" />
           <Stack.Screen name="my-month" />
           <Stack.Screen name="my-week" />
           <Stack.Screen name="history/index" />
@@ -83,6 +92,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="login-security" />
           <Stack.Screen name="help" />
+          <Stack.Screen name="appearance" />
           <Stack.Screen name="business/[businessId]/index" />
           <Stack.Screen name="business/[businessId]/[part]" />
           <Stack.Screen name="job-types/[businessId]" />
@@ -103,6 +113,7 @@ export default function RootLayout() {
 // Expo Router shows this when a screen crashes, instead of a white screen.
 // Sentry (@sentry/react-native) will report the error here once it is set up (ADR 0005).
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  const styles = useStyles();
   return (
     <View style={styles.screen}>
       <AppLogo collapsed size={64} />
@@ -115,23 +126,23 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   screen: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: space.md,
     padding: space.xxl,
-    backgroundColor: colors.background,
+    backgroundColor: colors.legacy.background,
   },
-  title: { fontSize: 20, fontWeight: "600", color: colors.ink },
-  body: { fontSize: 16, color: colors.inkMuted },
+  title: { fontSize: 20, fontWeight: "600", color: colors.legacy.ink },
+  body: { fontSize: 16, color: colors.legacy.inkMuted },
   button: {
     minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: space.xxl,
     borderRadius: 12,
-    backgroundColor: colors.accentFill,
+    backgroundColor: colors.legacy.accentFill,
   },
-  buttonText: { fontSize: 16, color: colors.accentFillInk, fontWeight: "600" },
-});
+  buttonText: { fontSize: 16, color: colors.legacy.accentFillInk, fontWeight: "600" },
+}));

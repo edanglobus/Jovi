@@ -11,6 +11,8 @@ type Props = {
   title: string;
   /** One line under the title. */
   why?: string;
+  /** How far a flow of a few steps is (setup). */
+  steps?: { label: string; value: number; max: number };
   /** A save that did not work. */
   problem?: string | null;
   /** None: there is nothing to save here. */
@@ -18,7 +20,7 @@ type Props = {
   children: ReactNode;
 };
 
-export function EditPage({ back, title, why, problem, save, children }: Props) {
+export function EditPage({ back, title, why, steps, problem, save, children }: Props) {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView
@@ -27,7 +29,13 @@ export function EditPage({ back, title, why, problem, save, children }: Props) {
       // The home bar's room under Save is under the keyboard then.
       keyboardVerticalOffset={-bottom}
     >
-      <TabPage title={title} {...(why && { subtitle: why })} back={back} topInset={top}>
+      <TabPage
+        title={title}
+        {...(why && { subtitle: why })}
+        {...(steps && { steps })}
+        back={back}
+        topInset={top}
+      >
         <ScrollView
           style={styles.fill}
           contentContainerStyle={styles.content}

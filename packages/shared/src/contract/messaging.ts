@@ -104,8 +104,14 @@ export const listedNotificationSchema = notificationSchema.extend({
     .int()
     .nullable()
     .describe(
-      "The closed job's amount on a job_closed row, only for a caller with balance.view_all; null otherwise (B218)",
+      "The closed job's amount before tax on a job_closed row, only for a caller with balance.view_all; null otherwise (B218)",
     ),
+  taxCents: z
+    .int()
+    .min(0)
+    .nullable()
+    .optional()
+    .describe("The tax on top of amountCents, null when that is; left out by an API before B721"),
   exportId: z.uuid().nullable().describe("The export a tap opens; null when it is not about one"),
   addedJob: z
     .object({

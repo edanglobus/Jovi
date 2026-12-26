@@ -5,13 +5,16 @@ import { mount, press, readAloud } from "../../testing/phone";
 import { ShareChoices } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
+vi.mock("react-native", async (load) =>
+  (await import("../../testing/phone")).keepPhoneProps(await load<object>()),
+);
 
 const LESS = "Less 1 percent";
 const MORE = "More 1 percent";
 const byName = (host: HTMLElement, name: string) =>
   host.querySelector<HTMLElement>(`[aria-label="${name}"]`);
 
-function show(picked: "follow" | "custom") {
+function show(picked: "follow" | "custom", disabled = false) {
   const onPick = vi.fn();
   const onStep = vi.fn();
   const view = mount(
@@ -31,6 +34,7 @@ function show(picked: "follow" | "custom") {
       }}
       onPick={onPick}
       onStep={onStep}
+      disabled={disabled}
     />,
   );
   return { ...view, onPick, onStep };
@@ -49,6 +53,19 @@ describe("@jovi/ui ShareChoices", () => {
     expect(view.onStep.mock.calls).toEqual([[-1], [1]]);
     expect(view.onPick).not.toHaveBeenCalled();
     expect(view.host.textContent).toContain("41%");
+    view.done();
+  });
+
+  it("Given a save on its way (`disabled`), then the choices, − and + look and are off, and a press does nothing", () => {
+    const view = show("custom", true);
+    const parts = [...view.all("radio"), byName(view.host, LESS), byName(view.host, MORE)];
+
+    for (const part of parts) press(part as HTMLElement);
+
+    expect(parts.map((part) => part?.getAttribute("aria-disabled"))).toEqual(Array(4).fill("true"));
+    expect(view.one("radiogroup").getAttribute("data-class")).toContain("opacity-50");
+    expect(view.onPick).not.toHaveBeenCalled();
+    expect(view.onStep).not.toHaveBeenCalled();
     view.done();
   });
 

@@ -3,13 +3,14 @@
 // the owner's Insights. My month's use of them: insights-charts.test.tsx. New props:
 // - BarList rows: `count?` { text, words } beside the name, `lineEnd?` { text, isBest? }, `mark?` 0 to 1
 // - ColumnChart `isStacked?` and the tone "striped"; ProgressBar `steps?`, as the web
+// - ColumnChart bars: `number?`, drawn inside a stacked part with room (B465, 2026-12-26-1610-phone-customers-back)
 // - HeatGrid `columns` (the days), `rows` (two hours each) { label, cells { size, title }[] }[]; HeatLegend `from`, `to`
 // - OutlineChart `look` "bars" | "line"
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keepPhoneProps, mount, readAloud } from "../testing/phone";
+import { keepPhoneProps, mount, readAloud, textElement } from "../testing/phone";
 import * as door from "./index";
 
 /** The person's screen and text size; react-native-web always says 1. */
@@ -99,6 +100,49 @@ describe("phone chart parts for the owner", () => {
 
     expect(list.shown).toContain("December: $19,065 charged");
     expect(list.html).toMatch(/<svg\b/);
+  });
+
+  it("Given `ColumnChart` stacked with a number in each part, then it is drawn inside in dark, and the column's words are still what is read aloud", () => {
+    const title = "December: Came back 20, New 67";
+    const Columns = part("ColumnChart");
+    const parts = [
+      { id: "back", tone: "solid", size: 0.2, number: "20" },
+      { id: "new", tone: "gray", size: 0.66, number: "67" },
+    ];
+
+    const view = mount(<Columns columns={[{ ...column, title, bars: parts }]} isStacked />);
+    const numbers = ["20", "67"].map((text) => textElement(view.host, text));
+    const looks = numbers.map((one) => [
+      one.getAttribute("data-class"),
+      one.closest('[style*="height"]')?.getAttribute("style"),
+    ]);
+    const said = readAloud(view.host);
+    view.done();
+
+    for (const [look] of looks) expect(look).toContain("text-text-primary");
+    // Inside its own part, which keeps the height of its size.
+    expect(looks.map(([, style]) => style)).toEqual([
+      expect.stringContaining("height: 32px"),
+      expect.stringContaining("height: 105.6px"),
+    ]);
+    expect(said).toContain(title);
+    expect(said).not.toMatch(/\b20\b.*\b20\b/);
+  });
+
+  it("Given a part too low for its number, then it has none, and the column's words still say it", () => {
+    const title = "December: Came back 3, New 67";
+    const low = [
+      { id: "back", tone: "solid", size: 0.03, number: "3" },
+      { id: "new", tone: "gray", size: 0.66, number: "67" },
+    ];
+
+    const { shown, said } = draw("ColumnChart", {
+      columns: [{ ...column, title, bars: low }],
+      isStacked: true,
+    });
+
+    expect(shown).toBe("67Dec");
+    expect(said).toContain(title);
   });
 
   it("Given `ProgressBar` with steps, then it has one piece for each, 3 of 10 full, and still says 3 of 10", () => {

@@ -1,8 +1,7 @@
 // A customer's receipt with an example job (B474), in Settings and setup (B322). Only for the eye: put
 // it in an `aria-hidden` box.
-import { businessClock, DEFAULT_LOCALE, EXAMPLE_JOB, formatDay } from "@jovi/shared";
+import { businessClock, DEFAULT_LOCALE, EXAMPLE_JOB, formatDay, priceText } from "@jovi/shared";
 import { t } from "../../i18n";
-import { priceText } from "./job-type";
 import { LogoTile } from "./LogoTile";
 
 export function ReceiptPreview({

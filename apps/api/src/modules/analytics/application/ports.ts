@@ -90,7 +90,12 @@ export interface OwnerSums {
     jobPercent: number | null;
     jobTypePercent: number | null;
     techPercent: number | null;
+    /** The job's own tax rate, and if the business splits the tax. Left out by a database from before B721. */
+    taxBasisPoints?: number | null | undefined;
+    techSharesTax?: boolean | undefined;
   }[];
+  /** The tax of the month's done jobs (B721); null for one tech. */
+  taxToHandOverCents?: number | null | undefined;
   /** Jobs done ever by the business. */
   jobsEver: number;
   /** All of them while there are few; empty after that. closedAt is an ISO time in UTC. */
@@ -244,6 +249,7 @@ export interface SettlementForExport {
     jobType: string;
     customerName: string | null;
     amountCents: number | null;
+    taxCents?: number | null | undefined;
     moveCents: number;
   }[];
 }

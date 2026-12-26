@@ -1,5 +1,5 @@
 // One settle-up and its Export button.
-import { codeOf } from "@jovi/shared";
+import { codeOf, isRefused, orRefused } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, isOffline, valueOrThrow } from "../../auth";
 import { shareDeviceNow } from "../../shell";
@@ -8,25 +8,28 @@ import { askSettleUp, runSettleUpExport, settleUpExportState, settleUpsState } f
 export function useSettleUp(businessId: string, settlementId: string) {
   const one = useQuery({
     queryKey: ["settleUp", businessId, settlementId],
-    queryFn: async () => valueOrThrow(await askSettleUp(api.call, businessId, settlementId)),
+    // A refusal is the answer, so it takes the settle-up and its Export away (B731).
+    queryFn: () =>
+      orRefused(async () => valueOrThrow(await askSettleUp(api.call, businessId, settlementId))),
   });
+  const detail = isRefused(one.data) ? undefined : one.data;
   const run = useMutation({
     mutationFn: async () => {
-      if (!one.data) return;
+      if (!detail) return;
       // Before the API call: an answer that lands after this person left shares nothing.
       const device = shareDeviceNow();
       await runSettleUpExport(
         async (route, input) => valueOrThrow(await api.call(route, input)),
-        one.data,
+        detail,
         businessId,
         device,
       );
     },
   });
   return {
-    detail: one.data,
+    detail,
     state: settleUpsState({
-      items: one.data ? [one.data] : undefined,
+      items: one.data && (isRefused(one.data) ? one.data : [one.data]),
       isPending: one.isPending,
       errorCode: codeOf(one.error),
       offline: isOffline(one.error),

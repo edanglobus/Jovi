@@ -3,16 +3,16 @@
 // opens their own one from My settle-ups (B317), with the words from their side.
 import {
   LegacyButton as Button,
-  colors,
   IconButton,
   radius,
   StateCard,
   space,
   textStyles,
+  themed,
 } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -58,6 +58,7 @@ function SettleUp({
   settlementId: string;
   techUserId: string | null;
 }) {
+  const styles = useStyles();
   const router = useRouter();
   const one = useSettleUp(businessId, settlementId);
   const businessName = useBusinessName(techUserId ?? "", businessId, techUserId !== null);
@@ -166,6 +167,15 @@ function NotLoaded({ state, retry }: { state: SettleUpsState; retry: () => void 
       />
     );
   }
+  if (state === "refused") {
+    return (
+      <StateCard
+        tone="neutral"
+        title={t("settleUps.refused")}
+        action={{ label: t("history.retry"), onPress: retry }}
+      />
+    );
+  }
   return (
     <StateCard
       tone="danger"
@@ -199,8 +209,8 @@ function ExportError({ state }: { state: SettleUpExportState }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   backRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -209,21 +219,21 @@ const styles = StyleSheet.create({
   },
   content: { gap: space.md, padding: space.lg },
   bottom: { padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.ink },
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
   card: {
     paddingHorizontal: space.lg,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: space.sm },
   jobRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
-  separated: { borderTopWidth: 1, borderTopColor: colors.separator },
+  separated: { borderTopWidth: 1, borderTopColor: colors.legacy.separator },
   rowText: { flex: 1, gap: space.xs },
-  body: { ...textStyles.body, color: colors.ink },
-  headline: { ...textStyles.headline, color: colors.ink },
-  link: { ...textStyles.headline, color: colors.accent },
-  chevron: { ...textStyles.body, color: colors.inkFaint },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  body: { ...textStyles.body, color: colors.legacy.ink },
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  link: { ...textStyles.headline, color: colors.legacy.accent },
+  chevron: { ...textStyles.body, color: colors.legacy.inkFaint },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

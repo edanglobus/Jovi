@@ -136,7 +136,7 @@ export function useNewJob({
 
   const jobTypes = useQuery({ ...jobTypesQuery(businessId), enabled: businessId !== "" });
   const jobType: JobType | undefined = jobTypes.data?.find((one) => one.id === draft.jobTypeId);
-  const hasMore = hasMoreValue(draft, jobType);
+  const hasMore = hasMoreValue(draft);
   const moreOpen = morePressed ?? hasMore;
 
   /** A made job's draft is gone for good: keeping it would offer to make that job again. */
@@ -214,7 +214,7 @@ export function useNewJob({
   const refuse = (problems: FieldErrors) => {
     setErrors(problems);
     if (Object.keys(problems).length === 0) return;
-    if (hasMoreProblem(problems, jobType)) setMorePressed(true);
+    if (hasMoreProblem(problems)) setMorePressed(true);
     setRefusals((count) => count + 1);
   };
 

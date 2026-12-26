@@ -1,9 +1,9 @@
 // The picture beside setup step 3 (B322): New job on a phone, with the ticked job types.
-import { centsOfText } from "@jovi/shared";
+import { centsOfText, priceLine } from "@jovi/shared";
 import { PhoneFrame } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
-import { priceLine, usualPrice } from "../../ui";
+import { usualPrice } from "../../ui";
 import { isOffered, type JobTypeRow, type RowText } from "../job-types-steps";
 
 const CHIPS = 3;

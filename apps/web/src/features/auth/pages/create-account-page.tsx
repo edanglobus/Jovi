@@ -73,6 +73,7 @@ function SignUpFormFields({ step, signUp }: { step: SignUpFormStep; signUp: Crea
       />
       <PhoneInput
         label={t("signUp.phone")}
+        countries={{ label: t("phone.country") }}
         size="lg"
         value={form.phone}
         onValueChange={signUp.setPhone}

@@ -1,15 +1,20 @@
-// The page behind a job's link (B654): GET /j/{token}, POST its accept and decline. HTML, no login,
-// outside /v1. The token in the address and a cookie of the browser are the only proof, so neither
-// is ever logged: the access log keeps the route pattern only. GET changes nothing in the database,
-// as preview robots open links.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link/b654.md
+// The page behind a job's link: GET /j/{token}, POST its accept and decline (B654), its status, and
+// the give-back page with its POST (B655). HTML, no login, outside /v1. The token in the address and
+// a cookie of the browser are the only proof, so neither is ever logged: the access log keeps the
+// route pattern only. GET changes nothing in the database, as preview robots open links.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md)
 import { createHash } from "node:crypto";
 import {
   acceptJobLink,
   declineJobLink,
+  giveBackJobLink,
   jobLinkDigitsFormSchema,
+  jobLinkGiveBackFormSchema,
+  jobLinkStatusFormSchema,
   jobLinkTokenSchema,
   MAX_PAGE_BODY_BYTES,
+  moveJobLink,
+  showGiveBack,
   showJobLink,
 } from "@jovi/shared";
 import type { Context, Hono } from "hono";
@@ -27,7 +32,9 @@ import {
 import type { ErrorReporter } from "../../../../platform/monitoring";
 import type { JobLinkPage } from "../../application/job-link-page";
 import type { LinkPageState, LinkPageView } from "../../application/ports";
-import { type DigitsForm, linkPageHtml, messageHtml, plain } from "./job-link.html";
+import { linkPageHtml, type PageForm, plain } from "./job-link.html";
+import { giveBackHtml, tooLateHtml } from "./job-link-details.html";
+import { messageHtml } from "./job-link-shell.html";
 
 export interface DispatchPagesDeps {
   jobLinkPage: JobLinkPage;
@@ -83,12 +90,34 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
     c: Context<AppEnv>,
     token: string,
     view: LinkPageView,
-    { status, ...form }: { status?: PageStatus } & Omit<DigitsForm, "path"> = {},
+    { status, ...form }: { status?: PageStatus } & Omit<PageForm, "path"> = {},
   ) => {
     keepCookie(c, token, view, c.req.method === "POST");
     const logoUrl = logoOf(view);
     const shown = linkPageHtml({ ...view, logoUrl }, { path: `/j/${token}`, ...form }, new Date());
     return answer(c, status ?? shown.status, shown.html, logoUrl ? deps.logoImageSources() : []);
+  };
+
+  /** Null while the job is not theirs: then the page of the state shows. */
+  const jobOf = (view: LinkPageView) =>
+    view.state === "taken" && view.business && view.facts && view.job
+      ? { business: view.business, facts: view.facts, job: view.job, logoUrl: logoOf(view) }
+      : null;
+
+  const showReasons = (
+    c: Context<AppEnv>,
+    token: string,
+    view: LinkPageView,
+    isPickMissing = false,
+  ) => {
+    const shown = jobOf(view);
+    if (!shown) return show(c, token, view);
+    const path = `/j/${token}`;
+    const images = shown.logoUrl ? deps.logoImageSources() : [];
+    keepCookie(c, token, view, c.req.method === "POST");
+    if (shown.job.status === "arrived") return answer(c, 409, tooLateHtml(shown, path), images);
+    const html = giveBackHtml(shown, path, isPickMissing);
+    return answer(c, isPickMissing ? 400 : 200, html, images);
   };
 
   const sayNoCookie = (c: Context<AppEnv>, view: LinkPageView) => {
@@ -126,7 +155,7 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
     return isAsking(view) ? null : show(c, token, view);
   };
 
-  for (const { path } of [acceptJobLink, declineJobLink]) {
+  for (const { path } of [acceptJobLink, declineJobLink, moveJobLink, giveBackJobLink]) {
     app.use(
       toHonoPath(path),
       bodyLimit({ maxSize: MAX_PAGE_BODY_BYTES, onError: (c) => say(c, plain.tooBig) }),
@@ -159,6 +188,36 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
       const view = await page.decline(token, cookieOf(c, token));
       // They just said it: not an old link that is over.
       return show(c, token, view, view.state === "said_no" ? { status: 200 } : {});
+    }),
+  );
+
+  app.post(toHonoPath(moveJobLink.path), (c) =>
+    withPress(c, async (token) => {
+      const cookie = cookieOf(c, token);
+      const form = jobLinkStatusFormSchema.safeParse({ status: await formValue(c, "status") });
+      if (!form.success) {
+        return show(c, token, await page.show(token, cookie), { isBadForm: true });
+      }
+      const view = await page.move(token, cookie, form.data.status);
+      return settled(c, token, view) ?? show(c, token, view);
+    }),
+  );
+
+  app.get(toHonoPath(showGiveBack.path), (c) =>
+    withToken(c, async (token) =>
+      showReasons(c, token, await page.show(token, cookieOf(c, token))),
+    ),
+  );
+
+  app.post(toHonoPath(giveBackJobLink.path), (c) =>
+    withPress(c, async (token) => {
+      const cookie = cookieOf(c, token);
+      const form = jobLinkGiveBackFormSchema.safeParse({ reason: await formValue(c, "reason") });
+      if (!form.success) return showReasons(c, token, await page.show(token, cookie), true);
+      const view = await page.giveBack(token, cookie, form.data.reason);
+      // They just said it, also when the first answer got lost.
+      if (view.state === "given_back") return show(c, token, view, { status: 200 });
+      return showReasons(c, token, view);
     }),
   );
 }

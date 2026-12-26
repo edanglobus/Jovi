@@ -1,35 +1,21 @@
 // A full-screen message with a way back to Today (no header on these screens).
-import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
+import { Button, Card } from "@jovi/ui";
 import { router } from "expo-router";
-import { StyleSheet, Text } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { FullPage } from "./FullPage";
+import { CardUnder, CardWords } from "./TodayCard";
 
-export function Message({ title, body }: { title: string; body?: string | null }) {
+export function Message({ title, body }: { title: string; body?: string }) {
   return (
-    <SafeAreaView style={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
-      {body ? <Text style={styles.body}>{body}</Text> : null}
-      <Button
-        variant="tinted"
-        label={t("techJob.backToToday")}
-        onPress={() => router.replace("/today")}
-      />
-    </SafeAreaView>
+    <FullPage at="middle">
+      <Card>
+        <CardWords isHeading title={title} line={body} />
+        <CardUnder>
+          <Button variant="secondary" onPress={() => router.replace("/today")}>
+            {t("techJob.backToToday")}
+          </Button>
+        </CardUnder>
+      </Card>
+    </FullPage>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.lg,
-    backgroundColor: colors.background,
-  },
-  title: { ...textStyles.headline, color: colors.ink, textAlign: "center" },
-  body: { ...textStyles.callout, color: colors.inkMuted, textAlign: "center" },
-});

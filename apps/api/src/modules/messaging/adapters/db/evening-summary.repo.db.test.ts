@@ -45,11 +45,18 @@ function zoneBeforeSendTime(now: Date): string {
   return zone;
 }
 
-beforeAll(async () => {
-  testDb = await startTestDb();
-  ownerId = await testDb.signUp("+15125558294");
+interface DoneJob {
+  cents: number;
+  method: string;
+  /** 800 is 8%. */
+  rate?: number;
+}
+
+/** A business and its owner, with these jobs closed done a minute ago. */
+async function shopWithDone(phone: string, customerPhone: string, done: DoneJob[]) {
+  const ownerId = await testDb.signUp(phone);
   const { bearer } = await testDb.tokenFor(ownerId);
-  businessId = randomUUID();
+  const businessId = randomUUID();
   const created = await testDb.app().request("/v1/businesses", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
@@ -62,59 +69,78 @@ beforeAll(async () => {
   });
   expect(created.status, await created.clone().text()).toBe(201);
   const customerId = randomUUID();
-  const jobId = randomUUID();
   await testDb.admin`
     insert into customers.customers (id, business_id, phone, name, last_address, job_count)
-    values (${customerId}, ${businessId}, '+15125559294', 'Carla', '1 Main St', 1)`;
-  await testDb.admin`
-    insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
-    select ${jobId}, ${businessId}, ${customerId}, id, '1 Main St', ${ownerId}
-      from jobs.job_types where business_id = ${businessId} order by sort limit 1`;
-  // Closed done a minute ago ($95.50 cash), set with no trigger as a closed job looks.
-  await testDb.admin.begin(async (sql) => {
-    await sql`set local session_replication_role = replica`;
-    await sql`
-      update jobs.jobs
-         set status = 'done', closed_at = now() - interval '1 minute', amount_cents = 9550,
-             payment_method = 'cash', paid_to = 'tech', tech_percent = 40,
-             tech_share_cents = 3820, business_share_cents = 5730
-       where id = ${jobId}`;
-  });
+    values (${customerId}, ${businessId}, ${customerPhone}, 'Carla', '1 Main St', 1)`;
+  for (const { cents, method, rate = null } of done) {
+    const jobId = randomUUID();
+    const tax = rate === null ? null : Math.floor((cents * rate + 5000) / 10_000);
+    await testDb.admin`
+      insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by)
+      select ${jobId}, ${businessId}, ${customerId}, id, '1 Main St', ${ownerId}
+        from jobs.job_types where business_id = ${businessId} order by sort limit 1`;
+    // Set with no trigger, as a closed job looks.
+    await testDb.admin.begin(async (sql) => {
+      await sql`set local session_replication_role = replica`;
+      await sql`
+        update jobs.jobs
+           set status = 'done', closed_at = now() - interval '1 minute', amount_cents = ${cents},
+               tax_basis_points = ${rate}, tax_cents = ${tax}, payment_method = ${method},
+               paid_to = 'business', tech_percent = 0, tech_share_cents = 0,
+               business_share_cents = ${cents}
+         where id = ${jobId}`;
+    });
+  }
+  return { ownerId, businessId };
+}
+
+beforeAll(async () => {
+  testDb = await startTestDb();
+  // $95.50 cash.
+  ({ ownerId, businessId } = await shopWithDone("+15125558294", "+15125559294", [
+    { cents: 9550, method: "cash" },
+  ]));
 }, 120_000);
 
 afterAll(async () => {
   await testDb?.stop();
 });
 
+/** Plans the summaries, makes this business's item due and runs the queue worker once. */
+async function sendSummaryOf(businessId: string) {
+  await testDb.admin`select messaging.plan_evening_summaries()`;
+  await testDb.admin`
+    update platform.queue set run_at = now() - interval '1 second'
+     where business_id = ${businessId} and kind = 'messaging.evening_summary'`;
+  const db = testDb.openDb(1);
+  const push = createFakePushSender();
+  const reporter = createFakeErrorReporter();
+  const messaging = createMessagingModule({
+    emailCap: createTestEmailCap(),
+    db,
+    push,
+    logger: silent,
+    errorReporter: reporter,
+    emailLinks: { secret: "test-email-link-secret-0123456789abcdef", publicApiUrl: "https://x" },
+    pushReceipts: { read: async () => new Map() },
+    email: outsideTransaction("email", {
+      send: async () => ({ providerMessageId: "fake-1" }),
+    }),
+  });
+  const worker = createQueueWorker({
+    db,
+    handlers: messagingQueueHandlers(messaging),
+    logger: silent,
+    errorReporter: reporter,
+  });
+
+  await worker.runDue();
+  return { push, reporter };
+}
+
 describe("evening summary item on Postgres", () => {
   it("Given a real business with a done job, when the planner's item is due and the queue worker runs, then the push fake gets one evening summary for the owner (DB test)", async () => {
-    await testDb.admin`select messaging.plan_evening_summaries()`;
-    await testDb.admin`
-      update platform.queue set run_at = now() - interval '1 second'
-       where business_id = ${businessId} and kind = 'messaging.evening_summary'`;
-    const db = testDb.openDb(1);
-    const push = createFakePushSender();
-    const reporter = createFakeErrorReporter();
-    const messaging = createMessagingModule({
-      emailCap: createTestEmailCap(),
-      db,
-      push,
-      logger: silent,
-      errorReporter: reporter,
-      emailLinks: { secret: "test-email-link-secret-0123456789abcdef", publicApiUrl: "https://x" },
-      pushReceipts: { read: async () => new Map() },
-      email: outsideTransaction("email", {
-        send: async () => ({ providerMessageId: "fake-1" }),
-      }),
-    });
-    const worker = createQueueWorker({
-      db,
-      handlers: messagingQueueHandlers(messaging),
-      logger: silent,
-      errorReporter: reporter,
-    });
-
-    await worker.runDue();
+    const { push, reporter } = await sendSummaryOf(businessId);
 
     expect(
       push.sent.map(({ userId, category, jobId, text }) => ({
@@ -130,6 +156,24 @@ describe("evening summary item on Postgres", () => {
       select state from platform.queue
        where business_id = ${businessId} and kind = 'messaging.evening_summary'`;
     expect(items.map((row) => row.state)).toEqual(["done"]);
+    expect(reporter.captured).toEqual([]);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+  it("R18. Given taxed jobs, then the evening push says what came in with the tax, and the total equals its methods' sum", async () => {
+    // 8.25% of $30.00 is 247.5 cents, half a cent up.
+    const shop = await shopWithDone("+15125558295", "+15125559295", [
+      { cents: 10_000, method: "cash", rate: 800 },
+      { cents: 5000, method: "cash" },
+      { cents: 3000, method: "card", rate: 825 },
+    ]);
+
+    const { push, reporter } = await sendSummaryOf(shop.businessId);
+
+    const sent = push.sent.filter((one) => one.userId === shop.ownerId);
+    expect(sent.map((one) => one.text?.body)).toEqual([
+      "3 jobs done · $190.48 in: cash $158, card $32.48 · 0 open",
+    ]);
     expect(reporter.captured).toEqual([]);
   });
 });

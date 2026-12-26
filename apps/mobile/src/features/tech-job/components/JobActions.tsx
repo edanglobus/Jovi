@@ -8,18 +8,26 @@ import type { jobButtons, NextStep } from "../work";
 
 type Buttons = ReturnType<typeof jobButtons>;
 
-/** Customer canceled and Give job back. */
+/** Change tech (an owner on their own job, B770), Customer canceled and Give job back. */
 export function JobActions({
   customerCanceled,
   handBack,
+  onChangeTech,
   onCanceled,
   onHandBack,
 }: Pick<Buttons, "customerCanceled" | "handBack"> & {
+  /** Null: they may not, or a move still waits on the phone. */
+  onChangeTech: (() => void) | null;
   onCanceled: () => void;
   onHandBack: () => void;
 }) {
   return (
     <View>
+      {onChangeTech ? (
+        <Button variant="tertiary" onPress={onChangeTech}>
+          {t("whoTakesIt.changeTech")}
+        </Button>
+      ) : null}
       {customerCanceled ? (
         <Button variant="tertiary" onPress={onCanceled}>
           {t("techJob.customerCanceled")}

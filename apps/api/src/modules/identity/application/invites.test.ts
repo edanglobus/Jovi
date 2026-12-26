@@ -136,7 +136,7 @@ describe("joinInvite", () => {
   it("given the invited person, when they join with the token, then the database gets its hash and the business comes back", async () => {
     const { join, calls } = setup({ outcome: "already_member" }, { outcome: "joined", business });
     expect(await join(TIA, TOKEN)).toEqual({ ok: true, value: { business } });
-    expect(calls).toEqual([[TIA, hashInviteToken(TOKEN)]]);
+    expect(calls).toEqual([[TIA, hashInviteToken(TOKEN), null]]);
   });
 
   it("given an expired invite or one for someone else, when they join, then the errors are invite_expired and invite_not_found", async () => {

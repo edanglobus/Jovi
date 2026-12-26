@@ -2,9 +2,9 @@
 // Settle up. A tap on the words opens that tech's balance and lines. Words, order and who may
 // settle come from ../owner-balances.ts.
 import { tokens } from "@jovi/shared";
-import { Button, Card, FormNote, GroupCard, ListRow } from "@jovi/ui";
+import { Button, Card, FormNote, GroupCard, ListRow, themed } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
@@ -26,14 +26,15 @@ export function OwnerBalances({
   /** "Business 1", "Business 2" when the person runs more than one (names wait on B80). */
   number: number | null;
 }) {
+  const styles = useStyles();
   const router = useRouter();
-  const { query, view, saved, canSend } = useOwnerBalances(businessId, actions);
-  const settle = useSettle({ userId, businessId });
+  const { query, balances, view, saved, canSend } = useOwnerBalances(businessId, actions);
+  const settle = useSettle({ userId, businessId, isRefused: view.state === "refused" });
   const isEmpty = view.state === "empty";
-  const total = query.data ? balancesTotal(query.data) : null;
+  const total = balances ? balancesTotal(balances) : null;
   const underTotal = isEmpty ? t("money.owner.nothingOpen") : total?.youOwe;
   const settleWith = (techId: string) => {
-    const tech = query.data?.find((one) => one.techId === techId);
+    const tech = balances?.find((one) => one.techId === techId);
     if (tech) settle.open(tech);
   };
   return (
@@ -54,9 +55,7 @@ export function OwnerBalances({
       ) : (
         <NotReady
           message={view.message ?? ""}
-          onRetry={
-            view.state === "offline" || view.state === "failed" ? () => void query.refetch() : null
-          }
+          onRetry={view.state === "loading" ? null : () => void query.refetch()}
         />
       )}
       {settle.note ? <FormNote tone="error">{settle.note}</FormNote> : null}
@@ -92,8 +91,9 @@ export function OwnerBalances({
   );
 }
 
-/** Loading, offline or a failed read with no list; Try again where a read failed. */
+/** Loading, offline, refused or a failed read with no list; Try again where a read failed. */
 function NotReady({ message, onRetry }: { message: string; onRetry: (() => void) | null }) {
+  const styles = useStyles();
   return (
     <Card>
       <View style={styles.state}>
@@ -108,11 +108,9 @@ function NotReady({ message, onRetry }: { message: string; onRetry: (() => void)
   );
 }
 
-const { text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   block: { gap: tokens.space[4] },
   state: { gap: tokens.space[3] },
-  small: { ...tokens.text.bodySmall, color: text.tertiary },
-  amount: { ...tokens.text.display, fontVariant: ["tabular-nums"], color: text.primary },
-});
+  small: { ...tokens.text.bodySmall, color: colors.text.tertiary },
+  amount: { ...tokens.text.display, fontVariant: ["tabular-nums"], color: colors.text.primary },
+}));

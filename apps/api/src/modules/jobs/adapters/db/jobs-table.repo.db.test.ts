@@ -490,7 +490,7 @@ describe("Unpaid jobs: the filter and its total", () => {
 
     expect(page.items[0]?.amountCents).toBe(9500);
     expect(page.totals).toEqual([
-      { businessId: shop.businessId, jobs: 1, amountCents: 9500, unpaidCents: 10_284 },
+      { businessId: shop.businessId, jobs: 1, amountCents: 9500, taxCents: 0, unpaidCents: 10_284 },
     ]);
   });
 
@@ -926,7 +926,7 @@ describe("Unpaid jobs: permissions", () => {
     const table = await readTable(a);
 
     expect(list.totals).toEqual([
-      { businessId: a.businessId, jobs: 2, amountCents: 16_500, unpaidCents: 9500 },
+      { businessId: a.businessId, jobs: 2, amountCents: 16_500, taxCents: 0, unpaidCents: 9500 },
     ]);
     expect(table.totals).toMatchObject({ jobs: 2, paidCents: 7000, unpaidCents: 9500 });
     for (const page of [list, table]) {

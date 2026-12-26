@@ -1,4 +1,4 @@
-// Postgres side of OwnerInsightsRepo: analytics.owner_insights (migration 20261223090000).
+// Postgres side of OwnerInsightsRepo: analytics.owner_insights (migration 20261223090000, tax 20261227170000).
 import {
   cancelKinds,
   err,
@@ -28,6 +28,9 @@ export const bookedRows = z.array(
     jobPercent: z.int().nullable(),
     jobTypePercent: z.int().nullable(),
     techPercent: z.int().nullable(),
+    // Left out by a database from before B721.
+    taxBasisPoints: z.int().nullish(),
+    techSharesTax: z.boolean().optional(),
   }),
 );
 
@@ -75,6 +78,7 @@ const sumsAnswer = z.object({
     }),
   ),
   booked: bookedRows,
+  taxToHandOverCents: ownerInsightsSchema.shape.taxToHandOverCents,
   jobsEver: z.int(),
   firstJobs: z.array(
     z.object({

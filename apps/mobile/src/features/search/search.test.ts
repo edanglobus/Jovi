@@ -124,6 +124,16 @@ describe("Jobs tab list", () => {
     expect(line).toEqual({ jobs: "23 jobs", total: "$2,980 total" });
   });
 
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+  it("R24. Given a tech's own list with a taxed job, when its totals show, then they have the tax, as its rows do", () => {
+    const line = page().totals.find((one) => one.businessId === BUSINESS);
+    if (!line) throw new Error("no totals");
+
+    const shown = jobsLine([{ ...line, taxCents: 825 }], BUSINESS);
+
+    expect(shown.total).toBe("$2,988.25 total");
+  });
+
   it("given totals or a job's money with cents, when they show, then the cents show too and nothing is rounded", () => {
     const whole = moneyText(18000);
     const cents = moneyText(12950);

@@ -1,20 +1,22 @@
 // Setup step 3 as plain steps (B285, B322): a row with a tick per job type, every check at once, and
-// Continue's save. The calls and what a failure says are `features/ui`'s job-type-save.ts, the same as
-// in Settings. The API decides.
-import { type ApiClient, type JobType, oneLine } from "@jovi/shared";
-import type { TextKey } from "../../i18n";
+// Continue's save. The checks and the calls are shared, the same as in Settings. The API decides.
 import {
+  type ApiClient,
   isJobTypeChanged,
+  type JobType,
   type JobTypeLines,
   type JobTypeSaveResult,
   NOTHING_UNSURE,
   nameLine,
+  oneLine,
   priceLine,
   priceText,
   saveJobType,
   stopOffering,
   type Unsure,
-} from "../ui";
+} from "@jovi/shared";
+import type { TextKey } from "../../i18n";
+import { FAILURE_WORDS } from "../ui";
 
 export interface RowText {
   name: string;
@@ -181,7 +183,7 @@ export async function saveJobTypes(
   const archive = async (row: JobTypeRow, saved: JobType): Promise<RowEnd> => {
     const end = await stopOffering(api, businessId, saved, readJobTypes);
     if (end === "changed") return { kind: "changed" };
-    if (end !== "stopped") return { kind: "failed", error: end };
+    if (end !== "stopped") return { kind: "failed", error: FAILURE_WORDS[end] };
     rows = rows.filter((one) => one.key !== row.key);
     return { kind: "saved" };
   };
@@ -212,7 +214,7 @@ export async function saveJobTypes(
     const { end } = result;
     if (end.kind === "done") return { kind: "saved" };
     if (end.kind === "lines") return { kind: "lines", lines: { [row.key]: end.lines } };
-    return end.isOver ? { kind: "changed" } : { kind: "failed", error: end.line };
+    return end.isOver ? { kind: "changed" } : { kind: "failed", error: FAILURE_WORDS[end.line] };
   };
 
   for (const row of saveOrder(rows)) {

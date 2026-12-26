@@ -1,6 +1,6 @@
 // Postgres side of UserLoginStore (B132, B37): identity.user_logins and identity.users.username
 // through definer functions only. Log in and reset come before a session, and the Me changes pass
-// the verified caller's id, so these calls run as the system. Only `nameOf` reads as the caller.
+// the verified caller's id, so these calls run as the system. Only `nameOf` and `phoneOf` read as the caller.
 import type { Db } from "../../../../platform/db";
 import type { UserLoginStore } from "../../application/ports";
 
@@ -62,6 +62,11 @@ export function createUserLoginsRepo(db: Db): UserLoginStore {
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ name: string | null }>("select identity.my_name() as name");
         return row?.name?.trim() || null;
+      }),
+    phoneOf: (userId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ phone: string | null }>("select identity.my_phone() as phone");
+        return row?.phone ?? null;
       }),
     saveUsername: (userId, username, reservedHmac, keepSession) =>
       db.asSystem(async (query) => {

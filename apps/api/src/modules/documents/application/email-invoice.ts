@@ -3,10 +3,12 @@
 // ended is settled on the invoice (B451). The saved PDF is always the invoice as it was sent; one
 // marked paid later is emailed as a paid copy, which is never saved (B452). One held back by the daily
 // limit is marked as waiting (B525); marked paid or undone meanwhile, the database puts a new email in
-// its place when its turn comes (B693). A PDF that is too big fails at once (B704).
+// its place when its turn comes (B693). One canceled meanwhile is saved, not sent (B591). A PDF that is
+// too big fails at once (B704).
 // Specs: agent-os/specs/2026-12-22-2107-invoice-pdf-email, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-25-1901-email-waits-for-tomorrow,
-// 2026-12-26-0140-invoice-too-big, 2026-12-26-0430-invoice-waits-paid
+// 2026-12-26-0140-invoice-too-big, 2026-12-26-0430-invoice-waits-paid,
+// 2026-12-26-1400-cancel-invoice
 import { notRetriedReason } from "../../../platform/email-failure";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
@@ -33,6 +35,7 @@ const samePaid = (a: PaidMark | null, b: PaidMark | null) => a?.on === b?.on && 
 /** Why this email must not go out, or null. */
 function whyNotSent(answer: Awaited<ReturnType<InvoicesRepo["toEmail"]>>) {
   if (answer.outcome === "skipped") return answer.reason;
+  if (answer.invoice.canceled) return "canceled";
   if (answer.invoice.replaced) return "replaced";
   return answer.invoice.newerEmail ? "newer_email" : null;
 }
@@ -105,7 +108,7 @@ const buildAndSend =
     const asSent = paidWhenSent(invoice);
     const saved = await build(asSent);
     signal.throwIfAborted();
-    // A replaced version too: people can still open older PDFs.
+    // A replaced or canceled version too: people can still open older PDFs.
     await deps.files.save(invoiceFile(businessId, invoiceId), saved, signal);
     const early = whyNotSent(answer);
     if (early) return skipped(early);

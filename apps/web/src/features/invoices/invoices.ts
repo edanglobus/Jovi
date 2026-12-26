@@ -7,7 +7,7 @@ import {
   formatDate,
   formatTime,
   type Invoice,
-  type InvoiceStatus,
+  type InvoiceLook,
   invoiceRefusal,
   taxPercentText,
 } from "@jovi/shared";
@@ -17,6 +17,29 @@ import { centsText, isNetworkFailure } from "../ui";
 
 /** How an action went, in one line. */
 export type LineNotice = { kind: "done" | "refused"; line: string };
+
+/** The other of the page's two screens (an invoice, or none yet) takes over: what to say there. */
+export type Arrived = { notice: LineNotice | null };
+
+/**
+ * The owner's way to be rid of a version (B591): a draft is deleted, an unpaid one canceled unless a newer
+ * one was made. Not in `invoiceActions`, which the phone shows too. Display only: the API decides.
+ */
+export function cancelOf(
+  { status }: Pick<Invoice, "status">,
+  { canCancel, hasNewer }: { canCancel: boolean; hasNewer: boolean },
+): "cancel" | "delete" | null {
+  if (!canCancel) return null;
+  if (status === "draft") return "delete";
+  return status === "sent" && !hasNewer ? "cancel" : null;
+}
+
+/** The job's other invoices: the canceled ones, and the way back to the current one. */
+export function otherInvoices(shown: Invoice, current: Invoice): { id: string; number: number }[] {
+  const canceled = shown.canceledInvoices ?? [];
+  const isListed = canceled.some((one) => one.number === current.number);
+  return current.number === shown.number || isListed ? canceled : [current, ...canceled];
+}
 
 /** What to say after Mark paid. A repeat answers the invoice as it is now: someone may have undone it. */
 export const paidNotice = ({ status, number }: Invoice): LineNotice =>
@@ -32,11 +55,12 @@ export const invoiceHref = (jobId: string, businessId?: string): string =>
 export const dayText = (at: string, timeZone: string): string =>
   formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
 
-export const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
+export const STATUS_TONES: Record<InvoiceLook, BadgeTone> = {
   draft: "neutral",
   sent: "warning",
   paid: "success",
   replaced: "neutral",
+  canceled: "neutral",
 };
 
 /** "100 Congress Ave, Austin, TX 78701". */
@@ -82,12 +106,13 @@ export function totalsText(invoice: Invoice) {
 
 /** What happened to this version, newest first. Only what the API answers. */
 export function historyOf(invoice: Invoice, timeZone: string): { what: string; when: string }[] {
-  const { paidAt, emailFailedAt, sentAt, createdAt, estimateNumber } = invoice;
+  const { canceledAt, paidAt, emailFailedAt, sentAt, createdAt, estimateNumber } = invoice;
   const made =
     estimateNumber === null
       ? t("invoices.made")
       : t("invoices.madeFrom", { number: `${ESTIMATE_NUMBER_PREFIX}${estimateNumber}` });
   const events = [
+    { what: t("invoices.status.canceled"), at: canceledAt },
     { what: t("invoices.status.paid"), at: paidAt },
     { what: t("invoices.emailFailed"), at: emailFailedAt },
     { what: t("invoices.emailed"), at: sentAt },
@@ -114,6 +139,13 @@ export const refusalText = (code: string | null): string | null => {
   const refusal = invoiceRefusal(code);
   return refusal && t(`invoices.refused.${refusal}`);
 };
+
+/**
+ * The words instead when the job has no invoice left after such a refusal (B591): only a draft can go, so
+ * it was deleted. null: the refusal's own words are still true.
+ */
+export const goneText = (code: string | null): string | null =>
+  code === "not_found" || code === "invoice_changed" ? t("invoices.refused.deleted") : null;
 
 /** Why no invoice was made; null when trying again may work. */
 export function createRefusalText(code: string | null): string | null {

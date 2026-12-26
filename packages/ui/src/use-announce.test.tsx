@@ -4,12 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "../testing/phone";
 import { FormNote, Input } from "./index";
 
-const phone = vi.hoisted(() => ({ OS: "ios", say: vi.fn() }));
+const phone = vi.hoisted(() => ({ OS: "ios", say: vi.fn(), queue: vi.fn() }));
 vi.mock("./haptic", () => ({ haptic: vi.fn() }));
 vi.mock("react-native", async (load) => ({
   ...(await load<object>()),
   Platform: phone,
-  AccessibilityInfo: { announceForAccessibility: phone.say },
+  AccessibilityInfo: {
+    announceForAccessibility: phone.say,
+    announceForAccessibilityWithOptions: phone.queue,
+  },
 }));
 
 const WRONG = "Try again";
@@ -18,6 +21,7 @@ const EMPTY = "Enter your password";
 beforeEach(() => {
   phone.OS = "ios";
   phone.say.mockClear();
+  phone.queue.mockClear();
 });
 
 describe("useAnnounce", () => {
@@ -38,6 +42,19 @@ describe("useAnnounce", () => {
     expect(phone.say).not.toHaveBeenCalled();
     view.show(<FormNote tone="error">{WRONG}</FormNote>);
     expect(phone.say.mock.calls).toEqual([[WRONG]]);
+    view.done();
+  });
+
+  it("Given an error and a neutral line that show together, then the neutral one waits and cuts nothing off", () => {
+    const view = mount(
+      <>
+        <FormNote tone="error">{WRONG}</FormNote>
+        <FormNote announce>{EMPTY}</FormNote>
+      </>,
+    );
+
+    expect(phone.say.mock.calls).toEqual([[WRONG]]);
+    expect(phone.queue.mock.calls).toEqual([[EMPTY, { queue: true }]]);
     view.done();
   });
 

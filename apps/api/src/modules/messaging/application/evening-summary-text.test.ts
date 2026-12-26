@@ -40,6 +40,24 @@ describe("eveningSummaryText", () => {
     expect(text.body).toBe("1 job done · $95.50 in: zelle $95.50 · 0 open");
   });
 
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md: the database puts the tax in each method's cents.
+  it("R18. Given taxed jobs, when eveningSummaryText runs, then the total in the body equals its methods' sum, to the cent", () => {
+    const summary = {
+      day: "2026-12-26",
+      jobsDone: 2,
+      moneyIn: [
+        { method: "cash" as const, cents: cents(10800) },
+        { method: "card" as const, cents: cents(3248) },
+      ],
+      open: 0,
+      stuck: 0,
+    };
+
+    const text = eveningSummaryText("Lock Pros", summary);
+
+    expect(text.body).toBe("2 jobs done · $140.48 in: cash $108, card $32.48 · 0 open");
+  });
+
   it('Given nothing done, when eveningSummaryText runs, then the body starts with "No jobs done" and has no money part', () => {
     const summary = { day: "2026-12-20", jobsDone: 0, moneyIn: [], open: 2, stuck: 0 };
 

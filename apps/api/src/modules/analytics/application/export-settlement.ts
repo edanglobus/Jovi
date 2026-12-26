@@ -4,7 +4,14 @@
 import { type SettlementExport, XLSX_MIME_TYPE } from "@jovi/shared";
 import { AppError } from "../../../platform/errors";
 import type { SettlementExportRepo, SettlementForExport, SheetCell, SheetPort } from "./ports";
-import { dollars, localTime, MONEY_FORMAT, REMOVED_PERSON } from "./sheet-cells";
+import {
+  dollars,
+  hasTax,
+  localTime,
+  MONEY_FORMAT,
+  REMOVED_PERSON,
+  taxColumns,
+} from "./sheet-cells";
 
 const kindWords: Record<SettlementForExport["moves"][number]["kind"], string> = {
   job: "Job",
@@ -13,17 +20,19 @@ const kindWords: Record<SettlementForExport["moves"][number]["kind"], string> = 
 
 function sheetsOf(read: SettlementForExport) {
   const zone = read.timeZone;
+  const tax = taxColumns(hasTax(read.jobs));
   const jobs = {
     name: "Jobs",
-    columns: ["Closed", "Job type", "Customer", "Amount", "Tech move"],
+    columns: ["Closed", "Job type", "Customer", "Amount", ...tax.columns, "Tech move"],
     rows: read.jobs.map((j): SheetCell[] => [
       j.closedAt === null ? null : localTime(j.closedAt, zone),
       j.jobType,
       j.customerName,
       j.amountCents === null ? null : dollars(j.amountCents),
+      ...tax.cells(j),
       dollars(j.moveCents),
     ]),
-    formats: { Amount: MONEY_FORMAT, "Tech move": MONEY_FORMAT },
+    formats: { Amount: MONEY_FORMAT, ...tax.formats, "Tech move": MONEY_FORMAT },
   };
   const moves = {
     name: "Moves",

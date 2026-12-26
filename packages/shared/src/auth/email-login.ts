@@ -13,9 +13,8 @@ import {
   signUp,
 } from "../contract/identity";
 import { oneLine } from "../control-characters";
-import type { PhoneE164 } from "../phone";
+import { type PhoneE164, toE164 } from "../phone";
 import { mayHaveWorked } from "./delete-account-steps";
-import { toUsPhone } from "./login";
 
 /** Hands a session the API minted to the app's Supabase client; false when it can't be kept. */
 export interface SessionAdopter {
@@ -29,7 +28,7 @@ export type SignUpFieldProblem = "required" | "invalid" | "too_short" | "too_lon
 export interface SignUpForm {
   name: string;
   email: string;
-  /** Optional contact phone, typed after the fixed "+1". */
+  /** Optional contact phone, of any country; a picked country with no number is none. */
   phone: string;
   password: string;
 }
@@ -51,7 +50,8 @@ export function checkSignUpForm(form: SignUpForm): SignUpProblems {
   if (oneLine(form.name) === "") problems.name = "required";
   if (form.email.trim() === "") problems.email = "required";
   else if (!loginEmailSchema.safeParse(form.email).success) problems.email = "invalid";
-  if (form.phone.trim() !== "" && !toUsPhone(form.phone)) problems.phone = "invalid";
+  const phone = toE164(form.phone);
+  if (!phone.ok && phone.error === "phone_invalid") problems.phone = "invalid";
   const password = passwordProblem(form.password);
   if (password) problems.password = password;
   return problems;
@@ -109,12 +109,15 @@ export async function askSignUpCode(
 }
 
 /** The details the code screen needs, from a form `checkSignUpForm` passed. */
-export const signUpDetails = (form: SignUpForm): SignUpDetails => ({
-  name: oneLine(form.name),
-  email: form.email.trim().toLowerCase(),
-  phone: form.phone.trim() === "" ? null : toUsPhone(form.phone),
-  password: form.password,
-});
+export function signUpDetails(form: SignUpForm): SignUpDetails {
+  const phone = toE164(form.phone);
+  return {
+    name: oneLine(form.name),
+    email: form.email.trim().toLowerCase(),
+    phone: phone.ok ? phone.value : null,
+    password: form.password,
+  };
+}
 
 /** Asks for a reset code for an email or username. The answer never says if it is known. */
 export async function askPasswordReset(

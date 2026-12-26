@@ -1,8 +1,8 @@
 // The cards about time that the Insights pages share: the month before, what is expected and the
 // line day by day, of the money kept (B458, B464) or of a tech's own earnings (B459).
 // Spec: agent-os/specs/2026-12-23-0004-owner-insights-api
-import { type Cents, DEFAULT_TECH_PERCENT, type OwnerInsights } from "@jovi/shared";
-import { type JobSplit, pickSplitPercent, splitJob } from "../../ledger";
+import { type Cents, DEFAULT_TECH_PERCENT, type OwnerInsights, taxOf } from "@jovi/shared";
+import { type JobSplit, pickSplitPercent, splitPartLines } from "../../ledger";
 import { addBooked, type MoneyDay } from "../domain/expected";
 import { total } from "../domain/numbers";
 import { lastDayOf, sameDayBefore } from "../domain/same-day";
@@ -33,17 +33,18 @@ function splitOfBooked(
   businessPercent: number | null,
 ): JobSplit | null {
   if (job.quotedPriceCents === null) return null;
-  const split = splitJob({
-    amount: job.quotedPriceCents as Cents,
+  const amount = job.quotedPriceCents as Cents;
+  const split = splitPartLines({
+    amount,
     // Parts are only known at close.
-    partsCents: 0 as Cents,
-    partsPaidBy: "business",
+    parts: [],
     techPercent: pickSplitPercent({
       job: job.jobPercent,
       jobType: job.jobTypePercent,
       tech: job.techPercent,
       business: businessPercent ?? DEFAULT_TECH_PERCENT,
     }),
+    sharedTaxCents: job.techSharesTax ? taxOf(amount, job.taxBasisPoints) : 0,
   });
   // The columns only hold valid cents and percents.
   if (!split.ok) throw new Error(`booked job split failed: ${split.error}`);

@@ -79,3 +79,38 @@ export const Stacked: StoryObj = {
     </ChartCard>
   ),
 };
+
+const CAME_BACK = [20, 30, 23, 31, 24, 3];
+const NEW = [62, 68, 63, 66, 81, 67];
+
+export const StackedNumbers: StoryObj = {
+  render: () => (
+    <ChartCard
+      topic="New and returning"
+      title="23 of 100 jobs are from past customers, same as November"
+    >
+      <ColumnChart
+        isStacked
+        columns={MONTHS.map((label, index) => ({
+          id: label,
+          label,
+          title: `${label} · Came back ${CAME_BACK[index]} · New ${NEW[index]}`,
+          top: label === "Dec",
+          bars: [
+            {
+              id: "back",
+              tone: "solid",
+              size: (CAME_BACK[index] ?? 0) / 105,
+              number: String(CAME_BACK[index]),
+            },
+            { id: "new", tone: "gray", size: (NEW[index] ?? 0) / 105, number: String(NEW[index]) },
+          ],
+        }))}
+        legend={[
+          { label: "Came back", tone: "solid" },
+          { label: "New", tone: "gray" },
+        ]}
+      />
+    </ChartCard>
+  ),
+};

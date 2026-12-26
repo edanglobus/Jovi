@@ -52,8 +52,13 @@ vi.mock("../shell", async () => ({
 }));
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
+vi.mock("../appearance", () => ({ useStreet: () => undefined }));
 // Today's other parts have tests of their own; a person in no business has none.
-vi.mock("../board", () => ({ boardBusinesses: () => [], useBoards: () => [] }));
+vi.mock("../board", () => ({
+  boardBusinesses: () => [],
+  useBoards: () => [],
+  useMayShowGetStarted: () => false,
+}));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => false,
@@ -69,10 +74,12 @@ const NAMES: Record<string, string> = { [ONE]: "Bright Home", [TWO]: "Fast Fix" 
 const appLink = (token: string) => `jovi://join#t=${token}`;
 
 let api: ReturnType<typeof fakeRoutes>;
+let myPhone: string | null = null;
 
 beforeEach(async () => {
   await start("2026-12-25T15:00:00.000Z");
   links.last = null;
+  myPhone = null;
   links.listeners.clear();
   inviteTokens.clear();
   seen.businesses = {};
@@ -84,6 +91,8 @@ beforeEach(async () => {
       return businessName ? good({ invite: { businessName } }) : bad("invite_not_found", 404);
     },
     listMyBusinesses: () => good({ businesses: [] }),
+    getMyLogin: () =>
+      good({ email: "ann@example.com", username: null, name: "Ann", phone: myPhone }),
     joinInvite: () => good({ business: { id: A, name: "Bright Home" } }),
   });
 });
@@ -127,6 +136,37 @@ describe("a tapped link", () => {
 
     expect(page.text()).toContain("You're already on this team");
     expect(seen.router.replace).not.toHaveBeenCalled();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1615-phone-any-country
+describe("the tech's own phone", () => {
+  const FIELD = "Your work phone (optional)";
+
+  it("Given a person with a phone, when the sheet opens, then it shows theirs to confirm, and they can give another", async () => {
+    links.last = appLink(ONE);
+    myPhone = "+15125550177";
+    const page = await open(JoinRoute);
+    expect(page.field(FIELD)?.value).toBe("512-555-0177");
+
+    await page.type(FIELD, "+972 050-123-4567");
+    await page.press("Join this business");
+
+    expect(api.asked("joinInvite")).toEqual([{ body: { token: ONE, phone: "+972501234567" } }]);
+  });
+
+  it("Given a bad phone, when Join is pressed, then the field says so and nothing is asked until it is fixed", async () => {
+    links.last = appLink(ONE);
+    const page = await open(JoinRoute);
+
+    await page.type(FIELD, "050");
+    await page.press("Join this business");
+    expect(page.field(FIELD)?.error).toBe("Check the phone number and its country");
+    expect(api.asked("joinInvite")).toEqual([]);
+
+    await page.type(FIELD, "");
+    await page.press("Join this business");
+    expect(api.asked("joinInvite")).toEqual([{ body: { token: ONE } }]);
   });
 });
 

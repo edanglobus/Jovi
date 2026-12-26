@@ -52,7 +52,8 @@ describe("Undo arrow icon, phone owner (B271)", () => {
 
     const banner = bannerOf(screen);
 
-    expect(banner).toContain('<Icon name="undo" color={colors.warning} />');
+    // The v4 warning token since B643; its value is checked on the page (owner-job-page.test.ts).
+    expect(banner).toMatch(/<Icon name="undo" color=\{[\w.]*status\.warning\} \/>/);
     expect(banner).not.toContain("chevron-back");
   });
 });

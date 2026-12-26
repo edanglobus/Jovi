@@ -14,6 +14,7 @@ import {
 import { CreateInvoice } from "../components/CreateInvoice";
 import { InvoiceScreen } from "../components/InvoiceScreen";
 import { type NotReadyState, useInvoice } from "../hooks/use-invoice";
+import type { Arrived } from "../invoices";
 
 /** `/jobs/$jobId/invoice`: create, edit, send and follow a job's invoice (B336, B562, light F16). */
 export function InvoicePage() {
@@ -65,8 +66,8 @@ function JobInvoice({
   canUndo: boolean;
 }) {
   const { online, view, readAgain } = useInvoice(businessId, jobId, canSeeCustomer);
-  /** Create invoice was pressed: the invoice that shows next takes the focus and says this line. */
-  const [arrived, setArrived] = useState<{ line: string | null } | null>(null);
+  /** An action here brings the other screen: it takes the focus and says how that went. */
+  const [arrived, setArrived] = useState<Arrived | null>(null);
   if (view.state !== "ready" && view.state !== "no_invoice")
     return <NotReady state={view.state} onRetry={readAgain} />;
   return (
@@ -88,9 +89,11 @@ function JobInvoice({
           current={view.current}
           timeZone={view.timeZone}
           email={view.email}
+          canSeeCustomer={canSeeCustomer}
           canUndo={canUndo}
           online={online}
           arrived={arrived}
+          onArrive={setArrived}
         />
       ) : (
         <CreateInvoice
@@ -98,7 +101,8 @@ function JobInvoice({
           job={view.job}
           canSeeCustomer={canSeeCustomer}
           online={online}
-          onArrive={(line) => setArrived({ line })}
+          arrived={arrived}
+          onArrive={setArrived}
         />
       )}
     </>

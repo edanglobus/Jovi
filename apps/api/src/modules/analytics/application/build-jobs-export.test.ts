@@ -145,6 +145,8 @@ function recordingLogger(lines: LogLine[], bound: LogFields = {}): Logger {
 }
 
 type Options = {
+  /** The tax the database answers on each done job; left out: a database from before B721. */
+  taxCents?: number;
   /** What export_to_build answers. */
   stored?: Record<string, unknown>;
   /** Jobs the saved filters match now. */
@@ -157,7 +159,12 @@ type Options = {
 
 function setup(options: Options = {}) {
   const jobs = options.jobs ?? 3000;
-  const rows = Array.from({ length: jobs }, (_, i) => job(i + 1));
+  const { taxCents } = options;
+  const rows = Array.from({ length: jobs }, (_, i) => job(i + 1)).map((one) =>
+    taxCents === undefined
+      ? one
+      : { ...one, tax_cents: one.amount_cents === null ? null : taxCents },
+  );
   const stored = options.stored ?? {
     outcome: "ok",
     state: "building",
@@ -183,12 +190,18 @@ function setup(options: Options = {}) {
       (sum, r) => sum + (r.status === "done" ? Number(r.amount_cents) : 0),
       0,
     );
+    const tax =
+      taxCents === undefined
+        ? {}
+        : { tax_cents: taxCents * rows.filter((r) => r.status === "done").length };
     const jobsNow = options.totalJobs ?? rows.length;
     return [
       {
         answer: {
           items,
-          totals: [{ business_id: BUSINESS, jobs: jobsNow, amount_cents: amount, unpaid_cents: 0 }],
+          totals: [
+            { business_id: BUSINESS, jobs: jobsNow, amount_cents: amount, unpaid_cents: 0, ...tax },
+          ],
         },
       },
     ];
@@ -448,5 +461,27 @@ describe("analytics.export_jobs queue handler", () => {
     );
     expect(noCaller.length).toBe(6);
     expect(new Set(noCaller.map((c) => c.userId))).toEqual(new Set(["system"]));
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("analytics.export_jobs queue handler with tax", () => {
+  it("R13. Given a taxed job in the list, when the queued export is built, then it has Tax and Total as `exportJobs` has", async () => {
+    // Jobs 1 to 6 are done, 7 is canceled: $300.21 and 6 times $8 of tax.
+    const { runItem, exportNow, spreadsheet } = setup({ jobs: 7, taxCents: 800 });
+
+    await runItem();
+    await exportNow(FILTERS);
+
+    const [queued, direct] = spreadsheet.built;
+    expect(
+      queued?.sheets.map((one) => one.columns.filter((c) => c === "Tax" || c === "Total")),
+    ).toEqual([
+      ["Tax", "Total"],
+      ["Tax", "Total"],
+      ["Tax", "Total"],
+    ]);
+    expect(queued?.sheets[1]?.rows).toEqual([[BUSINESS, 7, 300.21, 48, 348.21]]);
+    expect(queued).toEqual(direct);
   });
 });

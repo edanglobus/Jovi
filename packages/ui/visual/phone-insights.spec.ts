@@ -9,6 +9,9 @@
 //
 // Spec: agent-os/specs/2026-12-24-0143-phone-insights (B461), as in design/v4/insights/phone-insights*.png:
 // phone-barlist--best-per-job, --next-to-the-team, phone-columnchart--stacked, phone-heatgrid--*, phone-outlinechart--*, phone-tabpage--person
+//
+// Spec: agent-os/specs/2026-12-26-1610-phone-customers-back (B465): phone-columnchart--stacked-numbers, each part with its
+// number inside; the last column's lower part has no room for one.
 import { expect, test } from "@playwright/test";
 import { box, open } from "./phone-page";
 
@@ -21,6 +24,7 @@ const STORIES = [
   "phone-barlist--best-per-job",
   "phone-barlist--next-to-the-team",
   "phone-columnchart--stacked",
+  "phone-columnchart--stacked-numbers",
   "phone-heatgrid--busy",
   "phone-heatgrid--empty",
   "phone-outlinechart--line",

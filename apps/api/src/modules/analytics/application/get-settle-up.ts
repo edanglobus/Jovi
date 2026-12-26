@@ -24,7 +24,9 @@ export const getSettleUp =
         // Only closing (done) and correcting a done job write a job move, so every settled job
         // was closed: the count matches the list's `jobs`.
         jobsClosed: jobs.length,
-        collectedCents: sum((j) => j.amountCents),
+        // What the customers paid: the tax too (B721).
+        collectedCents: sum((j) => j.amountCents) + sum((j) => j.taxCents ?? 0),
+        taxCents: sum((j) => j.taxCents ?? 0),
         partsPaidBackCents: sum((j) => j.partsPaidCents),
         techShareCents: sum((j) => j.techShareCents),
       },
@@ -35,6 +37,7 @@ export const getSettleUp =
         closedAt: j.closedAt,
         paymentMethod: j.paymentMethod,
         amountCents: j.amountCents,
+        taxCents: j.taxCents,
       })),
     };
   };

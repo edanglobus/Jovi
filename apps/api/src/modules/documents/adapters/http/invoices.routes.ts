@@ -1,15 +1,19 @@
 // HTTP side of invoices (B335, light F16). Who may close (price) a job may bill it: the token
-// says job.close here, the database checks it and the own-job rule live. Undoing a paid mark also
-// needs job.change_amount_after_close.
+// says job.close here, the database checks it and the own-job rule live. Undoing a paid mark, and
+// canceling an invoice or deleting a draft, also need job.change_amount_after_close.
 // Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
-// 2026-12-23-0002-undo-invoice-paid, 2026-12-24-0600-invoice-seen-version
+// 2026-12-23-0002-undo-invoice-paid, 2026-12-24-0600-invoice-seen-version,
+// 2026-12-26-1400-cancel-invoice
 import {
+  cancelInvoice,
   createInvoice,
   editInvoice,
   getInvoice,
   getInvoicePdf,
   getJobInvoice,
+  type Invoice,
   payInvoice,
+  type Result,
   resendInvoice,
   reviseInvoice,
   sendInvoice,
@@ -26,7 +30,7 @@ import {
 } from "../../../../platform/http";
 import { requestHash } from "../../../../platform/idempotency";
 import type { pdfLink } from "../../application/pdf-link";
-import type { InvoiceRefusal, InvoiceResult, InvoicesRepo } from "../../application/ports";
+import type { InvoiceRefusal, InvoicesRepo } from "../../application/ports";
 
 const unprocessable = (code: string, message: string) =>
   new AppError({ kind: "unprocessable", code, message });
@@ -39,6 +43,7 @@ const refusals: Record<InvoiceRefusal, () => AppError> = {
   invoice_frozen: () =>
     conflict("invoice_frozen", "Once sent, this invoice can't be changed. Make a new version"),
   invoice_paid: () => conflict("invoice_paid", "This invoice is paid already"),
+  invoice_canceled: () => conflict("invoice_canceled", "This invoice was canceled. Make a new one"),
   invoice_changed: () =>
     conflict("invoice_changed", "The invoice changed. Read it again, then try again"),
   invoice_draft: () => conflict("invoice_draft", "This invoice is still a draft"),
@@ -46,7 +51,7 @@ const refusals: Record<InvoiceRefusal, () => AppError> = {
   invoice_not_paid: () => conflict("invoice_not_paid", "This invoice is not marked paid"),
   sent_as_paid: () =>
     conflict("sent_as_paid", "This invoice was sent as paid. Make a new version to send it"),
-  not_newest: () => conflict("not_newest", "A newer version exists: revise that one"),
+  not_newest: () => conflict("not_newest", "A newer version exists. Use that one"),
   pdf_not_ready: () =>
     conflict("pdf_not_ready", "The PDF is still being made. Try again in a moment"),
   idempotency_key_reused: () =>
@@ -63,7 +68,7 @@ const refusals: Record<InvoiceRefusal, () => AppError> = {
     unprocessable("no_business_address", "Add the business's address before sending"),
 };
 
-async function answer(result: InvoiceResult) {
+async function answer<T extends Invoice | null>(result: Promise<Result<T, InvoiceRefusal>>) {
   const done = await result;
   if (done.ok) return { invoice: done.value };
   throw refusals[done.error]();
@@ -121,6 +126,12 @@ export function mountInvoiceRoutes(
     assertCan(caller, body.businessId, "job.change_amount_after_close");
     const once = { key, requestHash: requestHash(undoInvoicePaid.id, { params, body }) };
     return answer(invoices.undoPaid(caller.userId, { ...body, ...params }, once));
+  });
+
+  mountRoute(app, cancelInvoice, ({ caller, params, body, idempotencyKey: key }) => {
+    assertCan(caller, body.businessId, "job.change_amount_after_close");
+    const once = { key, requestHash: requestHash(cancelInvoice.id, { params, body }) };
+    return answer(invoices.cancel(caller.userId, { ...body, ...params }, once));
   });
 
   mountRoute(app, resendInvoice, ({ caller, params, body, idempotencyKey: key }) => {

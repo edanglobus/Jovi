@@ -1,6 +1,6 @@
 // What both apps know about a job's invoice (B563, moved down from the web's B336 and B562). The words
 // stay in each app.
-import type { Invoice } from "./contract/invoices";
+import type { Invoice, InvoiceStatus } from "./contract/invoices";
 import type { JobDetail, PaymentMethod } from "./contract/jobs";
 import { checkPricedForm, type PricedFormBody, pricedForm } from "./priced-form";
 
@@ -10,15 +10,38 @@ export type HeldInvoice = { current: Invoice | null; others: Invoice[] };
 export const versionsOf = (held: HeldInvoice | null | undefined): Invoice[] =>
   held?.current ? [held.current, ...held.others] : [];
 
+/** Over 0 when `one` is newer than `other`: a new invoice after a canceled one starts again at version 1. */
+const byAge = (one: Invoice, other: Invoice): number =>
+  one.number - other.number || one.version - other.version;
+
 /** An answer takes the place of the version it is about; a newer one becomes the current one. */
 export function withAnswer(held: HeldInvoice, answer: Invoice): HeldInvoice {
   const { current } = held;
   const rest = versionsOf(held).filter((one) => one.id !== answer.id);
-  if (!current || current.id === answer.id || answer.version > current.version) {
+  if (!current || current.id === answer.id || byAge(answer, current) > 0) {
     return { current: answer, others: rest };
   }
   return { current, others: [...rest.filter((one) => one.id !== current.id), answer] };
 }
+
+/** What is left once a draft was deleted; the current one is picked as the API does. */
+export function withoutVersion(held: HeldInvoice, id: string): HeldInvoice {
+  const left = versionsOf(held).filter((one) => one.id !== id);
+  const isPaid = (one: Invoice) => Number(one.status === "paid");
+  const [current = null, ...others] = left.sort(
+    (one, other) => isPaid(other) - isPaid(one) || byAge(other, one),
+  );
+  return { current, others };
+}
+
+/** The API answers a canceled invoice as `replaced`, for older apps: ask this first (B591). */
+export const isInvoiceCanceled = ({ canceledAt }: Pick<Invoice, "canceledAt">): boolean =>
+  Boolean(canceledAt);
+
+/** What an invoice is called: its status, or canceled. */
+export type InvoiceLook = InvoiceStatus | "canceled";
+export const invoiceLook = (invoice: Pick<Invoice, "status" | "canceledAt">): InvoiceLook =>
+  isInvoiceCanceled(invoice) ? "canceled" : invoice.status;
 
 /** The version made after `invoice`, when it was read. */
 export const newerOf = (held: HeldInvoice, invoice: Invoice): Invoice | null =>
@@ -50,7 +73,10 @@ type Around = {
   hasPaid: boolean;
 };
 
-/** What a version offers, in the order shown. Display only: the API decides. */
+/**
+ * What a version offers, in the order shown. Display only: the API decides. A canceled one is `replaced`
+ * here. Cancel and delete are only on the web so far, so not in this table the phone draws from (B591).
+ */
 export function invoiceActions(
   invoice: Pick<Invoice, "status" | "wentOutPaid" | "sentTo" | "billTo">,
   { jobCanceled, canUndo, hasNewer, hasPaid }: Around,
@@ -129,6 +155,7 @@ export function whyNoInvoice(
 
 const REFUSALS = {
   invoice_paid: "paid",
+  invoice_canceled: "canceled",
   invoice_replaced: "replaced",
   invoice_not_paid: "notPaid",
   invoice_frozen: "frozen",

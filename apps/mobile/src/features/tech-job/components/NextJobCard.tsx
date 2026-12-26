@@ -1,15 +1,17 @@
 // The next job on a tech's Today (B352, design/v4/ux-review/phone-tech-today.png) with its one main
 // button and Call, or the place where it will show (design/v4/empty-states/phone-tech-today.png). A
 // move goes as on the job page (use-job-work.ts); after On my way, directions open.
-import { Button, EmptyRow, FormNote, GroupCard, OutlineRows, StateCard } from "@jovi/ui";
+import { Button, EmptyRow, FormNote, GroupCard, OutlineRows } from "@jovi/ui";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Platform } from "react-native";
 import { t } from "../../../i18n";
+import { openDirections } from "../../map-apps";
+import { ReadNote, sheetHandoff } from "../../shell";
 import { useJobWork } from "../hooks/use-job-work";
 import type { useTechDay } from "../hooks/use-tech-day";
 import { closeRoute } from "../routes";
-import { directionsAfter, type NextJob as Job } from "../tech-today";
+import { type NextJob as Job, opensDirections } from "../tech-today";
 import type { NextStep } from "../work";
 import { jobNotes } from "./JobActions";
 import { LocationDenied, LocationExplainer } from "./LocationViews";
@@ -17,10 +19,10 @@ import { CardButtons, TodayCard } from "./TodayCard";
 
 export function NextJob({ day, problem, refetch }: ReturnType<typeof useTechDay>) {
   if (problem) {
-    const action = { label: problem.action, onPress: refetch };
-    return <StateCard inline tone="neutral" title={problem.title} action={action} />;
+    const retry = { label: problem.action, onPress: refetch };
+    return <ReadNote text={problem.title} retry={retry} />;
   }
-  if (!day) return <StateCard inline tone="neutral" title={t("techToday.loading")} />;
+  if (!day) return <ReadNote text={t("techToday.loading")} />;
   if (day.next) return <NextJobCard key={day.next.jobId} job={day.next} />;
   return (
     <GroupCard title={t("techToday.nextJob")}>
@@ -40,14 +42,28 @@ function NextJobCard({ job }: { job: Job }) {
     Linking.openURL(url).catch(() => setLinkFailed(true));
   };
 
+  const goThere = useCallback(
+    (to: string) => void openDirections(to, () => setLinkFailed(true)),
+    [],
+  );
+  // The map question can't show while the location question over the page is still closing (sheetHandoff).
+  const [handoff] = useState(() => sheetHandoff<string>(Platform.OS));
+  const isCovered = useRef(false);
+  if (location.view !== null) isCovered.current = true;
+  const onUncovered = () => {
+    isCovered.current = false;
+    handoff.dismissed(goThere);
+  };
+
   const pressed = useRef<NextStep["to"] | null>(null);
   useEffect(() => {
     const to = pressed.current;
     if (!moved || !to) return;
     pressed.current = null;
-    const url = directionsAfter(to, moved, address, Platform.OS === "ios" ? "ios" : "android");
-    if (url) Linking.openURL(url).catch(() => setLinkFailed(true));
-  }, [moved, address]);
+    if (!opensDirections(to, moved)) return;
+    if (isCovered.current) handoff.hand(address, goThere);
+    else goThere(address);
+  }, [moved, address, handoff, goThere]);
 
   const onStep = (to: NextStep["to"]) => {
     if (to === "close") return router.push(closeRoute(businessId, jobId, "done"));
@@ -97,6 +113,7 @@ function NextJobCard({ job }: { job: Job }) {
         visible={location.view !== null}
         animationType="slide"
         onRequestClose={location.cancel}
+        onDismiss={onUncovered}
       >
         {location.view?.kind === "explainer" ? (
           <LocationExplainer busy={moving} onAnswer={location.explainer} />
