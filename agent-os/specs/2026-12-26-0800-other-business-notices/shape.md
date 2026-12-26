@@ -36,7 +36,8 @@ record. So a press does **not** switch the app. It opens that one job, by its ow
 
 - **Estimate and Invoice** pages also take the first business, so their links from this panel would say "no job".
   `estimateHref` and `invoiceHref` get the same `business`, and both pages use it. One the person has no
-  `job.close` in: the page's own "no access", never A instead
+  `job.close` in: the page's own "no access", never A instead. Autopilot default: the same for a `business` that is
+  no UUID
 - **Customer**: Customers shows only its own business, so this panel has no "Open <name>" link (`isFromCustomer`
   does this already); the name is the title
 
@@ -55,6 +56,7 @@ record. So a press does **not** switch the app. It opens that one job, by its ow
 ## Defaults (autopilot)
 
 Autopilot default (Edan can change): the app stays on A after the panel closes; the business's name shows in the panel.
+With three businesses, a call in B that fails after a job of C was opened has no banner: one other business is held.
 
 ## Out of scope
 

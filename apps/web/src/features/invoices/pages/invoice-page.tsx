@@ -1,5 +1,5 @@
 import { isUuid } from "@jovi/shared";
-import { useParams } from "@tanstack/react-router";
+import { useParams, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
@@ -9,7 +9,7 @@ import {
   ErrorState,
   LoadingState,
   OfflineBanner,
-  viewAllBusiness,
+  pageBusiness,
 } from "../../ui";
 import { CreateInvoice } from "../components/CreateInvoice";
 import { InvoiceScreen } from "../components/InvoiceScreen";
@@ -19,7 +19,8 @@ import { type NotReadyState, useInvoice } from "../hooks/use-invoice";
 export function InvoicePage() {
   const { jobId = "" } = useParams({ strict: false }) as { jobId?: string };
   const businesses = useBusinesses();
-  const businessId = viewAllBusiness(businesses);
+  const { business } = useSearch({ strict: false }) as { business?: unknown };
+  const businessId = pageBusiness(businesses, business);
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
   if (businessId === null || !actions.includes("job.close")) {
     return (

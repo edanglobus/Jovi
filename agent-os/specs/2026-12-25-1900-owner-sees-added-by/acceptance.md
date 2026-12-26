@@ -25,6 +25,7 @@ Each line becomes one test with the same words, but the "Real browser" line, che
 - [x] Given the row is pressed, then Jobs opens with that job's panel, the bell's panel closes and the notice is marked read
 - [x] Given marking it read fails, then the job still opens
 - [x] Given `addedJob` is null, or Jobs shows another business, then the row is no link
+  (Since B708 the row of another business is a link to its job there: `2026-12-26-0800-other-business-notices`)
 - [x] Given `/jobs?job=<id>` and the list does not hold the job, then its panel opens all the same
 - [x] Given that panel is open, when it is closed, another job is opened or a filter is picked, then the URL is `/jobs` and it does not open again
 - [x] Given Jobs is open with a filter, when the notice is pressed, then the filter stays
