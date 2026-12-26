@@ -187,6 +187,11 @@
   once per call, not `can()` per row). Customer text goes through the door `customers.search_ids`,
   granted to no one. A new definer function granted to `jovi_api` must join the list in
   `tests/business_isolation.sql`
+- Its quote and notes (B580): `quoted_price_cents` of an open job needs `job.view_all` in its business; `notes`
+  also needs `customer.view`, and comes only when one `customer` is asked (it can hold a gate code). A tech gets neither
+- The customers list by last job (B580): `customers.search(..., by_last_job)` reads the door
+  `jobs.customer_last_start` (granted to no one) for every match before it cuts a page. It and
+  `jobs.customer_last_job` must give the same start (`jobs.shown_start`): change them together
 - An estimate write checks what the person saw (B486): `jobs.edit_estimate` and `jobs.send_estimate`
   take `seen_at` like `jobs.decide_estimate_by_hand` (B417), compared under the job's lock: another
   `updated_at` answers `estimate_changed`, null skips the check. The same for

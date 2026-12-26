@@ -85,7 +85,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 ## Customers (B507, `features/customers`)
 
 - `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
-  query's answer, `{ refused: code }`, as in Team; every key starts with `CUSTOMERS_KEY`
+  query's answer, the shared `Refused`; every key starts with `CUSTOMERS_KEY`. The list asks `order: "last_job"` on every page (B580)
 - The list sends no `businessId`: a row's day, New job and Edit follow the row's own business. `useBusinessTimeZones` in the shell
   reads several zones, each once; never one `useBusinessTimeZone` per row
 - `apps/mobile/test/screen.fake.ts` runs the real routes, screens and hooks in vitest on a small stand-in for React and the native parts; a page is

@@ -17,7 +17,7 @@ begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(46);
 
 -- Short ids: u('a','10') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -216,11 +216,11 @@ $$;
 
 -- Schema (run as the owner of the database).
 select is(
-  (select case when to_regprocedure('customers.search(uuid, text, text, timestamptz, uuid, integer)') is null then 'missing'
+  (select case when to_regprocedure('customers.search(uuid, text, text, timestamptz, uuid, integer, boolean)') is null then 'missing'
      else coalesce(string_agg(r, ',' order by r), 'none') end
      from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
-    where to_regprocedure('customers.search(uuid, text, text, timestamptz, uuid, integer)') is null
-       or has_function_privilege(r, to_regprocedure('customers.search(uuid, text, text, timestamptz, uuid, integer)')::oid, 'EXECUTE')),
+    where to_regprocedure('customers.search(uuid, text, text, timestamptz, uuid, integer, boolean)') is null
+       or has_function_privilege(r, to_regprocedure('customers.search(uuid, text, text, timestamptz, uuid, integer, boolean)')::oid, 'EXECUTE')),
   'jovi_api',
   'Given the migration, when it ran, then only jovi_api may call customers.search'
 );
@@ -471,6 +471,114 @@ select is(
           null, null, null, null, null, null, null, null, null, null, 50) -> 'items')),
   '000000',
   'Given that job, when they search its customer''s name, phone digits, address or notes, then it is not found'
+);
+
+-- B580: the list by last job (`by_last_job`). Spec: agent-os/specs/2026-12-24-0910-customers-last-served
+reset role;
+-- Quin (20) owns businesses 8, 9 and 13 to 15, one per line, so no line sees another's customers.
+insert into auth.users (id, phone, phone_confirmed_at) values (pg_temp.u('a', '20'), '+15550000020', now());
+insert into identity.users (id, phone, name) values (pg_temp.u('a', '20'), '+15550000020', 'Quin');
+select pg_temp.biz(n, 'Q' || n), pg_temp.mem(n, '20', '1') from (values ('8'), ('9'), ('13'), ('14'), ('15')) v(n);
+
+-- 8: 81 no job, 82 only a deleted job, 83 saved first with a live job between them.
+select pg_temp.cust('8', '1', '+15558000001', 'No Job', null, '2031-04-10 10:00Z'),
+       pg_temp.cust('8', '2', '+15558000002', 'Only Deleted', null, '2031-04-08 10:00Z', 1),
+       pg_temp.cust('8', '3', '+15558000003', 'Live', null, '2031-04-01 10:00Z', 1);
+select pg_temp.job('821', '8', 'new', null, '2', '1 Q St', '2031-12-01 10:00Z');
+select pg_temp.job('831', '8', 'new', null, '3', '1 Q St', '2031-04-09 10:00Z');
+update jobs.jobs set deleted_at = now() where id = pg_temp.u('e', '821');
+-- 9: 91 booked for next week, 92 whose newest job is canceled, 93 saved yesterday with no job.
+select pg_temp.cust('9', '1', '+15559000001', 'Booked', null, now() - interval '30 days', 1),
+       pg_temp.cust('9', '2', '+15559000002', 'Canceled', null, now() - interval '30 days', 2),
+       pg_temp.cust('9', '3', '+15559000003', 'Saved', null, now() - interval '1 day');
+select pg_temp.job('911', '9', 'new', null, '1', '1 Q St', now() + interval '7 days');
+select pg_temp.job('921', '9', 'new', null, '2', '1 Q St', now() - interval '10 days');
+select pg_temp.job('922', '9', 'new', null, '2', '1 Q St', now() - interval '2 days');
+update jobs.jobs set status = 'canceled', closed_at = now() - interval '2 days', closed_by = pg_temp.u('a', '20'),
+       cancel_reason = 'Customer called off' where id = pg_temp.u('e', '922');
+-- 13: two Lopez and one other, saved in the opposite order of their last jobs.
+select pg_temp.cust('13', '1', '+15553000001', 'Lopez Ann', null, '2031-01-01 10:00Z', 1),
+       pg_temp.cust('13', '2', '+15553000002', 'Lopez Bo', null, '2031-01-02 10:00Z', 1),
+       pg_temp.cust('13', '3', '+15553000003', 'Ray Cole', null, '2031-01-03 10:00Z', 1);
+select pg_temp.job('1311', '13', 'new', null, '1', '1 Q St', '2031-08-05 10:00Z');
+select pg_temp.job('1321', '13', 'new', null, '2', '1 Q St', '2031-08-01 10:00Z');
+select pg_temp.job('1331', '13', 'new', null, '3', '1 Q St', '2031-08-09 10:00Z');
+-- 15: 151's job was planned after 152's but done early, two days before it (B627).
+select pg_temp.cust('15', '1', '+15551500001', 'Early', null, '2031-01-02 10:00Z', 1),
+       pg_temp.cust('15', '2', '+15551500002', 'On Time', null, '2031-01-01 10:00Z', 1);
+select pg_temp.job('1511', '15', 'accepted', '20', '1', '1 Q St', '2031-10-20 16:00Z');
+select pg_temp.finish('1511', 9000, '2031-10-08 16:00Z');
+select pg_temp.job('1521', '15', 'new', null, '2', '1 Q St', '2031-10-10 16:00Z');
+-- 14: two customers with no job of their own; a job of business 4 carries the id of 141.
+select pg_temp.cust('14', '1', '+15554000001', 'Older', null, '2031-09-01 10:00Z'),
+       pg_temp.cust('14', '2', '+15554000002', 'Newer', null, '2031-09-05 10:00Z');
+set local session_replication_role = replica;
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, created_at,
+                       scheduled_at, status, number, duration_minutes)
+  values (pg_temp.u('e', '1499'), pg_temp.u('b', '4'), pg_temp.u('c', '141'), pg_temp.u('d', '41'), '1 B St',
+          pg_temp.u('a', '6'), '2031-01-01 00:00Z', '2031-12-31 10:00Z', 'new', 9999, 30);
+set local session_replication_role = origin;
+
+create function pg_temp.by_last_job(biz text, term text default null) returns jsonb
+language plpgsql as $$
+begin
+  return customers.search(pg_temp.u('b', biz), term, null, null, null, 50, true);
+exception when undefined_function then
+  return jsonb_build_object('error', sqlerrm);
+end
+$$;
+
+select is(
+  (select case when to_regprocedure(f) is null then f || ' is missing'
+     else coalesce((select string_agg(r, ',' order by r)
+                      from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
+                     where has_function_privilege(r, to_regprocedure(f)::oid, 'EXECUTE')), 'none') end
+     from (values ('customers.search(uuid, text, text, timestamptz, uuid, integer, boolean)')) v(f))
+  || '|' || (select case when to_regprocedure(f) is null then f || ' is missing'
+     else coalesce((select string_agg(r, ',' order by r)
+                      from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
+                     where has_function_privilege(r, to_regprocedure(f)::oid, 'EXECUTE')), 'none') end
+     from (values ('jobs.customer_last_start(uuid, uuid[])')) v(f))
+  || '|' || (select string_agg(r, ',' order by r)
+       from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r, pg_proc p
+      where p.pronamespace = 'jobs'::regnamespace and p.proname = 'search_jobs'
+        and has_function_privilege(r, p.oid, 'EXECUTE')),
+  'jovi_api|none|jovi_api',
+  'Given the new door and the replaced functions, then `anon`, `authenticated` and `service_role` can run none of them, and `jovi_api` only `customers.search` and `jobs.search_jobs`'
+);
+
+select pg_temp.as_caller(pg_temp.u('a', '20'));
+select is(
+  pg_temp.ids(pg_temp.by_last_job('8')) || '|' || coalesce(pg_temp.last_job(pg_temp.by_last_job('8'), '81'), '-')
+    || ',' || coalesce(pg_temp.last_job(pg_temp.by_last_job('8'), '82'), '-'),
+  '81,83,82|null,null',
+  'Given a customer with no live job (none, or only a deleted one), when the list is asked by last job, then they stand at the time they were saved, with `lastJob` null'
+);
+select is(
+  pg_temp.ids(pg_temp.by_last_job('9')) || '|' || coalesce(
+    (select bool_and((i ->> 'at')::timestamptz = (i #>> '{last_job,start}')::timestamptz)::text
+       from jsonb_array_elements(pg_temp.by_last_job('9') -> 'items') i
+      where right(i ->> 'id', 2) in ('91', '92')), 'no rows'),
+  '91,93,92|true',
+  'Given a customer whose newest job is booked for next week or canceled, when asked by last job, then they stand at that job''s start, the one `lastJob` shows'
+);
+select is(
+  pg_temp.ids(pg_temp.by_last_job('13', 'lopez')) || '|' || (pg_temp.by_last_job('13', 'lopez') ->> 'total'),
+  '31,32|2',
+  'Given a search text, when asked by last job, then only matching customers come, in that order'
+);
+select is(
+  pg_temp.ids(pg_temp.by_last_job('14')) || '|' || coalesce(pg_temp.last_job(pg_temp.by_last_job('14'), '41'), '-'),
+  '42,41|null',
+  'Given a customer of A and a job of B that carries the same customer id, when A''s owner asks by last job, then B''s job does not move them'
+);
+
+select is(
+  pg_temp.ids(pg_temp.by_last_job('15')) || '|' || coalesce(
+    (select bool_and((i ->> 'at')::timestamptz = (i #>> '{last_job,start}')::timestamptz)::text
+       from jsonb_array_elements(pg_temp.by_last_job('15') -> 'items') i), 'no rows'),
+  '52,51|true',
+  'Given a customer whose job was done days before its planned day, when asked by last job, then they stand at its close, the start `lastJob` shows'
 );
 
 select * from finish();

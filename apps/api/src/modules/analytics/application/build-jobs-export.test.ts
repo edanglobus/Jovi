@@ -66,6 +66,8 @@ const job = (n: number) => ({
   amount_cents: n % 7 === 0 ? null : 5000 + n,
   payment_method: n % 7 === 0 ? null : "cash",
   unpaid_invoice: null,
+  quoted_price_cents: null,
+  notes: null,
 });
 
 /** An 'analytics.export_jobs' row as platform.claim_queue answers it. */

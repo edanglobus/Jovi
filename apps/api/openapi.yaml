@@ -5132,9 +5132,9 @@ paths:
   /v1/customers/search:
     post:
       operationId: searchCustomers
-      summary:
-        The customers list, newest first, across your businesses where you see customers, or one.
-        Search by part of the name, the company, an address, or 4 or more phone digits
+      summary: The customers list, newest first or by last job, across your businesses where you see
+        customers, or one. Search by part of the name, the company, an address, or 4 or more phone
+        digits
       tags:
         - customers
       security:
@@ -5165,6 +5165,13 @@ paths:
                   type: string
                   minLength: 2
                   maxLength: 100
+                order:
+                  description:
+                    "By the start of lastJob, latest first; a customer without one stands at when they were
+                    saved. Left out: the last saved first. Keep it the same for every page of a
+                    list"
+                  type: string
+                  const: last_job
       responses:
         "200":
           description: Done
@@ -12592,6 +12599,20 @@ paths:
                               additionalProperties: false
                             - type: "null"
                           description: Null when nothing is owed, and without job.close in the business
+                        quotedPriceCents:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Open jobs only; null when not set, and without job.view_all in the business
+                        notes:
+                          description:
+                            Only when customerId is asked; null without job.view_all and customer.view in the
+                            business
+                          type:
+                            - string
+                            - "null"
                       required:
                         - id
                         - businessId
@@ -12609,6 +12630,8 @@ paths:
                         - amountCents
                         - paymentMethod
                         - unpaidInvoice
+                        - quotedPriceCents
+                        - notes
                       additionalProperties: false
                   nextCursor:
                     type:

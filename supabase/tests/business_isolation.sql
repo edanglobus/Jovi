@@ -705,7 +705,7 @@ select is(
         'customers.by_id(uuid,uuid)', 'customers.edit(uuid,uuid,jsonb)',
         'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
-        'customers.search(uuid,text,text,timestamp with time zone,uuid,integer)',
+        'customers.search(uuid,text,text,timestamp with time zone,uuid,integer,boolean)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',

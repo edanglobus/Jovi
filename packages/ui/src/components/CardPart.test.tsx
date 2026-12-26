@@ -45,3 +45,15 @@ it("Given the parts of one card, then only the first has the title and round top
   });
   expect(last).toMatchObject({ words: "Maria Lopez", flatTop: true, flatBottom: false });
 });
+
+// Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B600)
+it("Given a first part with a count, then the count is after the title, as in a GroupCard", () => {
+  const view = mount(
+    <CardPart title="Jobs" count="Newest first" isFirst isLast>
+      <ListRow title="Lockout" />
+    </CardPart>,
+  );
+
+  expect(view.host.textContent).toBe("JobsNewest firstLockout");
+  view.done();
+});

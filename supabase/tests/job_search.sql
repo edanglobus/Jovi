@@ -10,7 +10,7 @@ begin;
 -- The helpers below call functions the migration makes; check them when called.
 set local check_function_bodies = off;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(42);
 
 -- Short ids: u('a','10') is a user, 'b' business, 'c' customer, 'd' job type, 'e' job, 'f' role.
 create function pg_temp.u(kind text, n text) returns uuid language sql as $$
@@ -430,6 +430,66 @@ select is(
   pg_temp.ids(pg_temp.s()) || '|' || pg_temp.ids(pg_temp.s(term => 'ross')),
   '501|',
   'Given a person disabled in business B and active in A, when they search, then no job of B comes back'
+);
+
+-- B580: the quote of an open job. Spec: agent-os/specs/2026-12-24-0910-customers-last-served
+reset role;
+-- Quin (20) owns 7 and, without customer.view, 9. Rio (21) holds a job in 8 with customer.view.
+insert into auth.users (id, phone, phone_confirmed_at)
+  select pg_temp.u('a', n), '+1555000' || lpad(n, 4, '0'), now() from unnest(array['20', '21']) n;
+insert into identity.users (id, phone, name)
+  select pg_temp.u('a', n), '+1555000' || lpad(n, 4, '0'), 'User ' || n from unnest(array['20', '21']) n;
+select pg_temp.biz(n, 'Q' || n) from unnest(array['7', '8', '9']) n;
+select pg_temp.mem('7', '20', '1'), pg_temp.mem('9', '20', '1'), pg_temp.mem('8', '21', '2');
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  values (pg_temp.u('b', '8'), pg_temp.u('f', '82'), 'customer.view');
+update identity.role_permissions set deleted_at = now()
+ where role_id = pg_temp.u('f', '91') and permission_key = 'customer.view';
+select pg_temp.cust('7', '1', '+15557000001', 'Quote One'), pg_temp.cust('8', '1', '+15558000001', 'Quote Two'),
+       pg_temp.cust('9', '1', '+15559000001', 'Quote Three');
+-- 701 open quoted, 702 open no quote, 703 done, 704 canceled (both quoted), 705 quoted $0.
+select pg_temp.job('701', '7', 'new', null, '1', '1', '1 Q St', 'gate code 1', '2031-03-05 10:00Z');
+select pg_temp.job('702', '7', 'new', null, '1', '1', '1 Q St', null, '2031-03-04 10:00Z');
+select pg_temp.job('703', '7', 'accepted', '20', '1', '1', '1 Q St', null, '2031-03-03 10:00Z');
+select pg_temp.job('704', '7', 'new', null, '1', '1', '1 Q St', null, '2031-03-02 10:00Z');
+select pg_temp.job('705', '7', 'new', null, '1', '1', '1 Q St', null, '2031-03-01 10:00Z');
+select pg_temp.job('801', '8', 'accepted', '21', '1', '1', '1 Q St', 'gate code 8', '2031-03-01 10:00Z');
+select pg_temp.job('901', '9', 'new', null, '1', '1', '1 Q St', 'gate code 9', '2031-03-01 10:00Z');
+update jobs.jobs set quoted_price_cents = 13000
+ where id in (pg_temp.u('e', '701'), pg_temp.u('e', '703'), pg_temp.u('e', '704'), pg_temp.u('e', '801'),
+              pg_temp.u('e', '901'));
+update jobs.jobs set quoted_price_cents = 0 where id = pg_temp.u('e', '705');
+select pg_temp.finish('703', 18500, 'cash');
+update jobs.jobs set status = 'canceled', closed_at = '2031-03-02 11:00Z', closed_by = pg_temp.u('a', '20'),
+       cancel_reason = 'Customer called off' where id = pg_temp.u('e', '704');
+
+-- A field of one row: 'missing' when the row has no such key, 'null' when it is null.
+create function pg_temp.has(answer jsonb, code text, key text) returns text language sql as $$
+  select coalesce(
+    (select case when not (i ? key) then 'missing' else coalesce(i ->> key, 'null') end
+       from jsonb_array_elements(answer -> 'items') i where right(i ->> 'id', 3) = code), 'no row')
+$$;
+
+select pg_temp.as_caller(pg_temp.u('a', '20'));
+select is(
+  (select string_agg(pg_temp.has(pg_temp.s(biz => '7'), c, 'quoted_price_cents'), ',' order by c)
+     from unnest(array['701', '702', '703', '704']) c),
+  '13000,null,null,null',
+  'Given an open job quoted $130, when the owner lists jobs, then `quotedPriceCents` is 13000; with no quote, and on a done or canceled job, it is null'
+);
+select is(
+  pg_temp.has(pg_temp.s(biz => '7'), '705', 'quoted_price_cents'),
+  '0',
+  'Given a quote of $0 on an open job, then `quotedPriceCents` is 0, not null'
+);
+select is(
+  (select pg_temp.has(a, '901', 'quoted_price_cents') || '|' || pg_temp.has(a, '901', 'notes')
+     from (select pg_temp.s(biz => '9', cust => '91') a) x)
+  || ' ' || (select coalesce(string_agg(v, '|'), '') from (
+       select pg_temp.has(pg_temp.s(biz => '8', cust => '81'), '801', k) v
+         from pg_temp.as_caller(pg_temp.u('a', '21')), unnest(array['quoted_price_cents', 'notes']) k) y),
+  '13000|null null|null',
+  'Given a member with `customer.view` and no `job.view_all`, then both are null on their own job; given `job.view_all` and no `customer.view`, then the quote shows and `notes` is null'
 );
 
 select * from finish();
