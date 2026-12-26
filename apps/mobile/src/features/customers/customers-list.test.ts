@@ -26,6 +26,14 @@ vi.mock("../calendar", () => ({ CalendarButton: () => null, calendarRoute: "/cal
 vi.mock("../business-settings", () => ({ BusinessRows: () => null }));
 vi.mock("../me", () => ({ MeLinks: () => null }));
 
+const { readFileSync } = (
+  globalThis as unknown as {
+    process: {
+      getBuiltinModule(name: "node:fs"): { readFileSync(path: URL, encoding: "utf8"): string };
+    };
+  }
+).process.getBuiltinModule("node:fs");
+
 let api: ReturnType<typeof fakeApi>;
 const REFUSED = "You can't see customers here.";
 const SEARCH = "Name, phone or address";
@@ -103,7 +111,7 @@ describe("the list", () => {
 
     expect(list.rows()).toHaveLength(60);
     expect(list.listItems()).toBe(60);
-    expect(list.words().filter((word) => word === "Newest first")).toHaveLength(1);
+    expect(list.words().filter((word) => word === "Lately")).toHaveLength(1);
   });
 
   // Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354)
@@ -118,7 +126,7 @@ describe("the list", () => {
       isLast,
     }));
     expect(parts).toEqual([
-      { title: "Newest first", isFirst: true, isLast: false },
+      { title: "Lately", isFirst: true, isLast: false },
       { title: undefined, isFirst: false, isLast: true },
     ]);
     expect(list.rows().map((row) => row.title)).toEqual(["Maria Lopez", "Tom Becker"]);
@@ -177,7 +185,9 @@ describe("the list", () => {
     await settle(1);
 
     expect(early).toBe(0);
-    expect(api.asked("searchCustomers").at(-1)).toEqual({ body: { limit: 25, q: "ro" } });
+    expect(api.asked("searchCustomers").at(-1)).toEqual({
+      body: { limit: 25, order: "last_job", q: "ro" },
+    });
 
     await list.type(SEARCH, "r");
     await settle(250);
@@ -224,7 +234,7 @@ describe("the list", () => {
     const rows = list.rows().map(({ title, line }) => [title, line]);
     await list.press("Tom Becker");
 
-    expect(api.asked("searchCustomers")[0]?.body).toEqual({ limit: 25 });
+    expect(api.asked("searchCustomers")[0]?.body).toEqual({ limit: 25, order: "last_job" });
     expect(rows).toEqual([
       ["Maria Lopez", "Lockout, today"],
       ["Tom Becker", "Lockout, yesterday"],
@@ -233,6 +243,45 @@ describe("the list", () => {
       pathname: "/customers/[customerId]",
       params: { customerId: TOM, businessId: B },
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580, B600)
+describe("by who was served last", () => {
+  it('Given the customers list, when it is read or searched, then it is asked with `order: "last_job"` on every page, and the card\'s title is "Lately"', async () => {
+    const tom = item({ id: TOM, name: "Tom Becker" });
+    api.routes.searchCustomers = (input) =>
+      input.body?.cursor ? many([tom], 2) : many([item()], 2, "page-2");
+    const list = await open(ListRoute);
+
+    list.scrollToEnd();
+    await settle();
+    const titles = list.parts("CardPart").map((part) => part.title);
+    await list.type(SEARCH, "ma");
+    await settle(250);
+    list.scrollToEnd();
+    await settle();
+
+    expect(api.asked("searchCustomers").map((input) => input.body)).toEqual([
+      { limit: 25, order: "last_job" },
+      { limit: 25, order: "last_job", cursor: "page-2" },
+      { limit: 25, order: "last_job", q: "ma" },
+      { limit: 25, order: "last_job", q: "ma", cursor: "page-2" },
+    ]);
+    expect(titles).toEqual(["Lately", undefined]);
+  });
+
+  it("Given a refused read of the list, the customer or the jobs, then it is the shared `Refused`, `customers-read.ts` has no copy, and no name stays in memory", () => {
+    const source = readFileSync(new URL("./customers-read.ts", import.meta.url), "utf8");
+
+    const fromShared = source.match(/import \{([^}]*)\} from "@jovi\/shared"/)?.[1] ?? "";
+    const names = fromShared.split(",").map((name) => name.trim().replace(/^type /, ""));
+
+    expect(names).toEqual(expect.arrayContaining(["Refused", "isRefused", "orRefused"]));
+    // The import itself may say `type Refused`.
+    expect(source.replace(/import \{[^}]*\} from/g, "")).not.toMatch(
+      /(interface|type) Refused\b|(const|function) (isRefused|orRefused)\b/,
+    );
   });
 });
 

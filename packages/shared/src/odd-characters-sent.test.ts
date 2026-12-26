@@ -1,11 +1,14 @@
 // Spec: agent-os/specs/2026-12-24-0430-clean-text-left (B571), "What the apps send": the shared steps.
 import { describe, expect, it } from "vitest";
 import {
+  askPasswordReset,
   checkPricedForm,
   checkSignUpForm,
   createEstimate,
   createFeedbackSteps,
   feedbackLimits,
+  finishPasswordReset,
+  logIn,
   type PricedForm,
   sendFeedback,
   signUp,
@@ -93,5 +96,45 @@ describe("what the shared steps send (B571)", () => {
     const problems = checkSignUpForm(account("\u0007\u0001"));
 
     expect(problems).toEqual({ name: "required" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595): the login name.
+/** An API that signs in and keeps each body. */
+function loginApi() {
+  const bodies: { name: string }[] = [];
+  const api = {
+    call: (async (_route: unknown, input: { body: { name: string } }) => {
+      bodies.push(input.body);
+      return { ok: true, value: { session: { accessToken: "a", refreshToken: "r" } } };
+    }) as never,
+  };
+  return { api, bodies };
+}
+const adopter = { adoptSession: async () => true };
+const login = { password: "blue-van-keys-42", deviceId: null };
+
+describe("the login name the shared steps send (B595)", () => {
+  it("Given a login name with an odd character, when the person logs in, asks for a reset code or saves a new password, then the name sent is clean", async () => {
+    const { api, bodies } = loginApi();
+    const name = " sam\tlee \ud83d";
+
+    await logIn(api, adopter, { ...login, name });
+    await askPasswordReset(api, name, new Date());
+    await finishPasswordReset(api, adopter, { ...login, name, code: "123456" });
+
+    expect(bodies.map((body) => body.name)).toEqual(["sam lee", "sam lee", "sam lee"]);
+  });
+
+  it("Given a login name of odd characters only, when Log in or Email me a code is pressed, then nothing is sent and it says the name is missing", async () => {
+    const { api, bodies } = loginApi();
+    const name = "\u0007\ud83d";
+
+    const loggedIn = await logIn(api, adopter, { ...login, name });
+    const asked = await askPasswordReset(api, name, new Date());
+
+    expect(bodies).toEqual([]);
+    expect(loggedIn).toEqual({ kind: "invalid", empty: ["name"] });
+    expect(asked).toEqual({ kind: "invalid" });
   });
 });

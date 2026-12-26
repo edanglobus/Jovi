@@ -2,7 +2,7 @@
 // customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
 // B25; search last address and last job 20261215064100, B105; by_id money
 // and last job 20261223223000, B502), customers.edit (20261223230000, B503).
-// Company and properties: 20261225230000 (B620). Who typed the email: 20261226140000 (B596).
+// Company and properties: 20261225230000 (B620). By last job: 20261226180000 (B580). Who typed the email: 20261226140000 (B596).
 import {
   type Customer,
   type CustomerCard,
@@ -101,11 +101,11 @@ const searchAnswer = z
           past_job_count: z.int(),
           last_address: z.string().nullable(),
           ...moneyFields,
-          created_at: z.string(),
+          at: z.string(),
         })
         .transform((r) => ({
           // The cursor keeps the database's own text, so microseconds survive.
-          at: r.created_at,
+          at: r.at,
           item: {
             id: r.id,
             businessId: r.business_id,
@@ -172,8 +172,16 @@ export function createCustomersRepo(db: Db): CustomersRepo {
     search: (userId, r) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select customers.search($1, $2, $3, $4, $5, $6) as answer",
-          [r.businessId, r.term, r.digits, r.after?.at ?? null, r.after?.id ?? null, r.rows],
+          "select customers.search($1, $2, $3, $4, $5, $6, $7) as answer",
+          [
+            r.businessId,
+            r.term,
+            r.digits,
+            r.after?.at ?? null,
+            r.after?.id ?? null,
+            r.rows,
+            r.byLastJob || null,
+          ],
         );
         return searchAnswer.parse(row?.answer);
       }),

@@ -17,6 +17,7 @@ import {
   savedSetSummary,
   savedSetsQuery,
   savedSetsView,
+  saveToggle,
   type TechPick,
   techChoices,
 } from "./search";
@@ -390,5 +391,20 @@ describe("permissions", () => {
 
     expect(ask).toEqual({ businessId: BUSINESS });
     expect(JSON.stringify(ask)).not.toContain(SECOND_BUSINESS);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+describe("odd characters in a saved filter's name (B595)", () => {
+  it("Given a tech whose saved name has an odd character, when filters with that tech are saved, then the name sent is clean and is the one the toggle shows", async () => {
+    const save = vi.fn(async () => ({ ok: true as const, value: { savedFilter: savedSet() } }));
+    const picked = picks({ tech: { id: DANI, name: "Dani\tReyes \ud83d" }, payment: "cash" });
+
+    const toggle = saveToggle(picked, []);
+    await pressSaveCurrent({ ctx, picks: picked, save });
+
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ name: "Dani Reyes · cash" }));
+    expect(toggle?.label).toContain("Dani Reyes · cash");
+    expect(toggle?.label).not.toContain("\t");
   });
 });

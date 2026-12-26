@@ -82,6 +82,8 @@ const row = (n: number, more: Partial<Row> = {}): Row => ({
   amount_cents: 5000,
   payment_method: "cash",
   unpaid_invoice: null,
+  quoted_price_cents: null,
+  notes: null,
   ...more,
 });
 
