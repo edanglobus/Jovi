@@ -1,7 +1,7 @@
 // Who to call and where to go, each row copied by a press, and all of the job at once (B772). On an app
 // built before the clipboard the rows are only read.
 import { typedPhone } from "@jovi/shared";
-import { Button, GroupCard, InfoRow } from "@jovi/ui";
+import { Button, CopyRow, GroupCard, InfoRow, type InfoRowProps } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { canCopy } from "../clipboard";
 import { useCopy } from "../hooks/use-copy";
@@ -20,16 +20,17 @@ export function CopyCard({
   const { copied, copy } = useCopy();
   if (!phone && !address) return null;
   const isOn = canCopy();
-  const copyOf = (key: string, spoken: string, text: string) =>
-    isOn
-      ? {
-          copy: {
-            spoken,
-            onPress: () => void copy(key, text),
-            done: copied === key ? t("copy.copied") : null,
-          },
-        }
-      : {};
+  const row = (key: string, spoken: string, text: string, words: InfoRowProps) =>
+    isOn ? (
+      <CopyRow
+        {...words}
+        spoken={spoken}
+        onPress={() => void copy(key, text)}
+        done={copied === key ? t("copy.copied") : null}
+      />
+    ) : (
+      <InfoRow {...words} />
+    );
   return (
     <GroupCard
       title={t("copy.title")}
@@ -47,22 +48,20 @@ export function CopyCard({
         ) : undefined
       }
     >
-      {address ? (
-        <InfoRow
-          icon="map"
-          label={t("techJob.address")}
-          value={address}
-          {...copyOf("address", t("copy.address"), address)}
-        />
-      ) : null}
-      {phone ? (
-        <InfoRow
-          icon="phone"
-          label={t("copy.phone")}
-          value={typedPhone(phone)}
-          {...copyOf("phone", t("copy.phoneSpoken"), phone)}
-        />
-      ) : null}
+      {address
+        ? row("address", t("copy.address"), address, {
+            icon: "map",
+            label: t("techJob.address"),
+            value: address,
+          })
+        : null}
+      {phone
+        ? row("phone", t("copy.phoneSpoken"), phone, {
+            icon: "phone",
+            label: t("copy.phone"),
+            value: typedPhone(phone),
+          })
+        : null}
     </GroupCard>
   );
 }

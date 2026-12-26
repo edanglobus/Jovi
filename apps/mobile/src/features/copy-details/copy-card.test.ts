@@ -17,7 +17,7 @@ const openCard = (parts: Parts = {}) =>
 type Page = Awaited<ReturnType<typeof openCard>>;
 
 const copyOf = (page: Page, value: string) =>
-  page.parts("InfoRow").find((row) => row.value === value)?.copy as
+  page.parts("CopyRow").find((row) => row.value === value) as
     | { spoken: string; onPress: () => void; done: string | null }
     | undefined;
 
@@ -34,7 +34,7 @@ afterEach(async () => {
 describe("copy", () => {
   it("Given a job, then its phone and address are rows that copy when pressed, and say Copied for 2 seconds", async () => {
     const page = await openCard();
-    const spoken = page.parts("InfoRow").map(({ copy }) => (copy as { spoken: string }).spoken);
+    const spoken = page.parts("CopyRow").map(({ spoken: words }) => words);
 
     copyOf(page, "12 Oak St")?.onPress();
     await settle();
@@ -80,16 +80,14 @@ describe("copy", () => {
 
     const page = await openCard();
 
-    expect(page.parts("InfoRow").map(({ value, copy }) => [value, copy])).toEqual([
-      ["12 Oak St", undefined],
-      ["555-123-4567", undefined],
-    ]);
+    expect(page.parts("InfoRow").map(({ value }) => value)).toEqual(["12 Oak St", "555-123-4567"]);
+    expect(page.parts("CopyRow")).toEqual([]);
     expect(page.canPress("Copy all")).toBe(false);
   });
 
   it("Given no phone, then only the address shows; given neither, then there is no card", async () => {
     const noPhone = await openCard({ phone: null });
-    const rows = noPhone.parts("InfoRow").map(({ value }) => value);
+    const rows = noPhone.parts("CopyRow").map(({ value }) => value);
     await leave();
     const neither = await openCard({ phone: null, address: null });
 
