@@ -80,6 +80,8 @@ Example: $200 cash with Leo, $20 parts paid by Leo, share 50%, Leo gets 35%.
 
 ### The 100% limit
 
+**Share** always means what the receiver gets, in percent of the rest; the sender's part is 100% less the share.
+
 Sender's part + tech's percent is at most 100%. So a tech can get at most the receiver's share: passed at 50%, a tech gets 50% or less. Exactly 100%
 is allowed: the receiver keeps $0. Parts are outside of it, they go back first. The rules below are Claude's way to keep Edan's limit.
 
