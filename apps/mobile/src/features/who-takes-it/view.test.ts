@@ -33,6 +33,7 @@ import { whoTakesItView } from "./view";
 const idle: SendState = {
   sending: null,
   overlap: null,
+  asking: null,
   refused: [],
   failed: null,
   isDone: false,
@@ -68,7 +69,7 @@ describe("the list", () => {
   it("Given the techs, then free ones come first and busy ones show the clash time", () => {
     const view = list(free(daniBusy, carlos, mike));
 
-    const shown = view.rows.map(({ name, tone, assign }) => [name, tone, assign.variant]);
+    const shown = view.rows.map(({ name, tone, assign }) => [name, tone, assign?.variant]);
 
     expect(shown).toEqual([
       ["Carlos Mendez", "neutral", "secondary"],
@@ -82,7 +83,7 @@ describe("the list", () => {
   it("Given a tech who is off that day, then they come after who is free, say until when, and can still be picked", () => {
     const view = list(free({ ...carlos, offUntil: "2027-01-02" }, mike));
 
-    expect(view.rows.map(({ name, tone, assign }) => [name, tone, assign.disabled])).toEqual([
+    expect(view.rows.map(({ name, tone, assign }) => [name, tone, assign?.disabled])).toEqual([
       ["Mike Tan", "neutral", false],
       ["Carlos Mendez", "warning", false],
     ]);
@@ -174,7 +175,7 @@ describe("the list", () => {
   it('Given a row, then its button is read "Assign to Carlos Mendez"', () => {
     const [row] = list().rows;
 
-    expect(row?.assign.spoken).toBe("Assign to Carlos Mendez");
+    expect(row?.assign?.spoken).toBe("Assign to Carlos Mendez");
   });
 });
 
@@ -329,7 +330,7 @@ describe("states", () => {
   it("Given it worked, then every button stays off until the sheet is closed", () => {
     const view = list({}, { isDone: true });
 
-    const off = [...view.rows.map(({ assign }) => assign.disabled), view.offer?.disabled];
+    const off = [...view.rows.map(({ assign }) => assign?.disabled), view.offer?.disabled];
 
     expect(off).toEqual([true, true, true, true]);
   });
@@ -339,7 +340,7 @@ describe("states", () => {
     const offering = list({}, { sending: { kind: "offer" } });
 
     const looks = (view: ReturnType<typeof list>) => [
-      ...view.rows.map(({ assign }) => [assign.loading, assign.disabled]),
+      ...view.rows.map(({ assign }) => [assign?.loading, assign?.disabled]),
       [view.offer?.loading, view.offer?.disabled],
     ];
 

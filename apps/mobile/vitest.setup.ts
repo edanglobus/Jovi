@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+
 // Tests run in Node, which has more than the phone. Keep only what Hermes has, so code that would
 // crash on a phone fails here. Specs: agent-os/specs/2026-12-22-2345-phone-intl and
 // 2026-12-26-1930-closed-job-crash
@@ -12,3 +14,6 @@ Reflect.deleteProperty(Intl.NumberFormat.prototype, "formatToParts");
 // `fetch` uses it while it loads, so it is loaded first.
 new Response();
 Reflect.deleteProperty(Array.prototype, "toSorted");
+
+// Node has no native modules: the phone's clipboard, location and push are the ones of an old build.
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));

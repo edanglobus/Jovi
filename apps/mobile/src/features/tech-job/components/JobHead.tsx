@@ -1,8 +1,7 @@
 // The head card of the job page (B378): the steps, the job type, who and when, and the links out of
 // the app. The words come from ../job-page.ts.
-import { callUrl, directionsUrl, type JobStatus, type JobWork, smsUrl } from "@jovi/shared";
+import { callUrl, type JobStatus, type JobWork, smsUrl } from "@jovi/shared";
 import { HeadCard } from "@jovi/ui";
-import { Platform } from "react-native";
 import { t } from "../../../i18n";
 import { headLine, jobSteps } from "../job-page";
 import { phoneZone } from "../when";
@@ -13,11 +12,12 @@ interface Props {
   status: JobStatus;
   /** Opens a link in the phone's own app. */
   onOpen: (url: string) => void;
+  /** Asks which map app. */
+  onDirections: () => void;
 }
 
-export function JobHead({ work, status, onOpen }: Props) {
-  const { job, jobType, customer } = work;
-  const os = Platform.OS === "ios" ? "ios" : "android";
+export function JobHead({ work, status, onOpen, onDirections }: Props) {
+  const { jobType, customer } = work;
   return (
     <HeadCard
       steps={jobSteps(status) ?? undefined}
@@ -27,7 +27,7 @@ export function JobHead({ work, status, onOpen }: Props) {
         {
           label: t("techJob.directions"),
           icon: "directions",
-          onPress: () => onOpen(directionsUrl(job.address, os)),
+          onPress: onDirections,
         },
         {
           label: t("techJob.call"),

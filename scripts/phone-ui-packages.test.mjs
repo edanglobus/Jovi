@@ -31,6 +31,7 @@ const APP_NATIVE = [
   "@react-native/metro-config",
   "expo",
   "expo-application",
+  "expo-clipboard",
   "expo-constants",
   "expo-crypto",
   "expo-dev-client",

@@ -15,6 +15,7 @@ import { lengthText, overlapDialog, shortTime, timeSpan } from "../job-time";
 import { offThroughText } from "../time-off";
 import { failureText } from "./failure";
 import type { WhoRead } from "./read";
+import { isHeld, isUnderway } from "./routes";
 import type { SendState } from "./send";
 
 export interface TechRow {
@@ -30,12 +31,31 @@ export interface TechRow {
     variant: "secondary" | "tertiary";
     loading: boolean;
     disabled: boolean;
-  };
+  } | null;
+}
+
+interface SheetButton {
+  label: string;
+  loading: boolean;
+  disabled: boolean;
+}
+
+/** What only a job that a tech holds has (B770). */
+export interface MoveView {
+  /** The tech is on the way or there: a move asks first. */
+  asks: boolean;
+  takeBack: SheetButton;
+  /** The question over the sheet. */
+  ask: { title: string; body: string; keep: string; go: string } | null;
 }
 
 export interface ListView {
   kind: "list";
+  title: string;
+  note: string;
   subtitle: string;
+  /** Null: the job waits for a tech. */
+  move: MoveView | null;
   rows: TechRow[];
   offer: { label: string; techIds: string[]; loading: boolean; disabled: boolean } | null;
   /** In the offer button's place when nobody can get one. */
@@ -57,6 +77,8 @@ export interface ViewInput {
   selfId: string | null;
   now: Date;
   canOpen: boolean;
+  /** Opened with Change: a job someone has is moved, not "taken". */
+  isChange?: boolean;
 }
 
 const HOUR = 60;
@@ -104,6 +126,7 @@ function subtitleOf(data: WhoRead, now: Date): string {
 }
 
 function timeWords(tech: FreeTech, { free, job }: WhoRead): string {
+  if (tech.current) return t("whoTakesIt.hasJob");
   if (isFreeTech(tech)) {
     return job.scheduledAt === null
       ? t("whoTakesIt.freeNow")
@@ -135,26 +158,34 @@ function lineOf(tech: FreeTech, data: WhoRead, send: SendState, today: boolean):
   return parts.filter(Boolean).join(" · ");
 }
 
+const holderFirst = (techs: readonly FreeTech[]) => [
+  ...techs.filter((tech) => tech.current),
+  ...freeFirst(techs.filter((tech) => !tech.current)),
+];
+
+/** The row's button; none for who has the job already. */
+function assignOf(tech: FreeTech, isMove: boolean, { sending, isDone }: SendState) {
+  if (tech.current) return null;
+  const loading = sending !== null && "techId" in sending && sending.techId === tech.id;
+  return {
+    label: t(isMove ? "whoTakesIt.move" : "whoTakesIt.assign"),
+    spoken: t(isMove ? "whoTakesIt.moveTo" : "whoTakesIt.assignTo", { name: tech.name }),
+    variant: isFreeTech(tech) ? ("secondary" as const) : ("tertiary" as const),
+    loading,
+    disabled: isDone || (sending !== null && !loading),
+  };
+}
+
 function rowsOf(data: WhoRead, send: SendState, now: Date): TechRow[] {
   const today = isToday(data, now);
-  const { sending, isDone } = send;
-  return freeFirst(data.free.techs).map((tech) => {
-    const free = isFreeTech(tech);
-    const loading = sending?.kind === "assign" && sending.techId === tech.id;
-    return {
-      id: tech.id,
-      name: tech.name,
-      line: lineOf(tech, data, send, today),
-      tone: free ? "neutral" : "warning",
-      assign: {
-        label: t("whoTakesIt.assign"),
-        spoken: t("whoTakesIt.assignTo", { name: tech.name }),
-        variant: free ? "secondary" : "tertiary",
-        loading,
-        disabled: isDone || (sending !== null && !loading),
-      },
-    };
-  });
+  const isMove = isHeld(data.job.status);
+  return holderFirst(data.free.techs).map((tech) => ({
+    id: tech.id,
+    name: tech.name,
+    line: lineOf(tech, data, send, today),
+    tone: isFreeTech(tech) || tech.current ? "neutral" : "warning",
+    assign: assignOf(tech, isMove, send),
+  }));
 }
 
 function offerLabel(count: number): string {
@@ -180,14 +211,68 @@ function offerOf({ free, job, unavailableIds }: WhoRead, send: SendState, selfId
   };
 }
 
+/** Null while the job waits for a tech. */
+function moveOf({ job }: WhoRead, send: SendState, selfId: string | null): MoveView | null {
+  const { status } = job;
+  if (!isHeld(status)) return null;
+  const { asking, sending, isDone } = send;
+  const loading = sending?.kind === "takeBack";
+  const holder = job.techName ?? t("whoTakesIt.theTech");
+  const asks = isUnderway(status);
+  // Nobody gets a message about what they did themselves.
+  const isTold = job.techId !== selfId;
+  const keep = t("whoTakesIt.ask.keep", { holder });
+  let ask: MoveView["ask"] = null;
+  if (asking?.kind === "takeBack") {
+    ask = {
+      title: t("whoTakesIt.ask.takeBack", { holder }),
+      body: isTold
+        ? t("whoTakesIt.ask.takeBackBody", { holder })
+        : t("whoTakesIt.ask.takeBackBodySelf"),
+      keep,
+      go: t("whoTakesIt.ask.takeBackGo"),
+    };
+  } else if (asking) {
+    const { name } = asking.tech;
+    ask = {
+      title: t(status === "arrived" ? "whoTakesIt.ask.arrived" : "whoTakesIt.ask.onTheWay", {
+        holder,
+      }),
+      body: isTold
+        ? t("whoTakesIt.ask.moveBody", { holder, name })
+        : t("whoTakesIt.ask.moveBodySelf", { name }),
+      keep,
+      go: t("whoTakesIt.moveTo", { name }),
+    };
+  }
+  return {
+    asks,
+    takeBack: {
+      label: t("whoTakesIt.takeBack"),
+      loading,
+      disabled: isDone || (sending !== null && !loading),
+    },
+    ask,
+  };
+}
+
+function noteOf({ job }: WhoRead, selfId: string | null, isMove: boolean): string {
+  if (!isMove) return t("whoTakesIt.note");
+  return t(job.techId === selfId ? "whoTakesIt.moveNoteSelf" : "whoTakesIt.moveNote");
+}
+
 function listView(data: WhoRead, { send, selfId, now }: ViewInput): ListView {
-  const offer = offerOf(data, send, selfId);
+  const move = moveOf(data, send, selfId);
+  const offer = move ? null : offerOf(data, send, selfId);
   return {
     kind: "list",
+    title: t(move ? "whoTakesIt.changeTitle" : "whoTakesIt.title"),
+    note: noteOf(data, selfId, move !== null),
+    move,
     subtitle: subtitleOf(data, now),
     rows: rowsOf(data, send, now),
     offer,
-    noOffer: offer ? null : t("whoTakesIt.noOffer"),
+    noOffer: offer || move ? null : t("whoTakesIt.noOffer"),
     problem: send.failed
       ? {
           text: failureText(send.failed),
@@ -206,8 +291,25 @@ function listView(data: WhoRead, { send, selfId, now }: ViewInput): ListView {
   };
 }
 
+/** Why there is no list to pick from, or null. */
+function noList(data: WhoRead, send: SendState, isChange: boolean): MessageView | null {
+  const { status, techName } = data.job;
+  const close = t("whoTakesIt.close");
+  if (status === "done" || status === "canceled") {
+    return message("closed", t("whoTakesIt.closed"), close);
+  }
+  // Opened with Change, a job someone has is what the sheet is for.
+  if (isChange && isHeld(status)) return null;
+  // The API said it is taken: the list goes at once, the name comes with the next read.
+  if (!waitsForTech(status) || send.failed === "job_not_open") {
+    const text = techName ? t("whoTakesIt.taken", { name: techName }) : t("whoTakesIt.takenNoName");
+    return message("taken", text, close);
+  }
+  return data.free.techs.length === 0 ? message("none", t("whoTakesIt.none"), null) : null;
+}
+
 export function whoTakesItView(input: ViewInput): ListView | MessageView {
-  const { read, send, canOpen } = input;
+  const { read, send, canOpen, isChange = false } = input;
   const close = t("whoTakesIt.close");
   if (!canOpen || lostAccess(read.errorCode) || lostAccess(send.failed)) {
     return message("gone", t("whoTakesIt.gone"), close);
@@ -220,15 +322,5 @@ export function whoTakesItView(input: ViewInput): ListView | MessageView {
       ? message("offline", t("whoTakesIt.offline"), again)
       : message("failed", t("whoTakesIt.failed"), again);
   }
-  const { status, techName } = data.job;
-  if (status === "done" || status === "canceled") {
-    return message("closed", t("whoTakesIt.closed"), close);
-  }
-  // The API said it is taken: the list goes at once, the name comes with the next read.
-  if (!waitsForTech(status) || send.failed === "job_not_open") {
-    const text = techName ? t("whoTakesIt.taken", { name: techName }) : t("whoTakesIt.takenNoName");
-    return message("taken", text, close);
-  }
-  if (data.free.techs.length === 0) return message("none", t("whoTakesIt.none"), null);
-  return listView(data, input);
+  return noList(data, send, isChange) ?? listView(data, input);
 }

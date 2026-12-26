@@ -51,18 +51,28 @@ afterEach(async () => {
 });
 
 describe("Owner job", () => {
-  it("Given an open job, then the page shows Jobs, the job type as its heading, its number and time, the customer line, and the Status, Price and Tech share rows, all from v4 parts", async () => {
+  it("Given an open job, then the page shows Jobs, the job type as its heading, its number and time, the customer, and the Status, Tech, Price and Tech share rows, all from v4 parts", async () => {
     const { page } = await openJob();
 
     expect(page.parts("TabPage")).toEqual([
       expect.objectContaining({ title: "Lockout", subtitle: "#1042 · Today 2:10 PM" }),
     ]);
-    expect(page.words()).toEqual(expect.arrayContaining(["Jobs", "Maria Lopez · 412 Elm St"]));
-    expect(page.rows().map(({ title }) => title)).toEqual(["Status", "Price", "Tech share"]);
+    expect(page.words()).toEqual(expect.arrayContaining(["Jobs", "Maria Lopez", "412 Elm St"]));
+    expect(page.rows().map(({ title }) => title)).toEqual([
+      "Status",
+      "Tech",
+      "Price",
+      "Tech share",
+    ]);
     expect(page.row("Status")?.line).toBe("Accepted");
     expect(page.row("Tech share")?.line).toBe("35% · default");
-    // Each row is one stop for a screen reader, as before.
-    expect(page.parts("ListRow").map(({ accessible }) => accessible)).toEqual([true, true, true]);
+    // Each row is one stop for a screen reader; the Tech row has a button of its own.
+    expect(page.parts("ListRow").map(({ accessible }) => accessible)).toEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
     expect(page.oldKit()).toEqual([]);
   });
 
@@ -170,7 +180,7 @@ describe("Owner job", () => {
       expect(isShownRed).toBe(isRed);
       expect(kit).toEqual([]);
       expect(api.asked("getJobDetail")).toHaveLength(before + (button ? 1 : 0));
-      expect(page.words().includes("Maria Lopez · 412 Elm St")).toBe(button !== null);
+      expect(page.words().includes("Maria Lopez")).toBe(button !== null);
     },
   );
 

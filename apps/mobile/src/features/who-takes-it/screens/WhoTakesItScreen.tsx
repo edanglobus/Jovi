@@ -7,23 +7,30 @@ import { closeSheet, useWhoTakesIt } from "../hooks/use-who-takes-it";
 import type { SendFlow } from "../send";
 import type { ListView, MessageView } from "../view";
 
-export function WhoTakesItScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const { view, flow, isReading, readAgain } = useWhoTakesIt(businessId, jobId);
+export function WhoTakesItScreen({
+  businessId,
+  jobId,
+  isChange = false,
+}: {
+  businessId: string;
+  jobId: string;
+  /** Opened with Change on a job a tech holds (B770). */
+  isChange?: boolean;
+}) {
+  const { view, flow, isReading, readAgain } = useWhoTakesIt(businessId, jobId, isChange);
   const { bottom } = useSafeAreaInsets();
   if (view.kind !== "list") {
     return (
-      <SheetPage title={t("whoTakesIt.title")} bottomInset={bottom}>
+      <SheetPage
+        title={t(isChange ? "whoTakesIt.changeTitle" : "whoTakesIt.title")}
+        bottomInset={bottom}
+      >
         <Message view={view} isReading={isReading} onReadAgain={readAgain} />
       </SheetPage>
     );
   }
   return (
-    <SheetPage
-      title={t("whoTakesIt.title")}
-      subtitle={view.subtitle}
-      note={t("whoTakesIt.note")}
-      bottomInset={bottom}
-    >
+    <SheetPage title={view.title} subtitle={view.subtitle} note={view.note} bottomInset={bottom}>
       <Techs view={view} flow={flow} />
     </SheetPage>
   );
@@ -60,7 +67,7 @@ function Message({
 }
 
 function Techs({ view, flow }: { view: ListView; flow: SendFlow }) {
-  const { rows, offer, noOffer, problem, overlap } = view;
+  const { rows, offer, noOffer, problem, overlap, move } = view;
   return (
     <>
       <GroupCard>
@@ -72,16 +79,20 @@ function Techs({ view, flow }: { view: ListView; flow: SendFlow }) {
             line={line}
             tone={tone}
             end={
-              <Button
-                variant={assign.variant}
-                size="sm"
-                aria-label={assign.spoken}
-                loading={assign.loading}
-                disabled={assign.disabled}
-                onPress={() => void flow.assign({ id, name })}
-              >
-                {assign.label}
-              </Button>
+              assign ? (
+                <Button
+                  variant={assign.variant}
+                  size="sm"
+                  aria-label={assign.spoken}
+                  loading={assign.loading}
+                  disabled={assign.disabled}
+                  onPress={() =>
+                    void (move ? flow.move({ id, name }, move.asks) : flow.assign({ id, name }))
+                  }
+                >
+                  {assign.label}
+                </Button>
+              ) : undefined
             }
           />
         ))}
@@ -101,6 +112,16 @@ function Techs({ view, flow }: { view: ListView; flow: SendFlow }) {
           {offer.label}
         </Button>
       ) : null}
+      {move ? (
+        <Button
+          variant="tertiary"
+          loading={move.takeBack.loading}
+          disabled={move.takeBack.disabled}
+          onPress={flow.takeBack}
+        >
+          {move.takeBack.label}
+        </Button>
+      ) : null}
       {noOffer ? <FormNote>{noOffer}</FormNote> : null}
       <Dialog
         visible={overlap !== null}
@@ -109,6 +130,14 @@ function Techs({ view, flow }: { view: ListView; flow: SendFlow }) {
         main={{ label: overlap?.pickAnother ?? "", onPress: flow.pickAnother }}
         second={{ label: overlap?.anyway ?? "", onPress: () => void flow.assignAnyway() }}
         onClose={flow.pickAnother}
+      />
+      <Dialog
+        visible={Boolean(move?.ask)}
+        title={move?.ask?.title ?? ""}
+        body={move?.ask?.body ?? ""}
+        main={{ label: move?.ask?.keep ?? "", onPress: flow.keepTech }}
+        second={{ label: move?.ask?.go ?? "", onPress: () => void flow.goOn() }}
+        onClose={flow.keepTech}
       />
     </>
   );

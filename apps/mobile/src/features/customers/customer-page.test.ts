@@ -70,7 +70,7 @@ describe("the customer", () => {
     expect(lastYear.words()).toContain("Customer since March 2025");
   });
 
-  it("Given a customer, when Call, Text or Map is pressed, then the phone's own app opens; with no address there is no Map", async () => {
+  it("Given a customer, when Call, Text or Map is pressed, then the phone's own app opens, and Map asks which one; with no address there is no Map", async () => {
     const page = await openMaria();
 
     await page.press("Call");
@@ -80,8 +80,12 @@ describe("the customer", () => {
     expect(seen.openUrl.mock.calls).toEqual([
       [callUrl(PHONE)],
       [expect.stringMatching(/^sms:\+15551234567(\?&body=)?$/)],
-      ["https://maps.apple.com/?daddr=2100%20Ross%20Ave"],
     ]);
+    // Which map app: map-apps/open-directions.test.ts.
+    expect(seen.actionSheet).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "2100 Ross Ave" }),
+      expect.anything(),
+    );
 
     await leave();
     api.world.customer = card({ lastAddress: null });

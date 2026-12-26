@@ -106,19 +106,17 @@ describe("what to know", () => {
   it("Given a job, then Where shows its address", () => {
     const where = part("JobWhere");
 
-    expect(where).toMatch(/<GroupCard\b/);
-    expect(where).toMatch(/<InfoRow\b/);
-    expect(where).toContain('icon="map"');
-    expect(where).toMatch(/\baddress\b/);
+    // The card itself: copy-details/copy-card.test.ts.
+    expect(where).toMatch(/<CopyCard\b[^>]*address=\{address\}/);
     expect(screen()).toMatch(/<JobWhere\b/);
   });
 });
 
 describe("links", () => {
-  it("Given Directions, Call and Text, then each opens the phone's own maps, dialer or Messages for this job", () => {
+  it("Given Directions, Call and Text, then each asks which map app, or opens the phone's dialer or Messages for this job", () => {
     const code = page();
 
-    expect(code).toMatch(/directionsUrl\([\w.]*address, \w+\)/);
+    expect(code).toMatch(/openDirections\([\w.]*address, /);
     expect(code).toMatch(/callUrl\([\w.]*phone\)/);
     // Nothing typed: Jovi sends no SMS (B30).
     expect(code).toMatch(/smsUrl\([\w.]*phone, ""\)/);

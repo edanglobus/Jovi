@@ -24,7 +24,8 @@ import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
 import { pastJobRoute } from "../../past-job";
 import { ReadNote } from "../../shell";
-import { whoTakesItRoute } from "../../who-takes-it";
+import { changeTechRoute, whoTakesItRoute } from "../../who-takes-it";
+import { JobContact } from "../components/JobContact";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import {
@@ -121,13 +122,13 @@ function OpenJob({
   const edit = editJobButton(job, businesses);
   const close = closeJobButton(job, businesses);
   const assign = whoTakesItRoute(job, businessId, businesses);
+  const change = changeTechRoute(job, businessId, businesses);
   return (
     <JobPage title={view.jobType} subtitle={view.header}>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[4] }]}
       >
-        {view.customerLine ? <FormNote>{view.customerLine}</FormNote> : null}
         {view.addedLine ? <FormNote>{view.addedLine}</FormNote> : null}
         {view.givenBack ? (
           <Card>
@@ -140,15 +141,29 @@ function OpenJob({
             </View>
           </Card>
         ) : null}
+        {view.contact ? <JobContact contact={view.contact} /> : null}
         <GroupCard>
           {view.rows.map(({ key, label, value, hint, opens }) => (
-            // One stop for a screen reader, also when it can't be pressed.
+            // One stop for a screen reader, also when it can't be pressed; not around a button.
             <ListRow
               key={key}
-              accessible
+              accessible={!(key === "tech" && change)}
               title={label}
               {...(key === "price" ? { line: hint, amount: value } : { line: value })}
               {...(opens && { onPress: () => onSheet("open") })}
+              {...(key === "tech" &&
+                change && {
+                  end: (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={t("whoTakesIt.changeTitle")}
+                      onPress={() => router.push(change)}
+                    >
+                      {t("whoTakesIt.change")}
+                    </Button>
+                  ),
+                })}
             />
           ))}
         </GroupCard>
