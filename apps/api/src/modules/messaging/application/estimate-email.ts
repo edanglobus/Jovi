@@ -12,13 +12,13 @@ import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
 import type { Logger } from "../../../platform/logger";
 import type { ErrorReporter } from "../../../platform/monitoring";
-import { TryLater } from "../../../platform/try-later";
 import {
   composeCustomerEmail,
   type LogoUrl,
   notRetriedReason,
   type WebAddress,
 } from "./customer-email";
+import { saveWait } from "./email-wait";
 import type { EmailPort, EstimateEmailFacts, EstimateRepo } from "./ports";
 import { receiptDate } from "./receipt";
 
@@ -131,14 +131,6 @@ export const sendEstimateEmail =
         count: settled.outcome === "failed" ? settled.notifications : 0,
       });
     };
-    // Only what the owner sees: without it the email waits all the same.
-    const saveWait = async (until: Date) => {
-      try {
-        await estimates.holdEmail({ businessId, estimateId, emailId, until });
-      } catch (error) {
-        log.warn("estimate email wait not saved", { error });
-      }
-    };
     const facts = await estimates.facts(businessId, estimateId, emailId);
     if (facts.outcome === "skipped") {
       log.info("estimate email skipped", { reason: facts.reason });
@@ -165,7 +157,8 @@ export const sendEstimateEmail =
       await emailCap.takeOrWait({ kind: "estimate", businessId, key });
       await email.send(prepared.message);
     } catch (error) {
-      if (error instanceof TryLater) await saveWait(error.at);
+      const hold = (until: Date) => estimates.holdEmail({ businessId, estimateId, emailId, until });
+      await saveWait(error, { hold, log, what: "estimate email" });
       const reason = notRetriedReason(error);
       if (reason === undefined) throw error;
       log.error("estimate email failed", { error, reason });

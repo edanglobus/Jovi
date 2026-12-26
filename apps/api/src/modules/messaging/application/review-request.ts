@@ -4,7 +4,7 @@
 // this handler sends. No email, an unsubscribed address, no Place ID or no postal address:
 // nothing is sent.
 // Specs: agent-os/specs/2026-12-19-0215-review-request-email,
-// agent-os/specs/2026-12-19-0430-scheduled-sends-queue
+// agent-os/specs/2026-12-19-0430-scheduled-sends-queue, 2026-12-26-0810-receipt-email-waits
 
 import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
@@ -17,6 +17,7 @@ import {
   notRetriedReason,
   type WebAddress,
 } from "./customer-email";
+import { saveWait } from "./email-wait";
 import type { EmailPort, ReviewRequestRepo } from "./ports";
 
 interface Deps {
@@ -39,8 +40,8 @@ export const reviewLink = (placeId: string) =>
 /**
  * Runs one 'messaging.review_request' item: one review request email. Throws on a database error
  * or an unavailable provider, so the queue retries; the same item twice carries one idempotency
- * key and the same body. Over the daily cap (B467) it waits for the next day. Logs ids and reasons only, never the address, a name, the Place ID or
- * the text.
+ * key and the same body. Over the daily cap (B467) it waits for the next day, saved for the job's page
+ * (B692). Logs ids and reasons only, never the address, a name, the Place ID or the text.
  */
 export const sendReviewRequest =
   ({
@@ -83,10 +84,12 @@ export const sendReviewRequest =
       log.info("review request email skipped", { reason: prepared.reason });
       return;
     }
-    await emailCap.takeOrWait({ kind: "review_request", businessId, key });
     try {
+      await emailCap.takeOrWait({ kind: "review_request", businessId, key });
       await email.send(prepared.message);
     } catch (error) {
+      const hold = (until: Date) => reviewRequests.hold(businessId, jobId, until);
+      await saveWait(error, { hold, log, what: "review request email" });
       const reason = notRetriedReason(error);
       if (reason === undefined) throw error;
       log.error("review request email failed", { error, reason });

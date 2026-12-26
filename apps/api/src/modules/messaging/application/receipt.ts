@@ -2,7 +2,7 @@
 // is closed done, the customer gets one email in the business's name with a link to a read-only
 // receipt page. The close never waits for it: a jobs trigger writes JobDone to the outbox and
 // this listener sends after the commit. An unsubscribed address still gets its receipt.
-// Spec: agent-os/specs/2026-12-19-0135-receipt-email
+// Specs: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-26-0810-receipt-email-waits
 import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
@@ -15,6 +15,7 @@ import {
   notRetriedReason,
   type WebAddress,
 } from "./customer-email";
+import { saveWait } from "./email-wait";
 import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
 
 /** Written by the jobs trigger queue_receipt (migration 20261219095000): ids only. */
@@ -53,7 +54,8 @@ export const receiptDate = (at: string, timeZone: string) =>
 /**
  * JobDone: one receipt email when the customer gave an email. Throws on a database error or an
  * unavailable provider, so the outbox retries; the same event twice carries one idempotency key
- * and the same body. Over the daily cap (B467) it waits for the next day. Logs ids and reasons only, never the address, a name or the text.
+ * and the same body. Over the daily cap (B467) it waits for the next day. A wait and a failure are saved
+ * for the job's page (B692). Logs ids and reasons only, never the address, a name or the text.
  */
 export const sendReceipt =
   ({
@@ -99,17 +101,19 @@ export const sendReceipt =
     );
     if (prepared.outcome === "skipped") {
       log.info("receipt email skipped", { reason: prepared.reason });
-      return;
+      return receipts.markFailed(event.businessId, jobId);
     }
-    await emailCap.takeOrWait({ kind: "receipt", businessId: event.businessId, key });
     try {
+      await emailCap.takeOrWait({ kind: "receipt", businessId: event.businessId, key });
       await email.send(prepared.message);
     } catch (error) {
+      const hold = (until: Date) => receipts.hold(event.businessId, jobId, until);
+      await saveWait(error, { hold, log, what: "receipt email" });
       const reason = notRetriedReason(error);
       if (reason === undefined) throw error;
       log.error("receipt email failed", { error, reason });
       errorReporter.capture(error, { eventName: event.name, jobId, eventId, reason });
-      return;
+      return receipts.markFailed(event.businessId, jobId);
     }
     // A failing mark throws so the outbox retries; the retry keeps the idempotency key (one email).
     await receipts.markSent(event.businessId, jobId);

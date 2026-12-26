@@ -33,6 +33,7 @@ import { CloseJobFooter, CloseJobForm } from "./CloseJob";
 import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { EditBusyCheck, EditJobFooter, EditJobForm } from "./EditJob";
+import { EmailsPart } from "./EmailsPart";
 import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
@@ -331,6 +332,7 @@ function Body({
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />
       <ClosePhotoCard closePhoto={closePhoto} />
+      <EmailsPart job={detail.job} timeZone={timeZone} />
       {documents?.(detail.job)}
       {isDone ? details : null}
       <JobHistory job={detail.job} timeZone={timeZone} now={now} />

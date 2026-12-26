@@ -1552,6 +1552,8 @@ export const en = {
   "pastJob.timeline.addedByTech": "Added by a tech",
   "pastJob.timeline.backToNew": "Needs a tech again",
   "pastJob.timeline.doneReceiptSent": "Done · receipt sent",
+  "pastJob.timeline.doneReceiptWaits": "Done · receipt email is waiting",
+  "pastJob.timeline.doneReceiptFailed": "Done · receipt email didn't go out",
   "pastJob.timeline.offered": "Offered",
   "ownerJob.share.offline": "You're offline. Your pick is kept: try again.",
   "ownerJob.share.failed": "The share wasn't saved. Try again.",

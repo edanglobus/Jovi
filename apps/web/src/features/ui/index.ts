@@ -47,6 +47,7 @@ export { DayField, TimeField, timeOptions } from "./DayTimeFields";
 export { downloadFile, downloadLink } from "./download";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
+export { waitTime } from "./email-wait";
 export { InviteBody } from "./InviteBody";
 // Team and setup's invite step (B290, B479): one form with its checks, words and calls.
 export {

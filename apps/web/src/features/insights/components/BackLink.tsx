@@ -1,7 +1,7 @@
 import { TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { AppLink } from "../../ui";
-import { insightsHref } from "../insights";
+import { insightsHref } from "../url";
 
 /** The way back to Insights, on the same month. */
 export function BackLink({ month }: { month: string | null }) {

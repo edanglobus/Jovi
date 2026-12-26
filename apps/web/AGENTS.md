@@ -22,7 +22,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `sideEffects` in `package.json` (here, `packages/ui`, `packages/shared`, `packages/tokens`) lets the build take one
   export from a door. A file that does work on import (a CSS import, a global) must be listed there,
   or the build drops it with no warning
-- First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it)
+- First load budget: `node scripts/web-bundle.mjs apps/web/dist` after a build (from the root; CI runs it). A route's search
+  (`validateSearch`) is in the first load with every import of its file: keep it in the feature's `url.ts` (B672)
 - Words load with the code that names them (B518, `scripts/words-where-used.ts`, build only: dev and Vitest have
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
@@ -55,7 +56,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   answer from another run is dropped. Never call `supabase.auth.signOut()` or write the session elsewhere.
   `logOut()` ends the person of the press; a failure keeps them only if the browser may still remember
   them (`jovi.web-session-left`: "1", or "2" once Log out was pressed, B442). Tabs talk only on `jovi.log-out` (`{ userId, pressedAt }`). The device id sent with each log in
-  (`device-id.ts`, B276: the one `localStorage` value, `jovi.device-id`) and
+  (`device-id.ts`, B276: `jovi.device-id` in `localStorage`, where the only other value is the look) and
   `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
   no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account
   (B275, `sign-up-steps.ts` on the shared `askSignUpCode`/`finishSignUp`): email code, session
@@ -71,6 +72,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
   looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
   a link as the current page on every page under it too
+- `src/features/appearance/` (B672): the look (Light, Dark, Same as computer) this browser keeps under `jovi.look`. `useLookOnPage` in the root
+  route writes `data-look` on `<html>`; `public/look.js` does it before the first paint and repeats the key and the light pages (tests hold them
+  equal). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
+  `data-look="light"` box in a dark page uses v4 names only
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`

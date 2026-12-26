@@ -199,7 +199,7 @@ export function DatePicker({
           className={cn(
             "m-0 box-border flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border border-solid border-border-strong bg-bg-surface px-3 text-start font-sans text-body-small text-text-primary outline-none max-[600px]:text-body",
             "focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:cursor-default disabled:opacity-50",
-            value === "" && "text-text-placeholder",
+            value === "" && "text-text-placeholder dark:text-text-quaternary",
             error && "border-status-danger",
           )}
         >

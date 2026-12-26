@@ -73,13 +73,14 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe("Job types, table", () => {
-  it("Given Settings, then the tabs are Business, Job types, My account, Help, and Job types opens `/settings/job-types` with Settings marked in the sidebar", async () => {
+  it("Given Settings, then the tabs are Business, Job types, My account, Appearance (B672), Help, and Job types opens `/settings/job-types` with Settings marked in the sidebar", async () => {
     await show();
 
     expect(links()).toEqual([
       ["Business", "/settings"],
       ["Job types", PATH],
       ["My account", "/settings/account"],
+      ["Appearance", "/settings/appearance"],
       ["Help", "/settings/help"],
     ]);
   });
@@ -507,7 +508,7 @@ describe("Job types, permissions", () => {
 
     await show();
 
-    expect(links().map(([name]) => name)).toEqual(["My account", "Help"]);
+    expect(links().map(([name]) => name)).toEqual(["My account", "Appearance", "Help"]);
     expect(shown()).toContain("Your data");
     expect(callsOf("listJobTypes")).toEqual([]);
     expect(callsOf("listJobTypePercents")).toEqual([]);

@@ -2,7 +2,8 @@
 // tab's sessionStorage, one per person and business (B390, spec
 // agent-os/specs/2026-12-22-1100-clear-reads-on-sign-out: the key holds the user id).
 import { describe, expect, it } from "vitest";
-import { clearDraft, clearDrafts, readDraft, saveDraft } from "./draft-store";
+import { clearDrafts } from "./clear-drafts";
+import { clearDraft, readDraft, saveDraft } from "./draft-store";
 import { emptyDraft } from "./form";
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";

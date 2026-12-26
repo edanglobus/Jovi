@@ -9,12 +9,12 @@ import { Checkbox } from "./Checkbox";
 import { ChoiceChips } from "./ChoiceChips";
 import { DRAWER_ROOM, Drawer } from "./Drawer";
 import { DrawerMore, DrawerPair, DrawerPicks } from "./DrawerForm";
+import { DrawerNote } from "./DrawerNote";
 import {
   DrawerAmount,
   DrawerFacts,
   DrawerFields,
   DrawerLines,
-  DrawerNote,
   DrawerPeople,
   DrawerPerson,
   DrawerPhoto,

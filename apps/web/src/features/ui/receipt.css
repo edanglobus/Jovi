@@ -10,6 +10,10 @@
   font-weight: 600;
 }
 
+img.logo-tile {
+  background: var(--color-bg-surface);
+}
+
 span.logo-tile {
   background: var(--color-status-success-bg);
   color: var(--color-status-success);
