@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useBusinesses } from "../../auth";
 import { useOnline } from "../../ui";
 import { membersQuery, pastMembersQuery, readInvites, teamKey } from "../api";
+import { hiddenEraseErrorText } from "../member";
 import { type TeamPageState, teamBusiness, teamState } from "../team";
 
 export type TeamView = {
@@ -31,6 +32,10 @@ export type TeamView = {
   /** A read of it was refused. */
   isRefused: boolean;
   onRetry: () => void;
+  /** An erase failed with its confirm gone (B700); null: nothing to say. */
+  eraseFailed: string | null;
+  onEraseFailed: (code: string) => void;
+  onEraseFailedRead: () => void;
   /** Access went away (an invite answered 403 or 404): hide everything until Try again. */
   onLost: () => void;
 };
@@ -59,12 +64,14 @@ export function useTeam(): TeamView {
   const queryClient = useQueryClient();
   const [lost, setLost] = useState(false);
   const [search, setSearch] = useState("");
+  const [eraseFailed, setEraseFailed] = useState<string | null>(null);
   // A new business starts clean, set during render so nothing of A shows on B.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
     setLost(false);
     setSearch("");
+    setEraseFailed(null);
   }
   const enabled = businessId !== null;
   const actions = businessId === null ? [] : (businesses[businessId] ?? []);
@@ -115,6 +122,9 @@ export function useTeam(): TeamView {
       past.refetch();
     },
     isRefused,
+    eraseFailed,
+    onEraseFailed: (code) => setEraseFailed(hiddenEraseErrorText(code)),
+    onEraseFailedRead: () => setEraseFailed(null),
     onLost: () => {
       setLost(true);
       // Not only hidden: a Try again with no connection would show them again.

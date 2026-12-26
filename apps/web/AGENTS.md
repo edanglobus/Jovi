@@ -41,7 +41,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   keeps the data and is tried 3 more times. Never list these codes in a feature. The client can't reach a copy in
   React state or `placeholderData`: hide it with `useWasRefused` / `useUnlessRefused` (`features/ui`), not by the error, which a
   new try clears. A list that waits for `useBusinessDay` adds `withDay`. `heldState` is the state of a page that holds rows.
-  A refused write reads again what is on screen. Test on this client with `test/after-refusal.fake.tsx`. Insights is stricter (`hooks/use-read.ts`):
+  A refused write reads again what is on screen. A close that worked while its job was refused is said on the page (`jobs/hooks/use-hidden-close.ts`, B700). Test on this client with `test/after-refusal.fake.tsx`. Insights is stricter (`hooks/use-read.ts`):
   a refusal drops every answer of its business, also a first one still on its way, which is asked again when it lands (B605). An export's refusal
   (count, file, queue, poll or Export payroll) drops them too: wrap each such call in `orDrop` (B691). The queued export (`EXPORT_READ`) stays
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
@@ -362,6 +362,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     again sends only the step that failed
   - The draft lives in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel, X
     and Escape keep it, a made job and the end of the session clear it (B390)
+  - `filled` in the draft names the fields the API gave (lookup, opened for a customer, one of their addresses). A refused lookup
+    empties them, on the form and in the tab (B700); a change by the person takes the field out (`withFilled`, in `update`)
   - From a calendar slot (B536, `withSlot`): nothing is saved, the lookup's fill neither, until the person changes something
   - The business can change while a send is on its way (B519): A's form is gone, so what failed goes to
     `onLate` and the shell shows it as a banner until Close, naming the job and its business (`outcome.ts`)

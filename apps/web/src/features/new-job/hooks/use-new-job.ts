@@ -3,13 +3,15 @@
 // Spec: agent-os/specs/2026-12-23-0017-web-new-job-short
 import {
   type BusinessActions,
+  codeOf,
   hasMoreProblem,
   hasMoreValue,
+  isGoneCode,
   type JobType,
   uuidv7,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { useUserId } from "../../auth";
 import {
@@ -34,7 +36,9 @@ import {
   problemText,
   withAddress,
   withCustomer,
+  withFilled,
   withJobType,
+  withoutFilled,
   withSlot,
 } from "../form";
 import { isMade, type LateJob, lateJob } from "../outcome";
@@ -44,6 +48,7 @@ import { useWho } from "./use-who";
 const CHANGED_LISTS = [["dashboard"], ["jobs"], ["customers"]] as const;
 
 const tab = (): Storage => sessionStorage;
+const isRefusal = (error: unknown) => isGoneCode(codeOf(error));
 /** What New job is opened for; neither is a plain opening. */
 type OpenedFor = { customer?: NewJobCustomer | undefined; slot?: NewJobSlot | undefined };
 
@@ -137,7 +142,8 @@ export function useNewJob({
   const keep = (next: NewJobDraft) => {
     if (!jobExists) setSaved(saveDraft(tab(), userId, businessId, next) ? "saved" : "refused");
   };
-  const update = (next: NewJobDraft) => {
+  const update = (changed: NewJobDraft) => {
+    const next = withFilled(draft, changed, customer);
     // The open job warning was for the old phone.
     if (next.phone !== draft.phone && outcome?.kind === "open_job") setOutcome(null);
     // Emptying its last field must not close the part under the person's hands.
@@ -175,9 +181,35 @@ export function useNewJob({
     });
   }, [customer, userId, businessId]);
 
+  // The customer may no longer be seen (B700). Set during render, so no draw shows the name.
+  const [forgotten, setForgotten] = useState(0);
+  if (isRefusal(lookup.error) && draft.filled.length > 0) {
+    setDraft(withoutFilled(draft));
+    setForgotten(forgotten + 1);
+  }
+  useEffect(() => {
+    // Not by the error: with the phone gone too, the lookup is off before this runs.
+    if (forgotten === 0) return;
+    filledFor.current = null;
+    // The saved one, not the form's: a slot only looked at is not in it.
+    const kept = readDraft(tab(), userId, businessId);
+    if (kept) saveDraft(tab(), userId, businessId, withoutFilled(kept));
+  }, [forgotten, userId, businessId]);
+
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
   const who = useWho({ businessId, held, userId, draft, jobType });
+
+  // Only the lookup's own refusal says the customer may not be seen, so any other one asks it again.
+  const lookAgain = useCallback(
+    () => void client.invalidateQueries({ queryKey: ["newJob", "lookup", businessId] }),
+    [client, businessId],
+  );
+  const isRefusedElsewhere =
+    who.isRefused || [jobTypes, split, zone].some(({ error }) => isRefusal(error));
+  useEffect(() => {
+    if (isRefusedElsewhere) lookAgain();
+  }, [isRefusedElsewhere, lookAgain]);
 
   const readListsAgain = () => {
     for (const key of CHANGED_LISTS) void client.invalidateQueries({ queryKey: [...key] });
@@ -215,6 +247,7 @@ export function useNewJob({
     if (isMade(next)) clearDraft(tab(), userId, businessId);
     if (isGone.current) return tellThePage(next);
     if (next.kind === "invalid") refuse(next.fieldErrors);
+    if (next.kind === "failed" || next.kind === "dispatch_failed") lookAgain();
     setOutcome(next);
   };
 

@@ -118,6 +118,8 @@ export function useMember(
   actions: readonly string[],
   balances: BalancesView,
   onLost: () => void,
+  /** An erase failed with the tech hidden by a refusal: the page says so (B700). */
+  onHiddenFailure: (code: string) => void,
 ): MemberView {
   const queryClient = useQueryClient();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -175,6 +177,12 @@ export function useMember(
   const isOpenNow = (action: Action) =>
     action.businessId === businessId && action.userId === openNow.current;
 
+  function showFailure(action: Action, code: string) {
+    if (action.kind === "erase") setEraseFailed(eraseErrorText(code, action.name));
+    else if (action.kind === "off") setConfirmFailed(memberErrorText(code));
+    else setFailed({ kind: action.kind, reason: memberErrorText(code) });
+  }
+
   const mutation = useMutation({
     mutationFn: send,
     onSuccess: (answer, action) => {
@@ -203,16 +211,15 @@ export function useMember(
     onError: (error, action) => {
       const code = codeOf(error) ?? "internal_error";
       if (action.businessId !== businessId) return;
+      const isHidden = action.kind === "erase" && isOpenNow(action) && member === null;
+      if (isHidden) onHiddenFailure(code);
       if (isGoneCode(code)) {
         // Access is gone: close and hide the team until Try again.
         close();
         onLost();
         return;
       }
-      if (!isOpenNow(action)) return;
-      if (action.kind === "erase") setEraseFailed(eraseErrorText(code, action.name));
-      else if (action.kind === "off") setConfirmFailed(memberErrorText(code));
-      else setFailed({ kind: action.kind, reason: memberErrorText(code) });
+      if (!isHidden && isOpenNow(action)) showFailure(action, code);
     },
     onSettled: () => {
       busy.current = false;

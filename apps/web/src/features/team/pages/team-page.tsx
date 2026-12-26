@@ -6,6 +6,7 @@ import { type ReactNode, useMemo } from "react";
 import { t } from "../../../i18n";
 import { JobPanel, LateAssigns } from "../../jobs";
 import {
+  Banner,
   ErrorState,
   LoadingState,
   OfflineBanner,
@@ -59,6 +60,9 @@ type PanelProps = {
   search: string;
   onSearch: (text: string) => void;
   onRetry: () => void;
+  /** An erase that failed after its confirm was gone; left out: nothing to say. */
+  eraseFailed?: string | null;
+  onEraseFailedRead?: () => void;
 };
 
 /** Where the first tech will be (design/v4/empty-states/web-team.png). */
@@ -194,6 +198,14 @@ export function TeamPanel(props: PanelProps) {
             </Button>
           }
         />
+        {props.eraseFailed ? (
+          <Banner
+            type="error"
+            title={t("team.erase.title")}
+            body={props.eraseFailed}
+            action={{ label: t("ui.close"), onPress: () => props.onEraseFailedRead?.() }}
+          />
+        ) : null}
         <PageSearch value={props.search} label={t("team.search")} onChange={props.onSearch} />
         <Body {...props} />
       </div>
@@ -212,8 +224,15 @@ export function TeamPage() {
   const invite = useTeamInvites(team.businessId, team.isRefused, team.onLost);
   const now = useNow();
   const balances = useBalances(team.businessId, team.actions);
-  const member = useMember(team.businessId, team.members, team.actions, balances, team.onLost);
-  const pastView = usePastMembers(team.businessId, team.isRefused, team.onLost);
+  const member = useMember(
+    team.businessId,
+    team.members,
+    team.actions,
+    balances,
+    team.onLost,
+    team.onEraseFailed,
+  );
+  const pastView = usePastMembers(team.businessId, team.isRefused, team.onLost, team.onEraseFailed);
   const pastMembers = team.pastMembers ?? NO_ONE;
   // Dates in the business zone; if it can't load, the browser's.
   const zone = useBusinessDay(team.businessId);
@@ -260,6 +279,8 @@ export function TeamPage() {
       search={team.search}
       onSearch={team.onSearch}
       onRetry={team.onRetry}
+      eraseFailed={team.eraseFailed}
+      onEraseFailedRead={team.onEraseFailedRead}
     />
   );
 }
