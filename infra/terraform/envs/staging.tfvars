@@ -5,11 +5,20 @@ project_id               = "jovi-staging-q4k5"
 github_wif_pool          = "projects/8078326484/locations/global/workloadIdentityPools/github"
 supabase_organization_id = "REPLACE-supabase-org-slug"
 site_url                 = "https://staging.REPLACE-domain"
+# Required too: the API does not start without it (storage_provider below).
+# supabase_publishable_key = "sb_publishable_..."
 
 api = {
   min_instances = 0
   max_instances = 2
   sms_provider  = "fake"
+  # The API does not start here with a fake email or push.
+  push_provider    = "expo"
+  email_provider   = "resend"
+  storage_provider = "supabase"
+  email_from       = "Servlex <hello@mail.REPLACE-domain>"
+  public_api_url   = "https://staging.REPLACE-domain"
+  support_email    = "support@REPLACE-domain"
   # 2 x max_instances x this must fit the pooler client limit (platform/config.test.ts checks).
   db_max_connections = 5
   # Uncomment each line after its secret has a value (infra/README.md, step 4).

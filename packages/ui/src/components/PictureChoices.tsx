@@ -1,10 +1,11 @@
 // Phone PictureChoices (design/v4/backgrounds/phone-appearance.png), the web's twin: one pick from small
 // pictures, three on a line, with the name under each. There is always a pick, so a tap never clears it.
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useColors } from "../look";
 import type { Choice } from "./ChoiceChips";
 import { Icon } from "./Icon";
+import { DimmingPressable } from "./PressArea";
 
 export type PictureChoice<T extends string> = Choice<T> & {
   /** Fills its frame, which cuts the corners. Silent. */
@@ -35,7 +36,7 @@ export function PictureChoices<T extends string>({
       {choices.map((choice) => {
         const on = choice.value === picked;
         return (
-          <Pressable
+          <DimmingPressable
             key={choice.value}
             role="radio"
             aria-label={choice.label}
@@ -63,7 +64,7 @@ export function PictureChoices<T extends string>({
                 {choice.label}
               </Text>
             </View>
-          </Pressable>
+          </DimmingPressable>
         );
       })}
     </View>

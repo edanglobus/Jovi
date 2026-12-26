@@ -1,5 +1,7 @@
 // Spec: agent-os/specs/2026-12-26-1510-phone-money-refused (B731): the settle-ups list, one settle-up and My
 // settle-ups drop what the API refuses. The real routes, screens and hooks run on a fake API.
+// Also agent-os/specs/2026-12-26-1915-phone-refusal-leftovers (B743): an opened settle-up, the settle-up day,
+// and a list left early.
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago.
 import {
   getSettleUp,
@@ -14,6 +16,7 @@ import {
   bad,
   fakeRoutes,
   good,
+  held,
   leave,
   open,
   type Page,
@@ -22,6 +25,7 @@ import {
   signInAs,
   start,
 } from "../../../test/screen.fake";
+import HistoryRoute from "../../app/history";
 import SettleUpsRoute from "../../app/settle-ups";
 import SettleUpRoute from "../../app/settle-ups/[settlementId]";
 import MySettleUpsRoute from "../../app/settle-ups/mine";
@@ -47,6 +51,7 @@ vi.mock("../shell", async () => ({
 
 const NOW = "2026-12-22T20:10:00.000Z";
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
+const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const DANI = "0193b6a0-7c00-7000-8000-0000000000a1";
 const CARLOS = "0193b6a0-7c00-7000-8000-0000000000a3";
 const AVI = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -169,6 +174,8 @@ const openMine = () => {
 // "Carlos" is only a chip.
 const LIST = ["All techs", "Carlos", "Dani", "$416.50"];
 const ONE = ["Dani", "Avi", "$416.50", "$1,800.00", "$679.00", "#1043", "Export this settle-up"];
+/** The same one, as its tech reads it. */
+const OWN_ONE = ["Avi", "$416.50", "$1,800.00", "$679.00", "#1043", "Export this settle-up"];
 const MINE = ["The business owes you", "$63.00", "The business paid you", "$416.50"];
 
 async function readAgain() {
@@ -318,6 +325,177 @@ describe("My settle-ups", () => {
       expect(heldIn(later, MINE)).toEqual([]);
     },
   );
+});
+
+describe("a list left before its refusal lands", () => {
+  it("Given two techs' settle-ups read before, when one is asked again, the screen is left and the refusal then lands, then the other shows no name or amount with no network", async () => {
+    api.routes.listSettleUps = ({ query }) =>
+      listPage([
+        query?.techId === CARLOS
+          ? settleUp(2, { techId: CARLOS, techName: "Carlos", amountCents: -9_900 })
+          : settleUp(1),
+      ]);
+    const other = await openList();
+    await other.press("Dani");
+    const before = shown(other, LIST);
+    const first = await openList();
+    await first.press("Carlos");
+    const read = shown(first, ["$99.00"]);
+    // Past the 30 seconds a list is not asked again.
+    await settle(31_000);
+    const late = held();
+    api.routes.listSettleUps = late.route;
+    const asked = api.asked("listSettleUps").length;
+    await first.press("All techs");
+    await first.press("Carlos");
+    const askedAgain = api.asked("listSettleUps").slice(asked);
+    await first.close();
+
+    late.answer(refuse());
+    await settle();
+    await noNetwork();
+
+    expect(before).toEqual(LIST);
+    expect(read).toEqual(["$99.00"]);
+    expect(askedAgain.at(-1)?.query?.techId).toBe(CARLOS);
+    expect(shown(other, LIST)).toEqual([]);
+  });
+});
+
+describe("one opened settle-up", () => {
+  async function openWithNoNetwork() {
+    seen.offline = true;
+    for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+    return openOne();
+  }
+
+  it.each(REFUSALS)(
+    "Given a settle-up opened before, when the settle-ups list is refused (%s), then opening it with no network shows no name, amount, job or Export",
+    async (code, status) => {
+      const before = shown(await openOne(), ONE);
+      await leave();
+      await openList();
+      await answerWith("listSettleUps", () => bad(code, status));
+      await leave();
+
+      const again = await openWithNoNetwork();
+
+      expect(before).toEqual(ONE);
+      expect(shown(again, ONE)).toEqual([]);
+    },
+  );
+
+  it.each([
+    { read: "balance", id: "listBalances" },
+    { read: "list", id: "listSettleUps" },
+  ])(
+    "Given a settle-up opened before, when My settle-ups' $read is refused, then opening it with no network shows no name, amount, job or Export",
+    async ({ id }) => {
+      seen.businesses = { [A]: ["balance.view_own"] };
+      const before = shown(await openOne(), OWN_ONE);
+      await leave();
+      await openMine();
+      await answerWith(id, refuse);
+      await leave();
+
+      const again = await openWithNoNetwork();
+
+      expect(before).toEqual(OWN_ONE);
+      expect(shown(again, OWN_ONE)).toEqual([]);
+    },
+  );
+
+  it("Given a settle-up gone because the list was refused, when access is back and it is opened again right away, then it shows", async () => {
+    keepFresh();
+    await openOne();
+    await leave();
+    await openList();
+    await answerWith("listSettleUps", refuse);
+    await leave();
+
+    const onItsWay = held();
+    api.routes.getSettleUp = onItsWay.route;
+    const again = await openOne();
+    const waiting = shown(again, ONE);
+    onItsWay.answer(oneSettleUp());
+    await settle();
+
+    expect(waiting).toEqual([]);
+    expect(shown(again, ONE)).toEqual(ONE);
+  });
+
+  it("Pin: given the settle-ups list and one settle-up, when only that one is refused, then the list stays", async () => {
+    const list = await openList();
+    const one = await openOne();
+
+    await answerWith("getSettleUp", refuse);
+
+    expect(shown(one, ONE.slice(1))).toEqual([]);
+    expect(one.text()).toContain(REFUSED);
+    expect(shown(list, LIST)).toEqual(LIST);
+  });
+});
+
+describe("the settle-up day", () => {
+  const DAY = "Settle on Fri, Dec 25";
+
+  it("Given My settle-ups with a settle-up day, when `historyMonths` is refused and the next read has no network, then the day is gone and the balance stays", async () => {
+    const page = await openMine();
+    const before = shown(page, [DAY, ...MINE]);
+
+    await answerWith("listHistoryMonths", refuse);
+    const refused = shown(page, [DAY, ...MINE]);
+    await noNetwork();
+
+    expect(before).toEqual([DAY, ...MINE]);
+    expect(refused).toEqual(MINE);
+    expect(shown(page, [DAY, ...MINE])).toEqual(MINE);
+  });
+
+  it("Given a refused months list in History, when My settle-ups opens with no network, then it opens with no settle-up day and does not crash", async () => {
+    const before = shown(await openMine(), [DAY, ...MINE]);
+    await leave();
+    const history = await open(HistoryRoute);
+    await answerWith("listHistoryMonths", refuse);
+    const refused = history.text();
+    await leave();
+
+    seen.offline = true;
+    for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+    const again = await open(MySettleUpsRoute);
+
+    expect(before).toEqual([DAY, ...MINE]);
+    expect(refused).toContain("You no longer have access to this business.");
+    expect(shown(again, [DAY, ...MINE])).toEqual(MINE);
+  });
+});
+
+describe("permissions", () => {
+  it("Given two businesses read before, when A's settle-ups list is refused, then B's settle-ups and opened settle-up stay", async () => {
+    const as = (businessId: string) => {
+      seen.businesses = { [businessId]: ["balance.view_own", "balance.view_all"] };
+    };
+    as(B);
+    await openList();
+    await openOne();
+    await leave();
+    as(A);
+    await openOne();
+    const list = await openList();
+    await answerWith("listSettleUps", refuse);
+    const refused = list.text();
+    await leave();
+
+    seen.offline = true;
+    for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+    as(B);
+    const bList = await openList();
+    const bOne = await openOne();
+
+    expect(refused).toContain(REFUSED);
+    expect(shown(bList, LIST)).toEqual(LIST);
+    expect(shown(bOne, ONE)).toEqual(ONE);
+  });
 });
 
 describe("unchanged", () => {

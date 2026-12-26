@@ -1,10 +1,11 @@
 // Figma "Components · Messages & Overlays" (node 62:842, Type=Confirm): the centered warning
 // dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SHADE, themed } from "../look";
 import { radius, space, textStyles } from "../tokens";
 import { LegacyButton as Button } from "./LegacyButton";
+import { DimmingPressable } from "./PressArea";
 
 export interface DialogAction {
   label: string;
@@ -78,7 +79,7 @@ function Card({
           onPress={main.onPress}
         />
         {second?.danger ? (
-          <Pressable
+          <DimmingPressable
             accessibilityRole="button"
             accessibilityState={{ disabled: blocked }}
             disabled={blocked}
@@ -86,7 +87,7 @@ function Card({
             style={[styles.danger, blocked && styles.off]}
           >
             <Text style={styles.dangerText}>{second.label}</Text>
-          </Pressable>
+          </DimmingPressable>
         ) : second ? (
           <Button
             variant="ghost"

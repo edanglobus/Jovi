@@ -19,6 +19,9 @@ const LINE_WORDS = {
   priceInvalid: "jobType.priceInvalid",
   priceTooHigh: "jobType.priceTooHigh",
   minAboveMax: "jobType.minAboveMax",
+  questionMissing: "jobType.questionMissing",
+  questionTooLong: "jobType.questionTooLong",
+  questionTwice: "jobType.questionTwice",
   percentWrong: "settings.jobTypes.percentWrong",
 } as const satisfies Record<JobTypeLineCode, TextKey>;
 

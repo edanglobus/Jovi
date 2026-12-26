@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { createFakeDb } from "./db";
 import { createInMemoryEventBus, type DomainEvent } from "./events";
 import { createLogger } from "./logger";
@@ -90,6 +91,23 @@ describe("outbox deliverer", () => {
     expect(failed.map((call) => call.params[0])).toEqual([row(1).id]);
     expect(String(failed[0]?.params[1])).toContain("center down");
     expect(marks("event_delivered").map((call) => call.params[0])).toEqual([row(2).id]);
+  });
+
+  it("Given a listener that throws a `ZodError` with a name as a key, when the row is marked failed, then the saved error has only the safe text, and a phone number is scrubbed", async () => {
+    const errors = [
+      z.record(z.string(), z.number()).safeParse({ "Maria Lopez": "x" }).error,
+      new Error("customer +1 (512) 555-8172 has no email"),
+    ];
+    const { deliverer, marks } = setup([row(1), row(2)], async () => {
+      throw errors.shift();
+    });
+
+    await deliverer.deliverDue();
+
+    expect(marks("event_failed").map((call) => call.params[1])).toEqual([
+      "Error: unreadable data at * (invalid_type)",
+      "Error: customer [phone] has no email",
+    ]);
   });
 
   it("given a row that reached 10 attempts, when it fails again, then the error is reported once to the error reporter", async () => {

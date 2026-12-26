@@ -20,6 +20,7 @@ import {
   type Refused,
   refusedOf,
   type TeamMember,
+  type TypedQuestion,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 
@@ -231,6 +232,13 @@ export function jobTypeShareSheet(
 /** The words under a field, or of a save that failed. */
 export const codeText = (code: JobTypeLineCode | JobTypeFailure): string =>
   t(`businessSettings.jobType.${code}`, { max: formatMoney(MAX_QUOTED_PRICE_CENTS as Cents) });
+
+/** A question's row says how it is answered: "Text · Required". */
+export const questionLine = ({ type, options, required }: TypedQuestion): string =>
+  t("businessSettings.jobType.questionLine", {
+    answer: t(`businessSettings.jobType.answer.${type}`, { options: (options ?? []).join(", ") }),
+    need: t(`businessSettings.jobType.${required ? "required" : "optional"}`),
+  });
 
 /** What the question before Stop offering says. */
 export const stopBody = ({ fields }: JobType): string =>

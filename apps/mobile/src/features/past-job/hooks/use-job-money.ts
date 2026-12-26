@@ -5,16 +5,20 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../auth";
 import { jobMoneyQuery, moneyCard } from "../past-job";
 
-export function useJobMoney(businessId: string, jobId: string) {
+/** toldCents: the price told on the phone, from the job itself. */
+export function useJobMoney(businessId: string, jobId: string, toldCents: number | null) {
   const read = jobMoneyQuery(api, { jobId, businessId });
   const query = useQuery({ ...read, queryFn: () => orRefused(read.queryFn) });
   const data = unlessRefused(query.data);
   return {
-    card: moneyCard({
-      isPending: query.isPending,
-      isError: query.isError || isRefused(query.data),
-      data,
-    }),
+    card: moneyCard(
+      {
+        isPending: query.isPending,
+        isError: query.isError || isRefused(query.data),
+        data,
+      },
+      toldCents,
+    ),
     retry: () => void query.refetch(),
     /** B319: null while loading or failed, so the close line reads "Closed". */
     receiptSentAt: data?.receiptSentAt ?? null,

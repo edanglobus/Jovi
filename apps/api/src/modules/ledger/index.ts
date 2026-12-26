@@ -44,6 +44,7 @@ export {
 } from "@jovi/shared";
 export {
   balanceChange,
+  type CloseSplit,
   type PartCost,
   pickSplitPercent,
   type SplitView,

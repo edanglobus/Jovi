@@ -1,5 +1,5 @@
 // The job in the browser that has it, and the reasons to give it back (B655).
-// Layout from design/v4/job-by-link (page-3, 7); words not in a picture are ours.
+// Layout from design/v4/job-by-link (page-3, 7); closing it is in job-link-close.html.ts. Words not in a picture are ours.
 // Spec: agent-os/specs/2026-12-25-2200-job-by-link/b655.md ("Pages")
 import {
   callUrl,
@@ -16,6 +16,7 @@ import { giveBackWords } from "../../application/job-link-page";
 import type { HeldJob } from "../../application/ports";
 import {
   type Business,
+  backLink,
   barPage,
   type Facts,
   firstName,
@@ -53,7 +54,7 @@ const text = {
   comeBack: "Come back from the same link, on this phone.",
   move: { on_the_way: "I’m on my way", arrived: "I’ve arrived" },
   cantDoIt: "I can’t do this job",
-  finished: (b: Business) => `Finished? ${reach(b)} ${b.name} to close the job.`,
+  close: "Close the job",
   back: "Job",
   giveBackTitle: "Give the job back?",
   giveBackWhy: (b: Business) => `${b.name} finds someone else. You can’t open this job again.`,
@@ -71,20 +72,16 @@ const style = [
   ".ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:1.25rem}",
   ".ways a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.375rem;min-height:4.25rem;padding:.5rem .25rem;border-radius:1rem;background:#EFF4FF;color:#155EEF;font-size:.9375rem;font-weight:500;text-align:center;text-decoration:none}",
   ".rows{padding:0}.rows .fact{align-items:flex-start;padding:.875rem 1rem}.rows svg{margin-top:.125rem;color:#5A6270}.rows .muted{display:block}.lines b{white-space:pre-line}",
-  ".end{font-size:1rem;color:#0E1B2B;font-weight:500}",
   "a.quiet{display:flex;align-items:center;justify-content:center;min-height:2.75rem;margin-top:.25rem;color:#3B4350;font-weight:500;text-decoration:none}",
-  ".back{display:inline-flex;align-items:center;gap:.25rem;justify-self:start;min-height:2.75rem;margin:-.25rem 0;color:#155EEF;font-size:1.0625rem;text-decoration:none}",
-  ".why{padding:0 .25rem}.why h1{margin-bottom:.375rem}.why p{line-height:1.4}",
   ".pick{padding:0}.pick label{display:flex;align-items:center;gap:.75rem;min-height:3.375rem;padding:.875rem 1rem;font-weight:500;cursor:pointer}.pick label+label{border-top:1px solid #E6E3DC}.pick span{flex:1;min-width:0}",
   ".pick input{appearance:none;flex:none;width:1.375rem;height:1.375rem;margin:0;padding:0;border:2px solid #6F7682;border-radius:50%;cursor:pointer}.pick input:checked{border:.4375rem solid #0E1B2B}",
   ".why .error{margin-top:.5rem}",
   // "Accepted" and "Directions" stay whole on the smallest phone.
   "@media(max-width:22.5rem){.job{padding:1rem}.steps{gap:.25rem;font-size:.75rem}.ways a{padding:.5rem 0;font-size:.875rem}}",
-  "a:focus-visible{outline:3px solid #0E1B2B;outline-offset:2px}",
 ].join("");
 
 const stepOrder = ["accepted", "on_the_way", "arrived", "done"] as const;
-/** The one button of a status. None once arrived, until B656 puts Close the job there. */
+/** The status after this one. Once arrived the close has its own form. */
 const nextMove: Record<HeldJob["status"], MovableStatus | null> = {
   accepted: "on_the_way",
   on_the_way: "arrived",
@@ -134,7 +131,7 @@ function rowsHtml({ business, facts: { techPercent }, job }: ShownJob) {
 
 /** `path` is the path of the link: the button posts under it. */
 export function jobDetailsHtml(shown: ShownJob, path: string, now: Date): string {
-  const { business, facts, job } = shown;
+  const { facts, job } = shown;
   const name = firstName(facts.name);
   const title = `${text.title[job.status]}${name ? `, ${name}` : ""}`;
   const { name: customer, phone } = job.customer;
@@ -151,14 +148,9 @@ export function jobDetailsHtml(shown: ShownJob, path: string, now: Date): string
   const next = nextMove[job.status];
   const bar = next
     ? `<form method="post" action="${path}/status"><button type="submit" name="status" value="${next}">${next === "arrived" ? icons.place : icons.directions}${text.move[next]}</button></form><a class="quiet" href="${path}/give-back">${text.cantDoIt}</a>`
-    : "";
-  const parts = [card, rowsHtml(shown), p(text.comeBack, "note")];
-  if (!next) parts.push(p(text.finished(business), "note end"));
-  return barPage(shown, parts, bar, style);
+    : `<a class="main" href="${path}/close">${icons.check}${text.close}</a>`;
+  return barPage(shown, [card, rowsHtml(shown), p(text.comeBack, "note")], bar, style);
 }
-
-const backLink = (path: string) =>
-  `<a class="back" href="${path}">${icons.chevronLeft}${text.back}</a>`;
 
 const reasonHtml = (key: GiveBackReason, more: string) =>
   `<label><span>${escapeHtml(giveBackWords[key])}</span><input type="radio" name="reason" value="${key}" required${more}></label>`;
@@ -167,7 +159,7 @@ const reasonHtml = (key: GiveBackReason, more: string) =>
 export function giveBackHtml(shown: ShownJob, path: string, isPickMissing: boolean): string {
   const { business } = shown;
   const parts = [
-    backLink(path),
+    backLink(path, text.back),
     `<div class="why"><h1 id="ask">${text.giveBackTitle}</h1>${p(text.giveBackWhy(business), "muted")}`,
     isPickMissing ? `<p class="error" id="error" role="alert">${text.pick}</p>` : "",
     `</div><form id="give" method="post" action="${path}/give-back"><div class="card pick" role="radiogroup" aria-labelledby="ask"${isPickMissing ? ' aria-describedby="error" aria-invalid="true"' : ""}>`,
@@ -184,7 +176,10 @@ export function giveBackHtml(shown: ShownJob, path: string, isPickMissing: boole
 export const tooLateHtml = (shown: ShownJob, path: string): string =>
   barPage(
     shown,
-    [backLink(path), sayCard(icons.clock, text.tooLate, text.tooLateWhy(shown.business))],
+    [
+      backLink(path, text.back),
+      sayCard(icons.clock, text.tooLate, text.tooLateWhy(shown.business)),
+    ],
     "",
     style,
   );

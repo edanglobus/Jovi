@@ -133,7 +133,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
   edit can answer a new id, the `key` stays. `saveJobType` (`job-type-save.ts` of `@jovi/shared`, also setup and the phone; it answers codes) sends name and prices, then the
   share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
-  never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
+  never "Business default" and never sent. Its questions are `JobTypeQuestions` (B751): `fields` goes as the whole list, only when changed. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
   and `createDeleteAccountSteps` in `@jovi/shared`; `account.ts` holds the words.
   `/settings/help` (B328): questions (`helpQuestions`), Email us only with `EXPO_PUBLIC_SUPPORT_EMAIL`, Send
@@ -216,7 +216,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   An assign, a send, a Resend, a cancel, a close, a correction or an edit that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). With its job open, the panel says it (`useLateSaves`: corrections, edits, cancels and Resends, B550, B587).
   A refusal acts only on the opening of the form it was sent from (`useVisit`): the job's id is not enough. A cancel or Resend that worked closes any check or list of its job; both go one per job (`useOnePerJob`). An offered job has Resend, the Resend to list (B297, `resend.ts`,
-  `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split
+  `hooks/use-resend.ts`; a 400 marks refused rows). A done job's Money is the API's saved split, with the price told when it closed at another one (`toldLine`, B795)
   (`/v1/jobs/{id}/correction-preview`), and with `job.change_amount_after_close` Correct the amount
   opens the form in the same panel, dimmed (B240, `hooks/use-correction.ts`): the split for the typed
   amount (250 ms debounce), a Reason (B259), Save sends `correctJobAmount` with one Idempotency-Key

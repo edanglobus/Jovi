@@ -1,7 +1,7 @@
 // The Pick techs step (design owner-companion-new-job, Pick technicians / Selection, and
 // states-new-job, Pick technicians). Distance and "Off today" are left out: getFreeTechs has neither.
-import { LegacyButton as Button, radius, space, textStyles, themed } from "@jovi/ui";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { LegacyButton as Button, PressArea, radius, space, textStyles, themed } from "@jovi/ui";
+import { ScrollView, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { type PickRow, type PickStepView, pickButton } from "../pick-techs";
 
@@ -54,7 +54,7 @@ export function PickTechs(props: {
               const on = props.ticked.includes(row.id);
               const off = row.unavailable === true;
               return (
-                <Pressable
+                <PressArea
                   key={row.id}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on, disabled: off }}
@@ -69,7 +69,7 @@ export function PickTechs(props: {
                     <Text style={styles.name}>{row.name}</Text>
                     <Text style={styles.muted}>{row.detail}</Text>
                   </View>
-                </Pressable>
+                </PressArea>
               );
             })}
           </View>

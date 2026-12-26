@@ -114,12 +114,33 @@ export const messageBody = (
 ) =>
   `${shown ? businessHeader(shown.business, shown.logoUrl) : ""}<h1>${escapeHtml(title)}</h1><p>${escapeHtml(line)}</p>${poweredBy}`;
 
+/** Empty when it is not a form post. */
+async function postedForm(c: Context<AppEnv>) {
+  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+  const isForm = type === "application/x-www-form-urlencoded";
+  return new URLSearchParams(isForm ? await c.req.text() : "");
+}
+
 /** The one value of a field in a posted form. Null: none, given twice, or not a form post. */
 export async function formValue(c: Context<AppEnv>, field: string): Promise<string | null> {
-  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-  if (type !== "application/x-www-form-urlencoded") return null;
-  const [value, ...more] = new URLSearchParams(await c.req.text()).getAll(field);
+  const [value, ...more] = (await postedForm(c)).getAll(field);
   return value !== undefined && more.length === 0 ? value : null;
+}
+
+/** Many fields of a posted form. Blank: not sent, as a radio nobody picked. Null: given twice. */
+export async function formFields<Field extends string>(
+  c: Context<AppEnv>,
+  fields: readonly Field[],
+): Promise<Record<Field, string | null>> {
+  const form = await postedForm(c);
+  const read = (field: Field) => {
+    const [value = "", ...more] = form.getAll(field);
+    return more.length === 0 ? value : null;
+  };
+  return Object.fromEntries(fields.map((field) => [field, read(field)])) as Record<
+    Field,
+    string | null
+  >;
 }
 
 /**

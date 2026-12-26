@@ -4,20 +4,20 @@
 import type { BusinessActions } from "@jovi/shared";
 import { FilterChips, FormNote, space, textStyles, themed } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { jobsBusiness, UNPAID_VIEW } from "../../job-words";
 import { sheetHandoff, useTabBarRoom } from "../../shell";
-import { jobRoute } from "../../tech-job";
 import { FilterSheet } from "../components/FilterSheet";
 import { JobGroup } from "../components/JobGroup";
 import { ListState } from "../components/ListState";
 import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
 import { useFilterSheet } from "../hooks/use-filter-sheet";
+import { useJobGroups } from "../hooks/use-job-groups";
 import { useJobsList } from "../hooks/use-jobs-list";
 import { usePaidCheck } from "../hooks/use-paid-check";
 import { useSavedSets } from "../hooks/use-saved-sets";
@@ -26,11 +26,9 @@ import {
   applyPicks,
   isQuickChip,
   isQuiet,
-  type JobRowGroup,
-  jobGroups,
+  type JobRow,
   jobsChips,
   noFilters,
-  ownRows,
   pressChip,
   type RowButton,
   type TabFilters,
@@ -167,23 +165,27 @@ function Jobs({
       setSaving(false);
     }
   };
-  const pressButton = (button: RowButton) => {
-    setCallFailed(false);
-    if (button.kind === "paid") paid.show(button.invoice);
-    else if (button.kind === "assign") router.push(button.route);
-    else Linking.openURL(button.url).catch(() => setCallFailed(true));
-  };
+  const { show: showPaid } = paid;
+  const pressButton = useCallback(
+    (button: RowButton) => {
+      setCallFailed(false);
+      if (button.kind === "paid") showPaid(button.invoice);
+      else if (button.kind === "assign") router.push(button.route);
+      else Linking.openURL(button.url).catch(() => setCallFailed(true));
+    },
+    [router, showPaid],
+  );
+  const openRow = useCallback(
+    (row: JobRow) => {
+      if (row.opens) router.push(row.opens);
+    },
+    [router],
+  );
 
-  const view = { now: jobs.readAt, businessId, businesses, me: { userId, jobRoute } };
-  let groups: JobRowGroup[] = [];
+  const groups = useJobGroups(jobs, { businessId, businesses, userId });
   let line: { jobs: string; total: string } | null = null;
-  if (state === "ready" && jobs.table) {
-    groups = jobGroups(jobs.table, view);
-    line = tableTotals(jobs.table, filters);
-  } else if (state === "ready" && jobs.own && ctx) {
-    groups = [{ id: "own", rows: ownRows(jobs.own.items, { ...view, timeZone: ctx.timeZone }) }];
-    line = jobsLine(jobs.own.totals, businessId);
-  }
+  if (state === "ready" && jobs.table) line = tableTotals(jobs.table, filters);
+  else if (state === "ready" && jobs.own) line = jobsLine(jobs.own.totals, businessId);
 
   return (
     <View style={styles.screen}>
@@ -238,15 +240,7 @@ function Jobs({
             <Text style={styles.muted}>{t("search.loadMore")}</Text>
           ) : undefined
         }
-        renderItem={({ item }) => (
-          <JobGroup
-            group={item}
-            onOpen={(row) => {
-              if (row.opens) router.push(row.opens);
-            }}
-            onButton={pressButton}
-          />
-        )}
+        renderItem={({ item }) => <JobGroup group={item} onOpen={openRow} onButton={pressButton} />}
       />
       <PaidCheck businessId={businessId} paid={paid} />
       {ctx ? (
