@@ -5,7 +5,14 @@ import { describe, expect, it } from "vitest";
 import { readTokenFiles } from "../scripts/read-token-files";
 import { toLooksCss, toLooksTs, toThemeCss } from "./build";
 import { resolveColors } from "./dtcg";
-import { type Background, checkContrast, colorsFor, contrastPairs, type Look } from "./index";
+import {
+  type Background,
+  checkContrast,
+  colorsFor,
+  contrastPairs,
+  type Look,
+  SCENES,
+} from "./index";
 
 type Colors = Record<string, string>;
 
@@ -13,7 +20,7 @@ const files = Object.values(readTokenFiles());
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 const looks: Look[] = ["light", "dark"];
-const backgrounds: Background[] = ["clean", "street", "sky", "sand", "sage"];
+const backgrounds: Background[] = ["clean", "street", "sky", "sand", "sage", ...SCENES];
 const everyTheme = looks.flatMap((look) =>
   backgrounds.map((background) => ({ look, background, name: `${look} + ${background}` })),
 );
@@ -97,6 +104,12 @@ const backgroundChanges: Record<Look, Record<Background, Colors>> = {
     sky: skyLight,
     sand: changes("#F6DEB8", "#FBF6EE", "#F6EEE1", "#FBF6EE", "#EADFCD"),
     sage: changes("#CBE5D5", "#F3F8F4", "#E9F2EC", "#F3F8F4", "#D9E6DD"),
+    road: changes("#BFE3FF", "#F3F9F5", "#E7F3EC", "#F3F9F5", "#D5E6DC"),
+    workshop: changes("#FFD8C0", "#FDF7F3", "#F9ECE4", "#FDF7F3", "#EFDDD2"),
+    town: changes("#D5CCFF", "#F8F6FD", "#EFEBFA", "#F8F6FD", "#E2DCF1"),
+    lights: changes("#B4E6E4", "#F2F9F9", "#E5F2F2", "#F2F9F9", "#D3E5E5"),
+    kites: changes("#A9D0FF", "#F3F8FE", "#E7F0FB", "#F3F8FE", "#D6E3F3"),
+    close: changes("#FFDD7E", "#FFFBF0", "#FBF3DD", "#FFFBF0", "#EEE3C6"),
   },
   dark: {
     clean: { "bg/top": "#0B1420" },
@@ -104,6 +117,12 @@ const backgroundChanges: Record<Look, Record<Background, Colors>> = {
     sky: skyDark,
     sand: changes("#4A3820", "#14130F", "#2A2722", "#262420", "#3B372F", "#201E1A"),
     sage: changes("#1D4636", "#0C1613", "#1D2D28", "#1A2925", "#2B3D37", "#16231F"),
+    road: changes("#17405A", "#0A1519", "#1A2B30", "#17272C", "#293D43", "#142227"),
+    workshop: changes("#4A2A1E", "#16100E", "#2E2421", "#29201D", "#40332E", "#221A18"),
+    town: changes("#3B2A70", "#0F0C1C", "#272139", "#221C33", "#393150", "#1B172B"),
+    lights: changes("#0F3B44", "#081518", "#182B2F", "#16282C", "#273D42", "#112226"),
+    kites: changes("#1B2A66", "#0A0F22", "#1B2342", "#18203D", "#2B3455", "#141B35"),
+    close: changes("#1E3F9E", "#0A1228", "#1A264A", "#182243", "#2A3860", "#131D3B"),
   },
 };
 
@@ -166,7 +185,7 @@ describe("looks and backgrounds", () => {
   });
 
   it.each(everyTheme)(
-    "Given $name, when the phone asks its colors, then only the page, selected, hover, border and top colors follow the background (Sand and Sage in Dark: also the surface)",
+    "Given $name, when the phone asks its colors, then only the page, selected, hover, border and top colors follow the background (Sand, Sage and the scenes in Dark: also the surface)",
     ({ look, background }) => {
       const colors = flat(colorsFor(look, background));
 

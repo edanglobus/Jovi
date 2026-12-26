@@ -1,4 +1,10 @@
-import { BACKGROUND_CHOICES, LOOK_CHOICES, streetScene } from "@jovi/shared";
+import {
+  BACKGROUND_CHOICES,
+  type BackgroundChoice,
+  LOOK_CHOICES,
+  sceneOf,
+  streetScene,
+} from "@jovi/shared";
 import {
   Card,
   DetailPage,
@@ -10,7 +16,7 @@ import {
 } from "@jovi/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
-import { SmallMascotStreet } from "../../brand";
+import { SmallMascotStreet, SmallScene } from "../../brand";
 import { backOr } from "../../shell";
 import {
   backgroundStore,
@@ -22,12 +28,13 @@ import { backgroundWords, lookWords } from "../words";
 
 /** The small street is the morning's: the one most people see first. */
 const MORNING_HOUR = 9;
+/** A day under way, so a small scene shows what changes with it. */
+const PART_CLOSED = 0.5;
 
 /** Me > Appearance (design/v4/backgrounds/phone-appearance.png). A press is on at once: no Save. */
 export function AppearanceScreen() {
   const insets = useSafeAreaInsets();
   const look = useLook();
-  const { sky } = streetScene({ look, hour: MORNING_HOUR, jobs: null });
   return (
     <DetailPage
       title={t("appearance.title")}
@@ -57,11 +64,7 @@ export function AppearanceScreen() {
               value,
               label: backgroundWords[value],
               picture: (
-                <PagePicture
-                  look={look}
-                  background={value}
-                  scene={value === "street" ? <SmallMascotStreet sky={sky} pose="wave" /> : null}
-                />
+                <PagePicture look={look} background={value} scene={<SmallPicture of={value} />} />
               ),
             }))}
             picked={useBackgroundChoice()}
@@ -72,4 +75,15 @@ export function AppearanceScreen() {
       <FormNote>{t("appearance.onlyYou")}</FormNote>
     </DetailPage>
   );
+}
+
+/** What this background has behind Today's title, small. A color alone has nothing. */
+function SmallPicture({ of }: { of: BackgroundChoice }) {
+  const look = useLook();
+  if (of === "street") {
+    const { sky } = streetScene({ look, hour: MORNING_HOUR, jobs: null });
+    return <SmallMascotStreet sky={sky} pose="wave" />;
+  }
+  const scene = sceneOf(of);
+  return scene ? <SmallScene scene={scene} look={look} share={PART_CLOSED} hasMascot /> : null;
 }
