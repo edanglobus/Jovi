@@ -3,7 +3,7 @@
 From the structure review (Edan chose "Safety fixes now, then the base", 2026-12-26). No screen and no
 API contract changes.
 
-- **Supabase Auth calls and file links stop after 10 seconds**, like the email, push and maps adapters. Today a hanging
+- **Each Supabase Auth call and file link stops after 10 seconds**, like the email, push and maps adapters. Today a hanging
   answer holds the log in open. The person gets the 503 they already get when Auth is down
 - **Real file storage on dev** (B203). The pilot runs on dev, and dev signed links to a host that does not
   exist, so no photo, logo or invoice PDF could be saved. `storage_provider` is a new Terraform value

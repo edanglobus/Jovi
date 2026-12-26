@@ -17,7 +17,7 @@ api = {
   email_provider   = "resend"
   storage_provider = "supabase"
   email_from       = "Servlex <hello@mail.REPLACE-domain>"
-  public_api_url   = "https://REPLACE-domain"
+  public_api_url   = "https://staging.REPLACE-domain"
   support_email    = "support@REPLACE-domain"
   # 2 x max_instances x this must fit the pooler client limit (platform/config.test.ts checks).
   db_max_connections = 5

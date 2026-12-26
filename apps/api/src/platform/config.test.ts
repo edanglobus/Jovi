@@ -147,6 +147,10 @@ describe("APP_ENV and clear errors", () => {
           expect(start).toThrow(new RegExp(name));
         }
       }
+      const noVendors = Object.fromEntries(names.map((name) => [name, "fake"]));
+      expect(() => loadConfig({ ...required, ...realVendors, ...noVendors, APP_ENV: env })).toThrow(
+        new RegExp([...names].sort().join(".*")),
+      );
     }
   });
 

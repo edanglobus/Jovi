@@ -1,7 +1,8 @@
 -- A module's SQL function uses only its own tables; other modules go through that module's functions.
 -- `pnpm boundaries` can't see SQL, so this reads the functions from the catalog.
 -- Spec: agent-os/specs/2026-12-26-2030-integration-safety
--- It reads function text, so it can't see a table named inside `execute`.
+-- It reads function text, so it can't see a table inside `execute`, a `%rowtype`, a join in
+-- parentheses or a `begin atomic` body.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -111,14 +112,16 @@ language sql stable as $$
      and n.nspname !~ '^pg_'
 $$;
 
--- `function -> table` for each table of another module after from, join, into, update, using or a
--- comma. A name followed by `(` is a function call, which is the right way. Tables of platform and
+-- `function -> table` for each table of another module after from, join, into, update, using,
+-- truncate or a comma, outside comments and texts. A name followed by `(` is a function call, which
+-- is the right way (after `into` it is the list of columns). Tables of platform and
 -- audit are shared (outbox, queue, audit log).
 create function module_tables_test.crossings() returns setof text
 language sql stable as $$
   with functions as (
     select m.name as module, p.proname,
-           regexp_replace(regexp_replace(p.prosrc, '/\*.*?\*/', ' ', 'g'), '--[^\n]*', ' ', 'g') as code
+           replace(regexp_replace(p.prosrc, $re$'[^']*'|--[^\n]*|/\*([^*]|\*+[^*/])*\*+/$re$, ' ', 'g'),
+                   '"', '') as code
       from pg_proc p
       join module_tables_test.module_schemas() m on m.id = p.pronamespace
   ), tables as (
@@ -131,8 +134,8 @@ language sql stable as $$
   select distinct format('%s.%s -> %s.%s', f.module, f.proname, t.module, t.relname)
     from functions f
     join tables t on t.module <> f.module
-     and f.code ~* format('(\m(from|join|into|update|using)\s+(only\s+)?|,\s*)%s\.%s\M(?!\s*[(.])',
-                          t.module, t.relname)
+     and f.code ~* format('(\minto\s+%1$s\.%2$s\M|(\m(from|join|update|using|truncate|table)\s+(only\s+)?|,\s*)'
+                          || '%1$s\.%2$s\M(?!\s*[(.]))', t.module, t.relname)
 $$;
 
 create function module_tables_test.new_crossings() returns text[]
@@ -164,8 +167,11 @@ select is(
 -- Both checks proven on temporary functions and a made-up line.
 create function jobs.module_tables_bad() returns void language plpgsql as $$
 begin
-  -- from customers.customers in a comment does not count
-  update identity.users set full_name = full_name where false;
+  -- from identity.invites in a comment, isn't code: it does not count
+  insert into identity.users (id) select null::uuid where false;
+  update customers.customers set name = name where false;
+  delete from messaging.settings where false;
+  raise notice 'a -- in a text, and from identity.roles'; truncate dispatch.job_offers;
   perform 1 from jobs.jobs j, ledger.entries e where false;
 end
 $$;
@@ -179,7 +185,8 @@ insert into module_tables_test.known values ('jobs.gone -> identity.users');
 
 select is(
   array(select c from unnest(module_tables_test.new_crossings()) c where c like 'jobs.module_tables_bad %'),
-  '{jobs.module_tables_bad -> identity.users,jobs.module_tables_bad -> ledger.entries}'::text[],
+  array(select 'jobs.module_tables_bad -> ' || t
+          from unnest('{customers.customers,dispatch.job_offers,identity.users,ledger.entries,messaging.settings}'::text[]) t),
   'Given a new function that reads and writes tables of other modules, when it is read, then the function and each table are named'
 );
 

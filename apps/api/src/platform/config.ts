@@ -66,7 +66,7 @@ const configFields = z.object({
   // Server only: never in a phone or web build. The key allows Places API (New) only (B82).
   // Required in staging and prod (below); not set elsewhere: the fake answers fixed addresses.
   GOOGLE_MAPS_API_KEY: optionalEnv(z.string().min(1)),
-  // Signed file links (B170). "fake" until the cloud has the publishable key (follow-up row).
+  // Signed file links (B170). Supabase in the cloud, the fake locally.
   STORAGE_PROVIDER: z.enum(["fake", "supabase"]).default("fake"),
   // Sent as `apikey` with the caller's own token, so Storage RLS decides. Public, but never
   // the sb_secret_ key: that would skip RLS.
