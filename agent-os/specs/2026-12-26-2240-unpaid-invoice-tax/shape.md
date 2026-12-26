@@ -21,7 +21,7 @@ No amount, total, count or order changes. No new words: `money.toSettle.includes
 
 ## Database
 
-One migration, `20261228150000_unpaid_invoice_tax.sql`. Functions only, it writes no row.
+One migration, `20261229110000_unpaid_invoice_tax.sql`. Functions only, it writes no row.
 
 - `documents.unpaid_sent(business)`: newest in `20261226160000`, plus `tax_cents bigint` last, from `documents.invoices`
   of the same sent version. A new column means drop and create, so revoke again from `public, anon, authenticated,

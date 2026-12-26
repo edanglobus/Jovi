@@ -1,4 +1,5 @@
-// Postgres side of JobsToSettleRepo: ledger.jobs_to_settle (migration 20261226160000, tax 20261227170000).
+// Postgres side of JobsToSettleRepo: ledger.jobs_to_settle (migration 20261226160000, tax 20261227170000,
+// an invoice's tax 20261229110000).
 import type { SettleGroup } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";
@@ -19,7 +20,16 @@ const jobRow = z.object({
   settled_at: utcTime.nullable(),
   both_open: z.boolean(),
   cents: z.int(),
-  invoice: z.object({ id: z.uuid(), number: z.int(), days: z.int() }).nullable(),
+  invoice: z
+    .object({
+      id: z.uuid(),
+      number: z.int(),
+      days: z.int(),
+      // Left out by a database from before B783.
+      tax_cents: z.int().nullish(),
+    })
+    .transform(({ tax_cents: taxCents, ...invoice }) => ({ ...invoice, taxCents }))
+    .nullable(),
 });
 
 /** The sign says who owes, as on a balance; an unpaid invoice is always the customer's. */

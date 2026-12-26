@@ -53,7 +53,7 @@ const columns: DataTableColumn<SettleRow>[] = [
   },
 ];
 
-/** "Owes you · includes $1,008.00 tax" on one line; the rows without tax keep the design's width. */
+/** "Invoice 1042 · includes $1,008.00 tax" on one line; rows without tax keep the design's width. */
 const taxColumns = columns.map((column) =>
   column.id === "amount" ? { ...column, width: TAX_WIDTH } : column,
 );

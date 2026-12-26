@@ -767,4 +767,28 @@ describe("a row to settle with tax", () => {
     expect(amountOf("Paul Reed")).toEqual(["$10.00", "Owes you"]);
     expect(amountOf("Nina Shah")).toEqual(["$68.00", "Owes you · includes $8.00 tax"]);
   });
+
+  it("W3. Given a taxed job open with the tech and with the customer, when the list opens, then the tech's row names the job's tax and the customer's row the invoice's", async () => {
+    const tech = job("James Carter", -10_800, { taxCents: 800, bothOpen: true });
+    const customer: JobToSettle = {
+      ...tech,
+      cents: 10_500,
+      owes: "customer",
+      invoice: { id: INVOICE, number: 1042, days: 3, taxCents: 500 },
+    };
+    now = answerOf({ groups: [customers([customer]), techGroup(DANI, "Dani", [tech])] });
+
+    await openList();
+
+    const amounts = [...host.querySelectorAll("tbody tr")]
+      .filter((row) => words(row).includes("James Carter"))
+      .map((row) => {
+        const cell = row.querySelectorAll("td")[3];
+        return cell ? lines(cell) : [];
+      });
+    expect(amounts).toEqual([
+      ["$105.00", "Invoice 1042 · includes $5.00 tax"],
+      ["$108.00", "Owes you · includes $8.00 tax"],
+    ]);
+  });
 });
