@@ -13,6 +13,7 @@ screens use `roleKey === "owner"`, not `manages`. No API or contract change.
 | Web, open job, Tech share   | "0%" and Change       | "No split, the owner does it"                    | percent 0 in the preview, then `listMembers` |
 | Web, Team, Share            | "—"                   | "No split"                                       | the row's `roleKey`                          |
 | Web, Settings, Tech share   | "jobs the owner does" | "When an owner does the job, there is no split." | always true, so always shown                 |
+| Web, Insights of one tech   | "35% share, only…"    | "No split (owner), only jobs for Bright Home"    | the `listMembers` read it makes for Call     |
 | Phone, Insights of one tech | "December, 35% share" | "December, no split (owner)"                     | the `listMembers` read it makes for Call     |
 
 - **Job's share**: the preview answers 0% for an owner and for a tech set to 0%, so only a 0% asks the team, and asks
@@ -29,5 +30,5 @@ Autopilot default (Edan can change):
 
 ## Touches
 
-`apps/web/src/features` (jobs, team, settings), `apps/mobile/src/features/insights`, both `src/i18n/en.ts`.
-No tables. Web Insights of one tech waits for #946, which holds its hooks: a new row.
+`apps/web/src/features` (jobs, team, settings, insights), `apps/mobile/src/features/insights`, both `src/i18n/en.ts`.
+No tables.

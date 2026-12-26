@@ -1486,6 +1486,8 @@ export const en = {
   "insights.averagePrice": "Average price charged in {month}.",
   "insights.techShare": "{share}% share",
   "insights.techShareHere": "{share}% share, only jobs for {business}",
+  "insights.techNoSplit": "No split (owner)",
+  "insights.techNoSplitHere": "No split (owner), only jobs for {business}",
   "insights.techOnlyHere": "Only jobs for {business}",
   "insights.techsToCome": "How each tech is doing",
   "insights.hoursToCome": "Your busiest hours",

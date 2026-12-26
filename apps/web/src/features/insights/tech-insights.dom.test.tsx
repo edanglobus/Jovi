@@ -120,6 +120,14 @@ const phoneIs = (phone: string | null) => {
   const members = [member(MIKE, "+15125550199"), member(DANI, phone)];
   api.answers.listMembers = () => ok(listMembers.response.schema.parse({ members }));
 };
+/** The team as the API answers it, with Dani's id in this role. */
+const membersWith = (roleKey: "owner" | "technician") => {
+  const one = { ...member(DANI, PHONE), roleKey, manages: roleKey === "owner" };
+  return ok(listMembers.response.schema.parse({ members: [member(MIKE, null), one] }));
+};
+/** The line under the tech's name. */
+const subtitle = () =>
+  read(document.querySelector("header h1")?.closest("header")?.querySelector("p"));
 
 beforeEach(() => {
   startPage();
@@ -156,6 +164,55 @@ describe("one tech", () => {
     expect(line).toContain("35% share, only jobs for Bright Home");
     expect(shown()).toMatch(/only jobs for Bright Home/i);
     expect(shown()).not.toMatch(/% share/);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-0230-owner-no-split-words (B690), Web: Insights of one tech.
+  it('Given Olive, the owner, at 35%, then the header reads "No split (owner), only jobs for Bright Home"; with no business name, "No split (owner)"', async () => {
+    api.answers.listMembers = () => membersWith("owner");
+    await open();
+    const named = subtitle();
+    freshPage();
+    api.answers.listMyBusinesses = () => failed("internal");
+
+    await open();
+
+    expect(named).toBe("No split (owner), only jobs for Bright Home");
+    expect(subtitle()).toBe("No split (owner)");
+  });
+
+  it.each([
+    ["is still being read", () => never()],
+    ["can't be read", () => failed("internal")],
+  ])(
+    'Given the team %s, then no percent and no "No split" shows, only the business',
+    async (_how, listed) => {
+      api.answers.listMembers = listed;
+
+      await open();
+
+      expect(subtitle()).toBe("Only jobs for Bright Home");
+    },
+  );
+
+  it('Given no `team.manage`, then the team is not asked and the line starts "35% share"', async () => {
+    signIn({ [A]: [...OWNER, "balance.view_all"] });
+    api.answers.listMembers = () => membersWith("owner");
+
+    await open();
+
+    expect(sentTo("listMembers")).toEqual([]);
+    expect(subtitle()).toMatch(/^35% share/);
+  });
+
+  it("Given Olive owns business A and is a tech in B, when B's page shows her, then her percent shows as any tech's", async () => {
+    signIn({ [B]: EVERYTHING });
+    api.answers.listMembers = ({ query }) =>
+      membersWith(query?.businessId === A ? "owner" : "technician");
+
+    await open();
+
+    expect(sentTo("listMembers").map((one) => one?.businessId)).toEqual([B]);
+    expect(subtitle()).toMatch(/^35% share/);
   });
 
   it("Given the tech page, then it asks with that `techId` and its titles name the tech", async () => {
