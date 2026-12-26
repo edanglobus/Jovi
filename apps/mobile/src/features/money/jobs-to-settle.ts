@@ -5,10 +5,8 @@ import {
   businessClock,
   type Cents,
   DEFAULT_LOCALE,
-  formatDate,
   formatDay,
   formatMoney,
-  formatTime,
   getJobsToSettle,
   isAllSettled,
   isLateToPay,
@@ -22,6 +20,7 @@ import {
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 import { balanceState } from "./balance";
+import { type SavedView, savedView } from "./saved";
 
 export const jobsToSettleKey = (businessId: string) => ["jobsToSettle", businessId] as const;
 
@@ -176,19 +175,9 @@ export function settleJobView(job: JobToSettle, look: SettleLook): SettleJobView
 }
 
 export type ToSettleView =
-  | { state: "ready"; list: JobsToSettle; saved: string | null; canSend: boolean }
+  | ({ state: "ready"; list: JobsToSettle } & SavedView)
   /** `canRetry`: a read failed, so Try again shows. */
   | { state: "waiting"; message: string; canRetry: boolean };
-
-/** Today's time alone, or the day with it. */
-function savedAt(at: number, { timeZone, now }: SettleLook): string {
-  // Before the business zone is read, the phone's own is close enough for "how old is this".
-  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const format = { locale: DEFAULT_LOCALE, timeZone: zone };
-  const time = formatTime(new Date(at), format);
-  const isToday = businessClock(new Date(at), zone).day === businessClock(now, zone).day;
-  return isToday ? time : pair(formatDate(new Date(at), { ...format, show: "monthDay" }), time);
-}
 
 /** What the page shows. A failed read keeps the last list, with its time and no button that sends. */
 export function toSettleView(
@@ -201,12 +190,12 @@ export function toSettleView(
   offline: boolean,
   look: SettleLook,
 ): ToSettleView {
-  const { data, errorCode } = read;
+  const { data } = read;
   if (data && isRefused(data)) {
     return { state: "waiting", message: t("money.toSettle.refused"), canRetry: true };
   }
-  const state = balanceState({ ...read, hasData: false });
   if (!data) {
+    const state = balanceState({ ...read, hasData: false });
     const shown = state === "ready" ? "failed" : state;
     return {
       state: "waiting",
@@ -214,15 +203,5 @@ export function toSettleView(
       canRetry: shown !== "loading",
     };
   }
-  const isOffline = offline || state === "offline";
-  const isFresh = !isOffline && errorCode === null;
-  const time = savedAt(read.dataUpdatedAt, look);
-  return {
-    state: "ready",
-    list: data,
-    saved: isFresh
-      ? null
-      : t(isOffline ? "money.toSettle.savedOffline" : "money.toSettle.savedFailed", { time }),
-    canSend: isFresh,
-  };
+  return { state: "ready", list: data, ...savedView(read, offline, look) };
 }
