@@ -60,4 +60,4 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given `team.manage` but not `business.manage`, then the sheet has only the share and Save, there is no Add job type, and `addJobType`, `editJobType` and `archiveJobType` are never called
 - [x] Given two businesses, then every read and write names the one that is open
 - [ ] Given the sheet's new parts, then every field and button has a label for the screen reader, and the fields stay above the keyboard (checked on the device or web build)
-- [ ] Given the PR's phone bundle, then the phone stays under its size limit of 5,930,000 bytes on iOS and Android (the first guess of 12 KB was wrong, measured +19.9 KB) (checked in CI)
+- [x] Given the PR's phone bundle, then the phone stays under its size limit of 5,930,000 bytes on iOS and Android (the first guess of 12 KB was wrong, measured +19.9 KB on iOS, +20.3 KB on Android); CI checks it too
