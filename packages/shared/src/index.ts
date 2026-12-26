@@ -634,6 +634,7 @@ export {
   customFieldsSchema,
   customFieldValueSchema,
   defaultPaidTo,
+  doJobNow,
   editJob,
   editJobType,
   type FreeTech,
@@ -899,6 +900,8 @@ export {
   propertyChoices,
   sendCustomerEdit,
 } from "./customer-edit";
+// Do it now on Today, the same in both apps (B764).
+export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
 export {
   type ApiError,
   apiErrorSchema,
