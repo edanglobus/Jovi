@@ -1,9 +1,15 @@
-// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Background, B673). Which street Today
-// has, by what this browser keeps, the device's own clock and the jobs. The rule: @jovi/shared.
+// Specs: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Background, B673) and
+// 2026-12-26-1800-more-backgrounds (B781). Which picture Today has, by what this browser keeps, the device's own clock and the jobs. The rule: @jovi/shared.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mascotsIn, streetIn, stubStreetLayout } from "../../../../test/street-layout.fake";
+import {
+  mascotsIn,
+  scenesIn,
+  streetIn,
+  stubStreetLayout,
+  wideScene,
+} from "../../../../test/street-layout.fake";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,6 +26,7 @@ interface Today {
   background?: string;
   look?: string;
   now?: Date;
+  titleEnd?: number;
   jobs?: { toDo: number; closed: number } | null;
   hasMascot?: boolean;
 }
@@ -30,15 +37,16 @@ async function open({
   now = at(10),
   jobs = SOME_LEFT,
   hasMascot = false,
+  titleEnd = 300,
 }: Today) {
-  stubStreetLayout();
+  stubStreetLayout({ titleEnd });
   localStorage.setItem("jovi.background", background);
   localStorage.setItem("jovi.look", look);
   vi.resetModules();
-  const { TodayStreet } = await import("..");
+  const { TodayPicture } = await import("..");
   await act(async () =>
     root.render(
-      <TodayStreet now={now} jobs={jobs} hasMascot={hasMascot}>
+      <TodayPicture now={now} jobs={jobs} hasMascot={hasMascot}>
         <header>
           <h1>Good morning, Dana</h1>
           <p>Tuesday, December 22</p>
@@ -46,7 +54,7 @@ async function open({
             <button type="button">New job</button>
           </div>
         </header>
-      </TodayStreet>,
+      </TodayPicture>,
     ),
   );
   return [...streetIn(host), ...mascotsIn(host)];
@@ -101,4 +109,50 @@ describe("the street on Today (B673)", () => {
       expect(host.querySelector("h1")?.textContent).toBe("Good morning, Dana");
     },
   );
+});
+
+describe("a scene on Today (B781)", () => {
+  it.each([
+    ["road", []],
+    ["workshop", ["lean"]],
+    ["town", []],
+    ["lights", []],
+    ["kites", []],
+    ["close", ["peek"]],
+  ] as const)(
+    "Given %s, then its drawing shows with the closed part of the day, and the mascot only where he belongs",
+    async (scene, mascots) => {
+      const drawn = await open({ background: scene, look: "dark", jobs: jobsOf(3, 1) });
+
+      expect(scenesIn(host)).toEqual([wideScene(scene, "dark", 0.25, true)]);
+      expect(drawn).toEqual(mascots);
+    },
+  );
+
+  it.each([
+    ["he already shows on Today", { hasMascot: true }, 0.75],
+    ["the jobs are not known yet", { jobs: null }, 0],
+  ])("Given %s, then the workshop hangs his wrench on the wall", async (_, today, share) => {
+    const drawn = await open({ background: "workshop", ...today });
+
+    expect(scenesIn(host)).toEqual([wideScene("workshop", "light", share, false)]);
+    expect(drawn).toEqual([]);
+  });
+
+  it("Given words with no room beside them, then only the sky shows", async () => {
+    const drawn = await open({ background: "close", titleEnd: 900 });
+
+    expect(scenesIn(host)).toEqual([]);
+    expect(drawn).toEqual([]);
+    expect(host.querySelector(".scene-sky")).not.toBeNull();
+  });
+
+  it("Given a screen reader or a mouse, then nothing of the scene is read out or pressed", async () => {
+    await open({ background: "workshop" });
+
+    const images = [...host.querySelectorAll("img")];
+    expect(images).toHaveLength(2);
+    expect(images.map((one) => one.alt)).toEqual(["", ""]);
+    expect(images.every((one) => one.closest('[aria-hidden="true"]'))).toBe(true);
+  });
 });
