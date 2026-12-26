@@ -17,7 +17,14 @@ const SUPPORT = "support@jovi.test";
 
 function setup(options: { email?: EmailPort; supportEmail?: string | undefined } = {}) {
   const sent: OpsEmailMessage[] = [];
-  const fake: EmailPort = { send: async (message) => sent.push(message) };
+  /** What happened, in order: "sent", then the kind of each counted notice. */
+  const steps: string[] = [];
+  const fake: EmailPort = {
+    send: async (message) => {
+      steps.push("sent");
+      return sent.push(message);
+    },
+  };
   const lines: string[] = [];
   const logger = createLogger("debug", {}, (line) => void lines.push(line));
   const errorReporter = createFakeErrorReporter();
@@ -29,7 +36,12 @@ function setup(options: { email?: EmailPort; supportEmail?: string | undefined }
   const events = createInMemoryEventBus();
   subscribeBilling(events, {
     email: options.email ?? fake,
-    emailCap,
+    emailCap: {
+      countNotice: async (kind) => {
+        steps.push(kind);
+        await emailCap.countNotice(kind);
+      },
+    },
     supportEmail: "supportEmail" in options ? options.supportEmail : SUPPORT,
     logger,
     errorReporter,
@@ -41,7 +53,7 @@ function setup(options: { email?: EmailPort; supportEmail?: string | undefined }
       occurredAt: "2026-12-26T18:00:00.000Z",
       payload: { feature, day: "2026-12-26", limit: 2000 },
     });
-  return { deliver, sent, lines, errorReporter, emailCap };
+  return { deliver, sent, steps, lines, errorReporter, emailCap };
 }
 
 /** What the email adapters throw (integrations/email/port.ts EmailSendFailed). */
@@ -92,6 +104,20 @@ describe("PaidFeatureDayFull listener", () => {
     await deliver();
 
     expect(sent).toHaveLength(1);
+  });
+
+  it("Given the email is sent, when the daily count is read, then it is counted once, after the send; a try that failed counts nothing", async () => {
+    const good = setup();
+    const down = setup({ email: failing("unavailable") });
+    const refused = setup({ email: failing("rejected") });
+
+    await good.deliver();
+    await down.deliver().catch(() => undefined);
+    await refused.deliver();
+
+    expect(good.steps).toEqual(["sent", "paid_feature_full"]);
+    expect(down.steps).toEqual([]);
+    expect(refused.steps).toEqual([]);
   });
 
   it("Given the provider is down, when it is delivered, then it throws and the outbox tries again; a refused email is one error line and no retry", async () => {

@@ -316,7 +316,7 @@ export const confirmEmailChange =
     if (!claim) return err("code_invalid");
     const saved = await deps.logins.changeEmail(caller.userId, email, caller.sessionId ?? null);
     if (saved.outcome !== "saved") return err("code_invalid");
-    await deps.emailCap.countNotice();
+    await deps.emailCap.countNotice("email_changed");
     try {
       await deps.email.send({
         to: saved.oldEmail,

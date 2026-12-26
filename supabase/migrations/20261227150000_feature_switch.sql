@@ -5,7 +5,7 @@
 -- The new column waits for running calls: fail instead of blocking them.
 set local lock_timeout = '5s';
 
--- When the first use was refused that day. Null: not full.
+-- When the first use was refused with nothing left that day. Null: not full.
 alter table billing.usage_days add column full_at timestamptz;
 
 -- What people changed and why, append-only. No foreign keys, as audit.log: history outlives rows.
@@ -167,10 +167,12 @@ begin
       update billing.usage u set used = u.used - take_at.units
        where u.business_id = take_at.business and u.feature = take_at.feature
          and u.month = this_month;
+      -- Full only with nothing left: more units than are left may be refused while one still fits.
       -- Many refused at once: they wait on the day row, and only the first finds it empty. After it
       -- no refusal locks the row.
       update billing.usage_days d set full_at = take_at.at
-       where d.feature = take_at.feature and d.day = this_day and d.full_at is null;
+       where d.feature = take_at.feature and d.day = this_day and d.full_at is null
+         and d.used >= rule.day_limit;
       if found then
         -- The outbox needs a business: the one refused first, by chance. Never name it.
         insert into platform.outbox (business_id, name, payload, occurred_at)

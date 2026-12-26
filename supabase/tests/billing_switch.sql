@@ -3,7 +3,7 @@
 -- "At once" is in apps/api billing.repo.db.test.ts (two connections).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000006790a1', '+15550006791', now());
@@ -251,6 +251,21 @@ select is(
   (select jsonb_agg(payload)::text from platform.outbox where name = 'PaidFeatureDayFull'),
   '[{"day": "2027-04-05", "limit": 1, "feature": "address_search"}]'::jsonb::text,
   'Given the event, when it is read, then its payload has only the feature, the day and the number');
+
+-- Two units do not fit in the one left, but one does: the day is not full yet.
+select pg_temp.fresh(3) \g /dev/null
+create temp table room as
+  select pg_temp.q(format('select billing.take(%L, ''address_search'', %L, 2) ->> ''outcome''', pg_temp.a(), key)) as answer, n
+    from (values (1, 'two'), (2, 'two-more')) k (n, key) order by n;
+create temp table room_left as
+  select (select string_agg(answer, ' ' order by n) from room) as answers, pg_temp.events() as events,
+         (select count(*)::text from billing.usage_days where full_at is not null) as full_days;
+create temp table last_one as select pg_temp.ask('one', pg_temp.b()) as taken;
+select pg_temp.ask('none-left', pg_temp.c()) \g /dev/null
+select is(
+  (select array[answers, events, full_days] from room_left) || (select taken from last_one) || pg_temp.events(),
+  array['taken paused', '0', '0', 'taken', '1'],
+  'Given a business asks for more units than are left that day, when it is refused, then the day is not full and there is no event; the first refusal with none left writes it');
 
 select * from finish();
 rollback;

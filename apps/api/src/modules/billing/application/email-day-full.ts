@@ -82,6 +82,6 @@ export const emailDayFull =
       return;
     }
     // After the send, so tries that failed don't use up the spare emails of the day.
-    await emailCap.countNotice();
+    await emailCap.countNotice("paid_feature_full");
     log.info("paid feature email sent", { reason: "sent" });
   };
