@@ -4,7 +4,7 @@
 -- Spec: agent-os/specs/2026-12-25-1901-email-waits-for-tomorrow
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(19);
 
 -- Fixtures
 
@@ -430,6 +430,39 @@ select is(
                 pg_temp.to_email(format(', %L', older))] from two_emails),
   array['ready 1019 false', 'ready 1019 false', 'ready 1019 true'],
   'Given the API before this, when it calls `documents.invoice_to_email` without an email id, then it answers as before'
+);
+
+-- The paid mark (B693) -----------------------------------------------------------------------------
+-- Spec: agent-os/specs/2026-12-26-0430-invoice-waits-paid. The queue is in invoice-files.db.test.ts.
+
+select is(
+  array[pg_temp.may('documents.swap_held_email(uuid,uuid,uuid)'),
+        pg_temp.may('documents.email_paid_mark(documents.invoices)')],
+  array['nobody', 'nobody'],
+  'Given a signed-in caller or the API''s role, when they call `documents.swap_held_email` or `documents.email_paid_mark`, then they may not: both are granted to no one'
+);
+
+select pg_temp.scenario('22');
+create temp table swapped as
+  select pg_temp.hold_newest('invoice', '22') as held, pg_temp.newest('invoice', '22') as email,
+         null::text as paid, null::text as by_b, null::text as by_a;
+update swapped set paid = pg_temp.outcome(pg_temp.api('1', format(
+  'select documents.pay_invoice(%L, %L, ''cash'')', pg_temp.u('b', '1'), pg_temp.u('i', '22'))));
+-- Its turn has come: the worker claimed it.
+update platform.queue q set tries = 1 where q.payload ->> 'emailId' = (select email::text from swapped);
+create function pg_temp.turn(business text) returns text language sql as $$
+  select concat_ws(' ', pg_temp.outcome(a), coalesce(a -> 'invoice' ->> 'newer_email', a ->> 'reason'))
+    from pg_temp.api(null, format('select documents.invoice_to_email(%L, %L, %L)',
+           pg_temp.u('b', business), pg_temp.u('i', '22'), (select email from swapped))) a
+$$;
+update swapped set by_b = pg_temp.turn('2');
+update swapped set by_b = by_b || ' ' || pg_temp.queued('invoice', '22');
+update swapped set by_a = pg_temp.turn('1');
+update swapped set by_a = by_a || ' ' || pg_temp.queued('invoice', '22');
+select is(
+  (select array[held, paid, by_b, by_a] from swapped),
+  array['held', 'paid', 'skipped not_found 1', 'ready true 2'],
+  'Given business B''s id with A''s waiting invoice, when it is read to email, then nothing is swapped'
 );
 
 select * from finish();

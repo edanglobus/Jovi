@@ -24,14 +24,14 @@ before the send, in one transaction under the invoice's row lock. Only when all 
 
 ## Races
 
-| When                                                    | What happens                                                  |
-| ------------------------------------------------------- | ------------------------------------------------------------- |
-| Marked paid while the PDF is made                       | the second read swaps it                                      |
-| Marked paid while the provider has it                   | it went out unpaid; no second email. Resend sends a paid copy |
-| Marked paid during a try that is then held              | swapped at its next turn                                      |
-| Resend pressed at the same time                         | both queue one, only the newest goes out                      |
-| A new version is a draft                                | the sent version's email still follows its own mark           |
-| The new version is sent                                 | the older email is skipped as `replaced`, as today            |
+| When                                       | What happens                                                  |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| Marked paid while the PDF is made          | the second read swaps it                                      |
+| Marked paid while the provider has it      | it went out unpaid; no second email. Resend sends a paid copy |
+| Marked paid during a try that is then held | swapped at its next turn                                      |
+| Resend pressed at the same time            | both queue one, only the newest goes out                      |
+| A new version is a draft                   | the sent version's email still follows its own mark           |
+| The new version is sent                    | the older email is skipped as `replaced`, as today            |
 
 ## It went out marked paid, and that was undone
 
@@ -41,7 +41,7 @@ for every paid copy (B452), and the screen still offers a new version.
 
 ## Database: `20261226230000_invoice_waits_paid.sql`
 
-- `documents.paid_mark(invoice)`: the paid mark an email carries, taken out of `documents.queue_invoice_email`,
+- `documents.email_paid_mark(invoice)`: the paid mark an email carries, taken out of `documents.queue_invoice_email`,
   which now calls it
 - `documents.swap_held_email(business, invoice_id, email_id)`: the rule above. Both granted to no one
 - `documents.invoice_to_email`: calls it first, so it is no longer `stable`. Same signature and grants
