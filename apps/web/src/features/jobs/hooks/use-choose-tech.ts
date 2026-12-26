@@ -55,23 +55,24 @@ type Send = {
   jobId: string;
   /** Kept with the call: the job may leave the table before its answer. */
   jobTitle: string;
-  /** Null: taken back, to nobody. */
-  techId: string | null;
   allowOverlap: boolean;
-  isMove: boolean;
-  /** A move: who had the job when the person pressed. It is read again first and must still be so. */
-  from: Holder | null;
-};
+} & (
+  | { isMove: false; techId: string }
+  /** `techId` null: taken back, to nobody. `from`: who had the job when the person pressed. It is read
+   * again first and must still be so. */
+  | { isMove: true; techId: string | null; from: Holder }
+);
 
 /** The API's word for a job that is not as the panel shows it. */
 const CHANGED = "illegal_status_change";
 
 async function sendOne(send: Send): Promise<AskMove | null> {
-  const { businessId, jobId, techId, allowOverlap, from } = send;
-  if (!from) {
-    await assignTech(businessId, jobId, techId as string, allowOverlap);
+  const { businessId, jobId, allowOverlap } = send;
+  if (!send.isMove) {
+    await assignTech(businessId, jobId, send.techId, allowOverlap);
     return null;
   }
+  const { techId, from } = send;
   const { status, techId: holderId } = await readJobDetail(businessId, jobId);
   if (!isHeld(status) || holderId !== from.techId) throw new ApiFailure(CHANGED);
   // The tech went on since the person looked: they say yes to that too.
@@ -178,10 +179,10 @@ export function useChooseTech(
     setFailure(null);
     assign.mutate(send);
   };
-  const sendTo = (techId: string | null, from: Holder | null) => {
+  const sendTo = (what: { techId: string } | { techId: string | null; from: Holder }) => {
     if (businessId === null || job === null) return;
-    const base = { businessId, jobId: job.id, jobTitle: jobTitle(job) };
-    fire({ ...base, techId, allowOverlap: false, isMove: from !== null, from });
+    const base = { businessId, jobId: job.id, jobTitle: jobTitle(job), allowOverlap: false };
+    fire("from" in what ? { ...base, ...what, isMove: true } : { ...base, ...what, isMove: false });
   };
 
   const list: TechList = free.data
@@ -200,7 +201,7 @@ export function useChooseTech(
     late,
     onAssign: (techId) => {
       if (holder && isUnderway(holder.status)) setAsking({ techId, holder });
-      else sendTo(techId, holder);
+      else sendTo(holder ? { techId, from: holder } : { techId });
     },
     onAssignAnyway: () => {
       if (busy) fire({ ...busy, allowOverlap: true });
@@ -218,7 +219,7 @@ export function useChooseTech(
       onTakeBack: () => setAsking({ techId: null, holder }),
       onYes: () => {
         setAsking(null);
-        if (asking) sendTo(asking.techId, asking.holder);
+        if (asking) sendTo({ techId: asking.techId, from: asking.holder });
       },
       onNo: () => setAsking(null),
     },
