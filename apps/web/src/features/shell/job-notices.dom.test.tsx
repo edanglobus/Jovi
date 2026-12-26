@@ -54,6 +54,7 @@ const EXPORT = "0193b6a0-7c00-7000-8000-0000000000e1";
 const NO_JOB: NotificationCategory[] = [
   "week_closed",
   "evening_summary",
+  "settle_up_day",
   "new_device_login",
   "export_ready",
 ];
@@ -168,6 +169,18 @@ describe("the row", () => {
       expect(links()).toEqual([null]);
     },
   );
+
+  // B809. Spec: agent-os/specs/2026-12-26-2340-settle-up-day-reminder
+  it("Given a `settle_up_day` row on the web, when it shows, then it is a link to Money; for a business Money doesn't show, it is no link", async () => {
+    const reminder = { category: "settle_up_day", jobId: null, jobTitle: null } as const;
+    const actions = [...OWNER, "balance.view_all"];
+    auth.businesses = { [A]: actions, [B]: actions };
+    listNotices(notice(reminder), notice({ ...reminder, businessId: B }));
+
+    await openBell();
+
+    expect(links()).toEqual(["/money", null]);
+  });
 
   it("Given an `export_ready` row, then it still has Download and is no link", async () => {
     const saved = { id: EXPORT, businessId: A, state: "ready", jobs: 2480 };

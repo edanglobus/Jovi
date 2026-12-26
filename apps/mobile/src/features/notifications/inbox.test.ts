@@ -130,6 +130,7 @@ describe("inboxRows", () => {
       "invoice_email_failed",
       "estimate_email_failed",
       "evening_summary",
+      "settle_up_day",
     ] as const;
 
     const { rows } = inboxRows(
@@ -280,6 +281,23 @@ describe("tapAction", () => {
 
     expect(opened("job_taken", actions)).toBe("/today");
     expect(opened("job_closed", actions)).toEqual({ pathname: "/past-job/[jobId]", params });
+  });
+
+  // B809. Spec: agent-os/specs/2026-12-26-2340-settle-up-day-reminder
+  it("Given an owner, when a `settle_up_day` row is tapped on the phone, then Money opens and the notice is marked read", () => {
+    const row = note({ jobId: null, category: "settle_up_day", businessId: B });
+
+    expect(tapAction(row, { [B]: ["balance.view_all"] })).toEqual({
+      markRead: true,
+      open: "/money",
+    });
+  });
+
+  it("Given someone who may no longer see balances there, when a `settle_up_day` row is tapped, then it is only marked read", () => {
+    const row = note({ jobId: null, category: "settle_up_day", businessId: B });
+    const elsewhere: BusinessActions = { [A]: ["balance.view_all"], [B]: ["job.accept"] };
+
+    expect(tapAction(row, elsewhere)).toEqual({ markRead: true, open: null });
   });
 
   it("Given a notification with no job, when the person taps it, then it is marked read and nothing opens", () => {

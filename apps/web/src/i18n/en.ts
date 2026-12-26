@@ -1430,6 +1430,7 @@ export const en = {
   "notifications.category.invoice_email_failed": "Invoice email failed",
   "notifications.category.estimate_email_failed": "Estimate email failed",
   "notifications.category.evening_summary": "Evening summary",
+  "notifications.category.settle_up_day": "Settle-up day reminder",
   "notifications.category.estimate_approved": "Estimate approved",
   "notifications.category.estimate_declined": "Estimate declined",
   "notifications.category.new_device_login": "New sign-in on another device",

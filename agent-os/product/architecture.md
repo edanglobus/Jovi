@@ -155,7 +155,8 @@ through the door `messaging.notify_invoice_email_failed`. Messaging's
 queue handlers leave through `messagingQueueHandlers` in its `index.ts`.
 The evening summary (B294): hourly pg_cron plans a `messaging.evening_summary` item {day} for
 19:00 business time; the handler runs `messaging.evening_summary` (owners by `analytics.view_all`)
-and pushes the words itself (facts never go through the outbox).
+and pushes the words itself (facts never go through the outbox). The settle-up day reminder (B809) works the
+same way at 17:00 on the business's settle-up day: `messaging.settle_up_reminder`, to who may settle up.
 Large exports (B173): `analytics.start_jobs_export` saves an `analytics.exports` row and an
 `analytics.export_jobs` queue item {exportId} (action `export.run`, so the requester is checked
 again at claim); the handler (`analyticsQueueHandlers`) builds the same workbook as `exportJobs`

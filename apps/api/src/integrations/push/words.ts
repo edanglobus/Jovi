@@ -19,6 +19,7 @@ export const categoryWords: Record<NotificationCategory, string> = {
   invoice_email_failed: "Invoice email failed",
   estimate_email_failed: "Estimate email failed",
   evening_summary: "Evening summary",
+  settle_up_day: "Settle-up day reminder",
   estimate_approved: "Estimate approved",
   estimate_declined: "Estimate declined",
   new_device_login: "New sign-in on another device",

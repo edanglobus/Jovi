@@ -38,7 +38,7 @@ const knownCategory = (category: string): ClientNotification["category"] =>
     ? (category as keyof typeof notificationAudience)
     : "unknown";
 
-/** No job: the notification center, where the push has its row. */
+/** Nothing to open: the notification center, where the push has its row. */
 function pushTarget({ category, jobId, businessId }: PushData, actions: BusinessActions) {
   const notice = { category: knownCategory(category), jobId, businessId };
   return openTarget(notice, actions) ?? "/notifications";
@@ -86,9 +86,10 @@ export function createPushTaps({ device, session, front, open, markRead }: PushT
     if (shown === null || !front.isActive()) return;
     const tap = waiting;
     waiting = null;
-    open(pushTarget(tap, businessesFromToken(state.session.accessToken)), shown);
-    // With no job the person sees the unread row and taps it there.
-    if (tap.jobId === null) return;
+    const target = pushTarget(tap, businessesFromToken(state.session.accessToken));
+    open(target, shown);
+    // There the person sees the unread row and taps it.
+    if (target === "/notifications") return;
     markRead(tap.notificationId).catch((error: unknown) => warn("push not marked read", error));
   }
 

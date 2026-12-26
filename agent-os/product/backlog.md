@@ -755,6 +755,7 @@ conflict). New rows go at the bottom of this table; only work Edan asks for now 
 | B806 | Phone: a refused balance on Money also takes My settle-ups and an opened settle-up of that business from memory (review of #1028)                                                                               | Security     | B743               | ready   | Small                                                                              |
 | B807 | Job by link: what a tech who arrived does when the customer cancels (today: call the owner); try Back after a close on a real iPhone (#1021)                                                                    | F4           | B656, B657         | ready   | Not in the source spec, decide in its spec                                         |
 | B808 | One list of payment method words in `@jovi/shared` for the job link page, the invoice and the export (review of #1021)                                                                                          | API          | B656               | ready   | Small                                                                              |
+| B809 | A phone notification on the settle-up day with who owes who, with its own switch (Edan, 2026-12-26). Merge after #1041                                                                                          | API, app     | B195, B294         | done    | Small                                                                              |
 
 Rules for editing this file:
 

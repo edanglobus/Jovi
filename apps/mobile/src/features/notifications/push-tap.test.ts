@@ -418,6 +418,25 @@ describe("What a tap opens", () => {
     },
   );
 
+  // B809. Spec: agent-os/specs/2026-12-26-2340-settle-up-day-reminder
+  it("Given an owner, when a `settle_up_day` push is tapped, then Money opens and the notice is marked read", async () => {
+    const app = await signedIn({ userId: ANN, accessToken: tokenWith(["balance.view_all"]) });
+
+    await app.press(tap({ category: "settle_up_day", jobId: null }));
+
+    expect(opens()).toEqual(["/money"]);
+    expect(call.mock.calls.map(([route]) => route.id)).toEqual(["readNotification"]);
+  });
+
+  it("Given someone who may no longer see balances there, when a `settle_up_day` push is tapped, then the notification center opens and the notice stays unread", async () => {
+    const app = await signedIn(tech);
+
+    await app.press(tap({ category: "settle_up_day", jobId: null }));
+
+    expect(opens()).toEqual(["/notifications"]);
+    expect(call).not.toHaveBeenCalled();
+  });
+
   it("Given a category this build does not know, when its push is tapped, then Today opens with a job, and the notification center without one", async () => {
     const app = await signedIn();
 

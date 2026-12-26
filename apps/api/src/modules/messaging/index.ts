@@ -29,6 +29,7 @@ import { createReceiptRepo } from "./adapters/db/receipt.repo";
 import { createReceiptAsksRepo } from "./adapters/db/receipt-asks.repo";
 import { createReplyAddress } from "./adapters/db/reply-address";
 import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
+import { createSettleUpReminderRepo } from "./adapters/db/settle-up-reminder.repo";
 import { createStuckJobRepo } from "./adapters/db/stuck-job.repo";
 import { type EstimatePageDeps, mountEstimatePage } from "./adapters/http/estimate.page";
 import { mountMessagingRoutes as mountCenterRoutes } from "./adapters/http/messaging.routes";
@@ -62,12 +63,14 @@ import {
   jobAddedKind,
   readPushReceiptsKind,
   reviewRequestKind,
+  settleUpReminderKind,
   stuckJobAlertKind,
 } from "./application/queue-kinds";
 import { type JobDone, receiptPage, sendReceipt } from "./application/receipt";
 import { sendReviewRequest } from "./application/review-request";
 import { notifyOffers, pushSaved } from "./application/send";
 import { settleFailedEstimateEmail } from "./application/settle-failed-estimate-email";
+import { settleUpReminder } from "./application/settle-up-reminder";
 import { alertStuckJob } from "./application/stuck-job-alert";
 import { unsubscribe, unsubscribeTarget } from "./application/unsubscribe";
 
@@ -223,6 +226,10 @@ export function createMessagingModule(deps: {
     alertStuckJob: alertStuckJob({ stuckJobs, logger: deps.logger }),
     tellJobAdded: tellJobAdded({ jobsAdded: createJobAddedRepo(deps.db), logger: deps.logger }),
     eveningSummary: eveningSummary({ summaries, ...deps }),
+    settleUpReminder: settleUpReminder({
+      reminders: createSettleUpReminderRepo(deps.db),
+      ...deps,
+    }),
     readPushReceipts: readPushReceipts({ pushTickets, ...deps }),
     receiptPage: receiptPage({
       receipts,
@@ -266,6 +273,8 @@ export function messagingQueueHandlers(
     queueHandler(estimateEmailFailedKind, messaging.settleFailedEstimateEmail),
     // Planned hourly by pg_cron (messaging.plan_evening_summaries) for 19:00 business time.
     queueHandler(eveningSummaryKind, messaging.eveningSummary),
+    // Planned hourly by pg_cron (messaging.plan_settle_up_reminders) for 17:00 on the settle-up day.
+    queueHandler(settleUpReminderKind, messaging.settleUpReminder),
     // Planned every 15 minutes by pg_cron (messaging.plan_push_receipt_reads, B360).
     queueHandler(readPushReceiptsKind, messaging.readPushReceipts),
   ];

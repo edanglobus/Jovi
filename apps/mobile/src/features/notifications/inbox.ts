@@ -245,6 +245,7 @@ export type TapTarget =
   | ReturnType<typeof ownerJobRoute>
   | ReturnType<typeof pastJobRoute>
   | "/today"
+  | "/money"
   | null;
 
 const techScreens: Partial<
@@ -282,11 +283,13 @@ function ownerTarget({ category }: OpenedNotice, jobId: string, businessId: stri
  * What a notice opens, from its row or its push (B389): an offer (or a canceled one) its offer screen, an answered fix the
  * job's money line (the job is done), other tech categories the job screen, a failed invoice or
  * estimate email the owner's job screen (B451, B532), an answered estimate that one for who sees every job there (B333),
- * other owner categories as `ownerTarget` says, unknown kinds the Today tab. No job: null.
+ * other owner categories as `ownerTarget` says, unknown kinds the Today tab. No job: null, but a
+ * settle-up day reminder opens Money for who sees the balances there (B809).
  */
 export function openTarget(n: OpenedNotice, actions: BusinessActions): TapTarget {
-  if (n.jobId === null) return null;
   const can: Can = (action) => actions[n.businessId]?.includes(action) ?? false;
+  if (n.category === "settle_up_day" && can("balance.view_all")) return "/money";
+  if (n.jobId === null) return null;
   if (isFailedEmail(n) || (isEstimateAnswer(n) && can("job.view_all"))) {
     return ownerJobRoute(n.jobId, n.businessId);
   }

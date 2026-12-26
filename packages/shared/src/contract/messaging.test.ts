@@ -51,6 +51,7 @@ describe("messaging contract", () => {
       "invoice_email_failed",
       "estimate_email_failed",
       "evening_summary",
+      "settle_up_day",
       "estimate_approved",
       "estimate_declined",
       "new_device_login",
@@ -134,6 +135,18 @@ describe("messaging contract", () => {
     expect(audience.estimate_email_failed).toBe("owner");
     expect(switches).toContain("estimate_email_failed");
     expect(channels.estimate_email_failed).toBe("jobs");
+    expect(lockedNotificationCategories).toEqual(["job_offer"]);
+  });
+
+  // B809. Spec: agent-os/specs/2026-12-26-2340-settle-up-day-reminder
+  it("Given the categories, when they are read, then `settle_up_day` is an owner category with its own switch, on the push channel `updates`", () => {
+    const audience: Record<string, string> = notificationAudience;
+    const switches: readonly string[] = notificationSwitches;
+    const channels: Record<string, string> = pushChannelOf;
+
+    expect(audience.settle_up_day).toBe("owner");
+    expect(switches).toContain("settle_up_day");
+    expect(channels.settle_up_day).toBe("updates");
     expect(lockedNotificationCategories).toEqual(["job_offer"]);
   });
 

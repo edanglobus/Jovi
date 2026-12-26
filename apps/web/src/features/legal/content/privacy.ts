@@ -60,7 +60,7 @@ export const privacyText: LegalText = (facts) => ({
             "**Google Cloud**: our servers, their technical records and our backups, in the United States",
             "**Google Maps**: what is typed when someone searches for an address or business, and the place they pick",
             "**Resend**: sends our emails, so it gets the email address, the owner's email for replies, and what the email says, with an invoice's PDF",
-            "**Expo**, then **Apple** or **Google**: bring notifications to phones. They get the notice's words and the phone's notification address. An offer says the kind of job and the city or ZIP. An owner's evening summary has totals",
+            "**Expo**, then **Apple** or **Google**: bring notifications to phones. They get the notice's words and the phone's notification address. An offer says the kind of job and the city or ZIP. An owner's evening summary has totals, and a settle-up reminder has techs' names and balances",
             "**Cloudflare**: passes on the emails and feedback that go to our support address",
             "**Have I Been Pwned**: tells us if a new password is on a list of leaked ones. It gets 5 characters of a scrambled form, never the password or who you are",
           ],

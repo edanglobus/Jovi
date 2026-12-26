@@ -25,6 +25,8 @@ export const notificationAudience = {
   // B532: an estimate email that failed for good.
   estimate_email_failed: "owner",
   evening_summary: "owner",
+  // B809: the techs' open balances, on the business's settle-up day.
+  settle_up_day: "owner",
   // B333: the customer answered an estimate. For who sees every job, and the job's tech.
   estimate_approved: "everyone",
   estimate_declined: "everyone",
@@ -312,6 +314,7 @@ export const pushChannelOf = {
   estimate_declined: "jobs",
   week_closed: "updates",
   evening_summary: "updates",
+  settle_up_day: "updates",
   new_device_login: "updates",
   export_ready: "updates",
 } as const satisfies Record<NotificationCategory, PushChannel>;
