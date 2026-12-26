@@ -205,6 +205,15 @@ async function pick(file: File) {
   await settle();
 }
 
+async function drop(file: File) {
+  const event = Object.assign(new Event("drop", { bubbles: true, cancelable: true }), {
+    dataTransfer: { files: [file] },
+  });
+  act(() => void logoRow().dispatchEvent(event));
+  await settle();
+  return event;
+}
+
 const nameField = () => row("Name").querySelector("input");
 async function typeName(text: string) {
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -493,15 +502,11 @@ describe("Logo row (B148)", () => {
   it("Given a PNG under 2 MB is dropped on the row, then it uploads at once with no Save, and the row and the preview show it", async () => {
     await show();
     const file = png("bright-home-logo.png", 84 * KB);
-    const drop = Object.assign(new Event("drop", { bubbles: true, cancelable: true }), {
-      dataTransfer: { files: [file] },
-    });
 
-    act(() => void logoRow().dispatchEvent(drop));
-    await settle();
+    const dropped = await drop(file);
 
     // Else the browser leaves the page to open the file.
-    expect(drop.defaultPrevented).toBe(true);
+    expect(dropped.defaultPrevented).toBe(true);
     expect(storage.puts).toEqual([{ url: UPLOAD_URL, method: "PUT", body: file }]);
     expect(callsOf("finishBusinessLogo")).toHaveLength(1);
     expect(savedLogo).not.toBeNull();
@@ -607,7 +612,7 @@ describe("a logo call that may have worked (B745)", () => {
       [name, "a failed read", lost, true] as const,
     ]),
   )(
-    "Given a last call that may have worked (%s), when the logo read again is the old one, or that read fails (%s), then the row says it can't tell and the old logo stays",
+    'Given a last call that may have worked (%s), when the logo read again is the old one, or that read fails (%s), then the row says "We can\'t tell if this worked. Check your connection and try again." and the old logo stays',
     async (_, __, lost, readFails) => {
       const old = await withOldLogo();
       failing.finishBusinessLogo = lost;
@@ -617,6 +622,54 @@ describe("a logo call that may have worked (B745)", () => {
 
       expect(redLine()).toBe(CANT_TELL);
       expect(shownImage()?.getAttribute("src")).toBe(old.url);
+    },
+  );
+
+  it.each(["loading", "failed"])(
+    "Given a file dropped before the old logo is read (%s), when the last call may have worked and the logo read again is the old one, then the row says the same line",
+    async (state) => {
+      savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
+      let release: () => void = () => undefined;
+      if (state === "failed") failing.getBusinessLogo = READ_FAILS;
+      else {
+        heldRead = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      failing.finishBusinessLogo = READ_FAILS;
+      storage.hold = true;
+      await show();
+      const before = shownImage();
+
+      await drop(png("new-logo.png", 90 * KB));
+      delete failing.getBusinessLogo;
+      release();
+      storage.release();
+      await settle();
+
+      expect(before).toBeNull();
+      expect(callsOf("finishBusinessLogo")).toHaveLength(1);
+      expect(redLine()).toBe(CANT_TELL);
+      expect(shownImage()?.getAttribute("src")).toBe(savedLogo.url);
+    },
+  );
+
+  // B390: that read would go out in the next person's name.
+  it.each([
+    ["the last call", "finishBusinessLogo"],
+    ["a Remove", "removeBusinessLogo"],
+  ])(
+    "Given the session ends during %s, then the logo is not read again and there is no red line",
+    async (_, route) => {
+      await withOldLogo();
+      failing[route] = { ok: false, error: { code: "session_ended", message: "x" } };
+
+      if (route === "removeBusinessLogo") await press(named(logoRow(), "Remove"));
+      else await pick(png("new-logo.png", 90 * KB));
+
+      expect(callsOf(route)).toHaveLength(1);
+      expect(callsOf("getBusinessLogo")).toHaveLength(1);
+      expect(redLine()).toBe("");
     },
   );
 

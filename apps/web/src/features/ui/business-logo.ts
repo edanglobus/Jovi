@@ -54,8 +54,9 @@ export type LogoSent =
   | { kind: "saved"; logo: BusinessLogo }
   /** The API can't use this file. */
   | { kind: "refused" }
-  /** `isUnsure`: the last call may have worked, so it may be saved. */
-  | { kind: "failed"; isUnsure?: true }
+  | { kind: "failed" }
+  /** The last call may have worked: if so, the saved logo has this id. */
+  | { kind: "unsure"; id: string }
   /** The person logged out while it was on its way. */
   | { kind: "ended" };
 
@@ -90,5 +91,6 @@ export async function sendBusinessLogo(
     params: { businessId, logoId: id },
   });
   if (finished.ok) return { kind: "saved", logo: finished.value.logo };
-  return mayHaveWorked(finished) ? { kind: "failed", isUnsure: true } : { kind: "failed" };
+  if (finished.error.code === "session_ended") return { kind: "ended" };
+  return mayHaveWorked(finished) ? { kind: "unsure", id } : { kind: "failed" };
 }

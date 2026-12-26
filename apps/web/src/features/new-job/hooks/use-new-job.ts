@@ -198,13 +198,17 @@ export function useNewJob({
     () => void client.invalidateQueries({ queryKey: ["newJob", "lookup", businessId] }),
     [client, businessId],
   );
-  const isRefusedElsewhere =
-    who.isRefused ||
-    isRefused(rate.data) ||
-    [jobTypes, split, team, zone].some(({ error }) => isRefusal(error));
+  // Which ones, not only whether: one more refusal asks it again too.
+  const refusedReads = [
+    who.isRefused,
+    isRefused(rate.data),
+    ...[jobTypes, split, team, zone].map(({ error }) => isRefusal(error)),
+  ]
+    .flatMap((refused, at) => (refused ? [at] : []))
+    .join();
   useEffect(() => {
-    if (isRefusedElsewhere) lookAgain();
-  }, [isRefusedElsewhere, lookAgain]);
+    if (refusedReads !== "") lookAgain();
+  }, [refusedReads, lookAgain]);
 
   const readListsAgain = () => {
     for (const key of CHANGED_LISTS) void client.invalidateQueries({ queryKey: [...key] });

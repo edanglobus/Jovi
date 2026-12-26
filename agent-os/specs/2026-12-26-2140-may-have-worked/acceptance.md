@@ -15,6 +15,8 @@ Each line becomes one test with the same words. "May have worked": no answer, a 
 - [x] Given a last call that may have worked, when the logo read again is the old one, or that read fails, then the row says "We can't tell if this worked. Check your connection and try again." and the old logo stays
 - [x] Given a Remove that may have worked, when the logo is read again and there is none, then the initials show and there is no red line
 - [x] Given a Remove that may have worked, when the logo is still there, or that read fails, then the row says the same line and the logo stays
+- [x] Given a file dropped before the old logo is read, when the last call may have worked and the logo read again is the old one, then the row says the same line
+- [x] Given the session ends during the last call or a Remove, then the logo is not read again and there is no red line
 - [x] Given such an answer, then Upload, Replace and Remove stay off until the logo is read again
 - [x] Given the start or the PUT fails, or the last call is refused (409), then the row says "The logo did not upload. Try again." (guard)
 - [x] Given a Remove that is refused (404), then the row says "The logo was not removed. Try again." (guard)
@@ -35,6 +37,7 @@ Each line becomes one test with the same words. "May have worked": no answer, a 
 
 - [x] Given a filled name and one tech picked, when only the team read is refused, then the lookup is asked again, and its refusal empties the name
 - [x] Given a filled name, when only the tax rate read is refused, then the same
+- [x] Given one read of the form is refused, when another one is refused later, then the lookup is asked again, and its refusal empties the name
 
 ## Permissions
 

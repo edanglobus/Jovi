@@ -48,15 +48,13 @@ export function useBusinessLogo(businessId: string) {
   const upload = async (file: File) => {
     const refused = fileProblem(file);
     if (refused) return setProblem(refused);
-    const before = logo.data?.id;
     setProblem(null);
     setBusy(true);
     try {
       const sent = await sendBusinessLogo(businessId, file);
       if (sent.kind === "saved") saved(sent.logo);
-      if (sent.kind === "failed" && sent.isUnsure) {
-        await checkAgain((now) => now !== null && now.id !== before);
-      } else if (sent.kind === "failed") setProblem(t("logo.failed"));
+      if (sent.kind === "unsure") await checkAgain((now) => now?.id === sent.id);
+      if (sent.kind === "failed") setProblem(t("logo.failed"));
       if (sent.kind === "refused") setProblem(t("logo.refused", { name: file.name }));
     } finally {
       setBusy(false);
@@ -68,8 +66,10 @@ export function useBusinessLogo(businessId: string) {
     setBusy(true);
     try {
       const result = await getApi().call(removeBusinessLogo, { params: { businessId } });
-      if (result.ok) saved(null);
-      else if (mayHaveWorked(result)) await checkAgain((now) => now === null);
+      if (result.ok) return saved(null);
+      // Reading again would be in the next person's name (B390).
+      if (result.error.code === "session_ended") return;
+      if (mayHaveWorked(result)) await checkAgain((now) => now === null);
       else setProblem(t("logo.removeFailed"));
     } finally {
       setBusy(false);

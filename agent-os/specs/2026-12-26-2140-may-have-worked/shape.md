@@ -7,19 +7,19 @@ Leftovers of the reviews of #988 (B733), #989 (B710) and #991 (B732). No new loo
 It moves from `auth/delete-account-steps.ts` to `contract/client.ts`, next to `ApiResult`, and leaves the `auth` door.
 Same body, same export of `@jovi/shared`. Two places still have a rule of their own and guess wrong:
 
-| Place                                                 | Today                                                               | New                                                                                                    |
-| ----------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Feedback, web and phone (`feedback-steps.ts`)         | A 5xx says "We couldn't send it."; no API URL says "couldn't check" | A 5xx: "We couldn't check that it was sent. Try again."; no API URL: "We couldn't send it. Try again." |
-| The logo's last call (`sendBusinessLogo`): `isUnsure` | Only when no answer came                                            | `mayHaveWorked`, so a 5xx and a 200 we can't read too                                                  |
-| Settings, the Logo row: upload and Remove             | Always "did not upload" / "was not removed"                         | See below                                                                                              |
+| Place                                               | Today                                                               | New                                                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Feedback, web and phone (`feedback-steps.ts`)       | A 5xx says "We couldn't send it."; no API URL says "couldn't check" | A 5xx: "We couldn't check that it was sent. Try again."; no API URL: "We couldn't send it. Try again." |
+| The logo's last call (`sendBusinessLogo`): `unsure` | Only when no answer came                                            | `mayHaveWorked`, so a 5xx and a 200 we can't read too                                                  |
+| Settings, the Logo row: upload and Remove           | Always "did not upload" / "was not removed"                         | See below                                                                                              |
 
 - `finishBusinessLogo` saves the logo first and signs its link after. So its 503 `storage_unavailable` means **saved**, and
   today Settings says it did not upload, with the old logo beside it
-- **The Logo row, when it may have worked**, reads the logo again. Another logo than before (after Remove: none) means it
-  worked: it shows and there is no red line. The same logo, or a read that fails: `ui.noAnswer`, "We can't tell if this
-  worked. Check your connection and try again." The row stays busy until that read ends
+- **The Logo row, when it may have worked**, reads the logo again. The logo that was sent, by its id (after Remove: none), means it
+  worked: it shows and there is no red line. Another logo, or a read that fails: `ui.noAnswer`, "We can't tell if this
+  worked. Check your connection and try again." The row stays busy until that read ends. After `session_ended` nothing is read: it would be in the next person's name (B390)
 - A start or a PUT that fails still says "The logo did not upload. Try again.": the last call was never made
-- Setup needs no change of its own: it reads `isUnsure` and says "Your logo may not be saved. Check it in Settings."
+- Setup needs no change of its own: it gets `unsure` and says "Your logo may not be saved. Check it in Settings."
 - Feedback is safe to send again: the same words keep their key (B328). A 429 keeps its own line
 
 ## A job by its exact number (API half)
@@ -39,7 +39,7 @@ version before this one still works. `jobs.matching_jobs` and `searchJobs` stay 
 ## New job asks again
 
 `useNewJob` asks the customer lookup again when another read of the form is refused, but the team read of B710 is not in
-that list. It goes in, and so does the tax rate read, which has the same gap. That read answered a refusal as "none saved" (`ui/tax-rate.ts`);
+that list. It goes in (each new refusal asks again, also after an earlier one), and so does the tax rate read, which has the same gap. That read answered a refusal as "none saved" (`ui/tax-rate.ts`);
 it now keeps the refusal, and `taxRateReadQuery` shows it to New job. The other pages still get null.
 
 ## Defaults (autopilot, Edan can change)
