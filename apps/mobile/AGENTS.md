@@ -130,6 +130,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   (`refusedOf` in `@jovi/shared`), an answer and never an error
 - A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
 - A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
+- Job types (B299, B582): one sheet changes, adds and stops offering (`use-job-type-sheet.ts`). The checks and the save are shared with the
+  web (`job-type-rules.ts`, `job-type-save.ts` in `@jovi/shared`) and answer codes: a new code needs a `businessSettings.jobType.<code>` word
 - `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
 
 ## Estimates (B485, `features/estimates`)

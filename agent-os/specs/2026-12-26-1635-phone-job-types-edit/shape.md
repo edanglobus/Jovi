@@ -41,8 +41,8 @@ New `packages/shared/src/job-type-rules.ts` (checks) and `job-type-save.ts` (sav
   `ADDED_MINUTES`
 
 Shared code has no words: it answers short codes (`nameMissing`, `nameTaken`, `changed`, `shareUnsure`...).
-Each app maps a code to its own text key with a `Record` over the code type, so a missing one fails
-typecheck. The web's texts and behaviour stay the same; setup (B322) uses the same functions.
+Each app gives a code its own text key, typed by the code type, so a missing one fails typecheck: a
+`Record` on the web, `businessSettings.jobType.<code>` on the phone. The web's texts and behaviour stay the same; setup (B322) uses the same functions.
 
 ## The "lost" fix
 
@@ -60,6 +60,8 @@ doesn't resend it as unsure. A 5xx still counts as unsure and still says "That d
   off" and its three outcome texts; those tests are rewritten from this spec, not dropped
 - **Row prices**: "$150–$250" stays; one-sided prices, now possible to type here, read "From $120" and
   "Up to $250", equal ones "$120". No price: the share part only
+- **A refused list** (403, 404) closes the sheet and drops New job's held types of that business
+- **An old name with a tab**, not touched, is not sent (both apps): cleaned on both sides before comparing
 - **Closing** the sheet drops what was typed, as Cancel does on the web; not while a save is on its way
 - **Without `business.manage`** (only `team.manage`): the sheet has the share and Save, no Name, prices,
   Stop offering or Add. Display only: the API decides
@@ -67,9 +69,10 @@ doesn't resend it as unsure. A 5xx still counts as unsure and still says "That d
 
 ## Size
 
-Target: under 12 KB on each platform (about 0.7 byte per character of source, so about 17,000 new
-characters at most). The old share save and its texts go away. Measure with the bundle CI; no
-`Bundle-size:` line and no change to `bundle-limit.json`.
+Target: under 12 KB on each platform. The old share save and its texts go away. Measured in the build:
+19.9 KB (iOS 5,861,192 to 5,881,124 bytes, Android the same), so the target is missed, 49 KB under the
+fixed limit. By the source map: the shared save 6 KB, the sheet's hook 5 KB, the sheet 2 KB; the rest is
+mostly words. No `Bundle-size:` line and no change to `bundle-limit.json`.
 
 ## Out of scope
 
