@@ -1053,6 +1053,7 @@ export {
 } from "./new-job";
 export { onTheWayText } from "./on-the-way-text";
 export {
+  addressSearchOffError,
   featureOffError,
   hasFeature,
   type PaidFeature,

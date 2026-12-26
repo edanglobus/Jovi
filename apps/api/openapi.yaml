@@ -1063,6 +1063,8 @@ paths:
             no_business: The caller belongs to no business
 
             permission_denied: The caller lacks business.manage
+
+            feature_off: The business doesn't have this feature. No vendor was called
           content:
             application/json:
               schema:
@@ -1101,6 +1103,10 @@ paths:
 
             maps_unavailable: Google Places is down or refused us. Try again later; the rest of the
             form still saves
+
+
+            address_search_off: Address search is off for now. No vendor was called. Type the
+            address; it can be sent as typed
           content:
             application/json:
               schema:
@@ -14033,6 +14039,8 @@ paths:
             no_business: The caller belongs to no business
 
             permission_denied: The caller lacks job.create or job.add_own
+
+            feature_off: The business doesn't have this feature. No vendor was called
           content:
             application/json:
               schema:
@@ -14071,6 +14079,10 @@ paths:
 
             maps_unavailable: The address service is down or refused us. Keep typing; the address
             can be sent as typed
+
+
+            address_search_off: Address search is off for now. No vendor was called. Type the
+            address; it can be sent as typed
           content:
             application/json:
               schema:
@@ -14171,6 +14183,8 @@ paths:
             no_business: The caller belongs to no business
 
             permission_denied: The caller lacks job.create or job.add_own
+
+            feature_off: The business doesn't have this feature. No vendor was called
           content:
             application/json:
               schema:
@@ -14211,6 +14225,10 @@ paths:
 
             maps_unavailable: The address service is down or refused us. The suggestion text can be
             sent as typed
+
+
+            address_search_off: Address search is off for now. No vendor was called. Type the
+            address; it can be sent as typed
           content:
             application/json:
               schema:

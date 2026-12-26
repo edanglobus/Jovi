@@ -4,6 +4,8 @@ import { createFakeMapsProvider } from "./fake";
 import { createGoogleMapsProvider } from "./google";
 import type { MapsProvider } from "./port";
 
+export type { CountedMaps, SearchBy } from "./counted";
+export { createCountedMaps } from "./counted";
 export type {
   AddressSuggestionResult,
   MapsFailReason,

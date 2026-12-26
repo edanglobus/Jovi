@@ -8,6 +8,7 @@ import {
   UNDO_ADD_SECONDS,
   UNDO_ADD_TAKEN_SECONDS,
 } from "../constants/limits";
+import { addressSearchOffError, featureOffError } from "../paid-features";
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
@@ -2224,6 +2225,8 @@ export const suggestAddresses = defineRoute({
       code: "maps_unavailable",
       when: "The address service is down or refused us. Keep typing; the address can be sent as typed",
     },
+    featureOffError,
+    addressSearchOffError,
   ],
 });
 
@@ -2263,6 +2266,8 @@ export const resolveAddress = defineRoute({
       code: "maps_unavailable",
       when: "The address service is down or refused us. The suggestion text can be sent as typed",
     },
+    featureOffError,
+    addressSearchOffError,
   ],
 });
 

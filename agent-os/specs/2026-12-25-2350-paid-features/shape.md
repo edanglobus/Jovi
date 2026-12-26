@@ -67,7 +67,8 @@ One rule for every feature with a flag, today's and later ones:
 - Counted **before** the call, in one database function. The month row is raised only where `used + units <= limit`, in one update,
   so its row lock lets two requests at once take the last one only once. Then the day row of all businesses, always in that
   order, so they never deadlock. If the day is full, nothing is counted
-- `key` makes a retry free: the event's or email's own key for a text, the session token for an address search. The same key answers what it answered before
+- `key` makes a retry free: the event's or email's own key for a text, the session token for an address search. The same key answers what it answered before;
+  only a refused address search is asked again, so it works once the limit goes up (B678)
 - One session token covers 12 calls, as Google bills. The 13th counts one more, so a token used again and again is not free
 - The vendor refused for sure (a 4xx before it accepted): `giveBack(key)`, once, to the month it was taken from. No answer or a time out stays
   counted, because it may have been billed
@@ -160,8 +161,9 @@ field says so), and it never goes to a log. `platform.admins` holds ids only.
 | GET, PUT `/v1/admin/features`, `/v1/admin/features/{key}` | admin             | paused, number a day, reason, seen                  | the features                                                   | 409 `changed_since`                 |
 | GET `/v1/admin/changes`                                   | admin             | page                                                | the changes                                                    |                                     |
 
-`second_step_needed` is answered only to a person in `platform.admins`; everyone else gets 404. `suggestAddresses` answers a new code,
-503 `address_search_off`, for not in the plan, limit and pause alike. Older apps already treat any failure there as "keep typing".
+`second_step_needed` is answered only to a person in `platform.admins`; everyone else gets 404. The two address routes and the Google
+business search answer 403 `feature_off` for not in the plan, and a new code, 503 `address_search_off`, for limit and pause alike (B678). Older apps already treat any
+failure there as "keep typing".
 
 ## Out of scope
 

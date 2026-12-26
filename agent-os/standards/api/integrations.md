@@ -5,6 +5,9 @@
 - `index.ts` picks the adapter from config. Nowhere else knows the vendor name
 - A new folder says if it is free or which paid feature it counts as, in
   `modules/billing/domain/integration-costs.ts`; a test fails until it does (B677)
+- A paid port reaches modules only counted, so an uncounted call does not compile: `app.ts` wraps it
+  with the check of `billing` (`integrations/maps/counted.ts`, B678). Refused or the check fails: no
+  vendor call. Given back only after a sure refusal (a 4xx, not 408)
 - A new vendor that gets personal data is named in the Privacy Policy in the same PR: a test in
   `apps/web/src/features/legal` fails until it is (B325)
 - Every port has a fake for tests and local dev. Default in dev is `fake`

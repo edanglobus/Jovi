@@ -56,9 +56,17 @@ function captureLogger() {
   return { logger: make({}), lines };
 }
 
+/** The check of a paid feature (B678). */
+function checkAnswer(text: string, take: () => string) {
+  if (text.includes("billing.take")) return [{ answer: { outcome: take() } }];
+  if (text.includes("billing.give_back")) return [{ answer: { outcome: "given_back" } }];
+  return undefined;
+}
+
 /** A database that answers like identity.business_details, identity.update_business and the
- * live job.create and business.manage checks; it keeps the saved Google place. */
-function fakeDb() {
+ * live job.create and business.manage checks; it keeps the saved Google place. `take`: what the
+ * check of the paid feature answers (B678). */
+function fakeDb(take: () => string = () => "taken") {
   const state: { googlePlace: typeof brightRow | null } = { googlePlace: null };
   const row = () => ({
     id: BUSINESS,
@@ -75,6 +83,8 @@ function fakeDb() {
   return createFakeDb((text, params) => {
     if (text.includes("check_job_create")) return [{ check_job_create: null }];
     if (text.includes("check_business_manage")) return [{ check_business_manage: null }];
+    const counted = checkAnswer(text, take);
+    if (counted) return counted;
     if (text.includes("update_business")) {
       // $8 is the place as JSON text, $9 clears it; neither keeps it (like the database).
       if (typeof params[7] === "string") state.googlePlace = JSON.parse(params[7]);
@@ -422,5 +432,69 @@ describe("odd characters in Google's places (B595)", () => {
       (googlePlace) => updateBusinessDetails.body.safeParse({ googlePlace }).success,
     );
     expect(accepted).toEqual([true, true]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (The routes)
+describe("the Google business search asks the check (B678)", () => {
+  const takes = (db: ReturnType<typeof fakeDb>) =>
+    db.calls.filter((call) => call.text.includes("billing.take"));
+
+  it.each([
+    ["a business with no address search", "not_in_plan", 403, "feature_off"],
+    ["the limit is reached", "limit_reached", 503, "address_search_off"],
+    ["the feature is paused", "paused", 503, "address_search_off"],
+  ])(
+    "Given %s (%s), when the Google business search is called by hand, then the answer is %i `%s`, no vendor is called, and what is logged is no error and has no text or token",
+    async (_name, outcome, status, code) => {
+      const maps = createFakeMapsProvider();
+      const db = fakeDb(() => outcome);
+      const errorReporter = createFakeErrorReporter();
+      const { search, lines } = setup(maps, { db, errorReporter });
+
+      const response = await search("Bright Home");
+
+      expect(response.status).toBe(status);
+      expect((await errorOf(response)).code).toBe(code);
+      expect(maps.calls).toEqual([]);
+      expect(errorReporter.captured).toEqual([]);
+      expect(lines.filter((line) => ["error", "fatal"].includes(line.level))).toEqual([]);
+      // One line says why; the other one is the access line every refused request has.
+      const warned = lines.filter((line) => line.level === "warn");
+      expect(
+        warned.filter((line) => !/^request /.test(line.message)).map((line) => line.fields?.code),
+      ).toEqual([code]);
+      expect(JSON.stringify(lines)).not.toMatch(new RegExp(`Bright Home|${TOKEN}`));
+    },
+  );
+
+  it("Given the check fails, when the Google business search is called, then the answer is 503 `maps_unavailable` and no vendor is called", async () => {
+    const maps = createFakeMapsProvider();
+    const db = fakeDb(() => {
+      throw new Error("connection lost");
+    });
+    const { search } = setup(maps, { db });
+
+    const response = await search("Bright Home");
+
+    expect(response.status).toBe(503);
+    expect((await errorOf(response)).code).toBe("maps_unavailable");
+    expect(maps.calls).toEqual([]);
+  });
+
+  it("Given a caller with no right, or over the limit per minute, when they ask, then nothing is counted; an owner's search is counted once, with the session token", async () => {
+    const { search, db } = setup();
+
+    await search("Bright Home", "ann");
+    await search("Bright Home", "olive", OTHER_BUSINESS);
+    const refused = takes(db).length;
+    for (let i = 0; i < 61; i++) await search("Bright Home");
+
+    expect(refused).toBe(0);
+    expect(takes(db)).toHaveLength(60);
+    expect(takes(db)[0]).toMatchObject({
+      userId: OLIVE,
+      params: [BUSINESS, "address_search", TOKEN, 1],
+    });
   });
 });

@@ -133,3 +133,10 @@ export const validationFailed = (details: ErrorDetail[]) =>
     message: "Check the fields",
     details,
   });
+
+/** A short reason for the log: an error code, never the message (it may hold personal data). */
+export const failureReason = (error: unknown): string => {
+  if (error instanceof AppError) return error.code;
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^\w{1,40}$/.test(code) ? code : "unknown";
+};
