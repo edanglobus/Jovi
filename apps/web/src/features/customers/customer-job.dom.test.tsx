@@ -374,6 +374,7 @@ describe("a customer's job in the same panel", () => {
     expect(refused.text).not.toContain("Lockout");
     expect(refused.text).not.toContain("201-4410");
     expect(refused.text).not.toContain("Oak St");
+    expect(refused.text).not.toContain("Job #");
     expect(refused.details).toBeUndefined();
     expect(title()).toBe("Sarah Miller");
     expect(panelText()).toContain("Spent with you");
