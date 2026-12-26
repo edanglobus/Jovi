@@ -42,7 +42,7 @@ One read per run, 5 s for the link and the file together. No extra try, no wait.
 | Reader off, logo removed or its file gone                | name only | `logo_missing`    |
 | Storage refuses, is down or takes over 5 s, or over 2 MB | name only | `logo_unreadable` |
 | Not a PNG or JPG (WebP too), cut off, a trick file       | name only | `logo_not_drawn`  |
-| A see-through PNG of under 256 colors in 4 bits or less, or an interlaced one with one clear color (pdfkit 0.21 draws them wrong) | name only | `logo_not_drawn` |
+| A see-through PNG that pdfkit 0.21 draws wrong (below)   | name only | `logo_not_drawn`  |
 | Over 4 million pixels                                    | name only | `logo_not_drawn`  |
 | The PDF with the logo is over 1 MB                       | name only | `logo_too_big`    |
 
@@ -51,6 +51,8 @@ One read per run, 5 s for the link and the file together. No extra try, no wait.
 - **Why no retry for the logo**: a retry may then have another file under the same email key. Since B722
   the provider's answer to that counts as sent, so no invoice is marked failed. At worst the saved PDF
   and the emailed one differ by the logo
+- **Drawn wrong by pdfkit**: a see-through PNG with a palette of 16 colors or fewer (small files from logo
+  shrinking tools), and an interlaced gray or RGB one with one clear color. The usual PNG is fine
 - **WebP**: the `logos` bucket takes only PNG and JPG, and pdfkit draws only those. Nothing to convert
 - **Size**: the 1 MB limit stays (B704). Too big with the logo: built again without it. Too big without it:
   fails at once, as today
