@@ -17,6 +17,8 @@ Each line holds for the inbox row and for the push.
 
 - [ ] Given a job that is done, when Owner job opens, then Past job of the same job and business takes its place, also when the tech share read is refused [VA F17]
 - [ ] Given a job that is canceled, when Owner job opens, then it says "This job was canceled" and has no Try again [default]
+- [ ] Given an owner on Owner job who closes the job, when they come back from the close page, then Past job of that job is there [B522]
+- [ ] Given the Tech share sheet is open on a job that is done by now, when Save share is refused, then it goes back with its words and Past job does not open [B187]
 - [ ] Given an open job that waits for a tech, when Owner job shows, then Assign opens "Who should take it?" for that job and business [default]
 - [ ] Given a job a tech has, when Owner job shows, then there is no Assign [default]
 
