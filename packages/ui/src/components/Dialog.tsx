@@ -1,5 +1,6 @@
 // Figma "Components · Messages & Overlays" (node 62:842, Type=Confirm): the centered warning
 // dialog over a dimmed screen. The screen picks the words and handlers; this draws them.
+import type { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors, radius, space, textStyles } from "../tokens";
 import { LegacyButton as Button } from "./LegacyButton";
@@ -15,6 +16,8 @@ export interface DialogProps {
   visible: boolean;
   title: string;
   body: string;
+  /** What the person picks before the main button (ChoiceChips), under the body. */
+  children?: ReactNode;
   /** A failed try, in red under the body (Settle "Couldn't complete settlement"). */
   failed?: string | null;
   /** The accent button. */
@@ -39,7 +42,14 @@ export function Dialog({ visible, onClose, inline = false, ...card }: DialogProp
   );
 }
 
-function Card({ title, body, failed, main, second }: Omit<DialogProps, "visible" | "onClose">) {
+function Card({
+  title,
+  body,
+  children,
+  failed,
+  main,
+  second,
+}: Omit<DialogProps, "visible" | "onClose">) {
   const blocked = second.disabled === true || second.loading === true;
   return (
     <View style={styles.card} accessibilityRole="alert">
@@ -53,6 +63,7 @@ function Card({ title, body, failed, main, second }: Omit<DialogProps, "visible"
           {title}
         </Text>
         <Text style={styles.body}>{body}</Text>
+        {children ? <View style={styles.children}>{children}</View> : null}
       </ScrollView>
       {failed ? <Text style={styles.failed}>{failed}</Text> : null}
       <View style={styles.buttons}>
@@ -111,6 +122,7 @@ const styles = StyleSheet.create({
   iconText: { ...textStyles.headline, color: colors.warning },
   title: { ...textStyles.title2, color: colors.ink, textAlign: "center" },
   body: { ...textStyles.callout, color: colors.inkMuted, textAlign: "center" },
+  children: { alignSelf: "stretch" },
   failed: { ...textStyles.callout, color: colors.danger, textAlign: "center" },
   buttons: { alignSelf: "stretch", gap: space.sm },
   // 44 pt tap (ui-and-design.md).

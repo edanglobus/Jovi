@@ -1,9 +1,9 @@
-import type { Invoice, JobDetail } from "@jovi/shared";
+import type { HeldInvoice, Invoice, InvoiceAction, JobDetail } from "@jovi/shared";
 import { Badge, Button, type IconName, PageHeader } from "@jovi/ui/web";
 import { type TextKey, t } from "../../../i18n";
 import { LeaveCheck, PricedItems, useLeaveCheck } from "../../ui";
 import { type InvoiceActions, useInvoiceActions } from "../hooks/use-invoice-actions";
-import { type HeldInvoice, type InvoiceAction, STATUS_TONES, subtitleText } from "../invoices";
+import { STATUS_TONES, subtitleText } from "../invoices";
 import { InvoiceCheckDialog } from "./InvoiceCheckDialog";
 import { InvoiceNotices } from "./InvoiceNotices";
 import { InvoicePaper } from "./InvoicePaper";

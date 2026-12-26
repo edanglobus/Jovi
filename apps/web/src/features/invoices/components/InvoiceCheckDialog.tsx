@@ -1,9 +1,8 @@
-import { type Invoice, paymentMethods } from "@jovi/shared";
+import { type Invoice, paymentMethods, type SendWay } from "@jovi/shared";
 import { Button, ChoiceChips, Dialog, FormNote } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { centsText } from "../../ui";
 import type { InvoiceActions } from "../hooks/use-invoice-actions";
-import type { SendWay } from "../invoices";
 
 type Check = Omit<NonNullable<InvoiceActions["check"]>, "invoice"> & {
   invoice: Pick<Invoice, "number" | "totalCents">;
