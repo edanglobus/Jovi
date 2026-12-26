@@ -12883,7 +12883,14 @@ paths:
                               minimum: -9007199254740991
                               maximum: 9007199254740991
                             - type: "null"
-                          description: Done jobs only
+                          description: Done jobs only, before tax
+                        taxCents:
+                          description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
                         paymentMethod:
                           anyOf:
                             - type: string
@@ -12976,7 +12983,12 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
-                          description: Sum of amounts of the matching done jobs
+                          description: Sum of amounts of the matching done jobs, before tax
+                        taxCents:
+                          description: Sum of the tax on top of those amounts
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
                         unpaidCents:
                           type: integer
                           minimum: -9007199254740991
@@ -13342,7 +13354,14 @@ paths:
                               minimum: -9007199254740991
                               maximum: 9007199254740991
                             - type: "null"
-                          description: Done jobs only
+                          description: Done jobs only, before tax
+                        taxCents:
+                          description: "Done jobs only: the tax on top of amountCents; 0 without a rate"
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
                         paymentMethod:
                           anyOf:
                             - type: string
@@ -13473,7 +13492,7 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
-                          description: Done amounts plus quoted prices of open jobs
+                          description: What done jobs' customers paid, tax too, plus quoted prices of open jobs
                       required:
                         - day
                         - jobs
@@ -13499,7 +13518,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Amounts of done jobs, but with withUnpaid the unpaid ones
+                        description: What done jobs' customers paid, tax too; with withUnpaid, not the unpaid ones
                       unpaidCents:
                         type: integer
                         minimum: -9007199254740991
@@ -19372,6 +19391,15 @@ paths:
                                     maximum: 9007199254740991
                                   - type: "null"
                                 description: What the tech keeps; null on an owner's job with no split, or without job.view_all
+                              taxCents:
+                                description:
+                                  The job's whole tax as it is now, also when only a part of the job is open; null
+                                  without job.view_all
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 9007199254740991
+                                  - type: "null"
                               settledAt:
                                 anyOf:
                                   - type: string
@@ -21279,8 +21307,15 @@ paths:
                               maximum: 9007199254740991
                             - type: "null"
                           description:
-                            The closed job's amount on a job_closed row, only for a caller with balance.view_all;
-                            null otherwise (B218)
+                            The closed job's amount before tax on a job_closed row, only for a caller with
+                            balance.view_all; null otherwise (B218)
+                        taxCents:
+                          description: The tax on top of amountCents, null when that is; left out by an API before B721
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
                         exportId:
                           anyOf:
                             - type: string
@@ -23193,6 +23228,15 @@ paths:
                       - averageCents
                       - cancelRateBasisPoints
                     additionalProperties: false
+                  taxToHandOverCents:
+                    description:
+                      "The tax on top of the month's done jobs, not in chargedCents: the business pays it to
+                      the state. Null for one tech"
+                    anyOf:
+                      - type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
                   before:
                     anyOf:
                       - type: object
@@ -27962,6 +28006,10 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
+                      taxCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
                       partsPaidBackCents:
                         type: integer
                         minimum: -9007199254740991
@@ -28012,6 +28060,13 @@ paths:
                           anyOf:
                             - type: integer
                               minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        taxCents:
+                          description: The tax on top of amountCents; null for a canceled job
+                          anyOf:
+                            - type: integer
+                              minimum: 0
                               maximum: 9007199254740991
                             - type: "null"
                       required:

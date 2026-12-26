@@ -284,6 +284,9 @@
   and who kept it (`tech_shares_tax`, the business's setting that day: a later change or fix never moves it). The shares still
   add up to the price; `jobs.tech_move_cents` is the one place that adds the tax to the tech's ledger move. An approved
   estimate sets the price (its subtotal) and the rate
+- Tax in lists and sums (B721): a job answers `tax_cents` next to `amount_cents` (0 on a done job with none, null on an open or
+  canceled one), and a sum of what came in has it. Who may not see the amount or percent there gets null. The month's tax is
+  `jobs.tax_in`, granted to no one
 - Setup answers (B537): `identity.businesses.trade` (the first one stays, unless it was `other`; only
   `identity.create_business` writes it) and `works_alone` (`identity.update_business`), null when not
   known. `analytics.get_started_needed` (`jovi_api`) is `analytics.get_started` without the two steps

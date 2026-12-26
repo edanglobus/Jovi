@@ -677,3 +677,28 @@ describe("GET /v1/insights/own-month and own-week: permissions, privacy and inpu
     ]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("GET /v1/insights/own-month: expected with tax", () => {
+  const addedBy = async (basisPoints: number | null, techSharesTax: boolean) => {
+    const row = {
+      ...booked(28, 10000, { tech: 40 }),
+      tax_basis_points: basisPoints,
+      tech_shares_tax: techSharesTax,
+    };
+    const { expected, numbers } = await readMonth({ ...december, booked: [row] });
+    return (expected?.earningsCents ?? 0) - numbers.earningsCents;
+  };
+
+  it("R20. Given a business that splits the tax and a booked $100 job at 8%, tech 40%, then the tech's forecast adds $43.20", async () => {
+    const added = await addedBy(800, true);
+
+    expect(added).toBe(4320);
+  });
+
+  it("R21. Given a business that keeps the tax, or a booked job with no rate, then the tech's forecast is as before", async () => {
+    const added = [await addedBy(800, false), await addedBy(null, true)];
+
+    expect(added).toEqual([4000, 4000]);
+  });
+});

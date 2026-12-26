@@ -106,6 +106,8 @@ interface JobSeed {
   /** Done jobs only. */
   amount?: number;
   method?: string;
+  /** 800 is 8%. */
+  rate?: number;
   closedAt?: Date;
   customer?: { name: string; phone: string };
   address?: string;
@@ -134,6 +136,10 @@ function closing(seed: JobSeed) {
     tech_percent: 0,
     tech_share_cents: 0,
     business_share_cents: amount,
+    ...(seed.rate !== undefined && {
+      tax_basis_points: seed.rate,
+      tax_cents: Math.floor((amount * seed.rate + 5000) / 10_000),
+    }),
   };
 }
 
@@ -959,5 +965,69 @@ describe("Jobs table: cost", () => {
 
     expect(used.size).toBeGreaterThan(0);
     expect([...used].filter((name) => !name.startsWith("by business: "))).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("Jobs table: tax", () => {
+  /** The done job's invoice as sent, tax in it. */
+  async function sentInvoice(shop: Shop, jobId: string) {
+    const id = randomUUID();
+    await db.admin.begin(async (tx) => {
+      await tx.unsafe("set local session_replication_role = replica");
+      await tx`
+        insert into documents.invoices (id, business_id, job_id, number, version, status,
+                                        tax_basis_points, subtotal_cents, tax_cents, total_cents,
+                                        created_by, sent_at, business_name)
+        select ${id}, business_id, id, number, 1, 'sent', tax_basis_points, amount_cents, tax_cents,
+               amount_cents + tax_cents, ${shop.owner}, now(), 'Key Pro'
+          from jobs.jobs where id = ${jobId}`;
+    });
+    return id;
+  }
+
+  it("R3. Given a taxed done job, then the jobs table's paid sum and its day's sum have the tax, and marking its invoice paid moves the same money from unpaid to paid", async () => {
+    const shop = await newShop();
+    const start = local(-1, 10);
+    const taxed = await addJob(shop, { status: "done", start, amount: 10_000, rate: 800 });
+    const card = await addJob(shop, { status: "done", start, amount: 3000, rate: 825 });
+    const invoiceId = await sentInvoice(shop, taxed);
+
+    const unpaid = await readTable(shop, { withUnpaid: true });
+    const { bearer } = await db.tokenFor(shop.owner);
+    const paidNow = await db.app().request(`/v1/invoices/${invoiceId}/pay`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${bearer}`,
+        "idempotency-key": randomUUID(),
+      },
+      body: JSON.stringify({ businessId: shop.businessId, paymentMethod: "card" }),
+    });
+    const paid = await readTable(shop, { withUnpaid: true });
+
+    expect(paidNow.status, await paidNow.clone().text()).toBe(200);
+    // 8.25% of $30.00 is 247.5 cents, half a cent up.
+    expect(rowOf(unpaid, taxed)).toMatchObject({ amountCents: 10_000, taxCents: 800 });
+    expect(rowOf(unpaid, card)).toMatchObject({ amountCents: 3000, taxCents: 248 });
+    expect(unpaid.totals).toMatchObject({ paidCents: 3248, unpaidCents: 10_800 });
+    expect(unpaid.groups).toEqual([
+      { day: null, jobs: 1, totalCents: 10_800 },
+      { day: date(-1), jobs: 1, totalCents: 3248 },
+    ]);
+    expect(paid.totals).toMatchObject({ paidCents: 14_048, unpaidCents: 0 });
+    expect(paid.groups).toEqual([{ day: date(-1), jobs: 2, totalCents: 14_048 }]);
+  });
+
+  it("R2. Given a done job without a rate, then its tax is 0; an open or canceled job's is null", async () => {
+    const shop = await newShop();
+    const start = local(0, 9);
+    const plain = await addJob(shop, { status: "done", start, amount: 5000 });
+    const open = await addJob(shop, { status: "arrived", start, quoted: 7000 });
+    const canceled = await addJob(shop, { status: "canceled", start });
+
+    const page = await readTable(shop);
+
+    expect([plain, open, canceled].map((id) => rowOf(page, id).taxCents)).toEqual([0, null, null]);
   });
 });

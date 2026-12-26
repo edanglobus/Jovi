@@ -267,8 +267,9 @@ function amountOf(job: JobsTableRow): string | null {
   if (job.status === "canceled" || job.quotedPriceCents === null) return null;
   return t("search.quote", { amount: moneyText(job.quotedPriceCents) });
 }
-const paidText = ({ status, amountCents }: JobListItem) =>
-  status === "done" && amountCents !== null ? moneyText(amountCents) : null;
+/** What the customer paid, tax too (B721), as the paid sum under the list. */
+const paidText = ({ status, amountCents, taxCents }: JobListItem) =>
+  status === "done" && amountCents !== null ? moneyText(amountCents + (taxCents ?? 0)) : null;
 
 const opensOf = (job: JobListItem, { businessId, businesses, me }: View) =>
   jobRowRoute(job, actionsIn(businesses, businessId), businessId, me);

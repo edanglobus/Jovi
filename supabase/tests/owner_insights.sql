@@ -397,10 +397,14 @@ select is(array[pg_temp.kind_of('Customer canceled'), pg_temp.kind_of('Customer 
 -- Expected: the booked jobs; the API takes the usual pay off.
 select is((select (select jsonb_agg(x order by (x ->> 'day')::int) from jsonb_array_elements(december -> 'booked') x)
                   || jsonb_build_array(december -> 'business_percent') from read),
-  '[{"day": 20, "quoted_price_cents": 5000, "job_percent": 60, "job_type_percent": null, "tech_percent": 35},
-    {"day": 28, "quoted_price_cents": 20000, "job_percent": null, "job_type_percent": null, "tech_percent": 35},
-    {"day": 29, "quoted_price_cents": 10000, "job_percent": null, "job_type_percent": 50, "tech_percent": null},
-    {"day": 30, "quoted_price_cents": null, "job_percent": null, "job_type_percent": null, "tech_percent": null},
+  '[{"day": 20, "quoted_price_cents": 5000, "job_percent": 60, "job_type_percent": null, "tech_percent": 35,
+      "tax_basis_points": null, "tech_shares_tax": false},
+    {"day": 28, "quoted_price_cents": 20000, "job_percent": null, "job_type_percent": null, "tech_percent": 35,
+      "tax_basis_points": null, "tech_shares_tax": false},
+    {"day": 29, "quoted_price_cents": 10000, "job_percent": null, "job_type_percent": 50, "tech_percent": null,
+      "tax_basis_points": null, "tech_shares_tax": false},
+    {"day": 30, "quoted_price_cents": null, "job_percent": null, "job_type_percent": null, "tech_percent": null,
+      "tax_basis_points": null, "tech_shares_tax": false},
     40]'::jsonb,
   'given a booked job that starts next month, or a deleted one, then it is not in expected; the others come with their price and percents');
 select is((select (select jsonb_agg(x -> 'day' order by (x ->> 'day')::int)
