@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { InvoiceCard } from "../../invoices";
 import { ClosePhotoCard } from "../components/ClosePhotoCard";
 import { MoneyCard } from "../components/MoneyCard";
 import { PhotoFullScreen } from "../components/PhotoFullScreen";
@@ -78,6 +79,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
           onRetry={link.retry}
         />
         <MoneyCard card={money.card} onRetry={money.retry} />
+        <InvoiceCard businessId={businessId} job={job} />
         <TimelineCard card={timelineCard(job, timeZone, money.receiptSentAt)} />
       </ScrollView>
       {viewer.open && link.photo && card.kind === "photo" ? (

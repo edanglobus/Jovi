@@ -123,7 +123,7 @@ describe("words after a write with no answer", () => {
       t("customers.edit.offline"),
       t("team.join.offlineJoin"),
       t("techJob.handBack.offline.body"),
-      t("estimates.noInternet"),
+      t("priced.noInternet"),
     ];
 
     expect(said).toEqual([

@@ -1,0 +1,116 @@
+/* Written by pnpm --filter @jovi/tokens tokens from src/json. Do not edit. */
+[data-look="dark"] {
+  --color-text-primary: #F3F5F8;
+  --color-text-secondary: #CBD3DE;
+  --color-text-tertiary: #A3AFBF;
+  --color-text-quaternary: #93A0B2;
+  --color-text-disabled: #66758A;
+  --color-text-on-action: #0E1B2B;
+  --color-text-on-mascot: #0E1B2B;
+  --color-text-link: #8DB3FF;
+  --color-text-placeholder: #66758A;
+  --color-bg-page: #0B1420;
+  --color-bg-surface: #152132;
+  --color-bg-hover: #1A283B;
+  --color-bg-selected: #1C2A3D;
+  --color-bg-brand-subtle: #182A47;
+  --color-bg-brand-selected: #1C3358;
+  --color-bg-mascot: #FFC83D;
+  --color-border-default: #2A3A4F;
+  --color-border-strong: #45566D;
+  --color-border-brand: #4F7BD9;
+  --color-action-primary: #F3F5F8;
+  --color-action-primary-hover: #D9E0EA;
+  --color-action-destructive: #FF9A90;
+  --color-action-destructive-pressed: #FFB4AC;
+  --color-focus-ring: #8DB3FF52;
+  --color-money-positive: #5FD3A0;
+  --color-status-success: #5FD3A0;
+  --color-status-warning: #F7AE68;
+  --color-status-danger: #FF9A90;
+  --color-status-info: #8DB3FF;
+  --color-status-neutral: #CBD3DE;
+  --color-status-success-bg: #12352B;
+  --color-status-warning-bg: #3A2A17;
+  --color-status-danger-bg: #3E2023;
+  --color-status-info-bg: #1C3358;
+  --color-fg-brand: #8DB3FF;
+  --color-fg-icon: #93A0B2;
+  --color-chart-card-tint: #182C4D;
+  --color-chart-kept: #3A69C8;
+  --color-chart-light: #2B4C8C;
+  --color-chart-stripe: #4F7BD9;
+  --color-chart-parts: #45566D;
+  --color-chart-none: #1C2A3D;
+  --color-chart-busy-2: #21396A;
+  --color-chart-busy-3: #2B4C8C;
+  --color-chart-busy-4: #355DB0;
+  --color-chart-late: #F7AE68;
+  --color-chart-best: #A9C6FF;
+}
+
+[data-background="street"] {
+  --color-bg-top: #CFE0FF;
+  --color-bg-page: #F4F7FC;
+  --color-bg-selected: #EBF1FA;
+  --color-bg-hover: #F4F7FC;
+  --color-border-default: #DCE4F0;
+}
+
+[data-look="dark"][data-background="street"] {
+  --color-bg-top: #1B3A73;
+  --color-bg-page: #0B1424;
+  --color-bg-selected: #1C2B44;
+  --color-bg-hover: #1A2840;
+  --color-border-default: #2A3B56;
+}
+
+[data-background="sky"] {
+  --color-bg-top: #CFE0FF;
+  --color-bg-page: #F4F7FC;
+  --color-bg-selected: #EBF1FA;
+  --color-bg-hover: #F4F7FC;
+  --color-border-default: #DCE4F0;
+}
+
+[data-look="dark"][data-background="sky"] {
+  --color-bg-top: #1B3A73;
+  --color-bg-page: #0B1424;
+  --color-bg-selected: #1C2B44;
+  --color-bg-hover: #1A2840;
+  --color-border-default: #2A3B56;
+}
+
+[data-background="sand"] {
+  --color-bg-top: #F6DEB8;
+  --color-bg-page: #FBF6EE;
+  --color-bg-selected: #F6EEE1;
+  --color-bg-hover: #FBF6EE;
+  --color-border-default: #EADFCD;
+}
+
+[data-look="dark"][data-background="sand"] {
+  --color-bg-top: #4A3820;
+  --color-bg-page: #14130F;
+  --color-bg-selected: #2A2722;
+  --color-bg-hover: #262420;
+  --color-bg-surface: #201E1A;
+  --color-border-default: #3B372F;
+}
+
+[data-background="sage"] {
+  --color-bg-top: #CBE5D5;
+  --color-bg-page: #F3F8F4;
+  --color-bg-selected: #E9F2EC;
+  --color-bg-hover: #F3F8F4;
+  --color-border-default: #D9E6DD;
+}
+
+[data-look="dark"][data-background="sage"] {
+  --color-bg-top: #1D4636;
+  --color-bg-page: #0C1613;
+  --color-bg-selected: #1D2D28;
+  --color-bg-hover: #1A2925;
+  --color-bg-surface: #16231F;
+  --color-border-default: #2B3D37;
+}

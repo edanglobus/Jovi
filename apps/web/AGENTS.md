@@ -41,7 +41,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   React state or `placeholderData`: hide it with `useWasRefused` / `useUnlessRefused` (`features/ui`), not by the error, which a
   new try clears. A list that waits for `useBusinessDay` adds `withDay`. `heldState` is the state of a page that holds rows.
   A refused write reads again what is on screen. Test on this client with `test/after-refusal.fake.tsx`. Insights is stricter (`hooks/use-read.ts`):
-  a refusal drops every answer of its business, also a first one still on its way, which is asked again when it lands (B605). The queued export (`EXPORT_READ`) stays
+  a refusal drops every answer of its business, also a first one still on its way, which is asked again when it lands (B605). An export's refusal
+  (count, file, queue, poll or Export payroll) drops them too: wrap each such call in `orDrop` (B691). The queued export (`EXPORT_READ`) stays
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
   a person becomes no one or someone else, never a token refresh) it clears the `QueryClient`, makes
   a new one, clears New job drafts and mounts the page again. `getWebAuth().logOutCard` puts the small
@@ -249,7 +250,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/invoices/` (B336, B562, B373): `/jobs/$jobId/invoice` (`InvoicePage`) and `InvoiceCard`, the job drawer's card
   (Create invoice until there is one, none on a canceled job; `JobPanel` passes it in with the Estimate card). Both need `job.close` and
   share `invoiceQuery`: the current version, the one a draft fixes, and each version already seen, all read
-  again together. `invoiceActions` (`invoices.ts`) is the table of what a version offers.
+  again together. `invoiceActions` is the table of what a version offers; it, `versionOnPage` and the
+  calls are in `@jovi/shared` (`invoice-rules.ts`, `invoice-writes.ts`), for the phone too (B563).
   `hooks/use-invoice-actions.ts`: one action at a time; the page stays on the version the API answered, then
   reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A save
   sends the `updatedAt` its text started from, a send that of its check (B570): no read before; `invoice_changed` reads again. `use-focus-back.ts`: the focus after a check.

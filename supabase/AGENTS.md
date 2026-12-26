@@ -70,6 +70,8 @@
   `email_waits_until`, only on the newest email and never beside a failure. Reads answer it while it is
   ahead; a resend looks at the saved column, not the clock, and queues nothing. It alone does not
   move `updated_at`. `documents.invoice_to_email` answers `newer_email`: only the newest invoice email goes out
+  B693: it also writes: a held email whose paid mark changed is swapped for a new one, through the door
+  `documents.swap_held_email` (granted to no one), never one that may have gone out
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`

@@ -18,6 +18,7 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
+vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 vi.mock("./components/TechShareSheet", () => ({ TechShareSheet: "TechShareSheet" }));
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -78,6 +79,16 @@ it("Given Owner job, then the Estimate card is after its rows, for this job and 
   expect(parts[card]?.props).toMatchObject({ businessId: A, jobId: JOB, status: "arrived" });
   expect(techShare).toBeGreaterThan(-1);
   expect(card).toBeGreaterThan(techShare);
+});
+
+// Spec: agent-os/specs/2026-12-26-0430-phone-invoices, "The card on a job" (B563)
+it("Given Owner job, then the Invoice card is right after the Estimate card, for this job", async () => {
+  const page = await open(() => jsx(OwnerJobScreen, { businessId: A, jobId: JOB }));
+
+  const cards = page.all().filter(({ type }) => /^(Estimate|Invoice)Card$/.test(type));
+
+  expect(cards.map(({ type }) => type)).toEqual(["EstimateCard", "InvoiceCard"]);
+  expect(cards[1]?.props).toMatchObject({ businessId: A, job: { id: JOB, status: "arrived" } });
 });
 
 // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B438), "Owner, phone": the head's line.

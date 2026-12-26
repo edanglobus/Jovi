@@ -1,9 +1,8 @@
 // What the invoice page reads (B336): the job, its invoice and the business's zone.
-import type { Invoice, JobDetail } from "@jovi/shared";
+import { type HeldInvoice, type Invoice, type JobDetail, versionsOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { customerEmailQuery, useBusinessDay, useOnline } from "../../ui";
 import { invoiceQuery, jobQuery } from "../api";
-import { type HeldInvoice, versionsOf } from "../invoices";
 
 export type NotReadyState = "loading" | "failed" | "offline" | "no_job";
 export type InvoiceView =

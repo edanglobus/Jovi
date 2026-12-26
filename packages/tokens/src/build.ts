@@ -1,6 +1,7 @@
-// Turns the DTCG JSON into the two committed files: theme.css (Tailwind v4, web and phone) and
-// tokens.ts (plain data for code). Pure; scripts/write-tokens.ts writes the files.
-import { flattenTokens, resolve, resolveColors, type Token } from "./dtcg";
+// Turns the DTCG JSON into the committed files: theme.css (Tailwind v4, web and phone) and tokens.ts
+// (plain data for code), and looks.css and looks.ts with what Dark and each background change.
+// Pure; scripts/write-tokens.ts writes the files.
+import { colorsUnder, flattenTokens, resolve, resolveColors, type Token } from "./dtcg";
 import { phoneFont } from "./phone-font";
 
 type Dimension = { value: number; unit: "px" | "em" };
@@ -90,6 +91,36 @@ export function toTokens(files: unknown[]) {
   };
 }
 
+type LookColors = {
+  dark: Record<string, string>;
+  /** By background ("sky"), then look: only the colors it changes. */
+  background: Record<string, { light: Record<string, string>; dark: Record<string, string> }>;
+};
+
+function lookColors(files: unknown[]): LookColors {
+  const tokens = flattenTokens(files);
+  const dark = colorsUnder(tokens, "dark");
+  const missing = Object.keys(colorsUnder(tokens, "semantic")).filter((name) => !dark[name]);
+  if (missing.length > 0) throw new Error(`No dark value for ${missing.join(", ")}`);
+  const names = new Set(groupOf(tokens, "background").map(([path]) => path.split(".")[0] ?? ""));
+  return {
+    dark,
+    background: Object.fromEntries(
+      [...names].map((name) => [
+        name,
+        {
+          light: colorsUnder(tokens, `background.${name}.light`),
+          dark: colorsUnder(tokens, `background.${name}.dark`),
+        },
+      ]),
+    ),
+  };
+}
+
+function colorLines(colors: Record<string, string>): string[] {
+  return Object.entries(colors).map(([name, hex]) => `--color-${name.replace("/", "-")}: ${hex};`);
+}
+
 export function toThemeCss(files: unknown[]): string {
   const tokens = flattenTokens(files);
   const colors = resolveColors(files);
@@ -98,12 +129,7 @@ export function toThemeCss(files: unknown[]): string {
   for (const [name, families] of groupOf(tokens, "font")) {
     lines.push(`--font-${name}: ${fontStack(families as string[])};`);
   }
-  for (const [name, hex] of [
-    ...Object.entries(colors.primitive),
-    ...Object.entries(colors.semantic),
-  ]) {
-    lines.push(`--color-${name.replace("/", "-")}: ${hex};`);
-  }
+  lines.push(...colorLines(colors.primitive), ...colorLines(colors.semantic));
   for (const [name, value] of groupOf(tokens, "radius")) {
     lines.push(`--radius-${name}: ${(value as Dimension).value}px;`);
   }
@@ -127,4 +153,36 @@ export function toTokensTs(files: unknown[]): string {
     `"fontFamily": phoneFont`,
   );
   return `// ${header}\nimport { phoneFont } from "./phone-font";\n\nexport const tokens = ${data} as const;\n`;
+}
+
+/** What `data-look` and `data-background` on <html> change. Load it after theme.css. */
+export function toLooksCss(files: unknown[]): string {
+  const { dark, background } = lookColors(files);
+  const darkLook = '[data-look="dark"]';
+  const blocks: [string, Record<string, string>][] = [[darkLook, dark]];
+  for (const [name, colors] of Object.entries(background)) {
+    const selector = `[data-background="${name}"]`;
+    blocks.push([selector, colors.light], [`${darkLook}${selector}`, colors.dark]);
+  }
+  const css = blocks.map(
+    ([selector, colors]) =>
+      `${selector} {\n${colorLines(colors)
+        .map((line) => `  ${line}`)
+        .join("\n")}\n}\n`,
+  );
+  return `/* ${header} */\n${css.join("\n")}`;
+}
+
+export function toLooksTs(files: unknown[]): string {
+  const { dark, background } = lookColors(files);
+  const looks = {
+    dark: nest(dark),
+    background: Object.fromEntries(
+      Object.entries(background).map(([name, colors]) => [
+        name,
+        { light: nest(colors.light), dark: nest(colors.dark) },
+      ]),
+    ),
+  };
+  return `// ${header}\nexport const looks = ${JSON.stringify(looks, null, 2)} as const;\n`;
 }

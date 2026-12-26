@@ -123,6 +123,15 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - No queue: a price must not go out hours later. Offline, the text stays and Try again sends the same key
 - `usePreventRemove`: to go on, turn it off, then call the event's `repeat()`. `navigation.dispatch(action)` is held up again
 
+## Invoices (B563, `features/invoices`) and `features/priced`
+
+- `InvoiceCard` on Owner job and Past job opens the one page `/invoice/[jobId]`. The card needs `job.close`, the page `job.view_all` too
+- Rules and calls are in `@jovi/shared` (`invoice-rules.ts`, `invoice-writes.ts`), for the web too: change them there
+- `features/priced` holds what an estimate and an invoice share: items, tax and note, page states, leave check, `priced.*` words
+- `invoice-flow.ts` reads the job again right before a send: who paid at the close must not get a bill that is due
+- The PDF link goes straight to the share sheet: never in a query, a route or a log
+- `invoices/fake-invoices.ts` is the fake API of the page's tests
+
 ## Commands
 
 ```bash

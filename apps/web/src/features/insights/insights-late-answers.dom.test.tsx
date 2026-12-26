@@ -1,4 +1,5 @@
-// Spec: agent-os/specs/2026-12-25-1832-web-notices-and-dates (B605): what a refusal drops in Insights. A
+// Specs: agent-os/specs/2026-12-25-1832-web-notices-and-dates (B605) and, for the same tick,
+// agent-os/specs/2026-12-26-0010-insights-names-gone (B691): what a refusal drops in Insights. A
 // queued export stays as it is, an answer that was on its way is dropped and asked for again. On the app's
 // own query client; the API and the person are fakes, and the test lets each held answer go.
 import { act } from "react";
@@ -11,15 +12,19 @@ import {
   buildingExport,
   button,
   changeBusinesses,
+  drawsOf,
   endPage,
   failed,
   freshPage,
+  hold,
+  longWait,
   never,
   OWNER,
   ok,
   openPage,
   payValue,
   press,
+  sameTick,
   sentTo,
   settle,
   shown,
@@ -56,36 +61,6 @@ const open = (at = "/insights") =>
     },
     at,
   );
-/** Longer than the client's 3 more tries of a 500 (1, 2 and 4 s). */
-async function longWait() {
-  for (let i = 0; i < 9; i += 1) await act(() => vi.advanceTimersByTimeAsync(1_000));
-}
-
-/** Every answer of this route waits, in order; `answer(n)` lets the nth go (from 0). */
-function hold(id: string) {
-  const waiting: ((answer: unknown) => void)[] = [];
-  api.answers[id] = () => new Promise((resolve) => waiting.push(resolve));
-  return (n: number, answer: unknown) => {
-    const go = waiting[n];
-    if (!go) throw new Error(`${id} was asked ${waiting.length} times, not ${n + 1}`);
-    go(answer);
-  };
-}
-
-/** What the page shows at every change while `go` lands. Not in `act`, which would hide a flash. */
-async function drawsOf(go: () => void) {
-  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-  const draws: string[] = [];
-  const watcher = new MutationObserver(() => draws.push(shown()));
-  watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
-  env.IS_REACT_ACT_ENVIRONMENT = false;
-  go();
-  for (let i = 0; i < 5; i += 1) await vi.advanceTimersByTimeAsync(5);
-  env.IS_REACT_ACT_ENVIRONMENT = true;
-  watcher.disconnect();
-  await settle();
-  return [...draws, shown()].join("\n");
-}
 
 let client: ReturnType<typeof createQueryClient>;
 beforeEach(() => {
@@ -257,6 +232,97 @@ describe("a card's first answer on its way, when another read of the business is
     expect(ofA()).toBe(2);
     expect(shown()).not.toContain(NAME);
   });
+});
+
+describe("a card's answer in the same tick as another read's refusal", () => {
+  type Order = "just before" | "just after";
+  /**
+   * The answer comes just before or just after the refusal, with this many steps (microtasks) between. An
+   * answer is checked, then saved a few steps later: a refusal between the two was missed. Which step that is
+   * hangs on how deep each call is wrapped, so every one near it is tried.
+   */
+  const BEFORE = [0, 1, 2, 3].map((steps) => ["just before", steps] as const);
+  const AFTER = [0, 1, 2, 3, 4, 5, 6].map((steps) => ["just after", steps] as const);
+  const inOrder = (order: Order, steps: number, answer: () => void, refusal: () => void) =>
+    order === "just before" ? sameTick(answer, steps, refusal) : sameTick(refusal, steps, answer);
+
+  /** Both cards wait for their first answer, and land in the tick of the refusal of `refuseBy`. */
+  async function landWith(order: Order, steps: number, refuseBy: "read" | "count") {
+    const [people, pay] = [hold("listCallAgain"), hold("getTechPay")];
+    const refuse = hold(refuseBy === "read" ? "getMoneyToActOn" : "searchJobs");
+    await open();
+    if (refuseBy === "count") await press(button("Export to Excel"));
+    const first = asks(LATE);
+    const land = () => {
+      people(0, ok(callAgainValue()));
+      pay(0, ok(payValue("2026-12")));
+    };
+    const draws = await drawsOf(() =>
+      inOrder(order, steps, land, () => refuse(0, failed("permission_denied"))),
+    );
+    await longWait();
+    return { first, draws: `${draws}\n${shown()}` };
+  }
+  const expectDropped = ({ first, draws }: Awaited<ReturnType<typeof landWith>>) => {
+    expect(first).toEqual([1, 1]);
+    expect(draws).not.toContain(NAME);
+    expect(draws).not.toContain(AMOUNT);
+    expect(asks(LATE)).toEqual([2, 2]);
+  };
+
+  it.each(BEFORE)(
+    "Given a card's first answer lands in the same tick as another read's refusal, %s it (%i steps), then its names never show, and it is asked again once",
+    async (order, steps) => {
+      const landed = await landWith(order, steps, "read");
+
+      expectDropped(landed);
+    },
+  );
+
+  it.each(AFTER)(
+    "Pin: given the same with the answer %s the refusal (%i steps), then its names never show, and it is asked again once",
+    async (order, steps) => {
+      const landed = await landWith(order, steps, "read");
+
+      expectDropped(landed);
+    },
+  );
+
+  it.each([...BEFORE, ...AFTER])(
+    "Given a card's first answer lands in the same tick as a refused export count (%s it, %i steps), then its names never show, and it is asked again once",
+    async (order, steps) => {
+      const landed = await landWith(order, steps, "count");
+
+      expectDropped(landed);
+    },
+  );
+
+  it.each([...BEFORE, ...AFTER])(
+    "Given a held card's reload is answered in the same tick as another read's refusal (%s it, %i steps), then its names leave, and nothing is asked in a loop",
+    async (order, steps) => {
+      await open();
+      const held = shown().includes(NAME);
+      const [people, money] = [hold("listCallAgain"), hold("getMoneyToActOn")];
+      const before = sentTo("listCallAgain").length;
+      act(() => void client.invalidateQueries());
+      await settle();
+
+      await drawsOf(() =>
+        inOrder(
+          order,
+          steps,
+          () => people(0, ok(callAgainValue())),
+          () => money(0, failed("permission_denied")),
+        ),
+      );
+      await longWait();
+
+      expect(held).toBe(true);
+      expect(shown()).not.toContain(NAME);
+      // The reload, and once more for the refusal.
+      expect(sentTo("listCallAgain")).toHaveLength(before + 2);
+    },
+  );
 });
 
 describe("a reload that another read's refusal replaced", () => {
