@@ -1,8 +1,9 @@
-// Receipt email and receipt page (B126, product spec F6, ADR 0020 points 1, 4 and 5): when a job
-// is closed done, the customer gets one email in the business's name with a link to a read-only
-// receipt page. The close never waits for it: a jobs trigger writes JobDone to the outbox and
+// Receipt email and receipt page (B126, product spec F6, ADR 0020 points 1, 4 and 5): when the owner
+// sends it (B717), the customer gets an email in the business's name with a link to a read-only
+// receipt page. A close sends none. messaging.ask_receipt writes JobDone to the outbox and
 // this listener sends after the commit. An unsubscribed address still gets its receipt.
-// Specs: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-26-0810-receipt-email-waits
+// Specs: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-26-0810-receipt-email-waits,
+// 2026-12-26-0845-owner-sends-receipt
 import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
@@ -39,7 +40,8 @@ interface Deps {
   emailCap: EmailCap;
   /** Stable links: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
-  receiptUrl: (businessId: string, jobId: string) => string;
+  /** inbox: the hash of the address this email goes to. The link works only while it is saved. */
+  receiptUrl: (businessId: string, jobId: string, inbox: string) => string;
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
@@ -91,7 +93,7 @@ export const sendReceipt =
     }
     const thanks = `Thanks for choosing ${facts.name}.`;
     const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney(facts.amountCents)} paid`;
-    const link = receiptUrl(event.businessId, jobId);
+    const link = receiptUrl(event.businessId, jobId, facts.inbox);
     const key = `receipt-${sendId ?? eventId}`;
     const prepared = composeCustomerEmail(
       facts,
@@ -140,13 +142,15 @@ export const receiptPage =
     logoUrl,
   }: {
     receipts: ReceiptRepo;
-    readToken: (token: string) => { businessId: string; jobId: string } | null;
+    readToken: (
+      token: string,
+    ) => { businessId: string; jobId: string; inbox?: string | undefined } | null;
     logoUrl?: LogoUrl | undefined;
   }) =>
   async (token: string): Promise<ReceiptPage> => {
     const target = readToken(token);
     if (target === null) return { outcome: "not_found" };
-    const facts = await receipts.page(target.businessId, target.jobId);
+    const facts = await receipts.page(target.businessId, target.jobId, target.inbox ?? null);
     if (facts.outcome === "not_found") return facts;
     const logo = facts.logoId && logoUrl ? logoUrl(target.businessId, facts.logoId) : null;
     return { ...facts, logoUrl: logo };

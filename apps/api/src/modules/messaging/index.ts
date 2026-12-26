@@ -188,8 +188,8 @@ export function createMessagingModule(deps: {
       receipts,
       unsubscribeUrl: stableUnsubscribeUrl,
       webAddress,
-      receiptUrl: (businessId, jobId) =>
-        `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId)}`,
+      receiptUrl: (businessId, jobId, inbox) =>
+        `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId, inbox)}`,
       ...deps,
     }),
     sendEstimateEmail: sendEstimateEmail({

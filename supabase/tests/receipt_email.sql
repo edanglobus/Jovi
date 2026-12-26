@@ -268,7 +268,8 @@ set local session_replication_role = origin;
 
 select is(
   pg_temp.email('0a', 'c1', pg_temp.event_to('c1', 'done')),
-  jsonb_build_object('outcome', 'send', 'to', 'maria@example.com', 'name', 'Lock Pros',
+  jsonb_build_object('outcome', 'send', 'to', 'maria@example.com',
+                     'inbox', encode(messaging.email_hash('maria@example.com'), 'hex'), 'name', 'Lock Pros',
                      'suppressed', false,
                      'address', '{"street": "412 7th St", "unit": "Suite 2", "city": "Austin",
                                   "region": "TX", "postal_code": "78701", "country": "US"}'::jsonb,
@@ -418,7 +419,7 @@ select is(
 select is(
   jsonb_build_object(
     'receipt_email', pg_temp.runners('messaging.receipt_email(uuid,uuid,uuid)'),
-    'receipt_page', pg_temp.runners('messaging.receipt_page(uuid,uuid)'),
+    'receipt_page', pg_temp.runners('messaging.receipt_page(uuid,uuid,text)'),
     'receipt_job', pg_temp.runners('jobs.receipt_job(uuid,uuid)'),
     'name_of', pg_temp.runners('customers.name_of(uuid,uuid)'),
     'business_for_receipt', pg_temp.runners('identity.business_for_receipt(uuid)')),

@@ -156,6 +156,8 @@ export type ReceiptFacts =
   | {
       outcome: "send";
       to: string;
+      /** The hash of `to`, for the link. Personal data: never log it. */
+      inbox: string;
       name: string;
       address: PostalAddress | null;
       suppressed: boolean;
@@ -377,7 +379,8 @@ export interface ReceiptAsksRepo {
     userId: string,
     input: { businessId: string; jobId: string; customerEmail?: string | undefined },
     once: { key: string; requestHash: string },
-  ): Promise<Result<Receipt, ReceiptRefusal | "idempotency_key_reused">>;
+  ): Promise<Result<void, ReceiptRefusal | "idempotency_key_reused">>;
+  /** The receipt as it is now; null: not theirs to see, or the job is not done. */
   state(userId: string, businessId: string, jobId: string): Promise<Receipt | null>;
 }
 
@@ -386,7 +389,7 @@ export interface ReceiptRepo {
   /** For the JobDone listener: the job's done event of this business. */
   facts(businessId: string, jobId: string, eventId: string): Promise<ReceiptFacts>;
   /** For the receipt page, after the link token checked out. */
-  page(businessId: string, jobId: string): Promise<ReceiptPageFacts>;
+  page(businessId: string, jobId: string, inbox: string | null): Promise<ReceiptPageFacts>;
   /** B319: saves that the job's receipt went out; a second mark keeps the first time. */
   markSent(businessId: string, jobId: string): Promise<void>;
   /** B692: saves that it waits until then; not once it was sent or failed. */

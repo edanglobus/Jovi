@@ -68,9 +68,12 @@ const address = {
  * What messaging.receipt_email answers for a done job. Closed 03:30 UTC on Dec 18, which is
  * 9:30 PM on Dec 17 in Chicago: the email must say Dec 17.
  */
+/** messaging.email_hash of the address, in hex. */
+const INBOX = "a1".repeat(32);
 const sendFacts = (change: Record<string, unknown> = {}) => ({
   outcome: "send",
   to: MARIA,
+  inbox: INBOX,
   name: "Lock Pros",
   address,
   suppressed: false,
@@ -311,6 +314,7 @@ describe("receipt email", () => {
     expect(readReceiptToken(SECRET, link.slice(RECEIPT_PREFIX.length))).toEqual({
       businessId: BUSINESS,
       jobId: JOB,
+      inbox: INBOX,
     });
     expect(
       readUnsubscribeToken(SECRET, url.slice(`${PUBLIC_API_URL}/email/unsubscribe/`.length)),

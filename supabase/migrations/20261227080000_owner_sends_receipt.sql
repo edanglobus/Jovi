@@ -83,6 +83,14 @@ begin
   end if;
   -- Two presses at once: the second waits here and finds the first one's row.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('receipt:' || ask_receipt.job::text, 0));
+  -- Before the email is saved: the one on its way may have gone out to the address it has.
+  select * into saved from messaging.receipt_sends s
+   where s.business_id = ask_receipt.business and s.job_id = ask_receipt.job for update;
+  -- A day without an outcome means its event is lost: then it may be asked for again.
+  if saved.sent_at is null and saved.failed_at is null
+     and coalesce(saved.waits_until, saved.asked_at) > now() - interval '1 day' then
+    return jsonb_build_object('outcome', 'going');
+  end if;
   if ask_receipt.email is not null
      and jobs.save_customer_email(ask_receipt.business, ask_receipt.job, ask_receipt.email)
            ->> 'outcome' <> 'saved' then
@@ -96,13 +104,6 @@ begin
   end if;
   if facts ->> 'address' is null then
     return jsonb_build_object('outcome', 'no_business_address');
-  end if;
-  select * into saved from messaging.receipt_sends s
-   where s.business_id = ask_receipt.business and s.job_id = ask_receipt.job for update;
-  -- A day without an outcome means its event is lost: then it may be asked for again.
-  if saved.sent_at is null and saved.failed_at is null
-     and coalesce(saved.waits_until, saved.asked_at) > now() - interval '1 day' then
-    return jsonb_build_object('outcome', 'going');
   end if;
   insert into messaging.receipt_sends as s (business_id, job_id, asked_at)
   values (ask_receipt.business, ask_receipt.job, now())
@@ -136,8 +137,54 @@ begin
 end
 $$;
 
--- As 20261225230000, but the 7 days count from the last send too: the owner may send it weeks later.
-create or replace function messaging.receipt_page(business uuid, job uuid) returns jsonb
+-- As 20261223070000, plus inbox for the link: from the same read as the address the email goes to.
+-- It can be guessed back: personal data, never log it.
+create or replace function messaging.receipt_email(business uuid, job uuid, event uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  target jsonb := identity.business_for_email(receipt_email.business);
+  shown jsonb := identity.business_for_receipt(receipt_email.business);
+  facts jsonb;
+  email text;
+begin
+  if target is null or shown is null then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'not_found');
+  end if;
+  facts := jobs.receipt_job(receipt_email.business, receipt_email.job);
+  if facts is null or facts ->> 'eventId' is distinct from receipt_email.event::text then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'not_found');
+  end if;
+  if documents.invoice_emailed(receipt_email.business, receipt_email.job) then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'invoiced');
+  end if;
+  email := customers.email_of(receipt_email.business, (facts ->> 'customerId')::uuid);
+  if email is null then
+    return jsonb_build_object('outcome', 'skipped', 'reason', 'no_email');
+  end if;
+  return jsonb_build_object(
+    'outcome', 'send',
+    'to', email,
+    'inbox', encode(messaging.email_hash(email), 'hex'),
+    'name', target ->> 'name',
+    'address', target -> 'address',
+    'suppressed', exists (select 1 from messaging.email_suppressions s
+                           where s.business_id = receipt_email.business
+                             and s.email_hash = messaging.email_hash(email)),
+    'number', (facts -> 'number'),
+    'title', facts ->> 'title',
+    'amountCents', (facts -> 'amountCents'),
+    'closedAt', facts -> 'closedAt',
+    'timeZone', shown ->> 'timeZone',
+    'logoId', files.current_logo(receipt_email.business));
+end
+$$;
+
+-- As 20261225230000, but the 7 days count from the last send too: the owner may send it weeks later. That must
+-- not open an old link again, so inbox (as in messaging.estimate_page) closes the link once the customer's saved
+-- email is another one, and a link mailed before this migration (no inbox) counts from the close only.
+drop function messaging.receipt_page(uuid, uuid);
+create function messaging.receipt_page(business uuid, job uuid, inbox text default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   shown jsonb := identity.business_for_receipt(receipt_page.business);
@@ -150,10 +197,12 @@ begin
   if facts is null then
     return jsonb_build_object('outcome', 'not_found');
   end if;
-  -- Fails closed: a done job with no close time counts as expired. The only expiry check.
+  -- Fails closed: a done job with no close time counts as expired. The only expiry check; one answer for all
+  -- reasons, so a stranger can't tell why.
   if facts ->> 'closedAt' is null
-     or now() > greatest((facts ->> 'closedAt')::timestamptz,
-                          messaging.receipt_last_send(receipt_page.business, receipt_page.job)) + interval '7 days' then
+     or now() > greatest((facts ->> 'closedAt')::timestamptz, case when receipt_page.inbox is not null then
+                            messaging.receipt_last_send(receipt_page.business, receipt_page.job) end) + interval '7 days'
+     or not messaging.still_sent_to(receipt_page.business, (facts ->> 'customerId')::uuid, receipt_page.inbox) then
     return jsonb_build_object('outcome', 'expired',
                               'business', jsonb_build_object('name', shown ->> 'name',
                                                              'phone', shown ->> 'phone'),
@@ -303,7 +352,22 @@ $$;
 -- Default privileges revoke only from public: name every role.
 revoke execute on function jobs.is_live_job(uuid, uuid), messaging.receipt_last_send(uuid, uuid),
   messaging.receipt_facts(uuid, uuid), messaging.receipt_state(uuid, uuid),
-  messaging.ask_receipt(uuid, uuid, text)
+  messaging.ask_receipt(uuid, uuid, text), messaging.receipt_page(uuid, uuid, text)
   from public, anon, authenticated, service_role, jovi_api;
-grant execute on function messaging.receipt_state(uuid, uuid), messaging.ask_receipt(uuid, uuid, text)
+grant execute on function messaging.receipt_state(uuid, uuid), messaging.ask_receipt(uuid, uuid, text),
+  messaging.receipt_page(uuid, uuid, text)
   to jovi_api;
+
+-- A receipt a close queued before this migration still goes out: it counts as asked for, so the owner can't
+-- send a second one beside it. Its sendId is the event's id: the email keeps its idempotency key.
+insert into messaging.receipt_sends as s (business_id, job_id, asked_at)
+select distinct o.business_id, (o.payload ->> 'jobId')::uuid, now()
+  from platform.outbox o
+ where o.name = 'JobDone' and o.state = 'waiting'
+   and messaging.receipt_email(o.business_id, (o.payload ->> 'jobId')::uuid, (o.payload ->> 'eventId')::uuid)
+         ->> 'outcome' = 'send'
+on conflict (business_id, job_id) do nothing;
+update platform.outbox o set payload = o.payload || jsonb_build_object('sendId', o.payload ->> 'eventId')
+ where o.name = 'JobDone' and o.state = 'waiting'
+   and exists (select 1 from messaging.receipt_sends s
+                where s.business_id = o.business_id and s.job_id = (o.payload ->> 'jobId')::uuid);

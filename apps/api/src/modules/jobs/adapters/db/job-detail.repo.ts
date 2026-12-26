@@ -12,7 +12,7 @@ import { z } from "zod";
 import { type Db, utcTime as utc } from "../../../../platform/db";
 import type { JobDetailRepo } from "../../application/ports";
 
-/** messaging.receipt_facts (B717). */
+/** messaging.receipt_facts (B717). messaging's receipt-asks.repo.ts reads it too: change both. */
 const receiptRow = z
   .object({
     to: z.string().nullable(),

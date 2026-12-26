@@ -211,6 +211,42 @@ describe("POST /v1/jobs/{jobId}/send-receipt (B717)", () => {
     expect((await detailOf(app, s)).receipt?.to).toBe("new@example.com");
   });
 
+  it("Given a saved email, when another is given, then it replaces it; a refused send saves nothing; the new link opens and the old one doesn't", async () => {
+    const { app, receipts } = withEmail();
+    const s = await doneJob(app);
+    await sendReceipt(app, s);
+    await sendReceipt(app, s, { customerEmail: "right@example.com" });
+    const links = receipts().map(
+      (one) => new URL(/https?:\S+\/r\/\S+/.exec(one.text)?.[0] ?? "").pathname,
+    );
+    const pages = [];
+    for (const link of links) pages.push((await app.request(link)).status);
+    await db.admin`
+      update identity.businesses set address_street = null, address_unit = null, address_city = null,
+             address_region = null, address_postal_code = null, address_country = null
+       where id = ${s.businessId}`;
+
+    const refused = await sendReceipt(app, s, { customerEmail: "lost@example.com" });
+
+    expect(receipts().map((one) => one.to)).toEqual(["maria@example.com", "right@example.com"]);
+    expect(pages).toEqual([410, 200]);
+    expect(refused.status).toBe(422);
+    expect((await detailOf(app, s)).receipt?.to).toBe("right@example.com");
+  });
+
+  it("Given a sent receipt, then no saved answer of the API holds the address, so it is gone once the customer is erased", async () => {
+    const { app } = withEmail();
+    const s = await doneJob(app);
+    expect((await sendReceipt(app, s, { customerEmail: "erase-me@example.com" })).status).toBe(200);
+
+    const [kept] = await db.admin<{ n: number; answers: string }[]>`
+      select count(*)::int as n, string_agg(answer::text, ' ') as answers
+        from platform.idempotency_keys where business_id = ${s.businessId} and answer::text like ${`%${s.jobId}%`}`;
+
+    expect(kept?.n).toBeGreaterThan(0);
+    expect(kept?.answers).not.toContain("erase-me@example.com");
+  });
+
   it("Given a job that is not done, one with an emailed invoice, no customer email or no business address, then each refusal has its own status and code, and nothing goes out", async () => {
     const { app, receipts } = withEmail();
     const open = await arrivedJob(app);

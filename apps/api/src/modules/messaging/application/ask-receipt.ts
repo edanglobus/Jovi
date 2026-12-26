@@ -1,5 +1,5 @@
 // The owner sends the receipt of a done job (B717). Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt
-import { ok, type Receipt } from "@jovi/shared";
+import { err, ok } from "@jovi/shared";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type { ReceiptAsksRepo } from "./ports";
 
@@ -23,5 +23,5 @@ export const askReceipt =
     if (!asked.ok) return asked;
     await outbox.deliverDue(REQUEST_DELIVER_MAX);
     const now = await receiptAsks.state(userId, input.businessId, input.jobId);
-    return ok<Receipt>(now ?? asked.value);
+    return now ? ok(now) : err("not_found" as const);
   };

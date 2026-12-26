@@ -451,12 +451,12 @@ describe("New job customer email", () => {
     expect(problems).toEqual({ customerEmail: "emailInvalid" });
   });
 
-  it('Given the New job screen text, when it is read, then the email label is "Email" and the hint is "For the receipt and the review request."', () => {
+  it('Given the New job screen text, when it is read, then the email label is "Email" and the hint is "For a receipt and the review request."', () => {
     const label = t("newJob.email.label");
     const hint = t("newJob.email.hint");
 
     expect(label).toBe("Email");
-    expect(hint).toBe("For the receipt and the review request.");
+    expect(hint).toBe("For a receipt and the review request.");
   });
 });
 

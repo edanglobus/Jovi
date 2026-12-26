@@ -13,8 +13,8 @@ import {
   receiptRefusals,
 } from "../../application/ports";
 
-/** messaging.receipt_facts; also inside jobs.job_detail. */
-export const receiptRow = z
+/** messaging.receipt_facts. jobs/adapters/db/job-detail.repo.ts reads it too: change both. */
+const receiptRow = z
   .object({
     to: z.string().nullable(),
     invoiced: z.boolean(),
@@ -47,12 +47,7 @@ async function readState(query: Query, businessId: string, jobId: string) {
 export function createReceiptAsksRepo(db: Db, rateLimits: RateLimits): ReceiptAsksRepo {
   return {
     ask: async (userId, { businessId, jobId, customerEmail }, once) => {
-      const readAgain = async (query: Query) => {
-        const receipt = await readState(query, businessId, jobId);
-        if (!receipt) throw new Refused<ReceiptRefusal>("not_found");
-        return receipt;
-      };
-      const asked = await onceAsCaller<Receipt, ReceiptRefusal>(
+      const asked = await onceAsCaller<{ jobId: string }, ReceiptRefusal>(
         db,
         userId,
         { businessId, ...once },
@@ -73,12 +68,13 @@ export function createReceiptAsksRepo(db: Db, rateLimits: RateLimits): ReceiptAs
             } else if (answer.outcome !== "going") {
               throw new Refused(answer.outcome);
             }
-            return readAgain(query);
+            // The stored answer: never the address, which would stay there after the customer is erased.
+            return { jobId };
           },
-          readAgain,
+          readAgain: async () => ({ jobId }),
         },
       );
-      return asked.ok ? ok(asked.value.value) : err(asked.error);
+      return asked.ok ? ok(undefined) : err(asked.error);
     },
     state: (userId, businessId, jobId) =>
       db.asCaller(userId, (query) => readState(query, businessId, jobId)),

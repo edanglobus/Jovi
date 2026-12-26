@@ -383,7 +383,7 @@ describe("receipt page permissions", () => {
       makeReceiptToken(SECRET, BUSINESS, OTHER_BUSINESS_JOB),
     );
 
-    expect(pageCalls()[0]?.params).toEqual([BUSINESS, OTHER_BUSINESS_JOB]);
+    expect(pageCalls()[0]?.params).toEqual([BUSINESS, OTHER_BUSINESS_JOB, null]);
     expect(response.status).toBe(404);
     expect(html).toContain("This link does not work");
     expect(html).not.toContain("Lock Pros");
@@ -399,8 +399,8 @@ describe("receipt page permissions", () => {
     expect(html).toContain("Receipt R-1042");
     expect(html).not.toMatch(/<form\b/i);
     expect(pageCalls().map((call) => [call.userId, ...call.params])).toEqual([
-      ["system", BUSINESS, JOB],
-      ["system", OTHER_BUSINESS, JOB],
+      ["system", BUSINESS, JOB, null],
+      ["system", OTHER_BUSINESS, JOB, null],
     ]);
     expect(other.response.status).toBe(404);
   });

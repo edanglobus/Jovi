@@ -3,7 +3,7 @@
 -- Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(13);
 
 -- Fixtures
 
@@ -159,13 +159,16 @@ $$;
 create function pg_temp.reads(n text, person text default '1') returns text language sql as $$
   select case when a -> 'job' -> 'receipt' = 'null'::jsonb then 'none'
               else concat_ws(' ', coalesce(a #>> '{job,receipt,to}', '-'), a #>> '{job,receipt,invoiced}',
-                case when a #>> '{job,receipt,asked_at}' is null then '-' else 'asked' end,
+                case when a #>> '{job,receipt,asked_at}' is null then '-'
+                     when (a #>> '{job,receipt,asked_at}')::timestamptz = now() then 'asked' else 'before' end,
                 case when a #>> '{job,receipt,sent_at}' is null then '-' else 'sent' end,
                 case when a #>> '{job,receipt_failed_at}' is null then '-' else 'failed' end) end
     from pg_temp.api(person, format('select jobs.job_detail(%L, %L)', pg_temp.u('b', '1'), pg_temp.u('e', n))) a
 $$;
-create function pg_temp.page(n text) returns text language sql as $$
-  select pg_temp.api(null, format('select messaging.receipt_page(%L, %L)', pg_temp.u('b', '1'), pg_temp.u('e', n)))
+-- The page of the link mailed to `mailed`; null: a link from before B717.
+create function pg_temp.page(n text, mailed text default 'saved') returns text language sql as $$
+  select pg_temp.api(null, format('select messaging.receipt_page(%L, %L, %L)', pg_temp.u('b', '1'), pg_temp.u('e', n),
+    encode(messaging.email_hash(case mailed when 'saved' then 'carla' || n || '@example.com' else mailed end), 'hex')))
            ->> 'outcome'
 $$;
 create function pg_temp.ago(n text, days int) returns text language plpgsql as $$
@@ -286,6 +289,19 @@ select is(
                 $$page('6')$$),
   array['ok', 'expired', 'asked', 'ok', 'found', 'ok', 'expired'],
   'Given a receipt sent 8 days after the close, then its page is found; 8 days after both, it is expired'
+);
+
+select is(
+  pg_temp.story($$page('6')$$, $$ask('6', '1', 'right@example.com')$$, $$send('6')$$, $$page('6')$$, $$page('6', null)$$,
+                $$page('6', 'right@example.com')$$, $$reads('6')$$),
+  array['expired', 'asked', 'ok', 'expired', 'expired', 'found', 'right@example.com false asked sent -'],
+  'Given a corrected email, when the receipt is sent again, then only the link to the new address opens, not an old one'
+);
+
+select is(
+  pg_temp.story($$ask('9')$$, $$ask('9', '1', 'late@example.com')$$, $$reads('9')$$, $$events('9')$$),
+  array['asked', 'going', 'carla9@example.com false asked - -', '1/1'],
+  'Given a receipt on its way, when another email is given, then it is not saved'
 );
 
 select is(
