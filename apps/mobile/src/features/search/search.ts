@@ -115,17 +115,20 @@ export const nextJobsCursor = (page: JobSearchPage): string | undefined =>
   page.nextCursor ?? undefined;
 
 /** What a business's jobs come to: how many, and the done ones' money. */
-type JobsTotal = Pick<JobSearchPage["totals"][number], "businessId" | "jobs" | "amountCents">;
+type JobsTotal = Pick<
+  JobSearchPage["totals"][number],
+  "businessId" | "jobs" | "amountCents" | "taxCents"
+>;
 
 const totalsOf = (totals: JobsTotal[], businessId: string) =>
-  totals.find((line) => line.businessId === businessId) ?? { jobs: 0, amountCents: 0 };
+  totals.find((line) => line.businessId === businessId) ?? { jobs: 0, amountCents: 0, taxCents: 0 };
 
-/** "23 jobs" and "$2,980 total" of the shown business. */
+/** "23 jobs" and "$2,980 total" of the shown business: what customers paid, tax too (B721). */
 export function jobsLine(totals: JobsTotal[], businessId: string) {
   const line = totalsOf(totals, businessId);
   return {
     jobs: t("search.jobs", { count: line.jobs }),
-    total: t("search.total", { amount: moneyText(line.amountCents) }),
+    total: t("search.total", { amount: moneyText(line.amountCents + (line.taxCents ?? 0)) }),
   };
 }
 

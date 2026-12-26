@@ -780,9 +780,12 @@ select is(
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.decline_job_link(bytea)', -- B654
-        'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.decline_offer(uuid,uuid)',
+        'dispatch.give_back_job_link(bytea,bytea,text)', -- B655
+        'dispatch.hand_back(uuid,uuid,text)',
         'dispatch.job_link_page(bytea,bytea)', -- B654
         'dispatch.job_links_of(uuid,uuid)', -- B653
+        'dispatch.move_job_link(bytea,bytea,text)', -- B655
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.pull_back_job(uuid,uuid)',
@@ -797,6 +800,8 @@ select is(
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
+        'documents.cancel_invoice(uuid,uuid,timestamp with time zone)', -- B591
+        'documents.canceled_invoice(uuid,uuid)', -- B591
         'documents.create_invoice(uuid,uuid,jsonb)',
         'documents.edit_invoice(uuid,uuid,jsonb,timestamp with time zone)', -- B570
         'documents.hold_invoice_email(uuid,uuid,uuid,timestamp with time zone)', -- B525

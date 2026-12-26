@@ -3,7 +3,7 @@
 -- Spec: agent-os/specs/2026-12-23-0321-invoice-email-failed
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 -- Fixtures
 
@@ -588,6 +588,30 @@ select is(
      from compared c, compared first where first.n = '33'),
   array['failed found bad@example.com t', 'unchanged found carla34@example.com t', 'failed found carla35@example.com t'],
   'Given a tech who typed the same bad email for a new and a known customer, when the emails are settled, then the whole invoice answer is the same but for its ids and number'
+);
+
+-- B591: the owner cancels them. The rows keep the marks (33 and 35 failed) and each PDF is there.
+insert into storage.objects (bucket_id, name)
+  select 'invoices', pg_temp.u('b', '1') || '/' || pg_temp.u('i', n) || '.pdf' from unnest(array['33', '34', '35']) n;
+create function pg_temp.pdf(person text, n text) returns text language sql as $$
+  select pg_temp.outcome(pg_temp.api(person, format('select documents.invoice_pdf(%L, %L)', pg_temp.u('b', '1'), pg_temp.u('i', n))))
+$$;
+create temp table canceled_added as
+  select c.n, pg_temp.outcome(pg_temp.api('1', format('select documents.cancel_invoice(%L, %L, %L)', pg_temp.u('b', '1'),
+           pg_temp.u('i', c.n), date_trunc('milliseconds', (pg_temp.saved(c.n) ->> 'updated_at')::timestamptz)))) as canceled
+    from compared c;
+alter table canceled_added add column answer jsonb;
+update canceled_added set answer = pg_temp.reads('2', n);
+select is(
+  (select array_agg(concat_ws(' ', c.canceled, c.answer -> 'invoice' ->> 'canceled_at' is not null, pg_temp.mark(c.n),
+                              pg_temp.shown(c.answer), c.answer -> 'invoice' -> 'email_waits_until',
+                              c.answer -> 'invoice' -> 'sent_to', pg_temp.pdf('2', c.n), pg_temp.pdf('1', c.n),
+                              (c.answer -> 'invoice') - array['id', 'job_id', 'number']
+                                = (first.answer -> 'invoice') - array['id', 'job_id', 'number']) order by c.n)
+     from canceled_added c, canceled_added first where first.n = '33'),
+  array['canceled t now null null null not_found ready t', 'canceled t none null null null not_found ready t',
+        'canceled t now null null null not_found ready t'],
+  'Given a tech who added the job, when its invoice is canceled, then they read null marks and no sent_to, its PDF is not_found, and the answer is the same for a new and a known customer'
 );
 
 select pg_temp.scenario('26');

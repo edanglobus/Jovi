@@ -70,6 +70,20 @@ describe("inboxRows", () => {
     expect(rows[0]?.title).toBe("Job #1042 closed · $185.00");
   });
 
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md: the title says what the customer paid.
+  it("R23. Given a closed notice with tax, when the inbox builds rows, then it shows amount + tax; without `taxCents` (an older API) the amount alone", () => {
+    const closed = note({ category: "job_closed", jobNumber: 1042, amountCents: 10000 });
+    const list = [{ ...closed, taxCents: 825 }, { ...closed, taxCents: 0 }, closed];
+
+    const { rows } = inboxRows(list, NOW, ZONE);
+
+    expect(rows.map((row) => row.title)).toEqual([
+      "Job #1042 closed · $108.25",
+      "Job #1042 closed · $100.00",
+      "Job #1042 closed · $100.00",
+    ]);
+  });
+
   it('Given a `job_closed` row with a number and no amount, when the inbox builds rows, then the title is "Job #1042 closed"', () => {
     const closed = note({ category: "job_closed", jobNumber: 1042, amountCents: null });
 

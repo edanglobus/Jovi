@@ -1,6 +1,6 @@
 // The parts of the invoice page around its items (B563, design phone-invoice.png): its head, what the person
 // must know, the rows of what it offers, the check and the bar.
-import { tokens } from "@jovi/shared";
+import { invoiceLook, tokens } from "@jovi/shared";
 import {
   Badge,
   Button,
@@ -47,7 +47,11 @@ export function InvoiceHead({
       // While it is typed over, the saved total is not its total.
       amount={isEditing ? undefined : centsText(shown.totalCents)}
       line={headLine(view, email, timeZone)}
-      end={<Badge tone={STATUS_TONES[shown.status]}>{t(`invoices.status.${shown.status}`)}</Badge>}
+      end={
+        <Badge tone={STATUS_TONES[invoiceLook(shown)]}>
+          {t(`invoices.status.${invoiceLook(shown)}`)}
+        </Badge>
+      }
     />
   );
 }

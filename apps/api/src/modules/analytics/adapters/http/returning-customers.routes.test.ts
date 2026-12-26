@@ -338,3 +338,21 @@ describe("GET /v1/insights: input and first jobs", () => {
     ]).toEqual([[], [], []]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("GET /v1/insights/returning-customers: expected with tax", () => {
+  it("R20. Given a business that splits the tax and a past customer's booked $100 job at 8%, tech 40%, then the forecast adds $56.80; R21. one that keeps the tax adds $60", async () => {
+    const row = { ...booked(28, 10000), tech_percent: 40, tax_basis_points: 800 };
+    const addedBy = async (techSharesTax: boolean) => {
+      const { expected, keptByDay } = await read({
+        ...december,
+        booked: [{ ...row, tech_shares_tax: techSharesTax }],
+      });
+      return (expected?.keptCents ?? 0) - (keptByDay.month.at(-1)?.keptCents ?? 0);
+    };
+
+    const added = [await addedBy(true), await addedBy(false)];
+
+    expect(added).toEqual([5680, 6000]);
+  });
+});
