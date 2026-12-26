@@ -3,13 +3,14 @@
 import type { FreeTechs } from "@jovi/shared";
 import { t } from "../../i18n";
 import { shortTime } from "../job-time";
+import { offThroughText } from "../time-off";
 
 export interface PickRow {
   id: string;
   name: string;
-  /** "Free now", "Free then", "On a job · done about 3:30" or "Unavailable". */
+  /** "Free now", "Free then", "On a job · done about 3:30", "Off through Dec 28" or "Unavailable". */
   detail: string;
-  /** The tech turned new offers off (B149): the row can't be ticked. */
+  /** They get no offer: new offers turned off (B149), or a day off (B624). The row can't be ticked. */
   unavailable?: true;
 }
 
@@ -17,7 +18,7 @@ const MINUTE_MS = 60_000;
 
 /**
  * One row per tech, without the caller (they have I'll take it) and without a tech who already
- * holds the job. Order as the API sends it (free first), unavailable techs last (B149).
+ * holds the job. Order as the API sends it (free first), who gets no offer last (B149, B624).
  */
 export function pickRows(
   list: FreeTechs,
@@ -32,6 +33,14 @@ export function pickRows(
           id: tech.id,
           name: tech.name,
           detail: t("newJob.pick.unavailable"),
+          unavailable: true,
+        };
+      }
+      if (tech.offUntil) {
+        return {
+          id: tech.id,
+          name: tech.name,
+          detail: offThroughText(tech.offUntil),
           unavailable: true,
         };
       }

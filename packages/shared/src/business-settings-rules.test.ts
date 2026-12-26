@@ -16,7 +16,7 @@ import {
   US_ZONES,
   zoneOptions,
 } from "./business-settings-rules";
-import type { TeamMember } from "./contract/identity";
+import { type TeamMember, updateBusinessDetails } from "./contract/identity";
 
 const form = {
   street: " 12 Oak St ",
@@ -40,7 +40,7 @@ const owner = (parts: Partial<TeamMember> = {}) => member("Marcus", { manages: t
 describe("name and address", () => {
   it("accepts a name that is not blank and a phone that is blank or real", () => {
     const names = ["Key Pro", "  "].map(isBusinessName);
-    const phones = ["", "(512) 555-0142", "12"].map(isBusinessPhone);
+    const phones = ["", "512-555-0142", "12"].map(isBusinessPhone);
 
     expect(names).toEqual([true, false]);
     expect(phones).toEqual([true, true, false]);
@@ -125,5 +125,63 @@ describe("tech share", () => {
       everyTechSet: false,
       ownerFollows: false,
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595), "What the apps send".
+describe("odd characters the apps would send (B595)", () => {
+  it("Given an address with an odd character in each part, when its body is built, then every part is one clean line the contract accepts; a unit with nothing left is null", () => {
+    const dirty = {
+      street: "12\tOak St \ud83d",
+      unit: "\u0007\udc00",
+      city: "Aus\u0000tin",
+      region: "T\r\nX",
+      postalCode: "78\u007f701",
+    };
+
+    const body = addressBody(dirty, null);
+
+    expect(body).toEqual({
+      street: "12 Oak St",
+      unit: null,
+      city: "Aus tin",
+      region: "T X",
+      postalCode: "78 701",
+      country: "US",
+    });
+    expect(updateBusinessDetails.body.safeParse({ address: body }).success).toBe(true);
+  });
+
+  it("Given a needed address part of odd characters only, when the form is checked, then it says the part is missing", () => {
+    const odd = "\u0007\ud83d";
+    const dirty = { street: odd, unit: odd, city: odd, region: odd, postalCode: odd };
+
+    const missing = missingAddressFields(dirty);
+
+    expect(missing).toEqual(["street", "city", "region", "postalCode"]);
+  });
+
+  it("Given a business or address search with an odd character, when it is asked, then the text sent is clean; under 3 characters once clean, an emoji counting as one, nothing is asked", () => {
+    const typed = ["Br\u0000ight \ud83d", "ab\u0007", "\u0007\u0001\u0002", "a😀", "ab😀"];
+
+    const sent = typed.map(placeSearchText);
+
+    expect(sent).toEqual(["Br ight", undefined, undefined, undefined, "ab😀"]);
+  });
+
+  it("Given a saved or found Google place with an odd character, when its card is picked, then the place sent is clean", () => {
+    const saved = { placeId: "saved", name: "Key\tPro \ud83d", address: "1 Main\u0007St" };
+    const found = { placeId: "found", name: "Lock\nShop", address: "\udc00" };
+
+    const cards = placeCards(saved, [found]);
+
+    expect(cards).toEqual([
+      { placeId: "saved", name: "Key Pro", address: "1 Main St" },
+      { placeId: "found", name: "Lock Shop", address: null },
+    ]);
+    const accepted = cards.map(
+      (googlePlace) => updateBusinessDetails.body.safeParse({ googlePlace }).success,
+    );
+    expect(accepted).toEqual([true, true]);
   });
 });

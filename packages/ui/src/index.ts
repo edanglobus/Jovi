@@ -80,6 +80,7 @@ export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
 export { PageSection, type PageSectionProps } from "./components/PageSection";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { PeekOver, type PeekOverProps } from "./components/PeekOver";
+export { PhoneInput, type PhoneInputProps } from "./components/PhoneInput";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export {
   RunningChart,

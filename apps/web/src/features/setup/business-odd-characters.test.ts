@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { checkBusiness, saveBusinessChanges, saveNewBusiness } from "./business-steps";
 
 const ID = "0193b6a0-7c00-7000-8000-00000000000a";
-const PHONE = "(512) 555-0163";
+const PHONE = "512-555-0163";
 const TYPED = "Key\tPro \ud83d";
 
 function fakeApi() {

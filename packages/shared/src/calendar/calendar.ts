@@ -1,11 +1,26 @@
 // Calendar time both apps use (F11): places jobs by the business time zone, never the device's.
 // Moved from the phone (B104) so the owner web shares it. Spec: agent-os/specs/2026-12-14-2030-calendar
-import type { Calendar, CalendarJob } from "../contract/jobs";
+import type { Calendar, CalendarJob, JobStatus } from "../contract/jobs";
 
 export type CalendarView = "day" | "week";
 
 const MINUTES_PER_DAY = 24 * 60;
 const DAY_MS = 86_400_000;
+
+/**
+ * Where a job stands in the lists and the calendar (B627): its planned start, or its close when it was
+ * done on an earlier business day. `plannedStart` is there only then. Same rule as `jobs.shown_start`.
+ */
+export function shownStart(
+  job: { status: JobStatus; plannedStart: string; closedAt: string | null },
+  timeZone: string,
+): { start: string; plannedStart?: string } {
+  const { status, plannedStart, closedAt } = job;
+  const dayOf = (at: string) => businessClock(new Date(at), timeZone).day;
+  return status === "done" && closedAt !== null && dayOf(closedAt) < dayOf(plannedStart)
+    ? { start: closedAt, plannedStart }
+    : { start: plannedStart };
+}
 
 /** The business's wall clock at `at`: its day (`yyyy-mm-dd`) and minutes since its midnight. */
 export function businessClock(at: Date, timeZone: string): { day: string; minute: number } {

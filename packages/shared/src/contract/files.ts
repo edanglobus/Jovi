@@ -5,6 +5,7 @@ import { z } from "zod";
 import { jobTechChanged, seenTechId } from "./jobs";
 import { definePage, pageTokenSchema } from "./page";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
+import { cleanLine } from "./text-inputs";
 
 const MB = 1024 * 1024;
 const imageTypes = ["image/jpeg", "image/png", "image/webp", "image/heic"] as const;
@@ -243,7 +244,7 @@ export const startBusinessLogo = defineRoute({
   params: logoParams,
   body: z.object({
     id: z.uuid().describe("Made in the browser, so a retry reuses it"),
-    fileName: z.string().trim().min(1).max(200),
+    fileName: cleanLine(z.string().trim().min(1).max(200)),
     mimeType: z.enum(logoTypes).describe("PNG or JPG only"),
     sizeBytes: z.int().min(1).max(businessLogoFile.maxBytes).describe("2 MB at most"),
   }),

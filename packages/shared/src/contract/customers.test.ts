@@ -43,6 +43,8 @@ describe("lookupCustomer contract", () => {
         pastJobCount: 3,
         lastAddress: null,
         email: null,
+        company: null,
+        properties: [],
         lastJobAmountCents: 18000,
       },
     };
@@ -61,6 +63,8 @@ describe("lookupCustomer contract", () => {
       pastJobCount: 2,
       lastAddress: null,
       email: null,
+      company: null,
+      properties: [],
     };
 
     const noDoneJob = customerLookupSchema.safeParse({ ...carla, lastJobAmountCents: null });
@@ -89,6 +93,7 @@ describe("searchCustomers contract (B105)", () => {
       id: CARLA,
       businessId: BUSINESS,
       name: null,
+      company: null,
       phone: "+15551234567",
       pastJobCount: 0,
       spentCents: 0,
@@ -108,8 +113,9 @@ describe("searchCustomers contract (B105)", () => {
       "/v1/customers/search",
       "signed_in",
     ]);
+    // B580 adds `order`, optional: left out, the list is as before.
     expect(Object.keys(searchCustomers.body.shape).sort()).toEqual(
-      ["businessId", "cursor", "limit", "q"].sort(),
+      ["businessId", "cursor", "limit", "order", "q"].sort(),
     );
     expect(searchCustomers.errors.map((e) => `${e.status} ${e.code}`)).toEqual([
       "400 validation_failed",
@@ -131,6 +137,8 @@ describe("customer email in customerSchema (B124)", () => {
     businessId: BUSINESS,
     phone: "+15551234567",
     name: "Carla",
+    company: null,
+    properties: [],
     pastJobCount: 2,
     lastAddress: null,
   };
@@ -145,6 +153,37 @@ describe("customer email in customerSchema (B124)", () => {
     expect(missing.error?.issues.map((issue) => issue.path.join("."))).toEqual(["email"]);
     expect(nullEmail.data).toMatchObject({ email: null });
     expect(saved.data).toMatchObject({ email: "carla@example.com" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+describe("emailAddedBy on the customer card (B596)", () => {
+  it("Given a card with no `emailAddedBy` (an older API), then the contract still takes it; given one, then it is kept", () => {
+    const older = {
+      id: CARLA,
+      businessId: BUSINESS,
+      phone: "+15551234567",
+      name: "Carla",
+      company: null,
+      properties: [],
+      pastJobCount: 2,
+      lastAddress: null,
+      email: "carla@example.com",
+      spentCents: 0,
+      lastJob: null,
+      createdAt: "2026-12-15T16:00:00.000Z",
+    };
+    const cards = [
+      older,
+      { ...older, emailAddedBy: null },
+      { ...older, emailAddedBy: { name: null } },
+      { ...older, emailAddedBy: { name: "Dani Reyes" } },
+    ];
+
+    const parsed = cards.map((card) => customerCardSchema.safeParse(card).data);
+
+    expect(parsed).toEqual(cards);
+    expect(Object.keys(customerSchema.shape)).not.toContain("emailAddedBy");
   });
 });
 
@@ -232,6 +271,12 @@ describe("editCustomer contract (B503)", () => {
     ["a name with a NUL", { name: "Car\u0000la" }],
     ["a name with a new line", { name: "Carla\nRuiz" }],
     ["an address with a NUL", { lastAddress: "9 Oak\u0000 Ave" }],
+    ["a company over 80 characters", { company: "a".repeat(81) }],
+    ["a property with no address", { properties: [{ label: "Building A", address: " " }] }],
+    [
+      "more than 100 properties",
+      { properties: Array.from({ length: 101 }, () => ({ label: null, address: "1 Main St" })) },
+    ],
     ["an address with a control character", { lastAddress: "9 Oak\u009f Ave" }],
   ])("Given %s, when the body is parsed, then it is refused", (_, fields) => {
     const good = edit({ name: "a".repeat(80), lastAddress: "a".repeat(300) });

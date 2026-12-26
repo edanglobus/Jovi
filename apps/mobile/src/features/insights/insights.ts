@@ -152,11 +152,11 @@ export const techPhoneOptions = (ask: OwnAsk & { techId: string }) => {
 
 export type OwnerRead = Read<OwnerInsights>;
 
-export const readOf = (query: {
-  data: OwnerRead["data"];
+export const readOf = <T>(query: {
+  data: Read<T>["data"];
   error: Error | null;
   isPending: boolean;
-}): OwnerRead => ({
+}): Read<T> => ({
   data: query.data,
   errorCode: query.error ? (codeOf(query.error) ?? "internal_error") : null,
   isPending: query.isPending,
@@ -290,6 +290,7 @@ function monthBody(data: OwnerInsights, stale: string | null) {
   const isEmpty = hasNoJobs(data);
   return {
     kind: "month" as const,
+    isRunning: data.isRunning,
     stale,
     kept: keptCard(data),
     numbers: isEmpty ? null : words.numberItems(data),

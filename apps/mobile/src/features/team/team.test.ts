@@ -180,9 +180,9 @@ describe("techs", () => {
     const rows = view.techs?.rows.map(({ name, line, percent }) => [name, line, percent]);
     expect(view.techs?.title).toBe("Techs");
     expect(rows).toEqual([
-      ["Dani Reyes", "(512) 555-0142", "35%"],
-      ["Mike Tan", "(512) 555-0178", "35%"],
-      ["Carlos Mendez", "(512) 555-0119", "40%"],
+      ["Dani Reyes", "512-555-0142", "35%"],
+      ["Mike Tan", "512-555-0178", "35%"],
+      ["Carlos Mendez", "512-555-0119", "40%"],
       ["Sam Ortiz", expect.stringContaining("Turned off"), "35%"],
     ]);
     expect(view.subtitle).toBe("Bright Home Services · 3 techs");
@@ -201,7 +201,7 @@ describe("techs", () => {
   it("Given a tech with no name, then their phone is the title", () => {
     const { techs } = readyView({ data: team({ members: [member(1, { name: null })] }) });
 
-    expect(techs?.rows.map(({ name }) => name)).toEqual(["(512) 555-0142"]);
+    expect(techs?.rows.map(({ name }) => name)).toEqual(["512-555-0142"]);
   });
 
   it('Given a tech with no phone, then the line is "Turned off" or nothing; given no name too, then the title is "No name"', () => {

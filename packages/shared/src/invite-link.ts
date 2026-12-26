@@ -18,6 +18,15 @@ export const inviteWebLink = (webAddress: string, token: string): string =>
 // Any https host: the token goes to our API only, whatever page the link names.
 const joinLink = /^(?:jovi:\/\/join|https:\/\/[^/?#\s]+\/join)#t=([^&]+)$/;
 
+// Only what a token is made of, so a full stop after the link is not part of it.
+const linkInText = /(?:jovi:\/\/join|https:\/\/[^/?#\s]+\/join)#t=[\w%-]+/;
+
+/** The token of the join link in a pasted text (the link, or the whole message), or null. */
+export const inviteTokenIn = (text: string): string | null => {
+  const link = linkInText.exec(text)?.[0];
+  return link === undefined ? null : inviteTokenFrom(link);
+};
+
 /** The token of a join link (either form), or null for any other URL. */
 export const inviteTokenFrom = (url: string): string | null => {
   const raw = joinLink.exec(url)?.[1];

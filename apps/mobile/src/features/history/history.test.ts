@@ -1,7 +1,13 @@
 // B27 acceptance, phone side: the logic the Month detail screen and the Export button call.
 // The API decides the list and the file; this builds the asks, the words and the states.
 // Spec: agent-os/specs/2026-12-15-0200-history-export
-import type { JobListItem, JobSearchPage, JobsExport, MonthInsights } from "@jovi/shared";
+import type {
+  JobListItem,
+  JobSearchPage,
+  JobSearchRow,
+  JobsExport,
+  MonthInsights,
+} from "@jovi/shared";
 import { PRODUCT_NAME, XLSX_MIME_TYPE } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -25,7 +31,7 @@ import {
 
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 
-const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
+const item = (parts: Partial<JobSearchRow> = {}): JobSearchRow => ({
   id: "0193b6a0-7c00-7000-8000-000000000101",
   businessId: BUSINESS,
   number: 1001,
@@ -42,6 +48,8 @@ const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
   amountCents: 18000,
   paymentMethod: "cash",
   unpaidInvoice: null,
+  quotedPriceCents: null,
+  notes: null,
   ...parts,
 });
 
@@ -101,6 +109,14 @@ describe("history list", () => {
       subtitle: "Maria Lopez · Mike · Nov 14",
       amount: "$180",
     });
+  });
+
+  it("Given a job done before its planned day, then its row says both days (B627)", () => {
+    const early = { ...(page().items[0] as JobListItem), plannedStart: "2026-11-17T18:00:00.000Z" };
+
+    const row = historyRow(early, ctx.timeZone);
+
+    expect(row.subtitle).toBe("Maria Lopez · Mike · Nov 14 · Originally Nov 17");
   });
 });
 

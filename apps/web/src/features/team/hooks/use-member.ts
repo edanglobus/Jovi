@@ -3,7 +3,7 @@
 // B469: the balance and today's jobs and a job of theirs in the same panel (use-tech-job.ts).
 // Each action reads the team again; a 403 or 404 hides the team, as a read's does.
 // The words and rules live in ../member.ts.
-import { codeOf, type JobListItem, type TeamMember } from "@jovi/shared";
+import { codeOf, isGoneCode, type JobListItem, type TeamMember } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
@@ -35,7 +35,7 @@ import {
   shareChoiceOf,
   withShare,
 } from "../member";
-import { type BalancesView, isGone } from "../team";
+import type { BalancesView } from "../team";
 import { type TechJobView, useTechJob } from "./use-tech-job";
 
 export type OpenJobs =
@@ -203,7 +203,7 @@ export function useMember(
     onError: (error, action) => {
       const code = codeOf(error) ?? "internal_error";
       if (action.businessId !== businessId) return;
-      if (isGone(code)) {
+      if (isGoneCode(code)) {
         // Access is gone: close and hide the team until Try again.
         close();
         onLost();

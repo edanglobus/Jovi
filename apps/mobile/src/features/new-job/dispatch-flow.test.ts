@@ -29,7 +29,7 @@ const JOB_TYPE = { jobType: outletRepair, can };
 
 const filled = (who: "all" | "pick" | "assign" | "self"): NewJobDraft => ({
   ...withWho(emptyDraft(JOB), who),
-  phone: "(555) 123-4567",
+  phone: "555-123-4567",
   street: "1 Main St",
   jobTypeId: OUTLET,
   ...(who === "assign" ? { assignTo: { id: MIKE, name: "Mike" } } : {}),

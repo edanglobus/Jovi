@@ -45,6 +45,8 @@ function setup(refuse = false) {
             last_address: "4 Pine St, Austin",
             job_count: 2,
             email: null,
+            company: null,
+            properties: [],
             last_job_amount_cents: null,
           },
         },
@@ -62,6 +64,8 @@ function setup(refuse = false) {
           last_address: "9 Oak Ave, Austin",
           job_count: 3,
           email: null,
+          company: null,
+          properties: [],
           last_job_amount_cents: 18000,
         },
       },
@@ -103,6 +107,8 @@ const carla = {
   name: "Carla",
   pastJobCount: 3,
   email: null,
+  company: null,
+  properties: [],
   lastAddress: "9 Oak Ave, Austin",
   lastJobAmountCents: 18000,
 };
@@ -234,12 +240,12 @@ describe("POST /v1/customers/{customerId}/erase", () => {
 // the database, and the answer.
 //
 // Database doors the builder must match:
-//   `select customers.search($1..$6) as answer`: $1 business uuid|null (null = every business
+//   `select customers.search($1..$7) as answer`: $1 business uuid|null (null = every business
 //   the caller may see), $2 term text|null (the trimmed q), $3 digits text|null (digits of q, only
 //   when q has 4 or more), $4 after_created ts|null, $5 after_id uuid|null, $6 page_size
-//   (limit + 1). Answers jsonb { items: [{ id, business_id, name, phone, past_job_count,
-//   spent_cents, last_address, last_job: { start, job_type } | null, created_at }], total } with
-//   up to page_size items (last_address and last_job: B105).
+//   (limit + 1), $7 by_last_job true|null (B580). Answers jsonb { items: [{ id, business_id, name, phone, past_job_count,
+//   spent_cents, last_address, last_job: { start, job_type } | null, created_at, at }], total } with
+//   up to page_size items (last_address and last_job: B105; at, where the row stands: B580).
 //   `select customers.by_id($1, $2) as answer`: $1 business, $2 customer. Answers
 //   { outcome: "found", id, business_id, phone, name, last_address, job_count, email, spent_cents,
 //   last_job: { start, job_type } | null, created_at } (the last three: B502, as in
@@ -289,12 +295,14 @@ describe("customer history (B25)", () => {
     id: customerId(n),
     business_id: BUSINESS,
     name: "Maria Lopez",
+    company: null,
     phone: "+15551234567",
     past_job_count: 4,
     spent_cents: 22550,
     last_address: "2100 Ross Ave",
     last_job: { start: "2026-12-11T16:00:00.123456+00:00", job_type: "Lockout" },
     created_at: createdOf(n),
+    at: createdOf(n),
     ...more,
   });
 
@@ -307,9 +315,12 @@ describe("customer history (B25)", () => {
     last_address: "2100 Ross Ave",
     job_count: 4,
     email: null,
+    company: null,
+    properties: [],
     spent_cents: 22550,
     last_job: { start: "2026-12-11T16:00:00.123456+00:00", job_type: "Lockout" },
     created_at: createdOf(1),
+    email_added_by: null,
   });
 
   function setup(rows: Record<string, unknown>[] = [row(1)], total = rows.length) {
@@ -346,6 +357,29 @@ describe("customer history (B25)", () => {
   const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
 
   describe("POST /v1/customers/search", () => {
+    // Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580)
+    it("Given another word in `order`, then 400 `validation_failed` on `order`", async () => {
+      const { search, db } = setup();
+
+      const response = await search({ order: "newest" });
+
+      const { error } = (await response.json()) as ApiError;
+      expect(response.status).toBe(400);
+      expect(error.code).toBe("validation_failed");
+      expect(JSON.stringify(error)).toContain('"order"');
+      expect(db.calls).toEqual([]);
+    });
+
+    it("Given a member without `customer.view`, when they ask for the customers by last job, then 403; given a business they are not in, then 404", async () => {
+      const { search, db } = setup();
+
+      const member = await search({ businessId: BUSINESS, order: "last_job" }, "mike");
+      const stranger = await search({ businessId: OTHER_BUSINESS, order: "last_job" });
+
+      expect([member.status, stranger.status]).toEqual([403, 404]);
+      expect(db.calls).toEqual([]);
+    });
+
     it("given an owner with customers, when they list with no search, then they get their business's customers newest first, `limit` per page, and `nextCursor` reads the next page with no customer twice or missing; the last page has `nextCursor` null", async () => {
       const { search, db } = setup([row(1), row(2), row(3)]);
 
@@ -358,6 +392,7 @@ describe("customer history (B25)", () => {
         id: customerId(1),
         businessId: BUSINESS,
         name: "Maria Lopez",
+        company: null,
         phone: "+15551234567",
         pastJobCount: 4,
         spentCents: 22550,
@@ -594,9 +629,12 @@ describe("customer history (B25)", () => {
         lastAddress: "2100 Ross Ave",
         pastJobCount: 4,
         email: null,
+        company: null,
+        properties: [],
         spentCents: 22550,
         lastJob: { start: "2026-12-11T16:00:00.123Z", jobType: "Lockout" },
         createdAt: "2026-12-14T19:00:00.123Z",
+        emailAddedBy: null,
       });
       expect(db.calls[0]?.text).toContain("customers.by_id(");
       expect(db.calls[0]?.params).toEqual([BUSINESS, MARIA]);
@@ -719,9 +757,12 @@ describe("customer email (B124)", () => {
     job_count: 1,
     last_job_amount_cents: null,
     email,
+    company: null,
+    properties: [],
     spent_cents: 0,
     last_job: null,
     created_at: "2026-12-14T19:00:00.123456+00:00",
+    email_added_by: null,
   });
 
   /** customers.find_by_phone and customers.by_id both answer Dana with this email. */

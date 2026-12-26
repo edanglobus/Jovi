@@ -3,6 +3,7 @@
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago. Design: design/v4/side-panel/web-customer.png.
 import { DRAWER_ROOM } from "@jovi/ui/web";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fill } from "../../../test/close-job.fake";
 import {
   A,
   api,
@@ -68,6 +69,47 @@ async function openSarah() {
   await pressRow("Sarah Miller");
 }
 
+// Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+describe("who added the customer's email", () => {
+  async function detailsWith(emailAddedBy: { name: string | null } | null | undefined) {
+    world.customers = [customer({ email: "sarah@example.com", emailAddedBy })];
+    await openSarah();
+    return words(section("Details"));
+  }
+
+  it.each([
+    ["`emailAddedBy` has a name", { name: "Dani Reyes" }, "Added by Dani Reyes"],
+    ["its name is null", { name: null }, "Added by Removed person"],
+  ])(
+    "Given %s, when the panel opens, then Details shows under the email who added it",
+    async (_, by, line) => {
+      const details = await detailsWith(by);
+
+      expect(details.replace(/\s+/g, "")).toContain(`sarah@example.com${line}`.replace(/\s+/g, ""));
+      expect(details).toContain(line);
+    },
+  );
+
+  it("Given it is null or missing, then the email stands alone", async () => {
+    const named = await detailsWith({ name: "Dani Reyes" });
+    const alone = [await detailsWith(null), await detailsWith(undefined)];
+
+    expect(named).toContain("Added by");
+    for (const details of alone) expect(details).toMatch(/Email ?sarah@example\.com$/);
+  });
+
+  it("Given Olive saves another email in the panel, then the line is gone", async () => {
+    const before = await detailsWith({ name: "Dani Reyes" });
+
+    await press(inDialog("Edit"));
+    await fill("Email", "real@example.com");
+    await press(inDialog("Save changes"));
+
+    expect(before).toContain("Added by Dani Reyes");
+    expect(words(section("Details"))).toMatch(/Email ?real@example\.com$/);
+  });
+});
+
 describe("the customer panel", () => {
   it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, the phone, and Call, Text and Map with the right links', async () => {
     await openSarah();
@@ -76,12 +118,12 @@ describe("the customer panel", () => {
 
     expect(dialog()?.getAttribute("role")).toBe("region");
     expect(title()).toBe("Sarah Miller");
-    expect(panelText()).toMatch(/^Customer ?Sarah Miller ?\(512\) 201-4410/);
+    expect(panelText()).toMatch(/^Customer ?Sarah Miller ?512-201-4410/);
     expect([href("Call"), href("Text")]).toEqual([`tel:${SARAH_PHONE}`, `sms:${SARAH_PHONE}`]);
     expect(href("Map")).toMatch(/^https:.*maps/);
     expect(decodeURIComponent(href("Map"))).toContain(SARAH_ADDRESS);
     expect(words(section("Details"))).toContain(`Address ${SARAH_ADDRESS}`);
-    expect(link("(512) 201-4410")?.getAttribute("href")).toBe(`tel:${SARAH_PHONE}`);
+    expect(link("512-201-4410")?.getAttribute("href")).toBe(`tel:${SARAH_PHONE}`);
   });
 
   it("Given a customer with no address, then there is no Map and no Address", async () => {
@@ -98,7 +140,7 @@ describe("the customer panel", () => {
   it("Given `searchJobs` totals of 4 jobs and 68000 cents, then it reads Spent with you $680.00 and Jobs 4, from the page business's totals", async () => {
     api.answers.searchJobs = () =>
       ok({
-        items: designJobs(),
+        items: designJobs().map((row) => ({ ...row, notes: null })),
         nextCursor: null,
         totals: [
           { businessId: B, jobs: 9, amountCents: 99_900, unpaidCents: 0 },
@@ -202,7 +244,7 @@ describe("the customer panel", () => {
       title: "Sarah Miller",
       call: true,
       details: true,
-      footer: ["New job for Sarah"],
+      footer: ["Edit", "New job for Sarah"],
       money: false,
     });
     expect(jobRows("Jobs")).toHaveLength(4);
@@ -262,7 +304,7 @@ describe("New job for this customer", () => {
 
     await press(inDialog("New job for Sarah"));
 
-    expect(input("phone")?.value).toBe("(512) 201-4410");
+    expect(input("phone")?.value).toBe("512-201-4410");
     expect(input("customerName")?.value).toBe("Sarah Miller");
     expect(input("address")?.value).toBe(SARAH_ADDRESS);
     for (const at of [url(), window.location.href]) {
@@ -274,10 +316,10 @@ describe("New job for this customer", () => {
     world.customers = [customer({ name: null })];
     await openPage("/customers");
 
-    await pressRow("(512) 201-4410");
+    await pressRow("512-201-4410");
 
     expect(title()).toBe("No name");
-    expect(footerButtons()).toEqual(["New job for this customer"]);
+    expect(footerButtons()).toEqual(["Edit", "New job for this customer"]);
   });
 
   it("Given no `job.create` in this business, then there is no such button", async () => {
@@ -287,9 +329,9 @@ describe("New job for this customer", () => {
     // Held in another business only.
     await setBusinesses({ [A]: without("job.create"), [B]: ["job.create"] });
 
-    expect(withIt).toEqual(["New job for Sarah"]);
+    expect(withIt).toEqual(["Edit", "New job for Sarah"]);
     expect(title()).toBe("Sarah Miller");
-    expect(footerButtons()).toEqual([]);
+    expect(footerButtons()).toEqual(["Edit"]);
   });
 
   it("Given New job is closed with Escape, then the customer's panel is still open", async () => {

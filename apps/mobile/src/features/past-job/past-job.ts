@@ -7,6 +7,7 @@ import {
   formatTime,
   getJobClosePhoto,
   type JobDetail,
+  shownStart,
   valueOrThrow,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -31,14 +32,27 @@ export interface PastJobHeader {
   note: string;
 }
 
+/** Adds "Originally scheduled for Dec 27" when it was done on an earlier day (B627). */
+function withPlan(line: string, job: JobDetail, closedAt: string | null, timeZone: string): string {
+  if (job.scheduledAt === null) return line;
+  const { plannedStart } = shownStart(
+    { status: job.status, plannedStart: job.scheduledAt, closedAt },
+    timeZone,
+  );
+  return plannedStart
+    ? t("pastJob.originally", { line, date: dayOf(plannedStart, timeZone) })
+    : line;
+}
+
 /** The close is the timeline entry that moved the job to done (the newest one). */
 export function pastJobHeader(job: JobDetail, timeZone: string): PastJobHeader {
   const close = job.timeline.findLast((entry) => entry.toStatus === "done");
   const day = close ? dayOf(close.at, timeZone) : "";
+  const line = close?.byName
+    ? t("pastJob.closedBy", { day, name: close.byName })
+    : t("pastJob.closed", { day });
   return {
-    closedLine: close?.byName
-      ? t("pastJob.closedBy", { day, name: close.byName })
-      : t("pastJob.closed", { day }),
+    closedLine: withPlan(line, job, close?.at ?? null, timeZone),
     title: titleOf(job),
     note: t("pastJob.readOnly"),
   };

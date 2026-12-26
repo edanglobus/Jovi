@@ -1,7 +1,8 @@
 // The live dashboard's rules (B122): how often to poll, when a job change asks the board again,
 // and when the watch going live asks once. Pure: the hook keeps the clock and the timers.
+import { isGoneCode } from "@jovi/shared";
 import type { LiveStatus } from "../auth";
-import { lostAccess, refreshEvery } from "./dashboard";
+import { refreshEvery } from "./dashboard";
 
 /** While live, a slow check still catches changes that send no event (deletes, offers, gaps). */
 export const DASHBOARD_LIVE_CHECK_MS = 60_000;
@@ -29,7 +30,7 @@ export type JobChangeAsk =
 export function onJobChange(
   view: Shown & { now: number; lastAskAt: number | null; pendingAt: number | null },
 ): JobChangeAsk {
-  if (lostAccess(view.errorCode)) return { ask: "no" };
+  if (isGoneCode(view.errorCode)) return { ask: "no" };
   if (!view.visible) return { ask: "when_visible" };
   if (view.pendingAt !== null) return { ask: "no" };
   if (view.lastAskAt === null || view.now - view.lastAskAt >= DASHBOARD_EVENT_GAP_MS) {

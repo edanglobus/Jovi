@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../../test/auth.fake";
 import { createDeviceId } from "./device-id";
 import { deviceStorage } from "./device-storage";
-import { linePlace, logIn, type ResetCodeStep, saveNewPassword } from "./password-steps";
+import {
+  askResetCode,
+  linePlace,
+  logIn,
+  type ResetCodeStep,
+  saveNewPassword,
+} from "./password-steps";
 import type { WebSessionAdopter } from "./supabase-auth-client";
 
 const FORM = { name: "owner@example.com", password: "a-good-password-1" };
@@ -170,5 +176,43 @@ describe("linePlace (B449)", () => {
     [null, "form"],
   ] as const)("Given the line %s, then it shows at the %s", (line, place) => {
     expect(linePlace(line)).toBe(place);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595): the login name.
+describe("odd characters in the login name (B595)", () => {
+  it("Given a login name with an odd character, when the person logs in, asks for a reset code or saves a new password, then the name sent is clean", async () => {
+    const { api } = fakeApi();
+    const { adopter } = fakeAdopter();
+    const name = " sam\tlee \ud83d";
+    const step: ResetCodeStep = {
+      step: "reset_code",
+      name,
+      sentAt: new Date(),
+      digits: "123456",
+      codeError: false,
+      error: null,
+    };
+    const deviceId = { get: () => null };
+
+    await logIn(api, adopter, { ...FORM, name });
+    await askResetCode(api, name, new Date());
+    await saveNewPassword(api, adopter, step, "red-truck-locks-77", { deviceId });
+
+    const sent = vi.mocked(api.call).mock.calls.map((call) => JSON.stringify(call[1]));
+    expect(sent).toEqual(Array(3).fill(expect.stringContaining('"name":"sam lee"')));
+  });
+
+  it("Given a login name of odd characters only, when Log in or Email me a code is pressed, then nothing is sent and it says the name is missing", async () => {
+    const { api } = fakeApi();
+    const { adopter } = fakeAdopter();
+    const name = "\u0007\ud83d";
+
+    const loggedIn = await logIn(api, adopter, { ...FORM, name });
+    const asked = await askResetCode(api, name, new Date());
+
+    expect(api.call).not.toHaveBeenCalled();
+    expect(loggedIn).toEqual({ step: "password", error: "logIn.password.nameMissing" });
+    expect(asked).toEqual({ error: "logIn.password.nameMissing" });
   });
 });

@@ -67,6 +67,7 @@ beforeEach(async () => {
   setUnsentSource({
     read: async () => NOTHING,
     drop: async () => undefined,
+    tidy: async () => undefined,
     readAll: async () => ({ waiting: NOTHING, refused: NOTHING, broken: false }),
   });
   api = fakeRoutes({

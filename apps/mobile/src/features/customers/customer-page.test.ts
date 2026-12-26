@@ -3,7 +3,19 @@ import { callUrl } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backToFront, leave, open, seen, settle, start } from "../../../test/screen.fake";
 import CustomerRoute from "../../app/customers/[customerId]";
-import { A, B, bad, card, fakeApi, job, jobsGood, MARIA, NOW, OWNER } from "./fake-customers";
+import {
+  A,
+  B,
+  bad,
+  card,
+  fakeApi,
+  job,
+  jobsGood,
+  MARIA,
+  NOW,
+  never,
+  OWNER,
+} from "./fake-customers";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
 vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
@@ -130,7 +142,7 @@ describe("the customer", () => {
     const full = await openMaria();
 
     const rows = [
-      full.reads("Phone", "(555) 123-4567"),
+      full.reads("Phone", "555-123-4567"),
       full.reads("Email", "maria@example.com"),
       full.reads("Address", "2100 Ross Ave"),
     ];
@@ -140,9 +152,35 @@ describe("the customer", () => {
     await leave();
     api.world.customer = card({ email: null, lastAddress: null });
     const bare = await openMaria();
-    expect(bare.reads("Phone", "(555) 123-4567")).toBe(true);
+    expect(bare.reads("Phone", "555-123-4567")).toBe(true);
     expect(bare.words()).not.toContain("Email");
     expect(bare.words()).not.toContain("Address");
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by (B596)
+  it.each([
+    ["Dani Reyes", "Email, added by Dani Reyes"],
+    [null, "Email, added by Removed person"],
+  ])(
+    'Given `emailAddedBy` has a name (%s), then the email\'s label is "%s"',
+    async (name, label) => {
+      api.world.customer = card({ emailAddedBy: { name } });
+
+      const page = await openMaria();
+
+      expect(page.reads(label, "maria@example.com")).toBe(true);
+      expect(page.words()).not.toContain("Email");
+    },
+  );
+
+  it('Given `emailAddedBy` is null or missing, then the label is "Email"', async () => {
+    for (const parts of [{ emailAddedBy: null }, {}]) {
+      api.world.customer = card(parts);
+      const page = await openMaria();
+
+      expect(page.reads("Email", "maria@example.com")).toBe(true);
+      await leave();
+    }
   });
 
   it("Given a customer with more jobs than one page, when the list is scrolled, then the rest load, and a job on both pages shows once", async () => {
@@ -206,6 +244,84 @@ describe("the customer", () => {
     expect(api.asked("getCustomer")).toHaveLength(customerAsks);
     expect(api.jobAsks()).toHaveLength(2);
     expect(titles(page)).toEqual(["Lockout · #1042"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580, B600)
+describe("the customer's jobs in their history", () => {
+  const cardTitles = (page: Awaited<ReturnType<typeof openMaria>>) =>
+    [...page.parts("CardPart"), ...page.parts("GroupCard")].map((part) => part.title);
+
+  it('Given an open job quoted $130, a done one of $185 and a canceled one, then the rows of the customer end with "Quote $130", "$185" and nothing; an open job with no quote ends with nothing', async () => {
+    api.world.jobs = [
+      job(1042, { status: "accepted", amountCents: null, quotedPriceCents: 13000 }),
+      job(1041, { quotedPriceCents: null }),
+      job(1040, { status: "canceled", amountCents: null }),
+      job(1039, { status: "new", amountCents: null }),
+    ];
+
+    const page = await openMaria();
+
+    expect(page.rows().map((row) => row.end)).toEqual(["Quote $130", "$185", undefined, undefined]);
+  });
+
+  it("Given a job with notes, then they stand under its line; given none, the row is as before", async () => {
+    api.world.jobs = [job(1042, { notes: "Gate code 4411\nRing twice" }), job(1041)];
+
+    const page = await openMaria();
+
+    expect(page.rows().map((row) => row.line)).toEqual([
+      "Today, Dani, Done\nGate code 4411\nRing twice",
+      "Today, Dani, Done",
+    ]);
+  });
+
+  it('Given 30 jobs on two pages, then each is its own item of the list, in one card that says "Jobs" and "Newest first" once, at its first row', async () => {
+    const jobs = [...Array(30).keys()].map((i) => job(1100 - i));
+    api.jobsAnswer((input) =>
+      input.body?.cursor ? jobsGood(jobs.slice(25)) : jobsGood(jobs.slice(0, 25), "page-2"),
+    );
+    const page = await openMaria();
+
+    page.scrollToEnd();
+    await settle();
+
+    expect(page.rows()).toHaveLength(30);
+    expect(page.listItems()).toBe(30);
+    const parts = page.parts("CardPart");
+    expect(parts.map((part) => [part.title, part.count, part.isFirst, part.isLast])).toEqual(
+      jobs.map((_, i) => [
+        i === 0 ? "Jobs" : undefined,
+        i === 0 ? "Newest first" : undefined,
+        i === 0,
+        i === 29,
+      ]),
+    );
+    expect(cardTitles(page).filter((title) => title === "Jobs")).toHaveLength(1);
+    expect(page.words().filter((word) => word === "Newest first")).toHaveLength(1);
+  });
+
+  it("Given the jobs load, fail, or there are none, then the card says so as before, and Try again asks only for the jobs", async () => {
+    api.jobsAnswer(() => jobsGood([]));
+    const none = await openMaria();
+    expect(none.words()).toContain("No jobs yet");
+    expect(cardTitles(none)).toContain("Jobs");
+
+    await leave();
+    api.jobsAnswer(() => bad("service_unavailable"));
+    const failed = await openMaria();
+    expect(failed.words()).toContain("The jobs couldn't load.");
+    expect(cardTitles(failed)).toContain("Jobs");
+    const [customerAsks, jobAsks] = [api.asked("getCustomer").length, api.jobAsks().length];
+    await failed.press("Try again");
+    expect(api.asked("getCustomer")).toHaveLength(customerAsks);
+    expect(api.jobAsks()).toHaveLength(jobAsks + 1);
+
+    await leave();
+    api.jobsAnswer(never);
+    const loading = await openMaria();
+    expect(loading.words()).toContain("Loading jobs…");
+    expect(cardTitles(loading)).toContain("Jobs");
   });
 });
 

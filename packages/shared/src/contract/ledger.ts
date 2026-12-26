@@ -346,7 +346,108 @@ export const listFixRequests = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-25-2330-jobs-to-settle (B669). Reads only, writes nothing.
+/** At most this many jobs come with one group; `jobCount` says how many there are. */
+export const MAX_SETTLE_GROUP_JOBS = 50;
+
+export const settleSides = ["business", "tech", "customer"] as const;
+
+export const jobToSettleSchema = z.object({
+  jobId: z.uuid(),
+  jobNumber: z.int().describe("Shown as #1042"),
+  jobTypeName: z.string(),
+  customerName: z
+    .string()
+    .nullable()
+    .describe("null when the customer was erased, or without customer.view"),
+  address: z.string().nullable().describe("null when customerName is hidden or erased"),
+  closedAt: z.iso.datetime().describe("The job's day"),
+  techId: z.uuid().nullable().describe("Who did the job, in both kinds of group"),
+  techName: z.string().nullable().describe("null when removed"),
+  techPercent: z
+    .int()
+    .nullable()
+    .describe("What the tech keeps; null on an owner's job with no split, or without job.view_all"),
+  settledAt: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "In the customers group, when the job was settled up with its tech; null while that is open, and on a job with no split",
+    ),
+  bothOpen: z
+    .boolean()
+    .describe("Open with the tech and with the customer: in both groups. false without job.close"),
+  cents: z
+    .int()
+    .describe(
+      "In a tech group, the sum of the job's open entries (positive: the business owes the tech). In the customers group, the invoice total",
+    ),
+  owes: z.enum(settleSides).nullable().describe("Who owes this amount; null when it is 0"),
+  invoice: z
+    .object({
+      id: z.uuid(),
+      number: z.int(),
+      days: z.int().min(0).describe("Business days since it was sent; 0 today"),
+    })
+    .nullable()
+    .describe("The unpaid invoice, in the customers group only"),
+});
+export type JobToSettle = z.infer<typeof jobToSettleSchema>;
+
+export const settleGroupSchema = z.object({
+  kind: z.string().describe("customers or tech. An app skips a kind it doesn't know"),
+  techId: z.uuid().nullable().describe("null unless the group is a tech"),
+  techName: z.string().nullable(),
+  totalCents: z
+    .int()
+    .describe(
+      "A tech: the balance, as listBalances (positive: the business owes the tech). Customers: what they owe",
+    ),
+  jobCount: z.int().min(0).describe("Every job of the group, also past the ones listed"),
+  settledAt: z.iso.datetime().nullable().describe("The tech's last settle-up; null when none yet"),
+  jobs: z
+    .array(jobToSettleSchema)
+    .max(MAX_SETTLE_GROUP_JOBS)
+    .describe("Customers: oldest invoice first. A tech: newest job first"),
+});
+export type SettleGroup = z.infer<typeof settleGroupSchema>;
+
+export const jobsToSettleSchema = z.object({
+  counts: z.object({
+    all: z.int().min(0).describe("Different jobs: one open with both sides counts once"),
+    techs: z.int().min(0),
+    customers: z.int().min(0),
+  }),
+  totals: z.object({
+    techsOweCents: z.int().min(0),
+    youOweCents: z.int().min(0),
+    customersOweCents: z
+      .int()
+      .min(0)
+      .nullable()
+      .describe("null without job.close: the customers group is left out"),
+  }),
+  groups: z
+    .array(settleGroupSchema)
+    .describe("Customers first, then techs by the size of the balance. Empty: all settled"),
+});
+export type JobsToSettle = z.infer<typeof jobsToSettleSchema>;
+
+export const getJobsToSettle = defineRoute({
+  id: "getJobsToSettle",
+  method: "get",
+  path: "/v1/jobs-to-settle",
+  tag: "ledger",
+  summary:
+    "Every job with open money in one business, grouped by who owes: customers, then each tech. The customers group needs job.close",
+  access: "balance.view_all",
+  query: z.object({ businessId: z.uuid() }),
+  response: { status: 200, schema: jobsToSettleSchema },
+  errors: [{ status: 400, code: "validation_failed", when: "A field is wrong" }, notFound],
+});
+
 export const ledgerRoutes = [
+  getJobsToSettle,
   listBalances,
   listLedgerEntries,
   closeSettlement,

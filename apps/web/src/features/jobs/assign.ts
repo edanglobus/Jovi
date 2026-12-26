@@ -15,6 +15,7 @@ import {
 import { t } from "../../i18n";
 import {
   assignErrorReason,
+  offThroughText,
   busyText as sharedBusy,
   mainButton as sharedButton,
   timeText,
@@ -95,6 +96,7 @@ function timeWords(tech: FreeTech, timeZone: string): string {
       ? t("calendar.assign.freeUntil", { time: time(new Date(tech.freeUntil)) })
       : t("calendar.assign.free");
   }
+  if (tech.offUntil) return offThroughText(tech.offUntil);
   const ends = tech.clashes.map(({ start, minutes }) => Date.parse(start) + minutes * MINUTE_MS);
   return ends.length > 0
     ? t("jobs.who.busyUntil", { time: time(new Date(Math.max(...ends))) })

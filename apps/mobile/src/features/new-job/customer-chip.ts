@@ -15,7 +15,8 @@ function pastJobsText(customer: CustomerLookup): string {
 export function customerChipText(customer: CustomerLookup): string {
   if (customer.pastJobCount === 0) return t("newJob.newCustomer");
   const jobs = pastJobsText(customer);
-  return customer.name ? t("newJob.knownCustomer", { name: customer.name, jobs }) : jobs;
+  const name = customer.name ?? customer.company;
+  return name ? t("newJob.knownCustomer", { name, jobs }) : jobs;
 }
 
 /**

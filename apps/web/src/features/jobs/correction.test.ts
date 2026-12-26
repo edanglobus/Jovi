@@ -124,6 +124,11 @@ describe("job drawer correction", () => {
     expect(correctionErrorText("not_found")).toBe("This job can't be corrected now.");
     expect(correctionErrorText("permission_denied")).toBe("This job can't be corrected now.");
     expect(correctionErrorText("internal_error")).toBe("The correction didn't save. Try again.");
+    for (const noAnswer of ["service_unavailable", null]) {
+      expect(correctionErrorText(noAnswer)).toBe(
+        "We can't tell if this worked. Check your connection and try again.",
+      );
+    }
   });
 });
 

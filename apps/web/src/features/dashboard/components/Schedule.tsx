@@ -2,20 +2,29 @@ import type { Board } from "@jovi/shared";
 import { Badge, Button, ButtonLink, EmptyRow, GroupCard, HourLines, ListRow } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { hourLabel } from "../../calendar";
+import type { CloseRights } from "../../jobs";
 import { AppLink } from "../../ui";
 import type { ScheduleView } from "../dashboard";
+import type { OpenTodayJob } from "../hooks/use-today-job";
 import { scheduleRows } from "../today";
+import { CloseButton } from "./CloseButton";
 
-/** The day's jobs by start. Rows are read-only; its own read, so its own loading and error. */
+/** The day's jobs by start; a row opens its job. Its own read, so its own loading and error. */
 export function Schedule({
   board,
   schedule,
+  now,
+  canClose,
+  onOpenJob,
   onRetry,
   canAdd,
   onFirstJob,
 }: {
   board: Board;
   schedule: ScheduleView;
+  now: Date;
+  canClose: CloseRights;
+  onOpenJob: OpenTodayJob;
   onRetry: () => void;
   /** The person may add a job, so the calendar's free times open New job. */
   canAdd: boolean;
@@ -23,7 +32,8 @@ export function Schedule({
   onFirstJob: (() => void) | null;
 }) {
   const label = t("dashboard.schedule.openCalendar");
-  const rows = schedule.show === "ready" ? scheduleRows(schedule.calendar, board) : [];
+  const rows =
+    schedule.show === "ready" ? scheduleRows(schedule.calendar, board, canClose, now) : [];
   return (
     <GroupCard
       title={t("dashboard.schedule")}
@@ -57,7 +67,15 @@ export function Schedule({
           bar={row.dot.tone}
           title={row.title}
           line={row.line || undefined}
-          end={<Badge {...row.dot}>{row.status}</Badge>}
+          onOpen={() => onOpenJob(row.id)}
+          end={
+            <>
+              <Badge {...row.dot}>{row.status}</Badge>
+              {row.canClose ? (
+                <CloseButton title={row.title} onClick={() => onOpenJob(row.id, "close")} />
+              ) : null}
+            </>
+          }
           amount={row.price}
         />
       ))}

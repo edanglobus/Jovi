@@ -212,6 +212,7 @@ const teamRows = [
     percent_in_use: 35,
     open_jobs: 0,
     login_email: "olive@keypro.test",
+    notes: null,
   },
   {
     user_id: ANN,
@@ -226,6 +227,7 @@ const teamRows = [
     percent_in_use: 40,
     open_jobs: 3,
     login_email: "ann@keypro.test",
+    notes: null,
   },
   {
     user_id: ZED,
@@ -240,6 +242,7 @@ const teamRows = [
     percent_in_use: 35,
     open_jobs: 1,
     login_email: null,
+    notes: null,
   },
 ];
 
@@ -281,6 +284,7 @@ describe("GET /v1/members", () => {
           percentInUse: 35,
           openJobs: 0,
           loginEmail: "olive@keypro.test",
+          notes: null,
         },
         {
           userId: ANN,
@@ -295,6 +299,7 @@ describe("GET /v1/members", () => {
           percentInUse: 40,
           openJobs: 3,
           loginEmail: "ann@keypro.test",
+          notes: null,
         },
         {
           userId: ZED,
@@ -309,6 +314,7 @@ describe("GET /v1/members", () => {
           percentInUse: 35,
           openJobs: 1,
           loginEmail: null,
+          notes: null,
         },
       ],
     });

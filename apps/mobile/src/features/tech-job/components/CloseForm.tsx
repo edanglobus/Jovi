@@ -56,31 +56,38 @@ function Done({ page }: { page: ClosePage }) {
   const waits = photoWaitsNote(page);
   return (
     <>
-      <PaidCard form={form} disabled={sending} onChange={setForm} />
+      <PaidCard form={form} techName={page.techName} disabled={sending} onChange={setForm} />
       <GroupCard>
         <PartsRow page={page} />
         <PhotoRow page={page} />
       </GroupCard>
       {waits ? <FormNote>{waits}</FormNote> : null}
-      <SplitCard view={preview.view} onRetry={preview.retry} />
-      {/* N.3: for the receipt and review request (B133). */}
-      <Input
-        label={t("close.email.label")}
-        hint={t("close.email.hint")}
-        value={form.email}
-        onChangeText={(email) => setForm({ ...form, email })}
-        placeholder={t("close.email.placeholder")}
-        {...(emailProblem(form.email) && { error: t("newJob.problem.emailInvalid") })}
-        disabled={sending}
-        keyboardType="email-address"
-        textContentType="emailAddress"
-        autoComplete="email"
-        autoCapitalize="none"
-        autoCorrect={false}
-        maxLength={254}
-        ltr
-      />
+      <SplitCard view={preview.view} techName={page.techName} onRetry={preview.retry} />
+      {page.techName ? null : <Email page={page} />}
     </>
+  );
+}
+
+/** N.3: for the receipt and review request (B133). An owner sets it on the customer, as on the web. */
+function Email({ page }: { page: ClosePage }) {
+  const { form, setForm, sending } = page;
+  return (
+    <Input
+      label={t("close.email.label")}
+      hint={t("close.email.hint")}
+      value={form.email}
+      onChangeText={(email) => setForm({ ...form, email })}
+      placeholder={t("close.email.placeholder")}
+      {...(emailProblem(form.email) && { error: t("newJob.problem.emailInvalid") })}
+      disabled={sending}
+      keyboardType="email-address"
+      textContentType="emailAddress"
+      autoComplete="email"
+      autoCapitalize="none"
+      autoCorrect={false}
+      maxLength={254}
+      ltr
+    />
   );
 }
 
@@ -131,9 +138,9 @@ function Footer({
   );
 }
 
-function problemOf({ outcome, partWaits }: ClosePage): string | null {
+function problemOf({ outcome, partWaits, techName }: ClosePage): string | null {
   if (partWaits) return t("close.partWaits");
-  if (outcome?.kind === "changed") return t("close.changed");
+  if (outcome?.kind === "changed") return t(techName ? "close.owner.changed" : "close.changed");
   if (outcome?.kind === "offline") return t("close.offline");
   return outcome?.kind === "failed" ? errorMessage(outcome.error) : null;
 }

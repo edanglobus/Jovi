@@ -1,8 +1,14 @@
 // The web's notification center (F17, B303): row words, time words and an export row's state.
 // The API decides who gets what and every export state; this only shows it.
 // Spec: agent-os/specs/2026-12-21-0026-web-big-export-queue
-import { type ClientListedNotification, EXPORT_KEEP_DAYS, type SavedExport } from "@jovi/shared";
+import {
+  type ClientListedNotification,
+  EXPORT_KEEP_DAYS,
+  isGoneCode,
+  type SavedExport,
+} from "@jovi/shared";
 import { t } from "../../i18n";
+import { jobHref } from "../ui";
 
 // One locale until the web picks one per user.
 const LOCALE = "en-US";
@@ -27,25 +33,35 @@ export function timeText(createdAt: string, now: Date): string {
 }
 
 /** A row's words and whether it offers Download. */
-export type RowView = { title: string; line: string; download: boolean };
+export type RowView = { title: string; line: string; download: boolean; hint?: string };
 
 /** A row of a category with no button: its words, then the job and business it is about. */
 export function plainRow(item: ClientListedNotification): RowView {
+  const added = item.category === "job_added" ? item.addedJob : null;
   return {
-    title: t(`notifications.category.${item.category}`),
+    title: added?.techName
+      ? t("notifications.addedBy", { name: added.techName })
+      : t(`notifications.category.${item.category}`),
     line: item.jobTitle
       ? t("notifications.jobLine", { job: item.jobTitle, business: item.businessName })
       : item.businessName,
     download: false,
+    ...(added?.customerHasOpenJob && { hint: t("notifications.hasOpenJob") }),
   };
 }
+
+/** Where a press on the row goes: the job a tech added, when Jobs shows its business; else null (B438). */
+export const rowHref = (
+  { category, addedJob, jobId, businessId }: ClientListedNotification,
+  shownBusiness: string | null,
+): string | null =>
+  category === "job_added" && addedJob && jobId && businessId === shownBusiness
+    ? jobHref(jobId)
+    : null;
 
 /** The export a row is about, when it is an `export_ready` row with one. */
 export const exportOf = (item: ClientListedNotification) =>
   item.category === "export_ready" ? item.exportId : null;
-
-// Not yours, not in this business, or gone: the API answers the same for each (B173).
-const GONE = new Set(["not_found", "permission_denied"]);
 
 /**
  * An export row from its export's read: ready with Download, expired, gone, or still asking.
@@ -56,7 +72,8 @@ export function exportRow(read: {
   errorCode: string | null;
   noFile?: boolean;
 }) {
-  if (read.errorCode !== null && GONE.has(read.errorCode)) {
+  // Not yours, not in this business, or gone: the API answers the same for each (B173).
+  if (isGoneCode(read.errorCode)) {
     return { title: t("notifications.exportGone"), line: "", download: false };
   }
   if (read.errorCode !== null) {

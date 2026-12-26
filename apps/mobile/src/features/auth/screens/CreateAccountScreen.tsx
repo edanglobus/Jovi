@@ -1,4 +1,4 @@
-import { Button, FormNote, Input } from "@jovi/ui";
+import { Button, FormNote, Input, PhoneInput } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { AuthScreen } from "../components/AuthScreen";
 import { PasswordField } from "../components/form-parts";
@@ -31,14 +31,12 @@ export function CreateAccountScreen() {
         autoCapitalize="none"
         autoCorrect={false}
       />
-      <Input
+      <PhoneInput
         label={t("auth.signUp.phone")}
         hint={t("auth.signUp.phoneHelper")}
         value={account.form.phone}
         onChangeText={account.change("phone")}
         error={account.errors.phone}
-        ltr
-        keyboardType="phone-pad"
         textContentType="telephoneNumber"
         autoComplete="tel"
       />

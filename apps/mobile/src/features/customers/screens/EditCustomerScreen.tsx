@@ -1,7 +1,12 @@
-// The Edit sheet of one customer (B507): name, phone, email and address. What is sent and what an
-// answer means is in ../customer-edit.ts. With no customer.edit in this business nothing is asked.
-import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, type CustomerCard } from "@jovi/shared";
-import { Button, FormNote, Input, SheetPage } from "@jovi/ui";
+// The Edit sheet of one customer (B507, B620): name, company, phone, email, address and properties.
+// What is sent and what an answer means is shared: customerEditAsk. With no customer.edit in this business nothing is asked.
+import {
+  CUSTOMER_ADDRESS_MAX,
+  CUSTOMER_NAME_MAX,
+  type CustomerCard,
+  type CustomerTextField,
+} from "@jovi/shared";
+import { Button, FormNote, Input, PhoneInput, SheetPage } from "@jovi/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,7 +14,7 @@ import { t } from "../../../i18n";
 import { api, useSignedIn } from "../../auth";
 import { backOr } from "../../shell";
 import { CustomersNote } from "../components/CustomersNote";
-import type { EditField } from "../customer-edit";
+import { PropertyFields } from "../components/PropertyFields";
 import { customersScreenState, mayIn } from "../customers";
 import { customerCardOptions, heldAnswer } from "../customers-read";
 import { useEditCustomer } from "../hooks/use-edit-customer";
@@ -77,9 +82,14 @@ const FIELDS = [
     input: { ...PLAIN, autoCapitalize: "words", maxLength: CUSTOMER_NAME_MAX },
   },
   {
+    field: "company",
+    label: "customers.company",
+    input: { ...PLAIN, autoCapitalize: "words", maxLength: CUSTOMER_NAME_MAX },
+  },
+  {
     field: "phone",
     label: "newJob.phone",
-    input: { ...PLAIN, keyboardType: "phone-pad", ltr: true },
+    input: PLAIN,
   },
   {
     field: "email",
@@ -97,11 +107,11 @@ const FIELDS = [
     label: "newJob.address",
     input: { ...PLAIN, autoCapitalize: "words", maxLength: CUSTOMER_ADDRESS_MAX },
   },
-] as const satisfies readonly { field: EditField; label: string; input: object }[];
+] as const satisfies readonly { field: CustomerTextField; label: string; input: object }[];
 
 function EditFields({ customer, onRefused }: { customer: CustomerCard; onRefused: () => void }) {
   const edit = useEditCustomer(customer, { onClose: closeSheet, onRefused });
-  const { form, problems, failed, isSending, type, save } = edit;
+  const { form, problems, failed, isSending, change, save } = edit;
   return (
     <Sheet
       footer={
@@ -113,16 +123,20 @@ function EditFields({ customer, onRefused }: { customer: CustomerCard; onRefused
         </>
       }
     >
-      {FIELDS.map(({ field, label, input }) => (
-        <Input
-          key={field}
-          {...input}
-          label={t(label)}
-          value={form[field]}
-          onChangeText={(text) => type(field, text)}
-          {...(problems[field] && { error: problems[field] })}
-        />
-      ))}
+      {FIELDS.map(({ field, label, input }) => {
+        const Field = field === "phone" ? PhoneInput : Input;
+        return (
+          <Field
+            key={field}
+            {...input}
+            label={t(label)}
+            value={form[field]}
+            onChangeText={(text) => change({ [field]: text }, field)}
+            {...(problems[field] && { error: problems[field] })}
+          />
+        );
+      })}
+      <PropertyFields edit={edit} />
     </Sheet>
   );
 }

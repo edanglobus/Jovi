@@ -14,7 +14,7 @@ import { useState } from "react";
 import { getApi } from "../../../api";
 import type { TextKey } from "../../../i18n";
 import { useOnce, withinLimit } from "../../auth";
-import { splitQuery } from "../../ui";
+import { isNetworkFailure, splitQuery } from "../../ui";
 import { dropKept, keep, keptOf, type TechsAnswer } from "../kept";
 import { SETUP_INVITE_PATH, SETUP_JOB_TYPES_PATH, SETUP_READY_PATH } from "../setup-steps";
 import { watchSession } from "../watch-session";
@@ -28,6 +28,9 @@ interface Saved {
   /** null: not answered yet. */
   worksAlone: boolean | null;
 }
+
+const saveFailedLine = (code: string): TextKey =>
+  isNetworkFailure(code) ? "ui.noAnswer" : "settings.saveFailed";
 
 export function useSetupTechs(businessId: string) {
   const navigate = useNavigate();
@@ -92,7 +95,7 @@ export function useSetupTechs(businessId: string) {
     });
     if (isOver()) return false;
     if (!result.ok) {
-      setError("settings.saveFailed");
+      setError(saveFailedLine(result.error.code));
       return false;
     }
     // Step 5 shows it. The API's from here on, not what was typed.
@@ -111,7 +114,7 @@ export function useSetupTechs(businessId: string) {
       if (isOver()) return false;
       if (!result.ok) {
         setUnsure(true);
-        setError("settings.saveFailed");
+        setError(saveFailedLine(result.error.code));
         return false;
       }
     }

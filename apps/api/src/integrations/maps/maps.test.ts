@@ -146,6 +146,30 @@ describe("google maps adapter (fake fetch)", () => {
     });
   });
 
+  // Spec: agent-os/specs/2026-12-25-2100-closed-early-near-addresses (B626)
+  it("Given a point to be near, then Google is asked around it and the closest come first; one with no distance stays last", async () => {
+    const at = (id: string, distanceMeters?: number) => ({
+      placePrediction: { ...prediction(id, id).placePrediction, distanceMeters },
+    });
+    const net = fetchAnswering(
+      answer(200, { suggestions: [at("far", 900_000), at("unknown"), at("close", 1_200)] }),
+    );
+    const maps = createMapsProvider(withKey, { fetch: net.fetch });
+
+    const found = await maps.suggest({
+      text: "elm st",
+      sessionToken: TOKEN,
+      near: { lat: 30.26, lng: -97.74 },
+    });
+
+    const center = { latitude: 30.26, longitude: -97.74 };
+    expect(JSON.parse(String(net.fn.mock.calls[0]?.[1]?.body))).toMatchObject({
+      origin: center,
+      locationBias: { circle: { center, radius: 50_000 } },
+    });
+    expect(found.map((one) => one.placeId)).toEqual(["close", "far", "unknown"]);
+  });
+
   it("Given a prediction with no secondary text, when suggest runs, then secondaryText is null", async () => {
     const net = fetchAnswering(answer(200, { suggestions: [prediction("p1", "Penn Station")] }));
     const maps = createMapsProvider(withKey, { fetch: net.fetch });

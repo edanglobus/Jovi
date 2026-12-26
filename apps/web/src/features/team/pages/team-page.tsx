@@ -1,8 +1,8 @@
 // `/team`: the owner's waiting invites and members, Invite a tech in a side panel (B479), a
 // tech's drawer: share, turn off, turn back on, and Past members with Erase (B305). The API decides who is on the team.
-import type { PastMember, PendingInvite, TeamMember } from "@jovi/shared";
+import { businessClock, type PastMember, type PendingInvite, type TeamMember } from "@jovi/shared";
 import { Button, DRAWER_ROOM, EmptyRow, EmptyState } from "@jovi/ui/web";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { t } from "../../../i18n";
 import { JobPanel, LateAssigns } from "../../jobs";
 import {
@@ -14,12 +14,15 @@ import {
   phoneText,
   useBusinessDay,
   useNow,
+  useTimeOff,
 } from "../../ui";
 import { InviteDrawer } from "../components/InviteDrawer";
 import { MemberDrawer } from "../components/MemberDrawer";
 import { PastMembers } from "../components/PastMembers";
 import { TeamTable } from "../components/TeamTable";
+import { TechCare, type TimeOffRead } from "../components/TechCare";
 import { WaitingTable } from "../components/WaitingTable";
+import { useCareDrafts } from "../hooks/use-care-drafts";
 import { type MemberView, useMember } from "../hooks/use-member";
 import { type PastMembersView, usePastMembers } from "../hooks/use-past-members";
 import { useTeam } from "../hooks/use-team";
@@ -46,6 +49,11 @@ type PanelProps = {
   invite: TeamInvitesView;
   member: MemberView;
   /** Shown only with at least one row and a time zone to date them; left out: no section. */
+  /** The team's days off; null or left out: none show. */
+  daysOff?: TimeOffRead | null;
+  businessId?: string | null;
+  /** What was typed about a tech and not saved; left out: no notes and days off in the panel. */
+  care?: ReturnType<typeof useCareDrafts>;
   past?: { members: PastMember[]; timeZone: string; view: PastMembersView };
   balances: BalancesView;
   search: string;
@@ -68,13 +76,13 @@ type Lists = { members: TeamMember[]; invites: PendingInvite[] };
 
 /** The lists, each only with who matches the search; one with no match is not drawn. */
 function Lists({ members, invites, ...props }: Omit<PanelProps, keyof Lists> & Lists) {
-  const { search, now, invite, member, past, balances } = props;
+  const { search, now, invite, member, past, balances, daysOff } = props;
   const pastMembers = past?.members ?? NO_ONE;
   const found = useMemo(
     () => searchTeam(search, { members, invites, past: pastMembers }),
     [search, members, invites, pastMembers],
   );
-  const rows = useMemo(() => teamRows(found.members), [found.members]);
+  const rows = teamRows(found.members, daysOff ?? undefined);
   const isFirst = needsFirstTech(members, invites);
   if (rows.length + found.invites.length + found.past.length === 0) {
     return (
@@ -133,9 +141,11 @@ function Body(props: PanelProps) {
 }
 
 /** The open tech, or a job of theirs in the same place (B469). */
-function Panel({ view }: { view: MemberView }) {
+function Panel({ view, care }: { view: MemberView; care: ReactNode }) {
   const { member, openJobId, facts } = view;
-  if (!member || openJobId === null || facts.timeZone === null) return <MemberDrawer view={view} />;
+  if (!member || openJobId === null || facts.timeZone === null) {
+    return <MemberDrawer view={view} care={care} />;
+  }
   return (
     <JobPanel
       view={view.job}
@@ -157,7 +167,18 @@ export function TeamPanel(props: PanelProps) {
       </>
     );
   }
-  const { member } = props;
+  const { member, daysOff = null, businessId } = props;
+  const care =
+    member.member && props.care && businessId ? (
+      <TechCare
+        key={member.member.userId}
+        businessId={businessId}
+        member={member.member}
+        read={daysOff}
+        drafts={props.care.drafts}
+        onRefused={props.care.onRefused}
+      />
+    ) : null;
   const isOpen = member.member !== null;
   return (
     <>
@@ -176,7 +197,7 @@ export function TeamPanel(props: PanelProps) {
         <PageSearch value={props.search} label={t("team.search")} onChange={props.onSearch} />
         <Body {...props} />
       </div>
-      <Panel view={member} />
+      <Panel view={member} care={care} />
       {props.invite.open ? <InviteDrawer open={props.invite.open} view={props.invite} /> : null}
     </>
   );
@@ -188,19 +209,46 @@ export function TeamPanel(props: PanelProps) {
  */
 export function TeamPage() {
   const team = useTeam();
-  const invite = useTeamInvites(team.businessId, team.onLost);
+  const invite = useTeamInvites(team.businessId, team.isRefused, team.onLost);
   const now = useNow();
   const balances = useBalances(team.businessId, team.actions);
   const member = useMember(team.businessId, team.members, team.actions, balances, team.onLost);
-  const pastView = usePastMembers(team.businessId, team.onLost);
+  const pastView = usePastMembers(team.businessId, team.isRefused, team.onLost);
   const pastMembers = team.pastMembers ?? NO_ONE;
   // Dates in the business zone; if it can't load, the browser's.
-  const zone = useBusinessDay(pastMembers.length > 0 ? team.businessId : null);
+  const zone = useBusinessDay(team.businessId);
   const timeZone =
     zone.timeZone ??
     (zone.zone === "failed" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null);
+  const today = zone.timeZone === null ? null : businessClock(now, zone.timeZone).day;
+  const canSeeOff = team.actions.includes("job.view_all");
+  const off = useTimeOff({ businessId: canSeeOff ? team.businessId : null, from: today });
+  // Without the zone no day can be asked for.
+  const isZoneFailed = zone.zone === "failed";
+  const isOffFailed = isZoneFailed || off.isFailed;
+  const readOffAgain = isZoneFailed ? zone.retry : off.retry;
+  const daysOff: TimeOffRead | null = canSeeOff
+    ? {
+        timeOff: off.timeOff,
+        isFailed: isOffFailed,
+        retry: readOffAgain,
+        today,
+        timeZone: zone.timeZone,
+      }
+    : null;
+  const care = useCareDrafts({
+    businessId: team.businessId,
+    isRefused: team.isRefused,
+    onLost: () => {
+      member.onClose();
+      team.onLost();
+    },
+  });
   return (
     <TeamPanel
+      businessId={team.businessId}
+      daysOff={daysOff}
+      care={care}
       state={team.state}
       members={team.members}
       invites={team.invites}

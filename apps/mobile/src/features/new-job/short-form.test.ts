@@ -266,3 +266,27 @@ describe("Customer and address", () => {
     expect(bodyOf(changed)).not.toHaveProperty("placeId");
   });
 });
+
+// Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640). The rules: shared's phone.test.ts, address.test.ts.
+describe("What Edan's iPhone showed", () => {
+  it("Given New job and Add a job, then Close is beside the title, and off while the job is sent", () => {
+    for (const file of ["NewJobForm", "../screens/AddJobScreen"]) {
+      expect(read(file)).toMatch(
+        /action=\{\{ label: t\("newJob\.close"\), onPress: \w+, disabled: form\.sending \}\}/,
+      );
+    }
+  });
+
+  it("Given Phone and Address, then an odd number and a town alone each have a hint, and a known customer's line wins", () => {
+    const rows = read("CustomerRows");
+
+    expectInOrder(['t("newJob.phone.odd")', "customerChipText("].map((part) => rows.indexOf(part)));
+    expectInOrder(
+      ['t("newJob.address.noNumber")', 't("newJob.address.lastUsed")'].map((part) =>
+        rows.indexOf(part),
+      ),
+    );
+    expect(rows).toContain("isOddPhone(draft.phone)");
+    expect(rows).toContain("lacksStreetNumber(draft.street)");
+  });
+});

@@ -182,6 +182,7 @@ export const ui = (() => {
     "HeadCard",
     "Icon",
     "Input",
+    "PhoneInput",
     "LegacyButton",
     "ListRow",
     "MoreRow",
@@ -381,7 +382,9 @@ export function mount(screen: () => unknown, wait: () => Promise<unknown>) {
     return null;
   };
   const input = (label: string) =>
-    nodes().find((node) => node.type === "Input" && node.props.label === label);
+    nodes().find(
+      (node) => ["Input", "PhoneInput"].includes(node.type as string) && node.props.label === label,
+    );
 
   /** Presses without waiting, as a second finger would. A button that is off does nothing. */
   const tap = (label: string) => {

@@ -9,6 +9,7 @@ import {
   type ApiError,
   cancelKinds,
   type JobSearchPage,
+  type JobSearchRow,
   monthBounds,
   type OwnerInsights,
 } from "@jovi/shared";
@@ -150,7 +151,7 @@ describe("POST /v1/jobs/search against the real database", () => {
     expect(text).not.toContain("Bea Hidden");
   });
 
-  it("given 10,000 jobs in one business, when the owner searches 4 phone digits, part of a street, part of a name, or tech + cash + this month, then each answer comes in under 1 second", async () => {
+  it("Given 10,000 jobs, then the speed test of the job search stays under 1 second, also with `customerId` (4 phone digits, part of a street, part of a name, tech + cash + this month, one customer)", async () => {
     const owner = await ownerWithBusiness("+15125552001");
     const tech = await techOf(owner.businessId, "+15125552002");
     const [type] = await db.admin<{ id: string }[]>`
@@ -194,7 +195,12 @@ describe("POST /v1/jobs/search against the real database", () => {
     await db.admin`analyze jobs.jobs`;
     await db.admin`analyze customers.customers`;
     const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+    // Customer k has jobs k - 1 and k + 4999, so this one has job 5 and its notes.
+    const [noted] = await db.admin<{ customer_id: string }[]>`
+      select customer_id from jobs.jobs
+       where business_id = ${owner.businessId} and notes = 'gate code 5'`;
     const searches = [
+      { customerId: noted?.customer_id as string },
       { q: "5550" },
       { q: "Main St Apt 17" },
       { q: "lopez" },
@@ -212,8 +218,12 @@ describe("POST /v1/jobs/search against the real database", () => {
       const took = performance.now() - started;
 
       expect(response.status).toBe(200);
-      expect(((await response.json()) as JobSearchPage).totals[0]?.jobs).toBeGreaterThan(0);
+      const page = (await response.json()) as JobSearchPage;
+      expect(page.totals[0]?.jobs).toBeGreaterThan(0);
       expect(took).toBeLessThan(1000);
+      if ("customerId" in body) {
+        expect((page.items as JobSearchRow[]).map((i) => i.notes)).toContain("gate code 5");
+      }
     }
   }, 120_000);
 });
@@ -493,5 +503,106 @@ describe("Jobs list: cancel reason filter", () => {
       expect(response.status).toBe(404);
       expect(await response.text()).not.toContain(job);
     }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580). The quote and notes of a row.
+// Which jobs have a quote is in supabase/tests/job_search.sql.
+describe("POST /v1/jobs/search quote and notes", () => {
+  const rows = async (userId: string, body: unknown) => {
+    const response = await search(userId, body);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { items: JobSearchRow[] }).items;
+  };
+  const quoteAndNotes = (row: JobSearchRow) => ({
+    quotedPriceCents: row.quotedPriceCents,
+    notes: row.notes,
+  });
+  /** An open job quoted $130 with notes. */
+  const quotedJob = async (businessId: string, phone: string, techId?: string) => {
+    const id = await seedJob(businessId, {
+      phone,
+      name: "Maria Lopez",
+      address: "2100 Ross Ave",
+      ...(techId && { techId }),
+    });
+    await db.admin`
+      update jobs.jobs set quoted_price_cents = 13000, notes = 'Gate code 4411' where id = ${id}`;
+    const [job] = await db.admin<{ customer_id: string }[]>`
+      select customer_id from jobs.jobs where id = ${id}`;
+    return { id, customerId: job?.customer_id as string };
+  };
+
+  it("Given a job with notes, when the owner asks with its `customerId`, then `notes` has them; given no `customerId`, then `notes` is null", async () => {
+    const shop = await newShop();
+    const job = await quotedJob(shop.businessId, newPhone());
+
+    const ofCustomer = await rows(shop.owner, {
+      businessId: shop.businessId,
+      customerId: job.customerId,
+    });
+    const all = await rows(shop.owner, { businessId: shop.businessId });
+
+    expect(ofCustomer.map((row) => row.notes)).toEqual(["Gate code 4411"]);
+    expect(all.map((row) => row.notes)).toEqual([null]);
+  });
+
+  it("Given an erased customer, when the owner asks for their jobs, then `notes` is null", async () => {
+    const shop = await newShop();
+    const job = await quotedJob(shop.businessId, newPhone());
+    await db.admin`
+      update jobs.jobs set status = 'canceled', closed_at = now(), closed_by = ${shop.owner},
+             cancel_reason = 'Customer canceled' where id = ${job.id}`;
+    const erased = await post(shop.owner, `/v1/customers/${job.customerId}/erase`, {
+      businessId: shop.businessId,
+    });
+    expect(erased.status).toBe(200);
+
+    const found = await rows(shop.owner, {
+      businessId: shop.businessId,
+      customerId: job.customerId,
+    });
+
+    expect(found.map((row) => row.notes)).toEqual([null]);
+  });
+
+  it("Given a tech, when they list their own jobs, with or without `customerId`, then `quotedPriceCents` and `notes` are null on every row, also on their open job with both", async () => {
+    const shop = await newShop();
+    const mike = await newTech(shop);
+    const job = await quotedJob(shop.businessId, newPhone(), mike);
+
+    const all = await rows(mike, { businessId: shop.businessId });
+    const ofCustomer = await rows(mike, {
+      businessId: shop.businessId,
+      customerId: job.customerId,
+    });
+
+    const nothing = [{ quotedPriceCents: null, notes: null }];
+    expect(all.map(quoteAndNotes)).toEqual(nothing);
+    expect(ofCustomer.map(quoteAndNotes)).toEqual(nothing);
+  });
+
+  it("Given the owner of A who is a tech in B, when they list across both, then the quote shows only on jobs of A, and the customers by last job are only A's", async () => {
+    const a = await newShop();
+    const b = await newShop();
+    await db.admin`
+      insert into identity.memberships (business_id, user_id, role_id, active)
+      select ${b.businessId}, ${a.owner}, id, true from identity.roles
+       where business_id = ${b.businessId} and key = 'technician'`;
+    // A's first saved customer has the later job, so last job and saved order differ.
+    const later = await quotedJob(a.businessId, newPhone());
+    const earlier = await quotedJob(a.businessId, newPhone());
+    const inB = await quotedJob(b.businessId, newPhone(), a.owner);
+    await db.admin`
+      update jobs.jobs set scheduled_at = now() - interval '7 days' where id = ${earlier.id}`;
+
+    const jobs = await rows(a.owner, {});
+    const response = await post(a.owner, "/v1/customers/search", { order: "last_job" });
+
+    const quotes = Object.fromEntries(jobs.map((row) => [row.id, row.quotedPriceCents]));
+    expect(quotes).toEqual({ [later.id]: 13000, [earlier.id]: 13000, [inB.id]: null });
+    expect(response.status).toBe(200);
+    const customers = (await response.json()) as { items: { id: string }[] };
+    expect(customers.items.map((c) => c.id)).toEqual([later.customerId, earlier.customerId]);
   });
 });

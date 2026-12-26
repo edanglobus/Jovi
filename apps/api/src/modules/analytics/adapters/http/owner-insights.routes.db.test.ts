@@ -156,8 +156,8 @@ describe("customers who come back on a real database", () => {
       { jobTypeId: type?.id, name: type?.name, ...once },
     ]);
     expect(comeBackRate.techs.rows).toMatchObject([{ techId: olive.ownerId, ...once }]);
-    // $200 less the 35% a new business pays its techs.
-    expect(expected).toEqual({ keptCents: 13000, jobsAdded: 1, jobsWithoutPrice: 0 });
+    // Olive owns the shop and does the job: no split, the whole $200 is kept (B641).
+    expect(expected).toEqual({ keptCents: 20000, jobsAdded: 1, jobsWithoutPrice: 0 });
   });
 
   it("given a customer with 2 finished jobs and none for 3 months, then they are to call again", async () => {

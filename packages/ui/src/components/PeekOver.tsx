@@ -16,6 +16,9 @@ export type PeekOverProps = {
   children: ReactNode;
 };
 
+// Both ways: a phone starts from the file's own height, which wins over an aspect ratio.
+const FILL = { width: "100%", height: "100%" } as const;
+
 export function PeekOver({ source, size, top, edge, children }: PeekOverProps) {
   const seen = edge - top;
   return (
@@ -26,12 +29,9 @@ export function PeekOver({ source, size, top, edge, children }: PeekOverProps) {
         className="z-10 w-[78%] self-end"
         style={{ maxWidth: size, aspectRatio: 1 / seen, pointerEvents: "none" }}
       >
-        <Image
-          source={source}
-          className="absolute aspect-square w-full"
-          style={{ top: `${(-top / seen) * 100}%` }}
-          accessibilityIgnoresInvertColors
-        />
+        <View className="absolute aspect-square w-full" style={{ top: `${(-top / seen) * 100}%` }}>
+          <Image source={source} style={FILL} accessibilityIgnoresInvertColors />
+        </View>
       </View>
       {children}
     </View>

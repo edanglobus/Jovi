@@ -4,7 +4,7 @@
 // Assumed shape of `past-members.ts`:
 // - pastMemberRow(member: PastMember, timeZone: string) -> PastMemberRow
 //   PastMemberRow = { key, name, phone, leftOn, stays, erased } where name is the name, the phone
-//   ("(347) 555-0188") for a nameless person or "Removed person" once erased; phone is the line
+//   ("347-555-0188") for a nameless person or "Removed person" once erased; phone is the line
 //   under the name, null when it would repeat the name or the person is erased; leftOn reads
 //   "Left on their own, Dec 3" in the business time zone; stays reads "38 jobs", "1 job" or
 //   "9 jobs · erased Nov 1"; erased is true when erasedAt is set (no Erase data button)
@@ -34,7 +34,7 @@ describe("past member row", () => {
     expect(row).toEqual({
       key: JORDAN,
       name: "Jordan Hayes",
-      phone: "(347) 555-0188",
+      phone: "347-555-0188",
       leftOn: "Left on their own, Dec 3",
       stays: "38 jobs",
       erased: false,
@@ -50,7 +50,7 @@ describe("past member row", () => {
   it("Given a past member with no name, when the row shows, then the phone shows once in the name's place", () => {
     const row = pastMemberRow(pastMember({ name: null }), ZONE);
 
-    expect(row.name).toBe("(347) 555-0188");
+    expect(row.name).toBe("347-555-0188");
     expect(row.phone).toBeNull();
   });
 

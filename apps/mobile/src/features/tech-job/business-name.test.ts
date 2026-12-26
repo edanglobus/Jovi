@@ -111,6 +111,7 @@ vi.mock("./components/PaidCard", () => ({ PaidCard: "PaidCard" }));
 vi.mock("./components/PartsRow", () => ({ PartsRow: "PartsRow" }));
 vi.mock("./components/SplitCard", () => ({ SplitCard: "SplitCard" }));
 vi.mock("./components/ClosePhoto", () => ({ PhotoRow: "PhotoRow", photoWaitsNote: () => null }));
+vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../shell", () => ({ useLockedSheetInsets: () => ({}), useAppActive: () => true }));
 
 async function show(screen: typeof JobScreen | typeof CloseJobScreen) {

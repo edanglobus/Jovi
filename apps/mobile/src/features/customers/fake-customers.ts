@@ -1,6 +1,6 @@
 // Test support (B507): a fake API with one world of customers and jobs. A test changes the world,
 // or puts its own answer in place of a route's.
-import type { CustomerCard, CustomerListItem, JobListItem } from "@jovi/shared";
+import type { CustomerCard, CustomerListItem, JobSearchRow } from "@jovi/shared";
 import { bad, good, never, seen } from "../../../test/screen.fake";
 
 export const A = "0193b6a0-7c00-7000-8000-00000000000a";
@@ -15,6 +15,7 @@ export const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem =>
   id: MARIA,
   businessId: A,
   name: "Maria Lopez",
+  company: null,
   phone: "+15551234567",
   pastJobCount: 4,
   spentCents: 68000,
@@ -26,11 +27,12 @@ export const item = (parts: Partial<CustomerListItem> = {}): CustomerListItem =>
 export const card = (parts: Partial<CustomerCard> = {}): CustomerCard => ({
   ...item(),
   email: "maria@example.com",
+  properties: [],
   createdAt: "2026-03-10T16:00:00.000Z",
   ...parts,
 });
 
-export const job = (number: number, parts: Partial<JobListItem> = {}): JobListItem => ({
+export const job = (number: number, parts: Partial<JobSearchRow> = {}): JobSearchRow => ({
   id: `0193b6a0-7c00-7000-8000-00000000${number}`,
   businessId: A,
   number,
@@ -47,6 +49,8 @@ export const job = (number: number, parts: Partial<JobListItem> = {}): JobListIt
   amountCents: 18500,
   paymentMethod: "cash",
   unpaidInvoice: null,
+  quotedPriceCents: null,
+  notes: null,
   ...parts,
 });
 

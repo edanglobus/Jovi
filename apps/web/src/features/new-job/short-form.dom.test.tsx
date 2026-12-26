@@ -338,6 +338,50 @@ describe("Customer and address", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640)
+describe("Hints under Phone and Address", () => {
+  const PHONE = "This isn't a US number. Check it, like 718-555-0142.";
+  const ADDRESS = "Add the street and number, so the tech finds it.";
+
+  it("Given ten digits that are no US number, then a hint says what one is; a good or a half number has none", async () => {
+    await open();
+    await type("phone", "132456");
+    const half = text().includes(PHONE);
+    await type("phone", "1324569865");
+    const odd = text().includes(PHONE);
+
+    await type("phone", "7185550142");
+
+    expect([half, odd, text().includes(PHONE)]).toEqual([false, true, false]);
+  });
+
+  it("Given a town alone, when Address is left, then a hint asks for the street, and the job is still sent", async () => {
+    await open();
+    await fillJob();
+    act(() => input("address")?.focus());
+    await type("address", "Holly Hill, SC 29059, USA");
+    const typing = text().includes(ADDRESS);
+    act(() => input("address")?.blur());
+    const left = text().includes(ADDRESS);
+
+    await pressMain();
+
+    expect([typing, left]).toEqual([false, true]);
+    expect(bodyOf("createJob")).toMatchObject({ address: "Holly Hill, SC 29059, USA" });
+  });
+
+  it("Given a suggestion, when the mouse goes down on it, then the field keeps the focus, so no hint moves the list", async () => {
+    await open();
+    await type("address", "McKinney Ave");
+    await pause();
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+
+    act(() => void panel()?.querySelector('[data-place="place_1"]')?.dispatchEvent(down));
+
+    expect(down.defaultPrevented).toBe(true);
+  });
+});
+
 describe("Job type, fields, price and length", () => {
   const NAMES = ["Lockout", "Rekey", "Car key", "Lock change", "Safe", "Install", "Repair"];
   const types = (count: number) => {
@@ -529,5 +573,24 @@ describe("Job type, fields, price and length", () => {
     expect(text()).not.toContain("Tech share");
     expect(isOpen()).toBe(true);
     expect(urgent()).not.toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+describe("odd characters in the address search (B595)", () => {
+  it("Given a business or address search with an odd character, when it is asked, then the text sent is clean; under 3 characters once clean, an emoji counting as one, nothing is asked", async () => {
+    await open();
+    const sent = () => asked("suggestAddresses").map((one) => one.input.body?.text);
+
+    await type("address", "a😀");
+    await settle(400);
+    await type("address", "9\u0007\u0001");
+    await settle(400);
+    const short = sent();
+    await type("address", "12\u0007Oak");
+    await settle(400);
+
+    expect(short).toEqual([]);
+    expect(sent()).toEqual(["12 Oak"]);
   });
 });

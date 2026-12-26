@@ -1,5 +1,6 @@
 // Postgres side of BusinessDetailsRepo: identity.business_details and identity.update_business
 // (migrations 20261215003000, B295 google place, B195 settle-up day, B537 setup answers, B487 tax rate), of BusinessTimeZoneRepo: identity.member_time_zone (B164),
+// of BusinessTaxRateRepo: identity.business_tax_rate (B597),
 // and of BusinessManageCheck: identity.check_business_manage (B295).
 import { type BusinessAddress, type BusinessDetails, nextSettleUpOn } from "@jovi/shared";
 import { z } from "zod";
@@ -9,6 +10,8 @@ import type {
   BusinessDetailsOutcome,
   BusinessDetailsRepo,
   BusinessManageCheck,
+  BusinessTaxRateOutcome,
+  BusinessTaxRateRepo,
   BusinessTimeZoneRepo,
   UpdateBusinessOutcome,
 } from "../../application/ports";
@@ -83,6 +86,13 @@ const updateAnswer: z.ZodType<UpdateBusinessOutcome> = z.discriminatedUnion("out
   }),
 ]);
 
+const taxRateAnswer: z.ZodType<BusinessTaxRateOutcome> = z.discriminatedUnion("outcome", [
+  z
+    .object({ outcome: z.literal("found"), tax_basis_points: z.int().nullable() })
+    .transform(({ outcome, tax_basis_points }) => ({ outcome, taxBasisPoints: tax_basis_points })),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
 // jsonb in the database's names for the parts; a left out unit is null.
 const addressParam = (a: BusinessAddressChange) =>
   JSON.stringify({
@@ -94,7 +104,9 @@ const addressParam = (a: BusinessAddressChange) =>
     country: a.country,
   });
 
-export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & BusinessTimeZoneRepo {
+export function createBusinessDetailsRepo(
+  db: Db,
+): BusinessDetailsRepo & BusinessTimeZoneRepo & BusinessTaxRateRepo {
   return {
     timeZone: (userId, businessId) =>
       db.asCaller(userId, async (query) => {
@@ -106,6 +118,14 @@ export function createBusinessDetailsRepo(db: Db): BusinessDetailsRepo & Busines
           .string()
           .nullable()
           .parse(row?.time_zone ?? null);
+      }),
+    taxRate: (userId, businessId) =>
+      db.asCaller(userId, async (query) => {
+        const [row] = await query<{ answer: unknown }>(
+          "select identity.business_tax_rate($1) as answer",
+          [businessId],
+        );
+        return taxRateAnswer.parse(row?.answer);
       }),
     details: (userId, businessId) =>
       db.asCaller(userId, async (query) => {

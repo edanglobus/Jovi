@@ -213,7 +213,7 @@ describe("the job beside the list", () => {
       "Address",
       "88 Elm St, Austin, TX 78702",
       "Phone",
-      "(512) 870-2291",
+      "512-870-2291",
       "Found you on",
       "Google",
       "Notes",

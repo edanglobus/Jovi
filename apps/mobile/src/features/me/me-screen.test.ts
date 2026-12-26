@@ -66,6 +66,7 @@ describe("Me", () => {
       "Account",
       "Notifications",
       "Notification settings",
+      "Join a team",
       "Help",
       "Customers",
       "Sign out",
@@ -86,6 +87,7 @@ describe("Me", () => {
     ["Account", "/login-security"],
     ["Notifications", "/notifications"],
     ["Notification settings", "/notifications/settings"],
+    ["Join a team", "/join?paste=1"],
     ["Help", "/help"],
     ["Customers", "/customers"],
   ])(
@@ -105,6 +107,7 @@ describe("Me", () => {
     setUnsentSource({
       read: async () => waiting,
       drop,
+      tidy: async () => undefined,
       readAll: async () => ({
         waiting,
         refused: { moves: 0, closes: 0, photos: 0 },
@@ -136,6 +139,7 @@ describe("Permissions", () => {
       "Account",
       "Notifications",
       "Notification settings",
+      "Join a team",
       "Help",
     ]);
   });

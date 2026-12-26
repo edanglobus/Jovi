@@ -12,7 +12,7 @@ import {
   RouterProvider,
   useLocation,
 } from "@tanstack/react-router";
-import { act } from "react";
+import { act, type ReactElement } from "react";
 import { expect } from "vitest";
 import { CustomersPage } from "../src/features/customers";
 import { JobsPage } from "../src/features/jobs";
@@ -78,9 +78,13 @@ export function tearDown() {
 /** Two frames after a panel closes Base UI takes it away: over 50 ms with the press's own wait. */
 export const calm = () => wait(60);
 
-export async function openPage(url: string) {
+/** `around` puts the page in something, such as the app's own query client. */
+export async function openPage(
+  url: string,
+  around: (page: ReactElement) => ReactElement = (page) => page,
+) {
   router = makeRouter(url);
-  await openFresh(<RouterProvider router={router} />);
+  await openFresh(around(<RouterProvider router={router} />));
   await calm();
 }
 export const url = () => router.state.location.href;

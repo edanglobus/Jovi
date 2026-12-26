@@ -1032,6 +1032,13 @@ export const getJobWork = defineRoute({
       job: jobSchema,
       jobType: z.object({ name: z.string(), icon: z.string() }),
       customFieldList: customFieldListSchema,
+      // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601)
+      isOwnNote: z
+        .boolean()
+        .optional()
+        .describe(
+          "The caller added this job and nobody else changed its notes since. Missing in a copy saved by an older app",
+        ),
       customer: workContactSchema,
     }),
   },
@@ -1338,12 +1345,20 @@ export const todayItemSchema = z.discriminatedUnion("reason", [
 
 export type TodayItem = z.infer<typeof todayItemSchema>;
 
+/** Only on a tech who is off that day: they are not free and get no offer, but can be assigned (B624). */
+export const offUntilSchema = z.iso
+  .date()
+  .optional()
+  .describe("Only when they are off that day: their last day off, a calendar day of the business");
+
 /** One tech on Today: on a job now, or free. */
 export const todayTechSchema = z.object({
   id: z.uuid(),
   name: z.string().nullable(),
   phone: z.string().nullable().describe("Null without team.manage, or when none is saved"),
-  available: z.boolean().describe("False when the tech takes no offers now (B75)"),
+  available: z
+    .boolean()
+    .describe("False when the tech takes no offers now (B75), or is off today (B624)"),
   now: z
     .object({ job: boardJobSchema, start: z.iso.datetime() })
     .nullable()
@@ -1352,9 +1367,56 @@ export const todayTechSchema = z.object({
     .datetime()
     .nullable()
     .describe("Start of the next accepted job today; null when none, or when on a job"),
+  offUntil: offUntilSchema,
 });
 
 export type TodayTech = z.infer<typeof todayTechSchema>;
+
+const boardSchema = z.object({
+  /** IANA zone of the business; days follow it, never the phone's or the server's. */
+  timeZone: z.string(),
+  /** The business's today, `yyyy-mm-dd`. */
+  day: z.iso.date(),
+  /** Live jobs whose time has come: not taken yet, or taken and not closed. */
+  openNow: z.array(boardJobSchema),
+  /** Not closed and scheduled later today. */
+  today: z.array(boardJobSchema),
+  /** Done or canceled today. */
+  closed: z.array(boardJobSchema),
+  /** Sum of amounts of jobs done today. */
+  revenueCents: z.int(),
+  needsYou: z
+    .array(todayItemSchema)
+    .max(MAX_NEEDS_YOU)
+    .describe(
+      "Late, no tech, not closed, question, balance; the oldest first, balances by tech name",
+    ),
+  needsYouCount: z.int().min(0).describe("Every row under Needs you, past the listed ones too"),
+  /** Invoices that wait to be paid. Beside `needsYou`: an app fails on a reason it doesn't know. */
+  unpaid: z
+    .object({
+      invoices: z.int().min(1),
+      totalCents: z.int().min(0).describe("What the customers owe, tax too"),
+    })
+    .nullable()
+    .describe(
+      "Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or without job.close. Not in needsYou or needsYouCount",
+    ),
+  techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
+  totals: z
+    .object({
+      jobs: z.int().min(0),
+      done: z.int().min(0),
+      inProgress: z.int().min(0).describe("On the way or arrived"),
+      bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
+      techsOweCents: z
+        .int()
+        .nullable()
+        .describe("Null without both balance.view_all and balance.view_own"),
+    })
+    .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
+  settleUpOn: z.iso.date().describe("The next settle-up date; today on that weekday (B195)"),
+});
 
 export const getBoard = defineRoute({
   id: "getBoard",
@@ -1367,51 +1429,9 @@ export const getBoard = defineRoute({
   query: z.object({ businessId: z.uuid() }),
   response: {
     status: 200,
-    schema: z.object({
-      /** IANA zone of the business; days follow it, never the phone's or the server's. */
-      timeZone: z.string(),
-      /** The business's today, `yyyy-mm-dd`. */
-      day: z.iso.date(),
-      /** Live jobs whose time has come: not taken yet, or taken and not closed. */
-      openNow: z.array(boardJobSchema),
-      /** Not closed and scheduled later today. */
-      today: z.array(boardJobSchema),
-      /** Done or canceled today. */
-      closed: z.array(boardJobSchema),
-      /** Sum of amounts of jobs done today. */
-      revenueCents: z.int(),
-      needsYou: z
-        .array(todayItemSchema)
-        .max(MAX_NEEDS_YOU)
-        .describe(
-          "Late, no tech, not closed, question, balance; the oldest first, balances by tech name",
-        ),
-      needsYouCount: z.int().min(0).describe("Every row under Needs you, past the listed ones too"),
-      /** Invoices that wait to be paid. Beside `needsYou`: an app fails on a reason it doesn't know. */
-      unpaid: z
-        .object({
-          invoices: z.int().min(1),
-          totalCents: z.int().min(0).describe("What the customers owe, tax too"),
-        })
-        .nullable()
-        .describe(
-          "Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or without job.close. Not in needsYou or needsYouCount",
-        ),
-      techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
-      totals: z
-        .object({
-          jobs: z.int().min(0),
-          done: z.int().min(0),
-          inProgress: z.int().min(0).describe("On the way or arrived"),
-          bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
-          techsOweCents: z
-            .int()
-            .nullable()
-            .describe("Null without both balance.view_all and balance.view_own"),
-        })
-        .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
-      settleUpOn: z.iso.date().describe("The next settle-up date; today on that weekday (B195)"),
-    }),
+    schema: boardSchema,
+    // An API older than the app has no `unpaid` yet (B640).
+    reads: boardSchema.extend({ unpaid: boardSchema.shape.unpaid.default(null) }),
   },
   errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
 });
@@ -1445,6 +1465,19 @@ export const jobLateSchema = z.object({
 
 // Spec: agent-os/specs/2026-12-14-2030-calendar, 2026-12-23-0651-calendar-customers (B502)
 /** One job block on the owner's calendar (F11). Canceled jobs show only when asked for. */
+// Where a job stands in the lists and the calendar (B627).
+const shownStartSchema = z.iso
+  .datetime()
+  .describe(
+    "UTC. The scheduled time, or when the job was made for a now job. A job done on an earlier business day than planned: when it was closed",
+  );
+const plannedStartSchema = z.iso
+  .datetime()
+  .optional()
+  .describe(
+    "UTC. Only on a job that was done on an earlier business day: the time it was planned for",
+  );
+
 export const calendarJobSchema = z.object({
   id: z.uuid(),
   status: z.enum(jobStatuses),
@@ -1457,8 +1490,8 @@ export const calendarJobSchema = z.object({
     .describe(
       "Empty text without customer.view, unless it is the caller's own open job, as in the Jobs table",
     ),
-  /** UTC. The scheduled time, or when the job was made for a "now" job. */
-  start: z.iso.datetime(),
+  start: shownStartSchema,
+  plannedStart: plannedStartSchema,
   /** Length from the job type. */
   minutes: z.int().min(1),
   ...calendarJobPriceSchema.shape,
@@ -1542,6 +1575,7 @@ export const freeTechSchema = z.object({
     ),
   /** Same ids assign answers in 409 tech_busy; ordered by start. */
   clashes: z.array(techClashSchema),
+  offUntil: offUntilSchema,
 });
 
 export type FreeTech = z.infer<typeof freeTechSchema>;
@@ -1697,9 +1731,8 @@ export const jobListItemSchema = z.object({
   address: z.string().nullable(),
   techId: z.uuid().nullable(),
   techName: z.string().nullable(),
-  start: z.iso
-    .datetime()
-    .describe("UTC. The scheduled time, or when the job was made for a now job"),
+  start: shownStartSchema,
+  plannedStart: plannedStartSchema,
   closedAt: z.iso.datetime().nullable(),
   amountCents: z.int().nullable().describe("Done jobs only"),
   paymentMethod: z.enum(paymentMethods).nullable().describe("Done jobs only"),
@@ -1709,6 +1742,23 @@ export const jobListItemSchema = z.object({
 });
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;
+
+// Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580)
+/** One row of searchJobs: the job list row, plus what only someone who sees every job may read. */
+export const jobSearchRowSchema = jobListItemSchema.extend({
+  quotedPriceCents: z
+    .int()
+    .nullable()
+    .describe("Open jobs only; null when not set, and without job.view_all in the business"),
+  notes: z
+    .string()
+    .nullable()
+    .describe(
+      "Only when customerId is asked; null without job.view_all and customer.view in the business",
+    ),
+});
+
+export type JobSearchRow = z.infer<typeof jobSearchRowSchema>;
 
 /**
  * Why a job was canceled, read from the words the apps' fixed choices save. Anything else (typed
@@ -1833,7 +1883,7 @@ export const searchJobs = defineRoute({
   body: jobSearchSchema,
   response: {
     status: 200,
-    schema: pageOf(jobListItemSchema).extend({
+    schema: pageOf(jobSearchRowSchema).extend({
       totals: z
         .array(
           z.object({
@@ -1872,6 +1922,11 @@ export const jobsTableRowSchema = jobListItemSchema.extend({
   day: z.iso.date().describe("The day it starts, in the business time zone"),
   quotedPriceCents: z.int().nullable().describe("Open jobs only; null when not set"),
   needsYou: z.enum(tableReasons).nullable().describe("Null when it can wait"),
+  // Optional, so other lists and older apps stay as they are.
+  waitingEstimateCents: z
+    .int()
+    .optional()
+    .describe("The estimate's total, tax too. Only with estimateWaiting"),
   ...jobLateSchema.shape,
 });
 
@@ -1881,6 +1936,12 @@ const jobsTableSearchSchema = checkJobFilters(
   pageQuerySchema.extend(jobFiltersSchema.shape).extend({
     businessId: z.uuid(),
     needsYou: z.literal(true).optional().describe("Only jobs that need you"),
+    estimateWaiting: z
+      .literal(true)
+      .optional()
+      .describe(
+        "Only jobs whose estimate waits for an answer, of the last 10 sent: the Waiting row of getMoneyToActOn. A job's money is then its estimate's total",
+      ),
     withUnpaid: z
       .literal(true)
       .optional()
@@ -1923,7 +1984,9 @@ export const searchJobsTable = defineRoute({
         totalCents: z.int().describe("paidCents plus unpaidCents plus stillToDoCents"),
         paidCents: z.int().describe("Amounts of done jobs, but with withUnpaid the unpaid ones"),
         unpaidCents: z.int().describe("Unpaid invoices; 0 without withUnpaid"),
-        stillToDoCents: z.int().describe("Quoted prices of open jobs"),
+        stillToDoCents: z
+          .int()
+          .describe("Quoted prices of open jobs; with estimateWaiting their estimates' totals"),
       }),
       needsYouJobs: z
         .int()
@@ -2015,7 +2078,7 @@ export const saveFilters = defineRoute({
   access: "signed_in",
   body: z.object({
     businessId: z.uuid(),
-    name: z.string().trim().min(1).max(60),
+    name: cleanLine(z.string().trim().min(1).max(60)),
     filters: newSavedJobFiltersSchema,
   }),
   response: { status: 200, schema: z.object({ savedFilter: savedFilterSchema }) },
@@ -2054,7 +2117,7 @@ export const suggestAddresses = defineRoute({
   access: ["job.create", "job.add_own"],
   body: z.object({
     businessId: z.uuid(),
-    text: z.string().trim().min(3).max(200),
+    text: cleanLine(z.string().trim().min(3).max(200)),
     sessionToken: addressSessionToken,
   }),
   response: {

@@ -18,13 +18,17 @@ export { accountWipe, onAccountWipe } from "./hooks/app-account-wipe";
 export { shareDeviceNow } from "./hooks/app-export-files";
 export { useAppActive } from "./hooks/use-app-active";
 export { useBusinessName, useBusinessNames } from "./hooks/use-business-name";
-export { useBusinessTimeZone, useBusinessTimeZones } from "./hooks/use-business-time-zone";
+export {
+  businessTimeZoneQuery,
+  useBusinessTimeZone,
+  useBusinessTimeZones,
+} from "./hooks/use-business-time-zone";
 export { useTabBarRoom } from "./hooks/use-tab-bar-room";
 export { currentUnsentSource, setUnsentSource, setWaitingCount } from "./hooks/use-waiting";
 export { TabScreen } from "./screens/TabScreen";
 export { personFiles, type ShareDevice } from "./share-device";
 export { sheetHandoff } from "./sheet-handoff";
-export { lockedSheetOptions, sheetOptions } from "./sheet-options";
+export { fullSheetOptions, lockedSheetOptions, sheetOptions } from "./sheet-options";
 export type { AllUnsent, UnsentChanges, UnsentSource } from "./sign-out-warning";
 export { APP_TABS, type AppTab } from "./tabs";
 export { useLockedSheetInsets } from "./use-locked-sheet-insets";

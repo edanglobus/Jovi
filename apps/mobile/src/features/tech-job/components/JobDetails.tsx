@@ -7,7 +7,7 @@ import { jobDetailRows } from "../job-details";
 import { phoneZone } from "../when";
 
 export function JobDetails({ work }: { work: JobWork }) {
-  const rows = jobDetailRows(work, phoneZone, new Date());
+  const rows = jobDetailRows(work, phoneZone());
   if (rows.length === 0) return null;
   return (
     <GroupCard title={t("techJob.know")}>

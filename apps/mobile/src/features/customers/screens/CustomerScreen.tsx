@@ -1,7 +1,7 @@
 // One customer (B507, design/v4/calendar-customers/phone-customer.png): reach them, a new job for
 // them, what they spent, and their jobs. Words in ../customers.ts, reads in ../customers-read.ts.
 import { type CustomerCard, tokens } from "@jovi/shared";
-import { Button, FormNote, GroupCard, TabPage, TextLink } from "@jovi/ui";
+import { Button, CardPart, FormNote, GroupCard, ListRow, TabPage, TextLink } from "@jovi/ui";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
@@ -13,8 +13,15 @@ import { backOr } from "../../shell";
 import { CustomerContact } from "../components/CustomerContact";
 import { CustomersNote } from "../components/CustomersNote";
 import { Fact, FactNumbers } from "../components/Facts";
-import { JobsCard } from "../components/JobsCard";
-import { customerFacts, mayIn, newJobButtonLabel, showNewJobButton } from "../customers";
+import { JobsNote } from "../components/JobsNote";
+import { RetryLine } from "../components/RetryLine";
+import {
+  cardJobRow,
+  customerFacts,
+  mayIn,
+  newJobButtonLabel,
+  showNewJobButton,
+} from "../customers";
 import { useCustomer } from "../hooks/use-customer";
 import { customersRoute, editCustomerRoute } from "../routes";
 
@@ -69,7 +76,9 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
       </Page>
     );
   }
-  const facts = customerFacts(customer, timeZone, new Date());
+  const now = new Date();
+  const facts = customerFacts(customer, timeZone, now);
+  const { query, items } = jobs;
   const edit = () => router.push(editCustomerRoute(businessId, customerId));
   return (
     <Page
@@ -77,11 +86,11 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
       subtitle={facts.since}
       onEdit={mayIn(businesses, businessId, "customer.edit") ? edit : null}
     >
-      {/* A list, so its end asks for the next jobs. */}
+      {/* Each job is an item, so only the ones near the screen are drawn (B600). */}
       <FlatList
         style={styles.list}
-        data={["jobs"]}
-        keyExtractor={(key) => key}
+        data={items}
+        keyExtractor={(job) => job.id}
         contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[6] }]}
         ListHeaderComponent={
           <View style={styles.top}>
@@ -93,14 +102,34 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
               {facts.contacts.map((contact) => (
                 <Fact key={contact.label} {...contact} />
               ))}
+              {facts.properties.map(({ id, ...property }) => (
+                <Fact key={id} {...property} />
+              ))}
             </GroupCard>
           </View>
         }
-        renderItem={() => <JobsCard jobs={jobs} timeZone={timeZone} />}
+        ListEmptyComponent={<JobsNote state={jobs.state} onRetry={() => void query.refetch()} />}
+        renderItem={({ item, index }) => (
+          <CardPart
+            title={index === 0 ? t("customers.jobsTitle") : undefined}
+            count={index === 0 ? t("customers.newest") : undefined}
+            isFirst={index === 0}
+            isLast={index === items.length - 1}
+          >
+            <ListRow {...cardJobRow(item, timeZone, now)} />
+          </CardPart>
+        )}
         onEndReached={() => {
-          const { hasNextPage, isFetchingNextPage, fetchNextPage } = jobs.query;
-          if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+          if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
+        ListFooterComponent={
+          query.isFetchNextPageError ? (
+            <RetryLine
+              text={t("customers.moreFailed")}
+              onRetry={() => void query.fetchNextPage()}
+            />
+          ) : undefined
+        }
       />
     </Page>
   );
@@ -109,7 +138,7 @@ function Customer({ businessId, customerId, businesses }: Ids & { businesses: Bu
 function NewJob({ customer }: { customer: CustomerCard }) {
   return (
     <Button icon="plus" onPress={() => router.push(newJobRoute(customer.businessId, customer))}>
-      {newJobButtonLabel(customer.name)}
+      {newJobButtonLabel(customer)}
     </Button>
   );
 }
@@ -117,6 +146,7 @@ function NewJob({ customer }: { customer: CustomerCard }) {
 const styles = StyleSheet.create({
   // Out to the page's edges, so a card keeps its shadow.
   list: { marginHorizontal: -tokens.space[4] },
-  content: { gap: tokens.space[4], paddingHorizontal: tokens.space[4] },
-  top: { gap: tokens.space[4] },
+  // No gap: it would cut the card between its rows.
+  content: { paddingHorizontal: tokens.space[4] },
+  top: { gap: tokens.space[4], paddingBottom: tokens.space[4] },
 });

@@ -73,6 +73,12 @@ const jobType = (id: string, name: string, durationMinutes: number): JobType => 
   fields: [],
 });
 
+const OTHER = "0193b6a0-7c00-7000-8000-0000000000e9";
+const other: JobType = {
+  ...jobType(OTHER, "Other", 60),
+  fields: [{ key: "what", label: "What is the job?", type: "text", required: true }],
+};
+
 const row = (parts: Partial<JobListItem> = {}): JobListItem => ({
   id: JOB,
   businessId: A,
@@ -154,9 +160,15 @@ function answersFor(rowNow: JobListItem, detailNow: JobDetail) {
         jobs: [],
       }),
     listJobTypes: () =>
-      ok({ jobTypes: [jobType(AC, "AC service call", 90), jobType(LOCKOUT, "Lockout", 30)] }),
+      ok({
+        jobTypes: [jobType(AC, "AC service call", 90), jobType(LOCKOUT, "Lockout", 30), other],
+      }),
   };
   return {
+    /** Someone else changed the job: the next read brings it. */
+    change(parts: Partial<JobDetail>) {
+      shownDetail = { ...shownDetail, ...parts };
+    },
     /** What the reads answer after a save. */
     moveTo(scheduledAt: string) {
       shownRow = { ...shownRow, start: scheduledAt };
@@ -229,10 +241,11 @@ async function choose(name: string, optionText: string) {
   await settle();
 }
 
+let client: QueryClient;
 async function openJob(rowNow = row(), detailNow = detail()) {
   const reads = answersFor(rowNow, detailNow);
   vi.setSystemTime(new Date(NOON));
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
@@ -268,6 +281,138 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// Spec: agent-os/specs/2026-12-26-0300-edit-whole-job
+describe("address, price, notes and Urgent in Edit job (B628)", () => {
+  const box = (name: string) =>
+    drawer()?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);
+  async function typeIn(name: string, text: string) {
+    const one = box(name);
+    if (!one) throw new Error(`no ${name}`);
+    const kind = one instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(kind.prototype, "value")?.set?.call(one, text);
+      one.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+  }
+  const problem = (path: string) => words(drawer()?.querySelector(`[data-error="${path}"]`));
+  const quoted = (parts: Partial<JobDetail> = {}) => detail({ quotedPriceCents: 13_000, ...parts });
+  const saves = () => {
+    api.answers.editJob = () => ok({ job: {}, techNotified: true });
+  };
+
+  it("Given a job, when Edit job opens, then they show what is saved; given all change, then those are sent", async () => {
+    const job = quoted();
+    await openEdit(
+      row(),
+      quoted({ customer: job.customer && { ...job.customer, notes: "Gate code 4" } }),
+    );
+    saves();
+    const shown = ["address", "price", "notes"].map((name) => box(name)?.value);
+    await typeIn("address", "9 Oak Ave");
+    await typeIn("price", "150.50");
+    await typeIn("notes", "");
+    await press(drawer()?.querySelector<HTMLElement>('[role="checkbox"], input[name="urgent"]'));
+    const chips = drawer()?.querySelectorAll<HTMLElement>(
+      '[data-field="leadSource"] [role="radio"]',
+    );
+    await press([...(chips ?? [])].find((one) => words(one) === "Referral"));
+    await press(inDrawer("Save changes"));
+
+    expect(shown).toEqual(["412 Elm St", "130", "Gate code 4"]);
+    expect(edits().map((one) => one.body)).toEqual([
+      {
+        businessId: A,
+        address: "9 Oak Ave",
+        quotedPriceCents: 15_050,
+        notes: null,
+        urgent: true,
+        leadSource: "referral",
+      },
+    ]);
+  });
+
+  it("Given someone else changes the job while the form is open, then only what this person changed is sent", async () => {
+    const job = quoted();
+    const reads = await openEdit(row(), job);
+    saves();
+    reads.change({
+      quotedPriceCents: 20_000,
+      scheduledAt: FIVE_PM,
+      customer: job.customer && { ...job.customer, address: "9 Oak Ave", notes: "Ring twice" },
+    });
+    await act(() => client.invalidateQueries({ queryKey: ["jobs"] }));
+    await settle();
+    await press(drawer()?.querySelector<HTMLElement>('[role="checkbox"], input[name="urgent"]'));
+    await press(inDrawer("Save changes"));
+
+    expect(edits().map((one) => one.body)).toEqual([{ businessId: A, urgent: true }]);
+  });
+
+  async function pickOak() {
+    api.answers.suggestAddresses = () =>
+      ok({ suggestions: [{ placeId: "p9", mainText: "9 Oak Ave", secondaryText: "Dallas" }] });
+    await typeIn("address", "9 oak");
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    await settle();
+    await press(drawer()?.querySelector<HTMLElement>('[data-place="p9"]'));
+  }
+
+  it("Given an address typed after a pick, then it is sent without the place", async () => {
+    await openEdit();
+    saves();
+    await pickOak();
+    await typeIn("address", "12 Elm St");
+    await press(inDrawer("Save changes"));
+
+    expect(edits().map((one) => one.body)).toEqual([{ businessId: A, address: "12 Elm St" }]);
+  });
+
+  it("Given a suggestion is picked, then its place is sent with it", async () => {
+    await openEdit();
+    saves();
+    await pickOak();
+    await press(inDrawer("Save changes"));
+
+    expect(edits().map((one) => one.body)).toEqual([
+      { businessId: A, address: "9 Oak Ave, Dallas", placeId: "p9" },
+    ]);
+  });
+
+  it("Given no address or a price that is not money, then the field says so and nothing is sent", async () => {
+    await openEdit(row(), quoted());
+    await typeIn("address", " ");
+    await typeIn("price", "a lot");
+    await press(inDrawer("Save changes"));
+
+    expect(problem("address")).toBe("Required");
+    expect(problem("quotedPriceCents")).toBe("Enter an amount like 150 or 150.50.");
+    expect(edits()).toEqual([]);
+  });
+
+  it("Given the API refuses the address, the price and the notes, then its words show under each", async () => {
+    await openEdit();
+    const paths = ["address", "quotedPriceCents", "notes"];
+    api.answers.editJob = () =>
+      failed(
+        400,
+        "validation_failed",
+        paths.map((path) => ({ path, message: `Wrong ${path}` })),
+      );
+    await typeIn("notes", "x");
+    await press(inDrawer("Save changes"));
+
+    expect(paths.map(problem)).toEqual(paths.map((path) => `Wrong ${path}`));
+  });
+
+  it("Given the person may not see the customer, then the address and notes are not there", async () => {
+    await openEdit(row(), quoted({ customer: null }));
+
+    expect(box("price")?.value).toBe("130");
+    expect([box("address"), box("notes")]).toEqual([null, null]);
+  });
+});
+
 describe("Web Edit job drawer (B273)", () => {
   const shownFor = async (status: JobListItem["status"]) => {
     await openJob(row({ status }), detail({ status }));
@@ -297,22 +442,22 @@ describe("Web Edit job drawer (B273)", () => {
     expect(seen).toEqual([false, false]);
   });
 
-  it(`Given accepted job ${NO} held by Dani, type AC service call, at 4:30 PM today with length 90, when the owner clicks Edit job, then the drawer shows "Edit job · ${NO}", the Job card "${NO} · Dani · offered jobs get the new time", Job type AC service call, Date "Today, Dec 20", Start time "4:30 PM", Length 1 h 30 min picked, the push line, and Cancel and Save changes`, async () => {
+  it(`Given accepted job ${NO} held by Dani, type AC service call, at 4:30 PM today with length 90, when the owner clicks Edit job, then the drawer shows "Edit job · ${NO}", the Job card "${NO} · Dani · offered jobs get the changes", Job type AC service call, Date "Today, Dec 20", Start time "4:30 PM", Length 1 h 30 min picked, the push line, and Cancel and Save changes`, async () => {
     await openJob();
 
     await press(inDrawer("Edit job"));
 
     expect(drawerText()).toContain(`Edit job · ${NO}`);
-    expect(drawerText()).toContain(`${NO} · Dani · offered jobs get the new time`);
-    expect([picked("jobTypeId"), picked("date"), picked("startTime")]).toEqual([
-      "AC service call",
-      "Today, Dec 20",
-      "4:30 PM",
-    ]);
+    expect(drawerText()).toContain(`${NO} · Dani · offered jobs get the changes`);
+    expect([
+      picked("jobTypeId"),
+      words(drawer()?.querySelector('[name="date"]')),
+      picked("startTime"),
+    ]).toEqual(["AC service call", "Today, Dec 20", "4:30 PM"]);
     expect(chips().map((one) => words(one))).toEqual(["1 h", "1 h 30 min", "2 h", "Other"]);
     expect(pickedChips()).toEqual(["1 h 30 min"]);
     expect(drawerText()).toContain(
-      "Dani gets a push with the new time. If Dani is busy then, you see the same overlap check as New job.",
+      "Dani gets a push with the changes. If Dani is busy at that time, you see the same overlap check as New job.",
     );
     expect(inDrawer("Cancel")).toBeDefined();
     expect(inDrawer("Save changes")).toBeDefined();
@@ -327,7 +472,7 @@ describe("Web Edit job drawer (B273)", () => {
     const text = drawerText();
 
     expect(text).toContain(`Edit job · ${NO}`);
-    expect(text).not.toContain("gets a push with the new time");
+    expect(text).not.toContain("gets a push with the changes");
   });
 
   it("Given the owner picks job type Lockout (30 min), when the Job card shows, then Length goes to that type's length (Other · 30 min)", async () => {
@@ -453,6 +598,32 @@ describe("Web Edit job drawer (B273)", () => {
     expect(edits()).toHaveLength(1);
     expect(drawerText()).toContain(`Edit job · ${NO}`);
     expect(picked("startTime")).toBe("5:00 PM");
+  });
+
+  // Spec: agent-os/specs/2026-12-25-1700-qa-form-fixes (B622)
+  it("Given Other is picked, then What is the job? shows; empty it stops the save and says so, filled it is sent", async () => {
+    await openEdit();
+    await choose("jobTypeId", "Other");
+    const what = () => drawer()?.querySelector<HTMLInputElement>('[name="customFields.what"]');
+    const label = words(what()?.closest("div")?.parentElement);
+
+    await press(inDrawer("Save changes"));
+    const problem = words(drawer()?.querySelector('[data-error="customFields.what"]'));
+    const before = edits().length;
+    act(() => {
+      const box = what() as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(box, "Gate");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press(inDrawer("Save changes"));
+
+    expect(label).toContain("What is the job?");
+    expect([problem, before]).toEqual(["Required", 0]);
+    expect(edits()[0]?.body).toEqual({
+      businessId: A,
+      jobTypeId: OTHER,
+      customFields: { what: "Gate" },
+    });
   });
 
   it("Given a job type with a required custom field, when the save answers 400 with path `customFields.<key>`, then its message shows under Job type and the drawer stays in Edit job", async () => {

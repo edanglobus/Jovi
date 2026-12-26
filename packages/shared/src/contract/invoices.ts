@@ -65,6 +65,12 @@ export const invoiceSchema = z.object({
     .describe(
       "When its last email failed for good: the provider refused it, or every try failed. Null while it is being tried, once it goes out, after a resend (until that fails too), once replaced and after an erase. Always null to a technician who added the job: the owner sees it (B451)",
     ),
+  emailWaitsUntil: z.iso
+    .datetime()
+    .nullable()
+    .describe(
+      "When today's email limit holds its last email back: it goes out by itself after this time, so offer no resend. Null when nothing waits, and once that time has passed. Always null to a technician who added the job (B525)",
+    ),
   paidAt: z.iso
     .datetime()
     .nullable()
@@ -328,7 +334,7 @@ export const resendInvoice = defineRoute({
   path: "/v1/invoices/{invoiceId}/resend",
   tag: "documents",
   summary:
-    "Email a sent or paid invoice again to the address it was sent to. A paid one goes with a PDF that says when and how it was paid; getInvoicePdf still answers the PDF as it was sent. For another address make a new version",
+    "Email a sent or paid invoice again to the address it was sent to. No second email is queued while one waits for the next day (emailWaitsUntil), unless it was marked paid or that was undone since: then a new one takes its place. A paid one goes with a PDF that says when and how it was paid; getInvoicePdf still answers the PDF as it was sent. For another address make a new version",
   access: "job.close",
   idempotent: true,
   params: invoiceParams,

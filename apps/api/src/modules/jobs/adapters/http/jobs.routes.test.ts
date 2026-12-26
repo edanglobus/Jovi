@@ -44,6 +44,8 @@ const savedCustomer = (phone: unknown) => ({
   last_address: "1 Main St",
   job_count: 1,
   email: null,
+  company: null,
+  properties: [],
 });
 
 const createdOrReplay = (id: unknown) => (id === REPLAY ? "existing" : "created");
@@ -384,6 +386,8 @@ describe("job number in the answers", () => {
           last_address: "1 Main St",
           job_count: 1,
           email: null,
+          company: null,
+          properties: [],
         },
       };
     });
@@ -460,6 +464,8 @@ describe("job number in the answers", () => {
       amount_cents: null,
       payment_method: null,
       unpaid_invoice: null,
+      quoted_price_cents: null,
+      notes: null,
     });
     const { send } = appOn(() => ({
       items: [item(JOB, 1042), item("0193b6a0-7c00-7000-8000-0000000000c2", 10420)],

@@ -40,5 +40,3 @@ export function useCustomer(businessId: string, customerId: string) {
     readAgain,
   };
 }
-
-export type CustomerJobs = ReturnType<typeof useCustomer>["jobs"];

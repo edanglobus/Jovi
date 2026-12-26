@@ -18,9 +18,9 @@ import type {
   Job,
   JobClose,
   JobDetail,
-  JobListItem,
   JobPercent,
   JobSearchPage,
+  JobSearchRow,
   JobsTablePage,
   JobsTableRow,
   JobType,
@@ -38,6 +38,7 @@ import type {
   SavedJobFilters,
   StatusPoint,
 } from "@jovi/shared";
+import type { SplitView } from "../../ledger";
 
 export interface NewJobRow {
   id: string;
@@ -241,14 +242,8 @@ export interface JobStatusRepo {
 }
 
 /** What the split needs, read with the job locked: the tech and the percents (null = unset). */
-export interface CloseView {
+export interface CloseView extends SplitView {
   techId: string;
-  techPercent: number | null;
-  businessPercent: number | null;
-  /** The owner's percent for this one job (B65); beats the other three. */
-  jobPercent: number | null;
-  /** The percent of the newest version of the job's type (B298); beats the tech's. */
-  jobTypePercent: number | null;
 }
 
 export interface CloseMoney {
@@ -370,13 +365,7 @@ export interface CorrectionPreviewRepo {
 }
 
 /** An open job's saved tech share and what the preview splits, read with no lock (B187). */
-export interface JobPercentPeek {
-  jobPercent: number | null;
-  /** The percent of the newest version of the job's type (B298); null: none set. */
-  jobTypePercent: number | null;
-  /** The tech's own percent; null: none, or no tech yet. */
-  techPercent: number | null;
-  businessPercent: number | null;
+export interface JobPercentPeek extends SplitView {
   techName: string | null;
   quotedPriceCents: number | null;
   partsCents: number;
@@ -496,7 +485,7 @@ export interface JobSearchRequest extends JobFilterValues {
 
 export interface JobSearchRows {
   /** Each item with its start as the database wrote it, for the cursor. */
-  items: { at: string; item: JobListItem }[];
+  items: { at: string; item: JobSearchRow }[];
   totals: JobSearchPage["totals"];
 }
 
@@ -521,6 +510,8 @@ export interface JobsTableRequest extends JobFilterValues {
   needsYou: boolean;
   /** The app knows unpaid: its reason, its order and its money. */
   withUnpaid: boolean;
+  /** Only jobs whose estimate waits, of this many last sent ones; null: no such filter (B594). */
+  waitingOfLast: number | null;
   /** The last row shown and the moment of page one; null for the first page. */
   after: (JobsTablePlace & { moment: string }) | null;
   rows: number;
@@ -542,11 +533,21 @@ export type AddressLookupFailure = "not_allowed" | "unavailable";
 
 export type AddressLookup<T> = { ok: true; value: T } | { ok: false; error: AddressLookupFailure };
 
+export type Point = Pick<AddressPlace, "lat" | "lng">;
+
+/** Where a business works (B626): the middle of its picked addresses, else a text to look up. */
+export interface UsualAreas {
+  /** Needs job.create or job.add_own, else 42501. */
+  of(userId: string, businessId: string): Promise<{ point: Point | null; text: string | null }>;
+}
+
 /** Address search for a new job (spec 2026-12-15-0156-address-autocomplete), the maps port as jobs uses it. */
 export interface AddressFinder {
+  /** With `near`, the closest come first. */
   suggest(input: {
     text: string;
     sessionToken: string;
+    near?: Point | undefined;
   }): Promise<AddressLookup<AddressSuggestion[]>>;
   /** value null: the place is unknown. */
   resolve(input: {

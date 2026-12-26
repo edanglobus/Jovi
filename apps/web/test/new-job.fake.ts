@@ -11,6 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
 import { AppShell } from "../src/features/shell";
 import { A, api, auth, DRAIN, defaults, ME, NOW, OFF, OWNER } from "./new-job-api.fake";
+import { pickDay, pickTime, timeOf } from "./pick-time.fake";
 
 export * from "./new-job-api.fake";
 
@@ -112,7 +113,10 @@ export const input = (name: string) => {
   const found = panel()?.querySelector<HTMLInputElement>(`[name="${name}"]`) ?? null;
   return found && visible(found) ? found : null;
 };
-export const shownIn = (name: string) => input(name)?.value;
+export const shownIn = (name: string) => {
+  const value = input(name)?.value;
+  return name === "time" && value ? timeOf(value) : value;
+};
 export const errorOf = (path: string) =>
   clean(panel()?.querySelector(`[data-error="${path}"]`) ?? null);
 export const field = (name: string) =>
@@ -149,6 +153,8 @@ export const openMore = () =>
 export async function type(name: string, value: string) {
   const target = input(name);
   if (!target) throw new Error(`no field ${name}`);
+  if (name === "day") return pickDay(target, value, press);
+  if (name === "time") return pickTime(target, value, settle);
   const proto = Object.getPrototypeOf(target);
   const setValue = Object.getOwnPropertyDescriptor(proto, "value")?.set;
   act(() => {
@@ -173,7 +179,7 @@ export async function chooseLength(label: string) {
 
 /** A whole job: phone, address and a type with no fields of its own. */
 export async function fillJob() {
-  await type("phone", "(718) 555-0142");
+  await type("phone", "718-555-0142");
   await type("address", "412 7th Ave");
   await pick("jobTypeId", "Drain cleaning");
 }
@@ -182,7 +188,7 @@ export const draftKey = (userId = ME, businessId = A) => `jovi.newJob.${userId}.
 /** A draft as the tab held it before this change. */
 export const oldDraft = (parts: Record<string, unknown> = {}) => ({
   id: "0193b6a0-7c00-7000-8000-0000000000f9",
-  phone: "(718) 555-0142",
+  phone: "718-555-0142",
   customerName: "",
   email: "",
   address: "412 7th Ave",

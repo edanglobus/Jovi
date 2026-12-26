@@ -1,7 +1,11 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+// One Idempotency-Key per action and body, for both apps (B485).
+export { type ActionKeys, actionKeys } from "./action-keys";
+// Who added a job in the field, the same in both apps (B438).
+export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
-export { addressWithNote } from "./address";
+export { addressWithNote, lacksStreetNumber } from "./address";
 export {
   type AskCodeResult,
   type AuthClient,
@@ -53,6 +57,7 @@ export {
   toUsPhone,
   typeCode,
   unconfiguredAuthClient,
+  usPhoneText,
   type VerifyOptions,
   type WelcomeWay,
   welcomeWays,
@@ -99,6 +104,7 @@ export {
   nowLine,
   placeBlock,
   shiftDay,
+  shownStart,
   WEEK_MONDAY_FIRST,
   weekDays,
   weekStart,
@@ -110,12 +116,15 @@ export {
   CLOSE_PREVIEW_DEBOUNCE_MS,
   type CloseBody,
   type CloseOutcome,
+  type CloseRights,
   changeCount,
   closeKey,
   closeOutcome,
+  closeShown,
   type DoneClose,
   doneCloseBody,
   donePreviewBody,
+  hasNoSplit,
   type MethodPick,
   needsPartsConfirm,
   type PartDraft,
@@ -305,16 +314,19 @@ export {
 export {
   CUSTOMER_ADDRESS_MAX,
   CUSTOMER_NAME_MAX,
+  CUSTOMER_PROPERTIES_MAX,
   type Customer,
   type CustomerCard,
   type CustomerListItem,
   type CustomerLookup,
+  type CustomerProperty,
   type CustomerSearch,
   type CustomerSearchPage,
   customerCardSchema,
   customerEmailSchema,
   customerListItemSchema,
   customerLookupSchema,
+  customerPropertySchema,
   customerSchema,
   type EditCustomer,
   type ErasedCustomer,
@@ -450,6 +462,7 @@ export {
   getAccountDeletion,
   getBusinessDetails,
   getBusinessSplit,
+  getBusinessTaxRate,
   getBusinessTimeZone,
   getMyLogin,
   googlePlaceSchema,
@@ -599,6 +612,7 @@ export {
   type JobPercentPreview,
   type JobSearch,
   type JobSearchPage,
+  type JobSearchRow,
   type JobStatus,
   type JobsTablePage,
   type JobsTableRow,
@@ -618,6 +632,7 @@ export {
   jobPercentPreviewSchema,
   jobPercentSchema,
   jobSchema,
+  jobSearchRowSchema,
   jobStatuses,
   jobsTableRowSchema,
   jobTypePercentSchema,
@@ -695,9 +710,14 @@ export {
   fixRequestSchema,
   fixRequestStates,
   getJobLine,
+  getJobsToSettle,
   getSettlement,
   type JobLine,
+  type JobsToSettle,
+  type JobToSettle,
   jobLineSchema,
+  jobsToSettleSchema,
+  jobToSettleSchema,
   type LedgerEntry,
   type ListedBalance,
   type ListedLedgerEntry,
@@ -710,9 +730,13 @@ export {
   listLedgerEntries,
   listSettlements,
   MAX_FIX_NOTE_CHARS,
+  MAX_SETTLE_GROUP_JOBS,
   previewJobClose,
+  type SettleGroup,
   type Settlement,
+  settleGroupSchema,
   settlementSchema,
+  settleSides,
 } from "./contract/ledger";
 export {
   type ClientListedNotification,
@@ -788,8 +812,32 @@ export {
   sentFeedbackSchema,
   supportRoutes,
 } from "./contract/support";
+export {
+  addTimeOff,
+  listTimeOff,
+  MAX_MEMBER_NOTES,
+  removeTimeOff,
+  setMemberNotes,
+  type TimeOff,
+} from "./contract/team";
 // A pasted text, made clean before it is sent (B524).
 export { cleanLines, oneLine } from "./control-characters";
+export {
+  type CustomerEditField,
+  type CustomerEditForm,
+  type CustomerEditOutcome,
+  type CustomerEditPath,
+  type CustomerEditProblem,
+  type CustomerEditProblems,
+  type CustomerTextField,
+  customerEditAsk,
+  customerEditForm,
+  customerListName,
+  EMPTY_PROPERTY,
+  type PropertyForm,
+  propertyChoices,
+  sendCustomerEdit,
+} from "./customer-edit";
 export {
   type ApiError,
   apiErrorSchema,
@@ -818,6 +866,27 @@ export {
   isBlankEstimateLine,
   isJobOpen,
 } from "./estimate-form";
+// What both apps know about a job's estimate, and its calls (B485, moved down from the web).
+export {
+  countingEstimate,
+  type EstimateRefusal,
+  emailMark,
+  estimateNumberText,
+  estimateRefusal,
+  type HeldEstimate,
+  hasMoved,
+  holdsBody,
+  markedEstimate,
+  withVersion,
+} from "./estimate-rules";
+export {
+  type EstimateCalls,
+  type EstimateHandDecision,
+  estimateCalls,
+  type SeenEstimate,
+  saveDraftOver,
+  sendSeenDraft,
+} from "./estimate-writes";
 // Send feedback on both help screens (B328).
 export {
   createFeedbackSteps,
@@ -859,7 +928,13 @@ export {
   runningChart,
 } from "./insights";
 // Join link for an invite (B103 web, B38 phone).
-export { inviteLink, inviteTokenFrom, inviteWebLink, JOIN_PATH } from "./invite-link";
+export {
+  inviteLink,
+  inviteTokenFrom,
+  inviteTokenIn,
+  inviteWebLink,
+  JOIN_PATH,
+} from "./invite-link";
 // What an invite form and its waiting list decide (B480, moved down from the web).
 export {
   checkInviteContact,
@@ -872,6 +947,12 @@ export {
   type ResendEnd,
   resendEnd,
 } from "./invite-rules";
+export {
+  type JobEditExtras,
+  jobEditExtraChanges,
+  jobEditExtraProblems,
+  jobEditExtras,
+} from "./job-edit";
 // The Jobs table's page and group rules, the same on the web and the phone (B505).
 export {
   type JobsGroupKind,
@@ -896,7 +977,11 @@ export {
   optionalFields,
   requiredFields,
   shownJobTypes,
+  type TypedFields,
   todayIn,
+  typedFieldProblems,
+  typedFieldsOf,
+  typedFieldValues,
   type When,
   whenChoices,
 } from "./new-job";
@@ -910,11 +995,13 @@ export {
 } from "./permissions";
 export {
   callUrl,
+  isOddPhone,
   type PhoneE164,
   type PhoneError,
   phoneSchema,
   smsUrl,
   toE164,
+  typedPhone,
   whatsAppUrl,
 } from "./phone";
 // How big a photo is sent (B171, for the web too since B321).
@@ -967,6 +1054,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
+export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
   radius,
@@ -1005,3 +1093,5 @@ export {
   waitsForTech,
   waitUntil,
 } from "./who-takes-it";
+// The time limit on one wait (B604, moved down from the web).
+export { withinLimit } from "./within-limit";

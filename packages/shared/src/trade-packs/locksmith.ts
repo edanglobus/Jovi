@@ -1,5 +1,6 @@
 // Locksmith pack. Durations are starting guesses; prices are left to the owner.
 // Spec: agent-os/specs/2026-12-13-1900-owner-onboarding
+import { otherJobType } from "./job-type";
 import type { TradePack } from "./pack-schema";
 import type { FieldDefinition } from "./schema";
 
@@ -77,6 +78,6 @@ export const locksmithPack = {
       ...noPrice,
       fields: [],
     },
-    { key: "other", name: "Other", icon: "wrench", durationMinutes: 60, ...noPrice, fields: [] },
+    otherJobType,
   ],
 } satisfies TradePack;

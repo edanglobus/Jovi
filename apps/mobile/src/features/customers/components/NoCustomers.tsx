@@ -6,7 +6,7 @@ import { useNewJobAction } from "../../new-job";
 export function NoCustomers() {
   const newJob = useNewJobAction();
   return (
-    <GroupCard title={t("customers.newest")}>
+    <GroupCard title={t("customers.lately")}>
       <EmptyRow icon="users" title={t("customers.first")} body={t("customers.firstBody")}>
         {newJob ? (
           <Button icon="plus" size="md" onPress={newJob.onPress}>

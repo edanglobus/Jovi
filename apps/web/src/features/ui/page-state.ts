@@ -1,5 +1,7 @@
 // Which state a page shows for its query (01 Loading, Empty, Error, Offline frames).
 // Plain so it is tested without a browser.
+import { isGoneCode } from "@jovi/shared";
+
 export type PageState = "loading" | "empty" | "error" | "offline" | "ready";
 
 export type QueryView = {
@@ -21,3 +23,10 @@ export function pageState(query: QueryView): PageState {
 
 /** Data already loaded keeps showing, under the offline banner when offline. */
 export const showsData = (query: QueryView): boolean => query.hasData && !query.isEmpty;
+
+/** Which state a page that holds its rows shows: a failed reload keeps them ("stale"), a refusal never does. */
+export function heldState(query: QueryView): PageState | "stale" {
+  if (isGoneCode(query.errorCode)) return "error";
+  const state = pageState(query);
+  return state === "error" && query.hasData ? "stale" : state;
+}

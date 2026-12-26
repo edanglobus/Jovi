@@ -185,6 +185,17 @@ describe("filter by tech", () => {
     expect(wednesday).toEqual(["Everyone", "Dani", "Mike 1", "Carlos"]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off (B624)
+  it("Given a tech who is off, then their chip says so on those days, and the title until when once they are picked", () => {
+    const timeOff = [{ id: DANI, userId: MIKE, firstDay: "2026-12-22", lastDay: "2027-01-02" }];
+    const today = { ...fullWeek(), timeOff };
+
+    expect(chipLabels(today)).toEqual(["Everyone", "Dani 2", "Mike 1, off", "Carlos 1"]);
+    expect(chipLabels({ ...today, day: "2026-12-21" }).join()).not.toContain("off");
+    expect(dayTitle({ ...today, techId: MIKE }).line).toBe("December 22, 1 job, off through Jan 2");
+    expect(dayTitle(today).line).not.toContain("off");
+  });
+
   it("Given a tech is picked, then the title and the strip count only their jobs, and the chips keep every tech's count", () => {
     const danis = { ...fullWeek(), techId: DANI };
 
@@ -211,6 +222,14 @@ describe("the day as a list", () => {
     expect(today.map((row) => row.kind)).toEqual(["job", "job", "job", "now", "job", "job"]);
     expect(today[3]).toEqual({ kind: "now", time: "2:10 PM" });
     expect(otherDay.map((row) => row.kind)).toEqual(["job"]);
+  });
+
+  it("Given a job done before its planned day, then its card says that day too (B627)", () => {
+    const early = kevin;
+
+    const shown = card({ ...early, status: "done", plannedStart: "2026-12-27T18:00:00.000Z" });
+
+    expect(shown.line).toMatch(/Done, Originally Dec 27$/);
   });
 
   it("Given today with every job past, or none yet started, then the now line is last, or first", () => {

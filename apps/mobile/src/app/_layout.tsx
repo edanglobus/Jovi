@@ -11,7 +11,12 @@ import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
 import "../features/new-job";
 import { useOfferPresses, usePushTaps } from "../features/notifications";
-import { lockedSheetOptions, QueryProvider, sheetOptions } from "../features/shell";
+import {
+  fullSheetOptions,
+  lockedSheetOptions,
+  QueryProvider,
+  sheetOptions,
+} from "../features/shell";
 import { useOpenOffer } from "../features/tech-job";
 import { t } from "../i18n";
 
@@ -43,8 +48,8 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="new-job" options={sheetOptions()} />
-          <Stack.Screen name="add-job" options={sheetOptions()} />
+          <Stack.Screen name="new-job" options={fullSheetOptions(Platform.OS)} />
+          <Stack.Screen name="add-job" options={fullSheetOptions(Platform.OS)} />
           <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />
           <Stack.Screen name="offer/[jobId]" />
           <Stack.Screen name="job/[jobId]" />
@@ -53,6 +58,8 @@ export default function RootLayout() {
           <Stack.Screen name="hand-back/[jobId]" />
           <Stack.Screen name="owner-job/[jobId]" />
           <Stack.Screen name="owner-job/edit/[jobId]" />
+          <Stack.Screen name="owner-job/close/[jobId]" options={lockedSheetOptions(Platform.OS)} />
+          <Stack.Screen name="estimate/[jobId]" />
           <Stack.Screen name="past-job/[jobId]" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="insights/index" />
@@ -68,14 +75,18 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="customers/index" />
           <Stack.Screen name="customers/[customerId]" />
-          <Stack.Screen name="customers/edit/[customerId]" options={sheetOptions()} />
+          <Stack.Screen
+            name="customers/edit/[customerId]"
+            options={fullSheetOptions(Platform.OS)}
+          />
           <Stack.Screen name="login-security" />
           <Stack.Screen name="help" />
           <Stack.Screen name="business/[businessId]/index" />
           <Stack.Screen name="business/[businessId]/[part]" />
           <Stack.Screen name="job-types/[businessId]" />
           <Stack.Screen name="team/[businessId]" />
-          <Stack.Screen name="team/invite/[businessId]" options={sheetOptions()} />
+          <Stack.Screen name="team/tech/[userId]" />
+          <Stack.Screen name="team/invite/[businessId]" options={fullSheetOptions(Platform.OS)} />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="change-username" />
           <Stack.Screen name="change-email" />

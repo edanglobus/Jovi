@@ -32,6 +32,7 @@ export const searchCustomers =
       digits: input.q === undefined ? null : phoneDigits(input.q),
       after,
       rows: input.limit + 1,
+      byLastJob: input.order === "last_job",
     });
     const page = pageOfRows(
       found.items.map(({ at, item }) => ({ at, id: item.id, value: item })),

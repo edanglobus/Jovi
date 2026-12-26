@@ -194,7 +194,8 @@ describe("a view that drops done jobs", () => {
     await press(inPanel("Back to the job"));
 
     expect(said.text).toContain(CHANGED);
-    expect(said.amount).toBe("130.00");
+    // The quote is the job's own amount, so it goes too (B566); a typed one stays (jobs-after-refusal).
+    expect(said.amount).toBe("");
     expect(panel()).not.toContain("5 Hill Dr");
   });
 

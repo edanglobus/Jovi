@@ -11,8 +11,7 @@ const QUESTIONS: { key: HelpQuestion; needs?: PermissionKey; webOnly?: true }[] 
   { key: "invite", needs: "team.manage" },
   { key: "split" },
   { key: "settle", needs: "settlement.manage" },
-  // The phone has no estimate screens yet (B485).
-  { key: "estimate", needs: "job.close", webOnly: true },
+  { key: "estimate", needs: "job.close" },
   { key: "export", needs: "export.run", webOnly: true },
   { key: "offline" },
 ];

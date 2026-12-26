@@ -27,16 +27,20 @@ Before writing code that touches an Expo, EAS or React Native API:
 - The tab bar and its "+" float over every tab. A tab's content ends with free room under it: `TabScreen scroll` gives it, a
   list that scrolls itself adds `useTabBarRoom()` to its `paddingBottom`
 - A toast goes in `AboveTabBar` in `app/(tabs)/_layout.tsx`, so it shows on every tab
-- A route that opens as a sheet uses `options={sheetOptions()}` in the root layout (`sheetOptions([0.82])` for a height).
+- A route that opens as a sheet uses `options={fullSheetOptions(Platform.OS)}` in the root layout, or `sheetOptions([0.6, 1])` for
+  its own heights: never with a `footer`, an iPhone draws it over the last rows.
   Long typed flows stay `modal`
 - "Who should take it?" (B377, `features/who-takes-it`): any screen's Assign button pushes `whoTakesItRoute(job, businessId,
 businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
 - Jobs (B505, `features/search`): `jobs-tab.ts` has the chips, what to ask, the groups, row words and buttons; the web's rules for
   pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
-  keeps old data under an error, so names would come back when the next read gets no answer
+  keeps old data under an error, so names would come back when the next read gets no answer. Rows stay while other filters
+  load (`keepRows`, B557), never those of another right, business or day
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
+- An owner closes a tech's job (B522) on the tech's close page: `CloseJobScreen` with `owner`, the words in
+  `tech-job/owner-split.ts`. Owner job can't import Tech job (circular), so `app/owner-job/close` hands the page in
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
@@ -61,6 +65,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   All read `getOwnerInsights` through `use-owner-month.ts`; the parts use Insights' own key, so they ask nothing new
 - The API decides numbers, order and titles. Words, rows and sizes come from `ownerInsightWords` in `@jovi/shared`, which the
   web uses too: change a sentence there. Words only the phone says are in `en.ts`
+- Unpaid money and estimates (B593, `money-to-act-on.ts`) are today's under every month: a read of its own with no month in
+  its key, asked only while a month shows. A 403 or 404 takes the card away; a failed read leaves the rest of the page
 
 ## My month and My week (B462, `features/insights`)
 
@@ -79,7 +85,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 ## Customers (B507, `features/customers`)
 
 - `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
-  query's answer, `{ refused: code }`, as in Team; every key starts with `CUSTOMERS_KEY`
+  query's answer, the shared `Refused`; every key starts with `CUSTOMERS_KEY`. The list asks `order: "last_job"` on every page (B580)
 - The list sends no `businessId`: a row's day, New job and Edit follow the row's own business. `useBusinessTimeZones` in the shell
   reads several zones, each once; never one `useBusinessTimeZone` per row
 - `apps/mobile/test/screen.fake.ts` runs the real routes, screens and hooks in vitest on a small stand-in for React and the native parts; a page is
@@ -87,12 +93,15 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 ## Team and invites (B480, `features/team`)
 
+- A tech's page (B624, `/team/tech/<id>`): share and notes go with one Save, days off are saved at once. Any screen that shows days off reads
+  `useTimeOff` from here; the words and rules load in vitest from `features/time-off`. A day or time picker is `features/picker-field`
 - `team.ts` reads and words the page, `invite-flow.ts` holds the sheet's steps and calls, `invite-view.ts` its words. The rules
   both apps share are in `@jovi/shared` (`invite-rules.ts`)
 - The join link lives only in the flow's state: never in the view, a query, a route, storage or a log. A new way to send it goes in
   `way()`; a failed resend that may have killed it goes through `end()`
 - A refused read (403, `no_business`, 404) is the query's answer, `{ refused: code }`, never its error: TanStack Query keeps the last
   answer through errors, so names and phones would come back
+- `/join` reads the last link with `useLinkingURL`; the phone keeps it, so Join a team opens `/join?paste=1`, which never looks at it
 - After any change of an invite, invalidate `teamKey(businessId)`. An open sheet keeps the invite it opened: the new list has no such id
 
 ## Business settings (B476, `features/business-settings`)
@@ -104,6 +113,14 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
 - A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
 - `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
+
+## Estimates (B485, `features/estimates`)
+
+- `EstimateCard` on Job and Owner job opens the one page. For who has `job.close`; marking the customer's answer needs `job.view_all`
+- The rules and the calls are in `@jovi/shared` (`estimate-rules.ts`, `estimate-writes.ts`), for the web too: change them there
+- `estimate-flow.ts` holds what is typed and runs one action at a time. Amounts are only ever the API's: "—" until it is saved
+- No queue: a price must not go out hours later. Offline, the text stays and Try again sends the same key
+- `usePreventRemove`: to go on, turn it off, then call the event's `repeat()`. `navigation.dispatch(action)` is held up again
 
 ## Commands
 
@@ -126,7 +143,8 @@ npx expo-doctor              # diagnose dependency and config issues
   No `babel.config.js`: Expo's preset adds the worklets plugin
 - `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
   `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
-  (`uniwind-colors.js`, B575)
+  (`uniwind-colors.js`, B575). The contract's docs (`summary`, `when`, `.describe()`, `buildOpenApi`) are empty
+  there too (`without-api-docs.js`, B624)
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:
@@ -135,14 +153,17 @@ npx expo-doctor              # diagnose dependency and config issues
 - Buttons: today's screens import `LegacyButton as Button`; a screen moved to v4 imports `Button`
 - Expo Go has only its bundled native modules. A new native library needs a dev build
   (`eas build --profile development`)
-- Builds: `eas.json` profiles (development, preview, production) read the EAS environment of the
+- `app.json` is the store app; `app.config.ts` makes the test app "Servlex Dev" of it (own id, name, icons) unless
+  `APP_VARIANT` is `store`. See the final config with `npx expo config` (B630)
+- Builds: `eas.json` profiles (development, preview, testflight, production) read the EAS environment of the
   same name; how to run them and which accounts they need: `infra/README.md` "App builds"
 - The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`.
   Tests run with just those (`vitest.setup.ts`), and `i18n/phone-intl.test.ts` scans the screens, ui
   and shared. A new language needs a rule in shared's `translator.ts`
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
-  splits the session over several keys)
+  splits a value over several keys, in two places and a pointer to the one in use: a kill while saving leaves the
+  old or the new value, B651). A test that saves twice reads through the storage, not by key name
 - Signed out, only `app/(auth)` exists; signed in, only `app/(tabs)` (`Stack.Protected` in the root
   layout). Call the API with `api.call(route, input)` from `features/auth` (typed by the contract)
 - Server data through TanStack Query hooks (`QueryProvider` from `features/shell` wraps the app);

@@ -22,7 +22,7 @@ export function JobHead({ work, status, onOpen }: Props) {
     <HeadCard
       steps={jobSteps(status) ?? undefined}
       title={jobType.name}
-      line={headLine(work, phoneZone, new Date())}
+      line={headLine(work, phoneZone(), new Date())}
       actions={[
         {
           label: t("techJob.directions"),

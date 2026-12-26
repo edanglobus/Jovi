@@ -8,8 +8,8 @@ select tables_are(
   array['businesses', 'users', 'memberships', 'roles', 'permissions', 'role_permissions', 'invites',
         'sms_codes', 'sms_verify_attempts', 'login_emails', 'email_codes', 'email_verify_attempts',
         'user_logins', 'reserved_usernames', 'login_attempts', 'erased_members',
-        'deleted_accounts', 'closed_businesses'],
-  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions, invites, sms_codes, sms_verify_attempts, login_emails, email_codes, email_verify_attempts, user_logins, reserved_usernames, login_attempts, erased_members, deleted_accounts and closed_businesses'
+        'deleted_accounts', 'closed_businesses', 'member_notes', 'time_off'],
+  'Given the identity schema, when it is listed, then it has businesses, users, memberships, roles, permissions, role_permissions, invites, sms_codes, sms_verify_attempts, login_emails, email_codes, email_verify_attempts, user_logins, reserved_usernames, login_attempts, erased_members, deleted_accounts, closed_businesses, member_notes and time_off'
 );
 
 select is(

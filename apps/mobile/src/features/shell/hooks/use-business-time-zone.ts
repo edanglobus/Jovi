@@ -6,7 +6,8 @@ import { ApiFailure, api, valueOrThrow } from "../../auth";
 import { businessTimeZoneOptions, rereadOnFront, ZONE_ROUTE, zoneToShow } from "../time-zone";
 import { useAppActive } from "./use-app-active";
 
-const zoneQuery = (businessId: string) => ({
+/** The zone's own read, for a page that waits for it and has a Try again. */
+export const businessTimeZoneQuery = (businessId: string) => ({
   ...businessTimeZoneOptions(businessId),
   queryFn: async () =>
     valueOrThrow(await api.call(ZONE_ROUTE, { params: { businessId } })).timeZone,
@@ -27,7 +28,7 @@ function useOnFront(read: () => void) {
 }
 
 export function useBusinessTimeZone(businessId: string): string | undefined {
-  const zone = useQuery(zoneQuery(businessId));
+  const zone = useQuery(businessTimeZoneQuery(businessId));
   useOnFront(() => void zone.refetch());
   return zoneOf(zone);
 }
@@ -36,7 +37,7 @@ export function useBusinessTimeZone(businessId: string): string | undefined {
 export function useBusinessTimeZones(
   businessIds: readonly string[],
 ): Record<string, string | undefined> {
-  const zones = useQueries({ queries: businessIds.map(zoneQuery) });
+  const zones = useQueries({ queries: businessIds.map(businessTimeZoneQuery) });
   useOnFront(() => {
     for (const zone of zones) void zone.refetch();
   });

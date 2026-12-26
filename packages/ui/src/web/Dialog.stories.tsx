@@ -8,7 +8,7 @@ const meta: Meta = { title: "Web/Dialog" };
 export default meta;
 
 function InviteForm() {
-  return <Input label="Phone number" placeholder="(512) 555-0100" />;
+  return <Input label="Phone number" placeholder="512-555-0100" />;
 }
 
 export const Open: StoryObj = {

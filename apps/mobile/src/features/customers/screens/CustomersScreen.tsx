@@ -99,7 +99,7 @@ function Customers({ onOpenCustomer }: Props) {
           const onPress = () => onOpenCustomer(item.businessId, item.id);
           return (
             <CardPart
-              title={index === 0 ? t("customers.newest") : undefined}
+              title={index === 0 ? t("customers.lately") : undefined}
               isFirst={index === 0}
               isLast={index === items.length - 1}
             >

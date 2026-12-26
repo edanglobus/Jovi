@@ -17,6 +17,7 @@ import type {
   PastMember,
   PendingInvite,
   TeamMember,
+  TimeOff,
   TradePack,
   TradePackKey,
 } from "@jovi/shared";
@@ -96,6 +97,15 @@ export interface BusinessDetailsRepo {
 export interface BusinessTimeZoneRepo {
   /** The business time zone for an active member of a live business, else null (B164). */
   timeZone(userId: string, businessId: string): Promise<string | null>;
+}
+
+export type BusinessTaxRateOutcome =
+  /** Null: the business saved none. */
+  { outcome: "found"; taxBasisPoints: number | null } | { outcome: "not_found" };
+
+export interface BusinessTaxRateRepo {
+  /** The saved tax rate for who prices jobs (B597); a member without job.close is refused. */
+  taxRate(userId: string, businessId: string): Promise<BusinessTaxRateOutcome>;
 }
 
 /** The caller's account delete (B323): done, or what blocks it. Nothing changes on a refusal. */
@@ -207,6 +217,26 @@ export interface MembersRepo {
   list(userId: string, businessId: string): Promise<TeamMember[]>;
   /** Techs who left on their own, newest left first, erased ones without name or phone. */
   listPast(userId: string, businessId: string): Promise<PastMember[]>;
+}
+
+export type AddTimeOffOutcome =
+  | { outcome: "saved"; timeOff: TimeOff }
+  | { outcome: "not_found" | "overlaps" | "id_taken" };
+
+/** What the team keeps about a person: private notes and days off (B624). */
+export interface TeamCareRepo {
+  /** Blank clears them. Null: the person is not on the team. */
+  setNotes(
+    userId: string,
+    businessId: string,
+    memberId: string,
+    notes: string,
+  ): Promise<{ userId: string; notes: string | null } | null>;
+  /** Days off that end on `from` or later. */
+  listTimeOff(userId: string, businessId: string, from: string): Promise<TimeOff[]>;
+  /** The same id with the same days again answers the saved one. */
+  addTimeOff(userId: string, businessId: string, timeOff: TimeOff): Promise<AddTimeOffOutcome>;
+  removeTimeOff(userId: string, businessId: string, timeOffId: string): Promise<void>;
 }
 
 export type SetMemberPercentOutcome =

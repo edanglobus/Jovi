@@ -37,6 +37,7 @@ const ann: CloseView = {
   businessPercent: 40,
   jobPercent: null,
   jobTypePercent: null,
+  techOwns: false,
 };
 const once = { key: KEY, requestHash: "a".repeat(64) };
 const done = (change: Partial<CloseJobInput> = {}): CloseJobInput =>
@@ -98,6 +99,7 @@ describe("closeJob", () => {
       businessPercent: 40,
       jobPercent: null,
       jobTypePercent: null,
+      techOwns: false,
     });
     await closeJob({ closes: business.closes, outbox: quietOutbox })(
       ANN,
@@ -110,6 +112,7 @@ describe("closeJob", () => {
       businessPercent: null,
       jobPercent: null,
       jobTypePercent: null,
+      techOwns: false,
     });
     await closeJob({ closes: fallback.closes, outbox: quietOutbox })(
       ANN,
@@ -228,6 +231,7 @@ describe("closeJob", () => {
       businessPercent: 30,
       jobPercent: 0,
       jobTypePercent: null,
+      techOwns: false,
     };
     const { closes, writes } = fakeRepo(view);
     await closeJob({ closes, outbox: quietOutbox })(
@@ -271,6 +275,7 @@ describe("closeJob", () => {
       businessPercent: 40,
       jobPercent: null,
       jobTypePercent: null,
+      techOwns: false,
     });
     await closeJob({ closes: byDefault.closes, outbox: quietOutbox })(
       ANN,
@@ -314,6 +319,7 @@ describe("closeJob with a job type percent", () => {
     businessPercent: 35,
     jobPercent: null,
     jobTypePercent: 40,
+    techOwns: false,
   } as CloseView;
   const close = async (view: CloseView, input: CloseJobInput) => {
     const { closes, writes } = fakeRepo(view);
@@ -339,14 +345,17 @@ describe("closeJob with a job type percent", () => {
   });
 
   it("Given a job of a type with no percent, tech 30%, when it closes, then the close uses 30 (today's behavior)", async () => {
-    const write = await close({ ...typed, jobTypePercent: null } as CloseView, done({ parts: [] }));
+    const write = await close(
+      { ...typed, jobTypePercent: null, techOwns: false } as CloseView,
+      done({ parts: [] }),
+    );
 
     expect(write).toMatchObject({ money: { techPercent: 30, techShareCents: 6000 } });
   });
 
   it("Given a type with 33%, when a job closes done at $100.01 with no parts, then the tech gets $33.00 (rounds toward zero) and the business $67.01", async () => {
     const write = await close(
-      { ...typed, jobTypePercent: 33 } as CloseView,
+      { ...typed, jobTypePercent: 33, techOwns: false } as CloseView,
       done({ amountCents: 10001, parts: [] }),
     );
 
@@ -359,7 +368,7 @@ describe("closeJob with a job type percent", () => {
     const parts = [{ name: "Lock", quantity: 1, costCents: 5000, paidBy: "tech" as const }];
 
     const write = await close(
-      { ...typed, techPercent: 30, jobTypePercent: 35 } as CloseView,
+      { ...typed, techPercent: 30, jobTypePercent: 35, techOwns: false } as CloseView,
       done({ amountCents: 4000, parts, confirmPartsAboveAmount: true }),
     );
 
