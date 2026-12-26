@@ -400,16 +400,22 @@ export {
 } from "./contract/dispatch";
 export {
   acceptJobLink,
+  checkCloseJobLink,
+  closeJobLink,
   declineJobLink,
   dispatchPages,
   type GiveBackReason,
   giveBackJobLink,
   giveBackReasons,
+  jobLinkCloseFormSchema,
   jobLinkDigitsFormSchema,
   jobLinkGiveBackFormSchema,
+  jobLinkSeenFormSchema,
   jobLinkStatusFormSchema,
   jobLinkTokenSchema,
   moveJobLink,
+  reopenCheckJobLink,
+  showCloseJobLink,
   showGiveBack,
   showJobLink,
 } from "./contract/dispatch-pages";
