@@ -1,6 +1,6 @@
-// One business's board on Today (design/v4/ux-review/phone-owner-today.png): needs you, techs, later
-// today and closed today. Loading, offline and failed too. A tap on a tech's job opens Job actions,
-// then the cancel reason sheet (B220).
+// One business's board on Today (design/v4/ux-review/phone-owner-today.png): needs you, techs, the
+// rest of today, coming up (B762) and closed today. Loading, offline and failed too. A tap on a tech's
+// job opens Job actions, then the cancel reason sheet (B220).
 import type { BoardJob } from "@jovi/shared";
 import { FormNote, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { type Href, router } from "expo-router";
@@ -8,12 +8,13 @@ import { useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
+import type { NowJob } from "../../do-now";
 import type { Me } from "../../job-words";
 import type { BoardRead } from "../hooks/use-board";
 import { type NeedButton, needsYouCard } from "../needs-you";
 import { jobsBehind } from "../open-jobs";
-import { closedCard, laterCard, techsCard } from "../techs";
-import { ClosedToday, LaterToday, NeedsYou, Techs } from "./BoardCards";
+import { closedCard, comingUpCard, laterCard, techsCard } from "../techs";
+import { ClosedToday, ComingUp, NeedsYou, RestOfToday, Techs } from "./BoardCards";
 import { BoardJobActions } from "./BoardJobActions";
 
 interface Props {
@@ -21,9 +22,10 @@ interface Props {
   /** The business's name, over its cards when Today has two boards or more. */
   name: string | null;
   jobRoute: Me["jobRoute"];
+  onDoNow: (job: NowJob) => void;
 }
 
-export function BusinessBoard({ read, name, jobRoute }: Props) {
+export function BusinessBoard({ read, name, jobRoute, onDoNow }: Props) {
   const styles = useStyles();
   return (
     <View style={styles.box}>
@@ -32,12 +34,12 @@ export function BusinessBoard({ read, name, jobRoute }: Props) {
           {name}
         </Text>
       ) : null}
-      <Cards read={read} jobRoute={jobRoute} />
+      <Cards read={read} jobRoute={jobRoute} onDoNow={onDoNow} />
     </View>
   );
 }
 
-function Cards({ read, jobRoute }: Omit<Props, "name">) {
+function Cards({ read, jobRoute, onDoNow }: Omit<Props, "name">) {
   const { board, businessId, state, readAt, refetch } = read;
   const signedIn = useSignedIn();
   const [picked, setPicked] = useState<BoardJob[]>([]);
@@ -58,6 +60,7 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
   const me = { userId: signedIn?.userId ?? "", jobRoute };
   const view = { now: readAt, businessId, businesses: signedIn?.businesses ?? {}, me };
   const closed = closedCard(board, view);
+  const comingUp = comingUpCard(board, view);
   const open = (href: Href) => router.push(href);
   const pick = (job: BoardJob) => setPicked(jobsBehind(job, board, view));
   const pressButton = (button: NeedButton) => {
@@ -77,7 +80,8 @@ function Cards({ read, jobRoute }: Omit<Props, "name">) {
         onButton={pressButton}
       />
       <Techs card={techsCard(board, view)} onJob={pick} onOpen={open} />
-      <LaterToday card={laterCard(board, view)} onJob={pick} />
+      <RestOfToday card={laterCard(board, view)} onJob={pick} onDoNow={onDoNow} />
+      {comingUp ? <ComingUp card={comingUp} onJob={pick} onDoNow={onDoNow} /> : null}
       {closed ? <ClosedToday card={closed} onOpen={open} /> : null}
       <BoardJobActions
         businessId={businessId}

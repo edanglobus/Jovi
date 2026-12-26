@@ -165,22 +165,29 @@ describe("the invite form", () => {
     expect(choice("Business default").words).not.toMatch(/\d/);
   });
 
-  it('Given Business default, when sent, then no `techPercent` is sent; given "Only for Luis" at 0, 41 or 100, then that number is', async () => {
+  it("Given Business default, when sent, then no `techPercent` is sent", async () => {
     inviteWorld.split = 40;
     await inviteLuis("Text");
-
-    for (const percent of [0, 41, 100]) {
-      await openForm();
-      await fillLuis("Text");
-      await pickShare("Only for Luis", 40, percent);
-      await pressMain(BUTTONS.Text);
-    }
 
     const [first, ...others] = bodies("createInvite");
     expect(first).toBeDefined();
     expect(first).not.toHaveProperty("techPercent");
-    expect(others.map((body) => body?.techPercent)).toEqual([0, 41, 100]);
+    expect(others).toEqual([]);
   });
+
+  // One test each: four whole invites in one ran out of time on a slow machine.
+  it.each([0, 41, 100])(
+    'Given "Only for Luis" at %i, when sent, then that number is',
+    async (percent) => {
+      inviteWorld.split = 40;
+      await openForm();
+      await fillLuis("Text");
+      await pickShare("Only for Luis", 40, percent);
+      await pressMain(BUTTONS.Text);
+
+      expect(bodies("createInvite").map((body) => body?.techPercent)).toEqual([percent]);
+    },
+  );
 
   it("Given a tech is open under the form, when a share is picked in the form, then the tech's picked share does not change", async () => {
     await openPage("/team");

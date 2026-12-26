@@ -1,6 +1,6 @@
 // Today in words (B346, design v4 web-today): the greeting, the day line, Needs you, Your techs and
 // the schedule. The API picks and orders every row; this only says it.
-// Spec: agent-os/specs/2026-12-22-2001-web-today-v4
+// Specs: agent-os/specs/2026-12-22-2001-web-today-v4, 2026-12-26-1930-today-shows-waiting-jobs
 import {
   type Board,
   type BoardJob,
@@ -14,6 +14,8 @@ import {
   formatMoney,
   formatTime,
   lateNote,
+  mayDoNow,
+  paidCents,
   type StatusDot,
   shiftDay,
   statusDot,
@@ -220,6 +222,65 @@ export const unpaidText = ({ invoices, totalCents }: NonNullable<Board["unpaid"]
   urgent: false,
 });
 
+/** Who looks at Today, for the rows they may do now. Display only. */
+export interface NowRights {
+  actions: readonly string[];
+  userId: string | null;
+}
+
+/** A row's Do it now: what its dialog says and sends. */
+export interface NowJob {
+  id: string;
+  title: string;
+  techId: string;
+  /** Null for the person's own job: nobody else is told. */
+  tech: string | null;
+  /** "Tue, Dec 29, 3:00 PM". */
+  planned: string;
+}
+
+function nowJob(
+  job: Pick<BoardJob, "id" | "status" | "techId" | "techName">,
+  start: string,
+  { title, timeZone, rights }: { title: string; timeZone: string; rights: NowRights },
+): NowJob | null {
+  if (job.techId === null || !mayDoNow(job, rights.actions, rights.userId)) return null;
+  const day = formatDay(dayOf(start, timeZone), DEFAULT_LOCALE);
+  return {
+    id: job.id,
+    title,
+    techId: job.techId,
+    tech: job.techId === rights.userId ? null : personName(job.techName),
+    planned: t("dashboard.doNow.planned", { day, time: timeOf(start, timeZone) }),
+  };
+}
+
+/** Taken jobs planned for after today (B763), and how many more there are. */
+export function comingUpCard({ comingUp, day, timeZone }: Board, rights: NowRights) {
+  const whenOf = (at: string) => {
+    const on = dayOf(at, timeZone);
+    const isTomorrow = on === shiftDay(day, "day", 1);
+    return [
+      isTomorrow ? t("dashboard.comingUp.tomorrow") : formatDay(on, DEFAULT_LOCALE),
+      timeOf(at, timeZone),
+    ];
+  };
+  return {
+    rows: comingUp.jobs.map((job) => ({
+      id: job.id,
+      title: jobTitle(job),
+      line: joined([
+        ...(job.scheduledAt ? whenOf(job.scheduledAt) : []),
+        job.techId ? personName(job.techName) : null,
+      ]),
+      now: job.scheduledAt
+        ? nowJob(job, job.scheduledAt, { title: jobTitle(job), timeZone, rights })
+        : null,
+    })),
+    more: comingUp.count - comingUp.jobs.length,
+  };
+}
+
 /** The business day the calendar has this job on: its time, else when it was made. */
 export const jobDay = (job: BoardJob, timeZone: string): string =>
   dayOf(job.scheduledAt ?? job.since, timeZone);
@@ -249,6 +310,7 @@ export function openableJobs(board: Board, calendar: Calendar | null): SideJobs 
     ...board.openNow,
     ...board.today,
     ...board.closed,
+    ...board.comingUp.jobs,
     ...board.needsYou.flatMap((item) => (item.reason === "balance" ? [] : [item.job])),
   ];
   const known = new Set(onBoard.map((job) => job.id));
@@ -272,6 +334,8 @@ export interface ScheduleRow {
   price: string | null;
   /** Offers Close job on the row. */
   canClose: boolean;
+  /** Offers Do it now: it starts later today. */
+  now: NowJob | null;
 }
 
 /** The calendar's jobs of the day, with the customer and paid amount from the board. */
@@ -280,26 +344,39 @@ export function scheduleRows(
   board: Board,
   can: CloseRights,
   now: Date,
+  rights: NowRights,
 ): ScheduleRow[] {
   const onBoard = new Map(
     [...board.openNow, ...board.today, ...board.closed].map((job) => [job.id, job]),
   );
-  return calendar.jobs.map((job) => ({
-    ...scheduleRow(job, onBoard.get(job.id), calendar),
-    canClose: waitsForClose(job, can, now),
-  }));
+  return calendar.jobs.map((job) => {
+    const held = onBoard.get(job.id);
+    const row = scheduleRow(job, held, calendar);
+    const isLater = Date.parse(job.start) > now.getTime();
+    const techName = nameIn(calendar, job) ?? held?.techName ?? null;
+    const named = { ...job, techName };
+    const words = { title: row.title, timeZone: calendar.timeZone, rights };
+    return {
+      ...row,
+      canClose: waitsForClose(job, can, now),
+      now: isLater ? nowJob(named, job.start, words) : null,
+    };
+  });
 }
+
+const nameIn = ({ techs }: Calendar, { techId }: CalendarJob) =>
+  techs.find((tech) => tech.id === techId)?.name || undefined;
 
 function scheduleRow(
   job: CalendarJob,
   held: BoardJob | undefined,
   calendar: Calendar,
-): Omit<ScheduleRow, "canClose"> {
+): Omit<ScheduleRow, "canClose" | "now"> {
   const type = job.jobType.name;
   const customer = held?.customerName ?? job.customerName;
-  const named = calendar.techs.find((tech) => tech.id === job.techId)?.name;
+  const named = nameIn(calendar, job);
   const tech = job.techId ? personName(named || held?.techName) : null;
-  const cents = job.status === "done" ? (held?.amountCents ?? null) : job.quotedPriceCents;
+  const cents = job.status === "done" ? (held ? paidCents(held) : null) : job.quotedPriceCents;
   return {
     id: job.id,
     time: timeOf(job.start, calendar.timeZone),

@@ -23,8 +23,8 @@ export interface DialogProps {
   failed?: string | null;
   /** The accent button. */
   main: DialogAction;
-  /** Ghost button, or red text when `danger` (sign out "drop them"). */
-  second: DialogAction & { danger?: boolean };
+  /** None when there is nothing to choose. Ghost button, or red text when `danger` (sign out "drop them"). */
+  second?: (DialogAction & { danger?: boolean }) | undefined;
   /** Android back button: the screen's safe choice. */
   onClose: () => void;
   /** Story only: the card without the Modal. */
@@ -53,7 +53,7 @@ function Card({
   second,
 }: Omit<DialogProps, "visible" | "onClose">) {
   const styles = useStyles();
-  const blocked = second.disabled === true || second.loading === true;
+  const blocked = second?.disabled === true || second?.loading === true;
   return (
     <View style={styles.card} accessibilityRole="alert">
       {/* Large text on a small phone: the words scroll, the failure and the buttons stay in sight. */}
@@ -77,7 +77,7 @@ function Card({
           disabled={main.disabled === true}
           onPress={main.onPress}
         />
-        {second.danger ? (
+        {second?.danger ? (
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: blocked }}
@@ -87,7 +87,7 @@ function Card({
           >
             <Text style={styles.dangerText}>{second.label}</Text>
           </Pressable>
-        ) : (
+        ) : second ? (
           <Button
             variant="ghost"
             label={second.label}
@@ -95,7 +95,7 @@ function Card({
             disabled={second.disabled === true}
             onPress={second.onPress}
           />
-        )}
+        ) : null}
       </View>
     </View>
   );

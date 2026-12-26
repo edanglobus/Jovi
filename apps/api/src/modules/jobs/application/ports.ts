@@ -157,6 +157,22 @@ export interface JobEditRepo {
   ): Promise<EditOutcome>;
 }
 
+export type JobNowOutcome =
+  | { outcome: "saved"; techNotified: boolean }
+  | { outcome: "illegal" | "job_tech_changed" | "not_found" }
+  | { outcome: "tech_busy"; busyJobIds: string[] };
+
+export interface JobNowRepo {
+  /**
+   * A taken job's planned time becomes now (B764). For its own tech, or someone with job.create and
+   * job.view_all. `techId`: the tech the person saw on it.
+   */
+  doNow(
+    userId: string,
+    job: { businessId: string; jobId: string; techId: string; allowOverlap: boolean },
+  ): Promise<JobNowOutcome>;
+}
+
 export type WorkOutcome = { outcome: "found"; work: JobWork } | { outcome: "not_found" };
 
 export interface JobWorkRepo {

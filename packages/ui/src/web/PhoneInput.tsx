@@ -47,6 +47,13 @@ type CodeSelectProps = {
   onPick: (code: string) => void;
 };
 
+// Made once: a key typed in the field must not draw the long list again.
+const COUNTRY_OPTIONS = PHONE_COUNTRIES.map((country) => (
+  <option key={country.name} value={country.name}>
+    {`${country.name} (+${country.code})`}
+  </option>
+));
+
 /** Shows only the code; the browser's list over it, unseen, has the names. */
 function CodeSelect({ code, label, disabled, onPick }: CodeSelectProps) {
   return (
@@ -67,11 +74,7 @@ function CodeSelect({ code, label, disabled, onPick }: CodeSelectProps) {
           onPick(PHONE_COUNTRIES.find((country) => country.name === name)?.code ?? code);
         }}
       >
-        {PHONE_COUNTRIES.map((country) => (
-          <option key={country.name} value={country.name}>
-            {`${country.name} (+${country.code})`}
-          </option>
-        ))}
+        {COUNTRY_OPTIONS}
       </select>
     </span>
   );

@@ -80,14 +80,14 @@ describe("Owner job", () => {
     });
   });
 
-  it('Given an open job, when Owner job shows, then it has `#number · time`, the job type, `customer · address`, and the Status, Price ("Quoted on the phone") and Tech share rows', () => {
+  it('Given an open job, when Owner job shows, then it has `#number · time`, the job type, the customer, and the Status, Tech, Price ("Quoted on the phone") and Tech share rows', () => {
     const view = ownerJobView(job(), 35, ctx);
 
     expect(view.header).toBe("#1042 · Today 2:00 PM");
     expect(view.jobType).toBe("AC service call");
-    expect(view.customerLine).toBe("Maria Lopez · 412 Elm St, Dallas");
-    expect(view.rows.map((row) => row.key)).toEqual(["status", "price", "techShare"]);
-    expect(view.rows.map((row) => row.label)).toEqual(["Status", "Price", "Tech share"]);
+    expect(view.contact).toMatchObject({ title: "Maria Lopez", address: "412 Elm St, Dallas" });
+    expect(view.rows.map((row) => row.key)).toEqual(["status", "tech", "price", "techShare"]);
+    expect(view.rows.map((row) => row.label)).toEqual(["Status", "Tech", "Price", "Tech share"]);
     expect(rowOf(view, "price")).toMatchObject({ value: "$180.00", hint: "Quoted on the phone" });
   });
 
@@ -127,7 +127,7 @@ describe("Owner job", () => {
   it("Given a job with no quoted price, when Owner job shows, then the Price row is not shown", () => {
     const view = ownerJobView(job({ quotedPriceCents: null }), 35, ctx);
 
-    expect(view.rows.map((row) => row.key)).toEqual(["status", "techShare"]);
+    expect(view.rows.map((row) => row.key)).toEqual(["status", "tech", "techShare"]);
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
