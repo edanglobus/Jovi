@@ -9,7 +9,7 @@ import type { ShareChangeView, ShareRowView } from "../hooks/use-job-share";
 import { card, cardTitle, line } from "./cards";
 
 const column: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-xs)" };
-/** Tech share: "35%" and Change; no number while loading; the couldn't-load line and Try again. */
+/** Tech share: "35%" and Change; the words alone when an owner has the job; no number while loading; the couldn't-load line and Try again. */
 export function shareFact(
   row: ShareRowView,
   onChange: (() => void) | null,
@@ -17,6 +17,7 @@ export function shareFact(
 ): DrawerFact {
   const label = t("jobs.money.share");
   if (row.state === "loading") return { label, value: null };
+  if (row.state === "noSplit") return { label, value: t("jobs.share.noSplit") };
   if (row.state === "error") {
     return {
       label,

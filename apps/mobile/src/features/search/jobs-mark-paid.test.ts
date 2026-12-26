@@ -36,11 +36,7 @@ vi.mock("../shell", async () => ({
 vi.mock("../brand", () => ({ Mascot: "Mascot" }));
 vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 vi.mock("../tech-job", async () => vi.importActual<object>("../tech-job/routes"));
-// The real door loads its parts with `require`, which vitest can't.
-vi.mock("../invoices", async () => ({
-  ...(await vi.importActual<object>("../invoices/hooks/use-mark-paid")),
-  ...(await vi.importActual<object>("../invoices/components/MarkPaidCheck")),
-}));
+vi.mock("../invoices", async () => (await import("../../../test/screen.fake")).invoices());
 
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const INVOICE = "0193b6a0-7c00-7000-8000-0000000000f1";
@@ -154,16 +150,17 @@ describe("the check", () => {
   it("Given Mark paid is pressed, then it shows the number and total, no job opens, and nothing is sent or read; Confirm waits for a way, and Cancel sends nothing", async () => {
     const page = await open(JobsList);
     const before = reads().length;
+    const filters = page.chips();
 
     await page.press("Mark paid");
     const main = check(page)?.main as { disabled: boolean };
     const title = check(page)?.title;
-    const chips = page.chips();
+    const ways = page.chips().slice(filters.length);
     await page.press("Cancel");
 
     expect(title).toBe("Mark invoice 1042 for $102.84 as paid?");
     expect(main.disabled).toBe(true);
-    expect(chips).toEqual(["Cash", "Card", "Check", "Zelle", "Venmo"]);
+    expect(ways).toEqual(["Cash", "Card", "Check", "Zelle", "Venmo"]);
     expect(check(page)).toBeUndefined();
     expect(seen.router.push).not.toHaveBeenCalled();
     expect(sent()).toEqual([]);
@@ -201,23 +198,37 @@ describe("the check", () => {
     ["permission_denied", 403, "You don't have access to do this"],
     ["not_found", 404, "This invoice can't be marked paid any more"],
   ])(
-    "Given %s, then the check closes, a line says why and the list is read again",
+    "Given %s, then the check closes, a line says why and the list is read again without the old row",
     async (code, status, line) => {
-      api.routes.payInvoice = () => bad(code, status);
-      const page = await asked();
+      api.routes.payInvoice = () => {
+        rows = [paid];
+        return bad(code, status);
+      };
+      const page = await open(JobsList);
+      await pressChip(page, "unpaid");
+      const shown = page.rows();
+      await page.press("Mark paid");
+      await page.pick("Cash");
       const before = reads().length;
 
       await page.press("Confirm");
 
       expect(check(page)).toBeUndefined();
       expect(page.words()).toContain(line);
+      expect(shown).toHaveLength(1);
+      expect(page.rows()).toEqual([]);
+      expect(page.words()).not.toContain("Mark paid");
       expect(reads().length).toBe(before + 1);
     },
   );
 
   it.each([
-    ["no network", () => bad("service_unavailable"), "No internet. No change was confirmed"],
-    ["a 500", () => bad("internal_error", 500), "That didn't go through"],
+    [
+      "no network",
+      () => bad("service_unavailable"),
+      "We can't tell if this worked. Check your connection and try again.",
+    ],
+    ["a 500", () => bad("internal_error", 500), "That didn't go through. Try again."],
   ])(
     "Given %s, then the check stays with its line, and Confirm again sends the same key; opened again, a new one",
     async (_, answer, line) => {
@@ -285,6 +296,44 @@ describe("the check", () => {
     expect(gone).toBeUndefined();
     expect(page.text()).not.toContain("1042");
   });
+
+  it.each([
+    ["a payment", () => good({ invoice: { id: INVOICE, number: 1042, status: "paid" } })],
+    ["a refusal", () => bad("invoice_paid", 409)],
+    ["no network", () => bad("service_unavailable")],
+  ])(
+    "Given the list was refused and came back, and the check is open again, when the old Confirm is answered late with %s, then the open check stays as it is",
+    async (_, late) => {
+      const answer = held();
+      api.routes.payInvoice = answer.route;
+      const page = await asked();
+      void page.press("Confirm");
+      await settle();
+      const list = api.routes.searchJobsTable as () => unknown;
+      const readAgain = async () => {
+        void (seen.client as { refetchQueries(): Promise<void> }).refetchQueries();
+        await settle();
+      };
+      api.routes.searchJobsTable = () => bad("permission_denied", 403);
+      await readAgain();
+      const gone = check(page);
+      api.routes.searchJobsTable = list;
+      await readAgain();
+      await page.press("Mark paid");
+      await page.pick("Card");
+
+      answer.answer(late());
+      await settle();
+
+      expect(gone).toBeUndefined();
+      expect(check(page)).toMatchObject({
+        title: "Mark invoice 1042 for $102.84 as paid?",
+        main: { disabled: false },
+      });
+      expect(check(page)?.failed ?? null).toBeNull();
+      expect(page.words()).not.toContain(PAID);
+    },
+  );
 });
 
 describe("Review on Today", () => {

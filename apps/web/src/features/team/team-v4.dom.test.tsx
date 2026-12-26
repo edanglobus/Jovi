@@ -152,7 +152,7 @@ describe("web Team v4 rows", () => {
     ]);
   });
 
-  it('Given a tech at 40%, then Share reads "40%"; a 35% default "35% · default"; someone who manages "—"; given a turned off tech, then Status reads "Disabled"; else "Active"', async () => {
+  it('Given a tech at 40%, then Share reads "40%"; a 35% default "35% · default"; the owner "No split"; given a turned off tech, then Status reads "Disabled"; else "Active"', async () => {
     setTeam(owner(), dani(), mike(), sam({ active: false }));
 
     await openPage("/team");
@@ -161,7 +161,7 @@ describe("web Team v4 rows", () => {
       cellsOf(pageRow(name)).slice(1, 3).flat(),
     );
     expect(seen).toEqual([
-      ["—", "Active"],
+      ["No split", "Active"],
       ["40%", "Active"],
       ["35% · default", "Active"],
       ["40%", "Disabled"],
@@ -236,7 +236,7 @@ describe("web Team v4 rows", () => {
 
     expect(table).toBeNull();
     expect(said).toEqual([
-      ["Olga Owner", "Owner · 347-555-0199", "—", "—", "Active"],
+      ["Olga Owner", "Owner · 347-555-0199", "—", "No split", "Active"],
       ["Dani Reyes", "512-555-0142", "$412.45", "40%", "Active"],
     ]);
     expect(openerOf(cardOf("Olga Owner"))).toBeNull();
@@ -365,7 +365,7 @@ describe("web Team v4 permissions", () => {
     await openPage("/team");
 
     expect([lines(cardOf("Olga Owner")), lines(cardOf("Dani Reyes"))]).toEqual([
-      ["Olga Owner", "Owner · 347-555-0199", "—", "Active"],
+      ["Olga Owner", "Owner · 347-555-0199", "No split", "Active"],
       ["Dani Reyes", "512-555-0142", "40%", "Active"],
     ]);
     expect(sentTo("listBalances")).toEqual([]);

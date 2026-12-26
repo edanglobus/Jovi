@@ -4,7 +4,7 @@
 -- platform.re_erase runs as the database owner. With real dumps: scripts/restore/restore.db.test.mjs.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b652 re-erase ' || name)::uuid $$;
@@ -113,6 +113,25 @@ select results_eq(
       from saved$$,
   $$values ('false', 'false', true)$$,
   'Given a person already clean, or never saved in this copy, when they are erased again, then the answer is false'
+);
+
+-- B653: the copy also has their working link, and the job waits only for them.
+select pg_temp.put_back(otis) from saved;
+do $$
+begin
+  if to_regclass('dispatch.job_links') is not null then
+    execute $q$insert into dispatch.job_links (business_id, job_id, offer_id, tech_id, tech_percent, token_hash, made_by, ends_at)
+      select o.business_id, o.job_id, o.id, o.tech_id, 45, sha256('otis'), o.sent_by, now() + interval '1 day'
+        from dispatch.job_offers o join saved s on s.otis = o.tech_id where o.job_id = pg_temp.id('offered')$q$;
+  end if;
+end
+$$;
+select results_eq(
+  $$select platform.re_erase(),
+           pg_temp.value_of(format('select string_agg(coalesce(end_reason, ''works''), '','') from dispatch.job_links where job_id = %L', pg_temp.id('offered'))),
+           pg_temp.value_of(format('select status from jobs.jobs where id = %L', pg_temp.id('offered')))$$,
+  $$values (1, 'stopped', 'new')$$,
+  'Given a copy where a removed person still has a working link, when the lists are replayed, then the link is over and the job is new again'
 );
 
 create temp table wiped as

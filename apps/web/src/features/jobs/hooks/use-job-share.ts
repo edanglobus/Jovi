@@ -5,12 +5,22 @@ import { codeOf, type JobPercentPreview, type JobStatus } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { percentBody, type ShareChoice, stepPercent } from "../../ui";
-import { readJobShare, saveJobShare } from "../api";
-import { customChoice, shareChanged, shareFailure, showsShare, startChoice } from "../share";
+import { readJobShare, readJobTeam, saveJobShare } from "../api";
+import {
+  customChoice,
+  isOwners,
+  mayBeOwners,
+  shareChanged,
+  shareFailure,
+  showsShare,
+  startChoice,
+} from "../share";
 
 export type ShareRowView =
   | { state: "loading" }
   | { state: "error"; onRetry: () => void }
+  /** An owner has the job (B690): no percent and nothing to change. */
+  | { state: "noSplit" }
   | { state: "ready"; percent: number };
 
 export type ShareChangeView = {
@@ -51,6 +61,8 @@ export function useJobShare(
   jobId: string | null,
   status: JobStatus | undefined,
   actions: readonly string[],
+  /** Who has the job now; null: no one. */
+  techId: string | null,
 ): ShareView {
   const queryClient = useQueryClient();
   const shown =
@@ -73,6 +85,21 @@ export function useJobShare(
     staleTime: 0,
     gcTime: 0,
   });
+  const preview = query.data;
+  const asksTeam = shown && mayBeOwners(preview, techId);
+  const team = useQuery({
+    queryKey: ["jobs", "share-team", businessId],
+    queryFn: () => readJobTeam(businessId as string),
+    enabled: asksTeam,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const noSplit = asksTeam && isOwners(team.data ?? [], techId);
+  // The open change card goes with the split, so it doesn't come back with the next tech.
+  if (noSplit && choice !== null) {
+    setChoice(null);
+    setFailed(null);
+  }
   const readAgain = () => void queryClient.invalidateQueries({ queryKey: ["jobs"] });
   const close = () => {
     setChoice(null);
@@ -97,7 +124,6 @@ export function useJobShare(
     },
   });
 
-  const preview = query.data;
   const pick = (next: ShareChoice) => {
     setChoice(next);
     setFailed(null);
@@ -108,7 +134,7 @@ export function useJobShare(
     shareChanged(preview, choice) &&
     !mutation.isPending;
   const change: ShareChangeView | null =
-    shown && choice !== null && preview
+    shown && !noSplit && choice !== null && preview
       ? {
           choice,
           followPercent: preview.followPercent,
@@ -130,8 +156,14 @@ export function useJobShare(
           onCancel: close,
         }
       : null;
+  const shareRow = (): ShareRowView => {
+    if (noSplit) return { state: "noSplit" };
+    // A 0% waits for the team; a team that can't be read shows it as any other.
+    if (asksTeam && team.isPending) return { state: "loading" };
+    return rowOf(preview, query.isError, () => void query.refetch());
+  };
   return {
-    row: shown ? rowOf(preview, query.isError, () => void query.refetch()) : null,
+    row: shown ? shareRow() : null,
     change,
     outcome,
     onChange: () => {

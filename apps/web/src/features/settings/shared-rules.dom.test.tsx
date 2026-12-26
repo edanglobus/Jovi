@@ -201,7 +201,8 @@ describe("the Tech share row", () => {
 
     const opened = says("Tech share");
     expect(closed).toContain("Zoe has a set share, 12%");
-    expect(opened).toContain("this counts for new invites and jobs the owner does.");
+    expect(opened).toContain("this counts for new invites only.");
+    expect(opened).not.toContain("jobs the owner does");
     expect(opened).toContain("Zoe has a set share and stays on 12%.");
     expect(`${closed} ${opened}`).not.toContain("Carlos");
   });

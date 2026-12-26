@@ -8,9 +8,17 @@ import { useState } from "react";
 import { useBusinesses } from "../../auth";
 import { useBusinessDay, useOnline, useReturnFocus } from "../../ui";
 import { mayAccept } from "../accept";
-import { moneyKey, readBalances, readLines, readSettlement, readSettlements } from "../api";
+import {
+  jobsToSettleQuery,
+  moneyKey,
+  readBalances,
+  readLines,
+  readSettlement,
+  readSettlements,
+} from "../api";
 import { type MoneyState, mayLookBack, maySettle, moneyBusiness, moneyState } from "../money";
 import { disputedIds } from "../questions";
+import { opensTech } from "../url";
 import { readEnded } from "./read-ended";
 import { useAccept } from "./use-accept";
 import { useQuestions } from "./use-questions";
@@ -163,6 +171,7 @@ export function useMoney(url?: MoneyUrl) {
     settle.clearMissed();
   }
 
+  const toSettle = useQuery(jobsToSettleQuery(businessId)).data;
   const history = useHistory(businessId, shown);
   const techId = selected?.kind === "tech" ? selected.techId : null;
   const lines = useLines(businessId, techId);
@@ -203,12 +212,15 @@ export function useMoney(url?: MoneyUrl) {
     // With a date zone and after this visit's own read: held data may be of before a settle-up.
     ready:
       (state === "ready" || state === "empty") &&
-      (url?.search.settle ? readEnded(query) : questions.settled),
+      (opensTech(url?.search) ? readEnded(query) : questions.settled),
     // Just read, so not asked again as a press does.
     onQuestions: showQuestions,
     onSettle: (id) => {
       const owes = shown?.some((one) => one.techId === id && one.balanceCents !== 0);
       if (owes && canSettle) settleUp(id);
+    },
+    onTech: (id) => {
+      if (shown?.some((one) => one.techId === id)) setSelected({ kind: "tech", techId: id });
     },
   });
 
@@ -217,6 +229,7 @@ export function useMoney(url?: MoneyUrl) {
     balances: shown,
     timeZone: day.timeZone,
     history,
+    toSettle,
     selected,
     lines,
     settlement,

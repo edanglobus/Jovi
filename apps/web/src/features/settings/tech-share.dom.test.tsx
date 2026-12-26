@@ -158,17 +158,30 @@ describe("Tech share, open", () => {
     tech("Omar", { active: false }),
   ];
 
-  it("Given every active tech has their own share and the owner takes jobs on the default, then the open row says it counts for new invites and jobs the owner does", async () => {
+  it('Given every active tech has their own share and the owner takes jobs on the default, then the open row says the default counts for new invites only, never "jobs the owner does"', async () => {
     world.members = everyTechSet();
 
     await openRow();
 
-    expect(says(ROW)).toContain(
-      "Every tech has a set share, so this counts for new invites and jobs the owner does.",
-    );
-    expect(says(ROW)).not.toMatch(/invites only/i);
+    expect(says(ROW)).toContain("Every tech has a set share, so this counts for new invites only.");
+    expect(says(ROW)).not.toMatch(/jobs the owner does/i);
     expect(says(ROW)).not.toContain(FROM_NOW_ON);
   });
+
+  // Spec: agent-os/specs/2026-12-26-0230-owner-no-split-words (B690), Web: Settings, Tech share.
+  it.each([
+    ["was read", false],
+    ["can't be read", true],
+  ])(
+    'Given the row is open and the team %s, then it says "When an owner does the job, there is no split."',
+    async (_how, isFailing) => {
+      if (isFailing) world.failing.listMembers = failed("database_busy", 503);
+
+      await openRow();
+
+      expect(says(ROW)).toContain("When an owner does the job, there is no split.");
+    },
+  );
 
   it.each([
     ["has their own share", { techPercent: 60 }],

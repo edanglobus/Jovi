@@ -18,7 +18,7 @@ import { centsText, DraftButtons, LastPress } from "../../priced";
 import type { InvoiceCheck, InvoiceFlow, InvoicePageView } from "../invoice-flow";
 import {
   actionRows,
-  type CheckAbout,
+  type CheckWords,
   checkWords,
   headLine,
   noticesOf,
@@ -92,16 +92,18 @@ export function InvoiceRows({ view, flow }: Props) {
   );
 }
 
-type CheckProps = {
-  view: {
-    check: (CheckAbout & Pick<InvoiceCheck, "way" | "problem">) | null;
-    busy: InvoicePageView["busy"];
+/** Before it is sent, marked paid or unpaid again. A list's Mark paid shows the same one. */
+export function PageCheck({
+  view: { check, busy },
+  flow,
+  canSend = true,
+}: {
+  view: Pick<InvoicePageView, "busy"> & {
+    check: (CheckWords & Pick<InvoiceCheck, "way" | "problem">) | null;
   };
   flow: Pick<InvoiceFlow, "confirm" | "cancel" | "pickWay">;
-};
-
-/** Before it is sent, marked paid or unpaid again; also Mark paid in the Jobs list (B589). */
-export function PageCheck({ view: { check, busy }, flow }: CheckProps) {
+  canSend?: boolean;
+}) {
   if (!check) return null;
   const { ways, title, body } = checkWords(check);
   const isBusy = busy !== null;
@@ -115,7 +117,7 @@ export function PageCheck({ view: { check, busy }, flow }: CheckProps) {
         label: t("priced.confirm"),
         onPress: flow.confirm,
         loading: isBusy,
-        disabled: ways !== null && check.way === null,
+        disabled: !canSend || (ways !== null && check.way === null),
       }}
       second={{ label: t("priced.cancel"), onPress: flow.cancel, disabled: isBusy }}
       onClose={flow.cancel}

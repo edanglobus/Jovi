@@ -21,8 +21,8 @@ unpaid job can be months old.
 
 **Mark paid** is `features/invoices`' own check, words and keys, through its door:
 
-- `mark-paid.ts` holds one check at a time over the row's id, number and total, so opening it reads nothing. `PageCheck`
-  draws it for the invoice page and for the list. No second dialog
+- `MarkPaidCheck` (B670, Jobs to settle has it too) works over the row's id, number and total, so opening it reads nothing.
+  `PageCheck` draws it for the invoice page and for the lists. No second dialog
 - Confirm needs a payment method. One `payInvoice` at a time; Confirm again in the same open check keeps its key, a check
   opened again is a new action
 - Worked: the check closes, "Invoice 1042 is marked paid" shows over the list, and the list is read again

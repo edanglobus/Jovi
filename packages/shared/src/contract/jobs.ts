@@ -1176,7 +1176,7 @@ export const jobDetailSchema = z.object({
   openOffers: z
     .array(jobOpenOfferSchema)
     .describe(
-      "Offers still waiting for an answer, of techs who can still accept, oldest first; [] unless offered",
+      "Offers still waiting for an answer, of techs who can still accept and of people with a working link, oldest first; [] unless offered",
     ),
   // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297, #525 default)
   declinedTechIds: z

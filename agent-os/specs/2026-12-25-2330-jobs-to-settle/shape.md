@@ -43,7 +43,19 @@ cents, which side owes, and for customers the invoice and its age). The API coun
 - The buttons use today's routes: `closeSettlement` with the balance the owner saw (hidden without `settlement.manage`), mark paid, and set pay (B665)
 - `kind` of a group is open text for the app: an older app skips a group it doesn't know
 
+## In the apps (B670). Autopilot default (Edan can change)
+
+- 2 jobs per group, then "4 more jobs" opens the rest in place, on web and phone
+- The row in Money stays when nothing is open and says "All settled"; without a number when the count can't be read
+- A balance of 0 with open jobs says "You and Mike are even". Without `customer.view` a job goes by its number
+- When the last group of the filter that is on leaves, All is on, so the page is never blank
+- An open Settle up or Mark paid can't send while the list is old or the phone is offline; another business closes both
+- The phone's Mark paid is the invoice page's own check (B563), through the door of `features/invoices`
+
 ## Out of scope
 
 Part payments by a customer (an invoice is paid or not, as today), a done job with no invoice, reminders to customers, a
 tech's own list (My pay has it), export.
+
+Later: "works by link" in a tech's band (the API has no flag for it yet, B657 and B658), and customers past 50 on the phone, which
+has no Unpaid list yet (B589): it says "See them on the web".

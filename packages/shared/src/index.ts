@@ -546,6 +546,19 @@ export {
   undoInvoicePaid,
 } from "./contract/invoices";
 export {
+  JOB_LINKS_PER_DAY,
+  type JobLink,
+  type JobLinkState,
+  jobLinkSchema,
+  jobLinkStates,
+  listJobLinks,
+  type MadeJobLink,
+  renewJobLink,
+  type SendJobLink,
+  sendJobLink,
+  stopJobLink,
+} from "./contract/job-links";
+export {
   type AddressPlace,
   type AddressSuggestion,
   activeJobStatuses,
@@ -997,6 +1010,15 @@ export {
   onePage,
   spanOf,
 } from "./jobs-table";
+export {
+  isAllSettled,
+  isLateToPay,
+  type SettleListSide,
+  settleGroupJobs,
+  settleGroupsOf,
+  settleListSides,
+  settleSideOf,
+} from "./jobs-to-settle";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { directionsUrl } from "./maps";

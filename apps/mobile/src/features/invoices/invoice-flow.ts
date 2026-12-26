@@ -32,9 +32,6 @@ import { itemEdits, type PressNotice } from "../priced";
 import type { ShareDevice } from "../shell";
 import type { invoiceOptions, jobOptions } from "./invoice-read";
 
-/** One line about the last press, with nothing to press. */
-export type SaidNotice = Extract<PressNotice, { kind: "done" | "refused" }>;
-
 /** What the page knows beside the invoice, as it is right now. */
 export interface InvoiceFacts {
   job: Pick<JobDetail, "status">;
@@ -82,16 +79,6 @@ const REFUSED = new Map<string | null, TextKey>([
   ["no_business_address", "priced.noAddress"],
   ["no_lines", "invoices.noLines"],
 ]);
-
-/** Why nothing changed. */
-export const failureText = (code: string | null): string =>
-  t(REFUSED.get(code) ?? (code === "service_unavailable" ? "priced.noInternet" : "priced.failed"));
-
-/** What a mark as paid came to. A repeat answers the invoice as it is now: someone may have undone it. */
-export const paidNotice = ({ status, number }: Pick<Invoice, "status" | "number">): SaidNotice =>
-  status === "paid"
-    ? { kind: "done", line: t("invoices.markedPaid", { number }) }
-    : { kind: "refused", line: t("invoices.refused.notPaid") };
 
 export function createInvoiceFlow(deps: {
   calls: InvoiceCalls;
@@ -202,7 +189,8 @@ export function createInvoiceFlow(deps: {
       });
     }
     const refused = REFUSED.get(code);
-    const line = failureText(code);
+    const isOffline = code === "service_unavailable";
+    const line = t(refused ?? (isOffline ? "priced.noInternet" : "priced.failed"));
     // An open check stays open: its Confirm is the way to try again.
     if (state.check) set({ check: { ...state.check, problem: line } });
     else if (refused) say(line);
@@ -329,9 +317,19 @@ export function createInvoiceFlow(deps: {
     if (way === null) return undefined;
     if (kind === "send") return confirmSend(check, way);
     if (way === "not_paid") return undefined;
-    return keys
-      .withKey(["pay", id, updatedAt, way], (key) => calls.markPaid(id, way, key))
-      .then((answer) => finish(answer, paidNotice(answer)));
+    return (
+      keys
+        .withKey(["pay", id, updatedAt, way], (key) => calls.markPaid(id, way, key))
+        // A repeat answers the invoice as it is now: someone may have undone it.
+        .then((answer) =>
+          finish(
+            answer,
+            answer.status === "paid"
+              ? done(t("invoices.markedPaid", { number }))
+              : { kind: "refused", line: t("invoices.refused.notPaid") },
+          ),
+        )
+    );
   }
 
   const resend = ({ id, updatedAt }: Invoice) =>

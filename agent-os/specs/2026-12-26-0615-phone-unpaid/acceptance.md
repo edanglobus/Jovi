@@ -29,6 +29,7 @@ Sources: V0 F16, the specs of B564, B373 and B590, `design/v4/calendar-customers
 - [x] Given a repeat that answers an invoice not paid any more, then the line says so, not that it is paid
 - [x] Given the line shows, when a chip is pressed or a search is typed, then it goes
 - [x] Given the list is refused while the check is open, then the check is gone
+- [x] Given it came back and the check is open again, when the old Confirm is answered late, then the open check stays as it is
 
 ## Today
 

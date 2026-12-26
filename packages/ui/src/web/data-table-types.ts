@@ -34,6 +34,12 @@ export type DataTableGroup<Row extends object> = {
   title: string;
   /** At the end of the band, as "3 jobs · $565.00". */
   total?: string;
+  /** Beside the title, as "6 jobs since Fri, Dec 18". */
+  note?: string | undefined;
+  /** At the end of the band, for the whole group. A group with one shows with no rows too. */
+  action?: DataTableAction | undefined;
+  /** Under the group's rows: a `TextLink` to the rest of them. */
+  more?: ReactNode;
   rows: Row[];
 };
 
@@ -157,9 +163,10 @@ export type DataTableProps<Row extends object> = CommonProps<Row> &
   );
 
 /** A group ready to draw, with the state of each row. No `title` for a plain list. */
-export type DataTableSection<Row extends object> = {
+export type DataTableSection<Row extends object> = Partial<
+  Pick<DataTableGroup<Row>, "total" | "note" | "action" | "more">
+> & {
   id: string;
   title?: string;
-  total?: string | undefined;
   rows: { id: string; row: Row; picked: boolean; toggle: (on: boolean) => void }[];
 };

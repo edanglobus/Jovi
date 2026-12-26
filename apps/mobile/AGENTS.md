@@ -36,8 +36,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
   keeps old data under an error, so names would come back when the next read gets no answer. Rows stay while other filters
   load (`keepRows`, B557), never those of another right, business or day
-- Unpaid in Jobs (B589): the table is asked with `withUnpaid`, so its `paidCents` has no unpaid money in it. Mark paid is `useMarkPaid` and
-  `MarkPaidCheck` from `features/invoices`, over the row's own invoice. `unpaidJobsRoute` (`features/job-words`) opens Jobs with a chip
+- Unpaid in Jobs (B589): the table is asked with `withUnpaid`, so its `paidCents` has no unpaid money in it. Mark paid is
+  `MarkPaidCheck` from `features/invoices`, as in Jobs to settle, over the row's own invoice. `unpaidJobsRoute` (`features/job-words`) opens Jobs with a chip
   on: Jobs reads `view` once and takes it away, or the same link would do nothing the next time
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
@@ -50,6 +50,10 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
+- Jobs to settle (B670, `features/money`, `app/jobs-to-settle/[businessId]`): the key is `jobsToSettleKey`; whatever closes a balance
+  or an invoice reads it again. Settle up is Money's own desk (`use-settle.ts`), one for the whole app: a test signs in after it
+  starts, or the desk keeps the last test's query client. Mark paid is `MarkPaidCheck` from `features/invoices`: show it to open it;
+  a test mocks that door with `invoices()` of `test/screen.fake.ts`
 
 ## Today (B352, `features/today`)
 

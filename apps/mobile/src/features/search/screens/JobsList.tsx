@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
-import { MarkPaidCheck, useMarkPaid } from "../../invoices";
+import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { jobsBusiness, UNPAID_VIEW } from "../../job-words";
 import { sheetHandoff, useTabBarRoom } from "../../shell";
 import { jobRoute } from "../../tech-job";
@@ -19,8 +19,8 @@ import { SavedSetsSheet } from "../components/SavedSetsSheet";
 import { SearchBox } from "../components/SearchBox";
 import { useFilterSheet } from "../hooks/use-filter-sheet";
 import { useJobsList } from "../hooks/use-jobs-list";
+import { usePaidCheck } from "../hooks/use-paid-check";
 import { useSavedSets } from "../hooks/use-saved-sets";
-import { jobsSearchKey } from "../jobs-read";
 import {
   allowedFilters,
   applyPicks,
@@ -99,7 +99,7 @@ function Jobs({
   const sheet = useFilterSheet(jobs.ctx, draft, filters.q, actions, sheetOpen);
   const sets = useSavedSets(jobs.ctx, actions, setsOpen);
   const { ctx, state } = jobs;
-  const paid = useMarkPaid(businessId, jobsSearchKey, jobs.refused !== undefined);
+  const paid = usePaidCheck(jobs.refused !== undefined);
   /** Another list: what was said about the last one goes. */
   const setFilters: typeof setPicked = (next) => {
     paid.forget();
@@ -168,7 +168,7 @@ function Jobs({
   };
   const pressButton = (button: RowButton) => {
     setCallFailed(false);
-    if (button.kind === "paid") paid.ask(button.invoice);
+    if (button.kind === "paid") paid.show(button.invoice);
     else if (button.kind === "assign") router.push(button.route);
     else Linking.openURL(button.url).catch(() => setCallFailed(true));
   };
@@ -216,7 +216,7 @@ function Jobs({
               {/* Kept rows are of the old filters, and so are their count and total. */}
               <UnderChips
                 callFailed={callFailed}
-                said={paid.state().notice}
+                note={paid.note}
                 line={jobs.isHeld ? null : line}
               />
             </View>
@@ -247,7 +247,7 @@ function Jobs({
           />
         )}
       />
-      <MarkPaidCheck paid={paid} />
+      <PaidCheck businessId={businessId} paid={paid} />
       {ctx ? (
         <>
           <SavedSetsSheet
@@ -288,21 +288,42 @@ function Jobs({
   );
 }
 
+function PaidCheck({
+  businessId,
+  paid,
+}: {
+  businessId: string;
+  paid: ReturnType<typeof usePaidCheck>;
+}) {
+  if (!paid.invoice) return null;
+  return (
+    <MarkPaidCheck
+      businessId={businessId}
+      invoice={paid.invoice}
+      canSend
+      onClose={(said) => paid.show(null, said)}
+    />
+  );
+}
+
 /** Under the chips: a call that didn't start, how Mark paid went, and how many jobs and dollars the list holds. */
 function UnderChips({
   callFailed,
-  said,
+  note,
   line,
 }: {
   callFailed: boolean;
-  said: ReturnType<ReturnType<typeof useMarkPaid>["state"]>["notice"];
+  note: PaidNote | null;
   line: { jobs: string; total: string } | null;
 }) {
   return (
     <>
       {callFailed ? <FormNote tone="error">{t("search.callFailed")}</FormNote> : null}
-      {said?.kind === "done" ? <FormNote announce>{said.line}</FormNote> : null}
-      {said?.kind === "refused" ? <FormNote tone="error">{said.line}</FormNote> : null}
+      {note ? (
+        <FormNote announce tone={note.isError ? "error" : "neutral"}>
+          {note.text}
+        </FormNote>
+      ) : null}
       {line ? (
         <View style={styles.line}>
           <Text style={styles.headline}>{line.jobs}</Text>
