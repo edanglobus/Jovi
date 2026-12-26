@@ -984,6 +984,7 @@ export const en = {
   "insights.waitingLine": "{amount}, {words}",
   // One tech
   "insights.techMonth": "{month}, {share}% share",
+  "insights.techMonthNoSplit": "{month}, no split (owner)",
   "insights.toTech": "{jobs}, {amount} to {name}",
   "insights.nextToTechs": "Next to your other techs",
   "insights.teamAverage": "Team average {value}",

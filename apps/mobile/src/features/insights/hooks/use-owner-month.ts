@@ -15,6 +15,7 @@ import {
   insightsPage,
   ownerMonthOptions,
   readOf,
+  techOwnerOptions,
   techPhoneOptions,
 } from "../insights";
 import { moneyToActOnCard, moneyToActOnOptions } from "../money-to-act-on";
@@ -119,12 +120,12 @@ export function useInsights({ userId, access }: Who) {
   };
 }
 
-/** The tech's phone, or null while it is not known. */
-export function useTechPhone({ userId, access, techId }: Who & { techId: string }) {
+/** What the team says of the tech, from one read: the phone, or null while it is not known, and if they are the owner. */
+export function useTechMember({ userId, access, techId }: Who & { techId: string }) {
   const { businessId, canCall } = access ?? NOWHERE;
   const isFront = useAppActive();
-  const { data } = useQuery(
-    techPhoneOptions({ call: api.call, userId, businessId, techId, canOpen: canCall, isFront }),
-  );
-  return data ?? null;
+  const ask = { call: api.call, userId, businessId, techId, canOpen: canCall, isFront };
+  const { data: phone = null } = useQuery(techPhoneOptions(ask));
+  const { data: isOwner } = useQuery(techOwnerOptions(ask));
+  return { phone, team: { canRead: canCall, isOwner } };
 }

@@ -26,15 +26,11 @@ export function setSharesText(members: readonly TeamMember[] | undefined): strin
 
 function countsAndKeeps(members: readonly TeamMember[] | undefined): string {
   if (!members) return `${t("settings.share.fromNowOn")} ${t("settings.share.unknown")}`;
-  const { setShares, everyTechSet, ownerFollows } = shareFacts(members);
+  const { setShares, everyTechSet } = shareFacts(members);
   const own = setShares.map(nameAndPercent);
   const [first] = own;
   if (!first) return t("settings.share.fromNowOn");
-  const counts = !everyTechSet
-    ? t("settings.share.fromNowOn")
-    : ownerFollows
-      ? t("settings.share.newInvitesAndOwner")
-      : t("settings.share.newInvites");
+  const counts = t(everyTechSet ? "settings.share.newInvites" : "settings.share.fromNowOn");
   const keeps =
     own.length === 1
       ? t("settings.share.oneKeeps", first)
@@ -46,7 +42,7 @@ function countsAndKeeps(members: readonly TeamMember[] | undefined): string {
 
 /** Whose pay a new default changes, and what keeps its own share (`pickSplitPercent` in the API). */
 export const shareCountsText = (members: readonly TeamMember[] | undefined): string =>
-  `${countsAndKeeps(members)} ${t("settings.share.jobsKeep")}`;
+  `${countsAndKeeps(members)} ${t("settings.share.jobsKeep")} ${t("settings.share.ownerNoSplit")}`;
 
 export const exampleTitle = (): string => t("settings.share.example", EXAMPLE_WORDS);
 

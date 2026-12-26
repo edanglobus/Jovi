@@ -39,7 +39,8 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const correction = useCorrection(businessId, selected, actions);
   // B296: an open job's tech share; `team.manage` is for display only, the API decides.
   const status = detail.state === "ready" ? detail.job.status : selected?.status;
-  const share = useJobShare(businessId, selectedId, status, actions);
+  const techId = (detail.state === "ready" ? detail.job.techId : selected?.techId) ?? null;
+  const share = useJobShare(businessId, selectedId, status, actions, techId);
 
   // B374: Who can take it, Send and Resend; `job.assign` is for display only, the API checks each call.
   const canAssign = actions.includes("job.assign");

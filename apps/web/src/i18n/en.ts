@@ -799,6 +799,7 @@ export const en = {
   "jobs.share.sub": "Set when the job is closed",
   "jobs.share.quote": "Quote",
   "jobs.share.priceRange": "Price range",
+  "jobs.share.noSplit": "No split, the owner does it",
   "jobs.share.error": "The tech share couldn't load.",
   "jobs.share.title": "Tech share for this job",
   "jobs.share.body": "Changes this job only. Closed jobs keep the split they closed with.",
@@ -1803,6 +1804,7 @@ export const en = {
   "team.share": "{percent}%",
   "team.shareDefault": "{percent}% · default",
   "team.noShare": "—",
+  "team.noSplit": "No split",
   "team.status.active": "Active",
   "team.status.disabled": "Disabled",
   "team.first": "Your first tech goes here",
@@ -2172,9 +2174,8 @@ export const en = {
   "settings.share.today": "Today it is {tech} and {business}.",
   "settings.share.fromNowOn": "Counts for jobs closed from now on.",
   "settings.share.newInvites": "Every tech has a set share, so this counts for new invites only.",
-  "settings.share.newInvitesAndOwner":
-    "Every tech has a set share, so this counts for new invites and jobs the owner does.",
   "settings.share.jobsKeep": "Jobs and job types with their own share keep it.",
+  "settings.share.ownerNoSplit": "When an owner does the job, there is no split.",
   "settings.share.oneSet": "{name} has a set share, {percent}%",
   "settings.share.manySet": {
     one: "{count} tech has a set share",
