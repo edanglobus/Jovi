@@ -87,6 +87,7 @@ async function press(
   });
   const flow = createDispatchFlow({
     call: api.call,
+    newKey: () => "key",
     businessId,
     selfId: OWNER,
   });

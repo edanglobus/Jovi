@@ -34,6 +34,7 @@ type Input = {
   params?: { jobId: string };
   query?: Record<string, unknown>;
   body?: Record<string, unknown>;
+  idempotencyKey?: string;
 };
 /** `getApi().call` for the routes Create job uses; tests pass a fake. */
 export type DispatchCall = (
@@ -86,13 +87,17 @@ function stepOutcome(result: ApiResult<unknown>): SendOutcome {
   return { kind: "dispatch_failed", message };
 }
 
-export function createDispatch(options: { call: DispatchCall; businessId: string }) {
-  const { call, businessId } = options;
-  /** The created job, while its next step is still to be sent. */
-  let pending: { jobId: string; step: NextStep } | null = null;
+export function createDispatch(options: {
+  call: DispatchCall;
+  businessId: string;
+  newKey: () => string;
+}) {
+  const { call, businessId, newKey } = options;
+  /** The created job, while its next step is still to be sent. Try again keeps the key (B698). */
+  let pending: { jobId: string; step: NextStep; key: string } | null = null;
   let madeNumber: number | null = null;
 
-  async function run(jobId: string, step: NextStep): Promise<SendOutcome> {
+  async function run(jobId: string, step: NextStep, key: string): Promise<SendOutcome> {
     const params = { jobId };
     if (step.kind === "assign") {
       const { techId, allowOverlap } = step;
@@ -101,12 +106,12 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
     }
     const { kind: _kind, ...offer } = step;
     const body = { businessId, ...offer };
-    return stepOutcome(await call(sendOffers, { params, body }));
+    return stepOutcome(await call(sendOffers, { params, body, idempotencyKey: key }));
   }
 
   async function sendStep(): Promise<SendOutcome> {
     if (!pending) return { kind: "sent" };
-    const outcome = await run(pending.jobId, pending.step);
+    const outcome = await run(pending.jobId, pending.step, pending.key);
     if (outcome.kind === "sent" || outcome.kind === "no_techs") pending = null;
     return outcome;
   }
@@ -128,7 +133,7 @@ export function createDispatch(options: { call: DispatchCall; businessId: string
           ? { kind: "dispatch_failed", message: t("newJob.assign.nobody") }
           : { kind: "sent" };
       }
-      pending = { jobId: draft.id, step };
+      pending = { jobId: draft.id, step, key: newKey() };
       return sendStep();
     },
     /** The made job's number, or null while none is made. */

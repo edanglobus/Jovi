@@ -97,7 +97,7 @@ const draft = {
   jobTypeId: OUTLET,
 };
 const flowOf = (fake: ReturnType<typeof fakeCall>, businessId = BUSINESS) =>
-  createDispatchFlow({ call: fake.call as never, businessId, selfId: OWNER });
+  createDispatchFlow({ call: fake.call as never, newKey: () => "key", businessId, selfId: OWNER });
 
 describe("Pick techs", () => {
   it("Given Pick techs, when the owner taps Send job, then Create job is sent, then the Pick techs step loads `getFreeTechs` for the new job", async () => {

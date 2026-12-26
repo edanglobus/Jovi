@@ -494,6 +494,25 @@ describe("list, new link, stop", () => {
     expect(next.message).toContain("See it and accept here:");
   });
 
+  it("Given a new link asked twice with one key, then there is one new row and only the second url works; once it is stopped, the same key is 409 `link_ended`", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    const old = await sent(s, jobId, newName());
+    const key = randomUUID();
+
+    const first = await ok<MadeJobLink>(renew(s, jobId, old.link.id, key), 201);
+    const second = await ok<MadeJobLink>(renew(s, jobId, old.link.id, key), 201);
+    const working = [await works(old), await works(first), await works(second)];
+    await ok(stop(s, jobId, second.link.id));
+    const ended = await codeOf(renew(s, jobId, old.link.id, key));
+
+    expect(second.link.id).toBe(first.link.id);
+    expect(await rowsOf(jobId)).toHaveLength(2);
+    expect(working).toEqual([false, false, true]);
+    expect(ended).toBe("409 link_ended");
+    expect(await works(second)).toBe(false);
+  });
+
   it("Given an accepted, on the way or arrived job of theirs, when a new link is made, then the old one stops, the job keeps its status, no browser is tied and tries are 0", async () => {
     const s = await shop();
     const steps = { accepted: [], on_the_way: ["on_the_way"], arrived: ["on_the_way", "arrived"] };

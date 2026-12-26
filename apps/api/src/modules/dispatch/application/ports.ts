@@ -29,7 +29,13 @@ export type SendOutcome =
       skipped: SkippedTech[];
     }
   | { outcome: "bad_techs" | "unavailable"; techIds: string[] }
-  | { outcome: "not_found" | "not_open" | "no_techs" };
+  | { outcome: "not_found" | "not_open" | "no_techs" | "idempotency_key_reused" };
+
+/** The caller's Idempotency-Key and the hash of the request it came with (B698). */
+export interface SendOnce {
+  key: string;
+  requestHash: string;
+}
 
 export type AssignOutcome =
   | { outcome: "assigned"; job: Job; techNotified: boolean }
@@ -55,7 +61,8 @@ export type DeclineOutcome = { outcome: "declined" | "answered" | "not_found" };
 export interface OffersRepo {
   /**
    * techIds null = everyone in the business who can accept, except the caller. only null = one
-   * listed tech who can't get an offer refuses the send; else they are skipped (B501).
+   * listed tech who can't get an offer refuses the send; else they are skipped (B501). once null =
+   * an app that sends no key: every call is a new send.
    */
   send(
     userId: string,
@@ -63,6 +70,7 @@ export interface OffersRepo {
     jobId: string,
     techIds: string[] | null,
     only: OfferFilter | null,
+    once: SendOnce | null,
   ): Promise<SendOutcome>;
   /** allowOverlap false = refuse when the tech holds another job at that time. */
   assign(

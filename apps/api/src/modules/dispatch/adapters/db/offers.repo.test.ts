@@ -47,8 +47,8 @@ describe("offers repo", () => {
     });
     const refused = repoAnswering({ outcome: "not_open" });
 
-    await sent.repo.send(OLIVE, BUSINESS, JOB, null, null);
-    await refused.repo.send(OLIVE, BUSINESS, JOB, null, null);
+    await sent.repo.send(OLIVE, BUSINESS, JOB, null, null, null);
+    await refused.repo.send(OLIVE, BUSINESS, JOB, null, null, null);
 
     expect(sent.db.calls.map((call) => call.userId)).toEqual([OLIVE, OLIVE]);
     expect(sent.db.calls[1]?.text).toContain("add_event");
@@ -65,7 +65,7 @@ describe("offers repo", () => {
       asked_tech_ids: [],
       skipped: [],
     });
-    const answer = await repo.send(OLIVE, BUSINESS, JOB, null, null);
+    const answer = await repo.send(OLIVE, BUSINESS, JOB, null, null, null);
     expect(db.calls[0]).toMatchObject({ userId: OLIVE, params: [BUSINESS, JOB, null, null] });
     expect(db.calls[0]?.text).toContain("dispatch.send_offers($1, $2, $3::uuid[], $4)");
     expect(answer).toMatchObject({
@@ -83,7 +83,7 @@ describe("offers repo", () => {
       asked_tech_ids: [ANN],
       skipped: [{ tech_id: OLIVE, reason: "busy" }],
     });
-    const answer = await repo.send(OLIVE, BUSINESS, JOB, [ANN, OLIVE], "free");
+    const answer = await repo.send(OLIVE, BUSINESS, JOB, [ANN, OLIVE], "free", null);
     expect(db.calls[0]?.params).toEqual([BUSINESS, JOB, [ANN, OLIVE], "free"]);
     expect(answer).toMatchObject({
       askedTechIds: [ANN],
@@ -93,7 +93,7 @@ describe("offers repo", () => {
 
   it("given bad techs, when a send runs, then their ids come back", async () => {
     const { repo } = repoAnswering({ outcome: "bad_techs", tech_ids: [ANN] });
-    expect(await repo.send(OLIVE, BUSINESS, JOB, [ANN], null)).toEqual({
+    expect(await repo.send(OLIVE, BUSINESS, JOB, [ANN], null, null)).toEqual({
       outcome: "bad_techs",
       techIds: [ANN],
     });
@@ -210,6 +210,6 @@ describe("offers repo", () => {
 
   it("given an answer outside the shape, when it is parsed, then it throws", async () => {
     const { repo } = repoAnswering({ outcome: "sent" });
-    await expect(repo.send(OLIVE, BUSINESS, JOB, null, null)).rejects.toThrow();
+    await expect(repo.send(OLIVE, BUSINESS, JOB, null, null, null)).rejects.toThrow();
   });
 });

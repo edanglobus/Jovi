@@ -3,6 +3,7 @@
 // Specs: agent-os/specs/2026-12-15-0549-who-gets-it, 2026-12-23-1435-phone-new-job-short
 import {
   type ApiResult,
+  actionKeys,
   type assignJob,
   type createJob,
   type FreeTechs,
@@ -42,6 +43,7 @@ type Input = {
   params?: { jobId: string };
   query?: { businessId: string };
   body?: Record<string, unknown>;
+  idempotencyKey?: string;
 };
 /** `api.call` from features/auth for the routes Send job uses; tests pass a fake. */
 export type DispatchCall = (
@@ -77,6 +79,7 @@ function techFor(who: Who, draft: NewJobDraft, selfId: string): NewJobDraft["ass
 
 export function createDispatchFlow(options: {
   call: DispatchCall;
+  newKey: () => string;
   businessId: string;
   /** The person sending: Me assigns to them. */
   selfId: string;
@@ -97,6 +100,8 @@ export function createDispatchFlow(options: {
       await options.onJobCreated?.();
     },
   });
+  // One Idempotency-Key per offer to these techs, kept until it worked (B698).
+  const keys = actionKeys(options.newKey);
   let jobId: string | null = null;
   /** What Try again repeats once the job exists. */
   let last: { kind: "assign" } | { kind: "offers"; to: OfferTo } | null = null;
@@ -105,7 +110,11 @@ export function createDispatchFlow(options: {
     if (!jobId) return { kind: "created" };
     last = { kind: "offers", to };
     const body = { businessId, ...to };
-    return offersOutcomeOf(await call(sendOffers, { params: { jobId }, body }));
+    const wish = { ...to, techIds: to.techIds && [...to.techIds].sort() };
+    const idempotencyKey = keys.keyFor(wish);
+    const result = await call(sendOffers, { params: { jobId }, body, idempotencyKey });
+    if (result.ok) keys.done(wish);
+    return offersOutcomeOf(result);
   }
 
   return {

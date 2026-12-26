@@ -5,6 +5,7 @@
 import type { ApiResult, JobListItem } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useActionKeys } from "../../ui";
 import { resendTo } from "../api";
 import { jobTitle } from "../jobs";
 import { lateSendFailure, sendOutcome } from "../offers";
@@ -28,7 +29,12 @@ type Send = {
   /** Kept with the call: the job may leave the table before its answer. */
   jobTitle: string;
   techIds: string[];
+  /** The opening of the panel it was sent from. */
+  opened: number;
 };
+
+/** What one Idempotency-Key stands for (B698): these techs, from one opening of the panel. */
+const wish = ({ jobId, techIds, opened }: Send) => [jobId, opened, techIds.toSorted()];
 
 /** `job` is the one the panel is open on. */
 export function useSendFree(
@@ -50,8 +56,11 @@ export function useSendFree(
     setFailed(null);
   }
   const openJob = useRef<string | null>(null);
+  const opened = useRef(0);
+  const keys = useActionKeys();
   useEffect(() => {
     openJob.current = jobId;
+    opened.current += 1;
   }, [jobId]);
 
   const readAgain = () => void client.invalidateQueries({ queryKey: ["jobs"] });
@@ -78,7 +87,12 @@ export function useSendFree(
   // Set at once, before React shows the call as waiting: two quick presses send one call.
   const inFlight = useRef(new Set<string>());
   const offer = useMutation({
-    mutationFn: (send: Send) => resendTo(send.businessId, send.jobId, send.techIds),
+    mutationFn: async (send: Send) => {
+      const key = keys.keyFor(wish(send));
+      const result = await resendTo(send.businessId, send.jobId, send.techIds, key);
+      if (result.ok) keys.done(wish(send));
+      return result;
+    },
     onSettled: (_result, _error, send) => {
       inFlight.current.delete(send.jobId);
       setWaiting((all) => all.filter((id) => id !== send.jobId));
@@ -108,7 +122,7 @@ export function useSendFree(
     })),
     onSend: (techIds) => {
       if (businessId === null || job === null || techIds.length === 0) return;
-      fire({ businessId, jobId: job.id, jobTitle: jobTitle(job), techIds });
+      fire({ businessId, jobId: job.id, jobTitle: jobTitle(job), techIds, opened: opened.current });
     },
   };
 }

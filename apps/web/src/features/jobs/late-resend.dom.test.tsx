@@ -212,3 +212,22 @@ it("Given Resend to is open on another job when the first job's Resend works, th
   expect(words(dialog())).toBe(fresh);
   expect(isPicked("Mike")).toBe(true);
 });
+
+it("Given a Resend with no answer (B698), when Try again or the button is pressed, then the same key goes; on a list opened again, a new one", async () => {
+  const { answer } = await onItsWay(<JobsPage />, resend);
+  await answer(refused(503, "service_unavailable"));
+  api.answers.sendOffers = () => refused(503, "service_unavailable");
+  await press(inDialog("Try again"));
+  await press(inDialog("Resend to 1"));
+  await resend.leave();
+  await press(inDialog("Resend"));
+  await pickTech("Dani");
+
+  await press(inDialog("Resend to 1"));
+
+  const [first, ...rest] = sentTo("sendOffers").map((one) => one.input.idempotencyKey);
+  expect(first).toEqual(expect.any(String));
+  expect(rest.slice(0, 2)).toEqual([first, first]);
+  expect(rest[2]).toEqual(expect.any(String));
+  expect(rest[2]).not.toBe(first);
+});

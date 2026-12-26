@@ -219,7 +219,11 @@ describe("who can take it", () => {
 
     expect(label).toBe("Send to 2 free techs");
     expect(sentTo("sendOffers").map(({ input }) => input)).toEqual([
-      { params: { jobId: row.id }, body: { businessId: A, techIds: [DANI, MIKE] } },
+      {
+        params: { jobId: row.id },
+        body: { businessId: A, techIds: [DANI, MIKE] },
+        idempotencyKey: expect.any(String),
+      },
     ]);
     expect(sentTo("getJobDetail").length).toBeGreaterThan(details);
   });
@@ -286,6 +290,23 @@ describe("who can take it", () => {
     expect(sentTo("getJobDetail").length).toBeGreaterThan(details);
     expect(panelText()).toContain("This job was already taken");
     expect(inDialog("Try again")).toBeUndefined();
+  });
+
+  it("Given the send gets no answer (B698), when Try again or the button is pressed, then the same key goes; on the panel opened again, a new one", async () => {
+    api.answers.sendOffers = () => failed("service_unavailable");
+    await openKevin([dani(), mike()]);
+    await press(inDialog("Send to 2 free techs"));
+    await press(inDialog("Try again"));
+    await press(inDialog("Send to 2 free techs"));
+    await openKevin([dani(), mike()]);
+
+    await press(inDialog("Send to 2 free techs"));
+
+    const [first, ...rest] = sentTo("sendOffers").map((one) => one.input.idempotencyKey);
+    expect(first).toEqual(expect.any(String));
+    expect(rest.slice(0, 2)).toEqual([first, first]);
+    expect(rest[2]).toEqual(expect.any(String));
+    expect(rest[2]).not.toBe(first);
   });
 
   it("Given Send to the free techs, when it fails after the panel moved to another job or closed, then the page names the job and why, and opening that job again takes it away", async () => {

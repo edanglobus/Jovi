@@ -1231,3 +1231,190 @@ describe("send offers to free techs only against the real database (B501)", () =
     expect(await savedFor(jobOfB)).toEqual({ status: "new", offers: 0, events: 0 });
   }, 60_000);
 });
+
+// Spec: agent-os/specs/2026-12-26-0520-offers-once (B698).
+describe("send offers once per key against the real database (B698)", () => {
+  /** An owner whose pushes go to a fake, a tech, and a job sent to them with `key`. */
+  async function sentWithKey() {
+    const s = await shop(2);
+    const [dani, mike] = s.techs as [Person, Person];
+    const push = createFakePushSender();
+    const pool = db.openDb(3);
+    pools.push(pool);
+    const app = db.app({ db: pool, push });
+    const jobId = await newJob(s);
+    const key = randomUUID();
+    const send = (withKey: string | null, body: object = { techIds: [dani.userId] }) =>
+      app.request(`/v1/jobs/${jobId}/offers`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${s.owner.bearer}`,
+          ...(withKey === null ? {} : { "idempotency-key": withKey }),
+        },
+        body: JSON.stringify({ businessId: s.businessId, ...body }),
+      });
+    /** Past the pause of B309. */
+    const age = async () => {
+      await db.admin`
+        update dispatch.job_offers set sent_at = sent_at - interval '12 minutes' where job_id = ${jobId}`;
+      await db.admin`
+        update messaging.notifications set created_at = created_at - interval '12 minutes'
+         where job_id = ${jobId} and category = 'job_offer'`;
+    };
+    const pushes = () =>
+      push.sent.filter((m) => m.jobId === jobId && m.category === "job_offer").map((m) => m.userId);
+    const events = async () =>
+      (
+        await db.admin`
+          select 1 from platform.outbox where payload->>'jobId' = ${jobId} and name = 'OffersSent'`
+      ).length;
+    return { s, dani, mike, jobId, key, send, age, pushes, events };
+  }
+  const bodyOf = async (response: Response) => {
+    expect(response.status, await response.clone().text()).toBe(201);
+    return (await response.json()) as {
+      job: { status: string; techId: string | null };
+      offers: { techId: string; sentAt: string; state: string }[];
+      askedTechIds: string[];
+      skipped: { techId: string; reason: string }[];
+    };
+  };
+
+  it("Given a send whose offer is now 12 minutes old, when it is sent again with the same key, then 201 with the job and offers as they are now, no new `sentAt`, no event and no push", async () => {
+    const { dani, key, send, age, pushes, events } = await sentWithKey();
+    const first = await bodyOf(await send(key));
+    await age();
+
+    const again = await bodyOf(await send(key));
+
+    expect(again).toMatchObject({
+      job: { status: "offered" },
+      offers: [{ techId: dani.userId, state: "open" }],
+      askedTechIds: [dani.userId],
+      skipped: [],
+    });
+    const moved =
+      Date.parse(first.offers[0]?.sentAt ?? "") - Date.parse(again.offers[0]?.sentAt ?? "");
+    expect(moved).toBe(12 * 60_000);
+    expect(pushes()).toEqual([dani.userId]);
+    expect(await events()).toBe(1);
+  }, 60_000);
+
+  it("Given an open offer 12 minutes old, when two sends with one key arrive at once, then both answer 201 and the tech gets one push", async () => {
+    const { dani, jobId, send, age, pushes, events } = await sentWithKey();
+    await bodyOf(await send(randomUUID()));
+    await age();
+    const key = randomUUID();
+
+    // The first holds the key and waits at the job's row, so the second is sent while it runs.
+    const answers = await inOrderAtJobRow(jobId, [() => send(key), () => send(key)]);
+    for (const answer of answers) {
+      expect((await bodyOf(answer)).askedTechIds).toEqual([dani.userId]);
+    }
+
+    expect(pushes()).toEqual([dani.userId, dani.userId]);
+    expect(await events()).toBe(2);
+  }, 60_000);
+
+  it.each([
+    ["a new key", () => randomUUID()],
+    ["none", () => null],
+  ])(
+    "Given an open offer 12 minutes old, when it is sent with %s, then the tech gets one more push",
+    async (_name, nextKey) => {
+      const { dani, key, send, age, pushes } = await sentWithKey();
+      await bodyOf(await send(key));
+      await age();
+
+      await bodyOf(await send(nextKey()));
+
+      expect(pushes()).toEqual([dani.userId, dani.userId]);
+    },
+    60_000,
+  );
+
+  it("Given a send that was refused, when the same key is sent again once it can work, then it is sent", async () => {
+    const { s, dani, key, send, pushes } = await sentWithKey();
+    const setAvailable = (available: boolean) =>
+      call(dani, "PUT", "/v1/availability", { businessId: s.businessId, available });
+    expect((await setAvailable(false)).status).toBe(200);
+    const refused = await send(key);
+    expect((await setAvailable(true)).status).toBe(200);
+
+    const again = await send(key);
+
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: { details: [{ path: "techIds.0" }] } });
+    expect((await bodyOf(again)).askedTechIds).toEqual([dani.userId]);
+    expect(pushes()).toEqual([dani.userId]);
+  }, 60_000);
+
+  it("Given a used key, when it comes with other techs, then 409 `idempotency_key_reused`; a key that is no UUID is 400", async () => {
+    const { mike, key, send, pushes } = await sentWithKey();
+    await bodyOf(await send(key));
+
+    const other = await send(key, { techIds: [mike.userId] });
+    const bad = await send("again");
+
+    expect([other.status, await codeOf(other)]).toEqual([409, "idempotency_key_reused"]);
+    expect([bad.status, await codeOf(bad)]).toEqual([400, "idempotency_key_required"]);
+    expect(pushes()).not.toContain(mike.userId);
+  }, 60_000);
+
+  it("Given a repeat after the job was taken, then 201 with the job as it is now and nothing is written", async () => {
+    const { s, dani, jobId, key, send, pushes, events } = await sentWithKey();
+    await bodyOf(await send(key));
+    expect((await accept(s, dani, jobId)).status).toBe(200);
+
+    const again = await bodyOf(await send(key));
+
+    expect(again).toMatchObject({
+      job: { status: "accepted", techId: dani.userId },
+      offers: [{ techId: dani.userId, state: "accepted" }],
+      askedTechIds: [],
+    });
+    expect(pushes()).toEqual([dani.userId]);
+    expect(await events()).toBe(1);
+  }, 60_000);
+
+  it("Given `job.assign` was taken away, when the send is repeated, then 403; a caller of another business gets 404", async () => {
+    const { s, jobId, key, send } = await sentWithKey();
+    await bodyOf(await send(key));
+    const other = await shop(0);
+    await db.admin`
+      update identity.role_permissions set deleted_at = now()
+       where business_id = ${s.businessId} and permission_key = 'job.assign'`;
+
+    const again = await send(key);
+    const stranger = await other.owner.app.request(`/v1/jobs/${jobId}/offers`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${other.owner.bearer}`,
+        "idempotency-key": key,
+      },
+      body: JSON.stringify({ businessId: other.businessId }),
+    });
+
+    expect([again.status, await codeOf(again)]).toEqual([403, "permission_denied"]);
+    expect([stranger.status, await codeOf(stranger)]).toEqual([404, "not_found"]);
+  }, 60_000);
+
+  it("Given a send that skipped a tech who takes no offers, when the caller lost `job.view_all` and repeats it, then that tech is not named", async () => {
+    const { s, dani, mike, key, send } = await sentWithKey();
+    const off = { businessId: s.businessId, available: false };
+    expect((await call(mike, "PUT", "/v1/availability", off)).status).toBe(200);
+    const first = await bodyOf(await send(key, { only: "free" }));
+    const same = await bodyOf(await send(key, { only: "free" }));
+    await db.admin`
+      update identity.role_permissions set deleted_at = now()
+       where business_id = ${s.businessId} and permission_key = 'job.view_all'`;
+
+    const again = await bodyOf(await send(key, { only: "free" }));
+
+    expect(first.skipped).toEqual([{ techId: mike.userId, reason: "unavailable" }]);
+    expect(same.skipped).toEqual(first.skipped);
+    expect(again).toMatchObject({ askedTechIds: [dani.userId], skipped: [] });
+  }, 60_000);
+});

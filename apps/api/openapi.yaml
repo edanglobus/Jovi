@@ -16563,6 +16563,12 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -16795,6 +16801,9 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
+            idempotency_key_required: The Idempotency-Key header is not a UUID
+
+
             validation_failed: A field is wrong, or a tech is not an active member who can accept,
             or is unavailable (path techIds.<n>). With only, such a tech is skipped instead
           content:
@@ -16827,6 +16836,10 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: >-
+            idempotency_key_reused: This Idempotency-Key was sent before with another request. Make
+            a new key per action
+
+
             job_not_open: The job is already accepted, done or canceled
 
 
