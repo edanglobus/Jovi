@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 // Screens can't load in vitest, so their source is read instead.
-// Spec: agent-os/specs/2026-12-22-2345-phone-intl
+// Specs: agent-os/specs/2026-12-22-2345-phone-intl and 2026-12-26-1930-closed-job-crash
 // The app has no Node types, so the file reader is typed by its shape.
 interface Fs {
   readFileSync(path: URL, encoding: "utf8"): string;
@@ -17,17 +17,24 @@ const MISSING = [
   /\bIntl\.(?!(?:DateTimeFormat|NumberFormat|Collator)(?:Options)?\b)\w+/g,
   // NumberFormat options iOS leaves out without an error.
   /\b(?:signDisplay|compactDisplay)\b|\bnotation: "(?:compact|engineering)"/g,
+  // Array and Intl methods Node has and Hermes lacks: calling one crashes the page.
+  /\.(?:toSorted|fromAsync|formatRange|formatRangeToParts)\b/g,
 ];
 
 const missingIn = (code: string): string[] => MISSING.flatMap((use) => code.match(use) ?? []);
 
-describe("Intl on phones", () => {
+describe("what phones lack", () => {
   it("given code with a missing service or option, when it is scanned, then each is found and the rest is not", () => {
     expect(missingIn('new Intl.PluralRules("en"); new Intl.Locale("en")')).toEqual([
       "Intl.PluralRules",
       "Intl.Locale",
     ]);
     expect(missingIn('{ notation: "compact", signDisplay: "always" }')).toHaveLength(2);
+    expect(missingIn("jobs.toSorted(byTime); Array.fromAsync(jobs)")).toEqual([
+      ".toSorted",
+      ".fromAsync",
+    ]);
+    expect(missingIn("[...jobs].sort(byTime); jobs.toReversed().findLast(isDone)")).toEqual([]);
     expect(missingIn("Intl.DateTimeFormat() as Intl.DateTimeFormatOptions")).toEqual([]);
   });
 

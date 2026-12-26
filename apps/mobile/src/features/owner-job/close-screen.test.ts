@@ -31,6 +31,7 @@ vi.mock("expo-crypto", () => ({ randomUUID: () => "0193b6a0-7c00-7000-8000-00000
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", () => ({
   useLockedSheetInsets: () => ({}),
+  ReadNote: "ReadNote",
   onAccountWipe: () => undefined,
   setWaitingCount: () => undefined,
   setUnsentSource: () => undefined,

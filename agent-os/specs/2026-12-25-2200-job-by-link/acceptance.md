@@ -69,9 +69,9 @@
 
 ## Doing the job
 
-- [ ] Given an accepted job, when I'm on my way and then I've arrived are pressed, then the owner sees each, and the customer gets the same email as from any tech
-- [ ] Given a status pressed twice, when the second arrives, then the page shows the job as it is
-- [ ] Given a reason, when the job is given back, then it needs a tech again and the owner gets the notice; this link can't take it again
+- [x] Given an accepted job, when I'm on my way and then I've arrived are pressed, then the owner sees each, and the customer gets the same email as from any tech
+- [x] Given a status pressed twice, when the second arrives, then the page shows the job as it is
+- [x] Given a reason, when the job is given back, then it needs a tech again and the owner gets the notice; this link can't take it again
 
 ## Money
 
@@ -93,7 +93,7 @@
 - [ ] Given the owner then sets 50%, when it is saved, then there is one ledger line, the tech owes $69.00 and the page shows they keep $81.00
 - [ ] Given the owner sets the pay before the close, when it is closed, then it is a normal job
 - [ ] Given a caller without `team.manage`, when they read Money, Today or the job, then Pay to set and `pay_later` are not in the answer
-- [ ] Given the owner changes the share after Accept, when the page loads, then it shows the new share and "Changed by {business}"
+- [x] Given the owner changes the share after Accept, when the page loads, then it shows the new share and "Changed by {business}"
 - [ ] Given Set pay twice at once, with the same or another percent, when both arrive, then there is one ledger line
 - [ ] Given a person whose job waits for pay, when they are deleted, then the answer is 409; when they join, the line goes to the joined account
 - [ ] Given the amount was corrected first, when the pay is set, then the split uses the new amount

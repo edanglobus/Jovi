@@ -264,6 +264,7 @@ select changed_at, changed_by, what, before, after, reason from billing.admin_ch
 ```
 
 - The email "is paused until midnight UTC" came: run "Now" and "Who used the most". Normal use: raise the number. One business far above the others: leave it full and look why
+- One person far above the others meets their own number first: 100 new address searches a UTC day, in all their businesses (B734). No email comes
 - Turning the switch on does not lift a full day; only a higher number does
 - 1,000 more address searches cost at most about $40 a day
 - **Today only `address_search` asks the switch.** Pausing `texts`, `emails` or `photos` is saved but stops nothing until B687 and B684. To stop our emails now, use Resend
@@ -325,7 +326,7 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 
 | Job (Cloud Run)   | When (UTC)         | Folder and how long it is kept                                     |
 | ----------------- | ------------------ | ------------------------------------------------------------------ |
-| `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; prod only                                     |
+| `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; dev and prod                                  |
 | `backup-daily`    | 03:22              | `daily/` 80 days; once a month `monthly/` 7 years, everyone erased |
 | `backup-release`  | before a release   | `release/` 80 days                                                 |
 | `backup-files`    | 04:37              | `files/`: photos, receipts, logos, invoices; 75 days after mark    |
@@ -552,8 +553,11 @@ What each kind of build needs:
 - **TestFlight (`testflight`)**: the same account, no iPhone to register. From a computer, in `apps/mobile`:
   `eas build -p ios --profile testflight --auto-submit` (yes to the certificate, profile, push key and App Store
   Connect key). It makes the app record "Servlex Dev" too. Testers in an **internal** group (people added in Users
-  and Access, up to 100) need no Apple review; an **external** group does. A build works for 90 days. To let CI send
-  builds later, put the app's Apple ID number as `ascAppId` in `submit.testflight.ios`
+  and Access, up to 100) need no Apple review; an **external** group does. A build works for 90 days.
+  First sent on 2026-12-26 (`ascAppId` in `eas.json`). Later builds: Actions > EAS build, profile `testflight`, platform `ios`.
+  GitHub shows that button only once `eas-build.yml` is on `main`; until then, the command above on a computer
+- **What is uploaded**: the repository without the lines of `.easignore`. Expo reads that file instead of
+  `.gitignore`, so a new line in `.gitignore` goes there too (a test checks)
 - **iOS simulator**: no Apple account, but only on a Mac (not used yet)
 - **Store (production)**: Apple as above plus the app record in App Store Connect (TestFlight);
   Google Play Console account ($25 once, identity check can take days) with the app created

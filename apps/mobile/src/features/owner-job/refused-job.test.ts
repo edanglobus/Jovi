@@ -31,6 +31,7 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
@@ -224,7 +225,7 @@ describe("Owner job", () => {
 });
 
 describe("Edit job", () => {
-  const FIELDS = ["Address", "Price", "Notes for the tech"];
+  const FIELDS = ["Address", "Price", "Description (optional)"];
   const form = (page: Page) => [
     ...FIELDS.filter((one) => page.field(one)),
     ...["Save changes"].filter((one) => page.canPress(one)),

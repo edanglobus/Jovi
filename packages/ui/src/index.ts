@@ -77,10 +77,16 @@ export {
 } from "./components/NumberColumns";
 export { OutlineChart, type OutlineChartProps } from "./components/OutlineChart";
 export { OutlineRows, type OutlineRowsProps } from "./components/OutlineRows";
+export { PagePicture, type PagePictureProps } from "./components/PagePicture";
 export { PageSection, type PageSectionProps } from "./components/PageSection";
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { PeekOver, type PeekOverProps } from "./components/PeekOver";
 export { PhoneInput, type PhoneInputProps } from "./components/PhoneInput";
+export {
+  type PictureChoice,
+  PictureChoices,
+  type PictureChoicesProps,
+} from "./components/PictureChoices";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export {
   RunningChart,
@@ -102,7 +108,10 @@ export { TabBar, type TabBarItem, type TabBarProps, tabBarRoom } from "./compone
 export { TabPage, type TabPageProps } from "./components/TabPage";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { TextLink, type TextLinkProps } from "./components/TextLink";
+export { TopFade } from "./components/TopFade";
 export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";
 export { type HapticKind, haptic } from "./haptic";
-export { colors, radius, space, textStyles, typography } from "./tokens";
+export type { JobTypeIconName } from "./icons/job-type-names";
+export { type LookToShow, showLook, type ThemeColors, themed, useColors, useLook } from "./look";
+export { radius, space, textStyles, typography } from "./tokens";
 export { useRoomy } from "./use-roomy";

@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 // Spec: agent-os/specs/2026-12-23-0038-phone-shell-v4 (Tab page). Looks: visual/phone-shell.spec.ts.
+import { act } from "react";
+import { Appearance } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../../testing/phone";
-import { Badge, Button, Logo, TabPage } from "../index";
+import { Badge, Button, Logo, showLook, TabPage } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 vi.mock("react-native", async (load) =>
@@ -89,6 +91,74 @@ describe("@jovi/ui TabPage", () => {
     expect(readAloud(back)).toContain("Me");
     expect(isBefore(back, view.one("heading"))).toBe(true);
     expect(onPress).toHaveBeenCalledTimes(1);
+    view.done();
+  });
+
+  // B676, spec 2026-12-25-2235-backgrounds-dark-mode.
+  it("Given a picture behind the title, then it is silent, takes no touches and comes before the words; the content is after both", () => {
+    const view = mount(
+      <TabPage title="Today" topInset={59} backdrop={() => <Badge>Street</Badge>}>
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+    const hidden = [...view.host.querySelectorAll<HTMLElement>('[aria-hidden="true"]')];
+    const picture = hidden.find((one) => one.textContent === "Street");
+
+    expect(picture).toBeDefined();
+    expect(readAloud(view.host)).not.toContain("Street");
+    expect(getComputedStyle(picture as HTMLElement).pointerEvents).toBe("none");
+    expect(isBefore(picture as HTMLElement, view.one("heading"))).toBe(true);
+    view.done();
+  });
+
+  it("Given words not measured yet, then the picture is told so", () => {
+    const backdrop = vi.fn(() => null);
+
+    const view = mount(
+      <TabPage title="Today" subtitle="4 jobs" topInset={59} backdrop={backdrop}>
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+
+    expect(backdrop).toHaveBeenCalledWith(null);
+    view.done();
+  });
+
+  it("Given Clean, then no color is drawn at the top; given Sky, then there is one, but not on a page with a way back", () => {
+    const page = (back?: { label: string; onPress: () => void }) => (
+      <TabPage title="Money" topInset={59} {...(back ? { back } : {})}>
+        <Badge>{ROWS}</Badge>
+      </TabPage>
+    );
+    const view = mount(page());
+    // The browser's React Native can't set the phone's own look.
+    Object.assign(Appearance, { setColorScheme: () => undefined });
+    const fades = () => view.host.querySelectorAll("linearGradient").length;
+    const clean = fades();
+
+    act(() => showLook({ look: "light", background: "sky" }));
+    const sky = fades();
+    view.show(page({ label: "Me", onPress: () => undefined }));
+    const withBack = fades();
+    act(() => showLook({ look: "light", background: "clean" }));
+
+    expect([clean, sky, withBack]).toEqual([0, 1, 0]);
+    view.done();
+  });
+
+  // B473, spec 2026-12-26-1900-phone-setup-first-steps.
+  it("Given steps, then how far it is shows above the title, with its words for a screen reader", () => {
+    const view = mount(
+      <TabPage title="Team" topInset={59} steps={{ label: "Step 1 of 2", value: 1, max: 2 }}>
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+
+    const bar = view.one("progressbar");
+
+    expect(bar.getAttribute("aria-label")).toBe("Step 1 of 2");
+    expect(bar.children).toHaveLength(2);
+    expect(isBefore(bar, view.one("heading"))).toBe(true);
     view.done();
   });
 });

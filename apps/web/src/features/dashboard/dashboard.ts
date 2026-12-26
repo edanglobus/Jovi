@@ -116,11 +116,11 @@ export function streetJobs(
   board: Board,
   state: DashboardState,
   schedule: ScheduleView,
-): { left: number; closed: number } | null {
+): { toDo: number; closed: number } | null {
   const shown = bannerState(state, schedule);
   if (shown !== "ready" && shown !== "empty") return null;
-  const left = board.openNow.length + board.today.length;
-  return { left, closed: board.closed.length };
+  const toDo = board.openNow.length + board.today.length;
+  return { toDo, closed: board.closed.length };
 }
 
 /** Kept here for the dashboard's own callers; lives in features/ui with useNow. */

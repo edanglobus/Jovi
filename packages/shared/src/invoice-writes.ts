@@ -3,6 +3,7 @@
 import { codeOf, isGoneCode, valueOrThrow } from "./contract/api-failure";
 import type { ApiClient, ApiResult, CallInput } from "./contract/client";
 import {
+  cancelInvoice,
   createInvoice,
   editInvoice,
   getInvoice,
@@ -118,6 +119,16 @@ export function invoiceCalls(api: Pick<ApiClient, "call">, businessId: string) {
     markPaid: (id: string, paymentMethod: PaymentMethod, key: string) =>
       once(payInvoice, id, { paymentMethod }, key),
     undoPaid: (id: string, key: string) => once(undoInvoicePaid, id, {}, key),
+
+    /** Cancels an unpaid invoice as the person saw it; null: it was a draft, now deleted (B591). */
+    cancel: ({ id, updatedAt }: SeenInvoice, idempotencyKey: string): Promise<Invoice | null> =>
+      api
+        .call(cancelInvoice, {
+          params: { invoiceId: id },
+          body: { businessId, updatedAt },
+          idempotencyKey,
+        })
+        .then((answer) => valueOrThrow(answer).invoice),
   };
 }
 export type InvoiceCalls = ReturnType<typeof invoiceCalls>;

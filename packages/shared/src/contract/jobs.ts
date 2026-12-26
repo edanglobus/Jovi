@@ -104,6 +104,9 @@ const savedTaxRate = z
   .nullable()
   .optional()
   .describe("Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one");
+/** A done job's tax next to its `amountCents`, in a list row. Left out by an API from before B721. */
+export const listedTax = z.int().min(0).nullable().optional();
+
 /** The tax on a done job's amount. Left out by an API from before B718. */
 export const taxOnAmount = {
   taxBasisPoints: savedTaxRate,
@@ -1369,8 +1372,8 @@ export const boardJobSchema = z.object({
   since: z.iso.datetime(),
   /** Techs who hold an open offer for it. */
   offeredTo: z.int().min(0),
-  /** Done jobs only. */
-  amountCents: z.int().nullable(),
+  amountCents: z.int().nullable().describe("Done jobs only, before tax"),
+  taxCents: listedTax.describe("Done jobs only: the tax on top of amountCents; 0 without a rate"),
 });
 
 export type BoardJob = z.infer<typeof boardJobSchema>;
@@ -1389,6 +1392,9 @@ export type TodayReason = (typeof todayReasons)[number];
 
 /** Most rows under Needs you; `needsYouCount` says them all. */
 export const MAX_NEEDS_YOU = 50;
+
+/** Most jobs under Coming up; `comingUp.count` says them all. */
+export const MAX_COMING_UP = 10;
 
 /** One row under Needs you, with what its one button needs. */
 export const todayItemSchema = z.discriminatedUnion("reason", [
@@ -1476,8 +1482,7 @@ const boardSchema = z.object({
   today: z.array(boardJobSchema),
   /** Done or canceled today. */
   closed: z.array(boardJobSchema),
-  /** Sum of amounts of jobs done today. */
-  revenueCents: z.int(),
+  revenueCents: z.int().describe("What customers paid for the jobs done today, tax too"),
   needsYou: z
     .array(todayItemSchema)
     .max(MAX_NEEDS_YOU)
@@ -1495,13 +1500,22 @@ const boardSchema = z.object({
     .describe(
       "Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or without job.close. Not in needsYou or needsYouCount",
     ),
+  // Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs
+  comingUp: z
+    .object({
+      jobs: z.array(boardJobSchema).max(MAX_COMING_UP).describe("The earliest first"),
+      count: z.int().min(0).describe("Every such job, past the listed ones too"),
+    })
+    .describe("Taken jobs, not set off to, planned for after today"),
   techs: z.array(todayTechSchema).describe("Everyone who can take jobs now, by name"),
   totals: z
     .object({
       jobs: z.int().min(0),
       done: z.int().min(0),
       inProgress: z.int().min(0).describe("On the way or arrived"),
-      bookedCents: z.int().describe("Amounts of done jobs plus quoted prices of open ones"),
+      bookedCents: z
+        .int()
+        .describe("Amounts of done jobs plus quoted prices of open ones, before tax"),
       techsOweCents: z
         .int()
         .nullable()
@@ -1517,14 +1531,17 @@ export const getBoard = defineRoute({
   path: "/v1/board",
   tag: "jobs",
   summary:
-    "The owner's board for one business: what needs the owner and why, each tech now, jobs open now, later today and closed today, by the business time zone, and the day's totals",
+    "The owner's board for one business: what needs the owner and why, each tech now, jobs open now, later today, coming up and closed today, by the business time zone, and the day's totals",
   access: "job.view_all",
   query: z.object({ businessId: z.uuid() }),
   response: {
     status: 200,
     schema: boardSchema,
-    // An API older than the app has no `unpaid` yet (B640).
-    reads: boardSchema.extend({ unpaid: boardSchema.shape.unpaid.default(null) }),
+    // An API older than the app has no `unpaid` (B640) or `comingUp` (B761) yet.
+    reads: boardSchema.extend({
+      unpaid: boardSchema.shape.unpaid.default(null),
+      comingUp: boardSchema.shape.comingUp.default({ jobs: [], count: 0 }),
+    }),
   },
   errors: [{ status: 404, code: "not_found", when: "The caller is not in the business" }],
 });
@@ -1827,7 +1844,8 @@ export const jobListItemSchema = z.object({
   start: shownStartSchema,
   plannedStart: plannedStartSchema,
   closedAt: z.iso.datetime().nullable(),
-  amountCents: z.int().nullable().describe("Done jobs only"),
+  amountCents: z.int().nullable().describe("Done jobs only, before tax"),
+  taxCents: listedTax.describe("Done jobs only: the tax on top of amountCents; 0 without a rate"),
   paymentMethod: z.enum(paymentMethods).nullable().describe("Done jobs only"),
   unpaidInvoice: unpaidInvoiceSchema
     .nullable()
@@ -1982,7 +2000,8 @@ export const searchJobs = defineRoute({
           z.object({
             businessId: z.uuid(),
             jobs: z.int().min(0).describe("Jobs matching the filters, every page"),
-            amountCents: z.int().describe("Sum of amounts of the matching done jobs"),
+            amountCents: z.int().describe("Sum of amounts of the matching done jobs, before tax"),
+            taxCents: z.int().min(0).optional().describe("Sum of the tax on top of those amounts"),
             unpaidCents: z.int().describe("Sum of the unpaid invoices of the matching jobs"),
           }),
         )
@@ -2066,7 +2085,9 @@ export const searchJobsTable = defineRoute({
           z.object({
             day: z.iso.date().nullable().describe("Null for the Needs you group"),
             jobs: z.int().min(1),
-            totalCents: z.int().describe("Done amounts plus quoted prices of open jobs"),
+            totalCents: z
+              .int()
+              .describe("What done jobs' customers paid, tax too, plus quoted prices of open jobs"),
           }),
         )
         .describe(
@@ -2075,7 +2096,11 @@ export const searchJobsTable = defineRoute({
       totals: z.object({
         jobs: z.int().min(0).describe("Jobs matching the filters"),
         totalCents: z.int().describe("paidCents plus unpaidCents plus stillToDoCents"),
-        paidCents: z.int().describe("Amounts of done jobs, but with withUnpaid the unpaid ones"),
+        paidCents: z
+          .int()
+          .describe(
+            "What done jobs' customers paid, tax too; with withUnpaid, not the unpaid ones",
+          ),
         unpaidCents: z.int().describe("Unpaid invoices; 0 without withUnpaid"),
         stillToDoCents: z
           .int()

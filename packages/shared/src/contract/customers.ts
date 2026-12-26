@@ -148,7 +148,10 @@ export const customerListItemSchema = z.object({
   company: z.string().nullable(),
   phone: z.string().describe("E.164"),
   pastJobCount: z.int().min(0),
-  spentCents: z.int().min(0).describe("Sum of the customer's done jobs in this business"),
+  spentCents: z
+    .int()
+    .min(0)
+    .describe("What the customer paid for done jobs in this business, tax too"),
   // Spec: agent-os/specs/2026-12-15-0555-web-customers (B105). Additive, both nullable.
   lastAddress: z.string().nullable().describe("The customer's saved last address"),
   lastJob: z

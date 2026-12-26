@@ -126,6 +126,8 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
+// A choice this device keeps, the same in both apps (B675).
+export { createChoiceStore, type KeptWords } from "./choice-store";
 // Closing a job, both apps (B321, moved down from the phone).
 export {
   addPart,
@@ -315,6 +317,7 @@ export {
   isGoneCode,
   isRefused,
   orRefused,
+  pagesOrRefused,
   type Refused,
   refusedOf,
   unlessRefused,
@@ -397,8 +400,15 @@ export {
   acceptJobLink,
   declineJobLink,
   dispatchPages,
+  type GiveBackReason,
+  giveBackJobLink,
+  giveBackReasons,
   jobLinkDigitsFormSchema,
+  jobLinkGiveBackFormSchema,
+  jobLinkStatusFormSchema,
   jobLinkTokenSchema,
+  moveJobLink,
+  showGiveBack,
   showJobLink,
 } from "./contract/dispatch-pages";
 export {
@@ -554,6 +564,7 @@ export {
   webAccessSchema,
 } from "./contract/identity";
 export {
+  cancelInvoice,
   createInvoice,
   editInvoice,
   getInvoice,
@@ -682,6 +693,7 @@ export {
   listJobTypePercents,
   listJobTypes,
   listSavedFilters,
+  MAX_COMING_UP,
   MAX_CORRECTION_REASON,
   MAX_JOB_TYPES,
   MAX_NEEDS_YOU,
@@ -975,6 +987,8 @@ export {
   lastDayOf,
   type OwnerInsightTools,
   ownerInsightWords,
+  type ReturningCustomerTools,
+  returningCustomerWords,
   runningChart,
 } from "./insights";
 // Join link for an invite (B103 web, B38 phone).
@@ -1004,8 +1018,11 @@ export {
   type HeldInvoice,
   holdsInvoiceBody,
   type InvoiceAction,
+  type InvoiceLook,
   invoiceActions,
+  invoiceLook,
   invoiceRefusal,
+  isInvoiceCanceled,
   isInvoiceErased,
   newerOf,
   pdfSaysPaid,
@@ -1014,6 +1031,7 @@ export {
   versionsOf,
   whyNoInvoice,
   withAnswer,
+  withoutVersion,
 } from "./invoice-rules";
 export {
   type InvoiceCalls,
@@ -1027,6 +1045,32 @@ export {
   jobEditExtraProblems,
   jobEditExtras,
 } from "./job-edit";
+// A job type's checks and its save (B582, moved down from the web).
+export {
+  type JobTypeLineCode,
+  type JobTypeLines,
+  linesOf,
+  nameLine,
+  percentOfText,
+  percentText,
+  priceLine,
+  priceText,
+  type SavedJobType,
+  type TypedJobType,
+  typedOf,
+} from "./job-type-rules";
+export {
+  ADDED_ICON,
+  ADDED_MINUTES,
+  isJobTypeChanged,
+  type JobTypeFailure,
+  type JobTypeSaveEnd,
+  type JobTypeSaveResult,
+  NOTHING_UNSURE,
+  saveJobType,
+  stopOffering,
+  type Unsure,
+} from "./job-type-save";
 // The Jobs table's page and group rules, the same on the web and the phone (B505).
 export {
   type JobsGroupKind,
@@ -1048,6 +1092,7 @@ export {
 } from "./jobs-to-settle";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
+export { type MadeBusiness, makeBusiness, type NewBusiness } from "./make-business";
 export { directionsUrl } from "./maps";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 // New job's rules, the same on the phone and the web (B379).
@@ -1057,8 +1102,6 @@ export {
   hasMoreValue,
   isLastAddress,
   type MoreValues,
-  optionalFields,
-  requiredFields,
   shownJobTypes,
   type TypedFields,
   todayIn,
@@ -1088,14 +1131,22 @@ export {
 export {
   callUrl,
   isOddPhone,
+  joinPhone,
   type PhoneE164,
   type PhoneError,
   phoneSchema,
   smsUrl,
+  splitPhone,
   toE164,
   typedPhone,
   whatsAppUrl,
 } from "./phone";
+export {
+  findPhoneCountries,
+  PHONE_COUNTRIES,
+  type PhoneCountry,
+  phoneCountryOf,
+} from "./phone-countries";
 // How big a photo is sent (B171, for the web too since B321).
 export {
   fitLongEdge,
@@ -1153,12 +1204,14 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
-export { taxOf, taxRateOfText, taxRateText } from "./tax";
+export { paidCents, taxOf, taxRateOfText, taxRateText } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
   radius,
+  type StreetColors,
   space,
+  streetColors,
   type TextStyle,
   textStyles,
   tokens,

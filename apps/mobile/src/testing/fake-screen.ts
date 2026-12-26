@@ -193,11 +193,16 @@ export const ui = (() => {
     "StateCard",
     "TextLink",
   ];
-  const tokens = new Proxy({}, { get: () => new Proxy({}, { get: () => 0 }) });
+  const tokens = new Proxy(
+    {},
+    { get: () => new Proxy({}, { get: () => new Proxy({}, { get: () => 0 }) }) },
+  );
   return {
     ...Object.fromEntries(names.map((name) => [name, name])),
     haptic: () => undefined,
-    colors: tokens,
+    themed: (make: (colors: unknown) => unknown) => () => make(tokens),
+    useColors: () => tokens,
+    useLook: () => "light",
     radius: tokens,
     space: tokens,
     textStyles: tokens,

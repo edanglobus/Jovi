@@ -1,7 +1,7 @@
 // Test support (B507). React Native can't render in vitest, so a small stand-in runs the real routes,
 // screens and hooks: React's hooks and the native parts are stand-ins, TanStack Query is the real one.
 // Elements come from the real JSX runtime; a page is read as its words and pressed by them.
-import { colors, radius, space, textStyles, typography } from "@jovi/shared";
+import { colors, radius, space, textStyles, tokens, typography } from "@jovi/shared";
 import { vi } from "vitest";
 
 type Props = Record<string, unknown>;
@@ -51,6 +51,10 @@ export const seen = {
   /** What a page sends to the navigator itself, e.g. the way back it held up. */
   dispatch: vi.fn((_action: unknown) => undefined),
   storage: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), remove: vi.fn() },
+  /** The look and background the app was turned to (B675). */
+  showLook: vi.fn(),
+  /** The token is asked again: a test puts the new `businesses` in it. */
+  refresh: vi.fn((): unknown => undefined),
   /** The phone's secure storage, for features that keep things on it. */
   kept: new Map<string, string>(),
   client: undefined as unknown,
@@ -322,20 +326,31 @@ const UI_PARTS = (
   "AmountInput Avatar Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips CodeBoxes ColumnChart " +
   "CompareTable CountRow DateStepper DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
   "FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input " +
-  "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows " +
-  "PageSection PasswordInput PeekOver PhoneInput ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
+  "LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OutlineRows PagePicture " +
+  "PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar RunningChart Segmented ShareChoices SheetPage StartPage " +
   "StateCard StatStrip StepRow TabBar TabPage TextField TextLink WelcomePage"
 ).split(" ");
 
+/** The colors of Light, as `useColors` gives them. */
+const THEME = {
+  ...tokens.color.semantic,
+  legacy: colors,
+  stage: { back: "stage", line: "stage", words: "stage", success: "stage" },
+};
+
 export const ui = () => ({
   ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
-  colors,
   radius,
   space,
   textStyles,
   typography,
+  themed: (make: (colors: unknown) => unknown) => () => make(THEME),
+  useColors: () => THEME,
+  useLook: () => "light",
+  showLook: (next: unknown) => seen.showLook(next),
   haptic: () => undefined,
   tabBarRoom: () => 0,
+  useRoomy: () => true,
 });
 
 const navigation = {
@@ -374,7 +389,17 @@ export const expoRouter = () => ({
 
 export const expoLinking = () => ({ openURL: (url: string) => seen.openUrl(url) });
 
-export const expoCrypto = () => ({ randomUUID: () => globalThis.crypto.randomUUID() });
+/** The phone's secure storage where it answers at once; it is `seen.kept`. */
+export const expoSecureStore = () => ({
+  AFTER_FIRST_UNLOCK: 0,
+  getItem: (key: string) => seen.kept.get(key) ?? null,
+  setItem: (key: string, value: string) => void seen.kept.set(key, value),
+});
+
+export const expoCrypto = () => ({
+  randomUUID: () => globalThis.crypto.randomUUID(),
+  getRandomBytes: (count: number) => globalThis.crypto.getRandomValues(new Uint8Array(count)),
+});
 
 /** The phone's files: nothing is written. */
 export function expoFileSystem() {
@@ -422,6 +447,7 @@ export async function auth() {
     useOffline: () => seen.offline,
     sessionStore,
     signOut: () => seen.signOut(),
+    refreshSession: async () => seen.refresh(),
     hasSavedSession: async () => seen.signedIn,
     onSignOut: () => () => undefined,
     onBeforeSignOut: () => () => undefined,
@@ -446,12 +472,20 @@ export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
   const back = await vi.importActual<object>("../src/features/shell/back");
+  const refused = await vi.importActual<object>("../src/features/shell/refused-lists");
+  const alertRow = await vi.importActual<object>("../src/features/shell/components/AlertRow");
+  const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
     ...back,
+    ...refused,
+    ...alertRow,
+    ...checkRow,
     ...zone,
     ...active,
     useTabBarRoom: () => 0,
-    ReadNote: (props: Props) => host("ReadNote", { body: props.text }, action(props.retry)),
+    useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
+    ReadNote: ({ text, line, isError, retry }: Props) =>
+      host("ReadNote", { body: text, note: line, isError }, action(retry)),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
     TabScreen: (props: Props) => host("TabScreen", {}, [props.action, props.children]),
@@ -612,6 +646,18 @@ const flat = (nodes: Node[]): Exclude<Node, string>[] =>
 const wordsOf = (nodes: Node[]): string[] =>
   nodes.flatMap((node) => (typeof node === "string" ? [node] : wordsOf(node.kids)));
 
+/** The words a part shows in v4's red, or none. */
+function redWords({ type, props, kids }: Exclude<Node, string>): string[] {
+  if (type === "ReadNote") return props.isError ? [String(props.body)] : [];
+  const styles = [props.style].flat(9) as ({ color?: string } | null | undefined)[];
+  const color = styles.reduce<unknown>((last, one) => one?.color || last, undefined);
+  const isRed =
+    (type === "FormNote" && props.tone === "error") ||
+    (type === "TextLink" && props.tone === "danger") ||
+    (type === "Text" && color === tokens.color.semantic.status.danger);
+  return isRed ? wordsOf(kids) : [];
+}
+
 const FIELDS = ["Input", "PasswordInput", "PhoneInput", "TextField"];
 const OLD = ["LegacyButton", "StateCard", "Notice", "TextField"];
 
@@ -678,6 +724,26 @@ function page(root: Root) {
     row: (title: string) => parts("ListRow").find((props) => props.title === title),
     /** What every part of this kind was given, in order. */
     parts,
+    /** What the button with these words was given. */
+    button: (label: string) =>
+      all().find(
+        ({ type, kids }) =>
+          ["Button", "LegacyButton"].includes(type) && wordsOf(kids).includes(label),
+      )?.props,
+    /** Every word shown in red. */
+    red: () => all().flatMap(redWords),
+    /** Presses `label` inside the ListRow that has these words. */
+    async pressIn(words: string, label: string) {
+      const row = all().find(
+        (node) => node.type === "ListRow" && wordsOf(node.kids).includes(words),
+      );
+      const target = flat(row?.kids ?? []).find(
+        ({ props, kids }) => typeof props.onPress === "function" && wordsOf(kids).includes(label),
+      );
+      if (!target) throw new Error(`no row "${words}" with "${label}": ${this.text()}`);
+      (target.props.onPress as () => void)();
+      await settle();
+    },
     /** Where a page that shows nothing sends the person. */
     redirect: () => parts("Redirect")[0]?.href,
     icons: () => [
@@ -740,7 +806,19 @@ function page(root: Root) {
       }
       for (const one of roots) renderRoot(one);
     },
+    /** The person leaves this screen; the others stay open. */
+    async close() {
+      roots = roots.filter((one) => one !== root);
+      cleanUp(root);
+      await settle(1);
+    },
   };
+}
+
+function cleanUp(root: Root) {
+  for (const { cells } of root.instances.values()) {
+    for (const { cleanup } of cells) if (typeof cleanup === "function") cleanup();
+  }
 }
 
 /** Opens a route (or any component) beside the ones already open; they share one query client. */
@@ -760,11 +838,7 @@ export async function open(component: unknown, params: Record<string, string> = 
 
 /** The person leaves every screen. */
 export async function leave() {
-  for (const root of roots) {
-    for (const instance of root.instances.values()) {
-      for (const one of instance.cells) if (typeof one.cleanup === "function") one.cleanup();
-    }
-  }
+  for (const root of roots) cleanUp(root);
   roots = [];
   await settle(1);
 }
@@ -813,6 +887,7 @@ export async function start(now: string) {
   seen.openSettings.mockClear();
   seen.share.mockClear();
   seen.signOut.mockClear();
+  seen.refresh.mockReset();
   seen.guard = { on: false, ask: () => undefined };
   seen.dispatch.mockReset();
   seen.appState = "active";

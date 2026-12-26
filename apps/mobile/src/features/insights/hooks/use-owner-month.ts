@@ -1,15 +1,10 @@
 // The reads of the owner's Insights, one tech and the four parts (B461). Rules in ../insights.ts.
-import { isRefused, type OwnerInsights, type Refused } from "@jovi/shared";
-import {
-  hashKey,
-  type QueryClient,
-  type QueryKey,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { isRefused, type OwnerInsights } from "@jovi/shared";
+import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "../../auth";
 import { useAppActive } from "../../shell";
+import { comeBackRow } from "../customers-back";
 import {
   type InsightsAccess,
   insightsPage,
@@ -19,6 +14,8 @@ import {
   techPhoneOptions,
 } from "../insights";
 import { moneyToActOnCard, moneyToActOnOptions } from "../money-to-act-on";
+import { sameMonth } from "../own-pay";
+import { useReturning } from "./use-customers-back";
 import { useReadAgain } from "./use-read-again";
 
 interface Who {
@@ -27,13 +24,12 @@ interface Who {
   access: InsightsAccess | null;
 }
 
-const NOWHERE: InsightsAccess = { businessId: "", canAddJob: false, canCall: false };
-
-/** Insights asked the running month without its name: the same month opens at once, and is read again. */
-function sameMonth(client: QueryClient, key: QueryKey, month: string | null) {
-  const held = client.getQueryData<OwnerInsights | Refused>(key);
-  return held && !isRefused(held) && held.month === month ? held : undefined;
-}
+const NOWHERE: InsightsAccess = {
+  businessId: "",
+  canAddJob: false,
+  canCall: false,
+  canSeeCustomers: false,
+};
 
 /** One month of the business, or of one tech in it; `month` null: the running one. */
 export function useOwnerMonth(options: Who & { month: string | null; techId?: string }) {
@@ -52,21 +48,22 @@ export function useOwnerMonth(options: Who & { month: string | null; techId?: st
   const query = useQuery({
     ...ownerMonthOptions({ ...ask, month }),
     initialData: () =>
-      sameMonth(client, ownerMonthOptions({ ...ask, month: null }).queryKey, month),
+      sameMonth<OwnerInsights>(client, ownerMonthOptions({ ...ask, month: null }).queryKey, month),
   });
   const readAgain = useReadAgain(userId);
   return { read: readOf(query), isReading: query.isFetching, readAgain };
 }
 
-/** Unpaid money and estimates, asked only while a month shows; null: no card. */
-function useMoneyToActOn({
+/** Unpaid money, estimates and customers who come back, asked only while a month shows; null: no card. */
+function useToActOn({
   userId,
   access,
+  month,
   earlier,
   isOn,
   isPageRefused,
-}: Who & Record<"earlier" | "isOn" | "isPageRefused", boolean>) {
-  const { businessId } = access ?? NOWHERE;
+}: Who & Record<"earlier" | "isOn" | "isPageRefused", boolean> & { month: string | null }) {
+  const { businessId, canSeeCustomers } = access ?? NOWHERE;
   const isFront = useAppActive();
   const client = useQueryClient();
   const options = moneyToActOnOptions({
@@ -76,14 +73,24 @@ function useMoneyToActOn({
     canOpen: isOn,
     isFront,
   });
-  const query = useQuery(options);
+  const money = readOf(useQuery(options));
+  const isMoneyRefused = isRefused(money.data);
+  const returning = useReturning({
+    userId,
+    access,
+    month,
+    isOn: isOn && !isMoneyRefused,
+    isPageRefused: isPageRefused || isMoneyRefused,
+  });
   const key = hashKey(options.queryKey);
   // The open page holds the read, so its last answer would stay. Reset, not removed: a removed one
   // is held until the page draws again. A read on its way is dropped too.
   useEffect(() => {
     if (isPageRefused) void client.resetQueries({ predicate: (one) => one.queryHash === key });
   }, [client, key, isPageRefused]);
-  return isOn ? moneyToActOnCard({ read: readOf(query), earlier }) : null;
+  if (!isOn) return null;
+  const comeBack = comeBackRow({ read: readOf(returning), earlier, canSeeCustomers });
+  return moneyToActOnCard({ read: money, comeBack, earlier });
 }
 
 /** Insights and its months: the arrows ask another one. */
@@ -103,9 +110,10 @@ export function useInsights({ userId, access }: Who) {
   const { body } = page;
   const isMonth = body.kind === "month";
   const earlier = isMonth && !body.isRunning;
-  const toActOn = useMoneyToActOn({
+  const toActOn = useToActOn({
     userId,
     access,
+    month: asked.month,
     earlier,
     isOn: isMonth,
     isPageRefused: body.kind === "refused",

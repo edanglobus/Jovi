@@ -41,6 +41,8 @@ export type SettleRow = {
   tech: SettleCell;
   day: SettleCell;
   amount: SettleCell;
+  /** The line under the amount names the tax, so it needs more room. */
+  saysTax: boolean;
   invoice: { id: string; number: number; totalCents: number } | null;
 };
 
@@ -144,15 +146,35 @@ function closedOf(job: JobToSettle, { now, timeZone }: SettleWords): SettleCell 
   return { top, bottom, ...(isLateToPay(days) && { tone: "warning" as const }) };
 }
 
+/**
+ * The job's tax when this amount has it in: what a tech owes for a close since their last
+ * settle-up. After it only a correction is open, and what you owe a tech is their share. An invoice
+ * can have another tax than its job, so its row names none. Null for no tax to name.
+ */
+function taxInAmount(job: JobToSettle, techSettledAt: string | null): string | null {
+  if (!job.taxCents || job.owes !== "tech") return null;
+  const isCloseOpen =
+    techSettledAt === null || Date.parse(job.closedAt) > Date.parse(techSettledAt);
+  return isCloseOpen ? t("money.toSettle.includesTax", { amount: money(job.taxCents) }) : null;
+}
+
 function amountLine(job: JobToSettle): string | null {
   if (job.invoice) return t("money.toSettle.invoice", { number: job.invoice.number });
   if (job.owes === "tech") return t("money.status.owesYou");
   return job.owes === "business" ? t("money.status.youOwe") : null;
 }
 
-export function settleRow(groupId: string, job: JobToSettle, words: SettleWords): SettleRow {
+export function settleRow(
+  groupId: string,
+  job: JobToSettle,
+  words: SettleWords,
+  /** The group's last settle-up; null for customers. */
+  techSettledAt: string | null = null,
+): SettleRow {
   const { invoice, cents } = job;
   const customer = customerOf(job, words.canSeeCustomers);
+  const line = amountLine(job);
+  const tax = taxInAmount(job, techSettledAt);
   return {
     id: `${groupId}:${job.jobId}`,
     name: customer.top,
@@ -162,7 +184,8 @@ export function settleRow(groupId: string, job: JobToSettle, words: SettleWords)
       ...lineUnder(techLine(job, words.timeZone)),
     },
     day: closedOf(job, words),
-    amount: { top: money(cents), ...lineUnder(amountLine(job)) },
+    amount: { top: money(cents), ...lineUnder(line && tax ? pair(line, tax) : line) },
+    saysTax: tax !== null,
     invoice: invoice && { id: invoice.id, number: invoice.number, totalCents: cents },
   };
 }

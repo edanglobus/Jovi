@@ -175,8 +175,9 @@ export function timelineLines(
 ): TimelineLine[] {
   const close = job.timeline.findLast((entry) => entry.toStatus === "done");
   const closeDay = close ? dayOf(close.at, timeZone) : null;
-  return job.timeline
-    .toSorted((a, b) => a.at.localeCompare(b.at))
+  // A copy and sort(): the phone's engine has no toSorted.
+  return [...job.timeline]
+    .sort((a, b) => a.at.localeCompare(b.at))
     .map((entry) => {
       const time = formatTime(entry.at, { locale: LOCALE, timeZone });
       const day = dayOf(entry.at, timeZone);

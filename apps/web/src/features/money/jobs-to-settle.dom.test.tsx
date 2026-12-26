@@ -717,3 +717,54 @@ describe("a refusal (B566)", () => {
     expect(shown()).toContain("Oak Cafe");
   });
 });
+
+// B738: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md
+describe("a row to settle with tax", () => {
+  // Dani's and Carlos's groups; the tech groups are settled on Fri, Dec 18 unless said.
+  // Not `rowOf`: a row with no invoice has no button.
+  const amountOf = (name: string) => {
+    const row = [...host.querySelectorAll("tbody tr")].find((one) => words(one).includes(name));
+    const cell = row?.querySelectorAll("td")[3];
+    if (!cell) throw new Error(`No row for "${name}"`);
+    return lines(cell);
+  };
+  const listed = (dani: JobToSettle[], carlos: JobToSettle[] = []) =>
+    answerOf({
+      groups: [
+        techGroup(DANI, "Dani", dani),
+        techGroup(CARLOS, "Carlos", carlos, { settledAt: null }),
+      ],
+    });
+
+  it('W10. Given a tech who owes for a taxed job, then its row says "Owes you · includes $8.00 tax" and the amount is as before', async () => {
+    now = listed(
+      [job("James Carter", -6_800, { taxCents: 800 })],
+      // Never settled up: the close is still open, whenever it was.
+      [job("Leo Martin", -6_800, { taxCents: 800, closedAt: "2026-12-01T16:00:00.000Z" })],
+    );
+
+    await openList();
+
+    const said = ["$68.00", "Owes you · includes $8.00 tax"];
+    expect(amountOf("James Carter")).toEqual(said);
+    expect(amountOf("Leo Martin")).toEqual(said);
+  });
+
+  it("W12. Given a taxed job where you owe the tech, or one closed before the tech's last settle-up, then its row says nothing of tax", async () => {
+    // A group shows its first two rows, so the third job is Carlos's.
+    now = listed(
+      [
+        job("Ana Lopez", 4_000, { taxCents: 800 }),
+        job("Paul Reed", -1_000, { taxCents: 800, closedAt: "2026-12-17T16:00:00.000Z" }),
+      ],
+      // Never settled up, so this one does say it.
+      [job("Nina Shah", -6_800, { taxCents: 800 })],
+    );
+
+    await openList();
+
+    expect(amountOf("Ana Lopez")).toEqual(["$40.00", "You owe"]);
+    expect(amountOf("Paul Reed")).toEqual(["$10.00", "Owes you"]);
+    expect(amountOf("Nina Shah")).toEqual(["$68.00", "Owes you · includes $8.00 tax"]);
+  });
+});

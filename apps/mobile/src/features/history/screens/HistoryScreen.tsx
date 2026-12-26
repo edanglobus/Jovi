@@ -2,16 +2,16 @@
 // per year, then its months newest first with the settlement pill; a month opens Month detail.
 import {
   LegacyButton as Button,
-  colors,
   IconButton,
   Notice,
   radius,
   space,
   textStyles,
+  themed,
 } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Fragment } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -54,6 +54,7 @@ const looks: Record<Exclude<ArchiveState, "ready">, StateLook> = {
 };
 
 function History({ businessId, canChangeDay }: { businessId: string; canChangeDay: boolean }) {
+  const styles = useStyles();
   const router = useRouter();
   const archive = useHistoryMonths(businessId, canChangeDay);
   const back = () => router.back();
@@ -133,8 +134,8 @@ function History({ businessId, canChangeDay }: { businessId: string; canChangeDa
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   backRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -144,23 +145,23 @@ const styles = StyleSheet.create({
   content: { gap: space.md, padding: space.lg },
   stateBody: { flex: 1, gap: space.xl, padding: space.lg },
   bottom: { padding: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  year: { ...textStyles.title2, color: colors.ink },
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
+  year: { ...textStyles.title2, color: colors.legacy.ink },
   card: {
     gap: space.md,
     padding: space.lg,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
+    borderColor: colors.legacy.separator,
   },
-  surface: { backgroundColor: colors.surface },
-  danger: { backgroundColor: colors.dangerSoft },
-  warning: { backgroundColor: colors.warningSoft },
-  separator: { height: 1, backgroundColor: colors.separator },
+  surface: { backgroundColor: colors.legacy.surface },
+  danger: { backgroundColor: colors.legacy.dangerSoft },
+  warning: { backgroundColor: colors.legacy.warningSoft },
+  separator: { height: 1, backgroundColor: colors.legacy.separator },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
   rowText: { flex: 1, gap: space.xs },
-  rowTitle: { ...textStyles.headline, color: colors.ink },
-  chevron: { ...textStyles.body, color: colors.inkFaint },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  rowTitle: { ...textStyles.headline, color: colors.legacy.ink },
+  chevron: { ...textStyles.body, color: colors.legacy.inkFaint },
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

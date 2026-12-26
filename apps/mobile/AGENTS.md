@@ -60,6 +60,10 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   a test mocks that door with `invoices()` of `test/screen.fake.ts`
 - Settling from old balances (B711): `savedView` (`features/money/saved.ts`) is the one rule for "old" (offline, or the last read
   failed for any reason). A screen that settles shows `SavedLine` and gives `canSend` to its button and to `SettleConfirm`
+- Refused (B731): in Money, settle-ups and History a 403 or 404 is the read's answer (`orRefused`), and `pagesOrRefused` makes one
+  refused page refuse the whole list. Refused balances also empty the settle desk (`desk.drop()`), so no name comes back with them.
+  `monthInsights` and `historyMonths` stay errors: other features read those keys too. A refused month, settle-ups
+  or lines list takes every held copy of that list (`refuseLists`, `features/shell`)
 
 ## Today (B352, `features/today`)
 
@@ -72,6 +76,13 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   API allows 10 an hour. Invalidate only the keys a change touches
 - A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
 - An offer answered on Today is never kept to send later
+- A tech's page with one thing on it (offer, message, failed read) uses `FullPage` in `tech-job/components`: long text scrolls (B642)
+
+## Setup (B473, `features/set-up`)
+
+- A person with no business gets "Start your own business" on Today, then `/set-up`: the trade, then the name and phone. `makeBusiness`
+  in `@jovi/shared` makes it for both apps. The rest is Get started's until setup's next steps are built
+- The business id is kept on the phone per person (`keptBusinessId`): a retry after a restart must send the same one
 
 ## Insights (B461, `features/insights`)
 
@@ -81,6 +92,10 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   web uses too: change a sentence there. Words only the phone says are in `en.ts`
 - Unpaid money and estimates (B593, `money-to-act-on.ts`) are today's under every month: a read of its own with no month in
   its key, asked only while a month shows. A 403 or 404 takes the card away; a failed read leaves the rest of the page
+- Customers who come back and Call again (B465, `customers-back.ts`): `returningCustomerWords` in `@jovi/shared`, as the web.
+  Names and phones need `customer.view` too. A page opens with what Insights holds, so a refusal goes through `dropCustomers`:
+  never `resetQueries` on a read with `initialData`, it would bring the old answer back.
+  The list refused: `dropBestCustomers` takes the names out of every held month
 
 ## My month and My week (B462, `features/insights`)
 
@@ -95,6 +110,15 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `EmailedCode.tsx` the emailed code of both flows
 - The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
   it follows what the API sends, so a new category changes it too
+
+## Appearance (B674 to B676, `features/appearance`)
+
+- Every color comes from `themed()` or `useColors()` of `@jovi/ui`, never from `tokens.color` (lint). Look at a new screen in Dark too
+- The look and background are this phone's own: two words in secure-store, kept after sign out, never sent. Log in and `/join` are
+  always light and clean (`useLookOnPhone` in the root layout)
+- The street shows on Today only. `useStreet` says what, `MascotStreet` in `features/brand` draws. A new card on Today that shows the
+  mascot must count in `hasMascot` (`TodayScreen.tsx`), or there are two
+- To see screens in Dark without a phone: agent-os/learnings.md, 2026-12-26 (B674)
 
 ## Customers (B507, `features/customers`)
 
@@ -126,6 +150,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   (`refusedOf` in `@jovi/shared`), an answer and never an error
 - A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
 - A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
+- Job types (B299, B582): one sheet changes, adds and stops offering (`use-job-type-sheet.ts`). The checks and the save are shared with the
+  web (`job-type-rules.ts`, `job-type-save.ts` in `@jovi/shared`) and answer codes: a new code needs a `businessSettings.jobType.<code>` word
 - `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
 
 ## Estimates (B485, `features/estimates`)
@@ -140,6 +166,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 - `InvoiceCard` on Owner job and Past job opens the one page `/invoice/[jobId]`. The card needs `job.close`, the page `job.view_all` too
 - Rules and calls are in `@jovi/shared` (`invoice-rules.ts`, `invoice-writes.ts`), for the web too: change them there
+- A canceled invoice is `replaced` with `canceledAt`: show `invoiceLook`, never `status`. Cancel and Delete draft are only on the web (B591)
 - `features/priced` holds what an estimate and an invoice share: items, tax and note, page states, leave check, `priced.*` words
 - `invoice-flow.ts` reads the job again right before a send: who paid at the close must not get a bill that is due
 - The PDF link goes straight to the share sheet: never in a query, a route or a log
@@ -186,9 +213,9 @@ npx expo-doctor              # diagnose dependency and config issues
   `APP_VARIANT` is `store`. See the final config with `npx expo config` (B630)
 - Builds: `eas.json` profiles (development, preview, testflight, production) read the EAS environment of the
   same name; how to run them and which accounts they need: `infra/README.md` "App builds"
-- The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`.
-  Tests run with just those (`vitest.setup.ts`), and `i18n/phone-intl.test.ts` scans the screens, ui
-  and shared. A new language needs a rule in shared's `translator.ts`
+- The phone's JS engine (Hermes) has only `DateTimeFormat`, `NumberFormat` and `Collator` in `Intl`,
+  and no `toSorted` (sort a copy). Tests run with just what it has (`vitest.setup.ts`), and
+  `i18n/phone-intl.test.ts` scans the screens, ui and shared. A new language needs a rule in shared's `translator.ts`
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
   splits a value over several keys, in two places and a pointer to the one in use: a kill while saving leaves the
@@ -246,8 +273,8 @@ npx expo-doctor              # diagnose dependency and config issues
   Ask for the device at the press, before the API call: it is bound to that person. The file goes 5 minutes
   after the sheet closes, when the person leaves, and at app start (B489)
 - New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
-  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A new field: in `MorePart`, and in
-  shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+  `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A job type's questions and the
+  description sit in `JobTypeRow` (B750). Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
 - Add a job (B436, `own-job.ts`, `own-job-send.ts`): a tech's form for a business they work for, with New job's rows. It never calls
   `lookupCustomer`, `getBoard` or `getFreeTechs`: the tech must not learn that the business knows the customer. A change after a send
   with no answer gets a new id and undoes the first job first (`renewed`, `sent`); change its draft only through `edit`
