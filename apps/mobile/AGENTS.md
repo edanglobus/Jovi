@@ -76,6 +76,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   API allows 10 an hour. Invalidate only the keys a change touches
 - A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
 - An offer answered on Today is never kept to send later
+- A tech's page with one thing on it (offer, message, failed read) uses `FullPage` in `tech-job/components`: long text scrolls (B642)
 
 ## Insights (B461, `features/insights`)
 

@@ -1,7 +1,7 @@
 // Test support (B507). React Native can't render in vitest, so a small stand-in runs the real routes,
 // screens and hooks: React's hooks and the native parts are stand-ins, TanStack Query is the real one.
 // Elements come from the real JSX runtime; a page is read as its words and pressed by them.
-import { colors, radius, space, textStyles, typography } from "@jovi/shared";
+import { colors, radius, space, textStyles, tokens, typography } from "@jovi/shared";
 import { vi } from "vitest";
 
 type Props = Record<string, unknown>;
@@ -336,6 +336,7 @@ export const ui = () => ({
   typography,
   haptic: () => undefined,
   tabBarRoom: () => 0,
+  useRoomy: () => true,
 });
 
 const navigation = {
@@ -447,13 +448,19 @@ export async function shell() {
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
   const back = await vi.importActual<object>("../src/features/shell/back");
   const refused = await vi.importActual<object>("../src/features/shell/refused-lists");
+  const alertRow = await vi.importActual<object>("../src/features/shell/components/AlertRow");
+  const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
     ...back,
     ...refused,
+    ...alertRow,
+    ...checkRow,
     ...zone,
     ...active,
     useTabBarRoom: () => 0,
-    ReadNote: (props: Props) => host("ReadNote", { body: props.text }, action(props.retry)),
+    useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
+    ReadNote: ({ text, line, isError, retry }: Props) =>
+      host("ReadNote", { body: text, note: line, isError }, action(retry)),
     EditPage: ({ save, problem, children, ...props }: Props) =>
       host("EditPage", props, [children, problem, action(save)]),
     TabScreen: (props: Props) => host("TabScreen", {}, [props.action, props.children]),
@@ -614,6 +621,18 @@ const flat = (nodes: Node[]): Exclude<Node, string>[] =>
 const wordsOf = (nodes: Node[]): string[] =>
   nodes.flatMap((node) => (typeof node === "string" ? [node] : wordsOf(node.kids)));
 
+/** The words a part shows in v4's red, or none. */
+function redWords({ type, props, kids }: Exclude<Node, string>): string[] {
+  if (type === "ReadNote") return props.isError ? [String(props.body)] : [];
+  const styles = [props.style].flat(9) as ({ color?: string } | null | undefined)[];
+  const color = styles.reduce<unknown>((last, one) => one?.color || last, undefined);
+  const isRed =
+    (type === "FormNote" && props.tone === "error") ||
+    (type === "TextLink" && props.tone === "danger") ||
+    (type === "Text" && color === tokens.color.semantic.status.danger);
+  return isRed ? wordsOf(kids) : [];
+}
+
 const FIELDS = ["Input", "PasswordInput", "PhoneInput", "TextField"];
 const OLD = ["LegacyButton", "StateCard", "Notice", "TextField"];
 
@@ -680,6 +699,26 @@ function page(root: Root) {
     row: (title: string) => parts("ListRow").find((props) => props.title === title),
     /** What every part of this kind was given, in order. */
     parts,
+    /** What the button with these words was given. */
+    button: (label: string) =>
+      all().find(
+        ({ type, kids }) =>
+          ["Button", "LegacyButton"].includes(type) && wordsOf(kids).includes(label),
+      )?.props,
+    /** Every word shown in red. */
+    red: () => all().flatMap(redWords),
+    /** Presses `label` inside the ListRow that has these words. */
+    async pressIn(words: string, label: string) {
+      const row = all().find(
+        (node) => node.type === "ListRow" && wordsOf(node.kids).includes(words),
+      );
+      const target = flat(row?.kids ?? []).find(
+        ({ props, kids }) => typeof props.onPress === "function" && wordsOf(kids).includes(label),
+      );
+      if (!target) throw new Error(`no row "${words}" with "${label}": ${this.text()}`);
+      (target.props.onPress as () => void)();
+      await settle();
+    },
     /** Where a page that shows nothing sends the person. */
     redirect: () => parts("Redirect")[0]?.href,
     icons: () => [
