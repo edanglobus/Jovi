@@ -401,3 +401,22 @@ describe("offline and permissions", () => {
     expect(isOff(page, "Save draft")).toBeUndefined();
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-1400-cancel-invoice (B591), "Phone".
+describe("a canceled invoice", () => {
+  it("Given a canceled invoice, when the invoice page or the job's card opens on the phone, then it says Canceled, not Replaced, and offers the PDF only", async () => {
+    const canceledAt = "2026-12-22T19:00:00.000Z";
+    api.world.invoices = [invoice({ status: "replaced", canceledAt, canceledInvoices: [] })];
+
+    const page = await openInvoice();
+    const onPage = [page.words(), offered(page)] as const;
+    await leave();
+    const card = (await openCard()).words();
+
+    expect(onPage[0]).toContain("Canceled");
+    expect(onPage[0]).not.toContain("Replaced");
+    expect(onPage[1]).toEqual(["Download PDF"]);
+    expect(card).toEqual(expect.arrayContaining(["Invoice 1042", "Canceled"]));
+    expect(card).not.toContain("Replaced");
+  });
+});

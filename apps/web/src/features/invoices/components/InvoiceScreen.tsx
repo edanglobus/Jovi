@@ -1,9 +1,15 @@
-import type { HeldInvoice, Invoice, InvoiceAction, JobDetail } from "@jovi/shared";
+import {
+  type HeldInvoice,
+  type Invoice,
+  type InvoiceAction,
+  invoiceLook,
+  type JobDetail,
+} from "@jovi/shared";
 import { Badge, Button, type IconName, PageHeader } from "@jovi/ui/web";
 import { type TextKey, t } from "../../../i18n";
 import { LeaveCheck, PricedItems, useLeaveCheck } from "../../ui";
 import { type InvoiceActions, useInvoiceActions } from "../hooks/use-invoice-actions";
-import { STATUS_TONES, subtitleText } from "../invoices";
+import { type Arrived, STATUS_TONES, subtitleText } from "../invoices";
 import { InvoiceCheckDialog } from "./InvoiceCheckDialog";
 import { InvoiceNotices } from "./InvoiceNotices";
 import { InvoicePaper } from "./InvoicePaper";
@@ -21,9 +27,11 @@ export function InvoiceScreen({
   current,
   timeZone,
   email,
+  canSeeCustomer,
   canUndo,
   online,
   arrived,
+  onArrive,
 }: {
   businessId: string;
   job: JobDetail;
@@ -31,13 +39,27 @@ export function InvoiceScreen({
   current: Invoice;
   timeZone: string;
   email: Email;
+  canSeeCustomer: boolean;
   canUndo: boolean;
   online: boolean;
   /** Create invoice was pressed right before. */
-  arrived: { line: string | null } | null;
+  arrived: Arrived | null;
+  /** The job has no invoice any more. */
+  onArrive: (arrived: Arrived) => void;
 }) {
-  const view = useInvoiceActions({ businessId, job, held, current, canUndo, online, arrived });
+  const view = useInvoiceActions({
+    businessId,
+    job,
+    held,
+    current,
+    canSeeCustomer,
+    canUndo,
+    online,
+    arrived,
+    onArrive,
+  });
   const { shown, newer, check, isEditing } = view;
+  const look = invoiceLook(shown);
   const leave = useLeaveCheck(view.changed);
   return (
     // An email address or an item can be one long word.
@@ -45,9 +67,7 @@ export function InvoiceScreen({
       <PageHeader
         eyebrow={<JobCrumb number={job.number} />}
         title={t("invoices.title", { number: shown.number })}
-        badge={
-          <Badge tone={STATUS_TONES[shown.status]}>{t(`invoices.status.${shown.status}`)}</Badge>
-        }
+        badge={<Badge tone={STATUS_TONES[look]}>{t(`invoices.status.${look}`)}</Badge>}
         subtitle={subtitleText(shown, shown.version > 1 || newer !== null, timeZone)}
         actions={<HeaderActions view={view} hasNoEmail={email === null} />}
       />
@@ -100,7 +120,7 @@ export function InvoiceScreen({
 }
 
 type Look = { label: TextKey; icon?: IconName; isMain?: boolean };
-/** Undo paid is in the Payment card. */
+/** Undo paid is in the Payment card, with Cancel invoice (`CancelButton`). */
 const HEADER: Record<Exclude<InvoiceAction, "undo">, Look> = {
   pdf: { label: "invoices.pdf", icon: "download" },
   resend: { label: "invoices.resend", icon: "message" },
@@ -114,7 +134,7 @@ function HeaderActions({ view, hasNoEmail }: { view: InvoiceActions; hasNoEmail:
   const { actions, canAct, onAction, changed, hasItems } = view;
   const isOff = (action: InvoiceAction) =>
     !canAct || (action === "save" && !changed) || (action === "send" && (hasNoEmail || !hasItems));
-  return actions.map((action) => {
+  const buttons = actions.map((action) => {
     if (action === "undo") return null;
     const { label, icon, isMain } = HEADER[action];
     return (
@@ -129,4 +149,13 @@ function HeaderActions({ view, hasNoEmail }: { view: InvoiceActions; hasNoEmail:
       </Button>
     );
   });
+  if (!view.onCreate) return buttons;
+  return (
+    <>
+      {buttons}
+      <Button disabled={!canAct} onClick={view.onCreate}>
+        {t("invoices.create")}
+      </Button>
+    </>
+  );
 }

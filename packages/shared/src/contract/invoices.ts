@@ -303,6 +303,7 @@ export const reviseInvoice = defineRoute({
   errors: [
     notFoundOrErased,
     jobCanceled,
+    alreadyCanceled,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: edit it instead" },
     alreadyPaid,
     { status: 409, code: "not_newest", when: "A newer version exists: revise that one" },
@@ -324,6 +325,7 @@ export const payInvoice = defineRoute({
   response: { status: 200, schema: invoiceAnswer },
   errors: [
     notFound,
+    alreadyCanceled,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
     { status: 409, code: "invoice_replaced", when: "A newer version was sent: mark that one" },
     alreadyPaid,
@@ -407,6 +409,7 @@ export const resendInvoice = defineRoute({
   response: { status: 200, schema: invoiceAnswer },
   errors: [
     notFoundOrErased,
+    alreadyCanceled,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
     { status: 409, code: "invoice_replaced", when: "A newer version was sent: resend that one" },
     {
@@ -464,6 +467,7 @@ export const invoiceRoutes = [
   reviseInvoice,
   payInvoice,
   undoInvoicePaid,
+  cancelInvoice,
   resendInvoice,
   getInvoicePdf,
 ] as const;

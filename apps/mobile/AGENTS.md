@@ -138,6 +138,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 - `InvoiceCard` on Owner job and Past job opens the one page `/invoice/[jobId]`. The card needs `job.close`, the page `job.view_all` too
 - Rules and calls are in `@jovi/shared` (`invoice-rules.ts`, `invoice-writes.ts`), for the web too: change them there
+- A canceled invoice is `replaced` with `canceledAt`: show `invoiceLook`, never `status`. Cancel and Delete draft are only on the web (B591)
 - `features/priced` holds what an estimate and an invoice share: items, tax and note, page states, leave check, `priced.*` words
 - `invoice-flow.ts` reads the job again right before a send: who paid at the close must not get a bill that is due
 - The PDF link goes straight to the share sheet: never in a query, a route or a log

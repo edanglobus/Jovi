@@ -1,4 +1,4 @@
-import { fixedBy, type HeldInvoice, type JobDetail, whyNoInvoice } from "@jovi/shared";
+import { fixedBy, type HeldInvoice, invoiceLook, type JobDetail, whyNoInvoice } from "@jovi/shared";
 import { Badge, Button, ButtonLink, DrawerSection } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
@@ -69,8 +69,8 @@ function Shown({ held, href }: { held: HeldInvoice; href: string }) {
       <div style={{ ...row, ...text("body") }}>
         <span style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
           {t("invoices.number", { number: current.number })}{" "}
-          <Badge tone={STATUS_TONES[current.status]}>
-            {t(`invoices.status.${current.status}`)}
+          <Badge tone={STATUS_TONES[invoiceLook(current)]}>
+            {t(`invoices.status.${invoiceLook(current)}`)}
           </Badge>
         </span>{" "}
         <span data-money="" style={{ fontWeight: 600 }}>
