@@ -252,7 +252,7 @@ export type LinkPageState = (typeof linkPageStates)[number];
 /** The rest of the job, only in the browser that has it, until it is closed. Never the email. */
 export interface HeldJob {
   status: (typeof activeJobStatuses)[number];
-  customer: { name: string; phone: string };
+  customer: JobContact;
   address: string;
   notes: string | null;
   /** Only the filled ones, in the job type's order. */

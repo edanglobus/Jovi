@@ -8,6 +8,7 @@ import { createFakeEmailSender } from "../../../../integrations/email";
 import {
   expectNoCrash,
   inOrderAtJobRow,
+  inOrderAtRow,
   startTestDb,
   type TestDb,
   untilWaiting,
@@ -159,6 +160,16 @@ async function taken() {
 const inOffice = (s: Setup, path: string, more: object = {}) =>
   call(s.owner, "POST", `/v1/jobs/${s.jobId}/${path}`, { businessId: s.businessId, ...more });
 
+/** The gate for a removal: refused, it never waits at the job. Every press holds the person first. */
+const inOrderAtPerson = (link: Link, calls: Parameters<typeof inOrderAtRow>[2]) =>
+  inOrderAtRow(
+    db.admin,
+    (tx) => tx`select 1 from identity.outside_techs where user_id = ${link.techId} for update`,
+    calls,
+  );
+const removePerson = (s: Setup, link: Link) =>
+  call(s.owner, "DELETE", `/v1/outside-techs/${link.techId}?businessId=${s.businessId}`);
+
 const jobOf = async (jobId: string) =>
   (await db.admin`select status, tech_id from jobs.jobs where id = ${jobId}`)[0];
 const linkOf = async (link: Link) =>
@@ -179,11 +190,12 @@ const movesOf = async (jobId: string) =>
 interface TakenLeft {
   answers: number[];
   end: string | null;
-  job: "new" | "accepted" | "on_the_way" | "canceled";
+  job: "new" | "accepted" | "on_the_way" | "done" | "canceled";
 }
 const takenRivals: {
   name: string;
   rival: (s: Setup, link: Link) => Response | Promise<Response>;
+  meetAt?: "person";
   status: { first: TakenLeft; second: TakenLeft };
   giveBack: { first: TakenLeft; second: TakenLeft };
 }[] = [
@@ -234,6 +246,39 @@ const takenRivals: {
     giveBack: {
       first: { answers: [200, 200], end: "given_back", job: "new" },
       second: { answers: [200, 409], end: "given_back", job: "new" },
+    },
+  },
+  {
+    name: "Close by the owner",
+    rival: (s) =>
+      inOffice(s, "close", {
+        result: "done",
+        amountCents: 15_000,
+        parts: [],
+        paymentMethod: "cash",
+      }),
+    // Close first: the closed page, 200.
+    status: {
+      first: { answers: [200, 200], end: null, job: "done" },
+      second: { answers: [303, 200], end: null, job: "done" },
+    },
+    giveBack: {
+      first: { answers: [200, 200], end: null, job: "done" },
+      second: { answers: [200, 409], end: "given_back", job: "new" },
+    },
+  },
+  {
+    name: "removing the person",
+    rival: removePerson,
+    meetAt: "person",
+    // They hold an open job: only a give back lets them go.
+    status: {
+      first: { answers: [409, 303], end: null, job: "on_the_way" },
+      second: { answers: [303, 409], end: null, job: "on_the_way" },
+    },
+    giveBack: {
+      first: { answers: [409, 200], end: "given_back", job: "new" },
+      second: { answers: [200, 204], end: "given_back", job: "new" },
     },
   },
 ];
@@ -441,8 +486,7 @@ describe("presses at once", () => {
       const s = await setup();
       const link = await send(s);
       const cookie = await opened(link);
-      const remove = () =>
-        call(s.owner, "DELETE", `/v1/outside-techs/${link.techId}?businessId=${s.businessId}`);
+      const remove = () => removePerson(s, link);
       const both = [remove, () => accept(link, cookie)];
 
       const answers = await inOrderAtJobRow(db.admin, s.jobId, taken ? both.reverse() : both);
@@ -461,11 +505,12 @@ describe("presses at once", () => {
 
 describe("presses on a taken job at once (B655)", () => {
   it.each(
-    takenRivals.flatMap(({ name, rival, ...wants }) =>
+    takenRivals.flatMap(({ name, rival, meetAt, ...wants }) =>
       (["status", "giveBack"] as const).flatMap((button) =>
         (["first", "second"] as const).map((order) => ({
           name,
           rival,
+          meetAt,
           button,
           order,
           want: wants[button][order],
@@ -473,18 +518,17 @@ describe("presses on a taken job at once (B655)", () => {
       ),
     ),
   )(
-    "Given a status or give back beside take back, cancel, New link or the owner's own status, when both arrive, then the first one at the job decides and there is no deadlock ($button, $name $order)",
-    async ({ rival, button, order, want }) => {
+    "Given a status or give back beside take back, cancel, New link, the owner's own status or Close, or removing the person, when both arrive, then the first one at the job decides and there is no deadlock ($button, $name $order)",
+    async ({ rival, meetAt, button, order, want }) => {
       const { s, link, cookie } = await taken();
       const pressed = () =>
         button === "status" ? move(link, cookie, "on_the_way") : giveBack(link, cookie);
       const both = [() => rival(s, link), pressed];
+      const calls = order === "first" ? both : both.reverse();
 
-      const answers = await inOrderAtJobRow(
-        db.admin,
-        s.jobId,
-        order === "first" ? both : both.reverse(),
-      );
+      const answers = await (meetAt === "person"
+        ? inOrderAtPerson(link, calls)
+        : inOrderAtJobRow(db.admin, s.jobId, calls));
 
       await expectNoCrash(answers);
       expect(statuses(answers)).toEqual(want.answers);

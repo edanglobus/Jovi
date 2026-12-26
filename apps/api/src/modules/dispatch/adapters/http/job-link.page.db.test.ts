@@ -75,10 +75,11 @@ async function shop() {
 }
 type Shop = Awaited<ReturnType<typeof shop>>;
 
-/** A job for now with a customer, notes and a price; its address picked, or typed by hand. */
+/** A job for now with a customer, notes and a price, or `bare`: only what a job must have. Its address
+ * is picked, or typed by hand. */
 async function newJob(
   s: Shop,
-  { picked = true, customerEmail = undefined as string | undefined } = {},
+  { picked = true, bare = false, customerEmail = undefined as string | undefined } = {},
 ) {
   const [type] = await db.admin`
     select id, name, fields from jobs.job_types where business_id = ${s.businessId} order by sort limit 1`;
@@ -94,13 +95,13 @@ async function newJob(
       id: jobId,
       businessId: s.businessId,
       phone: customerPhone,
-      customerName: "Grace Kim",
+      ...(bare
+        ? {}
+        : { customerName: "Grace Kim", quotedPriceCents: 18_500, notes: "Gate code nine" }),
       ...(customerEmail ? { customerEmail } : {}),
       address: "7 Cedar Ct, Dallas",
       jobTypeId: type?.id,
       urgent: true,
-      quotedPriceCents: 18_500,
-      notes: "Gate code nine",
       customFields,
     }),
     201,
@@ -638,6 +639,23 @@ describe("the job (B655)", () => {
     }
     expect(html).toContain(`href="tel:${customerPhone}"`);
     expect(html).not.toContain("grace@example.com");
+  });
+
+  it("Given a job with no customer name, note, price or area, when it is accepted, moved and given back, then every press is saved and the page shows what there is", async () => {
+    const { s, jobId, customerPhone, link } = await offered({ picked: false, bare: true });
+    const phone = await takenBy(link);
+
+    const { status, html, shown } = await phone.open(link);
+    const left = await phone.move(link, "on_the_way");
+    const onTheWay = await jobOf(jobId);
+    const given = await phone.giveBack(link);
+
+    expect(status).toBe(200);
+    expect(html).toContain(`href="tel:${customerPhone}"`);
+    expect(shown).toContain("7 Cedar Ct, Dallas");
+    expect(shown).not.toMatch(/· ·|null|undefined|told on the phone/);
+    expect([left.status, onTheWay?.status]).toEqual([303, "on_the_way"]);
+    expect([given.status, (await seenByOwner(s, jobId)).status]).toEqual([200, "new"]);
   });
 
   it("Given the owner edits the time, address, note or price, when the page loads again, then it shows the new one", async () => {

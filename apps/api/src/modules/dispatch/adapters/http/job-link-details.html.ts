@@ -137,10 +137,11 @@ export function jobDetailsHtml(shown: ShownJob, path: string, now: Date): string
   const { business, facts, job } = shown;
   const name = firstName(facts.name);
   const title = `${text.title[job.status]}${name ? `, ${name}` : ""}`;
-  const { phone } = job.customer;
+  const { name: customer, phone } = job.customer;
+  const about = [facts.jobType, customer, timeText(facts, now)].filter(Boolean).join(" · ");
   const card = [
     `<div class="card job">${stepsHtml(job.status)}<h1>${escapeHtml(title)}</h1>`,
-    p([facts.jobType, job.customer.name, timeText(facts, now)].join(" · "), "muted"),
+    p(about, "muted"),
     '<div class="ways">',
     way(directionsUrl(job.address, "web"), icons.directions, text.directions),
     way(callUrl(phone), icons.phone, text.call),

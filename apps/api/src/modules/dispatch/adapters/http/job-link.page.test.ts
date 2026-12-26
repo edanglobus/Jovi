@@ -55,7 +55,7 @@ const waiting = (change: Partial<typeof facts> = {}, more: Answer = {}) =>
 /** The rest of the job, only in the browser that has it (page-3). */
 const job = {
   status: "accepted",
-  customer: { name: "Kevin Brooks", phone: "+15125550177" },
+  customer: { name: "Kevin Brooks" as string | null, phone: "+15125550177" },
   address: "88 Elm St, Austin 78702",
   notes: "Lost the only key.\nGate code 4410" as string | null,
   quoted_price_cents: 15_000 as number | null,
@@ -790,6 +790,18 @@ describe("job link page: the job (B655)", () => {
     expect(bare.shown).not.toMatch(/\bNote\b|told on the phone|\$|\btax\b|null|undefined/i);
     expect(free.shown).toContain("$0.00 told on the phone");
     expect(free.shown).not.toMatch(/\btax\b/i);
+  });
+
+  it("Given a customer with no name, when the page shows, then the line has only the job type and the time, and Call still works", async () => {
+    const customer = { name: null, phone: "+15125550177" };
+    const { app } = setup({ page: taken({}, { customer }) });
+
+    const { status, html, shown } = await open(app, { cookie: COOKIE });
+
+    expect(status).toBe(200);
+    expect(shown).toContain("Car key · Today, 3:00 PM");
+    expect(shown).not.toMatch(/· ·|null|undefined/);
+    expect(linksOf(html).map(({ href }) => href)).toContain("tel:+15125550177");
   });
 
   it("Given a tax rate, when the page shows, then it says the tax comes on top of the price", async () => {

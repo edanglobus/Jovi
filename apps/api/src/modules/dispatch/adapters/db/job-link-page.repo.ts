@@ -1,6 +1,11 @@
 // Postgres side of JobLinkPageRepo: job_link_page and the presses of the page, all in dispatch
 // (migrations 20261227120000 and 20261227160000). All run with no caller.
-import { activeJobStatuses, type Cents, customFieldListSchema } from "@jovi/shared";
+import {
+  activeJobStatuses,
+  type Cents,
+  customFieldListSchema,
+  jobContactSchema,
+} from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import {
@@ -14,7 +19,7 @@ import { factsFields, factsOf } from "./job-links.repo";
 const heldJob = z
   .object({
     status: z.enum(activeJobStatuses),
-    customer: z.object({ name: z.string(), phone: z.string() }),
+    customer: jobContactSchema,
     address: z.string(),
     notes: z.string().nullable(),
     fields: customFieldListSchema,

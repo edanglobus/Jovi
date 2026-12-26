@@ -1,7 +1,7 @@
-// The page behind a job's link: GET /j/{token}, POST its accept and decline (B654), its status, and the
-// give-back page with its POST (B655). HTML, no login, outside /v1. The token in the address and a cookie of the browser are the only proof, so neither
-// is ever logged: the access log keeps the route pattern only. GET changes nothing in the database,
-// as preview robots open links.
+// The page behind a job's link: GET /j/{token}, POST its accept and decline (B654), its status, and
+// the give-back page with its POST (B655). HTML, no login, outside /v1. The token in the address and
+// a cookie of the browser are the only proof, so neither is ever logged: the access log keeps the
+// route pattern only. GET changes nothing in the database, as preview robots open links.
 // Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md)
 import { createHash } from "node:crypto";
 import {

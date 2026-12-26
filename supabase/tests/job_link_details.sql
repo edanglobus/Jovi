@@ -4,7 +4,7 @@
 -- job-link-page.repo.db.test.ts. Opening and accepting: job_link_page.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b655 details ' || name)::uuid $$;
@@ -397,6 +397,33 @@ select results_eq(
            (select bool_and(pg_temp.no_job(answer)) and not bool_or(answer::text ~ 'Rosa|Rekey') from mine_said), before = pg_temp.rows_of('mine') from mine$$,
   $$values (array['other_browser', 'other_browser', 'other_browser', 'other_browser', 'not_found', 'not_found'], true, true)$$,
   'Given another browser, no cookie, or an unknown token, when a status or give back is pressed, then nothing changes and no customer detail shows'
+);
+
+-- Olive owns a second business, where Bo took a job in the browser "bo".
+insert into identity.businesses (id, name, phone, time_zone, default_tech_percent) values
+  (pg_temp.id('b'), 'Lock Star', '+15125550200', 'America/New_York', 40);
+insert into identity.roles (id, business_id, key, name) values (pg_temp.id('owner-b'), pg_temp.id('b'), 'owner', 'Owner');
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  select pg_temp.id('b'), pg_temp.id('owner-b'), key from identity.permissions;
+insert into identity.memberships (business_id, user_id, role_id) values
+  (pg_temp.id('b'), pg_temp.id('olive'), pg_temp.id('owner-b'));
+insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
+  (pg_temp.id('type-b'), pg_temp.id('b'), 'rekey', 'Rekey', 'key', 30);
+insert into customers.customers (id, business_id, phone) values (pg_temp.id('cust-b'), pg_temp.id('b'), '+15551655102');
+insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, urgent) values
+  (pg_temp.id('of-b'), pg_temp.id('b'), pg_temp.id('cust-b'), pg_temp.id('type-b'), '9 Birch Rd', pg_temp.id('olive'), true);
+select pg_temp.as_olive(format(
+  'select to_jsonb(dispatch.send_link(%L, %L, null, ''Bo'', ''+15556559103'', 55::smallint, sha256(''of-b-1'')))',
+  pg_temp.id('b'), pg_temp.id('of-b')));
+select pg_temp.accept('of-b-1', 'bo', '9103');
+create temp table bo as select pg_temp.rows_of('mine') as before;
+create temp table bo_said as
+  select n, a as answer from unnest(pg_temp.page('mine-1', 'bo') || pg_temp.both('mine-1', 'bo')) with ordinality x(a, n);
+select results_eq(
+  $$select pg_temp.short(pg_temp.page('of-b-1', 'bo')), (select array_agg(pg_temp.short(answer) order by n) from bo_said),
+           (select bool_and(pg_temp.no_job(answer)) from bo_said), before = pg_temp.rows_of('mine') from bo$$,
+  $$values ('taken accepted', array['other_browser', 'other_browser', 'other_browser'], true, true)$$,
+  'Given a browser that has a job of another business, when it opens this link or presses its buttons, then it is another browser: no customer detail shows and nothing changes'
 );
 
 select pg_temp.jobs(array['digits']), pg_temp.send('digits', 'digits-1');
