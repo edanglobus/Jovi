@@ -10,13 +10,13 @@ import {
   difference,
   type InsightsState,
   insightsState,
-  isMonth,
   jobCount,
   monthName,
   type News,
   numberRows,
   showNumber,
 } from "./insights";
+import { isMonth } from "./url";
 
 export type CompareMonths = { month: string; with: string };
 export type CompareSide = { month: string; numbers: MonthNumbers };
@@ -41,14 +41,6 @@ export function compareMonths(search: Record<string, unknown>, current: string):
   const month = isMonth(search.month) ? search.month : current;
   return { month, with: isMonth(search.with) ? search.with : sameMonthLastYear(month) };
 }
-
-/** The route's search: only the strings; `compareMonths` checks they are months. */
-export const compareSearch = (
-  search: Record<string, unknown>,
-): { month?: string; with?: string } => ({
-  ...(typeof search.month === "string" && { month: search.month }),
-  ...(typeof search.with === "string" && { with: search.with }),
-});
 
 /** The compare page for two months, e.g. "/insights/compare?month=2026-11&with=2026-10". */
 export const compareHref = (month: string, other: string) =>

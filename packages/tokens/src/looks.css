@@ -1,4 +1,54 @@
 /* Written by pnpm --filter @jovi/tokens tokens from src/json. Do not edit. */
+[data-look="light"] {
+  --color-text-primary: #0E1B2B;
+  --color-text-secondary: #3B4350;
+  --color-text-tertiary: #5A6270;
+  --color-text-quaternary: #6F7682;
+  --color-text-disabled: #9A9FA8;
+  --color-text-on-action: #FFFFFF;
+  --color-text-on-mascot: #0E1B2B;
+  --color-text-link: #155EEF;
+  --color-text-placeholder: #9A9FA8;
+  --color-bg-page: #F7F6F3;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-hover: #F7F6F3;
+  --color-bg-selected: #F1EFEA;
+  --color-bg-brand-subtle: #F5F8FF;
+  --color-bg-brand-selected: #EFF4FF;
+  --color-bg-mascot: #FFC83D;
+  --color-border-default: #E6E3DC;
+  --color-border-strong: #D6D2C9;
+  --color-border-brand: #84ADFF;
+  --color-action-primary: #0E1B2B;
+  --color-action-primary-hover: #1B2B40;
+  --color-action-destructive: #D92D20;
+  --color-action-destructive-pressed: #B42318;
+  --color-focus-ring: #155EEF3D;
+  --color-money-positive: #0B7A55;
+  --color-status-success: #0B7A55;
+  --color-status-warning: #B54708;
+  --color-status-danger: #B42318;
+  --color-status-info: #004EEB;
+  --color-status-neutral: #3B4350;
+  --color-status-success-bg: #ECFDF3;
+  --color-status-warning-bg: #FFFAEB;
+  --color-status-danger-bg: #FEF3F2;
+  --color-status-info-bg: #EFF4FF;
+  --color-fg-brand: #155EEF;
+  --color-fg-icon: #6F7682;
+  --color-chart-card-tint: #E4EDFF;
+  --color-chart-kept: #5086EE;
+  --color-chart-light: #BBD2FC;
+  --color-chart-stripe: #A3C2FB;
+  --color-chart-parts: #D6D2C9;
+  --color-chart-none: #F1EFEA;
+  --color-chart-busy-2: #CADCFF;
+  --color-chart-busy-3: #A3C2FB;
+  --color-chart-busy-4: #7AA6F5;
+  --color-chart-late: #D9822B;
+  --color-chart-best: #0040C1;
+}
+
 [data-look="dark"] {
   --color-text-primary: #F3F5F8;
   --color-text-secondary: #CBD3DE;

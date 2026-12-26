@@ -29,6 +29,9 @@ export type JobPanelAsk = {
   timeZone: string | null;
 };
 
+const receiptOf = (businessId: string | null, actions: readonly string[]) =>
+  businessId === null ? undefined : { businessId, actions };
+
 export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone }: JobPanelAsk) {
   const businesses = useBusinesses();
   const detail = useJobDetail(businessId, selectedId);
@@ -81,6 +84,8 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     edit,
     close,
     closePhoto,
+    /** B717: Send receipt on a done job; the API decides. */
+    receiptOf: receiptOf(businessId, actions),
     /** The business whose jobs may have an Estimate (B334) and an Invoice card (B336): `job.close`, else null. */
     documentsOf: actions.includes("job.close") ? businessId : null,
     /** Holds `customer.view`: a job with no customer is then an erased one. */

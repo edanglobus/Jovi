@@ -701,6 +701,30 @@ export const en = {
   "jobs.panel.notTold.theCustomer": "the customer",
   "jobs.panel.notTold.theCustomerFirst": "The customer",
   "jobs.panel.notTold.theTech": "the tech",
+  // A done job's emails that wait or failed (B692). One that waits alone uses priced.emailWaitsBody.
+  "jobs.panel.emails.title": "Emails",
+  "jobs.panel.emails.receiptWaits": "The receipt email is waiting",
+  "jobs.panel.emails.reviewWaits": "The review request is waiting",
+  "jobs.panel.emails.receiptFailed": "The receipt email didn't go out",
+  // The receipt goes out only when the owner sends it (B717).
+  "jobs.receipt.title": "Receipt",
+  "jobs.receipt.goesTo": "Goes to {email} when you send it.",
+  "jobs.receipt.email": "Customer's email",
+  "jobs.receipt.emailHint": "Saved on the customer when you send.",
+  "jobs.receipt.emailInvalid": "Enter a valid email, like name@example.com.",
+  "jobs.receipt.to": "To {email}",
+  "jobs.receipt.onItsWay": "On its way",
+  "jobs.receipt.sent": "Sent {day}, {time}",
+  "jobs.receipt.send": "Send receipt",
+  "jobs.receipt.sendAgain": "Send again",
+  "jobs.receipt.problem.noEmail":
+    "This customer has no email any more. Add one to send the receipt.",
+  "jobs.receipt.problem.noAddress": "Add your business address in Settings, then send it.",
+  "jobs.receipt.problem.limited": "Too many receipts in a short time. Try again later.",
+  "jobs.receipt.problem.changed": "This receipt can't be sent now. This is the job as it is.",
+  "jobs.receipt.problem.failed": "That didn't go through. Try again.",
+  "jobs.panel.emails.bothWait":
+    "The email limit is reached. They go out by themselves after {time} on {day}.",
   "jobs.who.title": "Who can take it",
   "jobs.who.at": "At {time}",
   "jobs.who.assign": "Assign",
@@ -1755,7 +1779,7 @@ export const en = {
   "newJob.aptNote": "Apt or gate",
   "newJob.aptNote.placeholder": "Unit, floor, gate code",
   "newJob.email": "Email",
-  "newJob.email.placeholder": "For the receipt",
+  "newJob.email.placeholder": "For updates and receipts",
   "newJob.notes": "Notes for the tech",
   "newJob.notes.placeholder": "What should they know before they go?",
   "newJob.leadSource": "Where did they find you?",
@@ -2042,7 +2066,17 @@ export const en = {
   "settings.tab.business": "Business",
   "settings.tab.jobTypes": "Job types",
   "settings.tab.account": "My account",
+  "settings.tab.appearance": "Appearance",
   "settings.tab.help": "Help",
+  // Appearance (B672, design/v4/backgrounds/web-appearance)
+  "settings.appearance.look": "Look",
+  "settings.appearance.lookLine":
+    "Light is easiest to read in daylight. Dark is easier on your eyes at night.",
+  "settings.appearance.look.light": "Light",
+  "settings.appearance.look.dark": "Dark",
+  "settings.appearance.look.device": "Same as computer",
+  "settings.appearance.onlyYou":
+    "Only you see this, on this computer. Your customers and your team don't.",
   // Help (B328, design v0-release/web-help). Never a promise of how soon we answer
   "settings.help.questions": "Common questions",
   "settings.help.q.invite": "How do I invite a tech?",

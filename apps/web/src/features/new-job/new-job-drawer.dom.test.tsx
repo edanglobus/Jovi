@@ -1141,7 +1141,7 @@ describe("Web New job gets the phone's missing fields (B366)", () => {
     expect(fields.slice(-5)).toEqual(["aptNote", "customerEmail", "notes", "leadSource", "urgent"]);
     expect(clean(drawer())).toContain("Apt or gate");
     expect(input("aptNote")?.getAttribute("placeholder")).toBe("Unit, floor, gate code");
-    expect(input("customerEmail")?.getAttribute("placeholder")).toBe("For the receipt");
+    expect(input("customerEmail")?.getAttribute("placeholder")).toBe("For updates and receipts");
     expect(urgentBox()).not.toBeNull();
     expect(isUrgent()).toBe(false);
     expect(clean(drawer()?.querySelector('[data-field="urgent"]'))).toContain("Urgent");

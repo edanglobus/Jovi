@@ -107,6 +107,7 @@ describe("Size and text", () => {
     // Only the cap can be checked here; the added bytes are measured with `expo export`.
     // 280 KB more since B640: the mascot in sharp frames.
     // 80 KB more since B563: invoices on the phone.
-    expect(limit.maxBytes).toBe(5_960_000);
+    // 30 KB less since B715: small doors, no JSON Schema writer, no SVG text reader.
+    expect(limit.maxBytes).toBe(5_930_000);
   });
 });

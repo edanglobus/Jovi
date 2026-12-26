@@ -1,6 +1,6 @@
-import { DEFAULT_LOCALE, formatDate, formatTime } from "@jovi/shared";
 import { t } from "../../i18n";
 import { Banner } from "./Banner";
+import { waitTime } from "./email-wait";
 
 /**
  * An email limit (ours or the provider's) holds back the email of an estimate or invoice (B525). No Resend: it goes out by
@@ -15,17 +15,13 @@ export function WaitingEmail({
   timeZone: string;
   version?: number | undefined;
 }) {
-  const zone = { locale: DEFAULT_LOCALE, timeZone };
   return (
     <Banner
       type="warning"
       title={
         version === undefined ? t("priced.emailWaits") : t("priced.versionEmailWaits", { version })
       }
-      body={t("priced.emailWaitsBody", {
-        time: formatTime(until, zone),
-        day: formatDate(until, { ...zone, show: "monthDay" }),
-      })}
+      body={t("priced.emailWaitsBody", waitTime(until, timeZone))}
     />
   );
 }

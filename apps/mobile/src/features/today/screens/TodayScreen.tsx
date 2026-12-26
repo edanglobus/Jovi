@@ -18,8 +18,6 @@ import {
 } from "../../tech-job";
 import { type TodayPart, todayLine, todayParts } from "../today";
 
-const phoneTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
 export function TodayScreen() {
   const signedIn = useSignedIn();
   const businesses = signedIn?.businesses ?? {};
@@ -72,7 +70,8 @@ export function TodayScreen() {
         tab="today"
         subtitle={todayLine({
           now: new Date(),
-          timeZone: phoneTimeZone,
+          // Read at each draw, as the phone may travel; `useBoards` draws again at the front.
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           boards: boards.map(({ board }) => board),
           schedule,
         })}

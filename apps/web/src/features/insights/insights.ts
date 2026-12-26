@@ -99,18 +99,6 @@ export function difference(
   return { amount, way: up ? "up" : "down", news: good ? "good" : "bad" };
 }
 
-// Months in the URL are yyyy-mm.
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-export const isMonth = (value: unknown): value is string =>
-  typeof value === "string" && MONTH.test(value);
-
-/** The `/insights` route's search: `month` only when it is a yyyy-mm month (B189). */
-export const insightsSearch = (search: Record<string, unknown>): { month?: string } =>
-  isMonth(search.month) ? { month: search.month } : {};
-
-/** This month at one month, e.g. "/insights?month=2026-11". */
-export const insightsHref = (month: string) => `/insights?month=${month}`;
-
 /** The call's query: with no month picked the API answers the business's current month. */
 export const insightsQuery = (businessId: string, month: string | null) =>
   month === null ? { businessId } : { businessId, month };

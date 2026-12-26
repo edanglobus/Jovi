@@ -11,6 +11,7 @@ import "@jovi/ui/web/styles.css";
 import "./styles/base.css";
 import "./styles/fonts.css";
 import "./styles/tokens.css";
+import "./styles/dark.css";
 import { start } from "./start";
 
 const root = createRoot(document.getElementById("root") as HTMLElement);

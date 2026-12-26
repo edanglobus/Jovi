@@ -1,5 +1,5 @@
 // Postgres side of ReviewRequestRepo: messaging.review_request_email (migration 20261219101000,
-// B127). Runs with no caller: the review request queue item (B201).
+// B127) and hold_review_request (B692). Runs with no caller: the review request queue item (B201).
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { ReviewRequestFacts, ReviewRequestRepo } from "../../application/ports";
@@ -30,6 +30,10 @@ export function createReviewRequestRepo(db: Db): ReviewRequestRepo {
           [businessId, jobId],
         );
         return reviewRequestAnswer.parse(row?.answer);
+      }),
+    hold: (businessId, jobId, until) =>
+      db.asSystem(async (query) => {
+        await query("select messaging.hold_review_request($1, $2, $3)", [businessId, jobId, until]);
       }),
   };
 }
