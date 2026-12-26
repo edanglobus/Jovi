@@ -1049,6 +1049,7 @@ export {
 } from "./jobs-to-settle";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
+export { type MadeBusiness, makeBusiness, type NewBusiness } from "./make-business";
 export { directionsUrl } from "./maps";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 // New job's rules, the same on the phone and the web (B379).

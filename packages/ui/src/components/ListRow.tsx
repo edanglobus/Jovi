@@ -3,6 +3,7 @@
 import { tokens } from "@jovi/tokens";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
+import type { JobTypeIconName } from "../icons/job-type-names";
 import type { IconName } from "../icons/names";
 import type { NativeProps } from "../native-props";
 import { Avatar } from "./Avatar";
@@ -16,7 +17,7 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   /** The line's color: warning for what can't wait, error for what is late. */
   tone?: ListRowTone;
   /** Before the title. */
-  icon?: IconName;
+  icon?: IconName | JobTypeIconName;
   /** A person's name: their Avatar before the title. */
   avatar?: string;
   /** A small calendar page before the title ("FRI", "25"); `title` is read aloud. */
@@ -74,7 +75,7 @@ function Part({ onPress, picked, className, disabled, ...props }: PartProps) {
 }
 
 type StartProps = {
-  icon: IconName | undefined;
+  icon: IconName | JobTypeIconName | undefined;
   avatar: string | undefined;
   date: ListRowProps["date"];
 };

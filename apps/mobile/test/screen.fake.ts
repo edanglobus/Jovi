@@ -51,6 +51,8 @@ export const seen = {
   /** What a page sends to the navigator itself, e.g. the way back it held up. */
   dispatch: vi.fn((_action: unknown) => undefined),
   storage: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), remove: vi.fn() },
+  /** The token is asked again: a test puts the new `businesses` in it. */
+  refresh: vi.fn((): unknown => undefined),
   /** The phone's secure storage, for features that keep things on it. */
   kept: new Map<string, string>(),
   client: undefined as unknown,
@@ -375,7 +377,10 @@ export const expoRouter = () => ({
 
 export const expoLinking = () => ({ openURL: (url: string) => seen.openUrl(url) });
 
-export const expoCrypto = () => ({ randomUUID: () => globalThis.crypto.randomUUID() });
+export const expoCrypto = () => ({
+  randomUUID: () => globalThis.crypto.randomUUID(),
+  getRandomBytes: (count: number) => globalThis.crypto.getRandomValues(new Uint8Array(count)),
+});
 
 /** The phone's files: nothing is written. */
 export function expoFileSystem() {
@@ -423,6 +428,7 @@ export async function auth() {
     useOffline: () => seen.offline,
     sessionStore,
     signOut: () => seen.signOut(),
+    refreshSession: async () => seen.refresh(),
     hasSavedSession: async () => seen.signedIn,
     onSignOut: () => () => undefined,
     onBeforeSignOut: () => () => undefined,
@@ -854,6 +860,7 @@ export async function start(now: string) {
   seen.openSettings.mockClear();
   seen.share.mockClear();
   seen.signOut.mockClear();
+  seen.refresh.mockReset();
   seen.guard = { on: false, ask: () => undefined };
   seen.dispatch.mockReset();
   seen.appState = "active";

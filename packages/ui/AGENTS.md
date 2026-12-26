@@ -69,10 +69,10 @@ Form pages (B450, `design/v4/login/phone-*.png`):
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
-| Name      | Props                                                                                                                                                                                                  |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                           |
-| `TabPage` | `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `start?` (logo), `end?` (a button), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
+| Name      | Props                                                                                                                                                                                                                                                 |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabBar`  | `items` `{id, label, icon}[]`, `active`, `onSelect(id)` (the open tab too), `action?` `{label, icon, onPress}` (round button), `bottomInset`                                                                                                          |
+| `TabPage` | `title`, `subtitle?`, `back?` `{label, onPress}` (above the title), `steps?` `{label, value, max}` (a flow's bar), `start?` (logo), `end?` (a button), `topInset`, `children`; `back` with `start` (an avatar): a person's page, `subtitle` beside it |
 
 `SheetPage` (B377, `phone-assign-tech.png`): `title`, `titleEnd?` (a short state), `action?` `{label, onPress, disabled?}`
 (blue words across from the title), `subtitle?`, `lead?` (a sentence), `children`, `note?`, `footer?` (stays under what

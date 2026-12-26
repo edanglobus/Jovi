@@ -5,6 +5,7 @@ import { tokens } from "@jovi/tokens";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon } from "./Icon";
+import { ProgressBar } from "./ProgressBar";
 
 export type TabPageProps = {
   title: string;
@@ -12,6 +13,8 @@ export type TabPageProps = {
   subtitle?: string;
   /** The way back, above the title: "‹ Me". */
   back?: { label: string; onPress: () => void };
+  /** How far a flow of a few steps is, above the title. `label` says it: "Step 1 of 2". */
+  steps?: { label: string; value: number; max: number };
   /** Before the title (the logo). */
   start?: ReactNode;
   /** After it (a button). */
@@ -21,7 +24,16 @@ export type TabPageProps = {
   children: ReactNode;
 };
 
-export function TabPage({ title, subtitle, back, start, end, topInset, children }: TabPageProps) {
+export function TabPage({
+  title,
+  subtitle,
+  back,
+  steps,
+  start,
+  end,
+  topInset,
+  children,
+}: TabPageProps) {
   const line = subtitle ? (
     <Text className="font-sans text-body text-text-tertiary">{subtitle}</Text>
   ) : null;
@@ -30,6 +42,11 @@ export function TabPage({ title, subtitle, back, start, end, topInset, children 
     <View className="flex-1 bg-bg-page" style={{ paddingTop: topInset }}>
       <View className="px-5 pt-1 pb-3.5">
         {back ? <Back {...back} /> : null}
+        {steps ? (
+          <View className="py-3">
+            <ProgressBar {...steps} steps />
+          </View>
+        ) : null}
         <View className={`min-h-11 flex-row items-center gap-3 ${back ? "flex-wrap" : ""}`}>
           {isPerson ? null : start}
           {isPerson ? (
