@@ -275,6 +275,36 @@ describe("billing: one person's searches a day, at once", () => {
     expect(await countedForPerson()).toBe(1);
   });
 
+  it("Given a give back of a person's last search that has not ended, when a take that started before it waits for it, then the take is counted: 1", async () => {
+    const businessId = await newBusiness();
+    const userId = await personIn([businessId]);
+    const last = { businessId, feature: "address_search", key: "last", as: { userId } } as const;
+    expect(await billing().take(last)).toBe("taken");
+    const asPerson = (tx: postgres.TransactionSql) =>
+      tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)`;
+
+    const answers = await owner.begin(async (taker) => {
+      // The take's now() is set here, before the give back's.
+      await asPerson(taker);
+      const { given, take } = await owner.begin(async (giver) => {
+        await asPerson(giver);
+        const [me] = await giver`select pg_backend_pid() as pid`;
+        const [given] = await giver`
+          select billing.give_back(${businessId}, 'address_search', 'last') as answer`;
+        const take = taker`
+          select billing.take(${businessId}, 'address_search', 'next', 1) as answer`.execute();
+        await untilWaiting(db.admin, me?.pid as number, 1);
+        return { given, take };
+      });
+      const [taken] = await take;
+      return [given?.answer, taken?.answer];
+    });
+
+    expect(answers).toEqual([{ outcome: "given_back" }, { outcome: "taken" }]);
+    expect(await countedForPerson()).toBe(1);
+    expect(await used(businessId)).toBe(1);
+  });
+
   it("Given one person who asks and gives back in two businesses at once, when many run, then none deadlocks and the counts are right", async () => {
     const businesses = [await newBusiness(), await newBusiness()];
     const userId = await personIn(businesses);

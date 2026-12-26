@@ -23,6 +23,8 @@ $$;
 -- Takes one hit back from a window that has not ended. The last hit ends the window and keeps the
 -- row: a take that waits for a deleted row would count nothing. '-infinity' and not now(): a
 -- waiting take may have started before this one, so now() would still look open to it.
+-- One take can still go uncounted: it finds the ended row, and the clean up of the limits deletes it
+-- before the take locks it. Rare, one search for one person, and the month and the day still count it.
 create function platform.give_back_rate_limit(name text, key_hmac text) returns void
 language sql set search_path = '' as $$
   update platform.rate_limit_counters r
@@ -176,7 +178,8 @@ begin
   if not found or kept.answer <> 'taken' or kept.given_back or kept.calls > 1 then
     return jsonb_build_object('outcome', 'nothing');
   end if;
-  -- The caller is who was counted: this unit covered one call, and it was theirs.
+  -- The caller is nearly always who was counted: this unit covered one call. With two people on one
+  -- token, a late give back can meet the other's new unit: then the caller's count goes down, by one.
   if auth.uid() is not null then
     perform platform.give_back_rate_limit('paid_feature_person_day',
       billing.person_day_key(auth.uid(), kept.feature, (kept.counted_at at time zone 'utc')::date));
