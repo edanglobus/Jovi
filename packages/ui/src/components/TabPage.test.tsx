@@ -145,4 +145,20 @@ describe("@jovi/ui TabPage", () => {
     expect([clean, sky, withBack]).toEqual([0, 1, 0]);
     view.done();
   });
+
+  // B473, spec 2026-12-26-1900-phone-setup-first-steps.
+  it("Given steps, then how far it is shows above the title, with its words for a screen reader", () => {
+    const view = mount(
+      <TabPage title="Team" topInset={59} steps={{ label: "Step 1 of 2", value: 1, max: 2 }}>
+        <Badge>{ROWS}</Badge>
+      </TabPage>,
+    );
+
+    const bar = view.one("progressbar");
+
+    expect(bar.getAttribute("aria-label")).toBe("Step 1 of 2");
+    expect(bar.children).toHaveLength(2);
+    expect(isBefore(bar, view.one("heading"))).toBe(true);
+    view.done();
+  });
 });

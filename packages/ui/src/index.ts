@@ -111,6 +111,7 @@ export { TextLink, type TextLinkProps } from "./components/TextLink";
 export { TopFade } from "./components/TopFade";
 export { type PageInsets, WelcomePage, type WelcomePageProps } from "./components/WelcomePage";
 export { type HapticKind, haptic } from "./haptic";
+export type { JobTypeIconName } from "./icons/job-type-names";
 export { type LookToShow, showLook, type ThemeColors, themed, useColors, useLook } from "./look";
 export { radius, space, textStyles, typography } from "./tokens";
 export { useRoomy } from "./use-roomy";

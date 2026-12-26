@@ -41,7 +41,12 @@ vi.mock("../board", () => {
   };
 });
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false, MyScheduleLink: () => null }));
-vi.mock("../team", () => ({ JoinTeamCard: () => null, PendingJoin: () => null }));
+vi.mock("../team", () => ({
+  JoinTeamCard: () => null,
+  PendingJoin: () => null,
+  usePendingJoin: () => ({ isOpen: false }),
+}));
+vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => false,
   useTechDay: () => ({ problem: null }),

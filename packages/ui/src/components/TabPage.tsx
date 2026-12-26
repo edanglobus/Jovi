@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { type LayoutChangeEvent, Pressable, Text, View } from "react-native";
 import { useColors } from "../look";
 import { Icon } from "./Icon";
+import { ProgressBar } from "./ProgressBar";
 import { TopFade } from "./TopFade";
 
 export type TabPageProps = {
@@ -13,6 +14,8 @@ export type TabPageProps = {
   subtitle?: string;
   /** The way back, above the title: "‹ Me". */
   back?: { label: string; onPress: () => void };
+  /** How far a flow of a few steps is, above the title. `label` says it: "Step 1 of 2". */
+  steps?: { label: string; value: number; max: number };
   /** Before the title (the logo). */
   start?: ReactNode;
   /** After it (a button). */
@@ -38,6 +41,7 @@ export function TabPage({
   title,
   subtitle,
   back,
+  steps,
   start,
   end,
   topInset,
@@ -66,6 +70,11 @@ export function TabPage({
           </View>
         ) : null}
         {back ? <Back {...back} /> : null}
+        {steps ? (
+          <View className="py-3">
+            <ProgressBar {...steps} steps />
+          </View>
+        ) : null}
         <View className={`min-h-11 flex-row items-center gap-3 ${back ? "flex-wrap" : ""}`}>
           {isPerson ? null : start}
           {isPerson ? (

@@ -94,10 +94,11 @@ describe("Appearance", () => {
     expect(inside).toEqual({ look: "dark", background: "clean" });
   });
 
-  it("Given a new link, log in or the first setup of a phone, then the page is always light; inside it is not", async () => {
+  it("Given a join link, log in or the setup of a new business, then the page is always light; inside it is not", async () => {
     const { door } = await openApp();
 
     expect(door.isAlwaysLight({ path: "/join", screen: "tabs" })).toBe(true);
+    expect(door.isAlwaysLight({ path: "/set-up", screen: "tabs" })).toBe(true);
     expect(door.isAlwaysLight({ path: "/", screen: "welcome" })).toBe(true);
     expect(door.isAlwaysLight({ path: "/", screen: "tabs" })).toBe(false);
     expect(door.isAlwaysLight({ path: "/appearance", screen: "loading" })).toBe(false);

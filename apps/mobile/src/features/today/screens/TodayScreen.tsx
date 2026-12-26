@@ -10,8 +10,9 @@ import {
   useMayShowGetStarted,
 } from "../../board";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
+import { StartBusinessCard } from "../../set-up";
 import { BusinessesLeftOutNotice, TabScreen, useBusinessNames } from "../../shell";
-import { JoinTeamCard, PendingJoin } from "../../team";
+import { JoinTeamCard, PendingJoin, usePendingJoin } from "../../team";
 import {
   acceptsJobs,
   jobRoute,
@@ -30,12 +31,14 @@ export function TodayScreen() {
   const businesses = signedIn?.businesses ?? {};
   const boards = useBoards(boardBusinesses(businesses));
   const names = useBusinessNames(signedIn?.userId ?? "", boards.length > 1);
+  const join = usePendingJoin();
   const offers = useTodayOffers(acceptsJobs(businesses));
   const tech = useTechDay(hasScheduleRow(businesses));
   const { day, schedule, earlier, problem } = tech;
   // A schedule that can't load takes the next job's place, so nobody misses one without a word.
   const hasNextJob = Boolean(day?.next) || problem !== null;
   const parts = todayParts(businesses, { hasNextJob });
+  const isInNone = Object.keys(businesses).length === 0;
 
   // Read at each draw, as the phone may travel; `useBoards` draws again at the front.
   const now = new Date();
@@ -95,7 +98,7 @@ export function TodayScreen() {
           schedule,
         })}
         notice={<BusinessesLeftOutNotice />}
-        scroll={parts.length > 0}
+        scroll={parts.length > 0 || isInNone}
         backdrop={backdrop}
       >
         {parts.length > 0 ? (
@@ -104,11 +107,14 @@ export function TodayScreen() {
             <OutboxBar />
             {parts.map(partOf)}
           </>
-        ) : Object.keys(businesses).length === 0 ? (
-          <JoinTeamCard />
+        ) : isInNone ? (
+          <>
+            {join.isOpen ? null : <StartBusinessCard />}
+            <JoinTeamCard />
+          </>
         ) : undefined}
       </TabScreen>
-      <PendingJoin />
+      <PendingJoin {...join} />
     </>
   );
 }

@@ -21,7 +21,12 @@ vi.mock("../board", () => ({
   useMayShowGetStarted: () => false,
 }));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
-vi.mock("../team", () => ({ JoinTeamCard: () => null, PendingJoin: () => null }));
+vi.mock("../team", () => ({
+  JoinTeamCard: () => null,
+  PendingJoin: () => null,
+  usePendingJoin: () => ({ isOpen: false }),
+}));
+vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => false,
   useTechDay: () => ({ problem: null }),

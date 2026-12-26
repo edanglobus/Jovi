@@ -100,7 +100,7 @@ function Step({
 }
 
 function Example({ title, bar, lines }: ShareExample) {
-  const PART_COLORS = usePART_COLORS();
+  const partColors = usePartColors();
   const styles = useStyles();
   return (
     <PageSection title={title}>
@@ -109,12 +109,12 @@ function Example({ title, bar, lines }: ShareExample) {
           {/* The lines under it say the same in words. */}
           <View aria-hidden style={styles.bar}>
             {bar.map(({ key, cents }) => (
-              <View key={key} style={[styles.barPart, { flexGrow: cents }, PART_COLORS[key]]} />
+              <View key={key} style={[styles.barPart, { flexGrow: cents }, partColors[key]]} />
             ))}
           </View>
           {lines.map(({ key, label, amount }) => (
             <View key={key} accessible style={styles.line}>
-              <View style={[styles.dot, PART_COLORS[key]]} />
+              <View style={[styles.dot, partColors[key]]} />
               <Text style={styles.lineLabel}>{label}</Text>
               <Text style={styles.lineAmount}>{amount}</Text>
             </View>
@@ -133,7 +133,7 @@ const NARROW = 360;
 /** A digit's width beside its size, the same for all with tabular numbers. */
 const DIGIT = 0.64;
 
-const usePART_COLORS = themed(
+const usePartColors = themed(
   (colors) =>
     ({
       parts: { backgroundColor: colors.chart.parts },

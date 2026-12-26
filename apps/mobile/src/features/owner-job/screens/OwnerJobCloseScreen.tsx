@@ -1,12 +1,13 @@
 // Close job as the owner (B522): the page a tech closes on, with the tech by name.
 // Spec: agent-os/specs/2026-12-26-0500-phone-owner-close
 import type { JobDetail } from "@jovi/shared";
-import { SheetPage, StateCard } from "@jovi/ui";
+import { SheetPage } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { type ComponentType, useState } from "react";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { useLockedSheetInsets } from "../../shell";
+import { JobStateNote } from "../components/JobStateNote";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import { ownerJobStateCard } from "../owner-job";
 
@@ -50,12 +51,7 @@ export function OwnerJobCloseScreen({
         action={{ label: t("close.cancel"), onPress: leave }}
         {...insets}
       >
-        <StateCard
-          tone={card.tone}
-          title={card.title}
-          body={card.body}
-          action={card.action ? { label: card.action.label, onPress: refetch } : null}
-        />
+        <JobStateNote card={card} onRetry={refetch} />
       </SheetPage>
     );
   }

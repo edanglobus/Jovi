@@ -1,85 +1,62 @@
 // Edit job (B273, design E.1 owner-job-edit-job-default, Figma 223:21800): the job's time and
 // length, and its address, price, notes and Urgent (B628). The job type card opens the Job type sheet (B311, design 252:9008). What shows and what
 // is sent is decided in ../edit-job.ts; the save in ../hooks/use-edit-job.ts.
-import { businessClock } from "@jovi/shared";
-import {
-  LegacyButton as Button,
-  Dialog,
-  Icon,
-  radius,
-  StateCard,
-  space,
-  textStyles,
-  themed,
-  useColors,
-} from "@jovi/ui";
+import { businessClock, tokens } from "@jovi/shared";
+import { Dialog, FormNote, GroupCard, ListRow } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { pickerDate } from "../../job-time";
 import { CustomFieldInput, LengthChips } from "../../new-job";
 import { PickerField } from "../../picker-field";
+import { EditPage } from "../../shell";
 import { JobExtras } from "../components/JobExtras";
+import { JobStateNote } from "../components/JobStateNote";
 import { JobTypeSheet } from "../components/JobTypeSheet";
 import { editOverlapDialog } from "../edit-job";
 import { type EditJobForm, useEditJob } from "../hooks/use-edit-job";
 import { ownerJobStateCard } from "../owner-job";
 
 export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const colors = useColors();
-  const styles = useStyles();
   const router = useRouter();
   const form = useEditJob(businessId, jobId, () => router.back());
 
-  const cancel = (
-    <View style={styles.cancelRow}>
-      <Button
-        variant="ghost"
-        size="small"
-        label={t("ownerJob.edit.cancel")}
-        onPress={form.cancel}
-      />
-    </View>
-  );
+  const back = { label: t("ownerJob.edit.cancel"), onPress: form.cancel };
 
   const { flow, job, timeZone } = form;
   if (!flow || !job || !timeZone) {
     const card = ownerJobStateCard(form.state === "ready" ? "loading" : form.state);
     return (
-      <SafeAreaView style={styles.screen}>
-        {cancel}
-        <StateCard
-          tone={card.tone}
-          title={card.title}
-          body={card.body}
-          action={card.action ? { label: card.action.label, onPress: form.refetch } : null}
-        />
-      </SafeAreaView>
+      <EditPage back={back} title={t("ownerJob.edit.title")}>
+        <JobStateNote card={card} onRetry={form.refetch} />
+      </EditPage>
     );
   }
 
   const view = flow.view(new Date());
   const shownAt = pickerDate(businessClock(new Date(view.at), timeZone));
   return (
-    <SafeAreaView style={styles.screen}>
-      {cancel}
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.head}>
-          <Text style={styles.muted}>{view.header}</Text>
-          <Text accessibilityRole="header" style={styles.title}>
-            {view.title}
-          </Text>
-        </View>
+    <>
+      <EditPage
+        back={back}
+        title={view.title}
+        why={view.header}
+        problem={form.message}
+        save={{
+          label: t("ownerJob.edit.save"),
+          isSaving: form.saving,
+          onPress: () => void form.save(),
+        }}
+      >
         <View style={styles.field}>
-          <Pressable accessibilityRole="button" onPress={form.openJobTypes} style={styles.card}>
-            <View style={styles.grow}>
-              <Text style={styles.headline}>{view.jobType.name}</Text>
-              <Text style={styles.muted}>{view.jobType.line}</Text>
-            </View>
-            <Icon name="chevron-forward" color={colors.legacy.inkMuted} />
-          </Pressable>
-          {view.jobTypeProblem ? <Text style={styles.error}>{view.jobTypeProblem}</Text> : null}
+          <GroupCard>
+            <ListRow
+              title={view.jobType.name}
+              line={view.jobType.line}
+              onPress={form.openJobTypes}
+            />
+          </GroupCard>
+          {view.jobTypeProblem ? <FormNote tone="error">{view.jobTypeProblem}</FormNote> : null}
         </View>
         {form.fields.map((field) => (
           <CustomFieldInput
@@ -112,15 +89,7 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
           onChange={form.pickLength}
         />
         <JobExtras businessId={businessId} view={view} onEdit={form.editExtras} />
-        {form.message ? <Text style={styles.error}>{form.message}</Text> : null}
-        <Button
-          variant="accent"
-          size="large"
-          label={t("ownerJob.edit.save")}
-          loading={form.saving}
-          onPress={() => void form.save()}
-        />
-      </ScrollView>
+      </EditPage>
       <Overlap form={form} />
       {view.jobTypeSheetOpen ? (
         <JobTypeSheet
@@ -130,7 +99,7 @@ export function OwnerJobEditScreen({ businessId, jobId }: { businessId: string; 
           onClose={form.closeJobTypes}
         />
       ) : null}
-    </SafeAreaView>
+    </>
   );
 }
 
@@ -164,23 +133,4 @@ function Overlap({ form }: { form: EditJobForm }) {
   );
 }
 
-const useStyles = themed((colors) => ({
-  screen: { flex: 1, backgroundColor: colors.legacy.background },
-  cancelRow: { flexDirection: "row", paddingHorizontal: space.lg, paddingTop: space.lg },
-  content: { gap: space.lg, padding: space.lg },
-  head: { gap: space.xs },
-  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
-  headline: { ...textStyles.headline, color: colors.legacy.ink },
-  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
-  card: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.xl,
-    borderRadius: radius.xl,
-    backgroundColor: colors.legacy.surface,
-  },
-  field: { gap: space.xs },
-  grow: { flex: 1, gap: space.xs },
-  error: { ...textStyles.callout, color: colors.legacy.danger },
-}));
+const styles = StyleSheet.create({ field: { gap: tokens.space[1] } });

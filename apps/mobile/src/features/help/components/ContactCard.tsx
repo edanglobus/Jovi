@@ -1,6 +1,7 @@
 // "Stuck? Ask me." (B328, B541, design v4/bax/phone-help): Email us when there is an address, and
 // Send feedback, which opens its form in the same card.
-import { Button, Card, FormNote, Input, space, textStyles, themed } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, Card, FormNote, Input, themed } from "@jovi/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
@@ -108,13 +109,13 @@ export function ContactCard({
 }
 
 const useStyles = themed((colors) => ({
-  content: { gap: space.md },
-  head: { flexDirection: "row", alignItems: "center", gap: space.lg },
-  words: { flex: 1, gap: space.xs },
-  heading: { ...textStyles.title2, color: colors.legacy.ink },
-  address: { ...textStyles.subhead, color: colors.legacy.inkMuted },
-  buttons: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  content: { gap: tokens.space[3] },
+  head: { flexDirection: "row", alignItems: "center", gap: tokens.space[4] },
+  words: { flex: 1, gap: tokens.space[1] },
+  heading: { ...tokens.text.heading2, color: colors.text.primary },
+  address: { ...tokens.text.bodySmall, color: colors.text.tertiary },
+  buttons: { flexDirection: "row", flexWrap: "wrap", gap: tokens.space[2] },
   // Side by side; one under the other when large text leaves no room.
   button: { flexGrow: 1, flexBasis: 140 },
-  form: { gap: space.md },
+  form: { gap: tokens.space[3] },
 }));
