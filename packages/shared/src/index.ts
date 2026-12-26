@@ -965,6 +965,7 @@ export {
 } from "./feedback-steps";
 export { firstNameOf } from "./first-name";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
+export { dateTimeFormat } from "./format/kept-formats";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
 // Help screens (B328).

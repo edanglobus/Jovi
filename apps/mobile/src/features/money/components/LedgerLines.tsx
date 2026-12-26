@@ -1,8 +1,8 @@
 // The lines behind a balance, inside its card (F5, B91): kind, date, signed amount, newest
 // first. Takes any techId so the owner's by-tech screen (B89) can reuse it.
 import { DEFAULT_LOCALE } from "@jovi/shared";
-import { LegacyButton as Button, space, textStyles, themed } from "@jovi/ui";
-import { Pressable, Text, View } from "react-native";
+import { LegacyButton as Button, PressArea, space, textStyles, themed } from "@jovi/ui";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useAppActive } from "../../shell";
 import { useLedgerLines } from "../hooks/use-ledger-lines";
@@ -50,7 +50,7 @@ export function LedgerLines({
           </>
         );
         return tap ? (
-          <Pressable
+          <PressArea
             key={entry.id}
             accessibilityRole="button"
             accessibilityHint={t("money.question.title")}
@@ -58,7 +58,7 @@ export function LedgerLines({
             style={styles.row}
           >
             {words}
-          </Pressable>
+          </PressArea>
         ) : (
           <View key={entry.id} style={styles.row}>
             {words}

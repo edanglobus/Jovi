@@ -1,9 +1,9 @@
 // Settle-ups (design new-settle-ups-job-share-and-give-backs S.1, S.3): every closed settle-up,
 // newest first, grouped by month, with a chip per tech. A row opens One settle-up.
-import { IconButton, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
+import { IconButton, PressArea, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -74,7 +74,7 @@ function SettleUps({ businessId }: { businessId: string }) {
             <Text style={styles.groupTitle}>{group.title}</Text>
             <View style={styles.card}>
               {group.rows.map((row, index) => (
-                <Pressable
+                <PressArea
                   key={row.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${row.name}, ${row.period}, ${row.amount}, ${row.direction}`}
@@ -93,7 +93,7 @@ function SettleUps({ businessId }: { businessId: string }) {
                     <Text style={styles.muted}>{row.direction}</Text>
                   </View>
                   <Text style={styles.chevron}>›</Text>
-                </Pressable>
+                </PressArea>
               ))}
             </View>
           </View>
@@ -129,7 +129,7 @@ function SettleUps({ businessId }: { businessId: string }) {
         {list.first && list.first.techs.length > 0 ? (
           <ScrollView horizontal contentContainerStyle={styles.chips}>
             {settleUpChips(list.first.techs, techId).map((chip) => (
-              <Pressable
+              <PressArea
                 key={chip.techId ?? "all"}
                 accessibilityRole="button"
                 accessibilityState={{ selected: chip.selected }}
@@ -139,7 +139,7 @@ function SettleUps({ businessId }: { businessId: string }) {
                 <Text style={chip.selected ? styles.chipTextOn : styles.chipText}>
                   {chip.label}
                 </Text>
-              </Pressable>
+              </PressArea>
             ))}
           </ScrollView>
         ) : null}

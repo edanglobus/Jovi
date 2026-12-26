@@ -4,6 +4,7 @@ import {
   type ApiClient,
   addedByTech,
   type Cents,
+  dateTimeFormat,
   formatMoney,
   formatTime,
   getJobMoney,
@@ -130,9 +131,7 @@ export interface TimelineLine {
 type TimelineEntry = JobDetail["timeline"][number];
 
 const dayOf = (at: string, timeZone: string) =>
-  new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(
-    new Date(at),
-  );
+  dateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone }).format(new Date(at));
 
 function lineLabel(entry: TimelineEntry, job: Pick<JobDetail, "leadSource">): string {
   switch (entry.toStatus) {

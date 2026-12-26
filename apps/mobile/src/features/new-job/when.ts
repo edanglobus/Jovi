@@ -5,6 +5,7 @@ import {
   businessClock,
   businessTimeToUtc,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   formatDate,
   todayIn,
   type When,
@@ -106,7 +107,7 @@ export function whenRowText(
   const text = formatDate(scheduledAt, { locale: DEFAULT_LOCALE, timeZone: shownZone });
   if (businessTimeZone === deviceTimeZone) return text;
   // "12/15/2026, PST". Not formatToParts: on an iPhone it cuts "GMT+2" into "GMT", "+" and "2".
-  const zoneName = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  const zoneName = dateTimeFormat(DEFAULT_LOCALE, {
     timeZone: shownZone,
     timeZoneName: "short",
   })

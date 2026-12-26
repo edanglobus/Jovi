@@ -5,6 +5,7 @@ import {
   LegacyButton as Button,
   Icon,
   IconButton,
+  PressArea,
   radius,
   StateCard,
   space,
@@ -14,7 +15,7 @@ import {
 } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { JobTypeSheet } from "../components/JobTypeSheet";
@@ -104,7 +105,7 @@ function Body({
   return (
     <View style={styles.card}>
       {view.rows.map((row, i) => (
-        <Pressable
+        <PressArea
           key={row.jobTypeId}
           accessibilityRole="button"
           accessibilityLabel={t("businessSettings.jobTypes.open", { name: row.name })}
@@ -116,7 +117,7 @@ function Body({
             <Text style={styles.detail}>{row.line}</Text>
           </View>
           <Icon name="chevron-forward" color={colors.legacy.ink} />
-        </Pressable>
+        </PressArea>
       ))}
     </View>
   );

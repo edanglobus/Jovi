@@ -4,6 +4,7 @@ import {
   LegacyButton as Button,
   IconButton,
   Notice,
+  PressArea,
   radius,
   space,
   textStyles,
@@ -11,7 +12,7 @@ import {
 } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { Fragment } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type TextKey, t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -112,7 +113,7 @@ function History({ businessId, canChangeDay }: { businessId: string; canChangeDa
             {section.months.map((row, index) => (
               <Fragment key={row.month}>
                 {index > 0 ? <View style={styles.separator} /> : null}
-                <Pressable
+                <PressArea
                   accessibilityRole="button"
                   accessibilityLabel={`${row.title}, ${row.line}, ${row.pillLabel}`}
                   onPress={() => router.push(monthRoute(row.month))}
@@ -124,7 +125,7 @@ function History({ businessId, canChangeDay }: { businessId: string; canChangeDa
                   </View>
                   <SettlementPill settlement={row.pill} label={row.pillLabel} />
                   <Text style={styles.chevron}>›</Text>
-                </Pressable>
+                </PressArea>
               </Fragment>
             ))}
           </View>
