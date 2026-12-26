@@ -9,6 +9,5 @@ Spec approved by: autopilot default (words that follow Edan's B641 choice, small
 - [x] 3. Green: web Team (`team.ts`) and Settings (`tech-share.ts`), with their words in `en.ts`
 - [x] 4. Green: web job's share (`share.ts`, `use-job-share.ts`, `ShareCards.tsx`, `api.ts`)
 - [x] 5. Green: phone Insights of one tech (`insights.ts`, `use-owner-month.ts`, `screens/TechScreen.tsx`)
-- [ ] 6. Last, once #946 is merged and merged in here: red, then green, web Insights of one tech (`owner.ts`,
-      `use-tech-facts.ts`, `pages/tech-page.tsx`)
-- [ ] 7. `pnpm verify` green, retro done, PR ready
+- 6. Moved out, #946 was not merged: web Insights of one tech needs a new row (Out of scope in `acceptance.md`)
+- [x] 7. `pnpm verify` green, retro done, PR ready
