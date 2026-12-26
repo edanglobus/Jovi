@@ -184,7 +184,7 @@ describe("who is it for", () => {
   it("Given a pick, when another business is picked, then phone, name, address, price, notes and email stay, and job type and custom fields go", async () => {
     const screen = await openSheet();
     await fillJob(screen);
-    await screen.press("Add price or notes");
+    await screen.press("Add price or email");
     await screen.type(t("newJob.price"), "185");
     await screen.type(t("newJob.notes"), "Dog in the yard");
     await screen.type(t("newJob.email.label"), "sarah@example.com");
@@ -277,7 +277,7 @@ describe("the form", () => {
     await screen.press(BRIGHT);
     const closed = screen.words();
 
-    await screen.press("Add price or notes");
+    await screen.press("Add price or email");
 
     const order = places(closed, [
       BRIGHT,
@@ -285,8 +285,9 @@ describe("the form", () => {
       "Name",
       "Address",
       t("newJob.jobType"),
+      t("newJob.notes"),
       t("newJob.when"),
-      "Add price or notes",
+      "Add price or email",
     ]);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -325,7 +326,7 @@ describe("the form", () => {
     await vi.advanceTimersByTimeAsync(400);
     await screen.settle();
     await screen.press("12 Oak St, Austin, TX");
-    await screen.press("Add price or notes");
+    await screen.press("Add price or email");
     await screen.type(t("newJob.price"), "$185.50");
     await screen.press(t("newJob.when.today"));
     await fake.pickTime(screen, "today", 17, 15);
@@ -551,7 +552,7 @@ describe("permissions", () => {
     }
     const screen = await openSheet();
     await fillJob(screen);
-    await screen.press("Add price or notes");
+    await screen.press("Add price or email");
     await screen.type(t("newJob.notes"), "Dog in the yard");
 
     fake.queue("addOwnJob", offline, refused(500, "internal", "Something went wrong"));
@@ -632,6 +633,7 @@ describe("new job stays", () => {
       "Name",
       "Address",
       t("newJob.jobType"),
+      t("newJob.notes"),
       t("newJob.when"),
       en["newJob.more.add"],
     ]);
@@ -641,7 +643,6 @@ describe("new job stays", () => {
       t("newJob.price"),
       t("newJob.aptNote"),
       t("newJob.email.label"),
-      t("newJob.notes"),
       t("newJob.source"),
       t("newJob.urgent"),
     ]);

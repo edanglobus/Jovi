@@ -14,6 +14,7 @@ export function CustomFieldInput({
   error: string | undefined;
   onChange: (value: string | boolean) => void;
 }) {
+  const label = field.required ? field.label : t("newJob.optionalField", { label: field.label });
   if (field.type === "boolean") {
     const choices = [
       { value: "yes", label: t("newJob.yes") },
@@ -22,7 +23,7 @@ export function CustomFieldInput({
     const picked = value === true ? "yes" : value === false ? "no" : null;
     return (
       <ChoiceChips
-        label={field.label}
+        label={label}
         choices={choices}
         picked={picked}
         onPick={(choice) => onChange(choice === null ? "" : choice === "yes")}
@@ -34,7 +35,7 @@ export function CustomFieldInput({
     const choices = (field.options ?? []).map((option) => ({ value: option, label: option }));
     return (
       <ChoiceChips
-        label={field.label}
+        label={label}
         choices={choices}
         picked={typeof value === "string" && value !== "" ? value : null}
         onPick={(choice) => onChange(choice ?? "")}
@@ -44,7 +45,7 @@ export function CustomFieldInput({
   }
   return (
     <Input
-      label={field.label}
+      label={label}
       value={typeof value === "string" ? value : ""}
       onChangeText={onChange}
       keyboardType={field.type === "number" ? "number-pad" : "default"}

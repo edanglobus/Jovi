@@ -224,7 +224,7 @@ describe("Owner job", () => {
 });
 
 describe("Edit job", () => {
-  const FIELDS = ["Address", "Price", "Notes for the tech"];
+  const FIELDS = ["Address", "Price", "Description (optional)"];
   const form = (page: Page) => [
     ...FIELDS.filter((one) => page.field(one)),
     ...["Save changes"].filter((one) => page.canPress(one)),
