@@ -98,7 +98,7 @@ function AptAndEmail({ form }: { form: NewJobForm }) {
 }
 
 export function MorePart({ form }: { form: NewJobForm }) {
-  const { draft, errors, more, techPercent } = form;
+  const { draft, errors, more, shareLine } = form;
   return (
     <DrawerMore
       open={more.open}
@@ -109,9 +109,7 @@ export function MorePart({ form }: { form: NewJobForm }) {
     >
       <CustomFields form={form} required={false} />
       <PriceAndTax form={form} />
-      {techPercent === null ? null : (
-        <DrawerNote>{t("newJob.techShare", { percent: techPercent })}</DrawerNote>
-      )}
+      {shareLine === null ? null : <DrawerNote>{shareLine}</DrawerNote>}
       <Length form={form} />
       <AptAndEmail form={form} />
       <div data-field="notes">

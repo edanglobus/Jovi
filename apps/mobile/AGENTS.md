@@ -44,6 +44,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
 - An owner closes a tech's job (B522) on the tech's close page: `CloseJobScreen` with `owner`, the words in
   `tech-job/owner-split.ts`. Owner job can't import Tech job (circular), so `app/owner-job/close` hands the page in
+- Owner job and Past job: a refused read is `orRefused`'s answer (B713), so the job leaves the screen and stays gone. Close what was
+  open over it too. Only a 0% share asks the team if an owner has the job (B710)
 - Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
@@ -58,6 +60,10 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   a test mocks that door with `invoices()` of `test/screen.fake.ts`
 - Settling from old balances (B711): `savedView` (`features/money/saved.ts`) is the one rule for "old" (offline, or the last read
   failed for any reason). A screen that settles shows `SavedLine` and gives `canSend` to its button and to `SettleConfirm`
+- Refused (B731): in Money, settle-ups and History a 403 or 404 is the read's answer (`orRefused`), and `pagesOrRefused` makes one
+  refused page refuse the whole list. Refused balances also empty the settle desk (`desk.drop()`), so no name comes back with them.
+  `monthInsights` and `historyMonths` stay errors: other features read those keys too. A refused month, settle-ups
+  or lines list takes every held copy of that list (`refuseLists`, `features/shell`)
 
 ## Today (B352, `features/today`)
 

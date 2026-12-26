@@ -722,3 +722,41 @@ describe("the new look (B449)", () => {
     expect(host.textContent).toContain(headline);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-1515-lost-answer-sign-up (B732), "Words".
+describe("a reset whose answer is lost (B732)", () => {
+  const LOST_LINE =
+    "We can't tell if your password was saved. Go back and log in with it. If that doesn't work, ask for a new code.";
+
+  it("Given a reset whose answer is lost, when Save and log in is pressed, then the web stays on the code step and says the same line", async () => {
+    const { page, passwordCalls } = await openLogIn({ auth: { confirm: "network" } });
+    await toCodeStep(EMAIL);
+
+    await saveNewPassword(CODE, NEW_PASSWORD);
+
+    await vi.waitFor(() => expect(alertText()).toBe(LOST_LINE));
+    expect(host.querySelector('[role="alert"]')?.nextElementSibling).toBe(
+      button("Save and log in"),
+    );
+    expect(codeInput()).not.toBeNull();
+    expect(invalid("New password")).toBe(false);
+    expect(page()).toBe("log_in");
+    expect(passwordCalls(CONFIRM)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a known", EMAIL],
+    ["an unknown", "nobody@example.com"],
+  ])(
+    "Given the line for a lost answer (a reset with %s email), then it never says whether the email has an account",
+    async (_case, name) => {
+      await openLogIn({ auth: { confirm: "network" } });
+      await toCodeStep(name);
+
+      await saveNewPassword(CODE, NEW_PASSWORD);
+
+      await vi.waitFor(() => expect(alertText()).toBe(LOST_LINE));
+      expect(alertText()).not.toMatch(/account|registered|unknown|already|no such/i);
+    },
+  );
+});

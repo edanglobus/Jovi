@@ -12,6 +12,8 @@ export function useEmailCode(details: SignUpDetails, firstSentAt: Date) {
   const [sentAt, setSentAt] = useState(firstSentAt);
   const code = useCodeTimer(sentAt);
   const [error, setError] = useState<string | null>(null);
+  /** The line is about the code itself, so the boxes turn red. */
+  const [isCodeWrong, setIsCodeWrong] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit() {
@@ -22,6 +24,7 @@ export function useEmailCode(details: SignUpDetails, firstSentAt: Date) {
     const failed = finishErrorKey(result);
     if (!failed) return emailLoginDraft.clear();
     code.setDigits("");
+    setIsCodeWrong(result.kind === "wrong_code");
     setError(t(failed));
   }
 
@@ -37,6 +40,7 @@ export function useEmailCode(details: SignUpDetails, firstSentAt: Date) {
       return setError(null);
     }
     const failed = askErrorKey(result);
+    setIsCodeWrong(false);
     setError(failed ? t(failed) : null);
   }
 
@@ -45,5 +49,5 @@ export function useEmailCode(details: SignUpDetails, firstSentAt: Date) {
     code.change(typed);
   };
 
-  return { ...code, change, error, busy, submit, resend };
+  return { ...code, change, error, isCodeWrong, busy, submit, resend };
 }

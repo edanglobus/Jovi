@@ -12,6 +12,7 @@ import {
   getJobDetail,
   getJobMoney,
   HELD_READ_MS,
+  type JobsTablePage,
   type JobsTableSearch,
   listJobTypes,
   listMembers,
@@ -32,14 +33,42 @@ import { cancelInput } from "./cancel";
 export const readJobs = async (body: JobsTableSearch) =>
   valueOrThrow(await getApi().call(searchJobsTable, { body }));
 
-/** The most rows one page may have: other jobs may match the number too (a phone, an address). */
-const NUMBER_ROWS_LIMIT = 100;
+/** The most rows one page may have. */
+const FIND_ROWS_LIMIT = 100;
+/** A job not on these pages is not found: a wide match must not read the whole table. */
+const FIND_PAGES_LIMIT = 10;
 
-/** One job's row, found by its number; null when it is no longer there (B438). */
-export const readJobByNumber = async (businessId: string, jobId: string, number: number) => {
-  const found = await readJobs({ businessId, q: `#${number}`, limit: NUMBER_ROWS_LIMIT });
-  return found.items.find((row) => row.id === jobId) ?? null;
-};
+/** What finds one job's row: its number, or the time it starts in. */
+export type JobRowFilter = { number: number } | Required<Pick<JobsTableSearch, "from" | "to">>;
+
+/**
+ * One job's row (B438); null when it is no longer there. Other jobs may match too (a number is also in
+ * a phone or an address), so it reads on until it finds the job or the pages end (B699). `signal`: its
+ * query's, so a closed panel asks no next page.
+ */
+export async function findJobRow(
+  businessId: string,
+  jobId: string,
+  by: JobRowFilter,
+  signal: AbortSignal,
+) {
+  const filter = "number" in by ? { q: `#${by.number}` } : by;
+  let cursor: string | null = null;
+  for (let page = 0; page < FIND_PAGES_LIMIT; page += 1) {
+    signal.throwIfAborted();
+    const found: JobsTablePage = await readJobs({
+      businessId,
+      ...filter,
+      limit: FIND_ROWS_LIMIT,
+      ...(cursor !== null && { cursor }),
+    });
+    const row = found.items.find((one) => one.id === jobId);
+    if (row) return row;
+    cursor = found.nextCursor;
+    if (cursor === null) break;
+  }
+  return null;
+}
 
 /** The business's live job types: the drill chip names its job type (B266). */
 export const readJobTypes = async (businessId: string) =>

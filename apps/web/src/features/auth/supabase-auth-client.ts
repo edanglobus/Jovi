@@ -96,13 +96,17 @@ const isRefused = (error: AuthError | null) => {
  * supabase-js: the session stays, and no code is called wrong (B696).
  */
 const fetchWithLimit: typeof fetch = (input, init) =>
-  stopAfter(LIMIT_MS, async (signal) => {
-    // Read fetch at call time, so tests and polyfills can swap it.
-    const answer = await fetch(input, { ...init, signal });
-    // supabase-js reads the body with no limit of its own, so it has to be here first.
-    await answer.clone().text();
-    return answer;
-  });
+  stopAfter(
+    LIMIT_MS,
+    async (signal) => {
+      // Read fetch at call time, so tests and polyfills can swap it.
+      const answer = await fetch(input, { ...init, signal });
+      // supabase-js reads the body with no limit of its own, so it has to be here first.
+      await answer.clone().text();
+      return answer;
+    },
+    init?.signal,
+  );
 
 /** Logs out at Supabase with these tokens only. False: the session may live on there. */
 async function endAtSupabase(url: string, publishableKey: string, tokens: TabTokens) {

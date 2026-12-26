@@ -5,9 +5,9 @@ import { LoadingState } from "../../ui";
 import { jobName } from "../blocks";
 import type { CalendarJobView } from "../hooks/use-calendar-job";
 
-/** The pressed job beside the calendar: the jobs panel, and until its row is read its name. */
+/** The pressed job beside the calendar: the jobs panel, and until its row is read its name (not of a refused job). */
 export function JobSide({ view }: { view: CalendarJobView }) {
-  const { job, timeZone, panel, isError, onClose, onRetry, returnTo } = view;
+  const { job, timeZone, panel, isError, isRefused, onClose, onRetry, returnTo } = view;
   if (!job || !timeZone) return null;
   if (panel.openJob) {
     return <JobPanel view={panel} {...{ timeZone, returnTo, onClose }} />;
@@ -17,7 +17,7 @@ export function JobSide({ view }: { view: CalendarJobView }) {
       open
       modal={false}
       subject={job.id}
-      title={jobName(job)}
+      title={isRefused ? t("jobs.linked.failed") : jobName(job)}
       closeLabel={t("ui.close")}
       returnTo={returnTo}
       onOpenChange={(open) => {
@@ -25,7 +25,7 @@ export function JobSide({ view }: { view: CalendarJobView }) {
       }}
     >
       {isError ? (
-        <EmptyState title={t("calendar.assign.cantOpen")}>
+        <EmptyState title={t(isRefused ? "jobs.linked.failedBody" : "calendar.assign.cantOpen")}>
           <Button size="sm" onClick={onRetry}>
             {t("ui.error.retry")}
           </Button>

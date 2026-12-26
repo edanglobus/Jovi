@@ -2,6 +2,7 @@
 // each app has its own.
 // Specs: agent-os/specs/2026-12-24-0400-phone-business-settings, 2026-12-24-1015-web-settings-rules
 import type { BusinessAddress, GooglePlace, TeamMember } from "./contract/identity";
+import type { JobPercentPreview } from "./contract/jobs";
 import { oneLine } from "./control-characters";
 import { toE164 } from "./phone";
 
@@ -106,7 +107,7 @@ export const stepShare = (percent: number, by: 1 | -1): number =>
 
 /**
  * Whose pay a new default leaves alone. A tech with their own share is named also when it equals the
- * default: it stays when the default moves. `ownerFollows`: an owner who takes jobs gets the default.
+ * default: it stays when the default moves.
  */
 export function shareFacts(members: readonly TeamMember[]) {
   const techs = members.filter((member) => member.active && !member.manages);
@@ -116,9 +117,18 @@ export function shareFacts(members: readonly TeamMember[]) {
   return {
     setShares,
     everyTechSet: techs.length > 0 && setShares.length === techs.length,
-    ownerFollows: members.some(
-      ({ active, manages, takesJobs, techPercent }) =>
-        active && manages && takesJobs && techPercent === null,
-    ),
   };
 }
+
+/**
+ * Only a 0% may be an owner's job: the preview answers 0% for an owner (B641) and for a tech set to
+ * 0%, so the team says which. Other jobs ask nothing more.
+ */
+export const mayBeOwners = (
+  preview: JobPercentPreview | undefined,
+  techId: string | null,
+): boolean => preview?.percent === 0 && techId !== null;
+
+/** An owner of this business has the job: no split, whatever percent is saved. */
+export const isOwners = (team: readonly TeamMember[], techId: string | null): boolean =>
+  team.some((member) => member.userId === techId && member.roleKey === "owner");

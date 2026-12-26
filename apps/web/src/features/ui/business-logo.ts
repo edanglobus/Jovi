@@ -36,24 +36,14 @@ export function fileProblem(file: { name: string; type: string; size: number }):
   return null;
 }
 
-/** Aborted when one of them is. Not `AbortSignal.any`: Safari has it only since 17.4. */
-function anyOf(...signals: (AbortSignal | undefined)[]): AbortSignal {
-  const stop = new AbortController();
-  for (const signal of signals) {
-    if (signal?.aborted) stop.abort();
-    signal?.addEventListener("abort", () => stop.abort());
-  }
-  return stop.signal;
-}
-
 /** PUTs the file to the signed link; true when Storage kept it. A caller with a `signal` stops it sooner. */
 async function put(url: string, file: File, signal: AbortSignal | undefined): Promise<boolean> {
   try {
-    return await stopAfter(uploadLimitMs(file.size), async (tooLate) => {
+    const send = async (stop: AbortSignal) => {
       const headers = { "Content-Type": file.type };
-      const init = { method: "PUT", headers, body: file, signal: anyOf(tooLate, signal) };
-      return (await fetch(url, init)).ok;
-    });
+      return (await fetch(url, { method: "PUT", headers, body: file, signal: stop })).ok;
+    };
+    return await stopAfter(uploadLimitMs(file.size), send, signal);
   } catch {
     return false;
   }

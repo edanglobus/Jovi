@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSettled, useVisible } from "../../ui";
 import { freeAtQuery, techsQuery } from "../api";
 import { draftLength, type NewJobDraft } from "../form";
-import { mainLabel, techLine, techThenLine, type WhoCan, whoOf, whoOptions } from "../who";
+import { mainLabel, takerOf, techLine, techThenLine, type WhoCan, whoOf, whoOptions } from "../who";
 import { useRenderAt } from "./use-render-at";
 
 /** Who is free then: null when not asked or it failed; `isAsking` from the first key press on. */
@@ -101,6 +101,7 @@ export function useWho({
       return at && techThenLine(at, timeZone);
     },
     tech,
+    takerId: takerOf(who, { me: userId, one: tech?.id }),
     isLoading: board.isLoading,
     isRefused: isGoneCode(codeOf(board.error)),
     retry: () => void board.refetch(),

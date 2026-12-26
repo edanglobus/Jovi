@@ -29,6 +29,8 @@ export const en = {
   "logIn.failed": "We couldn't log you in. Try again.",
   "logIn.useNewPassword":
     "Your password is saved, but we couldn't log you in. Go back and log in with it.",
+  "logIn.maybeSaved":
+    "We can't tell if your password was saved. Go back and log in with it. If that doesn't work, ask for a new code.",
   "logIn.reset.title": "Reset your password",
   "logIn.reset.body": "We email a code to the address on your account.",
   "logIn.reset.send": "Email me a code",
@@ -2098,7 +2100,7 @@ export const en = {
     "Go to Team and press Invite a tech. Add their name and phone or email, then send them the join link. It works once, for {days} days.",
   "settings.help.q.split": "How is the money split worked out?",
   "settings.help.a.split":
-    "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default.",
+    "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default. When an owner does the job, there is no split: all of it goes to the business.",
   "settings.help.q.settle": "How do I settle up with a tech?",
   "settings.help.a.settle":
     "Pay or collect the money first, outside the app. Then go to Money, press Settle up next to the tech and confirm. Their balance starts again at $0.",

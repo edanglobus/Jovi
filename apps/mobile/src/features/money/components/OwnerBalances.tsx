@@ -27,13 +27,13 @@ export function OwnerBalances({
   number: number | null;
 }) {
   const router = useRouter();
-  const { query, view, saved, canSend } = useOwnerBalances(businessId, actions);
-  const settle = useSettle({ userId, businessId });
+  const { query, balances, view, saved, canSend } = useOwnerBalances(businessId, actions);
+  const settle = useSettle({ userId, businessId, isRefused: view.state === "refused" });
   const isEmpty = view.state === "empty";
-  const total = query.data ? balancesTotal(query.data) : null;
+  const total = balances ? balancesTotal(balances) : null;
   const underTotal = isEmpty ? t("money.owner.nothingOpen") : total?.youOwe;
   const settleWith = (techId: string) => {
-    const tech = query.data?.find((one) => one.techId === techId);
+    const tech = balances?.find((one) => one.techId === techId);
     if (tech) settle.open(tech);
   };
   return (
@@ -54,9 +54,7 @@ export function OwnerBalances({
       ) : (
         <NotReady
           message={view.message ?? ""}
-          onRetry={
-            view.state === "offline" || view.state === "failed" ? () => void query.refetch() : null
-          }
+          onRetry={view.state === "loading" ? null : () => void query.refetch()}
         />
       )}
       {settle.note ? <FormNote tone="error">{settle.note}</FormNote> : null}
@@ -92,7 +90,7 @@ export function OwnerBalances({
   );
 }
 
-/** Loading, offline or a failed read with no list; Try again where a read failed. */
+/** Loading, offline, refused or a failed read with no list; Try again where a read failed. */
 function NotReady({ message, onRetry }: { message: string; onRetry: (() => void) | null }) {
   return (
     <Card>
