@@ -102,6 +102,9 @@ A page about one thing (B378, `phone-tech-job.png`):
 | `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
 | `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read; `CopyRow` (`spoken`, `onPress`, `done`) copies it                                             |
 
+`PressArea` (`Pressable` props, `style` for the look): what is tapped but is no Button or ListRow. It dims while pressed. A plain
+`Pressable` that draws something and shows no press fails `scripts/press-look.test.mjs`; a shade behind a sheet may stay one.
+
 `useRoomy()` (`src/use-roomy.ts`) is false when large text would cut words side by side: stack them then.
 
 Invites (B480, `design/v4/invite-tech/phone-*.png`): `NoteBox` (`title`, `children`: words to look at before a press) and

@@ -6,7 +6,8 @@ export default function NotificationsLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="settings" />
-      <Stack.Screen name="permission" options={{ presentation: "modal" }} />
+      {/* A full page, no sheet: Today opens it with nothing under it in this stack (B790). */}
+      <Stack.Screen name="permission" />
     </Stack>
   );
 }

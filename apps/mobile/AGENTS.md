@@ -66,8 +66,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   failed for any reason). A screen that settles shows `SavedLine` and gives `canSend` to its button and to `SettleConfirm`
 - Refused (B731): in Money, settle-ups and History a 403 or 404 is the read's answer (`orRefused`), and `pagesOrRefused` makes one
   refused page refuse the whole list. Refused balances also empty the settle desk (`desk.drop()`), so no name comes back with them.
-  `monthInsights` and `historyMonths` stay errors: other features read those keys too. A refused month, settle-ups
-  or lines list takes every held copy of that list (`refuseLists`, `features/shell`)
+  The read itself takes every held copy of what was refused (B743, `orRefuseHeld` in `features/shell`), so a list left before its
+  refusal lands goes too. Month detail's numbers have their own key, `historyMonth`; every reader of `historyMonths` uses the same wrapper
 
 ## Today (B352, `features/today`)
 
@@ -114,6 +114,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `EmailedCode.tsx` the emailed code of both flows
 - The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
   it follows what the API sends, so a new category changes it too
+- Today opens "Don't miss a job" by itself once per person (B790, `ask-once.ts`), and never over the join sheet: something new that opens
+  over Today by itself goes in `isBusy` of `useAskAfterJoining`
 
 ## Appearance (B674 to B676, `features/appearance`)
 
@@ -155,7 +157,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
 - A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
 - Job types (B299, B582): one sheet changes, adds and stops offering (`use-job-type-sheet.ts`). The checks and the save are shared with the
-  web (`job-type-rules.ts`, `job-type-save.ts` in `@jovi/shared`) and answer codes: a new code needs a `businessSettings.jobType.<code>` word
+  web (`job-type-rules.ts`, `job-type-save.ts` in `@jovi/shared`) and answer codes: a new code needs a `businessSettings.jobType.<code>` word.
+  What to ask (B751) is `QuestionFields`, its rules `job-type-questions.ts`, both the same on the web
 - `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
 
 ## Estimates (B485, `features/estimates`)

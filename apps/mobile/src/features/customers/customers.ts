@@ -8,6 +8,7 @@ import {
   type CustomerListItem,
   customerListName,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   formatMoney,
   type JobSearchRow,
   oneLine,
@@ -43,7 +44,7 @@ type DayWord = "today" | "yesterday" | "date";
 function dayOf(at: string, timeZone: string, now: Date): { word: DayWord; date: string } {
   const { day } = businessClock(new Date(at), timeZone);
   const today = businessClock(now, timeZone).day;
-  const date = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  const date = dateTimeFormat(DEFAULT_LOCALE, {
     timeZone,
     month: "short",
     day: "numeric",
@@ -90,7 +91,7 @@ export const cardTimeZone = (
 function sinceText(createdAt: string, timeZone: string, now: Date): string {
   const yearOf = (at: Date) => businessClock(at, timeZone).day.slice(0, 4);
   const at = new Date(createdAt);
-  const month = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  const month = dateTimeFormat(DEFAULT_LOCALE, {
     timeZone,
     month: "long",
     ...(yearOf(at) !== yearOf(now) && { year: "numeric" }),

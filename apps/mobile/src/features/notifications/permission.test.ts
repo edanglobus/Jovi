@@ -5,6 +5,7 @@ import {
   explainerAnswer,
   type PhonePermission,
   readPermission,
+  statusOf,
   unavailablePermission,
 } from "./permission";
 
@@ -40,6 +41,18 @@ describe("bannerFor", () => {
   it("Given notifications are allowed, or the phone can't tell yet, when the inbox or settings show, then no banner shows", () => {
     expect(bannerFor("granted")).toBeNull();
     expect(bannerFor("unavailable")).toBeNull();
+  });
+});
+
+describe("statusOf", () => {
+  // Spec: agent-os/specs/2026-12-26-2030-ask-for-notifications
+  it('Given an Android phone that says "denied" but can still be asked, then it counts as never asked; given one that can\'t, or an iPhone, then as no', () => {
+    const no = { status: "denied", canAskAgain: true } as const;
+
+    expect(statusOf(no, "android")).toBe("undetermined");
+    expect(statusOf({ ...no, canAskAgain: false }, "android")).toBe("denied");
+    expect(statusOf(no, "ios")).toBe("denied");
+    expect(statusOf({ status: "granted", canAskAgain: true }, "android")).toBe("granted");
   });
 });
 

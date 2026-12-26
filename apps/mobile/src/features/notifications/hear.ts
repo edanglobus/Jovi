@@ -9,6 +9,10 @@ export interface HearRow {
   line?: string;
 }
 
+/** Someone who sends jobs: the "Don't miss a job" page speaks to them as the office, not as a tech (B790). */
+export const sendsJobs = (actions: BusinessActions): boolean =>
+  Object.values(actions).some((list) => list.includes("job.assign"));
+
 /** Each row by the permission the API sends that notice by; an owner has them all. None: nothing. */
 export function hearRows(actions: BusinessActions): HearRow[] {
   // All in one business: the API looks at the notice's own.

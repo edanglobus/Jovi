@@ -4,6 +4,7 @@
 import type { BoardJob } from "@jovi/shared";
 import {
   LegacyButton as Button,
+  PressArea,
   radius,
   StateCard,
   space,
@@ -119,7 +120,7 @@ export function CancelJobSheet({
                   {CANCEL_REASONS.map((reason) => {
                     const on = reason.value === form.choice;
                     return (
-                      <Pressable
+                      <PressArea
                         key={reason.value}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: on, disabled: sending }}
@@ -131,7 +132,7 @@ export function CancelJobSheet({
                         <Text style={[styles.choiceText, on && styles.choiceTextOn]}>
                           {t(reason.label)}
                         </Text>
-                      </Pressable>
+                      </PressArea>
                     );
                   })}
                 </View>

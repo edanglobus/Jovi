@@ -34,11 +34,49 @@ module.exports = {
       },
     },
     {
+      name: "api-integration-only-through-index-of-another",
+      severity: "error",
+      comment: "An integration may use another integration only through its index.ts.",
+      from: { path: "^apps/api/src/integrations/([^/]+)/" },
+      to: {
+        path: "^apps/api/src/integrations/([^/]+)/",
+        pathNot: ["^apps/api/src/integrations/$1/", "^apps/api/src/integrations/[^/]+/index\\.ts$"],
+      },
+    },
+    {
+      name: "api-integration-knows-no-module",
+      severity: "error",
+      comment:
+        "An integration talks to a vendor. It gets what it needs from a module through deps (app.ts wires them).",
+      from: { path: "^apps/api/src/integrations/" },
+      to: { path: "^apps/api/src/modules/" },
+    },
+    {
       name: "api-platform-stays-generic",
       severity: "error",
       comment: "platform/ is shared plumbing. It must not know about business modules.",
       from: { path: "^apps/api/src/platform/" },
       to: { path: "^apps/api/src/modules/" },
+    },
+    {
+      name: "api-platform-knows-no-vendor",
+      severity: "error",
+      comment: "platform/ gets a vendor through deps, as a port. Its tests may use the fakes.",
+      from: { path: "^apps/api/src/platform/", pathNot: "\\.test\\.ts$" },
+      to: { path: "^apps/api/src/integrations/" },
+    },
+    {
+      name: "app-feature-only-through-index",
+      severity: "error",
+      comment: "Routes and root files of an app use a feature only through its index.ts.",
+      from: {
+        path: "^apps/(mobile|web)/src/",
+        pathNot: ["^apps/(mobile|web)/src/features/", "\\.test\\.tsx?$"],
+      },
+      to: {
+        path: "^apps/$1/src/features/[^/]+/",
+        pathNot: "^apps/$1/src/features/[^/]+/index\\.tsx?$",
+      },
     },
     {
       name: "api-testing-only-in-tests",

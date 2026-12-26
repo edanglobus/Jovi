@@ -69,8 +69,10 @@ module "api" {
     EMAIL_PROVIDER = var.api.email_provider
     EMAIL_FROM     = var.api.email_from
     SUPABASE_URL   = module.supabase.api_url
-    # Public by design (RLS protects data). The owner web reads it from /config.json (B107);
-    # storage links use it too once STORAGE_PROVIDER=supabase (B203).
+    # Photos, logos and invoice PDFs (B203).
+    STORAGE_PROVIDER = var.api.storage_provider
+    # Public by design (RLS protects data). The owner web reads it from /config.json (B107), and
+    # the storage links use it.
     SUPABASE_PUBLISHABLE_KEY = var.supabase_publishable_key
     # The web's "Stay logged in" box (B118): on only after the GoTrue hand check on this env.
     WEB_STAY_LOGGED_IN = var.api.web_stay_logged_in

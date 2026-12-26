@@ -39,6 +39,8 @@ for each job status.
 
 `empty-states/` has what each screen shows before there is any data, web and phone.
 
+`job-actions/` has Change tech, the map choice and copy on a job, web and phone. It adds to `ux-review/` and `side-panel/`.
+
 `backgrounds/` has the approved backgrounds, dark mode and the Appearance page, web and phone.
 
 `bax/` has the approved character: 15 screens, poses and moving pictures. Its web log in wins over `login/web-log-in.png`.
@@ -48,4 +50,4 @@ runs, older folders here still show the v3 look; B355 re-exports everything with
 
 `today-waiting/` has Today with Rest of today, Coming up and Do it now, web and phone. It adds to `ux-review/`.
 
-`job-actions/` has Change tech, the map choice and copy on a job, web and phone. It adds to `ux-review/` and `side-panel/`.
+`job-type-questions/` has What to ask: the questions of a job type, picked by the owner, web and phone.

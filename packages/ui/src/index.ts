@@ -88,6 +88,7 @@ export {
   PictureChoices,
   type PictureChoicesProps,
 } from "./components/PictureChoices";
+export { PressArea, type PressAreaProps } from "./components/PressArea";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export {
   RunningChart,

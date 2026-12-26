@@ -31,6 +31,8 @@ export interface SupabaseSecretKeyDeps {
   fetch: typeof globalThis.fetch;
 }
 
+/** For the links a person waits on; the queue handlers pass their own signal. */
+const timeoutMs = 10_000;
 const uploadBody = z.object({ url: z.string().min(1) });
 const readBody = z.object({ signedURL: z.string().min(1) });
 const UPLOAD_STEP = "sign_upload";
@@ -92,6 +94,7 @@ export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileSt
           authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
       }),
     );
     const parsed = schema.safeParse(await response.json().catch(() => null));
@@ -255,7 +258,8 @@ export function createSupabaseLogoReader(
   return {
     on: true,
     origin: new URL(deps.url).origin,
-    signRead: async ({ bucket, path, seconds }) => sign({ bucket, path, seconds }),
+    signRead: async ({ bucket, path, seconds }) =>
+      sign({ bucket, path, seconds, signal: AbortSignal.timeout(timeoutMs) }),
     async read({ bucket, path, signal }): Promise<Uint8Array> {
       const { url } = await sign({ bucket, path, seconds: OWN_LINK_SECONDS, signal });
       // No key here, and no redirect: the link is all this call may use.

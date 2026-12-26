@@ -5,7 +5,8 @@
 - `tests/`: pgTAP tests for RLS, constraints and triggers. One assertion per acceptance line.
   `schema_rules.sql` (B176) reads the catalog: index starting with `business_id`, an index per
   foreign key, caller functions wrapped in `select` in RLS. `hot_query_plans.sql` checks the
-  named hot queries read through their index on seeded data
+  named hot queries read through their index on seeded data. `module_tables.sql` fails when a
+  function uses another module's table: call that module's function instead
 - Run them: `scripts/db-test.sh` (plain Postgres + pgTAP, no Docker; CI job `db` runs it). It
   makes a throwaway database, adds `scripts/db/supabase-stub.sql` (roles, `auth.uid()`,
   `auth.jwt()`), applies every migration and runs `pg_prove`. Needs a local Postgres superuser:

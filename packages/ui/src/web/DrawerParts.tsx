@@ -292,9 +292,14 @@ export function DrawerActions({ items }: DrawerActionsProps) {
   );
 }
 
-/** The one big number of a panel ("$185.00"). */
-export function DrawerAmount({ children }: { children: string }) {
-  return <p className="m-0 mb-2 text-heading-1 text-text-primary tabular-nums">{children}</p>;
+/** The one big number of a panel ("$185.00"), and a line about it that must be seen (B795). */
+export function DrawerAmount({ children, note }: { children: string; note?: string | null }) {
+  return (
+    <div className="mb-2 text-text-primary tabular-nums">
+      <p className="m-0 text-heading-1">{children}</p>
+      {note ? <p className="m-0 mt-1 text-body-small">{note}</p> : null}
+    </div>
+  );
 }
 
 export type DrawerPhotoProps = {

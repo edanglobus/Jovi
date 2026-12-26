@@ -9,6 +9,7 @@ import {
   businessClock,
   type Cents,
   closeShown,
+  dateTimeFormat,
   formatMoney,
   formatTime,
   type JobDetail,
@@ -84,7 +85,7 @@ function whenOf(
   if (dayOf(at, ctx.timeZone) === dayOf(ctx.now, ctx.timeZone)) {
     return today(time);
   }
-  const day = new Intl.DateTimeFormat(LOCALE, {
+  const day = dateTimeFormat(LOCALE, {
     month: "short",
     day: "numeric",
     timeZone: ctx.timeZone,

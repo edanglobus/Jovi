@@ -8,7 +8,7 @@ import type * as ExpoConstants from "expo-constants";
 import type * as ExpoDevice from "expo-device";
 import type * as ExpoNotifications from "expo-notifications";
 import { Platform } from "react-native";
-import type { PermissionStatus } from "./permission";
+import { type PermissionStatus, statusOf } from "./permission";
 import { PUSH_TAP, type PushDevice, unavailablePushDevice } from "./push-device";
 import { cappedThen } from "./step-cap";
 
@@ -27,9 +27,9 @@ function adapter(): PushDevice {
 
   return {
     status: async (): Promise<PermissionStatus> =>
-      (await Notifications.getPermissionsAsync()).status,
+      statusOf(await Notifications.getPermissionsAsync(), Platform.OS),
     ask: async (): Promise<PermissionStatus> =>
-      (await Notifications.requestPermissionsAsync()).status,
+      statusOf(await Notifications.requestPermissionsAsync(), Platform.OS),
     isRealPhone: () => isDevice,
     async setChannel(id, channel) {
       if (Platform.OS !== "android") return;

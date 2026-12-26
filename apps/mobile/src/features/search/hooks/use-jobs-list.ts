@@ -33,8 +33,9 @@ export function useJobsList(businessId: string, businesses: BusinessActions, fil
   });
   hadAnswer.current = list.data !== undefined;
   // Kept rows say 0, which would make their jobs late since 1970.
-  const readAt = useRef(0);
-  if (list.dataUpdatedAt > 0) readAt.current = list.dataUpdatedAt;
+  const lastRead = useRef(0);
+  if (list.dataUpdatedAt > 0) lastRead.current = list.dataUpdatedAt;
+  const readAt = lastRead.current;
 
   const refetch = () => {
     void zone.refetch();
@@ -63,7 +64,8 @@ export function useJobsList(businessId: string, businesses: BusinessActions, fil
   return {
     ctx,
     ...read,
-    readAt: new Date(readAt.current),
+    /** In ms, so the same read is the same value at each draw. */
+    readAt,
     /** The rows are of the filters before; the answer for these is still on its way. */
     isHeld: list.isPlaceholderData,
     state,

@@ -1,6 +1,6 @@
 // Close photo card (designs 268:9504 photo, 268:9584 did not load). Words in ../past-job.ts.
-import { LegacyButton as Button, radius, space, textStyles, themed } from "@jovi/ui";
-import { Image, Pressable, Text, View } from "react-native";
+import { LegacyButton as Button, PressArea, radius, space, textStyles, themed } from "@jovi/ui";
+import { Image, Text, View } from "react-native";
 import type { ClosePhotoCard as Card } from "../past-job";
 
 export function ClosePhotoCard({
@@ -29,14 +29,14 @@ export function ClosePhotoCard({
     <View style={styles.card}>
       <Text style={styles.headline}>{card.title}</Text>
       <Text style={styles.muted}>{card.takenLine}</Text>
-      <Pressable accessibilityRole="imagebutton" accessibilityLabel={card.hint} onPress={onOpen}>
+      <PressArea accessibilityRole="imagebutton" accessibilityLabel={card.hint} onPress={onOpen}>
         <Image
           source={{ uri: card.url }}
           style={styles.photo}
           resizeMode="cover"
           onError={() => onImageFailed(card.url)}
         />
-      </Pressable>
+      </PressArea>
       <Text style={styles.caption}>{card.hint}</Text>
     </View>
   );

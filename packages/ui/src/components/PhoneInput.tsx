@@ -3,11 +3,12 @@
 
 import { joinPhone, splitPhone, typedPhone } from "@jovi/shared";
 import { useState } from "react";
-import { I18nManager, Pressable, Text, View } from "react-native";
+import { I18nManager, Text, View } from "react-native";
 import { useColors } from "../look";
 import { CountrySheet, type CountryWords } from "./CountrySheet";
 import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
+import { DimmingPressable } from "./PressArea";
 
 export type PhoneInputProps = Omit<
   InputProps,
@@ -75,7 +76,7 @@ function CodeButton({ code, label, disabled, onPress }: CodeButtonProps) {
   // The chevron points to the start in right-to-left, so it turns the other way to point down.
   const turn = I18nManager.isRTL ? "-90deg" : "90deg";
   return (
-    <Pressable
+    <DimmingPressable
       role="button"
       aria-label={`${label}, +${code}`}
       aria-disabled={disabled}
@@ -87,6 +88,6 @@ function CodeButton({ code, label, disabled, onPress }: CodeButtonProps) {
       <View aria-hidden style={{ transform: [{ rotate: turn }] }}>
         <Icon name="chevron-forward" size={16} color={colors.fg.icon} />
       </View>
-    </Pressable>
+    </DimmingPressable>
   );
 }

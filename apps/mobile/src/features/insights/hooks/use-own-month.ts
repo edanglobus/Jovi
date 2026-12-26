@@ -1,10 +1,17 @@
 // My month's reads (B462): a month per employer, what is not settled there and when it will be. Rules in
 // ../my-month.ts and ../compare.ts.
-import { type BusinessActions, codeOf, isRefused, listHistoryMonths } from "@jovi/shared";
+import {
+  type BusinessActions,
+  codeOf,
+  isRefused,
+  listHistoryMonths,
+  orRefused,
+  unlessRefused,
+} from "@jovi/shared";
 import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, valueOrThrow } from "../../auth";
-import { useAppActive, useBusinessNames } from "../../shell";
+import { listStaleTime, useAppActive, useBusinessNames } from "../../shell";
 import { monthToAsk } from "../compare";
 import {
   employersOf,
@@ -58,8 +65,11 @@ export function useOwnMonth(userId: string, businesses: BusinessActions) {
   const settleUps = useQueries({
     queries: employers.map(({ id }) => ({
       queryKey: ["historyMonths", id],
-      queryFn: async () =>
-        valueOrThrow(await api.call(listHistoryMonths, { query: { businessId: id } })),
+      queryFn: () =>
+        orRefused(async () =>
+          valueOrThrow(await api.call(listHistoryMonths, { query: { businessId: id } })),
+        ),
+      staleTime: listStaleTime,
       enabled: isFront,
     })),
   });
@@ -79,7 +89,7 @@ export function useOwnMonth(userId: string, businesses: BusinessActions) {
     }),
     balances: byId((index) => balances[index]?.data?.cents ?? null),
     balanceErrors: byId((index) => errorOf(balances[index]?.error ?? null)),
-    settleUpOn: byId((index) => settleUps[index]?.data?.settleUp.nextOn ?? null),
+    settleUpOn: byId((index) => unlessRefused(settleUps[index]?.data)?.settleUp.nextOn ?? null),
   });
   return {
     page,

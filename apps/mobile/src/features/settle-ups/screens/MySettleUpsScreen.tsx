@@ -3,6 +3,7 @@
 import {
   Icon,
   IconButton,
+  PressArea,
   radius,
   StateCard,
   space,
@@ -11,7 +12,7 @@ import {
   useColors,
 } from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
@@ -64,7 +65,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
             <Text style={styles.headline}>{now.title}</Text>
             {now.since ? <Text style={styles.muted}>{now.since}</Text> : null}
           </View>
-          <Pressable
+          <PressArea
             accessibilityRole="button"
             accessibilityLabel={[now.label, now.amount, now.settleOn]
               .filter((part) => part !== null)
@@ -78,7 +79,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
             </View>
             {now.amount ? <Text style={styles.amount}>{now.amount}</Text> : null}
             <Icon name="chevron-forward" color={colors.legacy.inkFaint} />
-          </Pressable>
+          </PressArea>
         </View>
         <View style={styles.card}>
           <View style={styles.cardHead}>
@@ -94,7 +95,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
             </View>
           ) : (
             past.rows.map((row, index) => (
-              <Pressable
+              <PressArea
                 key={row.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${row.title}, ${row.period}, ${row.amount}`}
@@ -107,7 +108,7 @@ function MySettleUps({ businessId, userId }: { businessId: string; userId: strin
                 </View>
                 <Text style={styles.amount}>{row.amount}</Text>
                 <Icon name="chevron-forward" color={colors.legacy.inkFaint} />
-              </Pressable>
+              </PressArea>
             ))
           )}
         </View>

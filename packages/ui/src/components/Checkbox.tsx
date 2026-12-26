@@ -1,9 +1,10 @@
 // Phone Checkbox (Figma 287:36): the web's 16 box; the whole row, at least 44 by 44, is the target.
 import { type ComponentProps, useState } from "react";
-import { Pressable, type StyleProp, Text, View, type ViewStyle } from "react-native";
+import { type Pressable, type StyleProp, Text, View, type ViewStyle } from "react-native";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { Icon } from "./Icon";
+import { DimmingPressable } from "./PressArea";
 
 export type CheckboxProps = Omit<
   NativeProps<ComponentProps<typeof Pressable>>,
@@ -41,7 +42,7 @@ export function Checkbox({
     onCheckedChange?.(next);
   };
   return (
-    <Pressable
+    <DimmingPressable
       {...props}
       role="checkbox"
       aria-label={label}
@@ -62,6 +63,6 @@ export function Checkbox({
       {hideLabel ? null : (
         <Text className="shrink font-sans text-body text-text-primary">{label}</Text>
       )}
-    </Pressable>
+    </DimmingPressable>
   );
 }
