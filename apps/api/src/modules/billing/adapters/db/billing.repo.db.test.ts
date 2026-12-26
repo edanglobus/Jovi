@@ -3,6 +3,10 @@ import { randomUUID } from "node:crypto";
 import { paidFeatures } from "@jovi/shared";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../../../../app";
+import { createFakeEmailSender } from "../../../../integrations/email";
+import { createLogger } from "../../../../platform/logger";
+import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { startTestDb, type TestDb, untilWaiting } from "../../../../platform/testing";
 import { createBillingModule } from "../../index";
 
@@ -150,5 +154,61 @@ describe("billing: the keys", () => {
     const rows = await db.admin<{ key: string }[]>`select key from billing.features`;
 
     expect(rows.map((row) => row.key).sort()).toEqual([...paidFeatures].sort());
+  });
+});
+
+// B679. Spec: agent-os/specs/2026-12-25-2350-paid-features/b679.md
+describe("billing: the day is full", () => {
+  /** Today's address searches of all businesses are used up, and nobody was refused yet. */
+  async function fullDay() {
+    await db.admin`delete from platform.outbox where name = 'PaidFeatureDayFull'`;
+    await db.admin`delete from billing.usage_days where feature = 'address_search'`;
+    await db.admin`update billing.features set day_limit = 1 where key = 'address_search'`;
+    await db.admin`
+      insert into billing.usage_days (feature, day, used)
+      values ('address_search', (now() at time zone 'utc')::date, 1)`;
+  }
+  const ask = (businessId: string) => () =>
+    billing().take({ businessId, feature: "address_search", key: "full", as: "system" });
+  const events = () => db.admin`select 1 from platform.outbox where name = 'PaidFeatureDayFull'`;
+
+  it("Given the day is full, when more businesses ask, also at once, then there is still one event that day", async () => {
+    const businesses = [await newBusiness(), await newBusiness()];
+    await fullDay();
+    const started: Promise<string>[] = [];
+
+    await owner.begin(async (tx) => {
+      const [me] = await tx`select pg_backend_pid() as pid`;
+      await tx`select 1 from billing.usage_days where feature = 'address_search' for update`;
+      for (const businessId of businesses) {
+        started.push(ask(businessId)());
+        await untilWaiting(db.admin, me?.pid as number, started.length);
+      }
+    });
+    const outcomes = await Promise.all(started);
+
+    expect(outcomes).toEqual(["paused", "paused"]);
+    expect(await events()).toHaveLength(1);
+  });
+
+  it("Given `PaidFeatureDayFull`, when the app's outbox delivers it, then one email goes to `SUPPORT_EMAIL`", async () => {
+    const businessId = await newBusiness();
+    await fullDay();
+    const email = createFakeEmailSender();
+    const app = createApp({
+      logger: createLogger("fatal"),
+      errorReporter: createFakeErrorReporter(),
+      verifyToken: async () => {
+        throw new Error("no token in this test");
+      },
+      db: db.openDb(2),
+      email,
+      supportEmail: "support@jovi.test",
+    });
+    await ask(businessId)();
+
+    await app.outbox.deliverDue();
+
+    expect(email.sent.map((message) => message.to)).toEqual(["support@jovi.test"]);
   });
 });

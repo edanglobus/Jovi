@@ -167,7 +167,7 @@ describe("receipt email on a real database (B126)", () => {
       to: "maria@example.com",
       subject: "Your receipt from Lock Pros",
       senderName: "Lock Pros",
-      idempotencyKey: `receipt-${event?.id}`,
+      idempotencyKey: expect.stringMatching(new RegExp(`^receipt-${event?.id}-[0-9a-f]{16}$`)),
     });
     expect(receipts[0]?.text.startsWith("Thanks for choosing Lock Pros.")).toBe(true);
     expect(receipts[0]?.text).toContain("$370.00 paid");

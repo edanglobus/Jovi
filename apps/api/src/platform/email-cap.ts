@@ -63,6 +63,9 @@ export const emailCapOwner =
       return row?.owner ?? businessId;
     });
 
+/** A notice that can't wait, as `countNotice` counts it and its alert names it. */
+export type NoticeKind = "email_changed" | "paid_feature_full";
+
 export type EmailCap = ReturnType<typeof createEmailCap>;
 
 /** The day that is now, in UTC, and one counter of it. */
@@ -111,7 +114,7 @@ export function createEmailCap(deps: {
     if (await hasRoom(check("email_near_told", 1)))
       alert("email_daily_cap_near", "warn", { counted: NEAR, cap: COUNTED_EMAILS_PER_DAY });
   };
-  const tellTotal = async ({ check }: Today, kind: CountedEmail["kind"] | "email_changed") => {
+  const tellTotal = async ({ check }: Today, kind: CountedEmail["kind"] | NoticeKind) => {
     if (await hasRoom(check("email_full_told", 1)))
       alert("email_daily_cap_reached", "error", { kind, cap: COUNTED_EMAILS_PER_DAY });
   };
@@ -184,17 +187,18 @@ export function createEmailCap(deps: {
       if (held) throw new TryLater(held.at);
     },
     /**
-     * Counts a "your email was changed" notice, up to the total and the spare. Never throws and
-     * never holds it back: it warns a person whose account may be stolen.
+     * Counts a notice that can't wait, up to the total and the spare. Never throws and never holds
+     * it back: "your email was changed" warns a person whose account may be stolen, and "paid
+     * feature paused today" (B679) is no use tomorrow.
      */
-    countNotice: async (): Promise<void> => {
+    countNotice: async (kind: NoticeKind): Promise<void> => {
       const now = today();
       const limit = COUNTED_EMAILS_PER_DAY + EMAIL_SPARE_PER_DAY;
       try {
         const full = await rateLimits.take([now.check("email_total", limit)]);
-        await safely(() => (full ? tellTotal(now, "email_changed") : tellCounted(now)));
+        await safely(() => (full ? tellTotal(now, kind) : tellCounted(now)));
       } catch (error) {
-        logger.warn("email change notice not counted", { error });
+        logger.warn("email notice not counted", { kind, error });
       }
     },
     /**
