@@ -28,7 +28,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
   Limit: a key must come from code in `src/` that ran (then its word is there, whoever shows it), never from storage, the API or a package
-  (`packages/shared/src/insights/owner-insights.ts` is read too: its words load with Insights)
+  (`owner-insights.ts` and `returning-customers.ts` of `packages/shared/src/insights` are read too: name a new file of
+  words in the script, or the build stops)
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the

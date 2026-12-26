@@ -1030,6 +1030,17 @@ export const en = {
     other: "{count} estimates waiting",
   },
   "insights.waitingLine": "{amount}, {words}",
+  // Customers who come back (B465)
+  "insights.customersToCall": {
+    one: "{count} customer to call again",
+    other: "{count} customers to call again",
+  },
+  "insights.forNew": "{amount} for new",
+  "insights.backIn": "Back in {months} months",
+  "insights.callAgain": "Call again",
+  "insights.callAgainLine": "Used you twice or more, nothing in {months} months",
+  "insights.leavesList": "A customer leaves this list when you book them a job.",
+  "insights.firstOf": "The first {count} of {total}",
   // One tech
   "insights.techMonth": "{month}, {share}% share",
   "insights.techMonthNoSplit": "{month}, no split (owner)",
