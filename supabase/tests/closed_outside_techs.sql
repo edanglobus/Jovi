@@ -94,7 +94,7 @@ begin
   for one in
     select c.oid::regclass from pg_class c
      where c.relkind = 'r' and c.relnamespace::regnamespace::text in ('auth', 'identity', 'jobs', 'dispatch', 'ledger',
-       'customers', 'messaging', 'platform', 'audit', 'analytics', 'files', 'documents', 'billing', 'support')
+       'customers', 'messaging', 'platform', 'audit', 'analytics', 'files', 'documents', 'billing', 'support', 'connections')
   loop
     return query execute format('select %L, t.xmin || '' '' || to_jsonb(t)::text from %s t', one::text, one);
   end loop;

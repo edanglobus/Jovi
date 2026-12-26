@@ -65,5 +65,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Delete my account | A person deletes their own login and personal data. Not "erase", which the owner does to a member                                           | `deleteMyAccount`                              |
 | Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |
 | Paid feature      | A feature that costs us money each time. The plan, or a change for one business, says if it is on (B677)                                    | `PaidFeature`, `billing.features`              |
+| Connected app     | Another company's app a business or person can link, like Google Calendar                                                                   | `AppEntry`, `Integration`                      |
+| Connection        | One linked account at a connected app, of the whole business or of one person                                                               | `connections.connections`, `Connection`        |
 | Cents             | All money is a whole number of cents                                                                                                        | `Cents`, fields end in `Cents`                 |
 | Mint a session    | The API makes a real Supabase session for a person after its own check (ADR 0015); the app never does                                       |

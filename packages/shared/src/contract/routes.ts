@@ -1,6 +1,7 @@
 // Every route the API serves. Modules add a file here (jobs.ts) and spread its routes in.
 import { z } from "zod";
 import { analyticsRoutes } from "./analytics";
+import { connectionRoutes } from "./connections";
 import { customerRoutes } from "./customers";
 import { dispatchRoutes } from "./dispatch";
 import { dispatchPages } from "./dispatch-pages";
@@ -46,6 +47,7 @@ export const apiRoutes = [
   ...jobLinkRoutes,
   ...supportRoutes,
   ...invoiceRoutes,
+  ...connectionRoutes,
 ] as const;
 
 // Pages answer HTML, so they are not in apiRoutes or openapi.yaml (contract/page.ts, B125).

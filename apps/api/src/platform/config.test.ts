@@ -184,6 +184,8 @@ describe("APP_ENV and clear errors", () => {
       SENTRY_DSN: "https://key@sentry.io/1",
       API_DOCS: "on",
       GOOGLE_MAPS_API_KEY: "maps-key-value",
+      CONNECTIONS_KEY: `k1:${"sealing-key-value".repeat(2)}`,
+      INTEGRATIONS_OFF: "quo",
     });
     const summary = configSummary(config);
     expect(summary).toEqual({
@@ -199,15 +201,35 @@ describe("APP_ENV and clear errors", () => {
       publicApiUrl: false,
       supportEmail: false,
       maps: true,
+      connectionsKey: true,
+      integrationsOff: "quo",
       web: false,
       pooler: "transaction",
       poolSize: 5,
       rateLimits: "postgres",
     });
     expect(JSON.stringify(summary)).not.toMatch(
-      /hunter2|supabase\.co|aws-0|sentry\.io|maps-key-value/,
+      /hunter2|supabase\.co|aws-0|sentry\.io|maps-key-value|sealing-key/,
     );
   });
+});
+
+describe("CONNECTIONS_KEY", () => {
+  const secret = "a".repeat(32);
+  const load = (key: string) => () => loadConfig({ ...required, CONNECTIONS_KEY: key });
+
+  it("Given one or more id:secret keys, when the API starts, then it takes them", () => {
+    expect(load(`k1:${secret}`)).not.toThrow();
+    expect(load(`k2:${secret},k1:${secret}`)).not.toThrow();
+  });
+
+  it.each(["short:abc", secret, `k1:${secret},k1:${"b".repeat(32)}`, `k1:${secret},`])(
+    "Given a bad list, when the API starts, then it stops and doesn't print it",
+    (key) => {
+      expect(load(key)).toThrow("CONNECTIONS_KEY");
+      expect(load(key)).not.toThrow(secret);
+    },
+  );
 });
 
 describe("one list, same names", () => {

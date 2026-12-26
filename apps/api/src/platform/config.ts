@@ -73,6 +73,25 @@ const configFields = z.object({
   SUPABASE_PUBLISHABLE_KEY: optionalEnv(
     z.string().startsWith("sb_publishable_", "Must start with sb_publishable_"),
   ),
+  // Seals the keys of connected accounts (Google Calendar, Quo). Secret store. "id:secret", more with
+  // commas: the first seals, the others still open old ones, so it can be changed with no reconnecting.
+  // Not set: no app can be connected.
+  CONNECTIONS_KEY: optionalEnv(
+    z
+      .string()
+      .regex(
+        /^[a-z0-9]{1,16}:[A-Za-z0-9+/=_-]{32,}(,[a-z0-9]{1,16}:[A-Za-z0-9+/=_-]{32,})*$/,
+        "Must be id:secret, the secret at least 32 characters",
+      )
+      .refine((keys) => {
+        const ids = keys.split(",").map((entry) => entry.split(":")[0]);
+        return new Set(ids).size === ids.length;
+      }, "Two keys have the same id"),
+  ),
+  // Ids of connected apps to stop for now, with commas. Their waiting work waits; nothing is lost.
+  INTEGRATIONS_OFF: optionalEnv(
+    z.string().regex(/^[a-z][a-z0-9_]*(,[a-z][a-z0-9_]*)*$/, "Must be app ids with commas"),
+  ),
   // Folder of the owner web build (B107, ADR 0021). The image sets /app/web; not set (local dev,
   // tests): the API serves no web pages.
   WEB_DIR: optionalEnv(z.string().min(1)),
@@ -190,6 +209,8 @@ export const configSummary = (config: Config) => ({
   publicApiUrl: Boolean(config.PUBLIC_API_URL),
   supportEmail: Boolean(config.SUPPORT_EMAIL),
   maps: Boolean(config.GOOGLE_MAPS_API_KEY),
+  connectionsKey: Boolean(config.CONNECTIONS_KEY),
+  integrationsOff: config.INTEGRATIONS_OFF ?? "",
   web: Boolean(config.WEB_DIR),
   pooler: poolerMode(config.DATABASE_URL),
   poolSize: config.DB_MAX_CONNECTIONS,

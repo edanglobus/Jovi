@@ -463,6 +463,25 @@ begin
   end if;
 end
 $$;
+-- connections (integration base): the business's own account and a half-done sign in; no role reads
+-- them, only definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('connections.connections') is not null then
+    execute $q$insert into connections.connections
+                 (business_id, provider, vendor_account_id, shared_address, sealed_secret, connected_by)
+               select distinct on (m.business_id) m.business_id, 'iso_app', 'acct', false, 'v1.k1.x', m.user_id
+                 from identity.memberships m
+                where m.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')
+                order by m.business_id, m.user_id$q$;
+    execute $q$insert into connections.sign_ins (business_id, user_id, provider, state_hash, sealed_verifier)
+               select c.business_id, c.connected_by, 'iso_app',
+                      sha256(convert_to(c.business_id::text, 'UTF8')), 'v1.k1.x'
+                 from connections.connections c$q$;
+  end if;
+end
+$$;
 -- messaging.evening_summaries (B294): one sent day per business; no role reads it, only
 -- definer functions. Dynamic so a missing table fails its named check below.
 do $$
@@ -772,6 +791,18 @@ select is(
         'audit.record_settlement_export(uuid,uuid,integer)',
         'audit.record_tech_pay_export(uuid,integer)',
         'billing.give_back(uuid,text,text)', 'billing.take(uuid,text,text,integer)', -- B677
+        -- Integration base. No caller only: claim_renewal, mark_broken, mark_ok, open, reseal, save_renewal,
+        -- stop_renewal.
+        'connections.claim_renewal(uuid,integer)', 'connections.disconnect(uuid,uuid)',
+        'connections.list(uuid)', 'connections.mark_broken(uuid,integer,text)',
+        'connections.mark_ok(uuid)', 'connections.open(uuid)', 'connections.provider_of(uuid,uuid)',
+        'connections.refusal(uuid,boolean,text)', 'connections.reseal(uuid,text,text)',
+        'connections.save(uuid,text,boolean,text,jsonb)',
+        'connections.save_renewal(uuid,integer,text,timestamp with time zone)',
+        'connections.save_settings(uuid,uuid,jsonb)',
+        'connections.start_sign_in(uuid,text,boolean,text,bytea,text)',
+        'connections.stop_renewal(uuid,integer)',
+        'connections.take_sign_in(uuid,text,boolean,text,bytea)',
         'customers.by_id(uuid,uuid)', 'customers.edit(uuid,uuid,jsonb)',
         'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
