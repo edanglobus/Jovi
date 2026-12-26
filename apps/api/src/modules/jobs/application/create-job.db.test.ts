@@ -78,6 +78,13 @@ async function ownerAndAnn() {
     },
   );
   expect(joined.status).toBe(200);
+  // An offer's distance is measured only while location is on for her (B802).
+  const turnedOn = await send(db.app(), owner, "POST", "/v1/members/location", {
+    businessId,
+    userId: annId,
+    locationOn: true,
+  });
+  expect(turnedOn.status).toBe(200);
   const ann = (await db.tokenFor(annId)).bearer;
 
   const [type] = await db.admin<{ id: string }[]>`

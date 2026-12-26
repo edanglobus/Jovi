@@ -640,11 +640,11 @@ export const en = {
   "techJob.handBack.done": "Job given back. The office can send it again.",
   // Location at status moves (B87). Design: new-account-access-and-roles Permissions / Location.
   // V0 sends one point per move, no tracking: the text says only that (needs-edan #169).
-  "techJob.location.title": "Share your location while on a job",
+  "techJob.location.title": "Share your location for jobs",
   "techJob.location.body":
-    "When you tap “On my way”, we save for {business} where you were at that moment or up to 15 seconds before. When you tap “I've arrived”, we save where you are. Nothing in between. You can say no and still do the job.",
-  "techJob.location.onlyJobs": "Only during jobs",
-  "techJob.location.onlyJobsBody": "Never off the clock",
+    "When you tap “On my way”, we save for {business} where you were at that moment or up to 15 seconds before. When you tap “I've arrived”, we save where you are. When a job offer shows, we use where you are to say how far it is, and don't save it. You can say no and still do the job.",
+  "techJob.location.onlyJobs": "Only while the app is open",
+  "techJob.location.onlyJobsBody": "Never in the background",
   "techJob.location.turnOff": "You can turn it off",
   "techJob.location.turnOffBody": "In Me, or in your phone's settings",
   "techJob.location.notNow": "Don't share",
@@ -660,6 +660,8 @@ export const en = {
   // Me, a row for each business that turned location on for the person (B802).
   "techJob.location.row": "Location for {business}",
   "techJob.location.shared": "Shared",
+  "techJob.location.notSaved": "That didn't save. Try again.",
+  "techJob.location.notAsked": "This business doesn't ask for your location.",
   "techJob.location.notShared": "Not shared",
   "close.title": "Close the job",
   "close.paid": "Customer paid",

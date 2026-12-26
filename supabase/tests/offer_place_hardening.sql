@@ -51,6 +51,8 @@ insert into identity.memberships (business_id, user_id, role_id, active) values
   ('00000000-0000-0000-0000-00000020900a', '00000000-0000-0000-0000-0000002090a4', '00000000-0000-0000-0000-0000002090ae', true),
   ('00000000-0000-0000-0000-00000020900a', '00000000-0000-0000-0000-0000002090a7', '00000000-0000-0000-0000-0000002090af', true),
   ('00000000-0000-0000-0000-00000020900b', '00000000-0000-0000-0000-0000002090b0', '00000000-0000-0000-0000-0000002090bd', true);
+-- An offer's distance is measured only while location is on (B802).
+update identity.memberships set location_on = true;
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000002090e1', '00000000-0000-0000-0000-00000020900a', 'car_lockout', 'Car lockout', 'car', 30);
 insert into customers.customers (id, business_id, phone, name, last_address, job_count) values

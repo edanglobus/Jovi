@@ -1,6 +1,8 @@
 -- A tech closes their own job without tapping Arrived (B803): On my way and Arrived help, they are not a must.
 -- Spec: agent-os/specs/2026-12-26-2300-location-per-tech
 
+set local lock_timeout = '5s';
+
 -- `sees_all` no longer matters. It stays: the callers are the same, and the API still running uses them.
 create or replace function jobs.can_close_done(status text, sees_all boolean) returns boolean
 language sql immutable set search_path = '' as $$
@@ -17,6 +19,9 @@ language sql stable set search_path = '' as $$
                      and j.tech_id = done.user_id)
           and not platform.person_can(done.user_id, done.business_id, 'job.view_all'))
 $$;
+
+comment on function jobs.close_tells_customer(text) is
+  'Was the job closed from Arrived? Asked only by jobs.close_asks_review, which decides on the review request.';
 
 -- From 20261219101000, now it asks the rule itself: a trigger's `when` can't read the job.
 create or replace function jobs.plan_review_request() returns trigger

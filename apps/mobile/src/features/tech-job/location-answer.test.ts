@@ -52,6 +52,21 @@ describe("the answer on the phone", () => {
   });
 });
 
+describe("an answer that can't be saved", () => {
+  it("Given a yes, when a no can't be saved, then it says so, the no counts and the yes is gone", async () => {
+    const full = storage();
+    await locationAnswers(full, "ann", "z").save(true);
+    const locked = { ...full, setItem: async () => Promise.reject(new Error("locked")) };
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const isSaved = await locationAnswers(locked, "ann", "z").save(false);
+
+    expect(isSaved).toBe(false);
+    expect(await locationAnswers(locked, "ann", "z").read()).toEqual({ shares: false, at: 0 });
+    expect(full.kept.size).toBe(0);
+  });
+});
+
 describe("a place the phone already had", () => {
   it("Given a yes said a moment ago, then a place from before it is not used; once the yes is older than such a place, it is", async () => {
     const read = async () => ({ shares: true, at: NOW });

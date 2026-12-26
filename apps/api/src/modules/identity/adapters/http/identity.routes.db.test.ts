@@ -1205,8 +1205,20 @@ describe("GET /v1/me/businesses", () => {
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await response.json()).toEqual({
       businesses: [
-        { id: a.businessId, name: "Alpha Locks", owner: true, features: ON_AT_START },
-        { id: b.businessId, name: "Beta Keys", owner: false, features: ON_AT_START },
+        {
+          id: a.businessId,
+          name: "Alpha Locks",
+          owner: true,
+          features: ON_AT_START,
+          locationOn: false,
+        },
+        {
+          id: b.businessId,
+          name: "Beta Keys",
+          owner: false,
+          features: ON_AT_START,
+          locationOn: false,
+        },
       ],
     });
   });
@@ -1295,7 +1307,13 @@ describe("GET /v1/me/businesses paid features (B677)", () => {
     for (const response of answers) {
       expect(response.status, await response.clone().text()).toBe(200);
       const [line] = await listOf(response);
-      expect(Object.keys(line ?? {}).sort()).toEqual(["features", "id", "name", "owner"]);
+      expect(Object.keys(line ?? {}).sort()).toEqual([
+        "features",
+        "id",
+        "locationOn",
+        "name",
+        "owner",
+      ]);
       expect(line).toMatchObject({ id: s.businessId, features: ON_AT_START });
     }
   });
@@ -1472,8 +1490,14 @@ describe("a tech owns their own business on the real database", () => {
     expect(techActions).not.toContain("team.manage");
     expect(list.status, await list.clone().text()).toBe(200);
     expect(await listOf(list)).toEqual([
-      { id: aId, name: "Alpha Locks", owner: true, features: ON_AT_START },
-      { id: b.businessId, name: "Beta Keys", owner: false, features: ON_AT_START },
+      { id: aId, name: "Alpha Locks", owner: true, features: ON_AT_START, locationOn: false },
+      {
+        id: b.businessId,
+        name: "Beta Keys",
+        owner: false,
+        features: ON_AT_START,
+        locationOn: false,
+      },
     ]);
   });
 });

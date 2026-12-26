@@ -1,6 +1,8 @@
 -- Location is off for everyone, and the owner turns it on per tech (B802). An accepted job says if On my
 -- way will email the customer (B804). Spec: agent-os/specs/2026-12-26-2300-location-per-tech
 
+set local lock_timeout = '5s';
+
 -- A member may read their own: the app asks them for their location only while it is on.
 alter table identity.memberships add column location_on boolean not null default false;
 insert into audit.columns (table_name, column_name, personal) values
@@ -32,8 +34,61 @@ language sql stable set search_path = '' as $$
                     and m.active and m.deleted_at is null and m.location_on)
 $$;
 
--- Door for jobs.work_view: would an email reach this customer? An address is saved and they did not
--- unsubscribe, as messaging.on_the_way_email checks. Granted to no one.
+-- Turned off, leaving or erased ends it: who comes back starts with location off.
+create function identity.end_location() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.location_on := false;
+  return new;
+end
+$$;
+create trigger end_location before update of active on identity.memberships
+  for each row when (old.active and not new.active) execute function identity.end_location();
+
+-- From 20261215231000, now it measures only while location is on.
+create or replace function dispatch.offer_point(business uuid, job uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  mine dispatch.job_offers;
+  place jsonb;
+  counted integer;
+begin
+  if not platform.can(offer_point.business, 'job.accept') then
+    raise exception 'only someone who accepts jobs has offers'
+      using errcode = 'insufficient_privilege';
+  end if;
+  select * into mine from dispatch.job_offers o
+   where o.job_id = offer_point.job and o.business_id = offer_point.business
+     and o.tech_id = auth.uid() and o.answer is null;
+  if mine.id is null or jobs.dispatch_view(offer_point.business, offer_point.job) is null then
+    return jsonb_build_object('outcome', 'not_found');
+  end if;
+  -- Turned off since the phone read its list: not measured.
+  if not identity.location_on(offer_point.business, auth.uid()) then
+    return jsonb_build_object('outcome', 'found', 'point', null);
+  end if;
+  place := jobs.offer_place(offer_point.business, offer_point.job);
+  if place is null then
+    return jsonb_build_object('outcome', 'found', 'point', null);
+  end if;
+  -- One atomic take: a full count of this sending updates nothing, so no row comes back.
+  insert into dispatch.offer_measures as m (business_id, offer_id, sent_at, hits)
+  values (mine.business_id, mine.id, mine.sent_at, 1)
+  on conflict (business_id, offer_id) do update
+     set hits = case when m.sent_at = excluded.sent_at then m.hits + 1 else 1 end,
+         sent_at = excluded.sent_at
+   where m.sent_at <> excluded.sent_at or m.hits < 10
+  returning m.hits into counted;
+  if counted is null then
+    return jsonb_build_object('outcome', 'rate_limited');
+  end if;
+  return jsonb_build_object('outcome', 'found', 'point',
+    jsonb_build_object('lat', place -> 'lat', 'lng', place -> 'lng'));
+end
+$$;
+
+-- Door for jobs.work_view: would an email reach this customer? Theirs is saved, they did not unsubscribe, and
+-- the business has the postal address every customer email needs (composeCustomerEmail). Granted to no one.
 create function messaging.reaches_customer(business uuid, customer uuid) returns boolean
 language sql stable set search_path = '' as $$
   select coalesce(
@@ -41,7 +96,8 @@ language sql stable set search_path = '' as $$
                          where s.business_id = reaches_customer.business
                            and s.email_hash = messaging.email_hash(e.email))
        from (select customers.email_of(reaches_customer.business, reaches_customer.customer) as email) e
-      where e.email is not null), false)
+      where e.email is not null
+        and jsonb_typeof(identity.business_for_email(reaches_customer.business) -> 'address') = 'object'), false)
 $$;
 
 -- From 20261227010100, now with location_on.

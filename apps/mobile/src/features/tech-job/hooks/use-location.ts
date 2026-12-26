@@ -9,14 +9,14 @@ import { phoneLocation } from "./phone-location";
 export function useLocation() {
   const userId = useSignedIn()?.userId ?? "";
   // Not read yet, or the read failed: off.
-  const businesses = (useBusinessNames(userId, userId !== "") ?? []).filter(
-    ({ locationOn }) => locationOn === true,
-  );
+  const names = useBusinessNames(userId, userId !== "");
+  const businesses = (names ?? []).filter(({ locationOn }) => locationOn === true);
   const find = (businessId: string) => businesses.find(({ id }) => id === businessId);
   const answers = (businessId: string) => locationAnswers(deviceStorage, userId, businessId);
   return {
     /** The businesses that turned it on for the person. */
     businesses,
+    isRead: names !== undefined,
     isOn: (businessId: string) => find(businessId) !== undefined,
     /** For the location page, which only shows when it is on. */
     nameOf: (businessId: string) => find(businessId)?.name ?? "",

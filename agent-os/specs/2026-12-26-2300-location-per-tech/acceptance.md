@@ -23,6 +23,8 @@
 - [x] Given the phone refuses, when Continue without is tapped, then it counts as no
 - [x] Given two businesses, then an answer to one is not an answer to the other
 - [x] Given the note can't be read, then nothing is asked, read or sent
+- [x] Given the page from Me, when the answer can't be saved, then it says so and an old yes no longer counts
+- [x] Given location is off, then an offer shows no miles and nothing is read
 - [x] Given Me, then a row shows for each business that has it on, with Shared or Not shared, and opens the page to change it
 - [x] Given a tech's page, then the owner's switch is saved with Save
 - [x] Given an accepted or on the way job, then Close job shows under it for who may close; at Arrived it is the main button

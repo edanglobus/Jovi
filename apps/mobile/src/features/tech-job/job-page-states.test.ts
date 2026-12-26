@@ -231,7 +231,7 @@ describe("Location", () => {
       { id: B, name: "Bob Locks", locationOn: true },
     ];
   });
-  const TITLE = "Share your location while on a job";
+  const TITLE = "Share your location for jobs";
   const NO_POINT = { businessId: A, status: "on_the_way", techId: expect.any(String) };
 
   it("Given On my way for the first time, then the explainer shows its title, words, both points, Continue and Don't share from v4 parts", async () => {
@@ -243,9 +243,9 @@ describe("Location", () => {
     expect(page.words()).toEqual(
       expect.arrayContaining([
         TITLE,
-        "When you tap “On my way”, we save for Key Pro where you were at that moment or up to 15 seconds before. When you tap “I've arrived”, we save where you are. Nothing in between. You can say no and still do the job.",
-        "Only during jobs",
-        "Never off the clock",
+        "When you tap “On my way”, we save for Key Pro where you were at that moment or up to 15 seconds before. When you tap “I've arrived”, we save where you are. When a job offer shows, we use where you are to say how far it is, and don't save it. You can say no and still do the job.",
+        "Only while the app is open",
+        "Never in the background",
         "You can turn it off",
         "In Me, or in your phone's settings",
         "Continue",

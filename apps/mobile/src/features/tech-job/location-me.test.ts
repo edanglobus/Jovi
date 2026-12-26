@@ -105,12 +105,30 @@ describe("the page from Me", () => {
     const page = await openPage();
     await page.press("Continue");
     const words = page.words();
-    await page.press("Open Settings");
     await page.press("Continue without");
 
     expect(words).toContain("Location is off");
-    expect(seen.openSettings).toHaveBeenCalledTimes(1);
     expect(seen.kept.get(noteOf(A))).toBe("no");
     expect(seen.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given the phone refuses, when Open Settings is pressed, then the page closes and the yes stays", async () => {
+    phone.ask = "denied";
+    const page = await openPage();
+    await page.press("Continue");
+    await page.press("Open Settings");
+
+    expect(seen.openSettings).toHaveBeenCalledTimes(1);
+    expect(seen.kept.get(noteOf(A))).toMatch(/^yes\./);
+    expect(seen.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("Given a business that has it off, or is not read yet, then the page asks nothing", async () => {
+    seen.names = [{ id: A, name: "Key Pro", locationOn: false }];
+    const off = (await openPage()).canPress("Continue");
+    await leave();
+    seen.names = undefined;
+
+    expect([off, (await openPage()).canPress("Continue")]).toEqual([false, false]);
   });
 });

@@ -39,7 +39,16 @@ vi.mock("../auth", async () => ({
 }));
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../my-schedule", () => ({ scheduleKey: ["mySchedule"] }));
-vi.mock("./hooks/phone-location", () => ({ phoneLocation: { status: async () => "denied" } }));
+const phone = vi.hoisted(() => ({ status: "denied", reads: 0 }));
+vi.mock("./hooks/phone-location", () => ({
+  phoneLocation: {
+    status: async () => phone.status,
+    current: async () => {
+      phone.reads += 1;
+      return { lat: 30.5, lng: -97.7 };
+    },
+  },
+}));
 
 const LOCKED = "Accept to see the address and phone number.";
 const GONE = "This offer is no longer open";
@@ -64,6 +73,7 @@ const isBefore = (page: Page, first: string, second: string) => {
 beforeEach(async () => {
   await start("2026-12-22T15:41:00.000Z");
   seen.businesses = { [A]: TECH };
+  Object.assign(phone, { status: "denied", reads: 0 });
 });
 afterEach(async () => {
   await leave();
@@ -71,6 +81,27 @@ afterEach(async () => {
 });
 
 describe("Offer page", () => {
+  // Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B802)
+  it("Given the business turned location on and the tech said yes, then the page says how far; given it is off, then nothing is read or sent", async () => {
+    phone.status = "granted";
+    seen.kept.set(`jovi.location.${seen.userId}.${A}`, "yes.0");
+    const measure = { measureOfferDistance: () => good({ miles: 2.4 }) };
+    const seenAs: [number, number, boolean][] = [];
+    for (const locationOn of [true, false]) {
+      seen.names = [{ id: A, name: "Key Pro", locationOn }];
+      phone.reads = 0;
+      const { page, api } = await openOffer(measure);
+      const asked = api.asked("measureOfferDistance").length;
+      seenAs.push([phone.reads, asked, page.text().includes("2.4 mi")]);
+      await leave();
+    }
+
+    expect(seenAs).toEqual([
+      [1, 1, true],
+      [0, 0, false],
+    ]);
+  });
+
   it('Given an open offer, then the page shows Job offer, the job type as its heading, its line and "Accept to see the address and phone number.", with Pass and Accept job, all from v4 parts', async () => {
     const { page } = await openOffer({}, { scheduledAt: null, urgent: true });
 

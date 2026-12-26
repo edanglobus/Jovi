@@ -1,6 +1,6 @@
 // Location before "On the way" (B87, B802): the explainer, and what shows when it is off. They look like "Don't
 // miss a job". The decisions are in ../status-point.ts.
-import { Button, GroupCard, ListRow, SheetPage } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, SheetPage } from "@jovi/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { CheckRow } from "../../shell";
@@ -15,10 +15,12 @@ interface ExplainerProps {
   /** The business that turned it on. */
   business: string;
   busy: boolean;
+  /** From Me, the answer could not be saved. */
+  problem?: string | null;
   onAnswer: (answer: "continue" | "not_now") => void;
 }
 
-export function LocationExplainer({ business, busy, onAnswer }: ExplainerProps) {
+export function LocationExplainer({ business, busy, problem, onAnswer }: ExplainerProps) {
   return (
     <SheetPage
       title={t("techJob.location.title")}
@@ -26,6 +28,7 @@ export function LocationExplainer({ business, busy, onAnswer }: ExplainerProps) 
       {...useInsets()}
       footer={
         <>
+          {problem ? <FormNote tone="error">{problem}</FormNote> : null}
           <Button loading={busy} onPress={() => onAnswer("continue")}>
             {t("techJob.location.continue")}
           </Button>

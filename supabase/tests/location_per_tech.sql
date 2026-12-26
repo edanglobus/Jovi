@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-26-2300-location-per-tech
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(19);
 
 create function pg_temp.id(tag text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-000000802' || tag)::uuid
@@ -65,6 +65,9 @@ select pg_temp.act_as('a00');
 select is(pg_temp.team_says(), 'false', 'Given a new member, then location is off');
 
 select pg_temp.act_as('a01');
+select is(pg_temp.told('0c1'), 'false', 'Given a business with no postal address, then no email goes out, so not');
+update identity.businesses set address_street = '5 Oak St', address_city = 'Austin', address_region = 'TX',
+       address_postal_code = '78701', address_country = 'US' where id = pg_temp.id('00a');
 select is(pg_temp.told('0c1'), 'true', 'Given an accepted job whose customer has an email, then they will be told');
 select is(pg_temp.told('0c2'), 'false', 'Given no email, then not');
 select is(jobs.move_status(pg_temp.id('00a'), pg_temp.id('0c1'), 'on_the_way', 40.1, -74, 5) ->> 'outcome', 'moved',
@@ -98,6 +101,11 @@ insert into messaging.email_suppressions (business_id, email_hash)
 select pg_temp.act_as('a01');
 select is(pg_temp.told('0c3'), 'false', 'Given the customer unsubscribed, then they will not be told');
 
+select pg_temp.act_as('a00');
+select pg_temp.turn('a01', true);
+update identity.memberships set active = false where user_id = pg_temp.id('a01');
+update identity.memberships set active = true where user_id = pg_temp.id('a01');
+select is(pg_temp.team_says(), 'false', 'Given a tech who was turned off and is back, then location is off again');
 select is(
   (select count(*)::integer from unnest(array['anon', 'authenticated', 'service_role', 'jovi_api']) r
     cross join unnest(array['identity.location_on(uuid,uuid)', 'messaging.reaches_customer(uuid,uuid)']) f

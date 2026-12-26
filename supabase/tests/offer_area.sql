@@ -51,6 +51,8 @@ insert into identity.memberships (business_id, user_id, role_id, active) values
   ('00000000-0000-0000-0000-00000016200a', '00000000-0000-0000-0000-0000001620a4', '00000000-0000-0000-0000-0000001620ae', true),
   ('00000000-0000-0000-0000-00000016200a', '00000000-0000-0000-0000-0000001620a7', '00000000-0000-0000-0000-0000001620af', true),
   ('00000000-0000-0000-0000-00000016200b', '00000000-0000-0000-0000-0000001620b0', '00000000-0000-0000-0000-0000001620bd', true);
+-- An offer's distance is measured only while location is on (B802).
+update identity.memberships set location_on = true;
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000001620e1', '00000000-0000-0000-0000-00000016200a', 'car_lockout', 'Car lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000001620e3', '00000000-0000-0000-0000-00000016200b', 'rekey', 'Rekey', 'key', 60);
