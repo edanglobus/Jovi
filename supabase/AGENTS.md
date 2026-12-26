@@ -193,7 +193,9 @@
   `messaging.evening_summary` (`jovi_api`, door `jobs.day_summary` granted to no one, day marked
   in `messaging.evening_summaries`) and pushes the words. `give-up-exports` (`7-57/10 * * * *`, B173)
   runs `analytics.give_up_exports()`: `building` exports past 60 minutes become `failed`, filters
-  cleared (a parked or dropped item never ends them). One-off timed sends are queue items, not cron
+  cleared (a parked or dropped item never ends them). `erase-closed-outside-techs` (`11 4 * * *`, B714)
+  runs `identity.erase_closed_outside_techs(500)`, granted to no one: 30 days after a business closed, its
+  outside techs are erased as a removal by hand does. One-off timed sends are queue items, not cron
   jobs (B201): SQL inserts into `platform.queue` directly (no requester, no `queue_kinds` row) with
   `run_at` as the schedule. Remove a job with `cron.unschedule(name)` (stubbed). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
@@ -346,7 +348,10 @@
   `edit_outside_tech`, `remove_outside_tech` for `jovi_api`, each right live). Read a name with
   `identity.member_name`, never from `identity.users`. They are in no list built from memberships, and
   `messaging.record` writes them no notice. New ones come only from `identity.outside_tech_to_send`,
-  granted to no one: it checks no right, so its caller must
+  granted to no one: it checks no right, so its caller must.
+  They can't be a member (B714): `memberships_login_fkey` refuses them (23503) for every role. A business
+  closed for 30 days loses their names and phones (cron above). The time counts from `businesses.deleted_at`,
+  so an undo of a close sets it to null and never reads `identity.closed_businesses`, which keeps the first close
 - Job links (B653, ADR 0024): `dispatch.job_links` is one row per link, the token only as SHA-256 (RLS on, no
   policy; `dispatch.send_link`, `renew_link`, their `_again` for a repeat of a key, `job_links_of` and `stop_link`
   for `jovi_api`, rights live). The offer decides: write `job_offers.answer` and the trigger `end_links_with_offer`

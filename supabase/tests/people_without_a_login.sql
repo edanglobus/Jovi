@@ -3,9 +3,10 @@
 -- The rows of before the migration: outside-techs.repo.db.test.ts, which runs it on saved members.
 -- The outside techs here are made with identity.outside_tech_to_send. Until it exists they get a
 -- made-up id, so each line fails by itself.
+-- B714: the key that keeps them out of identity.memberships (agent-os/specs/2026-12-26-1130-outside-techs-erased).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(15);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b652 people ' || name)::uuid $$;
@@ -216,6 +217,62 @@ select results_eq(
      order by n$$,
   $$values ('member', 'true'), ('outside tech', 'false'), ('unknown', 'false')$$,
   'Given a member, an outside tech and an unknown id, when it is asked who has a login, then only the member has'
+);
+
+-- B714: a membership needs a login
+
+-- result_of, run as a role. The role goes back with the rest.
+create function pg_temp.result_as(as_role text, statement text) returns text language sql as $$
+  select pg_temp.result_of(format('do %L', format('begin set local role %I; %s; end', as_role, statement)))
+$$;
+
+select results_eq(
+  $$select who, person, pg_temp.result_as(role_name, format(
+             'insert into identity.memberships (business_id, user_id, role_id) values (%L, %L, %L)', pg_temp.id('a'), person_id, pg_temp.id('tech')))
+      from saved, (values (1, 'database owner', current_user::text collate "default"), (2, 'service_role', 'service_role')) r(n, who, role_name),
+           lateral (values (1, 'no login', otis), (2, 'login', pg_temp.id('bob'))) p(m, person, person_id)
+     order by n, m$$,
+  $$values ('database owner', 'no login', '23503 memberships_login_fkey'), ('database owner', 'login', 'worked'),
+           ('service_role', 'no login', '23503 memberships_login_fkey'), ('service_role', 'login', 'worked')$$,
+  'Given a person with no login, when a membership is saved for them by the database owner or `service_role`, then 23503 by `memberships_login_fkey`'
+);
+
+select is(
+  (select pg_temp.result_of(format('update identity.memberships set user_id = %L where user_id = %L', otis, pg_temp.id('ann'))) from saved),
+  '23503 memberships_login_fkey',
+  'Given a member, when their membership is changed to a person with no login, then 23503'
+);
+
+-- Ivy makes a business of her own, then joins business a by invite.
+insert into auth.users (id, phone, phone_confirmed_at) values (pg_temp.id('ivy'), '+15556520007', now());
+insert into identity.users (id, phone, name) values (pg_temp.id('ivy'), '+15556520007', 'Ivy');
+insert into identity.invites (business_id, phone, name, tech_percent, token_hash, expires_at, invited_by) values
+  (pg_temp.id('a'), '+15556520007', 'Ivy', 35, sha256('b714 ivy'), now() + interval '7 days', pg_temp.id('olive'));
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('ivy'), 'role', 'authenticated')::text, true);
+create temp table ivy as
+  select pg_temp.value_of(format('select identity.create_business(%L, %L, %L, 40::smallint) ->> %L',
+                                 pg_temp.id('ivy locks'), 'Ivy Locks', 'America/New_York', 'outcome')) as made;
+alter table ivy add column joined text;
+update ivy set joined = pg_temp.value_of(format('select identity.join_invite(sha256(%L)) ->> %L', 'b714 ivy', 'outcome'));
+select set_config('request.jwt.claims', '', true);
+-- The key is read too: without it this line says nothing.
+select results_eq(
+  $$select exists (select 1 from pg_constraint where conrelid = 'identity.memberships'::regclass and conname = 'memberships_login_fkey'),
+           made, joined,
+           (select array_agg(r.key order by r.key) from identity.memberships m join identity.roles r on r.id = m.role_id
+             where m.user_id = pg_temp.id('ivy') and m.active and m.deleted_at is null)
+      from ivy$$,
+  $$values (true, 'created', 'joined', array['owner', 'technician'])$$,
+  'Given a person with a login, when they make a business or join by invite, then it works as before'
+);
+
+select results_eq(
+  $$select conname::text collate "default", convalidated, pg_get_constraintdef(oid) from pg_constraint
+     where conrelid = 'identity.memberships'::regclass and conname in ('memberships_login_fkey', 'memberships_user_id_fkey')
+     order by conname$$,
+  $$values ('memberships_login_fkey', true, 'FOREIGN KEY (user_id) REFERENCES identity.users(login_id)'),
+           ('memberships_user_id_fkey', true, 'FOREIGN KEY (user_id) REFERENCES identity.users(id)')$$,
+  'Given the keys, when `pg_constraint` is read, then `memberships_login_fkey` is validated and `memberships_user_id_fkey` is still there'
 );
 
 select * from finish();
