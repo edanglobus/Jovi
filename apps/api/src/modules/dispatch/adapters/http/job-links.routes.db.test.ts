@@ -695,6 +695,31 @@ describe("permissions", () => {
     expect([await rowsOf(first.jobId), await rowsOf(second.jobId)]).toEqual(before);
   });
 
+  it("Given `job.assign` without `team.manage`, or the other way round, when a new link is asked or repeated, then 403, also when only the caller's token lacks one", async () => {
+    for (const right of ["team.manage", "job.assign"] as const) {
+      const { s, jobId, linkId } = await sentOnce();
+      // They hold both in a second business, so only a check for this one refuses.
+      const other = {
+        id: randomUUID(),
+        name: "Second Shop",
+        timeZone: "America/Chicago",
+        tradePack: "locksmith",
+      };
+      await ok(call(s.owner, "POST", "/v1/businesses", other), 201);
+      await takeRights(s, right);
+      const lacking = { ...s, owner: await freshToken(s.owner) };
+      // Given back after the token was made: the database would say yes.
+      await db.admin`
+        update identity.role_permissions set deleted_at = null
+         where business_id = ${s.businessId} and permission_key = ${right}`;
+      const before = await rowsOf(jobId);
+
+      expect(await codeOf(renew(lacking, jobId, linkId)), right).toBe("403 permission_denied");
+      expect(await rowsOf(jobId)).toEqual(before);
+      await ok(renew(s, jobId, linkId), 201);
+    }
+  });
+
   it("Given a right taken away after the token was made, when any route is called, or a send is repeated, then 403", async () => {
     const { s, jobId, who, key, linkId } = await sentOnce();
     await takeRights(s, "job.assign", "team.manage");

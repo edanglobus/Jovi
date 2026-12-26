@@ -3,7 +3,7 @@
 -- job-link.page.test.ts. Two calls at once: job-link-page.repo.db.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b654 page ' || name)::uuid $$;
@@ -479,6 +479,28 @@ select results_eq(
   'Given a new link was made after Accept, or the owner changed the share, when the job is taken back, then the job still has what it had before Accept'
 );
 
+-- Each step: what the page keeps saying, and what a second Accept answers.
+select pg_temp.jobs(array['now'], 35::smallint), pg_temp.send('now', 'now-1');
+create temp table now_said (n int, step text, answer jsonb);
+insert into now_said values (1, 'waiting', pg_temp.page('now-1', 'phone')), (2, 'accept', pg_temp.accept('now-1'));
+select pg_temp.as_olive(format('select jobs.set_job_percent(%L, %L, 60::smallint)', pg_temp.id('a'), pg_temp.id('now')));
+insert into now_said values (3, 'changed', pg_temp.page('now-1', 'phone')), (4, 'accept again', pg_temp.accept('now-1'));
+select pg_temp.as_olive(format('select jobs.set_job_percent(%L, %L, 0::smallint)', pg_temp.id('a'), pg_temp.id('now')));
+insert into now_said values (5, 'nothing', pg_temp.page('now-1', 'phone'));
+select pg_temp.as_olive(format('select jobs.set_job_percent(%L, %L, null)', pg_temp.id('a'), pg_temp.id('now')));
+update identity.outside_techs set tech_percent = 50 where user_id =
+  (select tech_id from jobs.jobs where id = pg_temp.id('now'));
+insert into now_said values (6, 'cleared', pg_temp.page('now-1', 'phone'));
+update jobs.job_types set tech_percent = 25 where id = pg_temp.id('type');
+insert into now_said values (7, 'cleared, type has one', pg_temp.page('now-1', 'phone'));
+update jobs.job_types set tech_percent = null where id = pg_temp.id('type');
+select results_eq(
+  $$select step, answer ->> 'state', (answer -> 'facts' ->> 'tech_percent')::int from now_said order by n$$,
+  $$values ('waiting', 'waiting', 55), ('accept', 'taken', 55), ('changed', 'taken', 60), ('accept again', 'taken', 60),
+           ('nothing', 'taken', 0), ('cleared', 'taken', 50), ('cleared, type has one', 'taken', 25)$$,
+  'Given the owner changed the share after Accept, or cleared it, when the page loads or Accept is pressed again, then it shows the percent the job has now, or the one a close would use; before Accept it shows the link''s'
+);
+
 -- Rules around it
 
 create temp table page_doors (n int, name text, statement text);
@@ -499,13 +521,15 @@ select results_eq(
             union all select 2, n, r, name, statement
               from unnest(array['authenticated', 'jovi_api']) r,
                    (values (1, 'link_view', 'select dispatch.link_view(null::dispatch.job_links, null)'),
-                           (2, 'swap_job_percent', format('select to_jsonb(jobs.swap_job_percent(%1$L, %1$L, 40::smallint))', pg_temp.id('a')))
+                           (2, 'swap_job_percent', format('select to_jsonb(jobs.swap_job_percent(%1$L, %1$L, 40::smallint))', pg_temp.id('a'))),
+                           (3, 'percent_now', format('select to_jsonb(jobs.percent_now(%1$L, %1$L))', pg_temp.id('a')))
                    ) c(n, name, statement)) f
      order by part, as_role, n$$,
   $$values ('authenticated', 'job_link_page', '42501'), ('authenticated', 'accept_job_link', '42501'),
            ('authenticated', 'decline_job_link', '42501'), ('authenticated', 'link_view', '42501'),
-           ('authenticated', 'swap_job_percent', '42501'), ('jovi_api', 'link_view', '42501'),
-           ('jovi_api', 'swap_job_percent', '42501')$$,
+           ('authenticated', 'swap_job_percent', '42501'), ('authenticated', 'percent_now', '42501'),
+           ('jovi_api', 'link_view', '42501'), ('jovi_api', 'swap_job_percent', '42501'),
+           ('jovi_api', 'percent_now', '42501')$$,
   'Given `authenticated`, or `jovi_api` on a core, when they call it, then 42501'
 );
 

@@ -507,6 +507,34 @@ describe("one browser, new link", () => {
     expect(await told(s, jobId)).toBe(1);
   });
 
+  it("Given the owner changed the share after Accept, or cleared it, when the page loads or Accept is pressed again, then it shows the percent the job has now, or the one a close would use; before Accept it shows the link's", async () => {
+    const { s, jobId, link } = await offered();
+    const setPercent = (jobPercent: number | null) =>
+      ok(
+        call(s.bearer, "PUT", `/v1/jobs/${jobId}/percent`, {
+          businessId: s.businessId,
+          jobPercent,
+        }),
+      );
+    await setPercent(30);
+    const phone = browser();
+    expect((await phone.open(link)).shown).toContain("You keep 45%");
+    expect((await phone.accept(link)).status).toBe(303);
+    expect((await phone.open(link)).shown).toContain("You keep 45%");
+
+    await setPercent(60);
+    const changed = await phone.open(link);
+    await setPercent(null);
+    await db.admin`
+      update jobs.job_types set tech_percent = 25
+       where id = (select job_type_id from jobs.jobs where id = ${jobId})`;
+    const cleared = await phone.open(link);
+
+    expect(changed.shown).toContain("You keep 60%");
+    expect(changed.shown).not.toContain("45%");
+    expect(cleared.shown).toContain("You keep 25%");
+  });
+
   it("Given the owner takes the job back or cancels it, when the page loads or a button is pressed, then nothing changes and no customer detail shows", async () => {
     const ends = {
       "This job is not yours any more": ["take-back", {}],

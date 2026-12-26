@@ -38,6 +38,17 @@ begin
 end
 $$;
 
+-- The percent a close would use now, in the order of pickSplitPercent (ledger). The job's own is set
+-- at Accept; the rest counts when the owner cleared it.
+create function jobs.percent_now(business uuid, job uuid) returns smallint
+language sql stable set search_path = '' as $$
+  select coalesce(j.job_percent, jobs.job_type_percent(j.business_id, j.job_type_id),
+                  (s.percents ->> 'tech_percent')::smallint, (s.percents ->> 'business_percent')::smallint)
+    from jobs.jobs j
+    cross join lateral (select identity.split_percents(j.business_id, j.tech_id) as percents) s
+   where j.business_id = percent_now.business and j.id = percent_now.job and j.deleted_at is null
+$$;
+
 -- Holds the person, so a removal waits, and answers their phone. Null once removed.
 create function identity.hold_outside_tech(business uuid, person uuid) returns text
 language sql set search_path = '' as $$
@@ -91,7 +102,10 @@ begin
     'logo_id', case when business is not null then files.current_logo(link.business_id) end,
     'facts', case when state in ('waiting', 'taken') then
                dispatch.link_facts(link.business_id, link.job_id) || jsonb_build_object(
-                 'tech_percent', link.tech_percent,
+                 -- After Accept the owner can change it on the job; the link keeps what was offered.
+                 'tech_percent', case when state = 'taken'
+                                      then jobs.percent_now(link.business_id, link.job_id)
+                                      else link.tech_percent end,
                  'name', identity.member_name(link.business_id, link.tech_id)) end,
     'was_taken', link.accepted_at is not null,
     'tries_left', null);
@@ -218,7 +232,7 @@ begin
 end
 $$;
 
-revoke all on function jobs.swap_job_percent(uuid, uuid, smallint),
+revoke all on function jobs.swap_job_percent(uuid, uuid, smallint), jobs.percent_now(uuid, uuid),
   identity.hold_outside_tech(uuid, uuid), dispatch.link_view(dispatch.job_links, bytea),
   dispatch.check_page_call(bytea[]), dispatch.job_link_page(bytea, bytea),
   dispatch.accept_job_link(bytea, bytea, text), dispatch.decline_job_link(bytea)

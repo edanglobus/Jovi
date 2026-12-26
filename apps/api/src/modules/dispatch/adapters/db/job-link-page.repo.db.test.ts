@@ -9,6 +9,7 @@ import {
   inOrderAtJobRow,
   startTestDb,
   type TestDb,
+  untilWaiting,
 } from "../../../../platform/testing";
 
 let db: TestDb;
@@ -301,12 +302,41 @@ describe("presses at once", () => {
     await db.admin`update dispatch.job_links set ends_at = now() - interval '1 minute' where id = ${link.id}`;
     const timer = () => db.admin`select dispatch.end_old_links(100)`;
 
-    const [late] = await Promise.all([accept(link, cookie), timer(), accept(link, cookie)]);
+    const [late, , again] = await Promise.all([
+      accept(link, cookie),
+      timer(),
+      accept(link, cookie),
+    ]);
     await timer();
 
-    expect(late.status).toBe(410);
+    expect(statuses([late, again])).toEqual([410, 410]);
     expect(await linkOf(link)).toEqual({ end_reason: "ran_out", tries: 0 });
     expect(await jobOf(s.jobId)).toEqual({ status: "new", tech_id: null });
+  });
+
+  // Accept is pressed on a live link and waits at the job. Its end passes, the timer comes: still theirs.
+  it("Given Accept beside Not this time, stop, New link, take back or the timer, when both arrive, then the first one at the job decides and there is no deadlock (Accept first, then the timer)", async () => {
+    const s = await setup();
+    const link = await send(s);
+    const cookie = await opened(link);
+    const timer = () => db.admin`select dispatch.end_old_links(100)`;
+
+    const pressed = await db.admin.begin(async (tx) => {
+      const [me] = await tx`
+        select pg_backend_pid() as pid from jobs.jobs where id = ${s.jobId} for update`;
+      const both = [accept(link, cookie), accept(link, cookie)];
+      await untilWaiting(db.admin, me?.pid as number, both.length);
+      await db.admin`update dispatch.job_links set ends_at = now() where id = ${link.id}`;
+      await timer();
+      return { both };
+    });
+    const answers = await Promise.all(pressed.both);
+    await timer();
+
+    await expectNoCrash(answers);
+    expect(statuses(answers)).toEqual([303, 303]);
+    expect(await linkOf(link)).toEqual({ end_reason: null, tries: 0 });
+    expect(await jobOf(s.jobId)).toEqual({ status: "accepted", tech_id: link.techId });
   });
 
   it.each([
