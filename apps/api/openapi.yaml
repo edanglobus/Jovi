@@ -1019,10 +1019,12 @@ paths:
                   - suggestions
                 additionalProperties: false
         "400":
-          description: |-
+          description: >-
             validation_failed: A field is missing or wrong; details names each one
 
-            validation_failed: The text is shorter than 3 characters
+
+            validation_failed: The text is shorter than 3 characters, or has a control or broken
+            character inside
           content:
             application/json:
               schema:
