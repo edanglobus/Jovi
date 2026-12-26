@@ -1,12 +1,13 @@
 // Who can take it in the job panel (B374, before: Choose a tech, B255): the free techs, asked when
 // the job opens, and the assign call. A 409 tech_busy opens the Tech busy check; other failures show
 // the Assign error banner and read the list again. Words come from assign.ts.
+// A job a tech holds is moved by the same list, after Change (B773): Move, or Take back.
 // An assign that fails once its job's panel is closed is kept in `late`, for the page (B443).
-import { codeOf, type FreeTech, type FreeTechs, type JobListItem } from "@jovi/shared";
+import { ApiFailure, codeOf, type FreeTech, type FreeTechs, type JobListItem } from "@jovi/shared";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { assignTech, readFreeTechs } from "../api";
-import { failureView } from "../assign";
+import { assignTech, moveJob, readFreeTechs, readJobDetail } from "../api";
+import { failureView, type Holder, isHeld, isUnderway } from "../assign";
 import { jobTitle } from "../jobs";
 import { useLateAssigns } from "./use-late-assigns";
 import type { LateFailure } from "./use-late-failures";
@@ -17,6 +18,20 @@ export type TechList =
   | { state: "error"; onRetry: () => void }
   | { state: "ready"; free: FreeTechs };
 
+/** A yes that is waited for: `holder` is on the way or there, or the job is left with nobody. */
+export type AskMove = { techId: string | null; holder: Holder };
+
+export interface MoveView {
+  /** Change was pressed: the list is there to move the job. */
+  isOpen: boolean;
+  asking: AskMove | null;
+  onChange: () => void;
+  onKeep: () => void;
+  onTakeBack: () => void;
+  onYes: () => void;
+  onNo: () => void;
+}
+
 export interface ChooseTechView {
   /** The panel has Who can take it. */
   shown: boolean;
@@ -24,13 +39,15 @@ export interface ChooseTechView {
   /** The Tech busy check is up for this tech. */
   busy: FreeTech | null;
   /** "Couldn't assign the job" banner; Try again only when no answer came. */
-  failure: { reason: string; onRetry?: () => void } | null;
+  failure: { reason: string; isMove: boolean; onRetry?: () => void } | null;
   sending: boolean;
   /** Assigns that failed after their panel closed: one per job, newest first. */
   late: LateFailure[];
   onAssign: (techId: string) => void;
   onAssignAnyway: () => void;
   onPickAnother: () => void;
+  /** Null: no tech holds the job, or the person may not move it. */
+  move: MoveView | null;
 }
 
 type Send = {
@@ -38,24 +55,53 @@ type Send = {
   jobId: string;
   /** Kept with the call: the job may leave the table before its answer. */
   jobTitle: string;
-  techId: string;
+  /** Null: taken back, to nobody. */
+  techId: string | null;
   allowOverlap: boolean;
+  isMove: boolean;
+  /** A move: who had the job when the person pressed. It is read again first and must still be so. */
+  from: Holder | null;
 };
+
+/** The API's word for a job that is not as the panel shows it. */
+const CHANGED = "illegal_status_change";
+
+async function sendOne(send: Send): Promise<AskMove | null> {
+  const { businessId, jobId, techId, allowOverlap, from } = send;
+  if (!from) {
+    await assignTech(businessId, jobId, techId as string, allowOverlap);
+    return null;
+  }
+  const { status, techId: holderId } = await readJobDetail(businessId, jobId);
+  if (!isHeld(status) || holderId !== from.techId) throw new ApiFailure(CHANGED);
+  // The tech went on since the person looked: they say yes to that too.
+  if (status !== from.status && isUnderway(status)) {
+    return { techId, holder: { status, techId: holderId } };
+  }
+  await moveJob(businessId, jobId, techId, allowOverlap);
+  return null;
+}
 
 const ASSIGN_KEY = ["jobs", "assign"];
 
-/** `job` is the one the panel is open on; `shown`: it waits for a tech and the person may assign. */
+/** `job` is the one the panel is open on; `waits`: it waits for a tech and the person may assign; `holder`:
+ * a tech has it and the person may move it. */
 export function useChooseTech(
   businessId: string | null,
   job: Pick<JobListItem, "id" | "number" | "jobType"> | null,
-  shown: boolean,
+  waits: boolean,
+  holder: Holder | null = null,
 ): ChooseTechView {
   const client = useQueryClient();
   const jobId = job?.id ?? null;
-  const [busyId, setBusyId] = useState<string | null>(null);
+  /** The send the API said "busy" to. */
+  const [busy, setBusy] = useState<Send | null>(null);
   const [failure, setFailure] = useState<{ code: string | null; send: Send } | null>(null);
   const { late, add: addLate } = useLateAssigns(businessId, jobId);
-  const asks = shown && businessId !== null && jobId !== null;
+  const [isChanging, setIsChanging] = useState(false);
+  const [asking, setAsking] = useState<AskMove | null>(null);
+  const isMove = holder !== null;
+  const asks = (waits || (isMove && isChanging)) && businessId !== null && jobId !== null;
 
   const free = useQuery({
     queryKey: ["jobs", "free-techs", businessId, jobId],
@@ -67,8 +113,10 @@ export function useChooseTech(
   });
 
   const reset = () => {
-    setBusyId(null);
+    setBusy(null);
     setFailure(null);
+    setIsChanging(false);
+    setAsking(null);
   };
 
   // Another job in the panel, or none, starts clean, set during render so B never shows A's check.
@@ -89,13 +137,15 @@ export function useChooseTech(
   const inFlight = useRef(new Set<string>());
   const assign = useMutation({
     mutationKey: ASSIGN_KEY,
-    mutationFn: (send: Send) =>
-      assignTech(send.businessId, send.jobId, send.techId, send.allowOverlap),
+    mutationFn: sendOne,
     onSettled: (_answer, _error, send) => {
       inFlight.current.delete(send.jobId);
     },
-    onSuccess: (_answer, send) => {
-      if (send.jobId === openJob.current) reset();
+    onSuccess: (ask, send) => {
+      if (send.jobId === openJob.current) {
+        if (ask) setAsking(ask);
+        else reset();
+      } else if (ask) addLate({ code: CHANGED, send });
       void client.invalidateQueries({ queryKey: ["jobs"] });
     },
     onError: (error, send) => {
@@ -106,10 +156,10 @@ export function useChooseTech(
         return;
       }
       if (code === "tech_busy" && !send.allowOverlap) {
-        setBusyId(send.techId);
+        setBusy(send);
         return;
       }
-      setBusyId(null);
+      setBusy(null);
       setFailure({ code, send });
       // Something changed: the list, the detail and the jobs read again.
       void client.invalidateQueries({ queryKey: ["jobs"] });
@@ -128,9 +178,10 @@ export function useChooseTech(
     setFailure(null);
     assign.mutate(send);
   };
-  const sendTo = (techId: string, allowOverlap: boolean) => {
+  const sendTo = (techId: string | null, from: Holder | null) => {
     if (businessId === null || job === null) return;
-    fire({ businessId, jobId: job.id, jobTitle: jobTitle(job), techId, allowOverlap });
+    const base = { businessId, jobId: job.id, jobTitle: jobTitle(job) };
+    fire({ ...base, techId, allowOverlap: false, isMove: from !== null, from });
   };
 
   const list: TechList = free.data
@@ -139,17 +190,37 @@ export function useChooseTech(
       ? { state: "error", onRetry: () => void free.refetch() }
       : { state: "loading" };
 
+  const failed = failureView(failure, fire);
   return {
     shown: asks,
     list,
-    busy: (asks && free.data?.techs.find((tech) => tech.id === busyId)) || null,
-    failure: failureView(failure, fire),
+    busy: (asks && free.data?.techs.find((tech) => tech.id === busy?.techId)) || null,
+    failure: failed && { ...failed, isMove: failure?.send.isMove === true },
     sending: jobId !== null && waiting.includes(jobId),
     late,
-    onAssign: (techId) => sendTo(techId, false),
-    onAssignAnyway: () => {
-      if (busyId !== null) sendTo(busyId, true);
+    onAssign: (techId) => {
+      if (holder && isUnderway(holder.status)) setAsking({ techId, holder });
+      else sendTo(techId, holder);
     },
-    onPickAnother: () => setBusyId(null),
+    onAssignAnyway: () => {
+      if (busy) fire({ ...busy, allowOverlap: true });
+    },
+    onPickAnother: () => setBusy(null),
+    move: holder && {
+      isOpen: isChanging,
+      // A question about a tech who no longer has the job is over.
+      asking: asking?.holder.techId === holder.techId ? asking : null,
+      onChange: () => {
+        reset();
+        setIsChanging(true);
+      },
+      onKeep: reset,
+      onTakeBack: () => setAsking({ techId: null, holder }),
+      onYes: () => {
+        setAsking(null);
+        if (asking) sendTo(asking.techId, asking.holder);
+      },
+      onNo: () => setAsking(null),
+    },
   };
 }

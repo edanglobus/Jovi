@@ -128,6 +128,17 @@ describe("the sheet on a held job", () => {
     expect(moves()).toEqual([]);
   });
 
+  it("Given another tech got the job while the question was open, when the person says yes, then nothing is sent and it says so (B773)", async () => {
+    const { page, api, moves } = await openSheet({ ...held, status: "on_the_way" });
+    await page.press(TAKE_BACK);
+    api.routes.getJobDetail = () => good({ job: jobDetail({ ...held, techId: MIKE }) });
+
+    await page.press("Take back");
+
+    expect(page.red()).toHaveLength(1);
+    expect(moves()).toEqual([]);
+  });
+
   it("Given the person takes the job from themselves, then no question says they get a message", async () => {
     const { page } = await openSheet({ ...held, status: "arrived", techId: seen.userId });
 

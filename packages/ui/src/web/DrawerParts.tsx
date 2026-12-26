@@ -5,6 +5,7 @@ import { Avatar } from "./Avatar";
 import { Badge, type BadgeTone } from "./Badge";
 import { cn } from "./cn";
 import { Icon, type IconName } from "./Icon";
+import { ICON_BUTTON } from "./layer";
 
 export type DrawerSectionProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   /** Leave it out for a part with its own heading (a card); with nothing in it, it is not drawn. */
@@ -41,16 +42,31 @@ export type DrawerFact = {
   value: ReactNode;
   /** Takes the whole line (notes). */
   wide?: boolean;
+  /** A button after the value that copies it; `isDone` while it says so. */
+  copy?: { label: string; onCopy: () => void; isDone: boolean };
 };
 
 /** Label over value, two in a line. */
 export function DrawerFacts({ items }: { items: DrawerFact[] }) {
   return (
     <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3">
-      {items.map(({ label, value, wide }) => (
+      {items.map(({ label, value, wide, copy }) => (
         <div key={label} className={cn("min-w-0 wrap-anywhere", wide && "col-span-2")}>
           <dt className="text-body-small text-text-tertiary">{label}</dt>{" "}
-          <dd className="m-0 whitespace-pre-line text-body-small text-text-primary">{value}</dd>
+          <dd className="m-0 whitespace-pre-line text-body-small text-text-primary">
+            {value}
+            {copy ? (
+              <button
+                type="button"
+                aria-label={copy.label}
+                title={copy.label}
+                onClick={copy.onCopy}
+                className={cn(ICON_BUTTON, "-my-1.5 ms-1 align-middle text-text-link")}
+              >
+                <Icon name={copy.isDone ? "check" : "copy"} size={16} />
+              </button>
+            ) : null}
+          </dd>
         </div>
       ))}
     </dl>

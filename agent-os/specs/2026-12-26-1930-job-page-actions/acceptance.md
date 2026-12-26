@@ -9,6 +9,7 @@
 - [x] Given a job on the way or arrived, when Move is pressed, then it asks first; Keep sends nothing, Move sends it
 - [x] Given the tech left for the job, or lost it, after the sheet was read, when Move is pressed, then it asks first, or says the job changed and sends nothing
 - [x] Given Take back, when pressed, then it asks first, then `takeBackJob` is sent with no tech
+- [x] Given a question is open, on the phone or the web, and the tech went on meanwhile, when the person says yes, then it asks again and sends nothing; given another tech has the job by then, then it says the job changed and sends nothing (B773)
 - [x] Given the new tech is busy, then the overlap question shows, and Assign anyway sends the move with `allowOverlap`
 - [x] Given the job lost its tech meanwhile, then the sheet is the assign list; given it was closed, then it says so
 - [x] Given a move that failed, then its words show and the list stays; Try again sends the same move
@@ -32,15 +33,15 @@
 
 ## Web (B773)
 
-- [ ] Given a job a tech holds, then the panel names the tech with Change, which lists the others with Move, and Take back
-- [ ] Given Move on an accepted job, then `takeBackJob` is sent once; on the way, arrived and Take back ask first
-- [ ] Given Map, then a menu has Google Maps, Apple Maps and Waze, each a link with the address
-- [ ] Given Details, then the phone, the address and all of it can be copied, and Copied is read out; given the browser refuses, then it says so
+- [x] Given a job a tech holds, then the panel names the tech with Change, which lists the others with Move, and Take back
+- [x] Given Move on an accepted job, then `takeBackJob` is sent once; on the way, arrived and Take back ask first
+- [x] Given Map, then a menu has Google Maps, Apple Maps and Waze, each a link with the address
+- [x] Given Details, then the phone, the address and all of it can be copied, and Copied is read out; given the browser refuses, then it says so
 
 ## Permissions
 
-- [ ] Given someone without `job.assign` or `job.view_all`, then there is no Change, on the phone and on the web, and the sheet reads nothing
-- [ ] Given someone without `customer.view`, then no contact shows and nothing of it can be copied
+- [x] Given someone without `job.assign` or `job.view_all`, then there is no Change, on the phone and on the web, and the sheet reads nothing
+- [x] Given someone without `customer.view`, then no contact shows and nothing of it can be copied
 
 ## Out of scope
 

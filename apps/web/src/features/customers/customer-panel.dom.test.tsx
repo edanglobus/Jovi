@@ -111,7 +111,7 @@ describe("who added the customer's email", () => {
 });
 
 describe("the customer panel", () => {
-  it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, the phone, and Call, Text and Map with the right links', async () => {
+  it('Given a customer row, when it is pressed, then the shared panel shows "Customer", the name, the phone, and Call and Text with the right links, and Map', async () => {
     await openSarah();
 
     const href = (name: string) => link(name)?.getAttribute("href") ?? "";
@@ -120,8 +120,7 @@ describe("the customer panel", () => {
     expect(title()).toBe("Sarah Miller");
     expect(panelText()).toMatch(/^Customer ?Sarah Miller ?512-201-4410/);
     expect([href("Call"), href("Text")]).toEqual([`tel:${SARAH_PHONE}`, `sms:${SARAH_PHONE}`]);
-    expect(href("Map")).toMatch(/^https:.*maps/);
-    expect(decodeURIComponent(href("Map"))).toContain(SARAH_ADDRESS);
+    expect(inDialog("Map")?.getAttribute("aria-haspopup")).toBe("menu");
     expect(words(section("Details"))).toContain(`Address ${SARAH_ADDRESS}`);
     expect(link("512-201-4410")?.getAttribute("href")).toBe(`tel:${SARAH_PHONE}`);
   });
@@ -132,7 +131,7 @@ describe("the customer panel", () => {
     await openSarah();
 
     expect(link("Call")).toBeDefined();
-    expect(link("Map")).toBeUndefined();
+    expect(inDialog("Map")).toBeUndefined();
     expect(words(section("Details"))).toContain("Phone");
     expect(words(section("Details"))).not.toContain("Address");
   });

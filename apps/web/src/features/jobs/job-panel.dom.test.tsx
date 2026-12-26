@@ -168,19 +168,19 @@ describe("the job beside the list", () => {
     expect(title()).toBe("Car key");
   });
 
-  it("Given a phone and an address, then Call is `tel:`, Text is `sms:` and Map opens the address in maps; given none, then those links are not shown", async () => {
+  it("Given a phone and an address, then Call is `tel:`, Text is `sms:` and Map asks which map app; given none, then those links are not shown", async () => {
     await openJob(kevin());
-    const hrefs = ["Call", "Text", "Map"].map((name) => link(name)?.getAttribute("href") ?? "");
+    const hrefs = ["Call", "Text"].map((name) => link(name)?.getAttribute("href") ?? "");
+    const map = inDialog("Map");
     const customer = { id: "0193b6a0-7c00-7000-8000-0000000000c1", name: "Kevin Brooks" };
     await openJob(kevin({ address: null }), {
       customer: { ...customer, phone: "", address: "", notes: null },
     });
 
-    const none = ["Call", "Text", "Map"].filter((name) => link(name));
+    const none = ["Call", "Text", "Map"].filter((name) => link(name) ?? inDialog(name));
 
-    expect(hrefs.slice(0, 2)).toEqual([`tel:${PHONE}`, `sms:${PHONE}`]);
-    expect(hrefs[2]).toMatch(/^https:.*maps/);
-    expect(decodeURIComponent(hrefs[2] ?? "").replace(/\+/g, " ")).toContain("88 Elm St");
+    expect(hrefs).toEqual([`tel:${PHONE}`, `sms:${PHONE}`]);
+    expect(map?.getAttribute("aria-haspopup")).toBe("menu");
     expect(title()).toBe("Kevin Brooks");
     expect(none).toEqual([]);
   });
