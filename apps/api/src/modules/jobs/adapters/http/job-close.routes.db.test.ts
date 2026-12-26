@@ -1,7 +1,15 @@
 // Spec: agent-os/specs/2026-12-15-0059-idempotency-cleanup (acceptance "Two sends of one key").
 // Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (acceptance "Stored answers").
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top (acceptance "API"). The SQL rules: tax_on_top.sql.
 import { randomUUID } from "node:crypto";
-import type { ApiError } from "@jovi/shared";
+import type {
+  ApiError,
+  BusinessDetails,
+  ClosePreview,
+  Job,
+  JobClose,
+  JobDetail,
+} from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
 import {
@@ -1190,5 +1198,250 @@ describe("a tech fills an empty customer email, never changes one", () => {
     expect(closedA.status, await closedA.clone().text()).toBe(200);
     expect(await emailOf(inB)).toBe("b-saved@example.com");
     expect(await emailOf(inA)).toBe("a-new@example.com");
+  });
+});
+
+describe("tax on top of a job's price (B718)", () => {
+  async function call<T>(
+    app: App,
+    bearer: string,
+    method: string,
+    path: string,
+    body?: object,
+  ): Promise<{ status: number; body: T }> {
+    const response = await app.request(path, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${bearer}`,
+        "idempotency-key": randomUUID(),
+      },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: (await response.json()) as T };
+  }
+
+  const signedIn = async (userId: string) => (await db.tokenFor(userId)).bearer;
+
+  /** An owner with a tech at 40%, and jobs that tech has arrived at. */
+  async function shop(app: App) {
+    const ownerId = await db.signUp(nextPhone());
+    const businessId = randomUUID();
+    await call(app, await signedIn(ownerId), "POST", "/v1/businesses", {
+      id: businessId,
+      name: "Lone Star Locks",
+      timeZone: "America/Chicago",
+      tradePack: "locksmith",
+    });
+    const owner = await signedIn(ownerId);
+    const techPhone = nextPhone();
+    const techId = await db.signUp(techPhone);
+    const { body: invite } = await call<{ token: string }>(app, owner, "POST", "/v1/invites", {
+      businessId,
+      phone: techPhone,
+      name: "Ann",
+    });
+    await call(app, await signedIn(techId), "POST", "/v1/invites/join", { token: invite.token });
+    await db.admin`update identity.memberships set tech_percent = 40 where user_id = ${techId}`;
+    const tech = await signedIn(techId);
+    const [type] = await db.admin<{ id: string }[]>`
+    insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes)
+    values (${randomUUID()}, ${businessId}, 'plain', 'Lockout', 'key', 30) returning id`;
+
+    const newJob = async (extra: object = {}) => {
+      const { status, body } = await call<{ job: Job }>(app, owner, "POST", "/v1/jobs", {
+        id: randomUUID(),
+        businessId,
+        phone: nextPhone(),
+        customerEmail: "maria@example.com",
+        address: "1 Main St, Austin",
+        jobTypeId: type?.id,
+        quotedPriceCents: 10000,
+        ...extra,
+      });
+      expect(status, JSON.stringify(body)).toBe(201);
+      return body.job;
+    };
+    const arrived = async (extra: object = {}) => {
+      const job = await newJob(extra);
+      await call(app, owner, "POST", `/v1/jobs/${job.id}/assign`, {
+        businessId,
+        techId,
+        allowOverlap: true,
+      });
+      for (const status of ["on_the_way", "arrived"]) {
+        const moved = await call(app, tech, "POST", `/v1/jobs/${job.id}/status`, {
+          businessId,
+          status,
+        });
+        expect(moved.status).toBe(200);
+      }
+      return job.id;
+    };
+    const money = { businessId, amountCents: 10000, parts: [], paymentMethod: "cash" };
+    const close = (jobId: string, extra: object = {}, bearer = tech) =>
+      call<{ job: Job; close: JobClose }>(app, bearer, "POST", `/v1/jobs/${jobId}/close`, {
+        ...money,
+        result: "done",
+        ...extra,
+      });
+    const preview = (jobId: string, extra: object = {}) =>
+      call<{ preview: ClosePreview }>(app, tech, "POST", `/v1/jobs/${jobId}/close-preview`, {
+        ...money,
+        ...extra,
+      });
+    const settings = (change: object, bearer = owner) =>
+      call<{ business: BusinessDetails }>(
+        app,
+        bearer,
+        "PATCH",
+        `/v1/businesses/${businessId}`,
+        change,
+      );
+    return { businessId, owner, tech, newJob, arrived, close, preview, settings };
+  }
+
+  it("Given a rate on create or edit, then the job detail answers it; null clears it; -1, 10001 or 8.25 is 400", async () => {
+    const app = db.app();
+    const s = await shop(app);
+    const job = await s.newJob({ taxBasisPoints: 825 });
+    const detail = async () =>
+      (
+        await call<{ job: JobDetail }>(
+          app,
+          s.owner,
+          "GET",
+          `/v1/jobs/${job.id}?businessId=${s.businessId}`,
+        )
+      ).body.job.taxBasisPoints;
+    const edit = (taxBasisPoints: unknown) =>
+      call<{ job: Job }>(app, s.owner, "PATCH", `/v1/jobs/${job.id}`, {
+        businessId: s.businessId,
+        taxBasisPoints,
+      });
+
+    expect([job.taxBasisPoints, await detail()]).toEqual([825, 825]);
+    expect((await edit(700)).body.job.taxBasisPoints).toBe(700);
+    for (const wrong of [-1, 10001, 8.25]) expect((await edit(wrong)).status).toBe(400);
+    expect(await detail()).toBe(700);
+    expect((await edit(null)).body.job.taxBasisPoints).toBeNull();
+    expect(await detail()).toBeNull();
+  });
+
+  it("Given a tech closes their job with a rate, then the answer has rate, tax and total, and the preview before it has the same numbers; another job of theirs keeps the owner's rate when they say nothing", async () => {
+    const app = db.app();
+    const s = await shop(app);
+    const jobId = await s.arrived({ taxBasisPoints: 825 });
+
+    const before = await s.preview(jobId, { taxBasisPoints: 800 });
+    const closed = await s.close(jobId, { taxBasisPoints: 800 });
+
+    const tax = {
+      taxBasisPoints: 800,
+      taxCents: 800,
+      totalCents: 10800,
+      balanceChangeCents: -6800,
+    };
+    expect(before.body.preview).toMatchObject(tax);
+    expect(closed.body.close.money).toMatchObject(tax);
+
+    const other = await s.arrived({ taxBasisPoints: 825 });
+    expect((await s.preview(other)).body.preview.taxCents).toBe(825);
+    expect((await s.close(other)).body.close.money).toMatchObject({
+      taxBasisPoints: 825,
+      totalCents: 10825,
+    });
+    const none = await s.arrived({ taxBasisPoints: 825 });
+    expect((await s.close(none, { taxBasisPoints: null })).body.close.money).toMatchObject({
+      taxBasisPoints: null,
+      taxCents: 0,
+      totalCents: 10000,
+    });
+  });
+
+  it("Given the owner saves who keeps the tax, then the next read and the next close use it, and a correction of an earlier job doesn't; a tech gets 403, another business's owner 404", async () => {
+    const app = db.app();
+    const s = await shop(app);
+    const other = await shop(app);
+    const first = await s.arrived();
+    await s.close(first, { taxBasisPoints: 800 });
+
+    const saved = await s.settings({ techSharesTax: true });
+    const second = await s.arrived();
+    const closed = await s.close(second, { taxBasisPoints: 800 });
+    const corrected = await call<{ close: JobClose; correctionCents: number }>(
+      app,
+      s.owner,
+      "POST",
+      `/v1/jobs/${first}/correct-amount`,
+      { businessId: s.businessId, amountCents: 20000, reason: "Second lock" },
+    );
+
+    expect(saved.body.business.techSharesTax).toBe(true);
+    expect(closed.body.close.money).toMatchObject({
+      techShareCents: 4320,
+      businessShareCents: 5680,
+      balanceChangeCents: -6480,
+    });
+    expect(corrected.body.close.money).toMatchObject({
+      taxCents: 1600,
+      techShareCents: 8000,
+      balanceChangeCents: -13600,
+    });
+    expect(corrected.body.correctionCents).toBe(-6800);
+    expect((await s.settings({ techSharesTax: false }, s.tech)).status).toBe(403);
+    expect((await s.settings({ techSharesTax: false }, other.owner)).status).toBe(404);
+  });
+
+  it("Given a done job with tax, when the owner previews a correction, then it has the tax now and after; 0 is no tax", async () => {
+    const app = db.app();
+    const s = await shop(app);
+    const jobId = await s.arrived();
+    await s.close(jobId, { taxBasisPoints: 800 });
+    const preview = async (query: string) =>
+      (
+        await call<{ preview: { now: object; after: object | null } }>(
+          app,
+          s.owner,
+          "GET",
+          `/v1/jobs/${jobId}/correction-preview?businessId=${s.businessId}${query}`,
+        )
+      ).body.preview;
+
+    expect(await preview("")).toMatchObject({ now: { totalCents: 10800 }, after: null });
+    expect((await preview("&amountCents=20000")).after).toMatchObject({ taxCents: 1600 });
+    expect((await preview("&taxBasisPoints=0")).after).toMatchObject({
+      taxCents: 0,
+      totalCents: 10000,
+    });
+  });
+
+  it("Given a job closed with tax, when the owner sends the receipt, then the email has the total paid, and the page the tax", async () => {
+    const email = createFakeEmailSender();
+    const app = db.app({ email } as Parameters<TestDb["app"]>[0]);
+    const s = await shop(app);
+    await s.settings({
+      address: {
+        street: "1 Oak St",
+        city: "Austin",
+        region: "TX",
+        postalCode: "78701",
+        country: "US",
+      },
+    });
+    const jobId = await s.arrived();
+    await s.close(jobId, { taxBasisPoints: 825 });
+
+    const sent = await call(app, s.owner, "POST", `/v1/jobs/${jobId}/send-receipt`, {
+      businessId: s.businessId,
+    });
+
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    const text = email.sent.find((one) => one.subject.startsWith("Your receipt"))?.text ?? "";
+    expect(text).toContain("$108.25 paid");
+    const link = new URL(/https?:\S+\/r\/\S+/.exec(text)?.[0] ?? "");
+    const page = await (await app.request(link.pathname)).text();
+    expect(page).toContain("Tax 8.25%");
+    expect(page).toContain("$108.25");
   });
 });

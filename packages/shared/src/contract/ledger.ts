@@ -2,7 +2,15 @@
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances (B89 techName)
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
-import { jobTechChanged, moneyParties, partLineInput, paymentMethods, seenTechId } from "./jobs";
+import { taxBasisPoints } from "./estimates";
+import {
+  jobTechChanged,
+  moneyParties,
+  partLineInput,
+  paymentMethods,
+  seenTechId,
+  taxOnAmount,
+} from "./jobs";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 import { linesInput } from "./text-inputs";
 
@@ -180,14 +188,17 @@ export const getSettlement = defineRoute({
 
 // Spec: agent-os/specs/2026-12-14-2105-close-split-preview (B90). Reads only, writes nothing.
 export const closePreviewSchema = z.object({
-  amountCents: z.int(),
+  amountCents: z.int().describe("Before tax"),
+  ...taxOnAmount,
   partsCents: z.int().describe("Every part line"),
   techPartsCents: z.int().describe("Part lines the tech paid: they come back to the tech first"),
   paidTo: z.enum(moneyParties),
   techPercent: z.int(),
   techCutCents: z
     .int()
-    .describe("The tech's percent of the amount after parts: below zero when parts cost more"),
+    .describe(
+      "The tech's percent of the amount after parts, and of the tax when the business splits it: below zero when parts cost more",
+    ),
   techShareCents: z.int().describe("What the tech keeps: their parts back plus their cut"),
   businessShareCents: z.int(),
   balanceChangeCents: z
@@ -209,7 +220,11 @@ export const previewJobClose = defineRoute({
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
     businessId: z.uuid(),
-    amountCents: previewCents.describe("What the customer paid, in cents"),
+    amountCents: previewCents.describe("The price before tax, in cents"),
+    taxBasisPoints: taxBasisPoints
+      .nullable()
+      .optional()
+      .describe("Tax on top; leave out for the job's own rate, null or 0 is no tax"),
     parts: z.array(partLineInput).max(50).default([]),
     paymentMethod: z.enum(paymentMethods),
     paidTo: z

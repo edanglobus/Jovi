@@ -25,6 +25,8 @@ const viewAnswer = z.discriminatedUnion("outcome", [
       job_percent: z.int().nullable(),
       job_type_percent: z.int().nullable(),
       tech_owns: z.boolean(),
+      tax_basis_points: z.int().nullable(),
+      tech_shares_tax: z.boolean(),
     })
     .transform((v) => ({
       outcome: v.outcome,
@@ -35,6 +37,8 @@ const viewAnswer = z.discriminatedUnion("outcome", [
         jobPercent: v.job_percent,
         jobTypePercent: v.job_type_percent,
         techOwns: v.tech_owns,
+        jobTaxBasisPoints: v.tax_basis_points,
+        techSharesTax: v.tech_shares_tax,
       },
     })),
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),
@@ -49,6 +53,8 @@ export const closeRow = z
     money: z
       .object({
         amount_cents: z.int(),
+        tax_basis_points: z.int().nullable(),
+        tax_cents: z.int(),
         parts: z.array(
           z.object({
             name: z.string(),
@@ -75,6 +81,9 @@ export const closeRow = z
       cancelReason: c.cancel_reason,
       money: c.money && {
         amountCents: c.money.amount_cents,
+        taxBasisPoints: c.money.tax_basis_points,
+        taxCents: c.money.tax_cents,
+        totalCents: c.money.amount_cents + c.money.tax_cents,
         parts: c.money.parts.map((p) => ({
           name: p.name,
           quantity: p.quantity,
@@ -132,6 +141,10 @@ const moneyJson = (write: CloseWrite) =>
         tech_share_cents: write.money.techShareCents,
         business_share_cents: write.money.businessShareCents,
         balance_change_cents: write.money.balanceChangeCents,
+        tax_basis_points: write.money.taxBasisPoints,
+        // No rate is no tax, not a tax of 0.
+        tax_cents: write.money.taxBasisPoints === null ? null : write.money.taxCents,
+        tech_shares_tax: write.money.techSharesTax,
       })
     : null;
 

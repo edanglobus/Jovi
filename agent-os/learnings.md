@@ -1432,3 +1432,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [api] (#963) the request hash depends on list order, so the same techs in another order were "another request" -> sort id lists before hashing and before picking the app's key
 - 2026-12-26 [api] (B717) `onceAsCaller` stores what `work` returns, and an erase only clears answers that hold the customer's or a job's id -> return ids from `work` and read the thing after it, never a name or an address
 - 2026-12-26 [security] (B717) a link that never changes and "days since the last send" together open old links again -> put the hash of the address it went to in the token, as estimates do (B533)
+- 2026-12-26 [db] (B718) a new key on a view that several modules read broke 13 far tests, all found only by the full run -> after changing `jobs.*_view` or `split_percents`, run all of pgTAP and `test:db` before the PR
+- 2026-12-26 [api] (B718) a field an old app never sends must keep the owner's choice, not reset it -> left out means "as the job has it", null means "none"

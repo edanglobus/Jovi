@@ -45,6 +45,7 @@ const detailsRow = z
     trade: savedTrade,
     works_alone: z.boolean().nullable(),
     tax_basis_points: z.int().nullish(),
+    tech_shares_tax: z.boolean(),
   })
   .transform(
     (b): BusinessDetails => ({
@@ -64,6 +65,7 @@ const detailsRow = z
       ...(b.works_alone !== null && { worksAlone: b.works_alone }),
       // B487: left out while none is saved.
       ...(typeof b.tax_basis_points === "number" && { taxBasisPoints: b.tax_basis_points }),
+      techSharesTax: b.tech_shares_tax,
     }),
   );
 
@@ -140,7 +142,7 @@ export function createBusinessDetailsRepo(
         // null keeps a field; the flags tell "clear it" from "keep it". The
         // address goes as text: a string bound to a jsonb param is read as one JSON string.
         const [row] = await query<{ answer: unknown }>(
-          "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11, $12, $13) as answer",
+          "select identity.update_business($1, $2, $3, $4, $5, $6::text::jsonb, $7, $8::text::jsonb, $9, $10, $11, $12, $13, $14) as answer",
           [
             businessId,
             change.name ?? null,
@@ -161,6 +163,7 @@ export function createBusinessDetailsRepo(
             change.worksAlone ?? null,
             change.taxBasisPoints ?? null,
             change.taxBasisPoints === null,
+            change.techSharesTax ?? null,
           ],
         );
         return updateAnswer.parse(row?.answer);

@@ -60,6 +60,8 @@ const ready = (techPercent: number | null, businessPercent: number | null, techI
   job_percent: null,
   job_type_percent: null,
   tech_owns: false,
+  tax_basis_points: null,
+  tech_shares_tax: false,
 });
 
 /** Answers like ledger.close_preview_view and jobs.close_view (the same check and percents). */
@@ -95,6 +97,7 @@ function closedAnswer(params: readonly unknown[]) {
       scheduled_at: null,
       urgent: false,
       quoted_price_cents: null,
+      tax_basis_points: null,
       lead_source: null,
       notes: null,
       custom_fields: {},
@@ -182,6 +185,9 @@ describe("POST /v1/jobs/{jobId}/close-preview", () => {
     expect(await cash.json()).toEqual({
       preview: {
         amountCents: 20000,
+        taxBasisPoints: null,
+        taxCents: 0,
+        totalCents: 20000,
         partsCents: 4000,
         techPartsCents: 4000,
         paidTo: "tech",
@@ -264,10 +270,11 @@ describe("POST /v1/jobs/{jobId}/close-preview", () => {
     });
   });
 
-  it("Given the same amount, parts, method and paid to, when the preview is asked and then the job is closed, then the preview's shares and balance change equal the close's money", async () => {
+  it("Given the same amount, parts, method and paid to, and a tax rate, when the preview is asked and then the job is closed, then the preview's tax, shares and balance change equal the close's money", async () => {
     const { preview, close } = setup();
     const same = body({
       amountCents: 18573,
+      taxBasisPoints: 825,
       parts: [
         { name: "Cylinder", quantity: 1, costCents: 2599, paidBy: "tech" },
         { name: "Screws", quantity: 3, costCents: 700, paidBy: "business" },
@@ -284,6 +291,8 @@ describe("POST /v1/jobs/{jobId}/close-preview", () => {
     const { money } = closed.close;
     expect(before).toMatchObject({
       amountCents: money.amountCents,
+      taxCents: money.taxCents,
+      totalCents: money.totalCents,
       partsCents: money.partsCents,
       paidTo: money.paidTo,
       techPercent: money.techPercent,

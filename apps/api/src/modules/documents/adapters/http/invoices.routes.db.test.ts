@@ -149,6 +149,7 @@ async function endJob(
   jobId: string,
   end: "done" | "canceled" | "deleted",
   amountCents = 20_000,
+  tax: { taxBasisPoints?: number | null } = {},
 ) {
   if (end === "deleted") {
     await db.admin`update jobs.jobs set deleted_at = now() where id = ${jobId}`;
@@ -173,6 +174,7 @@ async function endJob(
     amountCents,
     parts: [],
     paymentMethod: "cash",
+    ...tax,
   };
   await expectStatus(await call(s.ann, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()), 200);
 }
@@ -517,7 +519,7 @@ describe("invoices: create and read", () => {
     });
   });
 
-  it("Given a job with an approved estimate, when an invoice is created with lines, then it has only those lines, tax 0 and estimateNumber null; with only a tax given, it copies the lines and uses the given tax", async () => {
+  it("Given a job with an approved estimate, when an invoice is created with lines, then it has only those lines, the job's own rate (the estimate's, B718) and estimateNumber null; with only a tax given, it copies the lines and uses the given tax", async () => {
     const s = await shop();
     const withLines = await newJob(s);
     const withTax = await newJob(s);
@@ -531,8 +533,8 @@ describe("invoices: create and read", () => {
 
     expect(await answer(own, 201)).toMatchObject({
       lines: oneLine("Deadbolt", 5000),
-      taxBasisPoints: 0,
-      totalCents: 5000,
+      taxBasisPoints: 825,
+      totalCents: 5413,
       estimateNumber: null,
     });
     expect(await answer(taxed, 201)).toMatchObject({
@@ -559,18 +561,22 @@ describe("invoices: create and read", () => {
     });
   });
 
-  it("Given a done job with an approved estimate, when an invoice is created with no lines, then it copies the estimate only when its total is the amount charged; else it has one line: the job type's name at that amount, tax 0 and estimateNumber null", async () => {
+  it("Given a done job with an approved estimate, when an invoice is created with no lines, then it copies the estimate only when its price and rate are what was charged; else it has one line: the job type's name at that price, with the rate charged and estimateNumber null", async () => {
     const s = await shop();
     const same = await newJob(s);
-    const changed = await newJob(s);
+    const untaxed = await newJob(s);
+    const cheaper = await newJob(s);
     const estimate = await approvedEstimate(s, same);
-    await approvedEstimate(s, changed);
-    await endJob(s, same, "done", 46_981);
-    // The subtotal without the tax: close, but not what the estimate said.
-    await endJob(s, changed, "done", 43_400);
+    await approvedEstimate(s, untaxed);
+    await approvedEstimate(s, cheaper);
+    // The estimate's price before tax; the job has its rate (B718).
+    await endJob(s, same, "done", 43_400);
+    await endJob(s, untaxed, "done", 43_400, { taxBasisPoints: null });
+    await endJob(s, cheaper, "done", 40_000);
 
     const copied = await create(s, s.owner, same);
-    const charged = await create(s, s.owner, changed);
+    const noTax = await create(s, s.owner, untaxed);
+    const lower = await create(s, s.owner, cheaper);
 
     expect(await answer(copied, 201)).toMatchObject({
       lines: estimate.lines,
@@ -578,10 +584,16 @@ describe("invoices: create and read", () => {
       totalCents: 46_981,
       estimateNumber: estimate.number,
     });
-    expect(await answer(charged, 201)).toMatchObject({
-      lines: oneLine(await jobTypeName(changed), 43_400),
+    expect(await answer(noTax, 201)).toMatchObject({
+      lines: oneLine(await jobTypeName(untaxed), 43_400),
       taxBasisPoints: 0,
       totalCents: 43_400,
+      estimateNumber: null,
+    });
+    expect(await answer(lower, 201)).toMatchObject({
+      lines: oneLine(await jobTypeName(cheaper), 40_000),
+      taxBasisPoints: 825,
+      totalCents: 43_300,
       estimateNumber: null,
     });
   });
@@ -609,7 +621,7 @@ describe("invoices: create and read", () => {
     });
   });
 
-  it("Given a job with an approved estimate, when an invoice is created with an empty list of lines, then it is an empty draft: nothing is copied, tax 0 and estimateNumber null", async () => {
+  it("Given a job with an approved estimate, when an invoice is created with an empty list of lines, then it is an empty draft: no lines are copied, the rate is the job's (B718) and estimateNumber null", async () => {
     const s = await shop();
     const jobId = await newJob(s);
     await approvedEstimate(s, jobId);
@@ -619,7 +631,7 @@ describe("invoices: create and read", () => {
     expect(await answer(response, 201)).toMatchObject({
       status: "draft",
       lines: [],
-      taxBasisPoints: 0,
+      taxBasisPoints: 825,
       totalCents: 0,
       estimateNumber: null,
     });

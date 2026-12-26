@@ -11,6 +11,7 @@ import {
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
+import { estimateLimits, taxBasisPoints } from "./estimates";
 import { receiptSchema } from "./receipts";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 import { cleanLine, linesInput, searchInput } from "./text-inputs";
@@ -95,6 +96,20 @@ export const jobNumberSchema = z
   .min(JOB_NUMBER_START)
   .describe("Running number per business, shown as #1042; not the job id");
 
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
+/** A job's saved tax rate. Optional in every answer: an API from before B718 leaves it out. */
+const savedTaxRate = z
+  .int()
+  .nullable()
+  .optional()
+  .describe("Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one");
+/** The tax on a done job's amount. Left out by an API from before B718. */
+export const taxOnAmount = {
+  taxBasisPoints: savedTaxRate,
+  taxCents: z.int().optional().describe("The tax on top of amountCents; 0 without a rate"),
+  totalCents: z.int().optional().describe("What the customer paid: amountCents and the tax"),
+};
+
 // Spec: agent-os/specs/2026-12-15-1630-job-number-everywhere (B185: number on every job answer)
 export const jobSchema = z.object({
   id: z.uuid(),
@@ -111,7 +126,8 @@ export const jobSchema = z.object({
   address: z.string(),
   scheduledAt: z.iso.datetime().nullable().describe("UTC; null = now"),
   urgent: z.boolean(),
-  quotedPriceCents: z.int().nullable(),
+  quotedPriceCents: z.int().nullable().describe("Cents, before tax"),
+  taxBasisPoints: savedTaxRate,
   leadSource: z.enum(leadSources).nullable(),
   notes: z.string().nullable(),
   customFields: customFieldsSchema,
@@ -187,7 +203,10 @@ export const createJob = defineRoute({
     durationMinutes: jobLengthMinutesSchema
       .optional()
       .describe("Minutes; leave out for the job type's length"),
-    quotedPriceCents: quotedPriceCents.optional().describe("Cents"),
+    quotedPriceCents: quotedPriceCents.optional().describe("Cents, before tax"),
+    taxBasisPoints: taxBasisPoints
+      .optional()
+      .describe("Tax on top of the price: 825 is 8.25%; leave out when not known yet"),
     leadSource: z.enum(leadSources).optional(),
     notes: notesInput.min(1).optional(),
     customFields: customFieldsInput.default({}).describe("Keys from the job type's fields"),
@@ -399,7 +418,8 @@ export const closeSchema = z.object({
   cancelReason: z.string().nullable(),
   money: z
     .object({
-      amountCents: z.int(),
+      amountCents: z.int().describe("Before tax"),
+      ...taxOnAmount,
       parts: z.array(partLineSchema),
       partsCents: z.int(),
       paymentMethod: z.enum(paymentMethods),
@@ -431,7 +451,13 @@ export const closeJob = defineRoute({
     z.object({
       businessId: z.uuid(),
       result: z.literal("done"),
-      amountCents: closeCents.describe("What the customer paid, in cents"),
+      amountCents: closeCents.describe("The price before tax, in cents"),
+      taxBasisPoints: taxBasisPoints
+        .nullable()
+        .optional()
+        .describe(
+          "Tax on top of the amount: 825 is 8.25%. Leave out for the job's own rate; null or 0 is no tax",
+        ),
       parts: z.array(partLineInput).max(50).default([]),
       paymentMethod: z.enum(paymentMethods),
       paidTo: z
@@ -511,7 +537,11 @@ export const correctJobAmount = defineRoute({
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
     businessId: z.uuid(),
-    amountCents: closeCents.describe("The new amount the customer paid, in cents"),
+    amountCents: closeCents.describe("The new price before tax, in cents"),
+    taxBasisPoints: taxBasisPoints
+      .nullable()
+      .optional()
+      .describe("The new tax rate; leave out for the rate it closed with, null or 0 is no tax"),
     confirmPartsAboveAmount: z
       .boolean()
       .default(false)
@@ -555,7 +585,8 @@ export const correctJobAmount = defineRoute({
 
 // Spec: agent-os/specs/2026-12-18-2300-web-owner-correction (B240). Reads only, writes nothing.
 const correctionSplitSchema = z.object({
-  amountCents: z.int(),
+  amountCents: z.int().describe("Before tax"),
+  ...taxOnAmount,
   techShareCents: z.int().describe("What the tech keeps: their parts back plus their cut"),
   businessShareCents: z.int().describe("The business's share: its parts back plus its cut"),
   businessKeepsCents: z
@@ -570,7 +601,7 @@ export const correctionPreviewSchema = z.object({
   now: correctionSplitSchema.describe("The job's amount and shares as saved"),
   after: correctionSplitSchema
     .nullable()
-    .describe("The split correctJobAmount would save for amountCents; null without it"),
+    .describe("The split correctJobAmount would save; null when nothing to change was sent"),
 });
 export type CorrectionPreview = z.infer<typeof correctionPreviewSchema>;
 
@@ -591,7 +622,13 @@ export const previewJobCorrection = defineRoute({
       .min(0)
       .max(MAX_CLOSE_CENTS)
       .optional()
-      .describe("The new amount the customer paid, in cents"),
+      .describe("The new price before tax, in cents"),
+    taxBasisPoints: z
+      .preprocess(
+        (value) => (value === "" ? undefined : value),
+        z.coerce.number().int().min(0).max(estimateLimits.maxTaxBasisPoints).optional(),
+      )
+      .describe("The new tax rate; 0 is no tax, left out: the rate it closed with"),
     // An empty "?techPercent=" means not sent; z.coerce alone would read it as 0%.
     techPercent: z
       .preprocess(
@@ -605,7 +642,7 @@ export const previewJobCorrection = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "amountCents is not whole cents 0 to the most, or techPercent is not a whole percent 0 to 100",
+      when: "amountCents is not whole cents 0 to the most, techPercent is not a whole percent 0 to 100, or taxBasisPoints is not whole basis points 0 to 10000",
     },
     {
       status: 404,
@@ -676,7 +713,14 @@ const jobEditFields = z.object({
   durationMinutes: jobLengthMinutesSchema
     .optional()
     .describe("Minutes. A new jobTypeId without it takes that job type's length"),
-  quotedPriceCents: quotedPriceCents.nullable().optional().describe("Cents; null clears it"),
+  quotedPriceCents: quotedPriceCents
+    .nullable()
+    .optional()
+    .describe("Cents, before tax; null clears it"),
+  taxBasisPoints: taxBasisPoints
+    .nullable()
+    .optional()
+    .describe("Tax on top of the price: 825 is 8.25%; null clears it"),
   leadSource: z.enum(leadSources).nullable().optional().describe("null clears it"),
   notes: notesInput.nullable().optional().describe("null or blank clears it"),
 });
@@ -966,7 +1010,11 @@ export const jobPercentPreviewSchema = z.object({
   split: z
     .object({
       netCents: z.int().describe("Quoted price less parts"),
-      techCutCents: z.int().describe("percent of netCents, rounded as the close rounds"),
+      techCutCents: z
+        .int()
+        .describe(
+          "percent of netCents, and of the tax when the business splits it, rounded as the close rounds",
+        ),
       businessKeepsCents: z.int().describe("netCents less techCutCents"),
     })
     .nullable()
@@ -1156,7 +1204,8 @@ export const jobDetailSchema = z.object({
   techId: z.uuid().nullable(),
   techName: z.string().nullable(),
   // Spec: agent-os/specs/2026-12-19-0335-job-percent-screens (B187)
-  quotedPriceCents: z.int().nullable(),
+  quotedPriceCents: z.int().nullable().describe("Cents, before tax"),
+  taxBasisPoints: savedTaxRate,
   jobPercent: jobPercentSchema.shape.jobPercent.describe(
     "The owner's percent for this job; null: the job type's, the tech's or the business default counts",
   ),
@@ -1250,7 +1299,8 @@ export const getJobDetail = defineRoute({
 // Spec: agent-os/specs/2026-12-21-1030-past-job-full (B316). Reads only, writes nothing.
 /** A done job's saved money for Past job's Money card, as last closed or corrected. */
 export const jobMoneySchema = z.object({
-  amountCents: z.int().describe("What the customer paid"),
+  amountCents: z.int().describe("The price before tax"),
+  ...taxOnAmount,
   paymentMethod: z.enum(paymentMethods),
   paidTo: z.enum(moneyParties),
   techPercent: z.int(),

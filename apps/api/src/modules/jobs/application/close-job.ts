@@ -28,6 +28,8 @@ export type CloseJobInput = {
       parts: PartLine[];
       paymentMethod: PaymentMethod;
       paidTo?: MoneyParty | undefined;
+      /** Tax on top (B718). Left out: the job's own rate. Null: no tax. */
+      taxBasisPoints?: number | null | undefined;
       /** The person confirmed parts that cost more than the amount (B32 rule). */
       confirmPartsAboveAmount?: boolean | undefined;
       /** Saved on the job's customer (B124); left out: the saved one stays. */

@@ -11,6 +11,8 @@ const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
 const BUSINESS = "0193b6a0-7c00-7000-8000-00000000000a";
 const OTHER_BUSINESS = "0193b6a0-7c00-7000-8000-00000000000b";
+/** The saved tax of a job closed without one, in a business that keeps it (B718). */
+const NO_TAX = { tax_basis_points: null, tech_shares_tax: false };
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
 const ARRIVED_JOB = "0193b6a0-7c00-7000-8000-0000000000c2";
 /** A done job with $40 of parts the tech paid (B78). */
@@ -34,6 +36,7 @@ const savedJob = {
   scheduled_at: null,
   urgent: false,
   quoted_price_cents: null,
+  tax_basis_points: null,
   lead_source: null,
   notes: null,
   custom_fields: {},
@@ -63,6 +66,9 @@ function correctedAnswer(params: readonly unknown[]) {
         paid_to: "business",
         tech_percent: 30,
         tech_share_cents: money.tech_share_cents,
+        tax_basis_points: null,
+        tax_cents: 0,
+        tech_shares_tax: false,
         business_share_cents: money.business_share_cents,
         balance_change_cents: money.balance_change_cents,
       },
@@ -106,9 +112,15 @@ function setup() {
       if (params[1] === ARRIVED_JOB) return [{ answer: { outcome: "illegal" } }];
       if (params[1] === PARTS_JOB) {
         const parts = [{ cost_cents: 4000, paid_by: "tech" }];
-        return [{ answer: { outcome: "ready", tech_percent: 30, paid_to: "business", parts } }];
+        return [
+          { answer: { outcome: "ready", tech_percent: 30, paid_to: "business", ...NO_TAX, parts } },
+        ];
       }
-      return [{ answer: { outcome: "ready", tech_percent: 30, paid_to: "business", parts: [] } }];
+      return [
+        {
+          answer: { outcome: "ready", tech_percent: 30, paid_to: "business", ...NO_TAX, parts: [] },
+        },
+      ];
     }
     if (text.includes("correct_amount")) {
       corrections += 1;
@@ -404,6 +416,9 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
   const SAVED = {
     amount_cents: 20000,
     tech_share_cents: 9600,
+    tax_basis_points: null,
+    tax_cents: 0,
+    tech_shares_tax: false,
     business_share_cents: 10400,
     tech_percent: 35,
     paid_to: "tech",
@@ -423,6 +438,7 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
     scheduled_at: null,
     urgent: false,
     quoted_price_cents: null,
+    tax_basis_points: null,
     lead_source: null,
     notes: null,
     custom_fields: {},
@@ -449,6 +465,9 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
           paid_to: "tech",
           tech_percent: money.tech_percent ?? SAVED.tech_percent,
           tech_share_cents: money.tech_share_cents,
+          tax_basis_points: null,
+          tax_cents: 0,
+          tech_shares_tax: false,
           business_share_cents: money.business_share_cents,
           balance_change_cents: money.balance_change_cents,
         },
@@ -458,7 +477,7 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
   }
 
   const { tech_percent, paid_to, parts } = SAVED;
-  const VIEW = { tech_percent, paid_to, parts };
+  const VIEW = { tech_percent, paid_to, ...NO_TAX, parts };
   /** What jobs.correction_peek and jobs.correct_view answer: the job not done is illegal. */
   const readOf = (job: unknown, ready: object) =>
     job === ARRIVED_JOB ? { outcome: "illegal" } : { outcome: "ready", ...ready };
@@ -545,6 +564,7 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
           amount_cents: 30000,
           tech_percent: 40,
           tech_share_cents: 14400,
+          tax_basis_points: null,
           business_share_cents: 15600,
           balance_change_cents: -15600,
         }),
@@ -611,6 +631,7 @@ describe("correct-amount and its preview with techPercent (B260)", () => {
           amount_cents: 3000,
           tech_percent: 40,
           tech_share_cents: 3600,
+          tax_basis_points: null,
           business_share_cents: -600,
         }),
       ]);

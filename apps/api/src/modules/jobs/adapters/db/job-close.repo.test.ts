@@ -23,6 +23,7 @@ const savedJob = {
   scheduled_at: null,
   urgent: false,
   quoted_price_cents: null,
+  tax_basis_points: null,
   lead_source: null,
   notes: null,
   custom_fields: {},
@@ -44,6 +45,9 @@ const savedClose = {
     paid_to: "tech",
     tech_percent: 35,
     tech_share_cents: 9600,
+    tax_basis_points: null,
+    tax_cents: 0,
+    tech_shares_tax: false,
     business_share_cents: 10400,
     balance_change_cents: -10400,
   },
@@ -56,6 +60,9 @@ const mappedClose = {
   cancelReason: null,
   money: {
     amountCents: 20000,
+    taxBasisPoints: null,
+    taxCents: 0,
+    totalCents: 20000,
     parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" }],
     partsCents: 4000,
     paymentMethod: "cash",
@@ -86,6 +93,9 @@ const write: CloseWrite = {
     techShareCents: 9600 as Cents,
     businessShareCents: 10400 as Cents,
     balanceChangeCents: -10400 as Cents,
+    taxBasisPoints: null,
+    taxCents: 0 as Cents,
+    techSharesTax: false,
   },
 };
 
@@ -113,6 +123,8 @@ describe("job close repo", () => {
         job_percent: null,
         job_type_percent: null,
         tech_owns: false,
+        tax_basis_points: null,
+        tech_shares_tax: false,
       },
       closed: { outcome: "closed", job: savedJob, close: savedClose },
     });
@@ -130,6 +142,8 @@ describe("job close repo", () => {
         jobPercent: null,
         jobTypePercent: null,
         techOwns: false,
+        jobTaxBasisPoints: null,
+        techSharesTax: false,
       },
     ]);
     expect(db.calls.map((call) => call.text.match(/(\w+\.\w+)\(/)?.[1])).toEqual([
@@ -149,6 +163,9 @@ describe("job close repo", () => {
       paid_to: "tech",
       tech_percent: 35,
       tech_share_cents: 9600,
+      tax_basis_points: null,
+      tax_cents: null,
+      tech_shares_tax: false,
       business_share_cents: 10400,
       balance_change_cents: -10400,
     });
@@ -169,6 +186,8 @@ describe("job close repo", () => {
         job_percent: null,
         job_type_percent: null,
         tech_owns: false,
+        tax_basis_points: null,
+        tech_shares_tax: false,
       },
       closed: {
         outcome: "closed",
@@ -260,6 +279,7 @@ function jobCamel() {
     scheduledAt: null,
     urgent: false,
     quotedPriceCents: null,
+    taxBasisPoints: null,
     leadSource: null,
     notes: null,
     customFields: {},
@@ -282,6 +302,8 @@ describe("job close repo with a job type percent", () => {
         job_percent: null,
         job_type_percent: 40,
         tech_owns: false,
+        tax_basis_points: null,
+        tech_shares_tax: false,
       },
       closed: { outcome: "closed", job: savedJob, close: savedClose },
     });
@@ -300,6 +322,8 @@ describe("job close repo with a job type percent", () => {
         jobPercent: null,
         jobTypePercent: 40,
         techOwns: false,
+        jobTaxBasisPoints: null,
+        techSharesTax: false,
       },
     ]);
   });

@@ -383,6 +383,7 @@ describe("GET /v1/businesses/{businessId}", () => {
         settleUp: { weekday: 5, nextOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
         // B537: as it was created.
         trade: "locksmith",
+        techSharesTax: false,
       },
     });
   });
@@ -428,6 +429,7 @@ describe("PATCH /v1/businesses/{businessId}", () => {
         settleUp: { weekday: 5, nextOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
         // B537: as it was created.
         trade: "locksmith",
+        techSharesTax: false,
       },
     };
     expect(response.status).toBe(200);

@@ -13,6 +13,8 @@ const viewAnswer = z.discriminatedUnion("outcome", [
       job_percent: z.int().nullable(),
       job_type_percent: z.int().nullable(),
       tech_owns: z.boolean(),
+      tax_basis_points: z.int().nullable(),
+      tech_shares_tax: z.boolean(),
     })
     .transform(
       (v): PreviewViewOutcome => ({
@@ -23,6 +25,8 @@ const viewAnswer = z.discriminatedUnion("outcome", [
         jobPercent: v.job_percent,
         jobTypePercent: v.job_type_percent,
         techOwns: v.tech_owns,
+        jobTaxBasisPoints: v.tax_basis_points,
+        techSharesTax: v.tech_shares_tax,
       }),
     ),
   z.object({ outcome: z.enum(["not_found", "illegal"]) }),

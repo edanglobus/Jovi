@@ -50,25 +50,25 @@ describe("pickSplitPercent", () => {
 
 describe("balanceChange", () => {
   it("given the $200 / $40 tech parts / 35% split and the tech collected cash, when the balance change is computed, then the tech owes the business $104", () => {
-    const change = balanceChange(splitOk(example), "tech");
+    const change = balanceChange(splitOk(example), "tech", 0);
 
     expect(change).toBe(-10400);
   });
 
   it("given the same split and the business collected by card, when the balance change is computed, then the business owes the tech $96", () => {
-    const change = balanceChange(splitOk(example), "business");
+    const change = balanceChange(splitOk(example), "business", 0);
 
     expect(change).toBe(9600);
   });
 
   it("given the $40 / $50 tech parts / 35% split and the tech collected cash, when the balance change is computed, then the business owes the tech $6.50", () => {
-    const change = balanceChange(splitOk(lossExample), "tech");
+    const change = balanceChange(splitOk(lossExample), "tech", 0);
 
     expect(change).toBe(650);
   });
 
   it("given the same loss split and the business collected by card, when the balance change is computed, then the business owes the tech $46.50", () => {
-    const change = balanceChange(splitOk(lossExample), "business");
+    const change = balanceChange(splitOk(lossExample), "business", 0);
 
     expect(change).toBe(4650);
   });
@@ -133,8 +133,8 @@ describe("the F4 close example", () => {
     const split = splitOk(example);
 
     expect(split).toEqual({ techShare: 9600, businessShare: 10400 });
-    expect(balanceChange(split, "tech")).toBe(-10400);
-    expect(balanceChange(split, "business")).toBe(9600);
+    expect(balanceChange(split, "tech", 0)).toBe(-10400);
+    expect(balanceChange(split, "business", 0)).toBe(9600);
   });
 });
 
@@ -174,7 +174,14 @@ describe("pickSplitPercent with a job type percent", () => {
 
 // Spec: agent-os/specs/2026-12-25-2300-owner-no-split (B641)
 describe("splitClose when the tech is an owner", () => {
-  const set = { jobPercent: 50, jobTypePercent: 40, techPercent: 30, businessPercent: 35 };
+  const set = {
+    jobPercent: 50,
+    jobTypePercent: 40,
+    techPercent: 30,
+    businessPercent: 35,
+    jobTaxBasisPoints: null,
+    techSharesTax: false,
+  };
   const cash = {
     amountCents: 20000,
     parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" as const }],
@@ -194,6 +201,9 @@ describe("splitClose when the tech is an owner", () => {
         techShareCents: 0,
         businessShareCents: 20000,
         balanceChangeCents: 0,
+        taxBasisPoints: null,
+        taxCents: 0,
+        techSharesTax: false,
       },
     });
   });
@@ -209,5 +219,64 @@ describe("splitClose when the tech is an owner", () => {
         balanceChangeCents: -8000,
       },
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718): the table in shape.md
+describe("splitClose with tax", () => {
+  const view = {
+    jobPercent: null,
+    jobTypePercent: null,
+    techPercent: 40,
+    businessPercent: 35,
+    techOwns: false,
+    jobTaxBasisPoints: null,
+    techSharesTax: false,
+  };
+  const close = (
+    change: Partial<Parameters<typeof splitClose>[0]>,
+    viewChange: Partial<typeof view> | { jobTaxBasisPoints: number } = {},
+  ) => {
+    const split = splitClose(
+      { amountCents: 10000, parts: [], paymentMethod: "cash", taxBasisPoints: 800, ...change },
+      { ...view, ...viewChange },
+    );
+    if (!split.ok) throw new Error(split.error);
+    const { techShareCents, businessShareCents, balanceChangeCents, taxCents } = split.value;
+    return [techShareCents, businessShareCents, taxCents, balanceChangeCents];
+  };
+
+  it("Given a business that keeps the tax, then the shares are the same as without tax, and a tech who took the cash owes the business's share and the tax; by card the business owes the tech's share", () => {
+    expect(close({ taxBasisPoints: null })).toEqual([4000, 6000, 0, -6000]);
+    expect(close({})).toEqual([4000, 6000, 800, -6800]);
+    expect(close({ paymentMethod: "card" })).toEqual([4000, 6000, 800, 4000]);
+  });
+
+  it("Given a business that splits it, then the tech's share is their percent of amount + tax, and the shares still add up to the amount", () => {
+    expect(close({}, { techSharesTax: true })).toEqual([4320, 5680, 800, -6480]);
+    expect(close({ paymentMethod: "card" }, { techSharesTax: true })).toEqual([
+      4320, 5680, 800, 4320,
+    ]);
+  });
+
+  it("Given parts the tech paid and a split tax, then the parts go back before the percent, as without tax", () => {
+    const parts = [{ name: "Lock", quantity: 1, costCents: 2000, paidBy: "tech" as const }];
+
+    // 10000 + 800 - 2000 = 8800; 40% is 3520, and 2000 back.
+    expect(close({ parts }, { techSharesTax: true })).toEqual([5520, 4480, 800, -5280]);
+  });
+
+  it("Given an owner who does the job, then there is no move, with tax too", () => {
+    expect(close({}, { techOwns: true })).toEqual([0, 10000, 800, 0]);
+    expect(close({}, { techOwns: true, techSharesTax: true })).toEqual([0, 10000, 800, 0]);
+  });
+
+  it("Given a close that says nothing about tax, then the job's own rate counts; null and 0 are no tax", () => {
+    const owners = { jobTaxBasisPoints: 825 };
+
+    expect(close({ taxBasisPoints: undefined }, owners)[2]).toBe(825);
+    expect(close({ taxBasisPoints: null }, owners)[2]).toBe(0);
+    expect(close({ taxBasisPoints: 0 }, owners)[2]).toBe(0);
+    expect(close({ taxBasisPoints: undefined })[2]).toBe(0);
   });
 });

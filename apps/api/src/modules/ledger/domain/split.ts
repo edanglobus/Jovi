@@ -11,6 +11,7 @@ import {
   type Result,
   type SplitError,
   splitJob,
+  taxOf,
 } from "@jovi/shared";
 
 /**
@@ -31,10 +32,11 @@ export function pickSplitPercent(percents: {
 
 /**
  * Change to the tech's balance. Positive: the business owes the tech.
- * Negative: the tech owes the business. Whoever holds the money owes the other side its share.
+ * Negative: the tech owes the business. Whoever holds the money owes the other side its share; the
+ * tech also hands over the tax (B718): a tech who shares it has their part inside their share.
  */
-export function balanceChange(split: JobSplit, collectedBy: Party): Cents {
-  return (collectedBy === "tech" ? 0 - split.businessShare : split.techShare) as Cents;
+export function balanceChange(split: JobSplit, collectedBy: Party, taxCents: number): Cents {
+  return (collectedBy === "tech" ? 0 - split.businessShare - taxCents : split.techShare) as Cents;
 }
 
 /** One part line's cost and who paid it (glossary "Part line"). */
@@ -46,12 +48,14 @@ export interface PartCost {
 /**
  * splitJob for part lines with their own payers (B16): the rest is split as if the business paid
  * every part, then the tech's own parts go back to the tech. Same shares as splitJob when one
- * party paid them all.
+ * party paid them all. `sharedTaxCents` (B718) counts for the tech's percent only: the two shares
+ * still add up to the amount.
  */
 export function splitPartLines(input: {
   amount: Cents;
   parts: readonly PartCost[];
   techPercent: number;
+  sharedTaxCents?: number;
 }): Result<JobSplit, SplitError> {
   if (input.parts.some((part) => !Number.isSafeInteger(part.costCents))) {
     return err("amount_not_cents");
@@ -60,8 +64,9 @@ export function splitPartLines(input: {
     input.parts
       .filter((part) => !paidBy || part.paidBy === paidBy)
       .reduce((sum, part) => sum + part.costCents, 0) as Cents;
+  const sharedTax = input.sharedTaxCents ?? 0;
   const split = splitJob({
-    amount: input.amount,
+    amount: (input.amount + sharedTax) as Cents,
     partsCents: total(),
     partsPaidBy: "business",
     techPercent: input.techPercent,
@@ -70,7 +75,7 @@ export function splitPartLines(input: {
   const techParts = total("tech");
   return ok({
     techShare: (split.value.techShare + techParts) as Cents,
-    businessShare: (split.value.businessShare - techParts) as Cents,
+    businessShare: (split.value.businessShare - sharedTax - techParts) as Cents,
   });
 }
 
@@ -82,6 +87,10 @@ export interface SplitView {
   techPercent: number | null;
   businessPercent: number | null;
   techOwns: boolean;
+  /** The job's own tax rate (B718); null: nobody set one. */
+  jobTaxBasisPoints: number | null;
+  /** The business splits the tax like the price; false: it keeps it all. */
+  techSharesTax: boolean;
 }
 
 /** The money of a done close, the same for the close and its preview. */
@@ -92,6 +101,9 @@ export interface CloseSplit {
   techShareCents: Cents;
   businessShareCents: Cents;
   balanceChangeCents: Cents;
+  taxBasisPoints: number | null;
+  taxCents: Cents;
+  techSharesTax: boolean;
 }
 
 /**
@@ -104,6 +116,8 @@ export function splitClose(
     parts: PartLine[];
     paymentMethod: PaymentMethod;
     paidTo?: Party | undefined;
+    /** Left out: the job's own rate. Null: no tax. */
+    taxBasisPoints?: number | null | undefined;
   },
   view: SplitView,
 ): Result<CloseSplit, SplitError> {
@@ -118,10 +132,14 @@ export function splitClose(
     business: view.businessPercent ?? DEFAULT_TECH_PERCENT,
     techOwns: view.techOwns,
   });
+  const taxBasisPoints =
+    input.taxBasisPoints === undefined ? view.jobTaxBasisPoints : input.taxBasisPoints;
+  const taxCents = taxOf(input.amountCents as Cents, taxBasisPoints);
   const split = splitPartLines({
     amount: input.amountCents as Cents,
     parts: parts.map((part) => ({ costCents: part.costCents as Cents, paidBy: part.paidBy })),
     techPercent,
+    sharedTaxCents: view.techSharesTax ? taxCents : 0,
   });
   if (!split.ok) return split;
   return ok({
@@ -130,6 +148,9 @@ export function splitClose(
     techPercent,
     techShareCents: split.value.techShare,
     businessShareCents: split.value.businessShare,
-    balanceChangeCents: balanceChange(split.value, paidTo),
+    balanceChangeCents: balanceChange(split.value, paidTo, taxCents),
+    taxBasisPoints,
+    taxCents,
+    techSharesTax: view.techSharesTax,
   });
 }

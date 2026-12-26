@@ -1135,6 +1135,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
+export { taxOf } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
