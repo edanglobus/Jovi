@@ -43,3 +43,8 @@ the one the tech is working with".
 
 The phone of a customer or of the business: they still take another country with a typed `+`. Deleting an account
 still clears every invite to a phone that person's invites went to, also one waiting for somebody else.
+
+## App size
+
+The country list, its sheet and the joining field add about 15 KB, and that night's other screens had
+used up the room: `bundle-limit.json` goes from 5,930,000 to 6,000,000 bytes, the documented way.
