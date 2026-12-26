@@ -1,7 +1,14 @@
 // What a job type's form checks, the same in both apps (B475, B582, moved down from the web): the name, the
-// price range, a typed percent. It answers codes: each app has its own words. The API checks it all again.
+// price range, the questions, a typed percent. It answers codes: each app has its own words. The API checks it all again.
 import { JOB_TYPE_NAME_MAX, type JobType, MAX_QUOTED_PRICE_CENTS } from "./contract/jobs";
 import { oneLine } from "./control-characters";
+import {
+  type QuestionLineCode,
+  type QuestionLines,
+  questionLines,
+  questionsOf,
+  type TypedQuestion,
+} from "./job-type-questions";
 import { type Cents, centsOfText, formatMoney } from "./money";
 
 /** What a line under a field says. */
@@ -12,14 +19,19 @@ export type JobTypeLineCode =
   | "priceInvalid"
   | "priceTooHigh"
   | "minAboveMax"
-  | "percentWrong";
-export type JobTypeLines = Partial<Record<"name" | "price" | "percent", JobTypeLineCode>>;
+  | "percentWrong"
+  | QuestionLineCode;
+export type JobTypeLines = Partial<Record<"name" | "price" | "percent", JobTypeLineCode>> & {
+  questions?: QuestionLines;
+};
 
 export type TypedJobType = {
   name: string;
   /** Dollars as typed; blank = no price. */
   min: string;
   max: string;
+  /** Left out by a form that has none: they stay as they are. */
+  questions?: readonly TypedQuestion[];
   isOwnShare: boolean;
   percent: string;
 };
@@ -69,6 +81,7 @@ export const typedOf = ({ jobType, percent }: SavedJobType): TypedJobType => ({
   name: jobType?.name ?? "",
   min: priceText(jobType?.priceMinCents ?? null),
   max: priceText(jobType?.priceMaxCents ?? null),
+  questions: questionsOf(jobType?.fields ?? []),
   isOwnShare: typeof percent === "number",
   percent: percentText(percent ?? null),
 });
@@ -77,10 +90,12 @@ export const typedOf = ({ jobType, percent }: SavedJobType): TypedJobType => ({
 export function linesOf(typed: TypedJobType): JobTypeLines {
   const name = nameLine(typed.name);
   const price = priceLine(typed);
+  const questions = questionLines(typed.questions ?? []);
   const isPercentWrong = typed.isOwnShare && typeof percentOfText(typed.percent) !== "number";
   return {
     ...(name && { name }),
     ...(price && { price }),
+    ...(Object.keys(questions).length > 0 && { questions }),
     ...(isPercentWrong && { percent: "percentWrong" as const }),
   };
 }

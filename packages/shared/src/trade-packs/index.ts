@@ -18,8 +18,10 @@ export {
 export {
   type FieldDefinition,
   fieldDefinitionSchema,
+  fieldTypes,
   type JobTypeIcon,
   jobTypeIcons,
+  keySchema,
   type TradePackKey,
   tradePackKeys,
 } from "./schema";
