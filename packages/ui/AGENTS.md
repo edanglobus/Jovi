@@ -96,11 +96,11 @@ its parent needs 16 of side padding and must not clip.
 
 A page about one thing (B378, `phone-tech-job.png`):
 
-| Name         | Props                                                                                                                                              |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                 |
-| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
-| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read; `CopyRow` (`spoken`, `onPress`, `done`) copies it                                             |
+| Name         | Props                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DetailPage` | `title`, `onBack`, `backLabel`, `children` (scrolls, over the keyboard), `footer?` (fixed; none, no bar), `insets`                                                             |
+| `HeadCard`   | `steps?` `{label, names, current}` (from 1; `label` is read aloud), `title`, `line?`, `place?` `{street, city?}`, `end?` (e.g. a badge), `actions?` `{label, icon, onPress}[]` |
+| `InfoRow`    | `icon`, `label`, `value`: a `GroupCard` row to read; `CopyRow` (`spoken`, `onPress`, `done`) copies it                                                                         |
 
 `PressArea` (`Pressable` props, `style` for the look): what is tapped but is no Button or ListRow. It dims while pressed. A plain
 `Pressable` that draws something and shows no press fails `scripts/press-look.test.mjs`; a shade behind a sheet may stay one.

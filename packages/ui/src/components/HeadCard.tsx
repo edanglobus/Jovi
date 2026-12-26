@@ -28,6 +28,8 @@ export type HeadCardProps = {
   amount?: string | undefined;
   /** One line under the title. */
   line?: string;
+  /** Where it is, over the actions: the street, then the city under it. */
+  place?: { street: string; city?: string };
   actions?: HeadCardAction[];
 };
 
@@ -94,7 +96,7 @@ function Action({ label, icon, onPress, roomy }: HeadCardAction & { roomy: boole
   );
 }
 
-export function HeadCard({ steps, title, end, amount, line, actions = [] }: HeadCardProps) {
+export function HeadCard({ steps, title, end, amount, line, place, actions = [] }: HeadCardProps) {
   const roomy = useRoomy();
   return (
     <Card>
@@ -117,6 +119,15 @@ export function HeadCard({ steps, title, end, amount, line, actions = [] }: Head
           ) : null}
           {line ? <Text className="font-sans text-body text-text-tertiary">{line}</Text> : null}
         </View>
+        {place ? (
+          // One stop for a screen reader: the whole address.
+          <View accessible>
+            <Text className="font-sans text-title text-text-primary">{place.street}</Text>
+            {place.city ? (
+              <Text className="font-sans text-body text-text-tertiary">{place.city}</Text>
+            ) : null}
+          </View>
+        ) : null}
         {actions.length > 0 ? (
           <View className={`gap-2 ${roomy ? "flex-row" : "flex-col"}`}>
             {actions.map((action) => (
