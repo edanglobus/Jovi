@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-26-0010-insights-names-gone (B691): a refused export (its count, file, queue
-// or poll) drops what the cards hold, as a refused read does. On the app's own query client; the API and the
-// person are fakes. A card asked again waits, so a name on screen can only be the old one.
+// or poll, or Export payroll) drops what the cards hold, as a refused read does. On the app's own query client;
+// the API and the person are fakes. A card asked again waits, so a name on screen can only be the old one.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -59,6 +59,7 @@ const holdsAny = () => shown().includes(NAME) || shown().includes(AMOUNT);
 const open = (at = "/insights") =>
   openPage({ month: InsightsPage, history: ArchivePage, compare: ComparePage, LinkProvider }, at);
 const pressExport = () => press(button("Export to Excel"));
+const pressPayroll = () => press(button("Export payroll"));
 /** More jobs than one instant file holds, so the export is queued. */
 const manyJobs = () =>
   ok({ items: [], nextCursor: null, totals: [{ businessId: A, jobs: 2480, amountCents: 1 }] });
@@ -110,6 +111,18 @@ async function pollFails(code: string) {
   api.answers.getExport = () => failed(code);
   await nextPoll();
   return { held, before, answerCards };
+}
+
+/** Insights shows its names, then Export payroll is pressed and answers `code`. */
+async function payrollFails(code: string) {
+  await open();
+  const held = holdsAll();
+  const before = asks();
+  holdCards();
+  api.answers.exportTechPay = () => failed(code);
+  await pressPayroll();
+  await longWait();
+  return { held, before };
 }
 
 /** The old names are off the screen and every card was asked again, once. */
@@ -230,6 +243,28 @@ describe("a refused export", () => {
   });
 });
 
+describe("a refused Export payroll", () => {
+  it.each(REFUSALS)(
+    "Given Insights shows a name, when Export payroll is refused with any of the three codes (`%s`), then the names leave and no file is saved",
+    async (code) => {
+      const page = await payrollFails(code);
+
+      expectNamesLeft(page);
+      expect(sentTo("exportTechPay")).toHaveLength(1);
+      expect(downloads).toEqual([]);
+    },
+  );
+
+  it("Pin: given Export payroll fails another way (500), then the names stay and no card is asked again", async () => {
+    const { held, before } = await payrollFails("internal_error");
+
+    expect(sentTo("exportTechPay")).toHaveLength(1);
+    expect(held).toBe(true);
+    expect(holdsAll()).toBe(true);
+    expect(asks()).toEqual(before);
+  });
+});
+
 describe("an export that fails another way", () => {
   it.each([
     ["searchJobs", "500", () => exportFails("searchJobs", "internal_error")],
@@ -271,27 +306,34 @@ describe("permissions", () => {
     },
   );
 
-  it("Given an export of business A is on its way and B is on screen, when A's export is refused, then B's names stay and B is not asked again, and back on A its old names don't show", async () => {
-    const nameOfB = "Omar Reyes";
-    const customersOfB = [quiet(9, nameOfB, 2, "2026-07-14T18:00:00.000Z")];
-    api.answers.listCallAgain = ({ query }) =>
-      ok(query?.businessId === B ? callAgainValue(customersOfB) : callAgainValue());
-    const count = hold("searchJobs");
-    await open();
-    const heldA = shown().includes(NAME);
-    await pressExport();
-    await changeBusinesses({ [B]: SEES_ALL });
-    const before = asks();
+  it.each([
+    ["Export to Excel", "searchJobs", pressExport],
+    ["Export payroll", "exportTechPay", pressPayroll],
+  ] as const)(
+    "Given an export of business A is on its way and B is on screen, when A's export is refused, then B's names stay and B is not asked again, and back on A its old names don't show (%s)",
+    async (_button, route, pressIt) => {
+      const nameOfB = "Omar Reyes";
+      const customersOfB = [quiet(9, nameOfB, 2, "2026-07-14T18:00:00.000Z")];
+      api.answers.listCallAgain = ({ query }) =>
+        ok(query?.businessId === B ? callAgainValue(customersOfB) : callAgainValue());
+      const answer = hold(route);
+      await open();
+      const heldA = shown().includes(NAME);
+      await pressIt();
+      await changeBusinesses({ [B]: SEES_ALL });
+      const before = asks();
 
-    await act(async () => count(0, failed("permission_denied")));
-    await longWait();
-    const onB = { shows: shown().includes(nameOfB), asks: asks() };
-    holdCards();
-    await changeBusinesses({ [A]: SEES_ALL });
+      await act(async () => answer(0, failed("permission_denied")));
+      await longWait();
+      const onB = { shows: shown().includes(nameOfB), asks: asks() };
+      holdCards();
+      await changeBusinesses({ [A]: SEES_ALL });
 
-    expect(heldA).toBe(true);
-    expect(onB).toEqual({ shows: true, asks: before });
-    expect(shown()).not.toContain(nameOfB);
-    expect(holdsAny()).toBe(false);
-  });
+      expect(sentTo(route)).toHaveLength(1);
+      expect(heldA).toBe(true);
+      expect(onB).toEqual({ shows: true, asks: before });
+      expect(shown()).not.toContain(nameOfB);
+      expect(holdsAny()).toBe(false);
+    },
+  );
 });

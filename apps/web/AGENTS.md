@@ -42,7 +42,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   new try clears. A list that waits for `useBusinessDay` adds `withDay`. `heldState` is the state of a page that holds rows.
   A refused write reads again what is on screen. Test on this client with `test/after-refusal.fake.tsx`. Insights is stricter (`hooks/use-read.ts`):
   a refusal drops every answer of its business, also a first one still on its way, which is asked again when it lands (B605). An export's refusal
-  (count, file, queue or poll) drops them too (`dropAfterRefusal`, B691). The queued export (`EXPORT_READ`) stays
+  (count, file, queue, poll or Export payroll) drops them too: wrap each such call in `orDrop` (B691). The queued export (`EXPORT_READ`) stays
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
   a person becomes no one or someone else, never a token refresh) it clears the `QueryClient`, makes
   a new one, clears New job drafts and mounts the page again. `getWebAuth().logOutCard` puts the small

@@ -2,14 +2,14 @@
 
 Follow-up of B605 (#917), from its security review. No API, contract, table, permission, word or look change.
 
-| Gap                                         | Today                                                                                                                          | New                                        |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| Export's count, file, queue or poll refused | Runs outside `useRead`, so only the export's banner knows; the names stay on screen                                            | Drops the cards as a refused read does     |
-| Answer in the same tick as a refusal        | `readOrDrop` checks the count of refusals, then TanStack Query saves the answer a few steps later; a refusal between is missed | The answer is dropped and asked again once |
+| Gap                                                             | Today                                                                                                                          | New                                        |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| Export's count, file, queue or poll, or Export payroll, refused | Runs outside `useRead`, so only the export's banner knows; the names stay on screen                                            | Drops the cards as a refused read does     |
+| Answer in the same tick as a refusal                            | `readOrDrop` checks the count of refusals, then TanStack Query saves the answer a few steps later; a refusal between is missed | The answer is dropped and asked again once |
 
 - **One door**: `use-read.ts` gives one function that counts a refusal of a business and drops its held answers.
-  `readOrDrop` and `use-export.ts` both use it. No second list of codes: `isGoneCode`
-- **Which business**: the one the export was sent for (`body.businessId`, `saved.businessId`), never the page's
+  `readOrDrop` uses it, and `orDrop` beside it wraps every export call (`use-export.ts`, `use-tech-pay.ts`). No second list of codes: `isGoneCode`
+- **Which business**: the one the export was sent for (`body.businessId`, `saved.businessId`, `ask.businessId`), never the page's
 - **Which client**: the one the export started on, so a late refusal of an ended session touches nothing new
 - **The export itself stays** (`EXPORT_READ` is skipped, runs are in the mutation cache). While the month is asked again
   there is nothing to export, so the banner can be away until the month is back
@@ -29,5 +29,6 @@ because the code can't say why. If the access is still there, the cards load aga
 
 ## Touches
 
-`apps/web/src/features/insights/hooks/use-read.ts`, `apps/web/src/features/insights/hooks/use-export.ts`, tests in
+`apps/web/src/features/insights/hooks/use-read.ts`, `apps/web/src/features/insights/hooks/use-export.ts`,
+`apps/web/src/features/insights/hooks/use-tech-pay.ts`, tests in
 `apps/web/src/features/insights`, `apps/web/AGENTS.md` (the Insights line of `query-client.ts`). No tables.

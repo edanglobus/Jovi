@@ -15,6 +15,8 @@ again once. "Pin" is green before and after. The rule (a refusal drops every hel
 - [x] Given a refused export, when the cards' next read gets a 500, then no name or amount comes back
 - [x] Given a refused export, when the cards are answered again, then they show, "Export failed" shows, and nothing more is asked
 - [x] Given a card's first answer is on its way, when the export is refused and that answer then lands, then its names never show, and it is asked again once
+- [x] Given Insights shows a name, when Export payroll is refused with any of the three codes, then the names leave and no file is saved
+- [x] Pin: given Export payroll fails another way (500), then the names stay and no card is asked again
 - [x] Pin: given an export or its poll fails another way (500, `export_too_large`, `too_many_exports`), then the names stay and no card is asked again
 
 ## An answer in the same tick as a refusal
@@ -27,7 +29,7 @@ again once. "Pin" is green before and after. The rule (a refusal drops every hel
 ## Permissions
 
 - [x] Given each of the three refusal codes on the count and on the poll, then the names leave the same way
-- [x] Given an export of business A is on its way and B is on screen, when A's export is refused, then B's names stay and B is not asked again, and back on A its old names don't show
+- [x] Given an export of business A is on its way and B is on screen, when A's export is refused, then B's names stay and B is not asked again, and back on A its old names don't show (Export to Excel and Export payroll)
 
 ## Out of scope
 

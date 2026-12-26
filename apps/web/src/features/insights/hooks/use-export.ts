@@ -23,7 +23,7 @@ import { NOTIFICATIONS_KEY } from "../../notifications";
 import { downloadFile, useVisible } from "../../ui";
 import { countJobs, queueExport, readCompareExport, readExport, readSavedExport } from "../api";
 import { EXPORT_POLL_MS, exportBanner, queuedBanner } from "../insights";
-import { dropAfterRefusal, EXPORT_READ } from "./use-read";
+import { EXPORT_READ, orDrop } from "./use-read";
 
 /** Two months of one business (Compare, B239); else the job list's filters. */
 export type CompareBody = { businessId: string; month: string; with: string };
@@ -48,16 +48,6 @@ type Run = { id: number; state: MutationState<Ran, unknown, ExportRun> };
 /** A job list (not Compare) in one business: counted first, so a big one can be queued. */
 const isJobList = (body: ExportAsk["body"]): body is JobFilters & { businessId: string } =>
   !("with" in body) && typeof body.businessId === "string";
-
-/** A refused export (count, file, queue or poll) drops what the cards of its business hold (B691). */
-async function orDrop<T>(client: QueryClient, businessId: string | null, ask: () => Promise<T>) {
-  try {
-    return await ask();
-  } catch (error) {
-    if (isGoneCode(codeOf(error))) dropAfterRefusal(client, businessId);
-    throw error;
-  }
-}
 
 /** Count, then the file at once or the queue (B303); a list that grew since the count is queued (B312). */
 async function runExport(asked: ExportRun): Promise<Ran> {

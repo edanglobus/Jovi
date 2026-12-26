@@ -1,6 +1,6 @@
 // Every read of Insights. A refusal (403, 404, no business) is held in place of the answer (`orRefused`), so
 // names, phones and amounts can't come back when the next try fails another way.
-import { codeOf, isRefused, orRefused, type Refused } from "@jovi/shared";
+import { codeOf, isGoneCode, isRefused, orRefused, type Refused } from "@jovi/shared";
 import {
   hashKey,
   type Query,
@@ -42,7 +42,7 @@ const holdsAnswer = ({ state }: Query) => state.data !== undefined && !isRefused
  * has nothing to hide and stays, and so does the queued export. `keep` is the refused read's own key.
  * An answer about to be saved can't be stopped any more, so it is dropped right after, before the page draws it.
  */
-export function dropAfterRefusal(client: QueryClient, businessId: string | null, keep?: ReadKey) {
+function dropAfterRefusal(client: QueryClient, businessId: string | null, keep?: ReadKey) {
   countRefusal(client, businessId);
   const kept = keep && hashKey(keep);
   const drops = (query: Query) =>
@@ -61,6 +61,20 @@ export function dropAfterRefusal(client: QueryClient, businessId: string | null,
     // Runs just after the save: TanStack Query waited for this promise first.
     const drop = () => client.resetQueries({ queryKey, exact: true, predicate: holdsAnswer });
     void promise?.then(drop, drop);
+  }
+}
+
+/** A refused export (count, file, queue, poll or payroll) drops what the cards of its business hold (B691). */
+export async function orDrop<T>(
+  client: QueryClient,
+  businessId: string | null,
+  ask: () => Promise<T>,
+) {
+  try {
+    return await ask();
+  } catch (error) {
+    if (isGoneCode(codeOf(error))) dropAfterRefusal(client, businessId);
+    throw error;
   }
 }
 
