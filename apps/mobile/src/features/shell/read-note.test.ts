@@ -14,7 +14,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-it("Given two lines and a button, then a screen reader stops once for both lines and reads the first one out", async () => {
+it("Given two lines and a button, then a screen reader stops once for both lines and reads both out", async () => {
   const retry = { label: "Try again", onPress: () => undefined };
   const page = await open(() =>
     jsx(ReadNote, { text: "It couldn't load", line: "Nothing was changed.", isError: true, retry }),
@@ -28,6 +28,9 @@ it("Given two lines and a button, then a screen reader stops once for both lines
     ["FormNote", ["It couldn't load"]],
     ["FormNote", ["Nothing was changed."]],
   ]);
-  expect(page.parts("FormNote")[0]).toMatchObject({ announce: true, tone: "error" });
+  expect(page.parts("FormNote")).toEqual([
+    expect.objectContaining({ announce: true, tone: "error" }),
+    expect.objectContaining({ announce: true }),
+  ]);
   expect(page.canPress("Try again")).toBe(true);
 });

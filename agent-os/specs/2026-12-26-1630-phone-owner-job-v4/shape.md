@@ -27,7 +27,7 @@ After this item no file in `features/owner-job` and `features/help` uses the old
 
 ## Shared parts
 
-- Nothing new in `@jovi/ui` or `features/shell`: `EditPage` and `ReadNote` are out of the shell's door. `ReadNote` gets one stop for its two lines
+- Nothing new in `@jovi/ui` or `features/shell`: `EditPage` and `ReadNote` are out of the shell's door. `ReadNote` gets one stop for its two lines and reads both out: a neutral `FormNote` waits its turn on an iPhone (`useAnnounce`), so it does not cut off the first
 - `owner-job/components/BottomSheet.tsx` (new, small): the frame both sheets copy today: `Modal`, the shade that closes, 85% at most,
   title, line, scroll. It stays in this feature; B645 may move it up when it does the other sheets
 - `owner-job/components/JobStateNote.tsx` (new, small): `ReadNote` with the words of `ownerJobStateCard`, for the edit page, the job type sheet and the close page
@@ -56,7 +56,9 @@ may be added to a test's mocks. No expectation of what a page shows or does chan
 
 Base = the PR's merge base, exported with CI's flags (`--clear --source-maps`). Three style sheets go, `BottomSheet` replaces two
 copies: this item must not make iOS or Android bigger, and the limit is not raised. Expected diff: about 500 lines of code and
-tests, so one PR. If it grows past 600, leave `features/help` to B645 and say so in the PR.
+tests, so one PR.
+It grew past 600, mostly tests, and Help stayed in: its part is small and only swaps colors and sizes for tokens, with no change of what it does.
+A PR of its own would cost another round for no less risk.
 
 ## Defaults (autopilot, small and reversible)
 

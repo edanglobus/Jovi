@@ -15,12 +15,12 @@ type Props = {
 export function ReadNote({ text, line, isError = false, retry }: Props) {
   return (
     <View style={styles.note}>
-      {/* Both lines are one stop for a screen reader. */}
+      {/* Both lines are one stop for a screen reader, and both are read out. */}
       <View accessible style={styles.words}>
         <FormNote announce tone={isError ? "error" : "neutral"}>
           {text}
         </FormNote>
-        {line ? <FormNote>{line}</FormNote> : null}
+        {line ? <FormNote announce>{line}</FormNote> : null}
       </View>
       {retry ? (
         <Button variant="secondary" onPress={retry.onPress}>

@@ -552,8 +552,11 @@ What each kind of build needs:
 - **TestFlight (`testflight`)**: the same account, no iPhone to register. From a computer, in `apps/mobile`:
   `eas build -p ios --profile testflight --auto-submit` (yes to the certificate, profile, push key and App Store
   Connect key). It makes the app record "Servlex Dev" too. Testers in an **internal** group (people added in Users
-  and Access, up to 100) need no Apple review; an **external** group does. A build works for 90 days. To let CI send
-  builds later, put the app's Apple ID number as `ascAppId` in `submit.testflight.ios`
+  and Access, up to 100) need no Apple review; an **external** group does. A build works for 90 days.
+  First sent on 2026-12-26 (`ascAppId` in `eas.json`). Later builds: Actions > EAS build, profile `testflight`, platform `ios`.
+  GitHub shows that button only once `eas-build.yml` is on `main`; until then, the command above on a computer
+- **What is uploaded**: the repository without the lines of `.easignore`. Expo reads that file instead of
+  `.gitignore`, so a new line in `.gitignore` goes there too (a test checks)
 - **iOS simulator**: no Apple account, but only on a Mac (not used yet)
 - **Store (production)**: Apple as above plus the app record in App Store Connect (TestFlight);
   Google Play Console account ($25 once, identity check can take days) with the app created

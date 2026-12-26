@@ -1,12 +1,13 @@
 // Spec: agent-os/specs/2026-12-26-1630-phone-owner-job-v4 (B643), "Owner job". The real page and its reads
-// run on the stand-in screen over a fake API. When Tech share opens: owner-no-split.test.ts. Who sees Assign,
+// run on the stand-in screen over a fake API. More on when Tech share opens: owner-no-split.test.ts. Who sees Assign,
 // Close job and Edit job, and a refused read: old-notice, close-screen, owner-job and refused-job.test.ts.
 import { tokens } from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { leave, open, seen, start } from "../../../test/screen.fake";
+import { good, leave, open, seen, start } from "../../../test/screen.fake";
 import {
   A,
+  DANI,
   inside,
   JOB,
   JOB_STATES,
@@ -15,6 +16,7 @@ import {
   NOW,
   ownerApi,
   partWith,
+  preview,
   waiting,
 } from "./fake-owner-job";
 import { OwnerJobScreen } from "./screens/OwnerJobScreen";
@@ -33,6 +35,8 @@ vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth(
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../estimates", () => ({ EstimateCard: "EstimateCard" }));
 vi.mock("../invoices", () => ({ InvoiceCard: "InvoiceCard" }));
+
+const SHEET = "Tech share for this job";
 
 async function openJob(...given: Parameters<typeof ownerApi>) {
   const api = ownerApi(...given);
@@ -69,6 +73,29 @@ describe("Owner job", () => {
     expect(page.row("Tax")?.line).toBe("8.25%, added on top of the price");
     expect([page.row("Price")?.onPress, page.row("Tax")?.onPress]).toEqual([undefined, undefined]);
   });
+
+  it.each([
+    ["Dani", {}, "technician", true],
+    ["no tech", waiting, "technician", true],
+    ["the owner", {}, "owner", false],
+  ])(
+    "Given a tech or no tech holds the job, when the Tech share row is pressed, then the sheet opens; given the owner holds it, then the row can't be pressed (%s)",
+    async (_holder, parts, roleKey, isOpened) => {
+      const { page } = await openJob(parts, {
+        // Only a 0% asks the team who holds the job.
+        previewJobPercent: () => good({ preview: { ...preview, percent: isOpened ? 35 : 0 } }),
+        listMembers: () => good({ members: [{ userId: DANI, roleKey }] }),
+      });
+      const before = page.text().includes(SHEET);
+      const canPress = page.canPress("Tech share");
+
+      if (canPress) await page.press("Tech share");
+
+      expect(before).toBe(false);
+      expect(canPress).toBe(isOpened);
+      expect(page.text().includes(SHEET)).toBe(isOpened);
+    },
+  );
 
   it("Given a job that was given back, then a card says who, when and why, with the `undo` arrow in the warning color", async () => {
     const givenBack = {

@@ -35,16 +35,52 @@ export function TodayCard({
         onPress={() => router.push(href)}
         style={({ pressed }) => [styles.words, pressed && styles.pressed]}
       >
+        <CardWords label={label} tone={tone} end={end} title={title} line={line} />
+      </Pressable>
+      {children ? <CardUnder>{children}</CardUnder> : null}
+    </Card>
+  );
+}
+
+/** The words of the card, also for a page that shows it with no press (OfferScreen, Message). */
+export function CardWords({
+  label,
+  tone,
+  end,
+  title,
+  line,
+  isHeading = false,
+  isUrgent = false,
+}: {
+  label?: string;
+  tone?: "offer" | "job";
+  end?: string | null;
+  title: string;
+  line?: string | undefined;
+  /** The title names the page. */
+  isHeading?: boolean;
+  /** The line is red. */
+  isUrgent?: boolean;
+}) {
+  return (
+    <View style={styles.gap}>
+      {label ? (
         <View style={styles.top}>
           <Text style={[styles.label, tone === "offer" && styles.offer]}>{label}</Text>
           {end ? <Text style={styles.end}>{end}</Text> : null}
         </View>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.line}>{line}</Text>
-      </Pressable>
-      {children ? <View style={styles.under}>{children}</View> : null}
-    </Card>
+      ) : null}
+      <Text role={isHeading ? "heading" : undefined} style={styles.title}>
+        {title}
+      </Text>
+      {line ? <Text style={[styles.line, isUrgent && styles.urgent]}>{line}</Text> : null}
+    </View>
   );
+}
+
+/** What stands under the words: notes, then the buttons. */
+export function CardUnder({ children }: { children: ReactNode }) {
+  return <View style={styles.under}>{children}</View>;
 }
 
 /** The main button takes the room that is left; `side` is as wide as its words. */
@@ -70,7 +106,8 @@ export function CardButtons({
 }
 
 const styles = StyleSheet.create({
-  words: { minHeight: 44, gap: tokens.space[1] },
+  words: { minHeight: 44 },
+  gap: { gap: tokens.space[1] },
   pressed: { opacity: 0.6 },
   top: {
     flexDirection: "row",
@@ -91,6 +128,7 @@ const styles = StyleSheet.create({
   end: { ...tokens.text.bodySmall, color: text.tertiary },
   title: { ...tokens.text.heading2, color: text.primary },
   line: { ...tokens.text.body, color: text.tertiary },
+  urgent: { color: status.danger },
   under: { gap: tokens.space[2], marginTop: tokens.space[4] },
   row: { flexDirection: "row", gap: tokens.space[2] },
   column: { gap: tokens.space[2] },
