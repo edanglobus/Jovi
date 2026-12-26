@@ -15,9 +15,10 @@ import {
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { centsText, DraftButtons, LastPress } from "../../priced";
-import type { InvoiceFlow, InvoicePageView } from "../invoice-flow";
+import type { InvoiceCheck, InvoiceFlow, InvoicePageView } from "../invoice-flow";
 import {
   actionRows,
+  type CheckAbout,
   checkWords,
   headLine,
   noticesOf,
@@ -91,8 +92,16 @@ export function InvoiceRows({ view, flow }: Props) {
   );
 }
 
-/** Before it is sent, marked paid or unpaid again. */
-export function PageCheck({ view: { check, busy }, flow }: Props) {
+type CheckProps = {
+  view: {
+    check: (CheckAbout & Pick<InvoiceCheck, "way" | "problem">) | null;
+    busy: InvoicePageView["busy"];
+  };
+  flow: Pick<InvoiceFlow, "confirm" | "cancel" | "pickWay">;
+};
+
+/** Before it is sent, marked paid or unpaid again; also Mark paid in the Jobs list (B589). */
+export function PageCheck({ view: { check, busy }, flow }: CheckProps) {
   if (!check) return null;
   const { ways, title, body } = checkWords(check);
   const isBusy = busy !== null;

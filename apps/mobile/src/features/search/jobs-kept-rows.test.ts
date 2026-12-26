@@ -34,6 +34,10 @@ vi.mock("../shell", async () => ({
   ...(await (await import("../../../test/screen.fake")).shell()),
   ...(await vi.importActual<object>("../shell/sheet-handoff")),
 }));
+vi.mock("../invoices", async () => ({
+  ...(await vi.importActual<object>("../invoices/hooks/use-mark-paid")),
+  MarkPaidCheck: () => null,
+}));
 vi.mock("../brand", () => ({ Mascot: "Mascot" }));
 vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 // Its door also exports screens; the list needs only where a job opens.

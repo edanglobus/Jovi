@@ -415,6 +415,8 @@ export type StateAction = { kind: "clear" | "retry"; label: string } | null;
 export type StateWords = {
   title: string;
   action: StateAction;
+  /** In place of the state's own second line. */
+  body?: string;
   pose?: Extract<MascotPose, "asleep" | "unplugged">;
 };
 

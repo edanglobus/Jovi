@@ -44,6 +44,7 @@ export const seen = {
     dismiss: vi.fn(),
     dismissTo: vi.fn(),
     canGoBack: (): boolean => seen.behind,
+    setParams: (next: Record<string, unknown>) => void Object.assign(seen.params, next),
   },
   /** What `usePreventRemove` last said: while `on`, going back asks the page instead (B485). */
   guard: { on: false, ask: (_: { data: { action: unknown } }): void => undefined },

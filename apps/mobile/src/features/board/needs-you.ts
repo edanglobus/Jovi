@@ -23,9 +23,11 @@ import {
   jobsBusiness,
   jobTitle,
   lateLine,
+  moneyText,
   noTechLine,
   spanText,
   timeText,
+  unpaidJobsRoute,
 } from "../job-words";
 import { pastJobRoute } from "../past-job";
 import { whoTakesItRoute } from "../who-takes-it";
@@ -165,6 +167,23 @@ function wordsOf(item: TodayItem, board: Board, view: BoardView) {
 const idOf = (item: TodayItem) =>
   `${item.reason}-${item.reason === "balance" ? item.techId : item.job.id}`;
 
+/** Always the last row: the API sends it beside its own, and doesn't count it. */
+function unpaidRow({ invoices, totalCents }: NonNullable<Board["unpaid"]>, view: BoardView) {
+  const title = t("board.unpaid", { count: invoices });
+  const label = t("board.review");
+  // Jobs shows one business only: Review must not open another one's jobs.
+  const isInJobs = jobsBusiness(view.businesses) === view.businessId;
+  return {
+    id: "unpaid",
+    title,
+    line: t("board.unpaidLine", { amount: moneyText(totalCents) }),
+    tone: "neutral" as const,
+    job: null,
+    href: null,
+    button: isInJobs ? { label, name: nameFor(label, title), href: unpaidJobsRoute } : null,
+  };
+}
+
 export function needsYouCard(board: Board, view: BoardView) {
   const rows = board.needsYou.map(
     (item): NeedRow => ({
@@ -175,10 +194,10 @@ export function needsYouCard(board: Board, view: BoardView) {
       ...wordsOf(item, board, view),
     }),
   );
-  const count = board.needsYouCount;
-  const hidden = count - rows.length;
+  const hidden = board.needsYouCount - rows.length;
+  if (board.unpaid) rows.push(unpaidRow(board.unpaid, view));
   return {
-    count,
+    count: rows.length + hidden,
     rows,
     /** The last line, when the API lists only the first ones. */
     more: hidden > 0 ? t("board.more", { count: hidden }) : null,
