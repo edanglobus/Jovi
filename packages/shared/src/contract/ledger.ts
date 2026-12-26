@@ -5,6 +5,7 @@ import { MAX_CLOSE_CENTS } from "../constants/limits";
 import { taxBasisPoints } from "./estimates";
 import {
   jobTechChanged,
+  listedTax,
   moneyParties,
   partLineInput,
   paymentMethods,
@@ -383,6 +384,9 @@ export const jobToSettleSchema = z.object({
     .int()
     .nullable()
     .describe("What the tech keeps; null on an owner's job with no split, or without job.view_all"),
+  taxCents: listedTax.describe(
+    "The job's whole tax as it is now, also when only a part of the job is open; null without job.view_all",
+  ),
   settledAt: z.iso
     .datetime()
     .nullable()

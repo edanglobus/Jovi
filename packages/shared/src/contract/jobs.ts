@@ -104,6 +104,9 @@ const savedTaxRate = z
   .nullable()
   .optional()
   .describe("Tax on top of the price, in basis points: 825 is 8.25%; null: nobody set one");
+/** A done job's tax next to its `amountCents`, in a list row. Left out by an API from before B721. */
+export const listedTax = z.int().min(0).nullable().optional();
+
 /** The tax on a done job's amount. Left out by an API from before B718. */
 export const taxOnAmount = {
   taxBasisPoints: savedTaxRate,
@@ -1827,7 +1830,8 @@ export const jobListItemSchema = z.object({
   start: shownStartSchema,
   plannedStart: plannedStartSchema,
   closedAt: z.iso.datetime().nullable(),
-  amountCents: z.int().nullable().describe("Done jobs only"),
+  amountCents: z.int().nullable().describe("Done jobs only, before tax"),
+  taxCents: listedTax.describe("Done jobs only: the tax on top of amountCents; 0 without a rate"),
   paymentMethod: z.enum(paymentMethods).nullable().describe("Done jobs only"),
   unpaidInvoice: unpaidInvoiceSchema
     .nullable()
@@ -1982,7 +1986,8 @@ export const searchJobs = defineRoute({
           z.object({
             businessId: z.uuid(),
             jobs: z.int().min(0).describe("Jobs matching the filters, every page"),
-            amountCents: z.int().describe("Sum of amounts of the matching done jobs"),
+            amountCents: z.int().describe("Sum of amounts of the matching done jobs, before tax"),
+            taxCents: z.int().min(0).optional().describe("Sum of the tax on top of those amounts"),
             unpaidCents: z.int().describe("Sum of the unpaid invoices of the matching jobs"),
           }),
         )
@@ -2066,7 +2071,9 @@ export const searchJobsTable = defineRoute({
           z.object({
             day: z.iso.date().nullable().describe("Null for the Needs you group"),
             jobs: z.int().min(1),
-            totalCents: z.int().describe("Done amounts plus quoted prices of open jobs"),
+            totalCents: z
+              .int()
+              .describe("What done jobs' customers paid, tax too, plus quoted prices of open jobs"),
           }),
         )
         .describe(
@@ -2075,7 +2082,11 @@ export const searchJobsTable = defineRoute({
       totals: z.object({
         jobs: z.int().min(0).describe("Jobs matching the filters"),
         totalCents: z.int().describe("paidCents plus unpaidCents plus stillToDoCents"),
-        paidCents: z.int().describe("Amounts of done jobs, but with withUnpaid the unpaid ones"),
+        paidCents: z
+          .int()
+          .describe(
+            "What done jobs' customers paid, tax too; with withUnpaid, not the unpaid ones",
+          ),
         unpaidCents: z.int().describe("Unpaid invoices; 0 without withUnpaid"),
         stillToDoCents: z
           .int()
