@@ -11,8 +11,8 @@ const config = withUniwindConfig(getDefaultConfig(import.meta.dirname), {
   dtsFile: "../../packages/ui/src/uniwind-types.d.ts",
 });
 
-// The API's docs stay out of the phone app (B624).
-config.transformer.babelTransformerPath = join(import.meta.dirname, "without-api-docs.js");
+// No API docs (B624) and small doors (B715) in the phone app.
+config.transformer.babelTransformerPath = join(import.meta.dirname, "smaller-code.js");
 const fromShared = /[\\/]packages[\\/]shared[\\/]src[\\/]index\.ts$/;
 
 const resolveAsBefore = config.resolver.resolveRequest;
@@ -27,6 +27,10 @@ const forZod = (from, name) =>
 // phone's engine can't do, and `z.fromJSONSchema`. Both are undefined on the phone.
 const ZOD_LEFT_OUT = ["./compile.js", "./from-json-schema.js"];
 
+// zod's JSON Schema writer too (B715): only openapi.yaml needs it, and that is written on a computer.
+// Reading a schema's own limits (`minLength`, `minValue`, `isInt`, `format`) needs it as well.
+const ZOD_JSON_SCHEMA = /^\.(\.\/core)?\/(to-json-schema|json-schema-(processors|generator))\.js$/;
+
 // Uniwind's colors: only CSS ones, not all of culori (B575). culori is Uniwind's package, not ours,
 // and its `exports` hide the single files, so they are found by path.
 const uniwindColors = join(import.meta.dirname, "uniwind-colors.js");
@@ -40,13 +44,20 @@ function uniwindColorFile(from, name) {
   return isOneFile ? join(culori, name.slice("culori/".length)) : undefined;
 }
 
+// react-native-svg's reader of SVG texts, and its filters (B715): we and Lucide draw with plain parts.
+// `SvgXml`, `SvgUri` and `Fe…` are undefined on the phone.
+const SVG_LEFT_OUT = /^\.\/(xml|elements\/filters\/\w+)$/;
+const fromSvg = /[\\/]node_modules[\\/]react-native-svg[\\/]/;
+
 config.resolver.resolveRequest = (context, name, platform) => {
   const from = context.originModulePath;
   const filePath = uniwindColorFile(from, name);
   if (filePath) return { type: "sourceFile", filePath };
   // `buildOpenApi` writes openapi.yaml: undefined on the phone.
   if (name === "./contract/openapi" && fromShared.test(from)) return { type: "empty" };
-  if (ZOD_LEFT_OUT.includes(name) && fromZod.test(from)) return { type: "empty" };
+  const isLeftOut = ZOD_LEFT_OUT.includes(name) || ZOD_JSON_SCHEMA.test(name);
+  if (isLeftOut && fromZod.test(from)) return { type: "empty" };
+  if (SVG_LEFT_OUT.test(name) && fromSvg.test(from)) return { type: "empty" };
   return resolveAsBefore(context, forZod(from, name), platform);
 };
 

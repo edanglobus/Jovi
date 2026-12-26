@@ -10,7 +10,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
+import { createRequire, registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -46,6 +46,17 @@ function phoneResolve(originModulePath, name, platform) {
     platform,
   );
 }
+
+/** True when the phone gets nothing for a file that the asker does have. */
+const isLeftOut = (originModulePath, name) =>
+  fromMobile(join(mobile, "metro.config.js")).default.resolver.resolveRequest(
+    {
+      originModulePath,
+      resolveRequest: () => ({ type: "sourceFile", filePath: originModulePath }),
+    },
+    name,
+    "ios",
+  ).type === "empty";
 
 /** Every TypeScript file that can reach the phone: its own code, `@jovi/ui` and `@jovi/shared`. */
 const phoneCode = () =>
@@ -351,6 +362,274 @@ describe("the API's docs stay out of the phone app", () => {
       }
     }
     assert.deepEqual(readers, []);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0930-phone-app-size (B715).
+describe("zod's JSON Schema writer on the phone (B715)", () => {
+  const FILES = ["to-json-schema.js", "json-schema-processors.js", "json-schema-generator.js"];
+
+  it("Given zod's files, when they ask for its JSON Schema writer, then the phone gets nothing, and zod still has it under these names", () => {
+    const askers = [
+      ["v4/core/index.js", FILES.map((file) => `./${file}`)],
+      ["v4/classic/schemas.js", FILES.slice(0, 2).map((file) => `../core/${file}`)],
+      ["v4/classic/external.js", ["../core/json-schema-processors.js"]],
+    ];
+    for (const [file, names] of askers) {
+      const asker = join(zod, file);
+      for (const name of names) {
+        assert.ok(readFileSync(asker, "utf8").includes(`"${name}"`), `${file} asks for ${name}`);
+        for (const platform of PLATFORMS) {
+          assert.deepEqual(phoneResolve(asker, name, platform), { type: "empty" }, name);
+        }
+      }
+    }
+    const main = otherPackage("schemas");
+    writeFileSync(join(dirname(main), "to-json-schema.js"), "");
+    assert.equal(phoneResolve(main, "./to-json-schema.js", "ios").type, "sourceFile");
+  });
+
+  it("Given zod without the parts the phone leaves out, when schemas of each kind check values, then the answers and the messages are the same as with all of zod", () => {
+    const nothing = join(folder, "nothing.cjs");
+    writeFileSync(nothing, "");
+    const load = () => {
+      for (const path of Object.keys(fromMobile.cache)) {
+        if (path.startsWith(zod)) delete fromMobile.cache[path];
+      }
+      return fromMobile("zod").z;
+    };
+    const answers = (z) => {
+      const schema = z
+        .object({
+          name: z.string().trim().min(2).max(5),
+          email: z.email().nullable().optional(),
+          at: z.iso.datetime().default("2026-01-01T00:00:00Z"),
+          cents: z.number().int().min(0).describe("money"),
+          kind: z.enum(["a", "b"]).catch("a"),
+          tags: z.array(z.union([z.string(), z.literal(1)])).max(2),
+          page: z.coerce.number().optional(),
+          more: z.record(z.string(), z.unknown()).transform((value) => Object.keys(value)),
+        })
+        .strict()
+        .refine((value) => value.name !== "no", "Not this name");
+      const good = {
+        name: " Ann ",
+        cents: 5,
+        kind: "z",
+        tags: ["x", 1],
+        page: "2",
+        more: { b: 1 },
+      };
+      const bad = {
+        name: "A",
+        email: "x",
+        at: "now",
+        cents: 1.5,
+        tags: [1, 1, 2],
+        more: 1,
+        odd: 1,
+      };
+      return [good, bad, { ...good, name: "no" }, null].map((value) =>
+        JSON.stringify(schema.safeParse(value)),
+      );
+    };
+
+    const whole = answers(load());
+    let left = 0;
+    const hooks = registerHooks({
+      resolve(name, context, next) {
+        const asker = context.parentURL?.startsWith("file:")
+          ? fileURLToPath(context.parentURL)
+          : "";
+        if (!asker.startsWith(zod) || !name.startsWith(".")) return next(name, context);
+        // Node loads zod's .cjs files, Metro the .js ones next to them.
+        const asked = name.replace(/\.cjs$/, ".js");
+        if (!isLeftOut(asker, asked)) return next(name, context);
+        left += 1;
+        return { url: pathToFileURL(nothing).href, shortCircuit: true };
+      },
+    });
+    let cut;
+    try {
+      cut = answers(load());
+    } finally {
+      hooks.deregister();
+    }
+
+    assert.ok(left >= 5, `${left} imports left out`);
+    assert.deepEqual(cut, whole);
+    assert.match(whole[1], /Invalid email/);
+  });
+
+  it("Given the code of the phone app, `@jovi/ui` and `@jovi/shared`, when it is scanned, then only openapi.yaml's writer uses it, and nothing reads a schema's own limits", () => {
+    const uses =
+      /\b(toJSONSchema|JSONSchemaGenerator)\b|["']~standard["']|\.(minLength|maxLength|minValue|maxValue|isInt|minDate|maxDate)\b/;
+
+    const found = phoneCode()
+      .filter((path) => !/\.test\.tsx?$/.test(path) && !path.startsWith("packages/ui/src/web/"))
+      .filter((path) => uses.test(readFileSync(join(root, path), "utf8")));
+
+    assert.deepEqual(found, ["packages/shared/src/contract/openapi.ts"]);
+    for (const code of ["z.toJSONSchema(job)", 'job["~standard"]', "name.maxLength"]) {
+      assert.ok(uses.test(code), code);
+    }
+  });
+});
+
+describe("the parts of react-native-svg the phone never draws (B715)", () => {
+  const svg = dirname(realpathSync(fromMobile.resolve("react-native-svg/package.json")));
+  const lucide = createRequire(join(root, "packages/ui/package.json")).resolve(
+    "lucide-react-native",
+  );
+
+  it("Given its own files, when they ask for the reader of SVG texts or a filter, then the phone gets nothing, and the plain parts still come", () => {
+    const names = (file) =>
+      [...readFileSync(join(svg, file), "utf8").matchAll(/from '(\.\/[^']+)'/g)].map(([, n]) => n);
+    const door = names("src/ReactNativeSVG.ts");
+    const parts = names("src/elements.ts");
+
+    assert.ok(door.includes("./xml"));
+    assert.ok(isLeftOut(join(svg, "src/ReactNativeSVG.ts"), "./xml"));
+    const out = parts.filter((name) => isLeftOut(join(svg, "src/elements.ts"), name));
+    assert.deepEqual(
+      out,
+      parts.filter((name) => name.startsWith("./elements/filters/")),
+    );
+    assert.ok(out.length > 20);
+    assert.ok(parts.includes("./elements/Path") && !out.includes("./elements/Path"));
+    assert.ok(!isLeftOut("/app/node_modules/maker/main.js", "./xml"));
+  });
+
+  it("Given the phone's code and every Lucide icon, when they are read, then none uses a part that is left out", () => {
+    const uses =
+      /import[^;]*\b(Svg(Xml|Uri|Ast|FromXml|FromUri)|Fe[A-Z]\w*|Filter)\b[^;]*from "react-native-svg/;
+    const found = phoneCode().filter((path) => uses.test(readFileSync(join(root, path), "utf8")));
+    const icons = join(lucide.slice(0, lucide.lastIndexOf("/dist/")), "dist/esm/icons");
+    const tags = new Set(
+      readdirSync(icons)
+        .filter((file) => file.endsWith(".mjs"))
+        .flatMap((file) =>
+          [...readFileSync(join(icons, file), "utf8").matchAll(/\[\s*"(\w+)",\s*\{/g)].map(
+            ([, tag]) => tag,
+          ),
+        ),
+    );
+
+    assert.deepEqual(found, []);
+    assert.ok(uses.test('import Svg, { SvgXml } from "react-native-svg";'));
+    assert.ok(tags.has("path"));
+    assert.deepEqual(
+      [...tags].filter((tag) => /^(fe[A-Z]|filter)/.test(tag)),
+      [],
+    );
+  });
+});
+
+describe("our doors on the phone (B715)", () => {
+  const { transformer } = fromMobile(join(mobile, "metro.config.js")).default;
+  const babel = fromMobile(transformer.babelTransformerPath);
+  const expo = createRequire(realpathSync(fromMobile.resolve("expo/package.json")));
+  const generate = createRequire(expo.resolve("@expo/metro-config/babel-transformer"))(
+    "@babel/generator",
+  ).default;
+
+  /** A door's code after the phone's Babel step. Metro names the app's own files from `apps/mobile`. */
+  function built(path, src = readFileSync(join(root, path), "utf8")) {
+    const filename = path.startsWith("apps/mobile/")
+      ? path.slice("apps/mobile/".length)
+      : join(root, path);
+    const options = { projectRoot: mobile, platform: "ios", dev: false, type: "module" };
+    const { ast } = babel.transform({ filename, src, options, plugins: [] });
+    return { filename, options, code: generate(ast).code };
+  }
+  /** Each name's own getter, as Expo writes them, against the one in the loop. */
+  const isBuiltSmall = (code) => /files\[at\]\[name\]/.test(code);
+
+  /** Every value a door passes on, with its file: `[name, file]`. */
+  const passedOn = (src) =>
+    [...src.replace(/\/\/.*$/gm, "").matchAll(/export \{([^}]*)\} from "([^"]+)"/g)].flatMap(
+      ([, names, file]) =>
+        names
+          .split(",")
+          .map((name) => name.trim())
+          .filter((name) => name && !name.startsWith("type "))
+          .map((name) => [name, file]),
+    );
+  const run = (code, load, exports = {}) => {
+    new Function("exports", "require", code)(exports, load);
+    return exports;
+  };
+
+  it("Given every door of the app, `@jovi/shared` and `@jovi/ui` that only passes on names, when it is built, then it has one loop and no getter per name, and gives each name from its own file", () => {
+    const doors = phoneCode()
+      .filter((path) => /(^|[\\/])index\.ts$/.test(path) && !path.includes("src/web/"))
+      .map((path) => ({ path, src: readFileSync(join(root, path), "utf8") }))
+      .filter(
+        ({ src }) =>
+          !src
+            .replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, "")
+            .replace(/export (type )?\{[^}]*\} from "[^"]+";/g, "")
+            .trim(),
+      );
+
+    assert.ok(doors.some(({ path }) => path === "packages/shared/src/index.ts"));
+    assert.ok(doors.length > 25);
+    for (const { path, src } of doors) {
+      const { filename, options, code } = built(path);
+      assert.equal(babel.isDefaultConfig({ filename, options }), false, path);
+      assert.ok(isBuiltSmall(code), path);
+      assert.ok((code.match(/\bget(: |\()/g) ?? []).length === 1, path);
+
+      const from = passedOn(src);
+      const door = run(code, (file) => new Proxy({}, { get: (_, name) => `${name} of ${file}` }));
+
+      assert.deepEqual(Object.keys(door).sort(), from.map(([name]) => name).sort(), path);
+      for (const [name, file] of from) assert.equal(door[name], `${name} of ${file}`);
+      assert.equal(door.__esModule, true);
+    }
+  });
+
+  it("Given files that load each other in a circle, when a door loads them, then they load in the door's order, a later file already reads an earlier one through the door, and a value that changes is read new", () => {
+    const { code } = built(
+      "packages/shared/src/index.ts",
+      'export { a, type A } from "./a";\nexport type { T } from "./types";\nexport { b } from "./b";',
+    );
+    const door = {};
+    const first = { a: 1 };
+    const seen = [];
+    run(
+      code,
+      (file) => {
+        seen.push([file, Object.keys(door).join(), file === "./b" ? door.a : undefined]);
+        return file === "./a" ? first : { b: 2 };
+      },
+      door,
+    );
+    first.a = 3;
+
+    assert.deepEqual(seen, [
+      ["./a", "a,b", undefined],
+      ["./b", "a,b", 1],
+    ]);
+    assert.deepEqual([door.a, door.b], [3, 2]);
+  });
+
+  it("Given a door with code of its own, a name it changes, a star, or a file that is no door, when it is built, then it stays as it was", () => {
+    const pass = 'export { a } from "./a";\n';
+    const kept = [
+      ["packages/shared/src/index.ts", `${pass}export const b = 1;`],
+      ["packages/shared/src/index.ts", `${pass}export { c as d } from "./c";`],
+      ["packages/shared/src/index.ts", `${pass}export { default } from "./c";`],
+      ["packages/shared/src/index.ts", `${pass}export * from "./c";`],
+      ["packages/shared/src/index.ts", `import "./c";\n${pass}`],
+      ["packages/shared/src/names.ts", pass],
+      ["packages/other/src/index.ts", pass],
+    ];
+    for (const [path, src] of kept) {
+      const { code } = built(path, src);
+      assert.ok(!isBuiltSmall(code), src);
+      assert.match(code, /exports, "a"/, src);
+    }
   });
 });
 
