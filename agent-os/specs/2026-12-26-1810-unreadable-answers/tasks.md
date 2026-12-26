@@ -10,4 +10,6 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-26
 - [x] 5. `20261228110000_re_erase_ends_open_jobs.sql`. Look again for a newer `customers.re_erase` in open PRs first
 - [x] 6. `restore-check.mjs`: `MAY_GROW` and the open jobs of listed customers
 - [x] 7. Docs: `standards/api/http-contract.md` (the rule holds for every route, not only typed ones), `supabase/AGENTS.md` (the replay ends open jobs)
-- [ ] 8. `pnpm test:db`, `pnpm test:restore`, `pnpm verify` green, reviews (code, security, db), retro, PR ready
+- [x] 8. `pnpm test:db`, `pnpm test:restore`, `pnpm verify` green, reviews (code, security, spec, db) with no blockers
+- [x] 9. Fixes from the reviews: one `safeReporter`, one `errorText`, `AggregateError`
+- [ ] 10. Retro, PR ready

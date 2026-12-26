@@ -36,8 +36,11 @@ So neither gets the raw `ZodError`. Both get a plain error that says only where 
 - A path part stays when it is a number or looks like a field name (`/^[a-z][A-Za-z0-9_]{0,39}$/`), else `*`. At most 5 issues
 - The stack keeps only its `at ...` lines: they name the repo that failed
 - The raw error is not its `cause`: the logger and a tracker follow causes
-- One function in `platform/`. `serializeError` uses it for every `ZodError`, also a `cause`, so listeners and the queue are covered.
-  `createErrorHandler` gives the reporter the same error, also for "answered outside its contract"
+- The limit: a record key of one lower case word (`maria`) looks like a field name, so it stays
+- One function in `platform/`, `safeError`, for every `ZodError`, also as a `cause` or inside an `AggregateError`. `serializeError` uses it
+- The reporter is wrapped once where it is made (`safeReporter` in `server.ts`), so every caller is covered: the error handler, outbox, queue,
+  listeners, pages and a crash. The fake reporter of the tests is wrapped the same way
+- `last_error` of the outbox and the queue is saved through one function, `errorText`: `safeError`, then `scrub`, then the cut at 500
 
 `custom_fields` is the only record in a repo's schema. Its keys are the business's field keys, not customer data.
 

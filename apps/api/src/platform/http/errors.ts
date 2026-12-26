@@ -4,7 +4,6 @@ import { routePath } from "hono/route";
 import { AppError } from "../errors";
 import { serializeError } from "../logger";
 import type { ErrorReporter } from "../monitoring";
-import { safeError } from "../safe-error";
 import type { AppEnv } from "./context";
 
 /**
@@ -73,7 +72,7 @@ export function createErrorHandler(reporter: ErrorReporter): ErrorHandler<AppEnv
         route,
         error: serializeError(original),
       });
-      reporter.capture(safeError(error.cause ?? error), { requestId, route });
+      reporter.capture(error.cause ?? error, { requestId, route });
     }
 
     if (error.retryAfterSeconds !== undefined) {

@@ -1,6 +1,6 @@
 # Acceptance: an answer we cannot read is our error (B742)
 
-Each line is one test, same words. API: `http.test.ts`, `route.test.ts`, `logger.test.ts` and the page tests. Database: `customer_re_erase.sql`.
+Each line is one test, same words. API: `http.test.ts`, `route.test.ts`, `logger.test.ts`, `monitoring.test.ts`, `outbox.test.ts`, `queue.test.ts` and the page tests. Database: `customer_re_erase.sql`.
 Restore: `restore-check.test.mjs`, `restore.db.test.mjs`.
 
 ## A ZodError is a 500
@@ -18,6 +18,11 @@ Restore: `restore-check.test.mjs`, `restore.db.test.mjs`.
 - [x] Given that error, when it is reported, then the reported error and its causes hold none of those texts either
 - [x] Given a `ZodError` as the cause of another error, such as an answer outside its contract, when it is logged and reported, then the same holds
 - [x] Given a `ZodError`, when it is logged, then the stack still names the file that parsed
+- [x] Given any caller of the reporter, when it reports a raw `ZodError`, then the tracker gets the safe error and the same context
+- [x] Given an `AggregateError` that holds a `ZodError`, when it is reported, then its errors are safe too
+- [x] Given an error with no `ZodError` in it, when it is reported, then the tracker gets that same error
+- [x] Given a listener that throws a `ZodError` with a name as a key, when the row is marked failed, then the saved error has only the safe text, and a phone number is scrubbed
+- [x] Given a handler that throws a `ZodError` with a name as a key, when the row is marked failed, then the saved error has only the safe text
 
 ## A replayed erase ends the open jobs
 

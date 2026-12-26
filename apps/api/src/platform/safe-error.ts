@@ -1,5 +1,6 @@
 // A ZodError repeats record keys, unknown keys and custom texts in its message and stack. Those can
-// be a person's name, which scrub() can't find, so no log line or report gets the raw error (B742).
+// be a person's name, which scrub() can't find, so no log line, report or saved error gets the raw
+// error (B742). The limit: a record key of one lower case word looks like a field name and is kept.
 import { ZodError } from "zod";
 
 const FIELD_NAME = /^[a-z][A-Za-z0-9_]{0,39}$/;
@@ -27,15 +28,21 @@ function withStackOf(from: Error, to: Error): Error {
 }
 
 /**
- * The same error, but a ZodError in it, also as a cause, says only where and what kind. An error
- * around it keeps its own name, message and code. Never keeps the raw error: trackers follow causes.
+ * The same error, but a ZodError in it, also as a cause or in an AggregateError, says only where and
+ * what kind. An error around it keeps its own name, message and code. Never keeps the raw error:
+ * trackers follow causes.
  */
 export function safeError(error: unknown): unknown {
   if (error instanceof ZodError) return unreadableData(error);
   if (!(error instanceof Error)) return error;
   const cause = safeError(error.cause);
-  if (cause === error.cause) return error;
-  const copy = new Error(error.message, { cause });
+  const errors = error instanceof AggregateError ? error.errors.map(safeError) : undefined;
+  const sameErrors =
+    !errors || errors.every((item, n) => item === (error as AggregateError).errors[n]);
+  if (cause === error.cause && sameErrors) return error;
+  const copy = errors
+    ? new AggregateError(errors, error.message, { cause })
+    : new Error(error.message, { cause });
   copy.name = error.name;
   return Object.assign(withStackOf(error, copy), "code" in error ? { code: error.code } : {});
 }

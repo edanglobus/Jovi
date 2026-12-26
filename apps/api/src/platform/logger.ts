@@ -73,6 +73,19 @@ export function serializeError(thrown: Error): LogFields {
   return fields;
 }
 
+/** The database's `last_error` keeps this much. */
+const MAX_SAVED_CHARS = 500;
+
+/**
+ * What the outbox and the queue save of an error: its class and message, never a payload value.
+ * Scrubbed before the cut, so a cut never splits a phone number.
+ */
+export function errorText(thrown: unknown): string {
+  const error = safeError(thrown);
+  const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  return scrub(text).slice(0, MAX_SAVED_CHARS);
+}
+
 export function createLogger(
   minLevel: LogLevel = "info",
   base: LogFields = {},
