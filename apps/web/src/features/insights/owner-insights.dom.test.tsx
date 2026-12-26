@@ -821,7 +821,7 @@ describe("insights: first jobs", () => {
 });
 
 describe("insights: month, states and layout", () => {
-  it("Given the arrows, then earlier and later change the URL's month; later is off on the current month and earlier on the menu's last", async () => {
+  it("Given the arrows, then earlier and later change the URL's month, and later is off on the current month", async () => {
     await open();
     const current = [isArrowOff(arrow("earlier")), isArrowOff(arrow("later"))];
     await press(arrow("earlier"));
@@ -829,15 +829,17 @@ describe("insights: month, states and layout", () => {
     await press(arrow("earlier"));
     const october = url();
     await press(arrow("later"));
-    const back = url();
-    freshPage();
-
-    await open("/insights?month=2026-01");
 
     expect(current).toEqual([false, true]);
     expect(november).toEqual(["/insights?month=2026-11", "November 2026"]);
-    expect([october, back]).toEqual(["/insights?month=2026-10", "/insights?month=2026-11"]);
+    expect([october, url()]).toEqual(["/insights?month=2026-10", "/insights?month=2026-11"]);
+  });
+
+  it("Given the menu's last month, then the arrow to an earlier one is off", async () => {
+    await open("/insights?month=2026-01");
+
     await press(menuButtons()[0]);
+
     expect(menuItems().map(words).at(-1)).toBe("January 2026");
     expect([isArrowOff(arrow("earlier")), isArrowOff(arrow("later"))]).toEqual([true, false]);
   });

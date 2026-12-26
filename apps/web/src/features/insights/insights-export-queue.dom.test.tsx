@@ -597,21 +597,25 @@ describe("big export: building state (This month)", () => {
     expect(building()).toBeUndefined();
   });
 
-  it("WQ14. Given a queued export in business A, when the page changes to business B or remounts, then B shows no banner of A, and back on A the building banner shows", async () => {
+  it("WQ14. Given a queued export in business A, when the page changes to business B, then B shows no banner of A, and back on A the building banner shows", async () => {
     await queueOne();
     expect(building()).toBeDefined();
 
     await changeBusinesses({ [B]: OWNER });
     const onB = { banner: building(), buttonOff: button("Export to Excel")?.disabled };
     await changeBusinesses({ [A]: OWNER });
-    const backOnA = building();
-    await open();
-    const remounted = building();
 
     expect(onB.banner).toBeUndefined();
     expect(onB.buttonOff).toBe(false);
-    expect(backOnA).toBeDefined();
-    expect(remounted).toBeDefined();
+    expect(building()).toBeDefined();
+  });
+
+  it("WQ14. Given a queued export, when the page remounts, then the building banner shows and the button is off", async () => {
+    await queueOne();
+
+    await open();
+
+    expect(building()).toBeDefined();
     expect(button("Building file…")?.disabled).toBe(true);
   });
 

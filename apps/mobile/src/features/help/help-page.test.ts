@@ -86,7 +86,7 @@ describe("Help", () => {
 
   // Holds before B643 too: a guard.
   it("Given Send feedback, when pressed, then its form opens in the card, and sending, its errors and its thanks are as before", async () => {
-    const api = fakeRoutes({ sendFeedback: () => bad("internal_error", 500) });
+    const api = fakeRoutes({ sendFeedback: () => bad("not_found", 404) });
     const page = await open(HelpRoute);
     const before = page.field(FEEDBACK);
 

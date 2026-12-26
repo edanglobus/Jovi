@@ -3,7 +3,7 @@
 // Pure steps the screens call: the API decides, these only check the form, call the contract
 // routes and hand the minted session to the app's Supabase client.
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../constants/limits";
-import type { ApiClient, ApiResult } from "../contract/client";
+import { type ApiClient, type ApiResult, mayHaveWorked } from "../contract/client";
 import {
   confirmPasswordReset,
   logInWithPassword,
@@ -14,7 +14,6 @@ import {
 } from "../contract/identity";
 import { oneLine } from "../control-characters";
 import { type PhoneE164, toE164 } from "../phone";
-import { mayHaveWorked } from "./delete-account-steps";
 
 /** Hands a session the API minted to the app's Supabase client; false when it can't be kept. */
 export interface SessionAdopter {

@@ -22,6 +22,9 @@ const titleLine = (state: string, count: number) => {
   return state === "empty" ? t("notifications.nothingNew") : undefined;
 };
 
+const rowLine = ({ subtitle, time, hint }: InboxRow) =>
+  [`${subtitle}, ${time}`, hint].filter(Boolean).join(" · ");
+
 export function InboxScreen() {
   const businesses = useSignedIn()?.businesses ?? {};
   const { bottom } = useSafeAreaInsets();
@@ -78,7 +81,7 @@ export function InboxScreen() {
           <CardPart isFirst={index === 0} isLast={index === rows.length - 1}>
             <ListRow
               title={item.title}
-              line={`${item.subtitle}, ${item.time}`}
+              line={rowLine(item)}
               end={item.unread ? <Badge tone="info">{t("notifications.new")}</Badge> : undefined}
               onPress={pressOf(item)}
             />

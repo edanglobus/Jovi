@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-24-0141-unpaid-in-job-lists (B373), "Web: the table". The order of the
 // views and the strip of the design's jobs are in jobs-filters.dom.test.tsx and jobs-table.dom.test.tsx.
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago. Design: design/v4/jobs-table.png.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -19,6 +19,7 @@ import {
   named,
   open,
   openFresh,
+  openOnce,
   page,
   pickedView,
   press,
@@ -58,6 +59,7 @@ async function showRow(one: Row) {
   return row;
 }
 
+beforeAll(() => openOnce(<JobsPage />));
 beforeEach(setUp);
 afterEach(tearDown);
 

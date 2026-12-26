@@ -2155,6 +2155,11 @@ export type JobsTableRow = z.infer<typeof jobsTableRowSchema>;
 const jobsTableSearchSchema = checkJobFilters(
   pageQuerySchema.extend(jobFiltersSchema.shape).extend({
     businessId: z.uuid(),
+    number: z
+      .int32()
+      .min(JOB_NUMBER_START)
+      .optional()
+      .describe("Only the job with this number, exactly; q also finds it in a phone"),
     needsYou: z.literal(true).optional().describe("Only jobs that need you"),
     estimateWaiting: z
       .literal(true)

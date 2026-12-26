@@ -13648,6 +13648,11 @@ paths:
                   description: Only jobs with a sent invoice not marked paid
                   type: boolean
                   const: true
+                number:
+                  description: Only the job with this number, exactly; q also finds it in a phone
+                  type: integer
+                  minimum: 1001
+                  maximum: 2147483647
                 needsYou:
                   description: Only jobs that need you
                   type: boolean

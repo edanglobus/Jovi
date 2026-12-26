@@ -8,7 +8,6 @@ import {
   cardRows,
   cells,
   endPage,
-  freshPage,
   holding,
   isSecondary,
   linkNamed,
@@ -62,20 +61,12 @@ describe("history in v4", () => {
     expect(tableRows()).toHaveLength(4);
   });
 
-  it("Given a month's row, then it shows the same seven values; a click, or Enter on its open button, opens `/insights?month=2026-11`", async () => {
+  it("Given a month's row, then it shows the same seven values, and a click opens `/insights?month=2026-11`", async () => {
     await open(HISTORY);
     const labels = [...document.querySelectorAll('th[scope="col"]')].map(words);
     const values = cells(tableRow("November 2026"));
-    await press(tableRow("November 2026")?.querySelectorAll("td")[1]);
-    const clicked = [url(), title()];
-    freshPage();
-    await open(HISTORY);
-    // Enter on a real <button> is a click; happy-dom does not turn the key into one.
-    const byKey = openButton(tableRow("November 2026"));
-    byKey?.focus();
-    const focused = document.activeElement === byKey;
 
-    await press(byKey);
+    await press(tableRow("November 2026")?.querySelectorAll("td")[1]);
 
     expect(labels).toEqual([
       "Month",
@@ -95,7 +86,18 @@ describe("history in v4", () => {
       "$130",
       "↑ 12%",
     ]);
-    expect(clicked).toEqual(["/insights?month=2026-11", "Insights"]);
+    expect([url(), title()]).toEqual(["/insights?month=2026-11", "Insights"]);
+  });
+
+  it("Given a month's row, when Enter is pressed on its open button, then `/insights?month=2026-11` opens", async () => {
+    await open(HISTORY);
+    // Enter on a real <button> is a click; happy-dom does not turn the key into one.
+    const byKey = openButton(tableRow("November 2026"));
+    byKey?.focus();
+    const focused = document.activeElement === byKey;
+
+    await press(byKey);
+
     expect([byKey?.type, focused]).toEqual(["button", true]);
     expect(byKey?.getAttribute("aria-label")).toContain("November 2026");
     expect([url(), title()]).toEqual(["/insights?month=2026-11", "Insights"]);

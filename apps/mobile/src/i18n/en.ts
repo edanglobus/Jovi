@@ -1373,6 +1373,7 @@ export const en = {
     one: `${PRODUCT_NAME} · {day} · 1 job.xlsx`,
     other: `${PRODUCT_NAME} · {day} · {jobs} jobs.xlsx`,
   },
+  "notifications.hasOpenJob": "This customer already has an open job",
   "notifications.yesterday": "Yesterday",
   "notifications.new": "New",
   "notifications.nothingNew": "Nothing new",
