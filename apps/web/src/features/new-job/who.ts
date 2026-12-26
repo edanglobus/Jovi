@@ -25,6 +25,10 @@ export function whoOf(draft: { who: Who }, can: WhoCan): Who {
   return draft.who;
 }
 
+/** Whose job it is after create; null: no one's yet, as with an offer. */
+export const takerOf = (who: Who, ids: { me: string; one: string | undefined }): string | null =>
+  (who === "me" || who === "one" ? ids[who] : null) ?? null;
+
 export interface WhoOption {
   id: Who;
   selected: boolean;

@@ -178,10 +178,10 @@ export function stepPick(pick: JobTypePick, step: 1 | -1): JobTypePick {
 const savedValue = (pick: JobTypePick): number | null =>
   pick.kind === "own" ? null : pick.percent;
 
-/** "Dani 35% · Mike 35% · Carlos 40% · +2 more": active techs who take jobs, in API order. */
+/** "Dani 35% · Mike 35% · Carlos 40% · +2 more": active techs who take jobs, in API order. An owner has no split (B710). */
 function techsLine(members: TeamMember[] | null): string | null {
   if (members === null) return null;
-  const techs = members.filter((one) => one.active && one.takesJobs);
+  const techs = members.filter((one) => one.active && one.takesJobs && one.roleKey !== "owner");
   if (techs.length === 0) return t("businessSettings.share.noTechs");
   const named = techs
     .slice(0, NAMED_TECHS)
