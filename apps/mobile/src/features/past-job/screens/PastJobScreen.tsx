@@ -29,7 +29,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
   const router = useRouter();
   const past = usePastJob(businessId, jobId);
   const link = useClosePhotoLink(businessId, jobId);
-  const money = useJobMoney(businessId, jobId);
+  const money = useJobMoney(businessId, jobId, past.job?.quotedPriceCents ?? null);
   const [viewer, setViewer] = useState({ open: false, zoom: 1 });
   // A refusal closes the open photo: it doesn't open again by itself.
   if (viewer.open && past.state !== "ready")

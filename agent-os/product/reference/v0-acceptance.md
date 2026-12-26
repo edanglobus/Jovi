@@ -47,6 +47,8 @@ lines into the feature's `agent-os/specs/<folder>/acceptance.md`.
 - All amounts are cents. A leftover single cent goes to the business; the two shares always add
   up to the job amount.
 - Job percent beats tech percent, which beats the business default.
+- A job done by a person who owns the business has no split, whatever percent is set: all the money
+  goes to the business, no balance moves, and the owner never owes the business for a job (Edan, 2026-12-25).
 - Percents are whole numbers 0-100; 37.5% is rejected.
 - On close the tech marks who received the money. Cash, check, Zelle and Venmo start as "paid to
   me", card starts as "paid to the business"; either can be switched by hand.

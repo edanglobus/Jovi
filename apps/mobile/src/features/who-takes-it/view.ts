@@ -3,6 +3,7 @@
 import {
   businessClock,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   type FreeTech,
   formatTime,
   freeFirst,
@@ -108,7 +109,7 @@ function whenText(data: WhoRead, now: Date): string {
   if (data.job.scheduledAt === null) return t("whoTakesIt.now");
   const time = formatTime(start, { locale: DEFAULT_LOCALE, timeZone });
   if (isToday(data, now)) return time;
-  const day = new Intl.DateTimeFormat(DEFAULT_LOCALE, { month: "short", day: "numeric", timeZone });
+  const day = dateTimeFormat(DEFAULT_LOCALE, { month: "short", day: "numeric", timeZone });
   return t("whoTakesIt.dayTime", { day: day.format(new Date(start)), time });
 }
 

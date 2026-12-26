@@ -26,6 +26,7 @@ import {
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
 import { createMemoryRateLimits, type RateLimits } from "../../../../platform/rate-limit";
+import { realVendors } from "../../../../platform/testing/cloud-env";
 import { createFilesModule, mountFileRoutes } from "../../index";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
@@ -256,8 +257,8 @@ describe("when Storage does not sign", () => {
         TRUSTED_PROXY_COUNT: "1",
         LIMITS_HMAC_SECRET: "l".repeat(32),
         RESERVED_NAMES_HMAC_SECRET: "r".repeat(32),
+        ...realVendors,
         APP_ENV: "staging",
-        GOOGLE_MAPS_API_KEY: "maps-key",
       }),
     );
     const { send } = setup({ storage });

@@ -144,6 +144,8 @@ Edan's decisions (2026-12-12, issue #6):
 - Parts may cost more than the job. The app asks "Are you sure? The parts cost more than the job."
   before closing. The loss (parts minus amount) is shared by the same percent as a profit would be; a leftover
   cent of loss goes to the business
+- No split when the owner does the job (2026-12-25): all of it goes to the business and no balance moves,
+  whatever percent the job, the job type or the person has
 
 ### F5. Balance and settlement (V0)
 
@@ -484,7 +486,7 @@ it after 30 days without reminders.
 
 - Biggest daily pain of the pilot owner? Lead sources (phone, Google Ads / LSA, Yelp, lead
   companies)? Auto-import leads in V1?
-- Does the owner also do jobs (needs the tech view too)?
+- Does the owner also do jobs (needs the tech view too)? (Answered 2026-12-25: yes, with no split; F4)
 - How and how often is settling done today? Is the percent fixed per tech or per job type? (Answered on #485: both. Order: job, job type, tech, business default; B298)
 - WhatsApp Business number? Do customers answer WhatsApp or only SMS?
 - Written quote needed, or a receipt at the end is enough?

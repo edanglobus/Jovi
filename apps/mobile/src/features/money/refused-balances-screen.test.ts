@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-26-1510-phone-money-refused (B731): Money, a tech's balance and a person's own
 // balance drop what the API refuses. The real routes, screens and hooks run on a fake API.
+// Also agent-os/specs/2026-12-26-1915-phone-refusal-leftovers (B743): lines left before their refusal lands.
 // Now is 2:10 PM, Tuesday Dec 22 2026, Chicago.
 import { type ListedBalance, listBalances, listLedgerEntries } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
@@ -364,6 +365,32 @@ describe("lines and a person's own balance", () => {
     const other = await openCarlos();
 
     expect(before).toEqual(LINES);
+    expect(other.text()).toContain("Carlos");
+    expect(shown(other, LINES)).toEqual([]);
+  });
+
+  it("Given two techs' lines read before, when one tech's are asked again, the screen is left and the refusal then lands, then the other tech's page shows no line with no network", async () => {
+    api.routes.listBalances = () =>
+      balances(balanceOf(DANI, "Dani", -31_000), balanceOf(CARLOS, "Carlos", -9_000));
+    const openCarlos = () => open(TechBalanceRoute, { businessId: A, techId: CARLOS });
+    const before = shown(await openCarlos(), LINES);
+    await leave();
+    await openTech();
+    await leave();
+    const late = held();
+    api.routes.listLedgerEntries = late.route;
+    await openTech();
+    const lastTech = api.asked("listLedgerEntries").at(-1)?.query?.techId;
+    await leave();
+
+    late.answer(refuse());
+    await settle();
+    seen.offline = true;
+    for (const id of Object.keys(api.routes)) api.routes[id] = offline;
+    const other = await openCarlos();
+
+    expect(before).toEqual(LINES);
+    expect(lastTech).toBe(DANI);
     expect(other.text()).toContain("Carlos");
     expect(shown(other, LINES)).toEqual([]);
   });

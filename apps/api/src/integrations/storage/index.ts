@@ -29,8 +29,7 @@ export {
 
 /**
  * STORAGE_PROVIDER=supabase: Supabase Storage (config checks the url and key). Else the fake in
- * local and dev, and in staging and prod every link answers 503 (config can't require supabase
- * yet: the cloud has no publishable key, so the API would not start).
+ * local and dev, and in staging and prod every link answers 503, so a missing setup is seen.
  */
 export function createFileStorage(
   config: Config,

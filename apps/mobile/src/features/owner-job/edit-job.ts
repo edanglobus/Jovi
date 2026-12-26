@@ -12,6 +12,7 @@ import {
   type Calendar,
   type CallInput,
   DEFAULT_LOCALE,
+  dateTimeFormat,
   editJob,
   type FieldDefinition,
   formatTime,
@@ -83,7 +84,7 @@ const dayOf = (at: Date, timeZone: string) => businessClock(at, timeZone).day;
 function dateText(at: string, now: Date, timeZone: string): string {
   const when = new Date(at);
   const format = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone, ...options }).format(when);
+    dateTimeFormat(DEFAULT_LOCALE, { timeZone, ...options }).format(when);
   if (dayOf(when, timeZone) === dayOf(now, timeZone)) {
     return t("ownerJob.edit.today", { day: format({ month: "short", day: "numeric" }) });
   }

@@ -2,9 +2,10 @@
 // its content under it. The title stays while the content scrolls.
 
 import { type ReactNode, useState } from "react";
-import { type LayoutChangeEvent, Pressable, Text, View } from "react-native";
+import { type LayoutChangeEvent, Text, View } from "react-native";
 import { useColors } from "../look";
 import { Icon } from "./Icon";
+import { DimmingPressable } from "./PressArea";
 import { ProgressBar } from "./ProgressBar";
 import { TopFade } from "./TopFade";
 
@@ -122,7 +123,7 @@ function useWordsEnd(hasLine: boolean) {
 function Back({ label, onPress }: { label: string; onPress: () => void }) {
   const colors = useColors();
   return (
-    <Pressable
+    <DimmingPressable
       role="button"
       onPress={onPress}
       className="-ms-1 min-h-11 flex-row items-center gap-1 self-start pe-4"
@@ -131,6 +132,6 @@ function Back({ label, onPress }: { label: string; onPress: () => void }) {
         <Icon name="chevron-back" color={colors.text.link} />
       </View>
       <Text className="shrink font-sans text-body font-[500] text-text-link">{label}</Text>
-    </Pressable>
+    </DimmingPressable>
   );
 }

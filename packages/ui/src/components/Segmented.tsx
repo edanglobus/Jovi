@@ -1,10 +1,11 @@
 // Phone Segmented (design/v4/ux-review/phone-new-job.png): a 36 high gray track in a 44 high row, so
 // each option is a full target.
 import { useState } from "react";
-import { Pressable, Text, useWindowDimensions, View, type ViewProps } from "react-native";
+import { Text, useWindowDimensions, View, type ViewProps } from "react-native";
 import { haptic } from "../haptic";
 import type { NativeProps } from "../native-props";
 import { LINE_SHADOW } from "../shadows";
+import { DimmingPressable } from "./PressArea";
 
 export type SegmentedOption<T extends string> = { value: T; label: string };
 
@@ -87,7 +88,7 @@ type SegmentProps = {
 
 function Segment({ label, picked, disabled, wraps, onPress }: SegmentProps) {
   return (
-    <Pressable
+    <DimmingPressable
       role="radio"
       aria-checked={picked}
       aria-disabled={disabled}
@@ -105,6 +106,6 @@ function Segment({ label, picked, disabled, wraps, onPress }: SegmentProps) {
           {label}
         </Text>
       </View>
-    </Pressable>
+    </DimmingPressable>
   );
 }

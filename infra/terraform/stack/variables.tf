@@ -82,6 +82,8 @@ variable "api" {
     sms_provider   = optional(string, "fake")
     push_provider  = optional(string, "fake")
     email_provider = optional(string, "fake")
+    # supabase needs supabase_publishable_key and the secret supabase-secret-key (B203).
+    storage_provider = optional(string, "fake")
     # Verified sender, a@b.c or Name <a@b.c>. Required with resend (B129).
     email_from          = optional(string, "")
     deletion_protection = optional(bool, true)
@@ -130,6 +132,11 @@ variable "api" {
   validation {
     condition     = contains(["fake", "expo"], var.api.push_provider)
     error_message = "api.push_provider must be fake or expo (same list as PUSH_PROVIDER in the API config)."
+  }
+
+  validation {
+    condition     = contains(["fake", "supabase"], var.api.storage_provider)
+    error_message = "api.storage_provider must be fake or supabase (same list as STORAGE_PROVIDER in the API config)."
   }
 
   validation {

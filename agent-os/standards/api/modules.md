@@ -19,7 +19,7 @@ modules/jobs/
     db/jobs.repo.ts        Postgres implementation of JobsRepo (this module's schema only)
 ```
 
-Dependency direction (checked by `pnpm boundaries`):
+Dependency direction (checked by `pnpm boundaries`, and for SQL by `supabase/tests/module_tables.sql`):
 
 ```
 adapters/http ─┐                    ┌─ adapters/db

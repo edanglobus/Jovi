@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { Db, Query } from "./db";
 import type { DomainEvent, EventBus } from "./events";
-import type { Logger } from "./logger";
+import { errorText, type Logger } from "./logger";
 import type { ErrorReporter } from "./monitoring";
 import { startTimer } from "./timer";
 import { TryLater } from "./try-later";
@@ -17,8 +17,6 @@ export const OUTBOX_POLL_MS = 10_000;
 export const REQUEST_DELIVER_MAX = 5;
 /** Rows one timer run claims; the next run takes the rest. */
 const MAX_PER_RUN = 50;
-/** last_error keeps the error class and message only, never a payload value. */
-const MAX_ERROR_CHARS = 500;
 
 /** Writes the event with the caller's `query`, so it commits or rolls back with the change. */
 export async function writeEvent(query: Query, event: DomainEvent): Promise<void> {
@@ -39,12 +37,6 @@ const claimedRow = z.object({
   occurred_at: z.union([z.string(), z.date()]).transform((at) => new Date(at).toISOString()),
   attempts: z.number(),
 });
-
-const errorText = (error: unknown) =>
-  (error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(
-    0,
-    MAX_ERROR_CHARS,
-  );
 
 export interface OutboxDeliverer {
   /**
