@@ -11,6 +11,12 @@ export const lookWords: Record<LookChoice, string> = {
 export const backgroundWords: Record<BackgroundChoice, string> = {
   clean: t("appearance.background.clean"),
   street: t("appearance.background.street", { name: MASCOT_NAME }),
+  road: t("appearance.background.road"),
+  workshop: t("appearance.background.workshop"),
+  town: t("appearance.background.town"),
+  lights: t("appearance.background.lights"),
+  kites: t("appearance.background.kites"),
+  close: t("appearance.background.close", { name: MASCOT_NAME }),
   sky: t("appearance.background.sky"),
   sand: t("appearance.background.sand"),
   sage: t("appearance.background.sage"),

@@ -1,6 +1,6 @@
 # Shape: more backgrounds
 
-Edan on 2026-12-26: "make uniquer ones and make sure they fit good the web and mobile". Six drawings, waiting for a pick.
+Edan on 2026-12-26: "make uniquer ones and make sure they fit good the web and mobile". Six drawings; Edan picked all six the same day.
 Builds on `2026-12-25-2235-backgrounds-dark-mode`, whose rules all stay: only Today has the picture, the first card doesn't move, words are
 never over a drawing, one mascot per screen, decoration for screen readers, nothing moves. **No API, table or permission change.**
 
@@ -15,16 +15,18 @@ never over a drawing, one mascot per screen, decoration for screen readers, noth
 
 ## Rules (pure, in `@jovi/shared`, both apps)
 
-- `dayShare({ left, closed })`: closed / (left + closed), 0 when unknown or with no jobs. A canceled job counts as closed, as on the street
+- `dayShare({ toDo, closed })`: closed / (toDo + closed), 0 when unknown or with no jobs. A canceled job counts as closed, as on the street
 - Road: green pins = `floor(share * 3)`, at least 1 when a job is closed. All 3 only when nothing is left
 - House: two rooms are always lit; the others = `floor(share * the rest)`, at least 1 when a job is closed. All only when nothing is left
 - The mascot shows in `workshop` and `close` only, and never beside another one: then `workshop` keeps its tools, `close` keeps its rays
-- Not enough room beside the words: only the sky, as on the street
+- Not enough room beside the words for the main part (`sceneNeeds`): only the sky, as on the street
+- Web, very wide: the drawing moves to before New job (500 px free when the page has them) and its end fades out. The street does the same
 
 ## Build
 
 - Colors: six new blocks in `@jovi/tokens`, light and dark (page, selected, hover, line, top, surface). Text and status colors don't change
 - Drawings are SVG behind `features/brand`. The web gets one wide drawing, the phone its own narrow one: never one stretched to both
-- The street's code becomes a general "scene behind the title", and the street is one scene of it. A new background is then colors, a name and a drawing
+- The street's code gave its measuring to `BehindTitle` (web) and `pictureRoom` (both apps). The drawings are strings made by `drawScene` in
+  `@jovi/tokens`, so both apps draw the same one. A new background is colors, a name and a file in `packages/tokens/src/scenes`
 - The phone draws with `react-native-svg` (already in the app); no new package. Watch the app's size limit and the web's first load
-- Starts after PR 1005 (phone backgrounds) is in `pre-develop`
+- Built on PR 1005 (phone backgrounds), so it merges after it

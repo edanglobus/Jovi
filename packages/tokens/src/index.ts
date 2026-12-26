@@ -7,5 +7,7 @@ export { checkContrast, contrastRatio } from "./contrast";
 export { contrastPairs } from "./contrast-pairs";
 export * as legacy from "./legacy";
 export { type LegacyColors, legacyColorsFor } from "./legacy-colors-for";
+export { drawScene, sceneBox, sceneMascots, sceneNeeds, sceneSkies } from "./scenes/draw-scene";
+export { SCENES, type Scene, type SceneSize } from "./scenes/scene";
 export { type StreetColors, streetColors } from "./street-colors";
 export { tokens } from "./tokens";

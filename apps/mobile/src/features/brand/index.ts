@@ -6,3 +6,4 @@ export { MascotCheer } from "./MascotCheer";
 export { MascotPeek } from "./MascotPeek";
 export { MascotStreet, SmallMascotStreet } from "./MascotStreet";
 export { MascotWithApp } from "./MascotWithApp";
+export { Scene, SmallScene } from "./Scene";

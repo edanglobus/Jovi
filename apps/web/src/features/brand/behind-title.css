@@ -1,0 +1,23 @@
+/* A picture behind a page's title (B673, B781). Out of the flow and behind the words:
+   the page is the same with and without it. */
+.behind-title {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: -1;
+  display: block;
+  /* What does not fit is cut at the page's end. The fade runs on under the first card. */
+  overflow-x: clip;
+  pointer-events: none;
+}
+
+/* In the small picture of a page every size is a share of it. */
+.behind-title-small {
+  z-index: 0;
+  block-size: 35%;
+}
+
+/* The end of a picture that ends before the page does. */
+.behind-title .fades-out {
+  mask-image: linear-gradient(to left, transparent, #000 140px);
+}

@@ -5,6 +5,7 @@ import { MASCOT_START } from "./mascot-start";
 /** The poses the phone shows. One more: add it to scripts/brand-mascot.mjs and run it. */
 export const pictures = {
   asleep: require("../../../assets/mascot-asleep.webp"),
+  lean: require("../../../assets/mascot-lean.webp"),
   peek: require("../../../assets/mascot-peek.webp"),
   sticker: require("../../../assets/mascot-sticker.webp"),
   "thumbs-up": require("../../../assets/mascot-thumbs-up.webp"),

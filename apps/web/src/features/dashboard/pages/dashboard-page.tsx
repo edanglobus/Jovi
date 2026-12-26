@@ -2,7 +2,7 @@ import type { Board, BoardJob } from "@jovi/shared";
 import { DRAWER_ROOM, StatStrip } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "../../../i18n";
-import { TodayStreet } from "../../appearance";
+import { TodayPicture } from "../../appearance";
 import { useBusinesses } from "../../auth";
 import { AssignJob, JobSide } from "../../calendar";
 import { LateAssigns, lateOnce } from "../../jobs";
@@ -129,9 +129,9 @@ export function DashboardPage() {
       <div style={{ isolation: "isolate" }}>
         {/* The other lines name a job, which may not show now. */}
         <LateAssigns late={side.panel.late.filter((one) => one.isDone)} />
-        <TodayStreet now={now} jobs={null} hasMascot={false}>
+        <TodayPicture now={now} jobs={null} hasMascot={false}>
           <PageHeader title={t("dashboard.title")} />
-        </TodayStreet>
+        </TodayPicture>
         <NoBoard data={data} />
       </div>
     );
@@ -165,7 +165,7 @@ export function DashboardPage() {
       {/* Its own layer, so nothing here is over an open panel, which keeps its room free. */}
       <div className={job || side.job ? DRAWER_ROOM : undefined} style={{ isolation: "isolate" }}>
         <LateAssigns late={lateOnce(assigning.late, side.panel.late)} />
-        <TodayStreet
+        <TodayPicture
           now={now}
           jobs={streetJobs(board, data.state, data.schedule)}
           hasMascot={isWaiting || card !== null}
@@ -174,7 +174,7 @@ export function DashboardPage() {
             title={greeting(now, board.timeZone, login?.name)}
             subtitle={subtitle(board, newOwner && card !== null)}
           />
-        </TodayStreet>
+        </TodayPicture>
         <StateBanner data={data} />
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
           {card}

@@ -164,3 +164,105 @@
   --color-bg-surface: #16231F;
   --color-border-default: #2B3D37;
 }
+
+[data-background="road"] {
+  --color-bg-top: #BFE3FF;
+  --color-bg-page: #F3F9F5;
+  --color-bg-selected: #E7F3EC;
+  --color-bg-hover: #F3F9F5;
+  --color-border-default: #D5E6DC;
+}
+
+[data-look="dark"][data-background="road"] {
+  --color-bg-top: #17405A;
+  --color-bg-page: #0A1519;
+  --color-bg-selected: #1A2B30;
+  --color-bg-hover: #17272C;
+  --color-bg-surface: #142227;
+  --color-border-default: #293D43;
+}
+
+[data-background="workshop"] {
+  --color-bg-top: #FFD8C0;
+  --color-bg-page: #FDF7F3;
+  --color-bg-selected: #F9ECE4;
+  --color-bg-hover: #FDF7F3;
+  --color-border-default: #EFDDD2;
+}
+
+[data-look="dark"][data-background="workshop"] {
+  --color-bg-top: #4A2A1E;
+  --color-bg-page: #16100E;
+  --color-bg-selected: #2E2421;
+  --color-bg-hover: #29201D;
+  --color-bg-surface: #221A18;
+  --color-border-default: #40332E;
+}
+
+[data-background="town"] {
+  --color-bg-top: #D5CCFF;
+  --color-bg-page: #F8F6FD;
+  --color-bg-selected: #EFEBFA;
+  --color-bg-hover: #F8F6FD;
+  --color-border-default: #E2DCF1;
+}
+
+[data-look="dark"][data-background="town"] {
+  --color-bg-top: #3B2A70;
+  --color-bg-page: #0F0C1C;
+  --color-bg-selected: #272139;
+  --color-bg-hover: #221C33;
+  --color-bg-surface: #1B172B;
+  --color-border-default: #393150;
+}
+
+[data-background="lights"] {
+  --color-bg-top: #B4E6E4;
+  --color-bg-page: #F2F9F9;
+  --color-bg-selected: #E5F2F2;
+  --color-bg-hover: #F2F9F9;
+  --color-border-default: #D3E5E5;
+}
+
+[data-look="dark"][data-background="lights"] {
+  --color-bg-top: #0F3B44;
+  --color-bg-page: #081518;
+  --color-bg-selected: #182B2F;
+  --color-bg-hover: #16282C;
+  --color-bg-surface: #112226;
+  --color-border-default: #273D42;
+}
+
+[data-background="kites"] {
+  --color-bg-top: #A9D0FF;
+  --color-bg-page: #F3F8FE;
+  --color-bg-selected: #E7F0FB;
+  --color-bg-hover: #F3F8FE;
+  --color-border-default: #D6E3F3;
+}
+
+[data-look="dark"][data-background="kites"] {
+  --color-bg-top: #1B2A66;
+  --color-bg-page: #0A0F22;
+  --color-bg-selected: #1B2342;
+  --color-bg-hover: #18203D;
+  --color-bg-surface: #141B35;
+  --color-border-default: #2B3455;
+}
+
+[data-background="close"] {
+  --color-bg-top: #FFDD7E;
+  --color-bg-page: #FFFBF0;
+  --color-bg-selected: #FBF3DD;
+  --color-bg-hover: #FFFBF0;
+  --color-border-default: #EEE3C6;
+}
+
+[data-look="dark"][data-background="close"] {
+  --color-bg-top: #1E3F9E;
+  --color-bg-page: #0A1228;
+  --color-bg-selected: #1A264A;
+  --color-bg-hover: #182243;
+  --color-bg-surface: #131D3B;
+  --color-border-default: #2A3860;
+}

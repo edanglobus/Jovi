@@ -52,7 +52,7 @@ vi.mock("../shell", async () => ({
 }));
 vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", Mascot: "Mascot" }));
-vi.mock("../appearance", () => ({ useStreet: () => undefined }));
+vi.mock("../appearance", () => ({ useTodayPicture: () => undefined }));
 // Today's other parts have tests of their own; a person in no business has none.
 vi.mock("../board", () => ({
   boardBusinesses: () => [],

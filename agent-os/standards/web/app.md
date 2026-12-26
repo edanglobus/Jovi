@@ -84,7 +84,7 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   `routes/<section>.tsx` from `ComingSoonPage` to `lazyPage` over its page file
 - **Dark** (B672): colors only from tokens, and check a new part in Dark too. No shadow, veil or line made of `text/primary`
   without a `dark:` look: it turns white
-- **Top of a page** (B673): its top 260 px can be Sky, Sand or Sage. There `text/link`, `status/warning` and `text/quaternary` are too weak
+- **Top of a page** (B673): its top 260 px can have the color of a background. There `text/link`, `status/warning` and `text/quaternary` are too weak
   with no card under them: use `text/primary`, `secondary` or `tertiary`; a way back is `BackLink` or `JobsLink` of `features/ui`
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `Pill`, `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`), `Banner`/`OfflineBanner`,

@@ -1,5 +1,6 @@
 // Sizes by hand for the street on Today (B673): happy-dom has no layout, so every box is 0 there.
 // Knows `<main>`, the header, its title and line, and its buttons. Never shipped.
+import { drawScene, type Look, type Scene } from "@jovi/shared";
 import { vi } from "vitest";
 import { stubWindowWidth } from "./match-media.fake";
 
@@ -113,3 +114,13 @@ export const streetIn = (scope: Element = document.body) =>
 /** Every picture of the mascot here, by its pose. */
 export const mascotsIn = (scope: Element = document.body) =>
   filesIn(scope, /mascot-([a-z-]+)\.webp/g);
+
+/** The scenes drawn here (B781), as they are in the page: one drawing each. */
+export const scenesIn = (scope: Element = document.body) =>
+  [...scope.querySelectorAll<HTMLImageElement>('img[src^="data:image/svg+xml,"]')].map((one) =>
+    decodeURIComponent(one.src.slice("data:image/svg+xml,".length)),
+  );
+
+/** The web's large drawing of this scene. */
+export const wideScene = (scene: Scene, look: Look, share: number, hasMascot: boolean) =>
+  drawScene({ scene, size: "wide", look, share, hasMascot });

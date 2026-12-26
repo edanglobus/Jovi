@@ -1,5 +1,6 @@
 import type { MascotPose } from "@jovi/shared";
 import asleep from "./assets/mascot-asleep.webp";
+import lean from "./assets/mascot-lean.webp";
 import peek from "./assets/mascot-peek.webp";
 import thumbsUp from "./assets/mascot-thumbs-up.webp";
 import wave from "./assets/mascot-wave.webp";
@@ -8,6 +9,7 @@ import withApp from "./assets/mascot-with-app.webp";
 /** The poses the web shows. One more: add it to scripts/brand-mascot.mjs and run it. */
 export const pictures = {
   asleep,
+  lean,
   peek,
   "thumbs-up": thumbsUp,
   wave,

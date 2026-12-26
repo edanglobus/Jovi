@@ -15,14 +15,15 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 export const PICTURES = [
   {
     folder: "apps/web/src/features/brand/assets",
-    poses: { asleep: 720, peek: 600, "thumbs-up": 240, wave: 240, "with-app": 1440 },
+    poses: { asleep: 720, lean: 272, peek: 900, "thumbs-up": 240, wave: 240, "with-app": 1440 },
   },
   {
     folder: "apps/mobile/assets",
     poses: {
       asleep: 480,
+      lean: 300,
       paid: 480,
-      peek: 600,
+      peek: 900,
       sticker: 240,
       "thumbs-up": 276,
       unplugged: 480,

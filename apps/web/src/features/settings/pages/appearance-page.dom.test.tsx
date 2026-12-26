@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Look; Appearance page; Permissions, B672).
 // Settings > Appearance in the whole web app: the pick must reach every page, not only this one.
-import type { BusinessActions } from "@jovi/shared";
+import { BACKGROUND_CHOICES, type BusinessActions } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A, OWNER_ACTIONS } from "../../../../test/auth.fake";
 import {
@@ -218,13 +218,25 @@ describe("Permissions (B672)", () => {
 describe("Background (B673)", () => {
   const becomesBackground = (expected: string) =>
     vi.waitFor(() => expect(background()).toBe(expected), PAGE_MS);
-  const NAMES = ["Clean", "Bax's street", "Sky", "Sand", "Sage"];
+  const NAMES = [
+    "Clean",
+    "Bax's street",
+    "The S road",
+    "The workshop",
+    "Tool town",
+    "Lights on",
+    "Kites and stars",
+    "Bax up close",
+    "Sky",
+    "Sand",
+    "Sage",
+  ];
 
   it("Given a screen reader, when Appearance opens, then Look and Background are each one group of radio choices, the picked one is said, and the note stays last", async () => {
     await open();
 
     const said = words(document.querySelector("main"));
-    const line = "The street picture shows on Today. The colors show on every page.";
+    const line = "The pictures show on Today. The colors show on every page.";
     expect(groups().map(nameOf)).toEqual(["Look", "Background"]);
     expect(radios("Background").map(nameOf)).toEqual(NAMES);
     expect(picked("Background")).toEqual(["Clean"]);
@@ -272,8 +284,6 @@ describe("Background (B673)", () => {
       const page = one.querySelector<HTMLElement>("[data-background]");
       return [page?.dataset.look, page?.dataset.background];
     });
-    expect(shown).toEqual(
-      ["clean", "street", "sky", "sand", "sage"].map((background) => ["dark", background]),
-    );
+    expect(shown).toEqual(BACKGROUND_CHOICES.map((background) => ["dark", background]));
   });
 });

@@ -1,6 +1,6 @@
 // The Today tab (B352, design/v4/ux-review/phone-owner-today.png and phone-tech-today.png): one scroll of
 // the parts the person has. Which ones, in what order, is in ../today.ts.
-import { useStreet } from "../../appearance";
+import { useTodayPicture } from "../../appearance";
 import { useSignedIn } from "../../auth";
 import {
   BusinessBoard,
@@ -47,7 +47,7 @@ export function TodayScreen() {
     problem !== null ||
     offers.problem !== null ||
     boards.some(({ state }) => state === "failed" || state === "offline");
-  const backdrop = useStreet({
+  const backdrop = useTodayPicture({
     hour: now.getHours(),
     jobs: streetJobs({ now, businesses, boards: boardsRead, schedule, hasProblem }),
     hasMascot: useMayShowGetStarted(boards.map(({ businessId }) => businessId)),

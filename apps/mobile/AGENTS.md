@@ -116,7 +116,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - Every color comes from `themed()` or `useColors()` of `@jovi/ui`, never from `tokens.color` (lint). Look at a new screen in Dark too
 - The look and background are this phone's own: two words in secure-store, kept after sign out, never sent. Log in and `/join` are
   always light and clean (`useLookOnPhone` in the root layout)
-- The street shows on Today only. `useStreet` says what, `MascotStreet` in `features/brand` draws. A new card on Today that shows the
+- The street and the six scenes (B782) show on Today only. `useTodayPicture` says what, `MascotStreet` and `Scene` in `features/brand` draw. A new card on Today that shows the
   mascot must count in `hasMascot` (`TodayScreen.tsx`), or there are two
 - To see screens in Dark without a phone: agent-os/learnings.md, 2026-12-26 (B674)
 

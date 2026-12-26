@@ -4,8 +4,9 @@ import type { Background, Look } from "./colors-for";
 import { contrastRatio } from "./contrast";
 import { colors } from "./legacy";
 import { legacyColorsFor } from "./legacy-colors-for";
+import { SCENES } from "./scenes/scene";
 
-const BACKGROUNDS: Background[] = ["clean", "street", "sky", "sand", "sage"];
+const BACKGROUNDS: Background[] = ["clean", "street", "sky", "sand", "sage", ...SCENES];
 const LOOKS: Look[] = ["light", "dark"];
 const every = LOOKS.flatMap((look) => BACKGROUNDS.map((one) => [look, one] as const));
 
