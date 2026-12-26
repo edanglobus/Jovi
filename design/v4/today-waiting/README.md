@@ -1,7 +1,8 @@
 # Today shows every waiting job
 
 Edan asked for it on 2026-12-26; the style follows `ux-review/`. Spec:
-`agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs`. Pictures of the built parts.
+`agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs`. Pictures of the built parts; in
+Figma: page 08, section `456:6589`.
 
 | Picture                 | Shows                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------ |
