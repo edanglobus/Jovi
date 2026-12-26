@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-25-1946-phone-insights-cards (B593): the card with unpaid money and estimates. The real
 // routes, screens and hooks run on a fake API, so nothing is assumed of money-to-act-on.ts but what the page shows.
+// Its third row, Customers who come back (B465), is in customers-back.test.ts; here it only stands under the two.
 import { getMoneyToActOn, type MoneyToActOn, type OwnerInsights } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +22,7 @@ import {
 import InsightsRoute from "../../app/insights/index";
 import PartRoute from "../../app/insights/parts/[part]";
 import TechRoute from "../../app/insights/techs/[techId]";
+import { returningValue } from "./fake-customers";
 import { DANI, daniValue, decemberValue, finishedValue, numbersOf, threeJobs } from "./fake-owner";
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
@@ -56,6 +58,17 @@ const ROWS = [
   { title: UNPAID, line: "$420 for over a month" },
   { title: WAITING, line: "$860, 6 of your last 10 became jobs" },
 ];
+/** OWNER may not see customers, so the row has no count of them. Its line is the month's. */
+const BACK = {
+  title: "Customers who come back",
+  line: "20 of 87 jobs came from past customers",
+};
+const ALL_ROWS = [...ROWS, BACK];
+const EARLIER_ROWS = [...ROWS, { ...BACK, line: undefined }];
+const loadingAll = () => {
+  answerMoney(never);
+  api.routes.getReturningCustomers = never;
+};
 
 /** Invoices up to 7, 8 to 30 and over 30 days old, in cents. */
 function unpaidOf(week: number, month: number, older: number): MoneyToActOn["unpaid"] {
@@ -169,6 +182,8 @@ beforeEach(async () => {
         query?.techId ? daniValue() : query?.month ? finishedValue(query.month) : decemberValue(),
       ),
     getMoneyToActOn: () => good(moneyOf()),
+    getReturningCustomers: ({ query }) =>
+      good(returningValue(query?.month ?? "2026-12", { bestCustomers: null })),
     listMembers: () => good({ members: [] }),
   });
 });
@@ -249,7 +264,7 @@ describe("the card", () => {
         ({ type, props }) => type === "ChartCard" && props.topic === "Where the money went",
       );
 
-    expect(card?.rows).toEqual(ROWS);
+    expect(card?.rows).toEqual(ALL_ROWS);
     expect(numbers).toBeGreaterThan(-1);
     expect(card?.at).toBeGreaterThan(numbers);
     expect(card?.at).toBeLessThan(went);
@@ -277,10 +292,11 @@ describe("the card", () => {
     expect(rows).toEqual([
       { title: "$1,240 unpaid", line: "$2,000 for over a month" },
       { title: "7 estimates waiting", line: "$123, 9 of your last 10 became jobs" },
+      BACK,
     ]);
   });
 
-  it("Given either row, then it opens nothing and has no arrow", async () => {
+  it("Given Unpaid or Estimates, then it opens nothing and has no arrow", async () => {
     const page = await open(InsightsRoute);
 
     const rows = [page.row(UNPAID), page.row(WAITING)];
@@ -301,8 +317,8 @@ describe("the card", () => {
     const earlier = cardOf(page);
 
     expect(page.text()).toContain("November");
-    expect(running).toMatchObject({ band: undefined, rows: ROWS });
-    expect(earlier).toMatchObject({ band: "Today", rows: ROWS });
+    expect(running).toMatchObject({ band: undefined, rows: ALL_ROWS });
+    expect(earlier).toMatchObject({ band: "Today", rows: EARLIER_ROWS });
   });
 
   it("Given another month is picked, then the ask is the same, with no month in it", async () => {
@@ -324,7 +340,7 @@ describe("the card", () => {
     const page = await open(InsightsRoute);
 
     expect(page.text()).toContain("No finished jobs in October");
-    expect(cardOf(page)?.rows).toEqual(ROWS);
+    expect(cardOf(page)?.rows).toEqual(EARLIER_ROWS);
   });
 
   it("Given fewer than 10 jobs ever, one tech's page or one of the four parts, then the card doesn't show and is not asked for", async () => {
@@ -351,7 +367,7 @@ describe("the card", () => {
 
 describe("states", () => {
   it('Given the read is on its way, then the card has one row, "Loading your numbers…", and no number', async () => {
-    answerMoney(never);
+    loadingAll();
 
     const page = await open(InsightsRoute);
     const card = cardOf(page);
@@ -371,10 +387,13 @@ describe("states", () => {
     answerMoney(() => good(moneyOf()));
     await page.press("Try again");
 
-    expect(failed?.rows).toMatchObject([{ title: "Unpaid money and estimates couldn't load" }]);
+    expect(failed?.rows).toMatchObject([
+      { title: "Unpaid money and estimates couldn't load" },
+      BACK,
+    ]);
     expect(failed?.text).toContain("Try again");
     for (const words of [KEPT, "What got away"]) expect(rest).toContain(words);
-    expect(cardOf(page)?.rows).toEqual(ROWS);
+    expect(cardOf(page)?.rows).toEqual(ALL_ROWS);
   });
 
   it.each([
@@ -390,8 +409,8 @@ describe("states", () => {
       await backToFront("screen");
       await settle(RETRIED);
 
-      expect(fresh).toMatchObject({ rows: ROWS, note: undefined });
-      expect(cardOf(page)).toMatchObject({ rows: ROWS, note: line });
+      expect(fresh).toMatchObject({ rows: ALL_ROWS, note: undefined });
+      expect(cardOf(page)).toMatchObject({ rows: ALL_ROWS, note: line });
     },
   );
 
@@ -443,7 +462,7 @@ describe("permissions", () => {
     const page = await open(InsightsRoute);
 
     expect(asks()).toEqual([{ query: { businessId: B } }]);
-    expect(cardOf(page)?.rows).toEqual(ROWS);
+    expect(cardOf(page)?.rows).toEqual(ALL_ROWS);
   });
 
   it.each([
@@ -464,7 +483,7 @@ describe("permissions", () => {
       await settle(RETRIED);
       const failed = { card: cardOf(page), text: page.text() };
 
-      expect(before?.rows).toEqual(ROWS);
+      expect(before?.rows).toEqual(ALL_ROWS);
       for (const { card, text } of [refused, failed]) {
         expect(card).toBeNull();
         expect(text).toContain(KEPT);
@@ -492,11 +511,11 @@ describe("permissions", () => {
       await settle();
       const refused = { card: cardOf(page), text: page.text(), asked: asks().length };
       const kept = JSON.stringify(moneyInMemory());
-      answerMoney(never);
+      loadingAll();
       answerMonth(decemberValue());
       await backToFront("screen");
 
-      expect(before?.rows).toEqual(ROWS);
+      expect(before?.rows).toEqual(ALL_ROWS);
       expect(refused).toMatchObject({ card: null, asked });
       expect(refused.text).toContain("You can't see Insights here");
       expect(kept).not.toContain("totalCents");
@@ -520,11 +539,11 @@ describe("permissions", () => {
       const page = await open(InsightsRoute);
       const first = cardOf(page);
 
-      answerMoney(never);
+      loadingAll();
       change();
       await settle();
 
-      expect(first?.rows).toEqual(ROWS);
+      expect(first?.rows).toEqual(ALL_ROWS);
       expect(asks()).toHaveLength(2);
       expect(asks()[1]).toEqual({ query: { businessId } });
       expect(cardOf(page)?.rows).toEqual([{ title: "Loading your numbers…", line: undefined }]);
