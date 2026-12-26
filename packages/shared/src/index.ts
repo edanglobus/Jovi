@@ -693,6 +693,7 @@ export {
   listJobTypePercents,
   listJobTypes,
   listSavedFilters,
+  MAX_COMING_UP,
   MAX_CORRECTION_REASON,
   MAX_JOB_TYPES,
   MAX_NEEDS_YOU,

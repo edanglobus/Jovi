@@ -1,6 +1,6 @@
 // Postgres side of BoardRepo: jobs.board (migration 20261214172000, number 20261215062200,
 // tech id 20261215084000, customer name 20261215160000, Today 20261222230000,
-// unpaid 20261224183000).
+// unpaid 20261224183000, coming up 20261227220000).
 import {
   type Board,
   type BoardJob,
@@ -130,6 +130,7 @@ const boardAnswer = z
     needs_you: z.array(needsYouRow),
     needs_you_count: z.int(),
     unpaid: z.object({ invoices: z.int(), total_cents: z.int() }).nullable(),
+    coming_up: z.object({ jobs: z.array(boardRow), count: z.int() }),
     techs: z.array(techRow),
     totals: z.object({
       jobs: z.int(),
@@ -151,6 +152,7 @@ const boardAnswer = z
       needsYou: b.needs_you,
       needsYouCount: b.needs_you_count,
       unpaid: b.unpaid && { invoices: b.unpaid.invoices, totalCents: b.unpaid.total_cents },
+      comingUp: b.coming_up,
       techs: b.techs,
       totals: {
         jobs: b.totals.jobs,

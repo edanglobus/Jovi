@@ -10987,7 +10987,8 @@ paths:
       operationId: getBoard
       summary:
         "The owner's board for one business: what needs the owner and why, each tech now, jobs open
-        now, later today and closed today, by the business time zone, and the day's totals"
+        now, later today, coming up and closed today, by the business time zone, and the day's
+        totals"
       tags:
         - jobs
       security:
@@ -11759,6 +11760,106 @@ paths:
                     description:
                       Done jobs' invoices sent more than 7 days ago and not marked paid. Null when none, or
                       without job.close. Not in needsYou or needsYouCount
+                  comingUp:
+                    type: object
+                    properties:
+                      jobs:
+                        maxItems: 10
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            number:
+                              type: integer
+                              minimum: 1001
+                              maximum: 9007199254740991
+                              description: "Running number per business, shown as #1042; not the job id"
+                            customerName:
+                              type:
+                                - string
+                                - "null"
+                            status:
+                              type: string
+                              enum:
+                                - new
+                                - offered
+                                - accepted
+                                - on_the_way
+                                - arrived
+                                - done
+                                - canceled
+                            urgent:
+                              type: boolean
+                            scheduledAt:
+                              anyOf:
+                                - type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                - type: "null"
+                            jobType:
+                              type: object
+                              properties:
+                                name:
+                                  type: string
+                                icon:
+                                  type: string
+                              required:
+                                - name
+                                - icon
+                              additionalProperties: false
+                            techId:
+                              anyOf:
+                                - type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                - type: "null"
+                            techName:
+                              type:
+                                - string
+                                - "null"
+                            since:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            offeredTo:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            amountCents:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                          required:
+                            - id
+                            - number
+                            - customerName
+                            - status
+                            - urgent
+                            - scheduledAt
+                            - jobType
+                            - techId
+                            - techName
+                            - since
+                            - offeredTo
+                            - amountCents
+                          additionalProperties: false
+                        description: The earliest first
+                      count:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: Every such job, past the listed ones too
+                    required:
+                      - jobs
+                      - count
+                    additionalProperties: false
+                    description: Taken jobs, not set off to, planned for after today
                   techs:
                     type: array
                     items:
@@ -11949,6 +12050,7 @@ paths:
                   - needsYou
                   - needsYouCount
                   - unpaid
+                  - comingUp
                   - techs
                   - totals
                   - settleUpOn

@@ -35,6 +35,7 @@ vi.mock("../auth", async () => {
 type Day = ReturnType<typeof setUpCalendar>;
 let day: Day;
 let needsYou: TodayItem[] = [];
+let comingUp: { jobs: BoardJob[]; count: number };
 
 const boardJob = (one: Day["omar"]) => onJob(one)?.job as BoardJob;
 const can = (actions: readonly string[]) => {
@@ -44,6 +45,7 @@ const can = (actions: readonly string[]) => {
 beforeEach(() => {
   day = setUpCalendar();
   needsYou = [];
+  comingUp = { jobs: [], count: 0 };
   can(CLOSER);
   closeAnswers();
   api.answers.getFreeTechs = freeTechs;
@@ -54,6 +56,7 @@ beforeEach(() => {
         openNow: [boardJob(day.omar)],
         needsYou,
         needsYouCount: needsYou.length,
+        comingUp,
       }),
     );
 });
@@ -231,5 +234,50 @@ describe("a job opened from Today", () => {
 
     expect(sentTo("assignJob")).toHaveLength(1);
     expect(sentTo("getBoard").length).toBeGreaterThan(before);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B763).
+describe("Coming up", () => {
+  const ahead = (one: Day["omar"], scheduledAt: string): BoardJob => ({
+    ...boardJob(one),
+    status: "accepted",
+    scheduledAt,
+    techId: "0193b6a0-7c00-7000-8000-0000000000e1",
+    techName: "Dani",
+  });
+  const card = () =>
+    [...host.querySelectorAll("section")].find((one) => words(one).startsWith("Coming up"));
+
+  it("Given jobs after today, then Coming up shows under the schedule with the day, the time and the tech, and how many more; given none, no card", async () => {
+    await openFresh(<DashboardPage />);
+    const none = card();
+    comingUp = {
+      jobs: [
+        ahead(day.kevin, "2026-12-23T19:30:00.000Z"),
+        ahead(day.james, "2026-12-29T19:30:00.000Z"),
+      ],
+      count: 5,
+    };
+    await openFresh(<DashboardPage />);
+
+    expect(none).toBeUndefined();
+    expect(words(card())).toContain("3 more");
+    expect(words(card())).toContain("Kevin Brooks");
+    expect(words(card())).toContain("Tomorrow · 1:30 PM · Dani");
+    expect(words(card())).toContain("Tue, Dec 29 · 1:30 PM · Dani");
+    const cards = [...host.querySelectorAll("section")].map((one) => words(one));
+    expect(cards.findIndex((one) => one.startsWith("Coming up"))).toBeGreaterThan(
+      cards.findIndex((one) => one.startsWith("Today's schedule")),
+    );
+  });
+
+  it("Given a row of Coming up, when it is pressed, then the job opens beside Today", async () => {
+    comingUp = { jobs: [ahead(day.kevin, "2026-12-23T19:30:00.000Z")], count: 1 };
+    await openFresh(<DashboardPage />);
+
+    await press(card()?.querySelector("li button") as HTMLElement);
+
+    expect(words(dialog())).toContain("Kevin Brooks");
   });
 });
