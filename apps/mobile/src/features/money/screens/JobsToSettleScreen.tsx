@@ -19,6 +19,7 @@ import { t } from "../../../i18n";
 import { useOffline, useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
 import { backOr, ReadNote, useBusinessTimeZone } from "../../shell";
+import { SavedLine } from "../components/SavedLine";
 import { SettleConfirm } from "../components/SettleConfirm";
 import { SettleGroups } from "../components/SettleGroups";
 import { useJobsToSettle } from "../hooks/use-jobs-to-settle";
@@ -76,7 +77,7 @@ function ToSettle({ actions, ...place }: Place & { actions: readonly string[] })
   }
   return (
     <>
-      {view.saved ? <ReadNote text={view.saved} retry={retry} /> : null}
+      <SavedLine saved={view.saved} onRetry={retry.onPress} />
       {/* On its own, so a refusal also drops an open sheet with its number and amount. */}
       <List list={view.list} look={look} canSend={view.canSend} {...place} />
     </>

@@ -1,13 +1,17 @@
 // One business's balances by tech, for the owner (F5, B89). Read again each time the screen
-// shows, so a close or a settlement is there at once. A failed reload keeps the last list.
+// shows, so a close or a settlement is there at once. A failed reload keeps the last list, but nothing
+// is settled from it (B711).
+import { codeOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { ApiFailure, api, valueOrThrow } from "../../auth";
+import { api, useOffline, valueOrThrow } from "../../auth";
 import { useBusinessTimeZone } from "../../shell";
 import { askBalances, balancesKey, balancesView } from "../owner-balances";
+import { savedView } from "../saved";
 
 export function useOwnerBalances(businessId: string, actions: readonly string[]) {
+  const offline = useOffline();
   const timeZone = useBusinessTimeZone(businessId);
   const query = useQuery({
     queryKey: balancesKey(businessId),
@@ -21,12 +25,20 @@ export function useOwnerBalances(businessId: string, actions: readonly string[])
       void refetch();
     }, [refetch]),
   );
-  const errorCode = query.error instanceof ApiFailure ? query.error.code : null;
+  // An error without a code is a failed read too.
+  const errorCode = query.error ? (codeOf(query.error) ?? "internal_error") : null;
   const view = balancesView({
     balances: query.data,
     isPending: query.isPending,
     errorCode,
     look: { actions, timeZone },
   });
-  return { query, view };
+  const { saved, canSend } =
+    query.data === undefined
+      ? { saved: null, canSend: false }
+      : savedView({ errorCode, dataUpdatedAt: query.dataUpdatedAt }, offline, {
+          timeZone,
+          now: new Date(),
+        });
+  return { query, view, saved, canSend };
 }
