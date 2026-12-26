@@ -11,7 +11,7 @@ While `detail.refused`, also while it is asked again or gets a 500, `JobDrawer` 
 
 - Title "This job didn't open", no line above or under it, no links, no buttons. Body: "It may be gone. The jobs list
   still works." with Try again, or the loading line while it is asked (`jobs.linked.*`, today's words)
-- **Close the job** stays open with what was typed, as today (B566). Its Back names no job
+- **Close the job** stays open with what was typed, as today (B566). Its Back says "Back to the job" (`jobs.close.back`), no name
 - **Resend to, Correct the amount, Tech busy, the parts check of a correction, Cancel this job? and the full size
   photo** don't show: they name the tech, the amount or the job type. Edit job already goes
 - The hooks keep the job's id and row, so a call on its way still lands and "Job closed" still shows (B700)
@@ -27,7 +27,8 @@ The PRs have no review comment on these three. They are read from the row's word
 - **A linked job refused while open**: B708 tested it for another business only. Here for the page's own business
 - **Find a job by its exact number**: `q: "#1042"` also finds addresses, notes and customers whose phone holds 1042.
   The web takes the row by id, but only from the first 100. It now reads the next pages (`cursor`) until the job is
-  found or the pages end. The same for a job opened from Today (`readJobRow`): one function for both
+  found or the pages end. The same for a job opened from Today (`readJobRow`): one function for both (`findJobRow`, the
+  calendar's search by start too)
 - **An email typed by a former office person**: `customers.email_added_by` asks what the person can do _now_, so once
   they are off, removed, erased or have deleted their account, the card says "Added by" as if a tech had typed it. It now asks
   their newest membership here, live or ended: its role has `job.create` means the office typed it, no line
@@ -46,6 +47,7 @@ One migration, functions only, named after the newest of all open PRs (now `2026
 
 - Autopilot default (Edan can change): the panel stays open and says so, it doesn't close by itself: a typed close stays
 - An office person who came back as a tech counts as a tech, one whose role lost `job.create` too
+- Two older tests said the job type stays in a refused panel (`close-job-stays`, `customer-job`): they now say it goes
 
 ## Out of scope
 
@@ -56,5 +58,5 @@ One migration, functions only, named after the newest of all open PRs (now `2026
 ## Touches
 
 `apps/web/src/features/jobs` (`components/JobDrawer.tsx`, `hooks/use-open-job.ts`, `api.ts`), `apps/web/src/features/calendar`
-(`api.ts`), `apps/web/AGENTS.md`, `supabase/migrations`, `supabase/tests`, `supabase/AGENTS.md`, `apps/api/src/modules/customers`
+(`api.ts`), `apps/web/src/features/customers` (a test), `apps/web/AGENTS.md`, `supabase/migrations`, `supabase/tests`, `supabase/AGENTS.md`, `apps/api/src/modules/customers`
 (tests only). Tables: none changed; reads `identity.memberships`, `identity.role_permissions`.
