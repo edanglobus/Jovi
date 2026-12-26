@@ -76,7 +76,7 @@ export function TodayScreen() {
         ) : null;
       }
       case "laterOwn":
-        return <LaterJobs key="later" jobs={day?.later ?? []} />;
+        return <LaterJobs key="later" day={day} />;
       case "waiting":
         // Not read yet counts as busy, so the row does not come and go.
         return (

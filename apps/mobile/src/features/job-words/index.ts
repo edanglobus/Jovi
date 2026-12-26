@@ -2,6 +2,7 @@
 // it goes. Plain TS only, so the door loads in vitest.
 export {
   commas,
+  dayAhead,
   dayText,
   jobTitle,
   lateLine,

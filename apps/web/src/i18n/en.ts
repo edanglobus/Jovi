@@ -362,6 +362,8 @@ export const en = {
   "dashboard.techs.freeNow": "Free now",
   "dashboard.techs.off": "Not taking jobs",
   "dashboard.techs.call": "Call",
+  "dashboard.comingUp": "Coming up",
+  "dashboard.comingUp.tomorrow": "Tomorrow",
   "dashboard.schedule": "Today's schedule",
   "dashboard.schedule.openCalendar": "Open calendar",
   "dashboard.schedule.none": "No jobs today",
