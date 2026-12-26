@@ -16,17 +16,15 @@ export function withinLimit<T>(work: Promise<T>, limitMs: number): Promise<T> {
 }
 
 /** `withinLimit` for a request made with `signal`: too late, the request is stopped too. */
-export async function stopAfter<T>(
+export function stopAfter<T>(
   limitMs: number,
   ask: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const stop = new AbortController();
-  try {
-    return await withinLimit(ask(stop.signal), limitMs);
-  } catch (error) {
+  return withinLimit(ask(stop.signal), limitMs).catch((error: unknown) => {
     stop.abort();
     throw error;
-  }
+  });
 }
 
 const UPLOAD_LIMIT_MS = 35_000;

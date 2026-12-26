@@ -15,20 +15,18 @@ type Fetch = (
   init: PutInit,
 ) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
 
-export async function putFile(
+/** Promise chains, not `async`: each async function costs the phone bundle some hundred bytes. */
+export const putFile = (
   fetch: Fetch,
   url: string,
   body: Uint8Array<ArrayBuffer>,
   mimeType: string,
-): Promise<PutAnswer> {
-  try {
-    return await stopAfter(uploadLimitMs(body.length), async (signal) => {
-      const headers = { "Content-Type": mimeType };
-      const answer = await fetch(url, { method: "PUT", headers, body, signal });
-      const said = answer.ok ? "" : await answer.text().catch(() => "");
-      return putAnswerFor(answer.status, said);
-    });
-  } catch {
-    return { kind: "unreachable" };
-  }
-}
+): Promise<PutAnswer> =>
+  stopAfter(uploadLimitMs(body.length), (signal) =>
+    fetch(url, { method: "PUT", headers: { "Content-Type": mimeType }, body, signal }).then(
+      (answer) =>
+        (answer.ok ? Promise.resolve("") : answer.text().catch(() => "")).then((said) =>
+          putAnswerFor(answer.status, said),
+        ),
+    ),
+  ).catch(() => ({ kind: "unreachable" }));
