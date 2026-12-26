@@ -2,16 +2,17 @@
 // close, cancel, edit and resend. Any page can open a job with it (Jobs, Customers, Team, B469).
 import type { JobListItem } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useBusinesses, useUserId } from "../../auth";
 import { myBusinessesQuery } from "../../ui";
 import { chooseTechShown } from "../assign";
-import { useCancel } from "./use-cancel";
-import { useChooseTech } from "./use-choose-tech";
+import { type CancelView, useCancel } from "./use-cancel";
+import { type ChooseTechView, useChooseTech } from "./use-choose-tech";
 import { useCloseJob } from "./use-close-job";
-import { useClosePhoto } from "./use-close-photo";
-import { useCorrection } from "./use-correction";
-import { useEditJob } from "./use-edit-job";
-import { useJobDetail } from "./use-job-detail";
+import { type ClosePhotoView, useClosePhoto } from "./use-close-photo";
+import { type CorrectionView, useCorrection } from "./use-correction";
+import { type EditJobView, useEditJob } from "./use-edit-job";
+import { isRefused, useJobDetail } from "./use-job-detail";
 import { useJobShare } from "./use-job-share";
 import { useOpenJob } from "./use-open-job";
 import { useResend } from "./use-resend";
@@ -31,6 +32,28 @@ export type JobPanelAsk = {
 
 const receiptOf = (businessId: string | null, actions: readonly string[]) =>
   businessId === null ? undefined : { businessId, actions };
+
+type Checks = {
+  choose: ChooseTechView;
+  cancel: CancelView;
+  correction: CorrectionView;
+  edit: EditJobView;
+  closePhoto: ClosePhotoView;
+};
+
+/** Closes what lies over the panel for good once the job is refused (B733): read again, none comes back. */
+function useNoChecks(refused: boolean, checks: Checks) {
+  // After every draw: an answer that comes while it is refused opens none either.
+  useEffect(() => {
+    if (!refused) return;
+    const { choose, cancel, correction, edit, closePhoto } = checks;
+    choose.onPickAnother();
+    if (cancel.open) cancel.onClose();
+    if (correction.shown) correction.onCancelParts();
+    edit.onChangeTime();
+    closePhoto.onCloseOverlay();
+  });
+}
 
 export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone }: JobPanelAsk) {
   const businesses = useBusinesses();
@@ -64,6 +87,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const close = useCloseJob(businessId, selected ?? null, detail, actions);
   // B314: a done job's close photo, asked when its drawer opens.
   const closePhoto = useClosePhoto(businessId, selectedId, status, timeZone ?? "UTC");
+  useNoChecks(isRefused(detail), { choose, cancel, correction, edit, closePhoto });
 
   // B686: only the text to a customer who got no message has the business's name.
   const isUntold = detail.state === "ready" && detail.job.customerNotTold === true;

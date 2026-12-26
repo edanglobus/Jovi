@@ -63,13 +63,16 @@ export function createSupabaseAuthClient(
     // Expo's fetch answers at the headers and auth-js reads the body with no limit of its own, so the
     // body has to be here first.
     fetch: (input, init) =>
-      stopAfter(LIMIT_MS, (signal) =>
-        fetch(input, { ...init, signal }).then((answer) =>
-          answer
-            .clone()
-            .text()
-            .then(() => answer),
-        ),
+      stopAfter(
+        LIMIT_MS,
+        (signal) =>
+          fetch(input, { ...init, signal }).then((answer) =>
+            answer
+              .clone()
+              .text()
+              .then(() => answer),
+          ),
+        init?.signal,
       ),
   });
 

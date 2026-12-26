@@ -40,7 +40,7 @@ import { useClosePreview } from "./use-close-preview";
 import { type CloseSend, useCloseSend } from "./use-close-send";
 import { useFinishedPhoto } from "./use-finished-photo";
 import { useHiddenClose } from "./use-hidden-close";
-import { type JobDetailView, jobDetailKey } from "./use-job-detail";
+import { isRefused, type JobDetailView, jobDetailKey } from "./use-job-detail";
 import { type LateFailure, useLateFailures } from "./use-late-failures";
 import { placeOf, useLostCloses } from "./use-lost-closes";
 
@@ -87,9 +87,6 @@ const newTechWords = (detail: JobDetailView, tech: FormTech | null, rights: Clos
 /** A job another tech can close was not closed by an older try, so nothing was saved for sure. */
 const changedWords = (newTech: string | null, unsure: string) =>
   newTech === null ? unsure : t("jobs.close.changed");
-
-/** No longer theirs to read, also while it is asked again. */
-const isRefused = (detail: JobDetailView) => detail.state !== "ready" && detail.refused;
 
 /** Who the form names: no one once the job is refused. */
 const techToName = (detail: JobDetailView, tech: FormTech | null) =>

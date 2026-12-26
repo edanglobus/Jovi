@@ -1,8 +1,9 @@
 -- B596 acceptance: the owner sees who added a customer's email (customers.by_id, `email_added_by`).
--- Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by
+-- Spec: agent-os/specs/2026-12-25-2000-customer-email-added-by. An email the office typed (B699):
+-- agent-os/specs/2026-12-26-1500-job-panel-refused
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(22);
 
 -- Each save here is its own request in life, but one transaction has one now(): the log needs an order.
 alter table audit.log alter column occurred_at set default clock_timestamp();
@@ -218,7 +219,72 @@ do $$ begin perform pg_temp.api('7', 'select identity.delete_my_account(true)');
 select is(pg_temp.card(pg_temp.phone('17')), 'dani@example.com, {"name": null}',
   'Given Dani typed it, when Dani deletes their account, then it is there with a null name');
 
+-- The office person is gone (B699)
+
+-- An office role that creates jobs in each business, and six people called Olga with it in Key Pro, one
+-- for each way to go: turned off (21), removed (22), erased (23), account deleted (24), back as a tech
+-- (25). Olga (26) is a tech in Key Pro and has the office role in Dani's Keys.
+insert into identity.roles (id, business_id, key, name)
+  select pg_temp.u('f', b || '3'), pg_temp.u('b', b), 'office', 'Office' from unnest(array['1', '2']) b;
+insert into identity.role_permissions (business_id, role_id, permission_key)
+  select pg_temp.u('b', b), pg_temp.u('f', b || '3'), k
+    from unnest(array['1', '2']) b, unnest(array['job.create', 'job.view_all', 'customer.view']) k;
+insert into auth.users (id, phone, phone_confirmed_at)
+  select pg_temp.u('a', n::text), '+155559601' || n, now() from generate_series(21, 26) n;
+insert into identity.users (id, phone, name)
+  select pg_temp.u('a', n::text), '+155559601' || n, 'Olga' from generate_series(21, 26) n;
+-- From yesterday, so a membership made here is the newer one.
+insert into identity.memberships (business_id, user_id, role_id, created_at)
+  select pg_temp.u('b', '1'), pg_temp.u('a', n::text), pg_temp.u('f', case n when 26 then '12' else '13' end),
+         now() - interval '1 day'
+    from generate_series(21, 26) n;
+insert into identity.memberships (business_id, user_id, role_id)
+values (pg_temp.u('b', '2'), pg_temp.u('a', '26'), pg_temp.u('f', '23'));
+
+-- Olga `n` types the email of customer `n` on a new job.
+do $$ begin
+  perform pg_temp.creates(n::text, '1', '20' || n, pg_temp.phone(n::text), 'olga@example.com')
+     from generate_series(21, 25) n;
+end $$;
+create function pg_temp.leaves(n text) returns void language sql as $$
+  update identity.memberships set active = false, deleted_at = now()
+   where user_id = pg_temp.u('a', n) and deleted_at is null
+$$;
+
+update identity.memberships set active = false where user_id = pg_temp.u('a', '21');
+do $$ begin perform pg_temp.leaves('22'); end $$;
+select is(array[pg_temp.card(pg_temp.phone('21')), pg_temp.card(pg_temp.phone('22'))],
+  array_fill('olga@example.com, null'::text, array[2]),
+  'Given Olga typed the email, when she is turned off or removed from the team, then email_added_by is null');
+
+select is(
+  array[pg_temp.api('1', format('select identity.erase_member(%L, %L)',
+                                pg_temp.u('b', '1'), pg_temp.u('a', '23'))) ->> 'outcome',
+        pg_temp.api('24', 'select identity.delete_my_account(true)') ->> 'outcome',
+        pg_temp.card(pg_temp.phone('23')), pg_temp.card(pg_temp.phone('24'))],
+  array['erased', 'deleted', 'olga@example.com, null', 'olga@example.com, null'],
+  'Given Olga typed the email, when she is erased or deletes her account, then it is null');
+
+-- A guard: it holds today. Both an email from her time in the office and one she types as a tech.
+do $$ begin
+  perform pg_temp.leaves('25');
+  insert into identity.memberships (business_id, user_id, role_id)
+  values (pg_temp.u('b', '1'), pg_temp.u('a', '25'), pg_temp.u('f', '12'));
+  perform pg_temp.closes('25', '2027', '27', 'olga@example.com');
+end $$;
+select is(array[pg_temp.card(pg_temp.phone('25')), pg_temp.card(pg_temp.phone('27'))],
+  array_fill('olga@example.com, {"name": "Olga"}'::text, array[2]),
+  'Given Olga was removed and came back as a tech, then an email she typed names her');
+
 -- Permissions
+
+-- A guard: it holds today. Her ended office role in B is the newest one of all.
+do $$ begin
+  perform pg_temp.closes('26', '2026', '26', 'olga@example.com');
+  perform pg_temp.leaves('26');
+end $$;
+select is(pg_temp.card(pg_temp.phone('26')), 'olga@example.com, {"name": "Olga"}',
+  'Given Olga had an office role in B and was a tech in A, then A''s customer still names her');
 
 do $$ begin perform pg_temp.creates('2', '2', '1801', pg_temp.phone('1'), 'dani@example.com'); end $$;
 select is(array[pg_temp.card(pg_temp.phone('1')), pg_temp.card(pg_temp.phone('1'), '2', '2')],
@@ -236,6 +302,9 @@ select is(pg_temp.runners('customers.email_added_by(customers.customers)'), '{}'
   'Given a signed-in person or jovi_api at the database, when they call customers.email_added_by, then it is refused');
 select is(pg_temp.runners('jobs.email_filled_by(uuid,uuid,timestamp with time zone)'), '{}'::text[],
   'Given a signed-in person or jovi_api at the database, when they call jobs.email_filled_by, then it is refused');
+
+select is(pg_temp.runners('identity.last_role_can(uuid,uuid,text)'), '{}'::text[],
+  'Given a signed-in person or jovi_api at the database, when they call identity.last_role_can, then it is refused');
 
 -- Last: it changes the role of every tech.
 insert into identity.role_permissions (business_id, role_id, permission_key)

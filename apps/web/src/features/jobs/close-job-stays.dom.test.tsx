@@ -199,7 +199,7 @@ describe("a view that drops done jobs", () => {
     expect(panel()).not.toContain("5 Hill Dr");
   });
 
-  it("Given the open job, when its details answer 403 or 404, then the customer's name leaves the title and the Back label too; given a 5xx, then the name stays", async () => {
+  it("Given the open job, when its details answer 403 or 404, then the customer's name and the job type leave the title and the Back label; given a 5xx, then they stay", async () => {
     for (const code of ["permission_denied", "no_business", "not_found", "internal_error"]) {
       const row = await openJob(<JobsPage />, omar());
       await startClose();
@@ -208,12 +208,12 @@ describe("a view that drops done jobs", () => {
 
       await readAgain();
       const form = panel();
-      await press(backLink());
-
       const stays = code === "internal_error";
+      await press(stays ? backLink() : inPanel("Back to the job"));
+
       expect(form.includes("Omar Haddad"), code).toBe(stays);
       expect(panel().includes("Omar Haddad"), code).toBe(stays);
-      expect(panel(), code).toContain(row.jobType.name);
+      expect(panel().includes(row.jobType.name), code).toBe(stays);
     }
   });
 });

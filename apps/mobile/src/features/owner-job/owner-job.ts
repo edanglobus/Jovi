@@ -33,11 +33,16 @@ export const techShareLine = (jobPercent: number | null, followPercent: number):
     ? t("ownerJob.shareDefault", { percent: followPercent })
     : t("ownerJob.shareJobOnly", { percent: jobPercent });
 
+/** Who has the job: a tech, or no one yet; an owner, who has no split (B710); not known yet. */
+export type JobHolder = "tech" | "owner" | "asking";
+
 export interface OwnerJobRow {
   key: "status" | "price" | "tax" | "techShare";
   label: string;
   value: string;
   hint?: string;
+  /** The Tech share row, when there is a share to change. */
+  opens?: boolean;
 }
 
 export interface OwnerJobView {
@@ -91,6 +96,7 @@ export function ownerJobView(
   job: JobDetail,
   followPercent: number,
   ctx: OwnerJobContext,
+  holder: JobHolder = "tech",
 ): OwnerJobView {
   const customer = job.customer;
   const given = job.givenBack;
@@ -107,10 +113,16 @@ export function ownerJobView(
   if (job.taxBasisPoints != null) {
     rows.push({ key: "tax", label: t("priced.tax"), value: rateLine(job.taxBasisPoints) });
   }
+  const shares: Record<JobHolder, string> = {
+    tech: techShareLine(job.jobPercent, followPercent),
+    owner: t("ownerJob.noSplit"),
+    asking: "",
+  };
   rows.push({
     key: "techShare",
     label: t("ownerJob.techShare"),
-    value: techShareLine(job.jobPercent, followPercent),
+    value: shares[holder],
+    opens: holder === "tech",
   });
   return {
     header:

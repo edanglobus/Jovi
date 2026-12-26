@@ -37,12 +37,9 @@ export function shareIntro(members: readonly TeamMember[] | null): string {
 function countsAndKeeps(members: readonly TeamMember[] | null): string[] {
   const fromNowOn = t("businessSettings.techShare.fromNowOn");
   if (!members) return [fromNowOn, t("businessSettings.techShare.unknown")];
-  const { setShares, everyTechSet, ownerFollows } = shareFacts(members);
+  const { setShares, everyTechSet } = shareFacts(members);
   const [first] = setShares;
   if (!first) return [fromNowOn];
-  const everyone = ownerFollows
-    ? t("businessSettings.techShare.newInvitesAndOwner")
-    : t("businessSettings.techShare.newInvites");
   const keeps =
     setShares.length === 1
       ? t("businessSettings.techShare.oneKeeps", named(first))
@@ -51,7 +48,7 @@ function countsAndKeeps(members: readonly TeamMember[] | null): string[] {
             .map((one) => t("businessSettings.techShare.nameAndPercent", named(one)))
             .join(", "),
         });
-  return [everyTechSet ? everyone : fromNowOn, keeps];
+  return [everyTechSet ? t("businessSettings.techShare.newInvites") : fromNowOn, keeps];
 }
 
 /** Whose pay a new default changes, and what keeps its own share. Null: the team is not read. */
@@ -60,6 +57,7 @@ export const shareNote = (members: readonly TeamMember[] | null): string =>
     ...countsAndKeeps(members),
     t("businessSettings.techShare.closed"),
     t("businessSettings.techShare.jobsKeep"),
+    t("businessSettings.techShare.ownerNoSplit"),
   ].join(" ");
 
 export type SharePartKey = "parts" | "tech" | "business";
