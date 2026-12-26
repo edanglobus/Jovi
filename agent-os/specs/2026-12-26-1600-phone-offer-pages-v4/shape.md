@@ -65,6 +65,10 @@ of code, so one PR. If it grows past 600, leave `OfferCards` and `NextJobCard` t
 - While the hand-back is sent, its "Giving the job back…" words stand over the buttons too
 - `PartsEditor`, `PaidCard` and `SplitCard` take their sizes from `tokens` too (same numbers)
 - Take and Choose have a chevron (they open something); Remove photo acts at once, so it is no row
+- Read aloud (each is small and says more, not less): the settings row of the location page reads its path too; loading, failed and
+  offline words are announced when they show; the title of the offer and message cards and the canceled job's number are headings
+- The waiting move stays one stop for a screen reader (`AlertRow` `accessible`), and the hand-back's answer stays one alert with both
+  sentences
 
 ## Not here
 

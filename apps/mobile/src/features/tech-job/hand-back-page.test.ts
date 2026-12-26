@@ -15,6 +15,7 @@ import {
   settle,
   start,
 } from "../../../test/screen.fake";
+import { t } from "../../i18n";
 import { HandBackToast } from "./components/HandBackToast";
 import { A, jobId, TECH } from "./fake-today";
 import { HandBackScreen } from "./screens/HandBackScreen";
@@ -193,6 +194,51 @@ describe("Hand back", () => {
     expect(keys[0]).toEqual(expect.any(String));
     expect(keys[1]).toBe(keys[0]);
   });
+
+  it.each([
+    [
+      "no reason is picked",
+      null,
+      () => good(undefined),
+      "No reason selected",
+      "techJob.handBack.empty.body",
+    ],
+    [
+      "it is on its way",
+      LATE,
+      held().route,
+      "Giving the job back…",
+      "techJob.handBack.loading.body",
+    ],
+    [
+      "it failed",
+      LATE,
+      () => bad("internal_error", 500),
+      "Couldn't give the job back. No change was confirmed.",
+      "techJob.handBack.error.body",
+    ],
+    [
+      "there is no connection",
+      LATE,
+      () => bad("service_unavailable"),
+      "You're offline",
+      "techJob.handBack.offline.body",
+    ],
+  ] as const)(
+    "Given %s, then both sentences of the answer are in one alert",
+    async (_what, reason, answer, title, body) => {
+      const { page } = await openHandBack(answer);
+      if (reason) await page.press(reason);
+
+      await page.press(GIVE);
+      const alert = page.all().find(({ props }) => props.role === "alert");
+
+      expect(page.alerts()).toBe(1);
+      expect(alert?.kids).toEqual([
+        expect.objectContaining({ type: "ReadNote", kids: [title, t(body)] }),
+      ]);
+    },
+  );
 
   it("Given Keep the job, when pressed, then the page closes and nothing is sent", async () => {
     const { page, sent } = await openHandBack();

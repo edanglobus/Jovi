@@ -2,7 +2,8 @@
 // states (design states-job-flow: Empty, Loading, Error, Offline, Long content), with words for a
 // hand-back. What shows and what is sent is decided in ../hand-back.ts.
 import { Button, GroupCard, Input, ListRow, SheetPage } from "@jovi/ui";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { ReadNote } from "../../shell";
@@ -111,11 +112,20 @@ function Actions({
   );
 }
 
+/** Both sentences in one alert: `ReadNote` reads out only the first by itself. */
+function AnswerNote(note: ComponentProps<typeof ReadNote>) {
+  return (
+    <View role="alert">
+      <ReadNote {...note} />
+    </View>
+  );
+}
+
 /** What the last press answered, over the buttons. Only a send that failed is red. */
 function Answer({ outcome, sending }: { outcome: Outcome; sending: boolean }) {
   if (sending) {
     return (
-      <ReadNote
+      <AnswerNote
         text={t("techJob.handBack.loading.title")}
         line={t("techJob.handBack.loading.body")}
       />
@@ -123,12 +133,12 @@ function Answer({ outcome, sending }: { outcome: Outcome; sending: boolean }) {
   }
   switch (outcome?.kind) {
     case "empty":
-      return <ReadNote text={outcome.text} line={t("techJob.handBack.empty.body")} />;
+      return <AnswerNote text={outcome.text} line={t("techJob.handBack.empty.body")} />;
     case "failed":
-      return <ReadNote isError text={outcome.text} line={t("techJob.handBack.error.body")} />;
+      return <AnswerNote isError text={outcome.text} line={t("techJob.handBack.error.body")} />;
     case "offline":
       return (
-        <ReadNote
+        <AnswerNote
           text={t("techJob.handBack.offline.title")}
           line={t("techJob.handBack.offline.body")}
         />

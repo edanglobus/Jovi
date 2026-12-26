@@ -97,7 +97,9 @@ export function JobScreen({ businessId, jobId }: { businessId: string; jobId: st
         ) : undefined
       }
     >
-      {pending ? <AlertRow icon="clock" title={pending.title} line={pending.body} /> : null}
+      {pending ? (
+        <AlertRow accessible icon="clock" title={pending.title} line={pending.body} />
+      ) : null}
       <JobHead work={work.data} status={status} onOpen={open} />
       {/* A saved move or close is newer than the answer: then nobody is on the way any more. */}
       {customerNotTold && status === "on_the_way" && !saved.hideClose ? (

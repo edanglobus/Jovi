@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354), "The old kit and size" and the parts it
-// replaces; agent-os/specs/2026-12-26-1600-phone-offer-pages-v4 (B642) for `features/tech-job`. File guard: what the screens show and do is tested on the screens.
+// replaces; agent-os/specs/2026-12-26-1600-phone-offer-pages-v4 (B642) for `features/tech-job`.
+// File guard: what the screens show and do is tested on the screens.
 // Not a unit test: the bundle against its base (tasks.md 11), CI measures it against the cap below.
 import { describe, expect, it } from "vitest";
 import bundleLimit from "../../../bundle-limit.json";

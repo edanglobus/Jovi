@@ -165,6 +165,8 @@ describe("Canceled job and job page", () => {
       "You marked this job On the way. It will sync when a connection returns.",
     );
     expect(alert?.kids).toEqual([expect.objectContaining({ type: "ListRow" })]);
+    // One stop for a screen reader: title and line together.
+    expect(page.row("Status update pending")?.accessible).toBe(true);
     expect(page.alerts()).toBe(1);
     expect(page.oldKit()).toEqual([]);
   });
