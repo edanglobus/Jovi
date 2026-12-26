@@ -48,6 +48,7 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={screen === "tabs"}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="set-up" />
           <Stack.Screen name="new-job" options={fullSheetOptions(Platform.OS)} />
           <Stack.Screen name="add-job" options={fullSheetOptions(Platform.OS)} />
           <Stack.Screen name="who-takes-it/[jobId]" options={sheetOptions([0.6, 1])} />

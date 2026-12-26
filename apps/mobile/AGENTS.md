@@ -78,6 +78,12 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - An offer answered on Today is never kept to send later
 - A tech's page with one thing on it (offer, message, failed read) uses `FullPage` in `tech-job/components`: long text scrolls (B642)
 
+## Setup (B473, `features/set-up`)
+
+- A person with no business gets "Start your own business" on Today, then `/set-up`: the trade, then the name and phone. `makeBusiness`
+  in `@jovi/shared` makes it for both apps. The rest is Get started's until setup's next steps are built
+- The business id is kept on the phone per person (`keptBusinessId`): a retry after a restart must send the same one
+
 ## Insights (B461, `features/insights`)
 
 - `/insights`, one tech and the four parts are for `analytics.view_all`, the first such business by id (`insightsAccess`).
