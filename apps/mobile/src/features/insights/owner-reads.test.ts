@@ -2,8 +2,8 @@
 // behind Insights, one tech and the four parts. Assumed besides the pages (insights.test.ts, tech-insights.test.ts):
 //   ownerMonthOptions({ call, userId, businessId, month, techId, canOpen, isFront }): a query whose data is
 //     getOwnerInsights' answer, or { refused: code } (own-pay.ts); techId null: the whole business
-//   techPhoneOptions({ call, userId, businessId, techId, canOpen, isFront }): { phone } from listMembers, null when it
-//     is refused or not there. canOpen false: no `team.manage`
+//   techPhoneOptions({ call, userId, businessId, techId, canOpen, isFront }): { phone, isOwner } from listMembers, phone
+//     null when it is refused or not there; isOwner is for techOwnerOptions, which shares this read (B690). canOpen false: no `team.manage`
 //   Both keys start with ownPayKey(userId)
 import { codeOf, type OwnerInsights } from "@jovi/shared";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
@@ -163,9 +163,9 @@ describe("Call", () => {
     closed();
 
     expect(phones).toEqual([
-      { phone: "+15125550163" },
-      { phone: null },
-      { phone: null },
+      { phone: "+15125550163", isOwner: false },
+      { phone: null, isOwner: false },
+      { phone: null, isOwner: false },
       { phone: null },
     ]);
     expect(failed).toBe("service_unavailable");

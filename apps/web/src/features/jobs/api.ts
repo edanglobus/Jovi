@@ -14,6 +14,7 @@ import {
   HELD_READ_MS,
   type JobsTableSearch,
   listJobTypes,
+  listMembers,
   type PreviewBody,
   previewJobClose,
   previewJobPercent,
@@ -105,6 +106,10 @@ export const closeTheJob = (jobId: string, body: CloseBody, idempotencyKey: stri
 export const readJobShare = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(previewJobPercent, { params: { jobId }, query: { businessId } }))
     .preview;
+
+/** The business's team: who has the job may be its owner (B690). */
+export const readJobTeam = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listMembers, { query: { businessId } })).members;
 
 /** Saves the job's percent, or null to follow the default (B65). A PUT sent again answers the same. */
 export const saveJobShare = async (businessId: string, jobId: string, jobPercent: number | null) =>

@@ -327,12 +327,12 @@ describe("team page list", () => {
     expect(words(rows()[1]?.querySelector("td")).startsWith("347-555-0109")).toBe(true);
   });
 
-  it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given a member who manages the business, then it reads "—"', async () => {
+  it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given an owner, then it reads "No split"', async () => {
     await open();
 
     expect(words(rowOf("Dani Levi"))).toContain("40%");
     expect(words(rowOf("Mike Ortiz"))).toContain("35% · default");
-    expect(words(rowOf("Avi Cohen"))).toContain("—");
+    expect(words(rowOf("Avi Cohen"))).toContain("No split");
     expect(words(rowOf("Avi Cohen"))).not.toContain("%");
   });
 
