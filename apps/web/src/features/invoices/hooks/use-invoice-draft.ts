@@ -1,17 +1,16 @@
 // The draft's form (B562): what is typed over the saved draft it started from, and its save.
 import {
   checkPricedForm,
-  codeOf,
+  type HeldInvoice,
   type Invoice,
   isBlankPricedLine,
-  type PricedFormBody,
   pricedAmountsChanged,
   pricedForm,
   pricedFormChanged,
+  versionsOf,
 } from "@jovi/shared";
 import { useTypedForm } from "../../ui";
-import { editDraft, readVersion } from "../api";
-import { type HeldInvoice, holdsBody, versionsOf } from "../invoices";
+import { saveOver } from "../api";
 
 export function useInvoiceDraft(businessId: string, held: HeldInvoice) {
   const text = useTypedForm({
@@ -21,20 +20,6 @@ export function useInvoiceDraft(businessId: string, held: HeldInvoice) {
     check: checkPricedForm,
   });
   const { base, form, changed } = text;
-
-  /** Saves over the draft the typed text started from; "conflict" when someone else saved it since. */
-  async function saveOver(base: Invoice, body: PricedFormBody): Promise<Invoice | "conflict"> {
-    // The change may be this same save from before: it landed and only its answer got lost.
-    const sameOrConflict = (now: Invoice) => (holdsBody(now, body) ? now : "conflict");
-    const asRead = versionsOf(held).find((one) => one.id === base.id);
-    if (asRead && asRead.updatedAt !== base.updatedAt) return sameOrConflict(asRead);
-    try {
-      return await editDraft(businessId, base, body);
-    } catch (error) {
-      if (codeOf(error) !== "invoice_changed") throw error;
-      return sameOrConflict(await readVersion(businessId, base.id));
-    }
-  }
 
   /**
    * Saves what is typed: the saved draft, "conflict" when it changed since the typed text started, or
@@ -48,7 +33,9 @@ export function useInvoiceDraft(businessId: string, held: HeldInvoice) {
     if (!now?.base) return null;
     const body = text.checked(now.form);
     if (!body) return null;
-    const answer = await saveOver(now.base, body);
+    const { base: over } = now;
+    const asRead = versionsOf(held).find((one) => one.id === over.id) ?? null;
+    const answer = await saveOver(businessId, over, body, asRead);
     if (!isAlive()) return null;
     if (answer === "conflict") return answer;
     await show(answer);

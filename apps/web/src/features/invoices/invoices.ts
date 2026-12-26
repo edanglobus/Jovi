@@ -1,134 +1,19 @@
-// What the invoice page and card say and show, without React (B336).
+// What the invoice page and card say, without React (B336). The rules are in @jovi/shared (invoice-rules.ts).
 import {
   type BusinessAddress,
-  checkPricedForm,
+  createInvoiceRefusal,
   DEFAULT_LOCALE,
   ESTIMATE_NUMBER_PREFIX,
   formatDate,
   formatTime,
   type Invoice,
   type InvoiceStatus,
-  type JobDetail,
-  type PaymentMethod,
-  type PricedFormBody,
-  pricedForm,
+  invoiceRefusal,
   taxPercentText,
 } from "@jovi/shared";
 import type { BadgeTone } from "@jovi/ui/web";
 import { type TextKey, t } from "../../i18n";
 import { centsText, isNetworkFailure } from "../ui";
-
-/** The job's invoice as read. `current`: the paid version, else the newest; null: none yet. */
-export type HeldInvoice = { current: Invoice | null; others: Invoice[] };
-
-export const versionsOf = (held: HeldInvoice | null | undefined): Invoice[] =>
-  held?.current ? [held.current, ...held.others] : [];
-
-/** An answer takes the place of the version it is about; a newer one becomes the current one. */
-export function withAnswer(held: HeldInvoice, answer: Invoice): HeldInvoice {
-  const { current } = held;
-  const rest = versionsOf(held).filter((one) => one.id !== answer.id);
-  if (!current || current.id === answer.id || answer.version > current.version) {
-    return { current: answer, others: rest };
-  }
-  return { current, others: [...rest.filter((one) => one.id !== current.id), answer] };
-}
-
-/** The version made after `invoice`, when it was read. */
-export const newerOf = (held: HeldInvoice, invoice: Invoice): Invoice | null =>
-  versionsOf(held).find((one) => one.previousVersionId === invoice.id) ?? null;
-
-/** The version a draft fixes: it may be unpaid, or its email may have failed. */
-export const fixedBy = (held: HeldInvoice, invoice: Invoice): Invoice | null =>
-  (invoice.status === "draft" &&
-    versionsOf(held).find((one) => one.id === invoice.previousVersionId)) ||
-  null;
-
-/** An erase takes the address it went to; a draft never had one, but its customer is read live. */
-const isErased = ({
-  status,
-  sentTo,
-  billTo,
-}: Pick<Invoice, "status" | "sentTo" | "billTo">): boolean =>
-  (status === "draft" ? billTo : sentTo) === null;
-
-export type InvoiceAction = "save" | "send" | "pdf" | "resend" | "revise" | "pay" | "undo";
-
-/** What the page knows beside the version itself. */
-type Around = {
-  jobCanceled: boolean;
-  canUndo: boolean;
-  /** A newer version was made after it. */
-  hasNewer: boolean;
-  /** Another version is paid. */
-  hasPaid: boolean;
-};
-
-/** What a version offers, in the order shown. Display only: the API decides. */
-export function invoiceActions(
-  invoice: Pick<Invoice, "status" | "wentOutPaid" | "sentTo" | "billTo">,
-  { jobCanceled, canUndo, hasNewer, hasPaid }: Around,
-): InvoiceAction[] {
-  const { status, wentOutPaid } = invoice;
-  if (status === "draft") {
-    return jobCanceled || hasPaid || isErased(invoice) ? [] : ["save", "send"];
-  }
-  // The PDF, an email and a new version all hold the customer's details.
-  const withDetails = (): InvoiceAction[] => {
-    if (isErased(invoice)) return [];
-    if (status === "replaced") return ["pdf"];
-    const again: InvoiceAction[] = wentOutPaid ? ["pdf"] : ["pdf", "resend"];
-    return status === "paid" || jobCanceled || hasNewer ? again : [...again, "revise"];
-  };
-  if (status === "sent") return [...withDetails(), "pay"];
-  return status === "paid" && canUndo ? [...withDetails(), "undo"] : withDetails();
-}
-
-/**
- * The version the page shows and what it offers. `read` is it as last read; `typedOver` the draft that
- * unsaved text started from: the page keeps that one, unless it can't be saved any more.
- */
-export function versionOnPage(
-  held: HeldInvoice,
-  read: Invoice,
-  typedOver: Invoice | null,
-  around: Pick<Around, "jobCanceled" | "canUndo">,
-) {
-  const versions = versionsOf(held);
-  const offersOf = (invoice: Invoice) =>
-    invoiceActions(invoice, {
-      ...around,
-      hasNewer: newerOf(held, invoice) !== null,
-      hasPaid: versions.some((one) => one.id !== invoice.id && one.status === "paid"),
-    });
-  // An erase shows on the version as it is now.
-  const billTo = versions.find((one) => one.id === typedOver?.id)?.billTo ?? null;
-  const canSaveTyped = typedOver !== null && offersOf({ ...typedOver, billTo }).includes("save");
-  const shown = canSaveTyped && typedOver.id === read.id ? typedOver : read;
-  // One typed text at a time: another draft is only read until that text is saved or dropped.
-  const isOtherDraft = shown.status === "draft" && typedOver !== null && typedOver.id !== shown.id;
-  return {
-    shown,
-    newer: newerOf(held, shown),
-    actions: isOtherDraft ? [] : offersOf(shown),
-    /** The unsaved text can still be saved. */
-    canSaveTyped,
-  };
-}
-
-/** How a sent invoice goes out: unpaid, or as paid with a method (B335). */
-export type SendWay = PaymentMethod | "not_paid";
-
-/** The saved draft already holds what a save would send: that save landed, its answer got lost. */
-export function holdsBody(invoice: Invoice, body: PricedFormBody): boolean {
-  const saved = checkPricedForm(pricedForm(invoice));
-  return (
-    invoice.status === "draft" && saved.ok && JSON.stringify(saved.body) === JSON.stringify(body)
-  );
-}
-
-/** Its PDF says paid though it isn't; not said once nobody can open that PDF. */
-export const pdfSaysPaid = (invoice: Invoice): boolean => invoice.wentOutPaid && !isErased(invoice);
 
 /** How an action went, in one line. */
 export type LineNotice = { kind: "done" | "refused"; line: string };
@@ -222,49 +107,19 @@ export function historyOf(invoice: Invoice, timeZone: string): { what: string; w
   );
 }
 
-/** Refusals after which the invoice is read again: why nothing happened, in one line. */
-const REFUSALS: Record<string, TextKey> = {
-  invoice_paid: "invoices.refused.paid",
-  invoice_replaced: "invoices.refused.replaced",
-  invoice_not_paid: "invoices.refused.notPaid",
-  invoice_frozen: "invoices.refused.frozen",
-  invoice_changed: "invoices.refused.changed",
-  invoice_draft: "invoices.refused.draft",
-  not_newest: "invoices.refused.notNewest",
-  job_canceled: "invoices.refused.jobCanceled",
-  sent_as_paid: "invoices.refused.sentAsPaid",
-  permission_denied: "invoices.refused.noAccess",
-  no_business: "invoices.refused.noAccess",
-  not_found: "invoices.refused.notFound",
-};
+/** After it the invoice is read again: why nothing happened, in one line. */
 export const refusalText = (code: string | null): string | null => {
-  const key = code === null ? undefined : REFUSALS[code];
-  return key ? t(key) : null;
+  const refusal = invoiceRefusal(code);
+  return refusal && t(`invoices.refused.${refusal}`);
 };
-
-/** Why this job can have no invoice; null when it can. Display only: the API decides. */
-export function whyNoInvoice(
-  job: Pick<JobDetail, "status" | "customer">,
-  canSeeCustomer: boolean,
-): TextKey | null {
-  if (job.status === "canceled") return "invoices.create.canceled";
-  // Without customer.view the job never says who it is for.
-  return canSeeCustomer && job.customer === null ? "invoices.create.erased" : null;
-}
 
 /** Why no invoice was made; null when trying again may work. */
-const CREATE_REFUSALS: Record<string, TextKey> = {
-  invoice_exists: "invoices.create.exists",
-  job_canceled: "invoices.create.canceledNow",
-  not_found: "invoices.create.gone",
-  permission_denied: "invoices.refused.noAccess",
-  no_business: "invoices.refused.noAccess",
-  total_too_large: "priced.totalTooHigh",
-};
-export const createRefusalText = (code: string | null): string | null => {
-  const key = code === null ? undefined : CREATE_REFUSALS[code];
-  return key ? t(key) : null;
-};
+export function createRefusalText(code: string | null): string | null {
+  const refusal = createInvoiceRefusal(code);
+  if (refusal === null) return null;
+  if (refusal === "noAccess") return t("invoices.refused.noAccess");
+  return t(refusal === "totalTooHigh" ? "priced.totalTooHigh" : `invoices.create.${refusal}`);
+}
 
 /** Why an open check did not go through; it stays open, as nothing about the invoice changed. */
 const CHECK_PROBLEMS: Record<string, TextKey> = {

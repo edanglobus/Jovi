@@ -1,7 +1,5 @@
-// The two questions over the estimate page (B485): before it is emailed, and before unsaved text is lost.
+// The question over the estimate page before it is emailed (B485).
 import { Dialog } from "@jovi/ui";
-import { usePreventRemove } from "expo-router";
-import { useState } from "react";
 import { t } from "../../../i18n";
 import type { EstimateFlow, EstimatePageView } from "../estimate-flow";
 import { checkWords } from "../estimate-view";
@@ -20,37 +18,9 @@ export function SendCheck({
       visible
       {...checkWords(check)}
       failed={check.problem}
-      main={{ label: t("estimates.confirm"), onPress: flow.confirm, loading: isBusy }}
-      second={{ label: t("estimates.cancel"), onPress: flow.cancel, disabled: isBusy }}
+      main={{ label: t("priced.confirm"), onPress: flow.confirm, loading: isBusy }}
+      second={{ label: t("priced.cancel"), onPress: flow.cancel, disabled: isBusy }}
       onClose={flow.cancel}
-    />
-  );
-}
-
-/** Holds up Back, the swipe and Android's back while something is unsaved. Signing out is never held up. */
-export function LeaveCheck({ hasUnsaved }: { hasUnsaved: boolean }) {
-  const [held, setHeld] = useState<{ goOn: () => void } | null>(null);
-  const [isLeaving, setLeaving] = useState(false);
-  usePreventRemove(hasUnsaved && !isLeaving, ({ repeat }) => setHeld({ goOn: repeat }));
-  if (!held) return null;
-  const stay = () => setHeld(null);
-  return (
-    <Dialog
-      visible
-      title={t("estimates.leave")}
-      body={t("estimates.leaveBody")}
-      main={{ label: t("estimates.stay"), onPress: stay }}
-      second={{
-        label: t("estimates.leaveAnyway"),
-        danger: true,
-        onPress: () => {
-          // Off first, or the page would ask again.
-          setLeaving(true);
-          setHeld(null);
-          held.goOn();
-        },
-      }}
-      onClose={stay}
     />
   );
 }

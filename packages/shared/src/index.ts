@@ -957,6 +957,30 @@ export {
   type ResendEnd,
   resendEnd,
 } from "./invite-rules";
+// What both apps know about a job's invoice, and its calls (B563, moved down from the web).
+export {
+  createInvoiceRefusal,
+  fixedBy,
+  type HeldInvoice,
+  holdsInvoiceBody,
+  type InvoiceAction,
+  invoiceActions,
+  invoiceRefusal,
+  isInvoiceErased,
+  newerOf,
+  pdfSaysPaid,
+  type SendWay,
+  versionOnPage,
+  versionsOf,
+  whyNoInvoice,
+  withAnswer,
+} from "./invoice-rules";
+export {
+  type InvoiceCalls,
+  invoiceCalls,
+  type SeenInvoice,
+  saveInvoiceOver,
+} from "./invoice-writes";
 export {
   type JobEditExtras,
   jobEditExtraChanges,

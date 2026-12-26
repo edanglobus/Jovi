@@ -24,6 +24,8 @@ export type HeadCardProps = {
   title: string;
   /** Across from the title; under it when large text leaves no room (a Badge). */
   end?: ReactNode;
+  /** The money the page is about, large, under the title ("$469.81"). */
+  amount?: string | undefined;
   /** One line under the title. */
   line?: string;
   actions?: HeadCardAction[];
@@ -91,7 +93,7 @@ function Action({ label, icon, onPress, roomy }: HeadCardAction & { roomy: boole
   );
 }
 
-export function HeadCard({ steps, title, end, line, actions = [] }: HeadCardProps) {
+export function HeadCard({ steps, title, end, amount, line, actions = [] }: HeadCardProps) {
   const roomy = useRoomy();
   return (
     <Card>
@@ -99,11 +101,19 @@ export function HeadCard({ steps, title, end, line, actions = [] }: HeadCardProp
         {steps ? <Steps steps={steps} roomy={roomy} /> : null}
         <View className="gap-0.5">
           <View className="flex-row flex-wrap items-center justify-between gap-x-3">
-            <Text role="heading" className="shrink font-sans text-heading-2 text-text-primary">
+            <Text
+              role="heading"
+              className={`shrink font-sans text-text-primary ${amount ? "text-title" : "text-heading-2"}`}
+            >
               {title}
             </Text>
             {end}
           </View>
+          {amount ? (
+            <Text className="py-1 font-sans text-display font-[600] tabular-nums text-text-primary">
+              {amount}
+            </Text>
+          ) : null}
           {line ? <Text className="font-sans text-body text-text-tertiary">{line}</Text> : null}
         </View>
         {actions.length > 0 ? (
