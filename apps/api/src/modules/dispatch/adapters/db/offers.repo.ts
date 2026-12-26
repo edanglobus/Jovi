@@ -1,13 +1,20 @@
 // Postgres side of OffersRepo and AvailabilityRepo: the dispatch functions (migrations
 // 20261214002000, 20261214203000, 20261215010000, 20261215114000,
-// 20261222210000, 20261223231000) and the event outbox (20261215065000).
-import { offerSkipReasons, offerStates } from "@jovi/shared";
+// 20261222210000, 20261223231000, 20261227020000) and the event outbox (20261215065000).
+import { type OfferFilter, offerSkipReasons, offerStates } from "@jovi/shared";
 import { z } from "zod";
-import { type Db, utcTime as utc } from "../../../../platform/db";
+import { type Db, type Query, utcTime as utc } from "../../../../platform/db";
+import { onceAsCaller, Refused } from "../../../../platform/idempotency";
 import { writeEvent } from "../../../../platform/outbox";
 import { jobRow } from "../../../jobs";
 import type { OffersSent } from "../../application/offers";
-import type { AvailabilityRepo, OffersRepo, UnavailableRepo } from "../../application/ports";
+import type {
+  AvailabilityRepo,
+  OffersRepo,
+  SendOnce,
+  SendOutcome,
+  UnavailableRepo,
+} from "../../application/ports";
 
 const offerRow = z
   .object({ tech_id: z.uuid(), sent_at: utc, state: z.enum(offerStates) })
@@ -35,6 +42,12 @@ const sendAnswer = z.discriminatedUnion("outcome", [
     .transform((a) => ({ outcome: a.outcome, techIds: a.tech_ids })),
   z.object({ outcome: z.enum(["not_found", "not_open", "no_techs"]) }),
 ]);
+
+/** Kept with the key: ids and reasons only. A repeat reads the job and offers again (B407). */
+const storedSend = z.object({
+  asked: z.array(z.uuid()),
+  skipped: z.array(z.object({ tech_id: z.uuid(), reason: z.enum(offerSkipReasons) })),
+});
 
 const assignAnswer = z.discriminatedUnion("outcome", [
   z
@@ -93,6 +106,73 @@ const acceptAnswer = z.discriminatedUnion("outcome", [
 
 const declineAnswer = z.object({ outcome: z.enum(["declined", "answered", "not_found"]) });
 
+interface SendTo {
+  userId: string;
+  businessId: string;
+  jobId: string;
+  techIds: string[] | null;
+}
+
+/** OffersSent goes to the outbox in the send's own transaction (B76): both commit or neither. */
+async function sendNow(
+  query: Query,
+  { userId, businessId, jobId, techIds, only }: SendTo & { only: OfferFilter | null },
+): Promise<SendOutcome> {
+  const [row] = await query<{ answer: unknown }>(
+    "select dispatch.send_offers($1, $2, $3::uuid[], $4) as answer",
+    [businessId, jobId, techIds, only],
+  );
+  const saved = sendAnswer.parse(row?.answer);
+  if (saved.outcome === "sent") {
+    const sent: OffersSent = {
+      name: "OffersSent",
+      businessId,
+      occurredAt: new Date().toISOString(),
+      payload: { jobId, sentBy: userId },
+    };
+    await writeEvent(query, sent);
+  }
+  return saved;
+}
+
+/** One send per key (B698): a repeat writes nothing, so nobody is pushed again. */
+async function sendOnce(
+  db: Db,
+  { userId, businessId, jobId, techIds }: SendTo,
+  once: SendOnce,
+  work: (query: Query) => Promise<SendOutcome>,
+): Promise<SendOutcome> {
+  // Beside the stored answer, which keeps only ids; a refusal rolls the key back.
+  let answer: SendOutcome | undefined;
+  const keep = (saved: SendOutcome) => {
+    answer = saved;
+    if (saved.outcome !== "sent") throw new Refused(saved.outcome);
+    return {
+      asked: saved.askedTechIds,
+      skipped: saved.skipped.map((s) => ({ tech_id: s.techId, reason: s.reason })),
+    };
+  };
+  const done = await onceAsCaller<z.infer<typeof storedSend>>(
+    db,
+    userId,
+    { businessId, ...once },
+    {
+      work: async (query) => keep(await work(query)),
+      readAgain: async (query, stored) => {
+        const { asked, skipped } = storedSend.parse(stored);
+        const [row] = await query<{ answer: unknown }>(
+          "select dispatch.send_offers_again($1, $2, $3::uuid[], $4::uuid[], $5::text::jsonb) as answer",
+          [businessId, jobId, techIds, asked, JSON.stringify(skipped)],
+        );
+        return keep(sendAnswer.parse(row?.answer));
+      },
+    },
+  );
+  if (answer) return answer;
+  if (done.ok) throw new Error("A send has no answer");
+  return { outcome: done.error === "idempotency_key_reused" ? done.error : "not_found" };
+}
+
 export function createOffersRepo(db: Db): OffersRepo {
   const call = <T>(userId: string, sql: string, params: unknown[], answer: z.ZodType<T>) =>
     db.asCaller(userId, async (query) => {
@@ -100,25 +180,11 @@ export function createOffersRepo(db: Db): OffersRepo {
       return answer.parse(row?.answer);
     });
   return {
-    // OffersSent goes to the outbox in the send's own transaction (B76): both commit or neither.
-    send: (userId, businessId, jobId, techIds, only) =>
-      db.asCaller(userId, async (query) => {
-        const [row] = await query<{ answer: unknown }>(
-          "select dispatch.send_offers($1, $2, $3::uuid[], $4) as answer",
-          [businessId, jobId, techIds, only],
-        );
-        const saved = sendAnswer.parse(row?.answer);
-        if (saved.outcome === "sent") {
-          const sent: OffersSent = {
-            name: "OffersSent",
-            businessId,
-            occurredAt: new Date().toISOString(),
-            payload: { jobId, sentBy: userId },
-          };
-          await writeEvent(query, sent);
-        }
-        return saved;
-      }),
+    send: async (userId, businessId, jobId, techIds, only, once) => {
+      const work = (query: Query) => sendNow(query, { userId, businessId, jobId, techIds, only });
+      if (!once) return db.asCaller(userId, work);
+      return sendOnce(db, { userId, businessId, jobId, techIds }, once, work);
+    },
     assign: (userId, businessId, jobId, techId, allowOverlap) =>
       call(
         userId,

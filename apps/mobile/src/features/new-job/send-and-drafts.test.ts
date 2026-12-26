@@ -46,7 +46,7 @@ const view = (draft: NewJobDraft) => ({ draft, can, techs: board });
 const mike = { id: MIKE, name: "Mike Tan" };
 
 const flowOf = (api: ReturnType<typeof fakeCall>) =>
-  createDispatchFlow({ call: api.call, businessId: A, selfId: OWNER });
+  createDispatchFlow({ call: api.call, newKey: () => "key", businessId: A, selfId: OWNER });
 const jobFor = (draft: NewJobDraft) => ({ jobType: lockout, can, ...sendTo(view(draft)) });
 
 /** Every field of the form filled in. */

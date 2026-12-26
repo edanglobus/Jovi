@@ -66,7 +66,12 @@ async function press(shown: ReturnType<typeof view>, answers: ApiResult<unknown>
     sendOffers: answers.length > 0 ? answers : [offered(1)],
     assignJob: [assigned],
   });
-  const flow = createDispatchFlow({ call: api.call, businessId: A, selfId: OWNER });
+  const flow = createDispatchFlow({
+    call: api.call,
+    newKey: () => "key",
+    businessId: A,
+    selfId: OWNER,
+  });
   const job = { jobType: lockout, can: shown.can, ...sendTo(shown) };
   const outcome = await flow.send(shown.draft, job);
   return { api, outcome };
@@ -221,7 +226,12 @@ describe("One tech, later", () => {
       error: { code: "tech_busy", message: "Busy" },
     };
     const api = fakeCall({ createJob: [created], assignJob: [busy] });
-    const flow = createDispatchFlow({ call: api.call, businessId: A, selfId: OWNER });
+    const flow = createDispatchFlow({
+      call: api.call,
+      newKey: () => "key",
+      businessId: A,
+      selfId: OWNER,
+    });
 
     const job = { jobType: lockout, can: all, ...sendTo(shown) };
     const outcome = await flow.send(shown.draft, job);

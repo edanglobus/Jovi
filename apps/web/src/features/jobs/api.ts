@@ -64,9 +64,14 @@ export const readJobMoney = async (businessId: string, jobId: string) =>
 export { readCorrectionPreview, saveCorrection } from "../ui";
 
 /** Resend to (B297): offers the job to the picked techs; one holding an open offer gets it
- * again. The answer as is, so a 400 keeps its `techIds.<n>` details. */
-export const resendTo = (businessId: string, jobId: string, techIds: string[]) =>
-  getApi().call(sendOffers, { params: { jobId }, body: { businessId, techIds } });
+ * again, once per key. The answer as is, so a 400 keeps its `techIds.<n>` details. */
+export const resendTo = (
+  businessId: string,
+  jobId: string,
+  techIds: string[],
+  idempotencyKey: string,
+) =>
+  getApi().call(sendOffers, { params: { jobId }, body: { businessId, techIds }, idempotencyKey });
 
 /** Who is free for the job's time (Choose a tech, B255). The API names an erased person "". */
 export const readFreeTechs = async (businessId: string, jobId: string) => {

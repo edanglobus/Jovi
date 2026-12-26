@@ -760,6 +760,7 @@ select is(
         'dispatch.send_link(uuid,uuid,uuid,text,text,smallint,bytea)', -- B653
         'dispatch.send_link_again(uuid,uuid,uuid,bytea)', -- B653
         'dispatch.send_offers(uuid,uuid,uuid[],text)',
+        'dispatch.send_offers_again(uuid,uuid,uuid[],uuid[],jsonb)', -- B698
         'dispatch.set_availability(uuid,boolean)',
         'dispatch.stop_link(uuid,uuid,uuid)', -- B653
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',

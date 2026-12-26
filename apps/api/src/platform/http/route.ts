@@ -16,7 +16,11 @@ export interface RouteInput<R extends RouteContract> {
   query: Parsed<R["query"]>;
   body: Parsed<R["body"]>;
   caller: R["access"] extends "public" ? undefined : Caller;
-  idempotencyKey: R["idempotent"] extends true ? string : undefined;
+  idempotencyKey: R["idempotent"] extends true
+    ? string
+    : R["idempotent"] extends "optional"
+      ? string | undefined
+      : undefined;
   c: Context<AppEnv>;
 }
 
@@ -36,8 +40,12 @@ function guard(access: RouteContract["access"], caller: Caller | undefined) {
   return checkPermission(caller, access);
 }
 
-function readIdempotencyKey(c: Context<AppEnv>): string {
+function readIdempotencyKey(
+  c: Context<AppEnv>,
+  idempotent: RouteContract["idempotent"],
+): string | undefined {
   const key = c.req.header("idempotency-key");
+  if (!idempotent || (idempotent === "optional" && key === undefined)) return undefined;
   if (!key || !uuid.safeParse(key).success) {
     throw new AppError({
       kind: "validation",
@@ -120,7 +128,7 @@ export function mountRoute<const R extends RouteContract>(
 ) {
   const run: Handler<AppEnv> = async (c) => {
     const caller = guard(route.access, c.get("caller"));
-    const idempotencyKey = route.idempotent ? readIdempotencyKey(c) : undefined;
+    const idempotencyKey = readIdempotencyKey(c, route.idempotent);
     const input = {
       params: route.params?.parse(c.req.param()),
       query: route.query?.parse(c.req.query()),

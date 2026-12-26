@@ -78,6 +78,8 @@ export const sendOffers = defineRoute({
   tag: "dispatch",
   summary: "Send a new or offered job to some techs, or to everyone who can accept",
   access: "job.assign",
+  // B698: a repeat with the same key pushes nobody again and answers the job and offers as they are now.
+  idempotent: "optional",
   params: jobParams,
   body: z.object({
     businessId: z.uuid(),

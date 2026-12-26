@@ -122,7 +122,10 @@ export function useNewJob({
     };
   }, []);
   // One flow while the drawer is open: the created job is kept for Try again.
-  const dispatch = useMemo(() => createDispatch({ call: dispatchCall, businessId }), [businessId]);
+  const dispatch = useMemo(
+    () => createDispatch({ call: dispatchCall, businessId, newKey: () => crypto.randomUUID() }),
+    [businessId],
+  );
   const jobExists = isMade(outcome);
 
   const jobTypes = useQuery({ ...jobTypesQuery(businessId), enabled: businessId !== "" });

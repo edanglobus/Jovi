@@ -80,6 +80,7 @@ const flowOf = (
 ) =>
   createDispatchFlow({
     call: fake.call as never,
+    newKey: () => "key",
     businessId: extra.businessId ?? BUSINESS,
     selfId: OWNER,
     lastBusiness: extra.lastBusiness,
@@ -122,6 +123,31 @@ describe("Send to all", () => {
 
     expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB });
     expect(fake.routes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
+  });
+
+  it("Given Pick techs and no answer (B698), when the same techs are sent again, then the same key goes; with other techs, a new one", async () => {
+    const fake = fakeCall({
+      createJob: [created],
+      sendOffers: [offline, offline, offline, offers(1)],
+    });
+    let made = 0;
+    const flow = createDispatchFlow({
+      call: fake.call as never,
+      newKey: () => `key-${++made}`,
+      businessId: BUSINESS,
+      selfId: OWNER,
+    });
+    await flow.send(filled("pick"), JOB_TYPE);
+
+    await flow.sendPicked(["dani", "mike"]);
+    await flow.sendPicked(["dani", "mike"]);
+    await flow.tryAgain();
+    await flow.sendPicked(["dani"]);
+
+    const keys = fake.sent
+      .filter((one) => one.route === "sendOffers")
+      .map((one) => (one.input as { idempotencyKey?: string }).idempotencyKey);
+    expect(keys).toEqual(["key-1", "key-1", "key-1", "key-2"]);
   });
 });
 

@@ -34,8 +34,11 @@ export interface RouteContract {
    * must check the caller in the record's business, or the API answers 500 (B40).
    */
   noBusinessCheck?: string;
-  /** Money and other once-only actions: the caller sends an Idempotency-Key UUID. */
-  idempotent?: boolean;
+  /**
+   * Money and other once-only actions: the caller sends an Idempotency-Key UUID. `optional`: a call
+   * with no key still works, for apps installed before the route took one (B698).
+   */
+  idempotent?: boolean | "optional";
   /**
    * Rarely changes: weak ETag, 304 on a match (get routes only, never money or permissions). The
    * value is the Cache-Control sent: `no-store` when the answer holds people's names, phones or
