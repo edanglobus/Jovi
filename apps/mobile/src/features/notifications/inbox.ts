@@ -13,11 +13,13 @@ import {
   formatDate,
   formatMoney,
   notificationAudience,
+  type PermissionKey,
   type SavedExport,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { ownerJobRoute } from "../owner-job";
+import { pastJobRoute } from "../past-job";
 import type { ShareDevice } from "../shell";
 
 export interface InboxRow {
@@ -232,6 +234,7 @@ export type TapTarget =
       params: { jobId: string; businessId: string };
     }
   | ReturnType<typeof ownerJobRoute>
+  | ReturnType<typeof pastJobRoute>
   | "/today"
   | null;
 
@@ -245,6 +248,8 @@ const techScreens: Partial<
 };
 
 type OpenedNotice = Pick<ClientNotification, "category" | "jobId" | "businessId">;
+/** What the person may do in the notice's own business. */
+type Can = (action: PermissionKey) => boolean;
 
 const isFailedEmail = ({ category }: OpenedNotice) =>
   category === "invoice_email_failed" || category === "estimate_email_failed";
@@ -253,20 +258,33 @@ const isEstimateAnswer = ({ category }: OpenedNotice) =>
   category === "estimate_approved" || category === "estimate_declined";
 
 /**
+ * What an owner's notice about a job opens (B584): Past job for one that is closed, else Owner job. Each asks the
+ * rights its screen reads with; without them, and for a kind about the whole day, the Today tab.
+ */
+function ownerTarget({ category }: OpenedNotice, jobId: string, businessId: string, can: Can) {
+  if (category === "evening_summary" || !can("job.view_all")) return "/today";
+  if (category === "job_closed" || category === "fix_requested") {
+    return pastJobRoute(jobId, businessId);
+  }
+  return can("team.manage") ? ownerJobRoute(jobId, businessId) : "/today";
+}
+
+/**
  * What a notice opens, from its row or its push (B389): an offer (or a canceled one) its offer screen, an answered fix the
  * job's money line (the job is done), other tech categories the job screen, a failed invoice or
  * estimate email the owner's job screen (B451, B532), an answered estimate that one for who sees every job there (B333),
- * other owner categories and unknown kinds the Today tab. No job: null.
+ * other owner categories as `ownerTarget` says, unknown kinds the Today tab. No job: null.
  */
 export function openTarget(n: OpenedNotice, actions: BusinessActions): TapTarget {
   if (n.jobId === null) return null;
-  const seesEveryJob = actions[n.businessId]?.includes("job.view_all") ?? false;
-  if (isFailedEmail(n) || (isEstimateAnswer(n) && seesEveryJob)) {
+  const can: Can = (action) => actions[n.businessId]?.includes(action) ?? false;
+  if (isFailedEmail(n) || (isEstimateAnswer(n) && can("job.view_all"))) {
     return ownerJobRoute(n.jobId, n.businessId);
   }
   // An unknown kind may be a tech's or an owner's; Today works for both (B511).
-  if (n.category === "unknown" || notificationAudience[n.category] === "owner") {
-    return "/today";
+  if (n.category === "unknown") return "/today";
+  if (notificationAudience[n.category] === "owner") {
+    return ownerTarget(n, n.jobId, n.businessId, can);
   }
   const params = { jobId: n.jobId, businessId: n.businessId };
   const pathname = techScreens[n.category] ?? "/job/[jobId]";

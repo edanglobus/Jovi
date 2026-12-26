@@ -150,7 +150,7 @@ const part = (value: unknown) => btoa(JSON.stringify(value)).replace(/=+$/, "");
 const tokenWith = (actions: string[]) =>
   `${part({ alg: "ES256" })}.${part({ businesses: { [BUSINESS]: actions, [OTHER_BUSINESS]: actions } })}.sig`;
 const tech: AuthSession = { userId: ANN, accessToken: tokenWith([]) };
-const owner: AuthSession = { userId: ANN, accessToken: tokenWith(["job.view_all"]) };
+const owner: AuthSession = { userId: ANN, accessToken: tokenWith(["job.view_all", "team.manage"]) };
 const dan: AuthSession = { userId: DAN, accessToken: tokenWith([]) };
 
 const data = (changes: Record<string, unknown> = {}) => ({
@@ -174,6 +174,7 @@ const screen = (pathname: string, businessId = BUSINESS) => ({
 const offer = screen("/offer/[jobId]");
 const job = screen("/job/[jobId]");
 const ownerJob = screen("/owner-job/[jobId]");
+const pastJob = screen("/past-job/[jobId]");
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -357,13 +358,53 @@ describe("What a tap opens", () => {
     expect(push.mock.calls).toEqual([[job]]);
   });
 
-  it("Given an owner, when an `invoice_email_failed` push is tapped, then the owner's job screen opens; a `job_taken` push opens Today", async () => {
+  it("Given an owner, when an `invoice_email_failed` push is tapped, then the owner's job screen opens; an `evening_summary` push with a job opens Today", async () => {
     const app = await signedIn(owner);
 
     await app.press(tap({ category: "invoice_email_failed" }));
-    await app.press(tap({ category: "job_taken", notificationId: SECOND }));
+    await app.press(tap({ category: "evening_summary", notificationId: SECOND }));
 
     expect(opens()).toEqual([ownerJob, "/today"]);
+  });
+
+  // B584. Spec: agent-os/specs/2026-12-24-0925-owner-notices-open-job
+  it.each([
+    ["job_taken", ownerJob],
+    ["job_not_taken", ownerJob],
+    ["job_handed_back", ownerJob],
+    ["job_stuck", ownerJob],
+    ["job_added", ownerJob],
+    ["job_closed", pastJob],
+    ["fix_requested", pastJob],
+  ])(
+    "Given an owner, when a `%s` push is tapped, then the job itself opens",
+    async (category, target) => {
+      const app = await signedIn(owner);
+
+      await app.press(tap({ category }));
+
+      expect(push.mock.calls).toEqual([[target]]);
+    },
+  );
+
+  it.each(["job_taken", "job_closed"])(
+    "Given someone without `job.view_all`, when an owner push is tapped, then Today opens (%s)",
+    async (category) => {
+      const app = await signedIn(tech);
+
+      await app.press(tap({ category }));
+
+      expect(opens()).toEqual(["/today"]);
+    },
+  );
+
+  it("Given Past job of that job is on top, when a `job_closed` push is tapped, then it replaces that screen", async () => {
+    const app = await signedIn(owner, { pathname: `/past-job/${JOB}`, businessId: BUSINESS });
+
+    await app.press(tap({ category: "job_closed" }));
+
+    expect(replace.mock.calls).toEqual([[pastJob]]);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it.each(["evening_summary", "new_device_login", "export_ready", "brand_new"])(
@@ -572,7 +613,7 @@ describe("Where it lands", () => {
   );
 
   it.each<[string, string, Record<string, unknown>]>([
-    ["Today", "/today", { category: "job_taken" }],
+    ["Today", "/today", { category: "evening_summary" }],
     ["the notification center", "/notifications", { category: "evening_summary", jobId: null }],
   ])(
     "Given Today or the notification center is on top, when that is the target, then nothing is opened again (%s)",

@@ -2,14 +2,15 @@
 // was sent, refused or parked. The database is a fake that answers like the real one
 // (supabase/tests/invoice_email_failed.sql); the emails are composed by messaging as in the app.
 // Then B452: the PDF that is emailed for a paid invoice, next to the one that is saved.
-// Specs: agent-os/specs/2026-12-23-0321-invoice-email-failed, 2026-12-23-0850-invoice-pdf-paid-logo
+// Specs: agent-os/specs/2026-12-23-0321-invoice-email-failed, 2026-12-23-0850-invoice-pdf-paid-logo,
+// 2026-12-26-0140-invoice-too-big
 import { describe, expect, it } from "vitest";
 import {
   createFakeEmailSender,
   type EmailMessage,
   EmailSendFailed,
 } from "../../../../integrations/email";
-import { createFakePdfWriter } from "../../../../integrations/pdf";
+import { createFakePdfWriter, PdfTooBig } from "../../../../integrations/pdf";
 import { createFakeFileStorage } from "../../../../integrations/storage";
 import { createFakeDb } from "../../../../platform/db";
 import type { LogFields, Logger } from "../../../../platform/logger";
@@ -41,6 +42,13 @@ const row = (kind: string, payload: object) => ({
   run_at: "2026-12-23T06:00:00.000Z",
 });
 const emailItem = () => row("documents.email_invoice", { paid: false, logoId: null });
+/** A resend of the invoice sent on Dec 22, after it was marked paid with cash on Dec 24. */
+const paidItem = () =>
+  row("documents.email_invoice", {
+    paid: true,
+    logoId: null,
+    paidMark: { on: "2026-12-24", with: "cash" },
+  });
 const failedItem = () => row("documents.invoice_email_failed", {});
 
 /** What documents.invoice_to_email answers. */
@@ -117,6 +125,8 @@ function setup() {
     settles: { outcome: "unchanged" } as object | Error,
     refusal: undefined as Error | undefined,
     holds: { outcome: "held" } as object | Error,
+    /** Thrown instead of building a document with this status; any status when none is named. */
+    noPdf: undefined as { error: Error; status?: string } | undefined,
   };
   let reads = 0;
   const db = createFakeDb((text) => {
@@ -166,7 +176,13 @@ function setup() {
   const worker = createQueueWorker({
     db,
     handlers: documentsQueueHandlers(documents, {
-      pdf,
+      pdf: {
+        async write(document) {
+          const { noPdf } = world;
+          if (noPdf && document.status.includes(noPdf.status ?? "")) throw noPdf.error;
+          return pdf.write(document);
+        },
+      },
       writer: files,
       sendInvoiceEmail: messaging.sendInvoiceEmail,
       logger,
@@ -325,14 +341,6 @@ describe("an invoice email that failed for good", () => {
 });
 
 describe("the paid copy of an invoice", () => {
-  /** A resend of the invoice sent on Dec 22, after it was marked paid with cash on Dec 24. */
-  const paidItem = () =>
-    row("documents.email_invoice", {
-      paid: true,
-      logoId: null,
-      paidMark: { on: "2026-12-24", with: "cash" },
-    });
-
   it('Given an invoice sent unpaid on Dec 22 and marked paid with cash on Dec 24, when it is resent, then the emailed PDF says "Total" and "Paid Dec 24, 2026 · Cash", not "Total due" or "Due on receipt", and its number, date, lines and sums are as before', async () => {
     const { runItem, marks, saved, emailed } = setup();
 
@@ -423,5 +431,69 @@ describe("an invoice email that waits", () => {
     expect(warnings(lines)).toHaveLength(1);
     expect(warnings(lines)[0]?.fields).toMatchObject({ invoiceId: INVOICE, emailId: EMAIL });
     expect(JSON.stringify(lines)).not.toMatch(/carla|example\.com/i);
+  });
+});
+
+// B704. Spec: agent-os/specs/2026-12-26-0140-invoice-too-big
+describe("an invoice PDF over 1 MB", () => {
+  const tooBig = () => new PdfTooBig();
+  const IDS = { queueItemId: QUEUE_ITEM, businessId: BUSINESS, invoiceId: INVOICE, emailId: EMAIL };
+
+  it("Given an invoice whose PDF is over 1 MB, when the item runs, then it is settled as failed at once, nothing is saved or emailed, and the item is not tried again", async () => {
+    const { world, runItem, marks, settled, saved, tried } = setup();
+    world.noPdf = { error: tooBig() };
+
+    await runItem(emailItem());
+
+    expect(settled()).toEqual([SETTLED_FAILED]);
+    expect([saved(), tried]).toEqual([[], []]);
+    expect(marks()).toEqual(["queue_done"]);
+  });
+
+  it("Given that invoice, when the item runs, then one error is logged and reported with the reason `pdf_too_big`, ids only", async () => {
+    const { world, runItem, lines, reporter } = setup();
+    const error = tooBig();
+    world.noPdf = { error };
+
+    await runItem(emailItem());
+
+    const fields = { ...IDS, reason: "pdf_too_big" };
+    expect(lines.filter((line) => line.level === "error")).toEqual([
+      { level: "error", message: "invoice email failed", fields: { ...fields, error } },
+    ]);
+    expect(reporter.captured).toEqual([{ error, context: fields }]);
+  });
+
+  it("Given a paid copy over 1 MB, when the item runs, then the PDF as sent is saved, nothing is emailed and it is settled as failed", async () => {
+    const { world, runItem, marks, settled, saved, tried } = setup();
+    world.noPdf = { error: tooBig(), status: "Paid" };
+
+    await runItem(paidItem());
+
+    expect(saved()).toMatchObject([{ status: "Due on receipt" }]);
+    expect(tried).toEqual([]);
+    expect(settled()).toEqual([SETTLED_FAILED]);
+    expect(marks()).toEqual(["queue_done"]);
+  });
+
+  it("Given a PDF that can't be built for another reason, when the item runs, then nothing is settled and the queue tries it again", async () => {
+    const { world, runItem, marks, settled } = setup();
+    world.noPdf = { error: new Error("font broke") };
+
+    await runItem(emailItem());
+
+    expect(settled()).toEqual([]);
+    expect(marks()).toEqual(["queue_failed"]);
+  });
+
+  it("Given a PDF over 1 MB and settling that throws, when the item runs, then the queue tries it again", async () => {
+    const { world, runItem, marks, settled } = setup();
+    world.noPdf = { error: tooBig() };
+    world.settles = new Error("db down");
+
+    await runItem(emailItem());
+
+    expect(settled()).toEqual([SETTLED_FAILED]);
+    expect(marks()).toEqual(["queue_failed"]);
   });
 });

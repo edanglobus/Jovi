@@ -1,11 +1,11 @@
 // The page an invite link opens in a browser (B478, design/v4/invite-tech/join-page.png). It names
 // the business and opens the phone app with the same token. Joining happens in the app.
 // Spec: agent-os/specs/2026-12-22-2345-invite-channels
-import type { ReadInvitePreview } from "@jovi/shared";
+import { firstNameOf, type ReadInvitePreview } from "@jovi/shared";
 import { Avatar, Button, ButtonLink, NoticeCard, NoticePage } from "@jovi/ui/web";
 import { getConfig } from "../../../config";
 import { t } from "../../../i18n";
-import { browserTimeZone, firstNameOf, inviteDay } from "../../ui";
+import { browserTimeZone, inviteDay } from "../../ui";
 import { useInvitation } from "../hooks/use-invitation";
 
 /** In the business's zone, as the owner reads it. With no zone, the browser's (B695). */

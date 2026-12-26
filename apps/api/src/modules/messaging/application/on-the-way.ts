@@ -14,7 +14,7 @@ import {
   notRetriedReason,
   type WebAddress,
 } from "./customer-email";
-import type { EmailPort, EmailRepo } from "./ports";
+import type { CustomerEmailMessage, EmailPort, EmailRepo, OnTheWayFacts } from "./ports";
 
 /** Written by the jobs trigger queue_on_the_way (migration 20261219091000): ids only. */
 export interface JobMovedOnTheWay {
@@ -45,60 +45,83 @@ export const onTheWayLine = (techName: string | null, businessName: string) =>
 /**
  * JobMovedOnTheWay: one email when the job is still On the way and the customer gave an email.
  * Throws on a database error or an unavailable provider, so the outbox retries; the same event
- * twice carries one idempotency key. Logs ids and reasons only, never the address or the text.
+ * twice carries one idempotency key. Each try saves whether the customer was told (B686). Logs ids
+ * and reasons only, never the address or the text.
  */
 export const sendOnTheWay =
   ({ emails, email, emailCap, unsubscribeUrl, logoUrl, webAddress, logger, errorReporter }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
+    const { businessId } = event;
     const { jobId, eventId } = payloadSchema.parse(event.payload);
-    const log = logger.child({
-      eventName: event.name,
-      businessId: event.businessId,
-      jobId,
-      eventId,
-    });
-    const facts = await emails.onTheWayFacts(event.businessId, jobId, eventId);
+    const log = logger.child({ eventName: event.name, businessId, jobId, eventId });
+    const settle = (told: boolean) => emails.settleOnTheWay({ businessId, jobId, eventId, told });
+
+    /** False when the provider will not take it, so another try is no use. */
+    const deliver = async (message: CustomerEmailMessage): Promise<boolean> => {
+      try {
+        await email.send(message);
+        return true;
+      } catch (error) {
+        // The provider's own quota is used up (B526): as useless tomorrow as over our cap.
+        if (error instanceof TryLater) {
+          log.info("on the way email skipped", { reason: "daily_cap" });
+          return false;
+        }
+        const reason = notRetriedReason(error);
+        if (reason === undefined) throw error;
+        log.error("on the way email failed", { error, reason });
+        errorReporter.capture(error, { eventName: event.name, jobId, eventId, reason });
+        return false;
+      }
+    };
+
+    /** One try; false when no email goes and none will be tried again. */
+    const send = async (facts: Extract<OnTheWayFacts, { outcome: "send" }>): Promise<boolean> => {
+      const line = onTheWayLine(facts.techName, facts.name);
+      const key = `on-the-way-${eventId}`;
+      const prepared = composeCustomerEmail(
+        facts,
+        {
+          businessId,
+          to: facts.to,
+          kind: "on_the_way",
+          subject: line,
+          text: `${line}.`,
+          html: `<p>${escapeHtml(line)}.</p>`,
+          idempotencyKey: key,
+        },
+        { unsubscribeUrl, logoUrl, webAddress },
+      );
+      if (prepared.outcome === "skipped") {
+        log.info("on the way email skipped", { reason: prepared.reason });
+        return false;
+      }
+      // Skipped, not kept for later: tomorrow it is useless (B467).
+      if (await emailCap.take({ kind: "on_the_way", businessId, key })) {
+        log.info("on the way email skipped", { reason: "daily_cap" });
+        return false;
+      }
+      return deliver(prepared.message);
+    };
+
+    const facts = await emails.onTheWayFacts(businessId, jobId, eventId);
     if (facts.outcome === "skipped") {
       log.info("on the way email skipped", { reason: facts.reason });
+      // Gone or moved on: nobody is on the way, so there is nothing to tell.
+      if (facts.reason === "no_email") await settle(false);
       return;
     }
-    const line = onTheWayLine(facts.techName, facts.name);
-    const key = `on-the-way-${eventId}`;
-    const prepared = composeCustomerEmail(
-      facts,
-      {
-        businessId: event.businessId,
-        to: facts.to,
-        kind: "on_the_way",
-        subject: line,
-        text: `${line}.`,
-        html: `<p>${escapeHtml(line)}.</p>`,
-        idempotencyKey: key,
-      },
-      { unsubscribeUrl, logoUrl, webAddress },
-    );
-    if (prepared.outcome === "skipped") {
-      log.info("on the way email skipped", { reason: prepared.reason });
-      return;
-    }
-    // Skipped, not kept for later: tomorrow it is useless (B467).
-    if (await emailCap.take({ kind: "on_the_way", businessId: event.businessId, key })) {
-      log.info("on the way email skipped", { reason: "daily_cap" });
-      return;
-    }
+    let isSent: boolean;
     try {
-      await email.send(prepared.message);
+      isSent = await send(facts);
     } catch (error) {
-      // The provider's own quota is used up (B526): as useless tomorrow as over our cap.
-      if (error instanceof TryLater) {
-        log.info("on the way email skipped", { reason: "daily_cap" });
-        return;
-      }
-      const reason = notRetriedReason(error);
-      if (reason === undefined) throw error;
-      log.error("on the way email failed", { error, reason });
-      errorReporter.capture(error, { eventName: event.name, jobId, eventId, reason });
-      return;
+      // The outbox tries again: the first error counts, not a mark that failed too.
+      await settle(false).catch((markError: unknown) =>
+        log.warn("on the way mark not saved", { error: markError }),
+      );
+      throw error;
     }
-    log.info("on the way email sent");
+    // A failing mark throws so the outbox retries; the retry keeps the idempotency key (one email).
+    await settle(isSent);
+    if (isSent) log.info("on the way email sent");
   };

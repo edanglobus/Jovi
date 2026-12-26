@@ -3,10 +3,11 @@
 import { type MovableStatus, moveJobStatus, type StatusPoint } from "@jovi/shared";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking } from "react-native";
 import { ApiFailure, api, useSignedIn } from "../../auth";
 import { readSavedJobWork, scheduleKey, showMovedRow } from "../../my-schedule";
+import { useAppActive } from "../../shell";
 import { type MoveOrSave, moveOrSave, pendingMove, trySave } from "../close-outbox";
 import { jobWorkReadOptions } from "../job-details";
 import { keepHeld, showMovedJob, workKey, workKeyFor } from "../moved-job";
@@ -18,11 +19,15 @@ import { sendRound, useCloseOutbox } from "./use-close-outbox";
 /** A location view shown in place of the job, and the move it waits for. */
 export type LocationView = { kind: "explainer" | "denied"; to: MovableStatus } | null;
 
+/** By then the message to the customer was tried, and the job says if it failed (B686). */
+const MESSAGE_TRIED_MS = 15_000;
+
 /** `reads` false: only moves the job. Today has its own read of it (use-tech-day.ts). */
 export function useJobWork(businessId: string, jobId: string, reads = true) {
   const queryClient = useQueryClient();
   const userId = useSignedIn()?.userId;
   const queue = useCloseOutbox();
+  const isActive = useAppActive();
   const [moved, setMoved] = useState<MoveOrSave | null>(null);
   const [locationView, setLocationView] = useState<LocationView>(null);
   const [reading, setReading] = useState(false);
@@ -37,8 +42,18 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
       : skipToken,
     // While the page is open, a 404 shows "gone" before any held data (../screen-state.ts).
     ...jobWorkReadOptions,
-    enabled: reads,
+    // Back in front: read again at once.
+    enabled: reads && isActive,
   });
+
+  const { refetch } = read;
+  const isJustOnTheWay =
+    reads && moved?.kind === "moved" && read.data?.value.job.status === "on_the_way";
+  useEffect(() => {
+    if (!isJustOnTheWay) return;
+    const timer = setTimeout(() => void refetch(), MESSAGE_TRIED_MS);
+    return () => clearTimeout(timer);
+  }, [isJustOnTheWay, refetch]);
 
   const newMove = (to: MovableStatus, location?: StatusPoint) => ({
     key: randomUUID(),

@@ -4,6 +4,7 @@ import { createPdfKitWriter } from "./pdfkit";
 import type { PdfWriter } from "./port";
 
 export type { BuiltPdf, PdfDocument, PdfWriter } from "./port";
+export { PdfTooBig } from "./port";
 export { createFakePdfWriter };
 
 /** No vendor account or secret: every environment builds real files. Throws without its fonts. */
