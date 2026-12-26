@@ -8,4 +8,4 @@ way (owner picks the questions, plus one description), has not answered yet, and
 - [x] 2. B751 API: `fields` on `addJobType` and `editJobType`, keys, migration
 - [x] 3. B751 phone sheet and web panel: What to ask
 - [x] 4. Reviews, retro
-- [ ] 5. Draw the two changed screens in Figma and sync `design/`
+- [x] 5. Draw the two changed screens in Figma and sync `design/`
