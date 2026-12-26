@@ -198,6 +198,63 @@ describe("the list", () => {
   });
 });
 
+// B707. Spec: agent-os/specs/2026-12-26-2141-phone-open-job-notice
+describe("the added job notice", () => {
+  const PLAIN = `Bright Home, ${TIME}`;
+  const WARNED = `${PLAIN} · This customer already has an open job`;
+  const added = (
+    n: number,
+    customerHasOpenJob: boolean,
+    parts: Partial<ListedNotification> = {},
+  ): ListedNotification =>
+    notice(n, {
+      category: "job_added",
+      addedJob: { techName: "Dani Reyes", startsAt: NOW, customerHasOpenJob },
+      ...parts,
+    });
+  const linesOf = (page: Page) => page.rows().map(({ line }) => line);
+
+  beforeEach(() => {
+    seen.businesses = { [A]: OWNER, [B]: OWNER };
+  });
+
+  it('Given a `job_added` notice whose customer had another open job, when the inbox shows it, then its line is the business, the time and "This customer already has an open job"', async () => {
+    list([added(1, true)]);
+
+    const inbox = await open(InboxRoute);
+
+    expect(linesOf(inbox)).toEqual([WARNED]);
+  });
+
+  // The next two also list a warned row, so a phone that never warns can't pass them.
+  it("Given a `job_added` notice whose customer had no other open job, then its line is only the business and the time", async () => {
+    list([added(1, false), added(2, true)]);
+
+    const inbox = await open(InboxRoute);
+
+    expect(linesOf(inbox)).toEqual([PLAIN, WARNED]);
+  });
+
+  it("Given a `job_added` notice with no `addedJob` (the person may not see every job there), then its line is only the business and the time", async () => {
+    list([added(1, true, { addedJob: null }), added(2, true)]);
+
+    const inbox = await open(InboxRoute);
+
+    expect(linesOf(inbox)).toEqual([PLAIN, WARNED]);
+  });
+
+  it("Given `job_added` notices of business A and B, and only B's customer had an open job, then only B's row says so", async () => {
+    list([added(1, false), added(2, true, { businessId: B, businessName: "Key Pro" })]);
+
+    const inbox = await open(InboxRoute);
+
+    expect(linesOf(inbox)).toEqual([
+      PLAIN,
+      `Key Pro, ${TIME} · This customer already has an open job`,
+    ]);
+  });
+});
+
 describe("nothing yet", () => {
   const rowsAfter = (page: Page, titles: string[]) =>
     page.words().filter((word) => titles.includes(word));

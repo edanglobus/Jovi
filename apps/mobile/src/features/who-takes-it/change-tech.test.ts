@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B770), "Change the tech, phone": the real sheet on a job a tech holds.
+// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B786), "Change the tech, phone": the real sheet on a job a tech holds.
 import type { JobDetail } from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -123,6 +123,17 @@ describe("the sheet on a held job", () => {
     api.routes.getJobDetail = () => good({ job: jobDetail({ ...held, techId: MIKE }) });
 
     await page.press("Move");
+
+    expect(page.red()).toHaveLength(1);
+    expect(moves()).toEqual([]);
+  });
+
+  it("Given another tech got the job while the question was open, when the person says yes, then nothing is sent and it says so (B789)", async () => {
+    const { page, api, moves } = await openSheet({ ...held, status: "on_the_way" });
+    await page.press(TAKE_BACK);
+    api.routes.getJobDetail = () => good({ job: jobDetail({ ...held, techId: MIKE }) });
+
+    await page.press("Take back");
 
     expect(page.red()).toHaveLength(1);
     expect(moves()).toEqual([]);

@@ -71,16 +71,15 @@ describe("the Estimate card in the job drawer", () => {
     });
   });
 
-  it("Given an open job with a draft, sent, approved, declined or expired estimate, when its drawer opens, then the card shows its number (E-1007), that status and the API's total, with Edit estimate for a draft and View estimate for the rest", async () => {
-    const statuses = [
-      ["draft", "Draft", "Edit estimate"],
-      ["sent", "Sent", "View estimate"],
-      ["approved", "Approved", "View estimate"],
-      ["declined", "Declined", "View estimate"],
-      ["expired", "Expired", "View estimate"],
-    ] as const;
-
-    for (const [status, word, action] of statuses) {
+  it.each([
+    ["draft", "Draft", "Edit estimate"],
+    ["sent", "Sent", "View estimate"],
+    ["approved", "Approved", "View estimate"],
+    ["declined", "Declined", "View estimate"],
+    ["expired", "Expired", "View estimate"],
+  ] as const)(
+    "Given an open job with a draft, sent, approved, declined or expired estimate, when its drawer opens, then the card shows its number (E-1007), that status and the API's total, with Edit estimate for a draft and View estimate for the rest (%s)",
+    async (status, word, action) => {
       api.answers.getJobEstimate = () => ok({ estimate: estimate({ status }) });
 
       const row = await openDrawer();
@@ -89,8 +88,8 @@ describe("the Estimate card in the job drawer", () => {
       expect(words(card())).toContain(word);
       expect(words(card())).toContain("$469.81");
       expect(linkIn(action)?.getAttribute("href")).toBe(`/jobs/${row.id}/estimate`);
-    }
-  });
+    },
+  );
 
   it("Given a done or canceled job with no estimate, when its drawer opens, then there is no Estimate card", async () => {
     for (const closed of [doneJob(), canceledJob()]) {

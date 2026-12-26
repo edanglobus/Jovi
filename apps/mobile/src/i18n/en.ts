@@ -563,13 +563,13 @@ export const en = {
   "techJob.headLine": "{customer} · {when}, about {length}",
   "techJob.number": "#{number}",
   "techJob.directions": "Directions",
-  // Pick a map app (B771).
+  // Pick a map app (B787).
   "maps.apple": "Apple Maps",
   "maps.google": "Google Maps",
   "maps.waze": "Waze",
   "maps.copyAddress": "Copy address",
   "maps.cancel": "Cancel",
-  // Copy the details of a job (B772).
+  // Copy the details of a job (B788).
   "copy.title": "Contact details",
   "copy.phone": "Phone",
   "copy.all": "Copy all",
@@ -1366,6 +1366,7 @@ export const en = {
     one: `${PRODUCT_NAME} · {day} · 1 job.xlsx`,
     other: `${PRODUCT_NAME} · {day} · {jobs} jobs.xlsx`,
   },
+  "notifications.hasOpenJob": "This customer already has an open job",
   "notifications.yesterday": "Yesterday",
   "notifications.new": "New",
   "notifications.nothingNew": "Nothing new",
@@ -2169,7 +2170,7 @@ export const en = {
   "whoTakesIt.refused": "can't get offers now",
   "whoTakesIt.assign": "Assign",
   "whoTakesIt.assignTo": "Assign to {name}",
-  // A job a tech holds (B770).
+  // A job a tech holds (B786).
   "whoTakesIt.changeTitle": "Change the tech",
   "whoTakesIt.change": "Change",
   "whoTakesIt.changeTech": "Change tech",

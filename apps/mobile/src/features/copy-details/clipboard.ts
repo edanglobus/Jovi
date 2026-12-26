@@ -1,4 +1,4 @@
-// The phone's clipboard (B772). Loads lazily: an app built before expo-clipboard has no native module,
+// The phone's clipboard (B788). Loads lazily: an app built before expo-clipboard has no native module,
 // and loading the package would crash it.
 import { haptic } from "@jovi/ui";
 import { requireOptionalNativeModule } from "expo";

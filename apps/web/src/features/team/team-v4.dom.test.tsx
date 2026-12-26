@@ -30,7 +30,6 @@ import {
   cellsOf,
   correctIt,
   EVERY,
-  fillWorld,
   follow,
   headersOf,
   hold,
@@ -390,35 +389,37 @@ describe("web Team v4 permissions", () => {
     for (const old of [A, DANI, MIKE]) expect(ofB).not.toContain(old);
   });
 
-  it("Given any team read or action answers 403 or 404, then no name, phone or amount stays on screen", async () => {
-    const seen = [];
-    for (const code of ["permission_denied", "not_found"]) {
-      for (const route of ["listMembers", "listInvites", "setMemberPercent", "disableMember"]) {
-        fillWorld();
-        world.jobs = [];
-        await openPage("/team");
-        await pressRow("Dani Reyes");
-        const before = owes("Dani Reyes")?.[0];
-        world.fails[route] = code;
-        if (route === "disableMember") {
-          await press(inDialog("Turn off"));
-          await press(
-            [...document.querySelectorAll<HTMLElement>('[role="alertdialog"] button')].at(-1),
-          );
-        } else {
-          await share("Business default").press();
-          await press(inDialog("Save share"));
-        }
-        const left = ["Avi Cohen", "Dani", "512-555-0142", "$412.45"].filter((one) =>
-          shown().includes(one),
-        );
-        seen.push({ route, code, before, left });
-      }
-    }
+  it.each(
+    ["permission_denied", "not_found"].flatMap((code) =>
+      ["listMembers", "listInvites", "setMemberPercent", "disableMember"].map((route) => [
+        route,
+        code,
+      ]),
+    ),
+  )(
+    "Given any team read or action answers 403 or 404, then no name, phone or amount stays on screen (%s, %s)",
+    async (route = "", code = "") => {
+      world.jobs = [];
+      await openPage("/team");
+      await pressRow("Dani Reyes");
+      const before = owes("Dani Reyes")?.[0];
+      world.fails[route] = code;
 
-    expect(seen.map(({ before }) => before)).toEqual(seen.map(() => "$412.45"));
-    expect(seen.filter(({ left }) => left.length > 0)).toEqual([]);
-  });
+      if (route === "disableMember") {
+        await press(inDialog("Turn off"));
+        await press(
+          [...document.querySelectorAll<HTMLElement>('[role="alertdialog"] button')].at(-1),
+        );
+      } else {
+        await share("Business default").press();
+        await press(inDialog("Save share"));
+      }
+
+      const names = ["Avi Cohen", "Dani", "512-555-0142", "$412.45"];
+      expect(before).toBe("$412.45");
+      expect(names.filter((one) => shown().includes(one))).toEqual([]);
+    },
+  );
 
   it.each(["permission_denied", "not_found"])(
     "Given a 403 or 404 of `listBalances` alone, then it only hides the amounts: %s",

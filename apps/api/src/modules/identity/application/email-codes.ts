@@ -529,7 +529,7 @@ async function mintAfterClaim(
     }
   } catch (error) {
     if (error instanceof LoginUnavailable && error.sessionMayExist) {
-      logger.warn("email_code_kept_spent", { code: "auth_unavailable" });
+      logger.warn("email_code_kept_spent");
     } else {
       await deps.store.release(claim.id, claim.at);
     }
@@ -610,6 +610,11 @@ export const signUp =
     }
   };
 
+/** The reset saved the new password, but no session could be made (B744): log in with it. */
+export class PasswordSavedNoSession extends Error {
+  override readonly name = "PasswordSavedNoSession";
+}
+
 export interface ConfirmResetInput {
   name: string;
   code: string;
@@ -620,7 +625,8 @@ export interface ConfirmResetInput {
 
 /**
  * Saves a new password with the `password_reset` code, then answers a session: no session is made
- * for a password that was not saved. A failed mint keeps the saved password and frees the code.
+ * for a password that was not saved. A failed mint keeps the saved password and frees the code,
+ * unless a session may exist: then the code stays spent.
  */
 export const confirmPasswordReset =
   (deps: EmailCodeDeps) =>
@@ -655,6 +661,11 @@ export const confirmPasswordReset =
     }
     // The Postgres save cleared them in its transaction; a store apart from it (memory) here.
     await deps.attempts.clear(names);
-    const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);
-    return ok({ session: minted.session });
+    try {
+      const minted = await mintAfterClaim(deps, logger, claim.value, async () => userId);
+      return ok({ session: minted.session });
+    } catch (error) {
+      if (!(error instanceof LoginUnavailable)) throw error;
+      throw new PasswordSavedNoSession("The password is saved, but no session", { cause: error });
+    }
   };

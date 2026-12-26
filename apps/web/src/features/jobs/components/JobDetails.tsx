@@ -1,26 +1,45 @@
 // Details in the job panel (B374): what we know about the place and the customer. A field with
-// nothing in it is left out. Open goes to the customer on the customers page (B255).
-import { callUrl, type JobDetail } from "@jovi/shared";
+// nothing in it is left out. Open goes to the customer on the customers page (B255). The phone, the
+// address and all of it can be copied (B789).
+import { callUrl, type JobDetail, jobCopyText } from "@jovi/shared";
 import { type DrawerFact, DrawerFacts, DrawerNote, DrawerSection, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { AppLink, phoneText } from "../../ui";
+import { AppLink, phoneText, useCopy } from "../../ui";
 import { addedByText, customFieldText } from "../detail";
 
 /** As TextLink, on the router's link. */
 const linkLook = { color: "var(--color-text-link)", fontWeight: 500, textDecoration: "none" };
 
+/** Names what was copied, so a second copy is read out too. */
+const COPIED = {
+  all: "jobs.copy.copied",
+  phone: "jobs.copy.phoneCopied",
+  address: "jobs.copy.addressCopied",
+} as const;
+type CopyKey = keyof typeof COPIED;
+
 function customerFacts(
   customer: NonNullable<JobDetail["customer"]>,
   isFromCustomer: boolean,
+  { copied, copy }: ReturnType<typeof useCopy<CopyKey>>,
 ): DrawerFact[] {
   const { id, name, phone, address } = customer;
+  const copyOf = (key: "address" | "phone", text: string) => ({
+    label: t(`jobs.copy.${key}`),
+    onCopy: () => void copy(key, text),
+    isDone: copied === key,
+  });
   return [
-    ...(address ? [{ label: t("jobs.panel.address"), value: address }] : []),
+    ...(address
+      ? [{ label: t("jobs.panel.address"), value: address, copy: copyOf("address", address) }]
+      : []),
     ...(phone
       ? [
           {
             label: t("jobs.panel.phone"),
             value: <TextLink href={callUrl(phone)}>{phoneText(phone)}</TextLink>,
+            // The whole number, so it can be called from any app.
+            copy: copyOf("phone", phone),
           },
         ]
       : []),
@@ -52,10 +71,11 @@ export function JobDetails({
   isFromCustomer?: boolean;
 }) {
   const { customer, leadSource } = job;
+  const copying = useCopy<CopyKey>();
   const addedBy = addedByText(job, timeZone, now);
   const facts: DrawerFact[] = [
     ...(addedBy === null ? [] : [{ label: t("jobs.panel.addedBy"), value: addedBy }]),
-    ...(customer ? customerFacts(customer, isFromCustomer) : []),
+    ...(customer ? customerFacts(customer, isFromCustomer, copying) : []),
     ...(leadSource
       ? [{ label: t("jobs.panel.foundYouOn"), value: t(`jobs.detail.source.${leadSource}`) }]
       : []),
@@ -64,8 +84,26 @@ export function JobDetails({
       ? [{ label: t("jobs.panel.notes"), value: customer.notes, wide: true }]
       : []),
   ];
+  const { phone, address } = customer ?? {};
+  const onCopyAll = () => {
+    const { number, scheduledAt } = job;
+    const name = customer?.name;
+    const all = { jobType: job.jobType.name, number, scheduledAt, timeZone, name, phone, address };
+    void copying.copy("all", jobCopyText(all));
+  };
   return (
-    <DrawerSection title={t("jobs.panel.details")}>
+    <DrawerSection
+      title={t("jobs.panel.details")}
+      aside={
+        phone || address ? (
+          <>
+            <span role="status">{copying.copied ? t(COPIED[copying.copied]) : ""}</span>{" "}
+            <TextLink onClick={onCopyAll}>{t("jobs.copy.all")}</TextLink>
+          </>
+        ) : undefined
+      }
+    >
+      {copying.isRefused ? <DrawerNote role="alert">{t("jobs.copy.refused")}</DrawerNote> : null}
       {customer ? null : <DrawerNote>{t("jobs.detail.noAccess")}</DrawerNote>}
       {facts.length > 0 ? <DrawerFacts items={facts} /> : null}
     </DrawerSection>

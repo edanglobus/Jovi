@@ -48,11 +48,12 @@ export const whoReadOptions = (options: {
   });
 };
 
-/** Before a move that asks nothing: "ask", the tech is on the way or there by now; "changed", they lost the job. */
-export type MoveCheck = "go" | "ask" | "changed";
+/** Who has the job, and how far they are. */
+export type Holder = Pick<JobDetail, "status" | "techId">;
 
-export function moveCheck(shown: WhoRead | undefined, now: WhoRead): MoveCheck {
-  const { status, techId } = now.job;
-  if (!isHeld(status) || techId !== shown?.job.techId) return "changed";
-  return isUnderway(status) ? "ask" : "go";
+/** Right before a move, from what the person saw when they pressed: "ask", the tech went on since then, so
+ * they say yes to that too; "changed", the tech lost the job. */
+export function moveCheck(seen: Holder | null, now: Holder): "go" | "ask" | "changed" {
+  if (!isHeld(now.status) || now.techId !== seen?.techId) return "changed";
+  return now.status !== seen.status && isUnderway(now.status) ? "ask" : "go";
 }

@@ -14,7 +14,7 @@ export function WhoTakesItScreen({
 }: {
   businessId: string;
   jobId: string;
-  /** Opened with Change on a job a tech holds (B770). */
+  /** Opened with Change on a job a tech holds (B786). */
   isChange?: boolean;
 }) {
   const { view, flow, isReading, readAgain } = useWhoTakesIt(businessId, jobId, isChange);

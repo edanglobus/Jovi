@@ -3,7 +3,12 @@
 // (no native module) a top-level import throws and the job screen would crash.
 import { requireOptionalNativeModule } from "expo";
 import type * as ExpoLocation from "expo-location";
-import { type PermissionStatus, type PhoneLocation, pickPhoneLocation } from "../status-point";
+import {
+  IS_LOCATION_ON,
+  type PermissionStatus,
+  type PhoneLocation,
+  pickPhoneLocation,
+} from "../status-point";
 
 const toStatus = (status: string): PermissionStatus =>
   status === "granted" || status === "denied" ? status : "undetermined";
@@ -35,6 +40,6 @@ function expoAdapter(Location: typeof ExpoLocation): PhoneLocation {
 }
 
 export const phoneLocation: PhoneLocation = pickPhoneLocation(
-  requireOptionalNativeModule("ExpoLocation") !== null,
+  IS_LOCATION_ON && requireOptionalNativeModule("ExpoLocation") !== null,
   () => expoAdapter(require("expo-location") as typeof ExpoLocation),
 );

@@ -8,7 +8,7 @@ import type { jobButtons, NextStep } from "../work";
 
 type Buttons = ReturnType<typeof jobButtons>;
 
-/** Change tech (an owner on their own job, B770), Customer canceled and Give job back. */
+/** Change tech (an owner on their own job, B786), Customer canceled and Give job back. */
 export function JobActions({
   customerCanceled,
   handBack,
