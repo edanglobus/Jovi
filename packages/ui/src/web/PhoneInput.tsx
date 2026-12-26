@@ -1,10 +1,17 @@
 // Web PhoneInput (B621): Input that writes a US number as 718-555-0142 while it is typed or pasted.
-import { typedPhone } from "@jovi/shared";
+// With `countries` the country's code stands before the number: the browser's own list, so keys work.
+import { joinPhone, PHONE_COUNTRIES, phoneCountryOf, splitPhone, typedPhone } from "@jovi/shared";
+import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
 
-export type PhoneInputProps = Omit<InputProps, "type" | "inputMode" | "onChange" | "value"> & {
+export type PhoneInputProps = Omit<
+  InputProps,
+  "type" | "inputMode" | "onChange" | "value" | "before"
+> & {
   value: string;
   onValueChange: (value: string) => void;
+  /** Numbers of every country. The value then may be "+972 50-123-4567"; a US one has no code. */
+  countries?: { label: string };
 };
 
 const digitsIn = (text: string) => text.replace(/\D/g, "").length;
@@ -19,9 +26,9 @@ function placeAfterDigits(text: string, count: number): number {
 }
 
 /** Shapes the field's text; the caret stays after the same digit, so a change in the middle is safe. */
-function shape(field: HTMLInputElement): string {
+function shape(field: HTMLInputElement, shown: (typed: string) => string): string {
   const typed = field.value;
-  const text = typedPhone(typed);
+  const text = shown(typed);
   if (text === typed) return text;
   const caret = field.selectionStart ?? typed.length;
   // A pasted country code goes away: count the digits after the caret, they all stay.
@@ -33,13 +40,86 @@ function shape(field: HTMLInputElement): string {
   return text;
 }
 
-export function PhoneInput({ onValueChange, ...props }: PhoneInputProps) {
+type CodeSelectProps = {
+  code: string;
+  label: string;
+  disabled: boolean;
+  onPick: (code: string) => void;
+};
+
+// Made once: a key typed in the field must not draw the long list again.
+const COUNTRY_OPTIONS = PHONE_COUNTRIES.map((country) => (
+  <option key={country.name} value={country.name}>
+    {`${country.name} (+${country.code})`}
+  </option>
+));
+
+/** Shows only the code; the browser's list over it, unseen, has the names. */
+function CodeSelect({ code, label, disabled, onPick }: CodeSelectProps) {
+  return (
+    <span className="relative my-px ms-px flex flex-1 items-center justify-between rounded-s-control border-0 border-e border-solid border-border-default ps-3 pe-2 focus-within:ring-2 focus-within:ring-border-brand">
+      <span aria-hidden="true" className="text-body-small text-text-primary">
+        {`+${code}`}
+      </span>
+      <span aria-hidden="true" className="flex rotate-90 text-fg-icon rtl:-rotate-90">
+        <Icon name="chevron-forward" size={14} />
+      </span>
+      <select
+        aria-label={label}
+        value={phoneCountryOf(code)?.name}
+        disabled={disabled}
+        className="absolute inset-0 m-0 w-full cursor-pointer border-0 text-body-small opacity-0 disabled:cursor-default"
+        onChange={(event) => {
+          const name = event.target.value;
+          onPick(PHONE_COUNTRIES.find((country) => country.name === name)?.code ?? code);
+        }}
+      >
+        {COUNTRY_OPTIONS}
+      </select>
+    </span>
+  );
+}
+
+function AnyCountry({
+  onValueChange,
+  countries,
+  value,
+  ...props
+}: PhoneInputProps & { countries: { label: string } }) {
+  const { code, number } = splitPhone(value);
   return (
     <Input
       {...props}
       type="tel"
       inputMode="tel"
-      onChange={(event) => onValueChange(shape(event.currentTarget))}
+      value={number}
+      onChange={(event) => {
+        const text = joinPhone(code, event.currentTarget.value);
+        shape(event.currentTarget, () => splitPhone(text).number);
+        onValueChange(text);
+      }}
+      before={
+        <CodeSelect
+          code={code}
+          label={countries.label}
+          disabled={props.disabled ?? false}
+          onPick={(picked) => onValueChange(joinPhone(picked, number))}
+        />
+      }
+    />
+  );
+}
+
+export function PhoneInput({ onValueChange, countries, ...props }: PhoneInputProps) {
+  if (countries) {
+    return <AnyCountry {...props} onValueChange={onValueChange} countries={countries} />;
+  }
+  return (
+    <Input
+      {...props}
+      type="tel"
+      inputMode="tel"
+      onChange={(event) => onValueChange(shape(event.currentTarget, typedPhone))}
     />
   );
 }

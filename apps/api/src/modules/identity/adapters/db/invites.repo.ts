@@ -216,11 +216,11 @@ export function createInvitesRepo(db: Db, rateLimits: RateLimits, emailCap: Emai
         );
         return createAnswer.parse(row?.answer);
       }),
-    join: (userId, tokenHash) =>
+    join: (userId, tokenHash, ownPhone) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select identity.join_invite(decode($1, 'hex')) as answer",
-          [tokenHash],
+          "select identity.join_invite(decode($1, 'hex'), $2) as answer",
+          [tokenHash, ownPhone],
         );
         return joinAnswer.parse(row?.answer);
       }),

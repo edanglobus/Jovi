@@ -1,7 +1,7 @@
 // Export to Excel / Building (design 251:9023): a big export is built in the background. The
 // sheet names the file and says a notice comes when it is ready; OK closes it (B302).
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { LegacyButton as Button, radius, space, textStyles, themed } from "@jovi/ui";
+import { Modal, Pressable, Text, View } from "react-native";
 import { buildingSheet } from "../history";
 
 export function BuildingSheet({
@@ -12,6 +12,7 @@ export function BuildingSheet({
   file: { month: string; jobs: number } | null;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const words = file ? buildingSheet(file.month, file.jobs) : null;
   return (
     <Modal visible={words !== null} transparent animationType="slide" onRequestClose={onClose}>
@@ -41,7 +42,7 @@ export function BuildingSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     gap: space.lg,
@@ -49,14 +50,14 @@ const styles = StyleSheet.create({
     paddingBottom: space.xxl,
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
     height: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.separator,
+    backgroundColor: colors.legacy.separator,
   },
   file: { flexDirection: "row", alignItems: "center", gap: space.md },
   tile: {
@@ -65,10 +66,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.md,
-    backgroundColor: colors.successSoft,
+    backgroundColor: colors.legacy.successSoft,
   },
-  tileText: { ...textStyles.caption, color: colors.success },
+  tileText: { ...textStyles.caption, color: colors.legacy.success },
   fileWords: { flex: 1, gap: space.xs },
-  name: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  name: { ...textStyles.headline, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

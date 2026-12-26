@@ -33,6 +33,8 @@ names him or a picture, so a change stays here:
    `features/brand/Mascot.tsx`. A whole new pose: `MASCOT_POSES` too
 4. His street behind Today (B673): `street-sky-*.svg` and `street-houses-*.svg` in `apps/web/src/features/brand/assets`, drawn from
    `design/v4/backgrounds/scenes`. The sky stretches, its last 150 px fade into the page. The houses keep their size, the first one at x 426
+   On the phone (B676) the same street is drawn in code: `apps/mobile/src/features/brand/Street.tsx`, its colors in
+   `packages/tokens/src/street-colors.ts`
 5. His yellow: `bg/mascot` in `packages/tokens`
 
 Not part of a rename (accounts and installed apps depend on them): the `jovi://` link, bundle ids,

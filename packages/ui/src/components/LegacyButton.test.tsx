@@ -2,7 +2,8 @@
 // Spec: agent-os/specs/2026-12-22-2011-phone-primitives. Looks and sizes: visual/phone-primitives.spec.ts.
 import { describe, expect, it, vi } from "vitest";
 import { mount, press } from "../../testing/phone";
-import { colors, LegacyButton } from "../index";
+import { LegacyButton } from "../index";
+import { colors } from "../tokens";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 

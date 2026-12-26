@@ -2,7 +2,6 @@
 // share, Save and Stop offering. State and calls: ../hooks/use-job-type-sheet.ts; words: ../job-types.ts.
 import {
   LegacyButton as Button,
-  colors,
   Dialog,
   Input,
   radius,
@@ -11,6 +10,7 @@ import {
   space,
   TextLink,
   textStyles,
+  themed,
 } from "@jovi/ui";
 import {
   KeyboardAvoidingView,
@@ -18,7 +18,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -40,6 +39,7 @@ export function JobTypeSheet({
   list: JobTypesList;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const sheet = useJobTypeSheet({ businessId, opened, list, onClose });
   const { share, failure } = sheet;
   return (
@@ -98,6 +98,7 @@ export function JobTypeSheet({
 }
 
 function Fields({ sheet: { typed, lines, busy, type } }: { sheet: Sheet }) {
+  const styles = useStyles();
   const price = lines.price && codeText(lines.price);
   return (
     <>
@@ -133,6 +134,7 @@ function Fields({ sheet: { typed, lines, busy, type } }: { sheet: Sheet }) {
 }
 
 function StopOffering({ sheet }: { sheet: Sheet }) {
+  const styles = useStyles();
   const { jobType, stopCheck, busy } = sheet;
   if (!jobType) return null;
   const failure = stopCheck?.failure;
@@ -160,21 +162,21 @@ function StopOffering({ sheet }: { sheet: Sheet }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   fill: { flex: 1 },
   sheet: {
     maxHeight: "85%",
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   content: { gap: space.lg, padding: space.xl },
-  title: { ...textStyles.title2, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
   // Large text: the second price goes under the first.
   prices: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   price: { flexGrow: 1, flexBasis: 130 },
   stop: { alignItems: "center", gap: space.sm },
-});
+}));

@@ -1,6 +1,6 @@
 // Today in words (B346, design v4 web-today): the greeting, the day line, Needs you, Your techs and
 // the schedule. The API picks and orders every row; this only says it.
-// Spec: agent-os/specs/2026-12-22-2001-web-today-v4
+// Specs: agent-os/specs/2026-12-22-2001-web-today-v4, 2026-12-26-1930-today-shows-waiting-jobs
 import {
   type Board,
   type BoardJob,
@@ -14,6 +14,7 @@ import {
   formatMoney,
   formatTime,
   lateNote,
+  paidCents,
   type StatusDot,
   shiftDay,
   statusDot,
@@ -220,6 +221,29 @@ export const unpaidText = ({ invoices, totalCents }: NonNullable<Board["unpaid"]
   urgent: false,
 });
 
+/** Taken jobs planned for after today (B763), and how many more there are. */
+export function comingUpCard({ comingUp, day, timeZone }: Board) {
+  const whenOf = (at: string) => {
+    const on = dayOf(at, timeZone);
+    const isTomorrow = on === shiftDay(day, "day", 1);
+    return [
+      isTomorrow ? t("dashboard.comingUp.tomorrow") : formatDay(on, DEFAULT_LOCALE),
+      timeOf(at, timeZone),
+    ];
+  };
+  return {
+    rows: comingUp.jobs.map((job) => ({
+      id: job.id,
+      title: jobTitle(job),
+      line: joined([
+        ...(job.scheduledAt ? whenOf(job.scheduledAt) : []),
+        job.techId ? personName(job.techName) : null,
+      ]),
+    })),
+    more: comingUp.count - comingUp.jobs.length,
+  };
+}
+
 /** The business day the calendar has this job on: its time, else when it was made. */
 export const jobDay = (job: BoardJob, timeZone: string): string =>
   dayOf(job.scheduledAt ?? job.since, timeZone);
@@ -249,6 +273,7 @@ export function openableJobs(board: Board, calendar: Calendar | null): SideJobs 
     ...board.openNow,
     ...board.today,
     ...board.closed,
+    ...board.comingUp.jobs,
     ...board.needsYou.flatMap((item) => (item.reason === "balance" ? [] : [item.job])),
   ];
   const known = new Set(onBoard.map((job) => job.id));
@@ -299,7 +324,7 @@ function scheduleRow(
   const customer = held?.customerName ?? job.customerName;
   const named = calendar.techs.find((tech) => tech.id === job.techId)?.name;
   const tech = job.techId ? personName(named || held?.techName) : null;
-  const cents = job.status === "done" ? (held?.amountCents ?? null) : job.quotedPriceCents;
+  const cents = job.status === "done" ? (held ? paidCents(held) : null) : job.quotedPriceCents;
   return {
     id: job.id,
     time: timeOf(job.start, calendar.timeZone),

@@ -18,3 +18,29 @@ function Fields() {
 }
 
 export const States: StoryObj = { render: () => <Fields /> };
+
+function Countries() {
+  const [value, setValue] = useState("+972 050-123-4567");
+  const countries = { label: "Country code" };
+  return (
+    <div className="flex max-w-[400px] flex-col gap-6 bg-bg-surface p-6 font-sans">
+      <PhoneInput label="Phone" value="" onValueChange={setValue} countries={countries} />
+      <PhoneInput
+        label="Phone"
+        size="lg"
+        value={value}
+        onValueChange={setValue}
+        countries={countries}
+      />
+      <PhoneInput
+        label="Phone"
+        value="+1"
+        error="Check the phone number and its country"
+        onValueChange={setValue}
+        countries={countries}
+      />
+    </div>
+  );
+}
+
+export const AnyCountry: StoryObj = { render: () => <Countries /> };

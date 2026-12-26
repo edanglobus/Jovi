@@ -1,7 +1,7 @@
 // Phone Checkbox (Figma 287:36): the web's 16 box; the whole row, at least 44 by 44, is the target.
-import { tokens } from "@jovi/tokens";
 import { type ComponentProps, useState } from "react";
 import { Pressable, type StyleProp, Text, View, type ViewStyle } from "react-native";
+import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { Icon } from "./Icon";
 
@@ -31,6 +31,7 @@ export function Checkbox({
   disabled,
   ...props
 }: CheckboxProps) {
+  const colors = useColors();
   const [own, setOwn] = useState(defaultChecked);
   const on = checked ?? own;
   const filled = on || indeterminate;
@@ -55,11 +56,7 @@ export function Checkbox({
         className={`size-4 shrink-0 items-center justify-center rounded-[4px] border ${filled ? "border-fg-brand bg-fg-brand" : "border-border-strong bg-bg-surface"}`}
       >
         {filled ? (
-          <Icon
-            name={indeterminate ? "minus" : "check"}
-            size={12}
-            color={tokens.color.semantic.text.onAction}
-          />
+          <Icon name={indeterminate ? "minus" : "check"} size={12} color={colors.text.onAction} />
         ) : null}
       </View>
       {hideLabel ? null : (

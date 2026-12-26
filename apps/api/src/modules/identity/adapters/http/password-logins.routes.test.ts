@@ -324,6 +324,7 @@ describe("Email or username and password API (B37, login spec)", () => {
       email: sam.email,
       username: "sam.lee_2",
       name: "Sam",
+      phone: null,
     });
   });
 
@@ -421,6 +422,7 @@ describe("Email or username and password API (B37, login spec)", () => {
       email: lee.email,
       username: null,
       name: "Sam",
+      phone: null,
     });
   });
 
@@ -446,6 +448,7 @@ describe("Email or username and password API (B37, login spec)", () => {
       email: "once@example.com",
       username: null,
       name: "Sam",
+      phone: null,
     });
   });
 
@@ -494,11 +497,13 @@ describe("Email or username and password API (B37, login spec)", () => {
       email: sam.email,
       username: null,
       name: "Sam",
+      phone: null,
     });
     expect(await (await myLogin(lee)).json()).toEqual({
       email: shared,
       username: null,
       name: "Sam",
+      phone: null,
     });
   });
 
@@ -514,7 +519,12 @@ describe("Email or username and password API (B37, login spec)", () => {
     const text = await shown.text();
     expect(asked.status).toBe(202);
     expect(shown.status).toBe(200);
-    expect(JSON.parse(text)).toEqual({ email: sam.email, username: null, name: "Sam" });
+    expect(JSON.parse(text)).toEqual({
+      email: sam.email,
+      username: null,
+      name: "Sam",
+      phone: null,
+    });
     expect(text).not.toContain("pending");
     expect(loggedIn.status).toBe(422);
     expect((await errorOf(loggedIn)).code).toBe("login_failed");
@@ -695,6 +705,7 @@ describe("Email or username and password API (B37, login spec)", () => {
       email: lee.email,
       username: null,
       name: "Sam",
+      phone: null,
     });
   });
 
@@ -793,9 +804,14 @@ describe("Log in (B37, login without SMS)", () => {
     expect(sentAfterWrong).toBe(0);
     expect(asked.status).toBe(202);
     expect(lastCode(to)).toMatch(/^\d{6}$/);
-    expect(before).toEqual({ email: sam.email, username: null, name: "Sam" });
+    expect(before).toEqual({ email: sam.email, username: null, name: "Sam", phone: null });
     expect(confirmed.status).toBe(200);
-    expect(await (await myLogin(sam)).json()).toEqual({ email: to, username: null, name: "Sam" });
+    expect(await (await myLogin(sam)).json()).toEqual({
+      email: to,
+      username: null,
+      name: "Sam",
+      phone: null,
+    });
   });
 
   it("Given a logged-in person, when they add a username, then the current password is needed (choice 5)", async () => {
@@ -808,7 +824,7 @@ describe("Log in (B37, login without SMS)", () => {
 
     expect(wrong.status).toBe(422);
     expect((await errorOf(wrong)).code).toBe("login_failed");
-    expect(afterWrong).toEqual({ email: sam.email, username: null, name: "Sam" });
+    expect(afterWrong).toEqual({ email: sam.email, username: null, name: "Sam", phone: null });
     expect(right.status).toBe(200);
     expect(await right.json()).toEqual({ email: sam.email, username: "sam_keys" });
   });
@@ -947,6 +963,7 @@ describe("Emailed codes and phone rules (B37)", () => {
       email: sam.email,
       username: null,
       name: "Sam",
+      phone: null,
     });
   });
 
@@ -1258,6 +1275,7 @@ describe("Login answers the person's name (B483)", () => {
       email: avi.email,
       username: "avi_keys",
       name: "Avi Cohen",
+      phone: null,
     });
   });
 
@@ -1276,7 +1294,12 @@ describe("Login answers the person's name (B483)", () => {
       const response = await myLogin(sam);
 
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ email: sam.email, username: null, name: null });
+      expect(await response.json()).toEqual({
+        email: sam.email,
+        username: null,
+        name: null,
+        phone: null,
+      });
     },
   );
 

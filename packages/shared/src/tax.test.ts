@@ -1,7 +1,7 @@
 // B718 acceptance: agent-os/specs/2026-12-26-0900-tax-on-top/acceptance.md (Money rules)
 import { describe, expect, it } from "vitest";
 import type { Cents } from "./money";
-import { taxOf, taxRateOfText, taxRateText } from "./tax";
+import { paidCents, taxOf, taxRateOfText, taxRateText } from "./tax";
 
 const tax = (amount: number, basisPoints: number | null | undefined) =>
   taxOf(amount as Cents, basisPoints);
@@ -30,5 +30,19 @@ describe("a typed rate", () => {
       undefined,
     ]);
     expect([825, 0, null, undefined].map(taxRateText)).toEqual(["8.25%", "0%", "", ""]);
+  });
+});
+
+// B738 acceptance: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md
+describe("paidCents", () => {
+  it("W6. Given an amount and a tax, then `paidCents` adds them; tax 0, null or left out is the amount; no amount is null", () => {
+    const paid = (amountCents: number | null, taxCents?: number | null) =>
+      paidCents({ amountCents, taxCents });
+
+    const sums = [paid(10_000, 800), paid(10_000, 0), paid(10_000, null), paid(10_000)];
+    const none = [paid(null, 800), paid(null)];
+
+    expect(sums).toEqual([10_800, 10_000, 10_000, 10_000]);
+    expect(none).toEqual([null, null]);
   });
 });

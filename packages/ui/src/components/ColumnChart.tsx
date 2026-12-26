@@ -1,9 +1,9 @@
 // Phone ColumnChart (design/v4/insights/phone-my-month.png, phone-my-week.png): upright bars, a short
 // label under each, inside a ChartCard. With large text it is a list: each column's words over its bars.
 // Stacked (phone-insights.png): the bars are parts of one column, the first at the bottom.
-import { tokens } from "@jovi/tokens";
 import { Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
 
 export type ColumnChartTone = "solid" | "light" | "gray" | "striped";
@@ -68,14 +68,11 @@ const LYING = stripes(600, 12);
 
 /** What a striped part has inside, so it isn't told apart by color alone. */
 function Stripes({ tone, lying = false }: { tone: ColumnChartTone; lying?: boolean }) {
+  const colors = useColors();
   if (tone !== "striped") return null;
   return (
     <Svg width="100%" height="100%">
-      <Path
-        d={lying ? LYING : STANDING}
-        stroke={tokens.color.semantic.chart.stripe}
-        strokeWidth={1.75}
-      />
+      <Path d={lying ? LYING : STANDING} stroke={colors.chart.stripe} strokeWidth={1.75} />
     </Svg>
   );
 }

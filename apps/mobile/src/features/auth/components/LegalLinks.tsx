@@ -1,6 +1,6 @@
-import { colors, FormNote, space, TextLink, textStyles } from "@jovi/ui";
+import { FormNote, space, TextLink, textStyles, themed } from "@jovi/ui";
 import { useEffect, useReducer, useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { config } from "../../../config";
 import { createLegalLinks } from "../legal-links";
 
@@ -9,6 +9,7 @@ import { createLegalLinks } from "../legal-links";
  * reader on iOS can't reach a link inside a text.
  */
 export function LegalLinks() {
+  const styles = useStyles();
   const [legal] = useState(() =>
     createLegalLinks({
       apiUrl: config.EXPO_PUBLIC_API_URL,
@@ -34,8 +35,8 @@ export function LegalLinks() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   box: { alignItems: "center", gap: space.md },
-  sentence: { ...textStyles.footnote, color: colors.inkMuted, textAlign: "center" },
+  sentence: { ...textStyles.footnote, color: colors.legacy.inkMuted, textAlign: "center" },
   links: { flexDirection: "row", gap: space.xxl },
-});
+}));

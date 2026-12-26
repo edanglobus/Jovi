@@ -383,7 +383,7 @@ describe("send (B290)", () => {
   });
 
   it.each([
-    ["a bad phone", { phone: "12" }, "Mobile phone", "Check the phone number"],
+    ["a bad phone", { phone: "12" }, "Mobile phone", "Check the phone number and its country"],
     ["an empty name", { name: "  " }, "Name", "Add their name"],
   ] as [string, Record<string, string>, string, string][])(
     'Given a bad phone or an empty name (%s), when "Open Messages" is pressed, then the field shows its line and no call is made',
@@ -405,7 +405,9 @@ describe("send (B290)", () => {
 
     await press(SEND);
 
-    await vi.waitFor(() => expect(note("Mobile phone")).toBe("Check the phone number"));
+    await vi.waitFor(() =>
+      expect(note("Mobile phone")).toBe("Check the phone number and its country"),
+    );
     expect(note("Name")).toBe("Add their name");
     expect(page.invites()).toEqual([]);
   });

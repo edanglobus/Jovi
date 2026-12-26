@@ -414,3 +414,44 @@ describe("the customer panel: permissions", () => {
     expect(seen).toEqual([clean, clean]);
   });
 });
+
+// B738: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md
+describe("what a customer spent, with tax", () => {
+  /** Sarah's panel with one done $100 job and an open one quoted $130. */
+  async function openTaxed(taxCents?: number | null) {
+    const tax = taxCents === undefined ? {} : { taxCents };
+    const items = [
+      openSarahJob(),
+      sarahJob({ amountCents: 10_000, start: "2026-12-17T16:00:00.000Z", ...tax }),
+    ].map((row) => ({ ...row, notes: null }));
+    const total = {
+      businessId: A,
+      jobs: 2,
+      amountCents: 10_000,
+      unpaidCents: 0,
+      // The totals leave the tax out or count it; they never say null.
+      ...(taxCents == null ? {} : { taxCents }),
+    };
+    api.answers.searchJobs = () => ok({ items, nextCursor: null, totals: [total] });
+    await openSarah();
+    const [open = "", done = ""] = jobRows("Jobs");
+    return {
+      spent: /Spent with you ?(\$[\d,.]+)/.exec(panelText())?.[1],
+      done: /\$[\d,.]+/.exec(done)?.[0],
+      open: /\$[\d,.]+/.exec(open)?.[0],
+    };
+  }
+
+  it('W13. Given a customer with taxed jobs, then "Spent with you" is the totals\' amount + tax, and a done job in the drawer shows $108.00', async () => {
+    const seen = await openTaxed(800);
+
+    expect(seen).toEqual({ spent: "$108.00", done: "$108.00", open: undefined });
+  });
+
+  it("W15. Given `taxCents` 0, null or left out, then the customer drawer reads exactly as today", async () => {
+    const seen = [];
+    for (const tax of [0, null, undefined]) seen.push(await openTaxed(tax));
+
+    expect(seen).toEqual(Array(3).fill({ spent: "$100.00", done: "$100.00", open: undefined }));
+  });
+});

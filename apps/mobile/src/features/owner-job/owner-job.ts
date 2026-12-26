@@ -13,8 +13,11 @@ import {
   formatTime,
   type JobDetail,
   type JobStatus,
+  jobCopyText,
   statusWord,
   taxPercentText,
+  typedPhone,
+  waitsForTech,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { ownerJobCloseRoute, ownerJobEditRoute } from "./routes";
@@ -37,7 +40,7 @@ export const techShareLine = (jobPercent: number | null, followPercent: number):
 export type JobHolder = "tech" | "owner" | "asking";
 
 export interface OwnerJobRow {
-  key: "status" | "price" | "tax" | "techShare";
+  key: "status" | "tech" | "price" | "tax" | "techShare";
   label: string;
   value: string;
   hint?: string;
@@ -45,10 +48,20 @@ export interface OwnerJobRow {
   opens?: boolean;
 }
 
+/** The person to go to and to call (B772); null without `customer.view`. */
+export interface OwnerJobContact {
+  /** Their name, else the phone number. */
+  title: string;
+  phone: string | null;
+  address: string | null;
+  /** The job as text to paste in a chat. */
+  all: string;
+}
+
 export interface OwnerJobView {
   header: string;
   jobType: string;
-  customerLine: string;
+  contact: OwnerJobContact | null;
   /** "Added by Dani Reyes · Today 2:10 PM" on a job a tech added (B438); else null. */
   addedLine: string | null;
   rows: OwnerJobRow[];
@@ -92,16 +105,43 @@ function addedLine({ timeline }: JobDetail, ctx: OwnerJobContext): string | null
 const rateLine = (rate: number) =>
   rate === 0 ? t("priced.noTax") : t("ownerJob.taxOnTop", { rate: taxPercentText(rate) });
 
+// No contact without customer.view: nothing shows rather than a guess.
+function contactOf(job: JobDetail, { timeZone }: OwnerJobContext): OwnerJobContact | null {
+  if (!job.customer) return null;
+  const { name, phone, address } = job.customer;
+  const { number, scheduledAt } = job;
+  return {
+    title: name ?? (phone ? typedPhone(phone) : t("ownerJob.customer")),
+    phone,
+    address,
+    all: jobCopyText({
+      jobType: job.jobType.name,
+      number,
+      scheduledAt,
+      timeZone,
+      name,
+      phone,
+      address,
+    }),
+  };
+}
+
+/** Who has the job (B770). A tech who was removed has no name any more. */
+const techLine = ({ status, techName }: JobDetail): string =>
+  techName ?? t(waitsForTech(status) ? "ownerJob.noTech" : "person.removed");
+
 export function ownerJobView(
   job: JobDetail,
   followPercent: number,
   ctx: OwnerJobContext,
   holder: JobHolder = "tech",
 ): OwnerJobView {
-  const customer = job.customer;
   const given = job.givenBack;
   const status = t(`status.${statusWord(job.status)}`);
-  const rows: OwnerJobRow[] = [{ key: "status", label: t("ownerJob.status"), value: status }];
+  const rows: OwnerJobRow[] = [
+    { key: "status", label: t("ownerJob.status"), value: status },
+    { key: "tech", label: t("ownerJob.tech"), value: techLine(job) },
+  ];
   if (job.quotedPriceCents !== null) {
     rows.push({
       key: "price",
@@ -130,10 +170,7 @@ export function ownerJobView(
         ? t("ownerJob.headerNoTime", { number: job.number })
         : t("ownerJob.header", { number: job.number, when: whenOf(job.scheduledAt, ctx) }),
     jobType: job.jobType.name,
-    // No contact without customer.view: the line shows nothing rather than a guess.
-    customerLine: customer
-      ? [customer.name, customer.address].filter((part) => part).join(" · ")
-      : "",
+    contact: contactOf(job, ctx),
     addedLine: addedLine(job, ctx),
     rows,
     givenBack: given && {

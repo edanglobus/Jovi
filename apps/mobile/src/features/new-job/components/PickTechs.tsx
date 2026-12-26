@@ -1,7 +1,7 @@
 // The Pick techs step (design owner-companion-new-job, Pick technicians / Selection, and
 // states-new-job, Pick technicians). Distance and "Off today" are left out: getFreeTechs has neither.
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { LegacyButton as Button, radius, space, textStyles, themed } from "@jovi/ui";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
 import { type PickRow, type PickStepView, pickButton } from "../pick-techs";
 
@@ -21,6 +21,7 @@ export function PickTechs(props: {
   onReload: () => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const { view } = props;
   const button = pickButton(props.ticked);
   return (
@@ -98,7 +99,7 @@ export function PickTechs(props: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   fill: { flex: 1 },
   header: {
     flexDirection: "row",
@@ -106,30 +107,30 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: space.xl,
     paddingVertical: space.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
-  title: { ...textStyles.title1, color: colors.ink },
+  title: { ...textStyles.title1, color: colors.legacy.ink },
   body: { padding: space.xl, gap: space.lg },
-  muted: { ...textStyles.footnote, color: colors.inkMuted },
+  muted: { ...textStyles.footnote, color: colors.legacy.inkMuted },
   state: {
     gap: space.sm,
     padding: space.xl,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
-  stateError: { backgroundColor: colors.dangerSoft },
-  stateTitle: { ...textStyles.headline, color: colors.ink },
+  stateError: { backgroundColor: colors.legacy.dangerSoft },
+  stateTitle: { ...textStyles.headline, color: colors.legacy.ink },
   card: {
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
     overflow: "hidden",
   },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg },
-  ticked: { backgroundColor: colors.accentSoft },
+  ticked: { backgroundColor: colors.legacy.accentSoft },
   // Same faded look as a disabled @jovi/ui Button.
   unavailable: { opacity: 0.45 },
   avatar: {
@@ -138,16 +139,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.full,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.legacy.accentSoft,
   },
-  initial: { ...textStyles.headline, color: colors.accent },
-  name: { ...textStyles.headline, color: colors.ink },
+  initial: { ...textStyles.headline, color: colors.legacy.accent },
+  name: { ...textStyles.headline, color: colors.legacy.ink },
   footer: {
     gap: space.sm,
     padding: space.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
     borderTopWidth: 1,
-    borderTopColor: colors.separator,
+    borderTopColor: colors.legacy.separator,
   },
-  banner: { ...textStyles.footnote, color: colors.danger, textAlign: "center" },
-});
+  banner: { ...textStyles.footnote, color: colors.legacy.danger, textAlign: "center" },
+}));

@@ -5,15 +5,15 @@ import { MAX_FIX_NOTE_CHARS } from "@jovi/shared";
 import {
   LegacyButton as Button,
   ChoiceChips,
-  colors,
   IconButton,
   radius,
   space,
   TextField,
   textStyles,
+  themed,
 } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useQuestionLine } from "../hooks/use-question-line";
@@ -26,6 +26,7 @@ export function QuestionLineScreen() {
 }
 
 function QuestionLine({ businessId, jobId }: { businessId: string; jobId: string }) {
+  const styles = useStyles();
   const router = useRouter();
   const { query, load, line, form, sending, failed, change, send } = useQuestionLine(
     businessId,
@@ -96,11 +97,11 @@ function QuestionLine({ businessId, jobId }: { businessId: string; jobId: string
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.lg },
   content: { padding: space.xl, gap: space.lg },
-  title: { ...textStyles.largeTitle, color: colors.ink },
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink },
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -108,12 +109,12 @@ const styles = StyleSheet.create({
     padding: space.xl,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   words: { flex: 1, gap: space.xs },
-  lineTitle: { ...textStyles.body, color: colors.ink },
-  amount: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
+  lineTitle: { ...textStyles.body, color: colors.legacy.ink },
+  amount: { ...textStyles.headline, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
   footer: { padding: space.xl },
-});
+}));

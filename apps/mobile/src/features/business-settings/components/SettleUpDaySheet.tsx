@@ -2,9 +2,9 @@
 // "This week closes / Then every", and Save. Words and rules come from ../settle-up-day.ts; the
 // pick and the save from ../hooks/use-settle-up-day.ts.
 import type { BusinessDetails } from "@jovi/shared";
-import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { Fragment } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSettleUpSave } from "../hooks/use-settle-up-day";
 import { type SettleUpSaveOutcome, settleUpSheet } from "../settle-up-day";
@@ -17,6 +17,7 @@ export function SettleUpDaySheet({
   /** The sheet is done: saved, unchanged or no longer allowed (then the page says so). */
   onClose: (done?: SettleUpSaveOutcome) => void;
 }) {
+  const styles = useStyles();
   const day = useSettleUpSave(business.id, business.settleUp.weekday);
   const sheet = settleUpSheet({
     saved: business.settleUp,
@@ -93,26 +94,26 @@ export function SettleUpDaySheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     maxHeight: "85%",
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   content: { gap: space.lg, padding: space.xl },
-  title: { ...textStyles.title2, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
   list: {
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.separator,
+    borderColor: colors.legacy.separator,
     overflow: "hidden",
   },
-  separator: { height: 1, backgroundColor: colors.separator },
+  separator: { height: 1, backgroundColor: colors.legacy.separator },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -121,14 +122,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   rowText: { flex: 1, gap: space.xs },
-  name: { ...textStyles.body, color: colors.ink },
-  hint: { ...textStyles.footnote, color: colors.inkMuted },
-  check: { ...textStyles.headline, color: colors.accent },
+  name: { ...textStyles.body, color: colors.legacy.ink },
+  hint: { ...textStyles.footnote, color: colors.legacy.inkMuted },
+  check: { ...textStyles.headline, color: colors.legacy.accent },
   summary: {
     gap: space.sm,
     padding: space.lg,
     borderRadius: radius.lg,
-    backgroundColor: colors.soft,
+    backgroundColor: colors.legacy.soft,
   },
   summaryRow: { flexDirection: "row", justifyContent: "space-between", gap: space.md },
-});
+}));

@@ -19,7 +19,7 @@ import {
   QueryObserver,
 } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getStartedOptions, getStartedView, hideFlow } from "./get-started";
+import { getStartedOptions, getStartedView, hideFlow, mayShowGetStarted } from "./get-started";
 
 // The app has no @types/node, so type just the fs calls we use.
 interface Fs {
@@ -567,5 +567,29 @@ describe("Kept", () => {
     ]);
     expect(read("../../app/job-types/[businessId].tsx")).toMatch(/<JobTypesScreen\b/);
     expect(read("../../app/team/invite/[businessId].tsx")).toMatch(/<InviteScreen\b/);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Background, B676): never two mascots.
+describe("whether the card shows, or may soon", () => {
+  const says = (
+    data: GetStarted | undefined,
+    errorCode: string | null = null,
+    held = businesses(),
+  ) => mayShowGetStarted({ data, errorCode }, A, held);
+
+  it("Given an owner, then yes while it is read and while it shows, no once hidden or when the read failed", () => {
+    const answers = [
+      says(undefined),
+      says(checklist(TWO_DONE)),
+      says({ ...checklist(TWO_DONE), show: false }),
+      says(undefined, "internal_error"),
+    ];
+
+    expect(answers).toEqual([true, true, false, false]);
+  });
+
+  it("Given someone who never gets the card, then no", () => {
+    expect(says(undefined, null, without("business.manage"))).toBe(false);
   });
 });
