@@ -8,5 +8,5 @@ Spec approved by: Edan (V0 acceptance, derived by autopilot) on 2026-12-26
 - [x] 3. `OwnerJobScreen`, with the color name in `give-back-icon.test.ts`; `OwnerJobCloseScreen`
 - [x] 4. `BottomSheet`, `JobTypeSheet`, `TechShareSheet`; `OwnerJobEditScreen` on `EditPage`
 - [x] 5. `HelpScreen`, `ContactCard`
-- [ ] 6. Measure the bundle against the base, iOS and Android; look at each page at 320 wide
+- [x] 6. Measure the bundle against the base, iOS and Android; look at each page at 320 wide
 - [ ] 7. `pnpm verify` green, reviews, PR ready
