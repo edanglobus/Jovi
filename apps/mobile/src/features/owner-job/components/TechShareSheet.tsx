@@ -2,19 +2,11 @@
 // job with a whole percent stepper (ShareChoices), the API's money card and Save share. Words and rules come from
 // ../tech-share.ts; the pick and the save from ../hooks/use-tech-share.ts.
 import type { JobPercentPreview } from "@jovi/shared";
-import {
-  LegacyButton as Button,
-  colors,
-  radius,
-  ShareChoices,
-  StateCard,
-  space,
-  textStyles,
-} from "@jovi/ui";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Button, Card, FormNote, MoneyLines, ShareChoices } from "@jovi/ui";
 import { t } from "../../../i18n";
 import { useTechShare } from "../hooks/use-tech-share";
 import { techShareSheet } from "../tech-share";
+import { BottomSheet } from "./BottomSheet";
 
 export function TechShareSheet({
   businessId,
@@ -40,81 +32,43 @@ export function TechShareSheet({
   };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("ownerJob.share.close")}
-        style={styles.shade}
-        onPress={onClose}
+    <BottomSheet
+      title={sheet.title}
+      line={sheet.body}
+      closeLabel={t("ownerJob.share.close")}
+      onClose={onClose}
+    >
+      <ShareChoices
+        follow={sheet.defaultChoice}
+        custom={sheet.customChoice}
+        onPick={(choice) =>
+          share.choose(
+            choice === "follow"
+              ? { kind: "default" }
+              : { kind: "custom", percent: sheet.customChoice.percent },
+          )
+        }
+        onStep={share.step}
       />
-      <View style={styles.sheet}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {sheet.title}
-          </Text>
-          <Text style={styles.muted}>{sheet.body}</Text>
-          <ShareChoices
-            follow={sheet.defaultChoice}
-            custom={sheet.customChoice}
-            onPick={(choice) =>
-              share.choose(
-                choice === "follow"
-                  ? { kind: "default" }
-                  : { kind: "custom", percent: sheet.customChoice.percent },
-              )
-            }
-            onStep={share.step}
+      {sheet.money ? (
+        <Card>
+          <MoneyLines
+            lines={sheet.money.lines.map((line, index) => ({
+              ...line,
+              key: line.label,
+              ...(index === 0 && { look: "quiet" }),
+            }))}
           />
-          {sheet.money ? (
-            <View style={styles.money}>
-              {sheet.money.lines.map((line, index) => (
-                <View key={line.label} style={styles.moneyRow}>
-                  <Text style={index === 1 ? styles.body : styles.muted}>{line.label}</Text>
-                  <Text style={styles.headline}>{line.amount}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          {outcome && !outcome.closes ? (
-            <StateCard
-              inline
-              tone={outcome.kind === "offline" ? "warning" : "danger"}
-              title={outcome.text}
-            />
-          ) : null}
-          <Button
-            variant="accent"
-            label={sheet.save.label}
-            disabled={!sheet.save.on}
-            loading={share.saving}
-            onPress={() => void save()}
-          />
-        </ScrollView>
-      </View>
-    </Modal>
+        </Card>
+      ) : null}
+      {outcome && !outcome.closes ? (
+        <FormNote announce tone={outcome.kind === "failed" ? "error" : "neutral"}>
+          {outcome.text}
+        </FormNote>
+      ) : null}
+      <Button disabled={!sheet.save.on} loading={share.saving} onPress={() => void save()}>
+        {sheet.save.label}
+      </Button>
+    </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  shade: { flex: 1 },
-  sheet: {
-    maxHeight: "85%",
-    borderTopStartRadius: radius.xl,
-    borderTopEndRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
-  },
-  content: { gap: space.lg, padding: space.xl },
-  title: { ...textStyles.title2, color: colors.ink },
-  headline: { ...textStyles.headline, color: colors.ink },
-  body: { ...textStyles.body, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  money: {
-    gap: space.sm,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.background,
-  },
-  moneyRow: { flexDirection: "row", justifyContent: "space-between", gap: space.md },
-});

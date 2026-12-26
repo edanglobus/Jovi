@@ -1,13 +1,5 @@
-import {
-  colors,
-  DisclosureRow,
-  FormNote,
-  GroupCard,
-  IconButton,
-  ListRow,
-  space,
-  textStyles,
-} from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { DisclosureRow, FormNote, GroupCard, IconButton, ListRow, PageSection } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -23,18 +15,15 @@ function About({
   onLegal,
 }: Pick<HelpView, "legal" | "legalFailed" | "version"> & { onLegal: (url: string) => void }) {
   return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>
-        {t("me.help.about")}
-      </Text>
+    <PageSection title={t("me.help.about")}>
       <GroupCard>
         {legal.map(({ label, url }) => (
           <ListRow key={url} title={label} onPress={() => onLegal(url)} />
         ))}
-        <ListRow title={t("me.help.version")} end={<Text style={styles.version}>{version}</Text>} />
+        <ListRow title={t("me.help.version")} value={version} />
       </GroupCard>
       {legalFailed ? <FormNote tone="error">{legalFailed}</FormNote> : null}
-    </View>
+    </PageSection>
   );
 }
 
@@ -69,16 +58,13 @@ export function HelpScreen() {
             onText={setText}
             onSend={() => void send()}
           />
-          <View style={styles.section}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              {t("me.help.questions")}
-            </Text>
+          <PageSection title={t("me.help.questions")}>
             <GroupCard>
               {view.questions.map(({ key, question, answer }) => (
                 <DisclosureRow key={key} question={question} answer={answer} />
               ))}
             </GroupCard>
-          </View>
+          </PageSection>
           <About
             legal={view.legal}
             legalFailed={view.legalFailed}
@@ -91,19 +77,18 @@ export function HelpScreen() {
   );
 }
 
+const { bg, text } = tokens.color.semantic;
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: bg.page },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
+    paddingHorizontal: tokens.space[4],
+    paddingTop: tokens.space[3],
   },
   // The same on both sides, so the title sits in the middle.
   side: { flex: 1, flexDirection: "row" },
-  title: { ...textStyles.headline, color: colors.ink },
-  content: { gap: space.xl, padding: space.lg },
-  section: { gap: space.sm },
-  sectionTitle: { ...textStyles.subhead, color: colors.inkMuted },
-  version: { ...textStyles.body, color: colors.inkMuted },
+  title: { ...tokens.text.title, color: text.primary },
+  content: { gap: tokens.space[5], padding: tokens.space[4] },
 });

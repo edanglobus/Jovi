@@ -1,15 +1,16 @@
 // One job type in the side panel (B475, design v4/onboarding/web-settings-job-type-open), or a new one.
+import type { JobTypeLineCode } from "@jovi/shared";
 import { Button, Dialog, Drawer, DrawerNote, Input, TextLink } from "@jovi/ui/web";
 import { type ReactNode, useId } from "react";
-import { type TextKey, t } from "../../../i18n";
-import { lineText } from "../../ui";
+import { t } from "../../../i18n";
+import { FAILURE_WORDS, lineText } from "../../ui";
 import type { JobTypePanelState } from "../hooks/use-job-type-panel";
 import type { JobTypesReads } from "../hooks/use-job-types";
 
 type Panel = NonNullable<JobTypePanelState["panel"]>;
 type PartProps = { state: JobTypePanelState; panel: Panel };
 
-const words = (line: TextKey | undefined) => line && lineText(line);
+const words = (line: JobTypeLineCode | undefined) => line && lineText(line);
 
 function Line({ id, error, hint }: { id: string; error?: string | undefined; hint: string }) {
   return (
@@ -190,7 +191,7 @@ function StopOffering({ state, panel }: PartProps) {
         </p>
         {stopCheck?.failure ? (
           <p role="alert" className="job-type-line" data-wrong="">
-            {t(stopCheck.failure)}
+            {t(FAILURE_WORDS[stopCheck.failure])}
           </p>
         ) : null}
       </Dialog>
@@ -257,7 +258,7 @@ export function JobTypePanel({
         {seesShare ? <SharePart state={state} panel={panel} reads={reads} /> : null}
         {panel.failure ? (
           <p role="alert" className="job-type-line" data-wrong="">
-            {t(panel.failure)}
+            {t(FAILURE_WORDS[panel.failure])}
           </p>
         ) : null}
       </form>

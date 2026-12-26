@@ -16,7 +16,12 @@ vi.mock("../shell", () => ({
 // The real `useBoards` hears when the app comes to the front, which draws Today again.
 vi.mock("../board", () => ({ boardBusinesses: () => [], useBoards: () => [] }));
 vi.mock("../my-schedule", () => ({ hasScheduleRow: () => false }));
-vi.mock("../team", () => ({ JoinTeamCard: () => null, PendingJoin: () => null }));
+vi.mock("../team", () => ({
+  JoinTeamCard: () => null,
+  PendingJoin: () => null,
+  usePendingJoin: () => ({ isOpen: false }),
+}));
+vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
 vi.mock("../tech-job", () => ({
   acceptsJobs: () => false,
   useTechDay: () => ({ problem: null }),

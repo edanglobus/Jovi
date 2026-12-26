@@ -1,17 +1,7 @@
-// Settings, Job types (B475) in words: what a row says and the checks of the panel. The save is
-// `features/ui`'s. The share is money: "Business default" only when the API said there is no own share.
+// Settings, Job types (B475) in words: what a row says. The checks and the save are shared
+// (`@jovi/shared`). The share is money: "Business default" only when the API said there is no own share.
 import type { JobTypePercent } from "@jovi/shared";
 import { t } from "../../i18n";
-import {
-  type JobTypeLines,
-  nameLine,
-  percentOfText,
-  percentText,
-  priceLine,
-  priceText,
-  type SavedJobType,
-  type TypedJobType,
-} from "../ui";
 
 /** `percent` of the default is undefined while only that number is missing. */
 export type Share =
@@ -49,24 +39,4 @@ export function cardShareText(share: Share): string {
   return bottom === undefined
     ? t("settings.jobTypes.cardShareOnly", { kind: top })
     : t("settings.jobTypes.cardShare", { share: top, kind: bottom });
-}
-
-export const typedOf = ({ jobType, percent }: SavedJobType): TypedJobType => ({
-  name: jobType?.name ?? "",
-  min: priceText(jobType?.priceMinCents ?? null),
-  max: priceText(jobType?.priceMaxCents ?? null),
-  isOwnShare: typeof percent === "number",
-  percent: percentText(percent ?? null),
-});
-
-/** The lines under the fields. Empty means send. */
-export function linesOf(typed: TypedJobType): JobTypeLines {
-  const name = nameLine(typed.name);
-  const price = priceLine(typed);
-  const isPercentWrong = typed.isOwnShare && typeof percentOfText(typed.percent) !== "number";
-  return {
-    ...(name && { name }),
-    ...(price && { price }),
-    ...(isPercentWrong && { percent: "settings.jobTypes.percentWrong" as const }),
-  };
 }
