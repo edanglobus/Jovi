@@ -425,7 +425,8 @@ branch `develop`. If dev moves to a new Postgres major, change `PG_MAJOR` and th
 together. Locally: `pnpm test:restore` (seeded data, needs Postgres 16 + pgTAP like `test:db`).
 `restore.sh` ends with
 `erased.sh apply`, so every restore test erases listed customers again (`re-erase: <n> erased
-again`) and the check's `erased` line proves they hold no personal data.
+again`) and the check's `erased` line proves they hold no personal data and no
+open job (B742).
 
 ## Restore runbook
 

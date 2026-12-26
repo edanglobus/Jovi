@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { type ApiError, defineRoute, type PermissionKey } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
@@ -54,8 +55,10 @@ const verify = async (token: string): Promise<Caller> => ({
 function setup(answer: (input: unknown) => unknown = (input) => input) {
   const app = new Hono<AppEnv>();
   const ran: unknown[] = [];
-  app.use(requestContext(createLogger("fatal")));
-  app.onError(createErrorHandler(createFakeErrorReporter()));
+  const lines: string[] = [];
+  const reporter = createFakeErrorReporter();
+  app.use(requestContext(createLogger("debug", {}, (line) => lines.push(line))));
+  app.onError(createErrorHandler(reporter));
   app.use("/v1/*", auth(verify));
   mountRoute(app, closeJob, ({ params, query, body, idempotencyKey, caller }) => {
     assertCan(caller, BUSINESS, "job.close");
@@ -79,7 +82,7 @@ function setup(answer: (input: unknown) => unknown = (input) => input) {
         ...(key ? { "idempotency-key": key } : {}),
       },
     });
-  return { call, ran };
+  return { call, ran, lines, captured: reporter.captured };
 }
 
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
@@ -215,6 +218,89 @@ describe("mounting a route", () => {
     expect([created.status, deleted.status]).toEqual([201, 204]);
     expect(await deleted.text()).toBe("");
     expect(ran).toContain("deleted");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1810-unreadable-answers
+describe("whose mistake a zod error is (B742)", () => {
+  it("Given a typed route whose own data fails a zod check, when it runs, then the answer is 500 `internal_error` and it is reported once, as before", async () => {
+    const { call, captured } = setup(() => z.object({ id: z.uuid() }).parse({ id: "bad row" }));
+
+    const response = await call(`/v1/jobs/${JOB}/close`);
+
+    expect(response.status).toBe(500);
+    const error = await errorOf(response);
+    expect(error).toMatchObject({ code: "internal_error", message: "Something went wrong" });
+    expect(error).not.toHaveProperty("details");
+    expect(captured).toHaveLength(1);
+  });
+
+  it('Given wrong params, query or body on a typed route, when it is called, then the answer is still 400 `validation_failed` "Check the fields" with the same `details`, the handler does not run and nothing is reported', async () => {
+    const { call, ran, captured } = setup();
+    const answers = [
+      await call("/v1/jobs/not-a-uuid/close"),
+      await call(`/v1/jobs/${JOB}/close?dryRun=maybe`),
+      await call(`/v1/jobs/${JOB}/close`, { body: '{"amountCents":-1}' }),
+    ];
+
+    const seen = [];
+    for (const response of answers) {
+      const { code, message, details } = await errorOf(response);
+      seen.push({ status: response.status, code, message, details });
+    }
+
+    const refused = { status: 400, code: "validation_failed", message: "Check the fields" };
+    expect(seen).toEqual([
+      { ...refused, details: [{ path: "jobId", message: "Invalid UUID" }] },
+      {
+        ...refused,
+        details: [{ path: "dryRun", message: 'Invalid option: expected one of "yes"|"no"' }],
+      },
+      {
+        ...refused,
+        details: [{ path: "amountCents", message: "Too small: expected number to be >=0" }],
+      },
+    ]);
+    expect(ran).toEqual([]);
+    expect(captured).toEqual([]);
+  });
+
+  it("Given an answer outside its contract, with a name as a record key, when it is logged and reported, then neither holds the name", async () => {
+    const listPrices = defineRoute({
+      ...deleteNote,
+      id: "listPrices",
+      method: "get",
+      path: "/v1/prices/{noteId}",
+      response: {
+        status: 200,
+        schema: z.object({ prices: z.record(z.string(), z.number()) }),
+      },
+    });
+    const lines: string[] = [];
+    const reporter = createFakeErrorReporter();
+    const app = new Hono<AppEnv>();
+    app.use(requestContext(createLogger("debug", {}, (line) => lines.push(line))));
+    app.onError(createErrorHandler(reporter));
+    app.use("/v1/*", auth(verify));
+    mountRoute(app, listPrices, ({ caller }) => {
+      assertMember(caller, BUSINESS);
+      return { prices: { "Maria Lopez": "x" } } as never;
+    });
+
+    const response = await app.request("/v1/prices/n1", {
+      headers: { authorization: "Bearer job.close" },
+    });
+
+    expect(response.status).toBe(500);
+    expect(reporter.captured).toHaveLength(1);
+    const reported = inspect(reporter.captured[0]?.error, {
+      depth: Number.POSITIVE_INFINITY,
+      showHidden: true,
+    });
+    for (const text of [reported, lines.join()]) {
+      expect(text).toContain("prices.*");
+      expect(text).not.toMatch(/Maria|Lopez/);
+    }
   });
 });
 

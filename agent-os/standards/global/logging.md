@@ -22,7 +22,7 @@ Logs answer "what happened to this request, for this business?" in seconds. Code
   raw URLs with query strings. Log ids instead (`customerId`). `redact()` is a safety net for
   known keys, not permission to pass personal data
 - Log errors as a field: `logger.error("sms send failed", { error })`. The logger keeps name,
-  message, stack, code and cause
+  message, stack, code and cause. A `ZodError` in it says only where and what kind (`platform/safe-error.ts`)
 - Every request gets `requestId` (from `x-request-id`, else the Cloud Run trace id). It is sent
   back in the `x-request-id` header and in every error body, so a support case maps to logs
 - Logs link to Cloud Run traces via `logging.googleapis.com/trace` (set `GCP_PROJECT_ID`)

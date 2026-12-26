@@ -346,6 +346,24 @@ describe("estimate page: decided, closed or not ours", () => {
     expect(db.calls).toEqual([]);
   });
 
+  // B742. Spec: agent-os/specs/2026-12-26-1810-unreadable-answers
+  it.each([
+    ["opened", { page: found({ totalCents: "a lot" }) }, (app: App) => open(app)],
+    ["answered", { page: found({ totalCents: "a lot" }) }, (app: App) => press(app, "approved")],
+    ["answered, and the decision", { decide: "maybe" }, (app: App) => press(app, "approved")],
+  ])(
+    "Given the estimate page (%s), when the database answers something its repo can't read, then it answers 500 and it is reported once",
+    async (_how, world, send) => {
+      const { app, captured } = setup(world);
+
+      const { status, html } = await send(app);
+
+      expect(status).toBe(500);
+      expect(JSON.parse(html).error.code).toBe("internal_error");
+      expect(captured).toHaveLength(1);
+    },
+  );
+
   it("Given the database is down, when the page is opened or answered, then it answers a 503 page: opened, that nothing changed; answered, to open the link again to see if the answer was saved", async () => {
     const { app } = setup({ dbDown: true });
 

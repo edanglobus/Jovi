@@ -45,6 +45,8 @@ const removeAnswer = z
   .object({ outcome: z.enum(["removed", "none", "not_found"]) })
   .transform(({ outcome }) => outcome);
 
+const targetRow = z.object({ path: z.string().nullable() }).optional();
+
 export function createLogosRepo(db: Db): LogosRepo {
   const answer = <T>(userId: string, text: string, params: unknown[], schema: z.ZodType<T>) =>
     db.asCaller(userId, async (query) => {
@@ -72,10 +74,11 @@ export function createLogosRepo(db: Db): LogosRepo {
       answer(userId, "select files.remove_logo($1) as answer", [businessId], removeAnswer),
     target: (businessId, logoId) =>
       db.asSystem(async (query) => {
-        const [row] = await query<{ path: string | null }>(
-          "select files.logo_target($1, $2) as path",
-          [businessId, logoId],
-        );
+        const [answered] = await query("select files.logo_target($1, $2) as path", [
+          businessId,
+          logoId,
+        ]);
+        const row = targetRow.parse(answered);
         return row?.path ? { bucket: "logos", path: row.path } : null;
       }),
   };
