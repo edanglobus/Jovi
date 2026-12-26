@@ -23,7 +23,7 @@ with no login out of `identity.memberships`; the database should.
 ## The timer
 
 `identity.erase_closed_outside_techs(max_rows integer) returns integer` (how many). Granted to no one, not a definer: pg_cron runs it as the owner.
-Cron job `erase-closed-outside-techs`, `11 4 * * *`, 500 a night, oldest close first; the rest go the next night.
+Cron job `erase-closed-outside-techs`, `11 4 * * *`, 500 erased a night, oldest close first; the rest go the next night.
 
 1. Picks people with `outside_techs.deleted_at` null in a business with `businesses.deleted_at <= now() - interval '30 days'`.
    The time on the business counts, not `identity.closed_businesses`: that list keeps the first close, and an undo empties the first one
@@ -31,6 +31,8 @@ Cron job `erase-closed-outside-techs`, `11 4 * * *`, 500 a night, oldest close f
    An undo that commits first is seen; one that comes later waits. Lock order after that as today: person, job, offer, link
 3. For each: `identity.erase_outside_tech_data(business, person, now())`, the one erase of today, not copied and not changed. Then one
    `team.erase` audit row, ids only, as `remove_outside_tech` writes, with no actor
+4. An erase that fails is undone for that person only and doesn't count in the 500, so it never stops the others. It is tried again
+   each night and leaves a warning in the database log: the two ids and the SQLSTATE, never the message (it can hold a name)
 
 No check of open jobs or balance as in `remove_outside_tech`: the close refused both already, and nobody could settle them now.
 
@@ -52,7 +54,7 @@ comes first, then the erase, by time. The timer also runs in a restored copy tha
 
 `memberships_login_fkey`: `identity.memberships (user_id)` to `identity.users (login_id)`. `login_id` is the id of a person who logs
 in and null for one who doesn't, so an insert or update with an outside tech is refused (23503). It is in the database, so it holds for
-`service_role` and definers too.
+`service_role` and definers too. `on delete restrict`: nothing deletes a person.
 
 - `memberships_user_id_fkey` stays: ADR 0024 keeps every key to `identity.users (id)`. `memberships_user` already indexes the column
 - It can't fail on rows of today: every person of a membership has `has_login` true, and `has_login` never changes
@@ -64,9 +66,9 @@ in and null for one who doesn't, so an insert or update with an outside tech is 
 
 | File                                          | What                                                    |
 | --------------------------------------------- | ------------------------------------------------------- |
-| `20261227090000_membership_needs_login.sql`   | The key, `not valid`: already holds for new rows        |
-| `20261227090100_membership_login_checked.sql` | `validate constraint`                                   |
-| `20261227090200_closed_outside_techs.sql`     | The function, `revoke` from every role, `cron.schedule` |
+| `20261227140000_membership_needs_login.sql`   | The key, `not valid`: already holds for new rows        |
+| `20261227140100_membership_login_checked.sql` | `validate constraint`                                   |
+| `20261227140200_closed_outside_techs.sql`     | The function, `revoke` from every role, `cron.schedule` |
 
 No table, column or policy is added. `dispatch.job_links` and `dispatch.job_offers` keep their shape (B654, #972, works on them); the erase only
 writes rows there through `dispatch.end_links_of`, as today. No API route, no screen.
@@ -74,6 +76,10 @@ writes rows there through `dispatch.end_links_of`, as today. No API route, no sc
 
 ## For later rows
 
-- **B387** (undo): only within the 30 days. It sets `businesses.deleted_at` to null, which alone stops the timer
+- **B387** (undo): only within the 30 days. It sets `businesses.deleted_at` to null, which stops the timer. That is not enough for a restore:
+  `identity.closed_businesses` still lists the close, so `platform.re_erase()` closes the business again, with the first close
+  time. That time can be over 30 days old, and then the timer erases the names the same night. So the undo must also take the
+  close off the replay. The list is append-only and keeps only the first close of a business, so B387 must change it to know an
+  undo and a later close
 - **B654** already ends the link of a closed business at once (its `b654.md`), so nobody works on a job there in the 30 days
 - **B660** (joining): the joined person's old row is erased the same way; their account is their own

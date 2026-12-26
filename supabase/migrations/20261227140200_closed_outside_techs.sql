@@ -19,8 +19,10 @@ begin
       join identity.businesses b on b.id = o.business_id
      where o.deleted_at is null and b.deleted_at <= now() - keep
      order by b.deleted_at, o.id
-     limit erase_closed_outside_techs.max_rows
   loop
+    -- Counts the erased ones, not a limit on the read: people whose erase fails every night take no room.
+    exit when erased >= erase_closed_outside_techs.max_rows;
+
     -- Read both again under the lock: the business may be open again, or the person gone.
     -- A row someone holds waits for the next night.
     perform 1 from identity.businesses b
@@ -32,11 +34,17 @@ begin
        for update skip locked;
     continue when not found;
 
-    perform identity.erase_outside_tech_data(one.business_id, one.user_id, now());
-    -- Ids only (ADR 0011), as identity.remove_outside_tech. No actor: a timer did it.
-    perform audit.record(one.business_id, null, 'team.erase', 'identity.erased_members', one.user_id,
-                         null, null, null);
-    erased := erased + 1;
+    -- One person's failure undoes only their own erase, and they are tried again the next night.
+    begin
+      perform identity.erase_outside_tech_data(one.business_id, one.user_id, now());
+      -- Ids only (ADR 0011), as identity.remove_outside_tech. No actor: a timer did it.
+      perform audit.record(one.business_id, null, 'team.erase', 'identity.erased_members', one.user_id,
+                           null, null, null);
+      erased := erased + 1;
+    exception when others then
+      -- The SQLSTATE only: the message can hold a name or a phone.
+      raise warning 'outside tech % of closed business % was not erased: %', one.user_id, one.business_id, sqlstate;
+    end;
   end loop;
   return erased;
 end

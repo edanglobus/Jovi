@@ -1,7 +1,7 @@
 # Acceptance: outside techs of a closed business are erased (B714)
 
 Each line is one test, same words. pgTAP: `closed_outside_techs.sql` for the timer, `people_without_a_login.sql` for the key. The
-restore lines are in `outside_techs_re_erase.sql`. Otis is an outside tech of Key Pro, which closed. Nell is one of Best Locks, which is open.
+restore lines are in `outside_techs_re_erase.sql`. Two sessions and the log: `outside-techs.repo.db.test.ts`. Otis is an outside tech of Key Pro, which closed. Nell is one of Best Locks, which is open.
 
 ## The timer
 
@@ -16,6 +16,9 @@ restore lines are in `outside_techs_re_erase.sql`. Otis is an outside tech of Ke
 - [x] Given Key Pro closed, was opened again and closed again 5 days ago, when the timer runs, then Otis keeps his name and phone
 - [x] Given Key Pro was opened again before the 30 days, when the timer runs after them, then Otis keeps his name and phone
 - [x] Given three people to erase, when the timer runs with room for two, then it answers 2, and the next run answers 1
+- [x] Given the erase of one person always fails, when the timer runs with room for one, then the next person is erased, the failed one is not counted and nothing is written for them
+- [x] Given the erase of one person fails, when the timer runs, then a warning has the ids and the SQLSTATE, and no name or phone
+- [x] Given a business is being opened again and that is not committed, when the timer runs, then it does not wait, skips that business and the name stays, also after the commit
 - [x] Given the migrations ran, when `cron.job` is read, then `erase-closed-outside-techs` is there once and runs each night
 
 ## Two businesses

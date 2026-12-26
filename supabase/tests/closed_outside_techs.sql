@@ -5,7 +5,7 @@
 -- exists its answer is 42883, so each line fails by itself.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(19);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b714 closed ' || name)::uuid $$;
@@ -301,6 +301,30 @@ select is(
              (select count(*) from identity.outside_techs where business_id in (pg_temp.id('a'), pg_temp.id('c')) and name is not null) as names_left$$),
   '{"runs": "2, 1", "otis_after_first": "Otis +15557149001 live", "names_left": 0}',
   'Given three people to erase, when the timer runs with room for two, then it answers 2, and the next run answers 1'
+);
+
+-- Old Town closed first, so Cal is the first one each night, and the only one there is room for.
+create function pg_temp.refuse_cal() returns trigger language plpgsql as $$
+begin
+  if old.name = 'Cal' and new.name is null then
+    raise exception 'Cal stays';
+  end if;
+  return new;
+end
+$$;
+create function pg_temp.break_cal() returns void language plpgsql as $$
+begin
+  create trigger refuse_cal before update on identity.outside_techs for each row execute function pg_temp.refuse_cal();
+end
+$$;
+select is(
+  pg_temp.story(array['pg_temp.break_cal()', $$pg_temp.save('c', 'Cal', '+15557149003')$$, $$pg_temp.close('c', '40 days')$$,
+                      $$pg_temp.close('a', '31 days')$$, 'pg_temp.keep()', 'pg_temp.timer(1)', 'pg_temp.timer(1)', 'pg_temp.compare()'],
+    $$select pg_temp.answers() as runs, pg_temp.person(pg_temp.otis()) as otis, pg_temp.person(c.user_id) as cal,
+             pg_temp.written_about(c.user_id) as written_about_cal
+        from identity.outside_techs c where c.business_id = pg_temp.id('c')$$),
+  '{"runs": "1, 0", "otis": "- - erased", "cal": "Cal +15557149003 live", "written_about_cal": 0}',
+  'Given the erase of one person always fails, when the timer runs with room for one, then the next person is erased, the failed one is not counted and nothing is written for them'
 );
 
 -- The command of the job is run too, as pg_cron would.

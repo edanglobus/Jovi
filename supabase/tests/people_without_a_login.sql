@@ -270,7 +270,7 @@ select results_eq(
   $$select conname::text collate "default", convalidated, pg_get_constraintdef(oid) from pg_constraint
      where conrelid = 'identity.memberships'::regclass and conname in ('memberships_login_fkey', 'memberships_user_id_fkey')
      order by conname$$,
-  $$values ('memberships_login_fkey', true, 'FOREIGN KEY (user_id) REFERENCES identity.users(login_id)'),
+  $$values ('memberships_login_fkey', true, 'FOREIGN KEY (user_id) REFERENCES identity.users(login_id) ON DELETE RESTRICT'),
            ('memberships_user_id_fkey', true, 'FOREIGN KEY (user_id) REFERENCES identity.users(id)')$$,
   'Given the keys, when `pg_constraint` is read, then `memberships_login_fkey` is validated and `memberships_user_id_fkey` is still there'
 );
