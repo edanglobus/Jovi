@@ -195,16 +195,15 @@ describe("the customer panel", () => {
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
-  it("Given a job in each status, when a customer's drawer shows it, then it has its shared word and dot", async () => {
-    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
-    for (const status of STATUSES) {
+  it.each(STATUSES)(
+    "Given a job in each status, when a customer's drawer shows it, then it has its shared word and dot (%s)",
+    async (status) => {
       world.jobs = [openSarahJob({ status })];
       await openSarah();
-      seen[status] = badgeIn(section("Jobs")?.querySelector("li"));
-    }
 
-    expect(seen).toEqual(STATUS_BADGES);
-  });
+      expect(badgeIn(section("Jobs")?.querySelector("li"))).toEqual(STATUS_BADGES[status]);
+    },
+  );
 
   it("Given more jobs than one page, when Show more jobs is pressed, then the next page is added; if it fails, the rows stay with Try again", async () => {
     world.jobs = manySarahJobs(30);

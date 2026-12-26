@@ -76,13 +76,16 @@ async function openForm(parts: Partial<JobDetail> = {}) {
 }
 
 describe("tax in Close the job", () => {
-  it("Given a job with a rate, when the form opens, then Tax starts with it; without one it starts with the business's saved rate, and the business is asked only then", async () => {
+  it("Given a job with a rate, when the form opens, then Tax starts with it, and the business's saved rate is not asked", async () => {
     await openForm({ taxBasisPoints: 825 });
-    const own = { tax: field("Tax")?.value, asks: sentTo("getBusinessTaxRate").length };
 
+    expect(field("Tax")?.value).toBe("8.25%");
+    expect(sentTo("getBusinessTaxRate")).toHaveLength(0);
+  });
+
+  it("Given a job without a rate, when the form opens, then Tax starts with the business's saved rate", async () => {
     await openForm({ taxBasisPoints: null });
 
-    expect(own).toEqual({ tax: "8.25%", asks: 0 });
     expect(field("Tax")?.value).toBe("7%");
   });
 

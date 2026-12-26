@@ -51,8 +51,9 @@ const WAYS = ["Cash", "Card", "Check", "Zelle", "Venmo"];
 const paid = () => invoice({ status: "paid" });
 
 describe("mark as paid and undo", () => {
-  it("Given an unpaid invoice, when Mark as paid is pressed, then a check shows the number and total, says it charges nothing and changes no split, and Confirm is off until Cash, Card, Check, Zelle or Venmo is picked; nothing is sent before Confirm", async () => {
-    for (const way of WAYS) {
+  it.each(WAYS)(
+    "Given an unpaid invoice, when Mark as paid is pressed, then a check shows the number and total, says it charges nothing and changes no split, and Confirm is off until %s is picked; nothing is sent before Confirm",
+    async (way) => {
       await openWith(InvoicePage, invoice());
 
       await press(button("Mark as paid"));
@@ -65,8 +66,8 @@ describe("mark as paid and undo", () => {
       await pickWay(way);
       expect(inCheck("Confirm")?.disabled).toBe(false);
       expect(invoiceWrites()).toEqual([]);
-    }
-  });
+    },
+  );
 
   it("Given the check is confirmed, when `payInvoice` answers, then the body holds the way picked and the page shows Paid with it", async () => {
     await openWith(InvoicePage, invoice());

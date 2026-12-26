@@ -20,7 +20,6 @@ import {
   ok,
   open,
   openButton,
-  openFresh,
   page,
   press,
   renderAgain,
@@ -102,16 +101,22 @@ describe("Mark paid: the check", () => {
     expect(api.sent).toHaveLength(before);
   });
 
-  it("Given the check, then Confirm is off until Cash, Card, Check, Zelle or Venmo is picked, and while offline; Cancel sends nothing", async () => {
-    for (const way of WAYS) {
-      await openFresh(<JobsPage />);
-      await pressMarkPaid(GRACE);
-      expect(inCheck("Confirm")?.disabled, way).toBe(true);
+  it.each(WAYS)("Given the check, then Confirm is off until %s is picked", async (way) => {
+    await open(<JobsPage />);
+    await pressMarkPaid(GRACE);
+    const before = inCheck("Confirm")?.disabled;
 
-      await pickWay(way);
+    await pickWay(way);
 
-      expect(inCheck("Confirm")?.disabled, way).toBe(false);
-    }
+    expect(before).toBe(true);
+    expect(inCheck("Confirm")?.disabled).toBe(false);
+    expect(pays()).toEqual([]);
+  });
+
+  it("Given a way is picked in the check, then Confirm is off while offline; Cancel sends nothing", async () => {
+    await open(<JobsPage />);
+    await pressMarkPaid(GRACE);
+    await pickWay("Venmo");
 
     setOnline(false);
     await settle();

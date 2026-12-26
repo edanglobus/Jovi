@@ -2,7 +2,7 @@
 // the page, was refused. The whole page on the app's query client; the API and the signed in person are
 // fakes. Now is 2:10 PM, Tuesday Dec 22 2026, Chicago.
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askAgain,
   OnAppClient,
@@ -33,6 +33,7 @@ import {
   dialog,
   later,
   openButton,
+  openOnce,
   PANEL,
   page,
   press,
@@ -97,6 +98,7 @@ async function sendClose() {
   };
 }
 
+beforeAll(() => openOnce(<JobsPage />));
 beforeEach(() => {
   setUp();
   startAppClient();

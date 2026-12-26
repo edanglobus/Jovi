@@ -140,15 +140,14 @@ describe("the job beside the list", () => {
   });
 
   // Spec: agent-os/specs/2026-12-23-1331-one-status-word (B481).
-  it("Given a job in each status, when the job panel shows it, then it has its shared word and dot", async () => {
-    const seen: Record<string, ReturnType<typeof badgeIn>> = {};
-    for (const status of STATUSES) {
+  it.each(STATUSES)(
+    "Given a job in each status, when the job panel shows it, then it has its shared word and dot (%s)",
+    async (status) => {
       await openJob(job({ status }));
-      seen[status] = badgeIn(dialog());
-    }
 
-    expect(seen).toEqual(STATUS_BADGES);
-  });
+      expect(badgeIn(dialog())).toEqual(STATUS_BADGES[status]);
+    },
+  );
 
   it("Given an offered job, when its panel is open, then the head says Needs a tech and the banner says how many techs were asked", async () => {
     await openJob(kevin({ status: "offered" }), {
