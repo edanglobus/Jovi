@@ -1245,6 +1245,7 @@ export {
   tokens,
   typography,
 } from "./tokens";
+export { toldAndClosed } from "./told-price";
 export {
   type FieldDefinition,
   fieldDefinitionSchema,

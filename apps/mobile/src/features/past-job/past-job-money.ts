@@ -10,6 +10,7 @@ import {
   type JobDetail,
   type JobMoney,
   taxPercentText,
+  toldAndClosed,
   valueOrThrow,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -91,20 +92,27 @@ export function moneyRows(m: JobMoney): MoneyRow[] {
 export type MoneyCard =
   | { kind: "loading"; message: string }
   | { kind: "failed"; message: string; retry: string }
-  | { kind: "money"; title: string; subtitle: string; rows: MoneyRow[] };
+  | { kind: "money"; title: string; subtitle: string; told?: string; rows: MoneyRow[] };
 
-export function moneyCard(read: {
-  isPending: boolean;
-  isError: boolean;
-  data: JobMoney | undefined;
-}): MoneyCard {
+/** "Told $150, closed at $220" (B795): only when a price was told and the job closed at another one. */
+function toldLine(toldCents: number | null, { amountCents, taxCents }: JobMoney): string | null {
+  const prices = toldAndClosed(toldCents, amountCents);
+  return prices && t(taxCents ? "pastJob.money.toldBeforeTax" : "pastJob.money.told", prices);
+}
+
+export function moneyCard(
+  read: { isPending: boolean; isError: boolean; data: JobMoney | undefined },
+  toldCents: number | null = null,
+): MoneyCard {
   if (read.data) {
+    const told = toldLine(toldCents, read.data);
     return {
       kind: "money",
       title: t("pastJob.money.title"),
       subtitle: t("pastJob.money.subtitle", {
         amount: money(read.data.amountCents + (read.data.taxCents ?? 0), { trimZeroCents: true }),
       }),
+      ...(told && { told }),
       rows: moneyRows(read.data),
     };
   }
