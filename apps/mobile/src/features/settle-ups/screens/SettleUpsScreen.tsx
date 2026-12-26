@@ -54,6 +54,15 @@ function SettleUps({ businessId }: { businessId: string }) {
             inline
           />
         );
+      case "refused":
+        return (
+          <StateCard
+            tone="neutral"
+            title={t("settleUps.refused")}
+            action={{ label: t("history.retry"), onPress: list.retry }}
+            inline
+          />
+        );
       case "empty": {
         const empty = settleUpsEmpty();
         return <StateCard tone="neutral" title={empty.title} body={empty.body} inline />;
