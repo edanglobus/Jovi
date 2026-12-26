@@ -104,12 +104,23 @@ was not measured on its own.
 
 ## Looked at
 
-In a throwaway Storybook with the real screens and hooks, beside the pictures: both pages at 390, 320 and 195 (200% text),
-Insights at 390, also with the money read on its way. Not looked at on a phone.
+In a throwaway Storybook with the real screens and hooks, on 2026-12-26: both pages and Insights, at 393 beside the
+pictures, at 320, and at 320 with the text 1.35 and 2 times as large. `fontScale` was set and each text's size and line
+grown in the browser, as a phone does; big amounts were made to fit by hand. Not looked at on a phone. The tab bar was not drawn.
 
+| Width, text | Customers who come back     | Call again | Insights (its row) |
+| ----------- | --------------------------- | ---------- | ------------------ |
+| 393         | holds                       | holds      | holds              |
+| 320         | holds                       | holds      | holds              |
+| 320, 1.35   | holds                       | holds      | holds              |
+| 320, 2      | **the page's title is cut** | holds      | holds              |
+
+- Every Call was pressed at each size and opened its number: 87 by 44 at the least, inside the screen, nothing over it
+- **Open**: at 320 the title "Customers who come back" fits up to 1.55 times. From 1.6 the word "Customers" is wider than the
+  line; at 2 the title is 359 wide in 280, so it is cut and the page scrolls sideways (379 in 320). It is `TabPage`'s title
+  (`@jovi/ui`, 34 px, no limit on its growth), which every page under a tab uses, so it is not changed here. `min-w-0` on it
+  stops the scroll, but then "Customers" breaks inside the word; a `maxFontSizeMultiplier` of 1.5 would keep it whole
 - Differs from the picture on purpose: numbers inside the columns are dark, avatars have the app's colors
-- At 195 the title "Customers who come back" is 1 px wider than the screen. A phone makes "$2,393" smaller there
-  (`adjustsFontSizeToFit`), which a browser can't show
 
 ## Defaults (autopilot, easy to change)
 
