@@ -14,16 +14,16 @@ permission changes.
 
 ## Reads
 
-| Read                                                            | After a refusal                                                                                      |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `money/use-owner-balances` (Money, a tech's balance)            | Total, rows, Jobs to settle row and the settle note go; an open check closes. On a tech's page the lines go too |
-| `money/use-ledger-lines` (a tech's page, a person's own card)   | Every line goes; the balance over them goes by its own read                                          |
-| `money/use-my-balance` (own card)                               | The amount and the lines go                                                                          |
-| `settle-ups/use-settle-ups`                                     | Rows and the tech chips (they hold names) go                                                         |
-| `settle-ups/use-settle-up`                                      | The whole settle-up and Export go                                                                    |
-| `settle-ups/use-my-settle-ups` (balance and list)               | Either one refused hides both                                                                        |
-| `history/use-month-history`, the job list                       | The whole month goes: tiles, customers, techs, amounts                                               |
-| `history` month numbers and months list                         | Hidden while the refusal is the last answer, now for all three codes (today only `not_found`)        |
+| Read                                                          | After a refusal                                                                                                 |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `money/use-owner-balances` (Money, a tech's balance)          | Total, rows, Jobs to settle row and the settle note go; an open check closes. On a tech's page the lines go too |
+| `money/use-ledger-lines` (a tech's page, a person's own card) | Every line goes; the balance over them goes by its own read                                                     |
+| `money/use-my-balance` (own card)                             | The amount and the lines go                                                                                     |
+| `settle-ups/use-settle-ups`                                   | Rows and the tech chips (they hold names) go                                                                    |
+| `settle-ups/use-settle-up`                                    | The whole settle-up and Export go                                                                               |
+| `settle-ups/use-my-settle-ups` (balance and list)             | Either one refused hides both                                                                                   |
+| `history/use-month-history`, the job list                     | The whole month goes: tiles, customers, techs, amounts                                                          |
+| `history` month numbers and months list                       | Hidden while the refusal is the last answer, now for all three codes (today only `not_found`)                   |
 
 - **Shared keys**: `monthInsights` and `historyMonths` are also read by owner-job, past-job, search and insights, so their
   answer keeps its shape here: a `Refused` in that cache would break those screens
