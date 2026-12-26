@@ -1536,3 +1536,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [api] (#1009) a port wrapper that copies `reader.on` once misses a later change -> pass it on with a getter
 - 2026-12-26 [docs] (#1009) Biome formats tables in `.md` too, and the pre-commit hook did not catch it: only `pnpm verify` did -> run `biome check --write` on changed spec files before verify
 - 2026-12-26 [api] (#1009) a new file in `apps/api/src/integrations/*` fails the web test `legal.dom.test.tsx` until it is listed in `COMPANY_OF` -> add it there (null when no vendor) with the file
+- 2026-12-26 [mobile] (#1020) the phone bundle limit is in three places: `bundle-limit.json`, and the number again in `business-settings/kept.test.ts` and `shell/old-kit.test.ts` -> change all three in one commit, else the push hook stops after minutes; measure after merging `pre-develop`, as others use the room too
+- 2026-12-26 [mobile] [web] (B789) a yes to "Dani is on the way, move it?" was sent without a new look, however long the question stood -> keep what the person saw with the question, read again on the yes, and ask again when it differs
