@@ -223,6 +223,9 @@ describe("GET /v1/jobs/{jobId}/money against the real database (B316)", () => {
       techCutCents: 4375,
       businessCutCents: 8125,
       receiptSentAt: null,
+      taxBasisPoints: null,
+      taxCents: 0,
+      totalCents: 15000,
     });
   }, 60_000);
 
@@ -504,6 +507,9 @@ describe("GET /v1/jobs/{jobId}/money receiptSentAt against the real database (B3
       techCutCents: 4375,
       businessCutCents: 8125,
       receiptSentAt: null,
+      taxBasisPoints: null,
+      taxCents: 0,
+      totalCents: 15000,
     });
   }, 60_000);
 });

@@ -4,7 +4,14 @@
 // never logged: the access log keeps the route pattern only. With a logo (B148) the image takes
 // the initials badge's place; it loads from the logo link, which redirects to Storage.
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-21-0730-business-logo
-import { formatMoney, type PaymentMethod, pageTokenSchema, showReceipt } from "@jovi/shared";
+import {
+  type Cents,
+  formatMoney,
+  type PaymentMethod,
+  pageTokenSchema,
+  showReceipt,
+  taxPercentText,
+} from "@jovi/shared";
 import type { Hono } from "hono";
 import { escapeHtml } from "../../../../platform/html";
 import { type AppEnv, toAppError, toHonoPath } from "../../../../platform/http";
@@ -21,6 +28,7 @@ export interface ReceiptPageDeps {
 const text = {
   title: (number: number) => `Receipt R-${number}`,
   paid: (at: string) => `Paid · ${at}`,
+  tax: (rate: string) => `Tax ${rate}`,
   total: "Total paid",
   technician: (name: string) => `Technician: ${name}`,
   method: {
@@ -72,7 +80,10 @@ function receiptHtml(facts: Extract<ReceiptPage, { outcome: "found" }>) {
     `<h1>${escapeHtml(text.title(facts.number))}</h1>`,
     customer ? `<p class="muted">${customer}</p>` : "",
     `<div class="card"><div class="row"><span>${escapeHtml(facts.title)}</span><span>${formatMoney(facts.amountCents)}</span></div>`,
-    `<div class="row total"><span>${text.total}</span><span>${formatMoney(facts.amountCents)}</span></div>`,
+    facts.taxCents === 0
+      ? ""
+      : `<div class="row"><span>${text.tax(taxPercentText(facts.taxBasisPoints))}</span><span>${formatMoney(facts.taxCents)}</span></div>`,
+    `<div class="row total"><span>${text.total}</span><span>${formatMoney((facts.amountCents + facts.taxCents) as Cents)}</span></div>`,
     `<div class="row muted"><span>${method}</span></div>`,
     "</div>",
     tech ? `<p class="muted">${escapeHtml(text.technician(tech))}</p>` : "",

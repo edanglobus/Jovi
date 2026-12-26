@@ -48,6 +48,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Parts cost        | Paid back to whoever paid for the parts, before the split                                                                                   | `partsCents`                                   |
 | Split             | The rest between business and tech. Job percent beats tech percent beats business default; leftover cent: business. None if an owner did it | `split`, `SplitRule`                           |
 | Earnings          | What a tech earned: their share less the parts they paid (paid back, not pay). Of done jobs, can be below 0. UI word: "You earned"          | `earningsCents`                                |
+| Tax on top        | A percent added to a job's price at the close. The price never has it. The owner sets who keeps it: the business (default), or split        | `taxOf`, `taxBasisPoints`, `techSharesTax`     |
 | Ledger entry      | One signed money line for a tech. Never edited or deleted; fixes are new entries                                                            | `ledgerEntry`                                  |
 | Balance           | Sum of a tech's ledger entries since the last settlement. Never stored                                                                      | `balanceCents`                                 |
 | Settlement        | Closing a period with a tech: records payment, resets balance; never changes after (a fix is a new correction in the open week)             | `settlement`                                   |

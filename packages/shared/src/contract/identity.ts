@@ -163,7 +163,15 @@ export const businessDetailsSchema = z.object({
     .describe("The owner's answer in setup: alone, or with techs (B537); left out: not answered"),
   taxBasisPoints: taxBasisPoints
     .optional()
-    .describe("The tax rate a new estimate starts with (B487): 825 is 8.25%; left out: none saved"),
+    .describe(
+      "The tax rate a new job, estimate and invoice starts with (B487): 825 is 8.25%; left out: none saved",
+    ),
+  techSharesTax: z
+    .boolean()
+    .optional()
+    .describe(
+      "Who keeps the tax (B718): false, the business keeps it all; true, it is split like the price. Left out by an older API",
+    ),
 });
 
 export type BusinessDetails = z.infer<typeof businessDetailsSchema>;
@@ -251,7 +259,7 @@ export const updateBusinessDetails = defineRoute({
   path: "/v1/businesses/{businessId}",
   tag: "identity",
   summary:
-    "Change the business's name, phone, address, time zone, Google place, settle-up day, tax rate or whether the owner works alone. Only the fields sent change; phone, address or tax rate null clears it, an address is sent whole. Answers the whole business",
+    "Change the business's name, phone, address, time zone, Google place, settle-up day, tax rate, who keeps the tax or whether the owner works alone. Only the fields sent change; phone, address or tax rate null clears it, an address is sent whole. Answers the whole business",
   access: "business.manage",
   params: businessParams,
   body: z
@@ -277,7 +285,13 @@ export const updateBusinessDetails = defineRoute({
         .nullable()
         .optional()
         .describe(
-          "B487; the tax rate a new estimate starts with, 825 is 8.25%. null clears it. Saved estimates and invoices never change",
+          "B487; the tax rate a new job, estimate and invoice starts with, 825 is 8.25%. null clears it. Saved ones never change",
+        ),
+      techSharesTax: z
+        .boolean()
+        .optional()
+        .describe(
+          "B718; true splits the tax like the price, false gives it all to the business. Counts for jobs closed after it",
         ),
     })
     .refine((body) => Object.values(body).some((value) => value !== undefined), {

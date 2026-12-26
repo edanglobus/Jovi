@@ -270,8 +270,12 @@
   `identity.settle_up_weekday` and `dispatch.is_available` are doors too, all granted to no one.
   `unpaid` (B590) is `jobs.unpaid_waiting`: done jobs' invoices sent over 7 business days ago (`UNPAID_NEW_DAYS`),
   null without `job.close`. Never a `needs_you` reason: an installed app fails on one it doesn't know
-- Tax rate (B487): `identity.businesses.tax_basis_points` is only what a new estimate's form starts with. Nothing in
-  `jobs` or `documents` reads it: a saved estimate or invoice keeps its own
+- Tax rate (B487): `identity.businesses.tax_basis_points` is what a new job's or estimate's form starts with, and an
+  invoice for an open job with no rate of its own (`identity.saved_tax_rate`). A saved job, estimate or invoice keeps its own
+- Tax on a job (B718): a price never has the tax in it. `jobs.jobs` keeps `tax_basis_points`, and from the close `tax_cents`
+  and who kept it (`tech_shares_tax`, the business's setting that day: a later change or fix never moves it). The shares still
+  add up to the price; `jobs.tech_move_cents` is the one place that adds the tax to the tech's ledger move. An approved
+  estimate sets the price (its subtotal) and the rate
 - Setup answers (B537): `identity.businesses.trade` (the first one stays, unless it was `other`; only
   `identity.create_business` writes it) and `works_alone` (`identity.update_business`), null when not
   known. `analytics.get_started_needed` (`jovi_api`) is `analytics.get_started` without the two steps

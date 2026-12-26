@@ -164,7 +164,7 @@ select is(
   array[(select answer from ann_preview), pg_temp.traces()],
   array[jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a1',
                            'tech_percent', 30, 'business_percent', 40, 'tech_owns', false, 'job_percent', null,
-                           'job_type_percent', null),
+                           'job_type_percent', null, 'tax_basis_points', null, 'tech_shares_tax', false),
         (select traces from before_preview)],
   'Given the tech''s arrived job, when `ledger.close_preview_view` runs, then it answers ready with the tech and the percents, and writes nothing'
 );
@@ -198,7 +198,7 @@ select is(
   pg_temp.preview('c1'),
   jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a1',
                      'tech_percent', 30, 'business_percent', 40, 'tech_owns', false, 'job_percent', null,
-                     'job_type_percent', null),
+                     'job_type_percent', null, 'tax_basis_points', null, 'tech_shares_tax', false),
   'Given the owner and a tech''s arrived job, when the owner asks for the preview, then it uses that tech''s percent'
 );
 
@@ -225,7 +225,8 @@ select is(
   array[pg_temp.preview('d3'), jobs.close_view('00000000-0000-0000-0000-00000000900a', pg_temp.job('d3'), 'done')],
   array_fill(jsonb_build_object('outcome', 'ready', 'tech_id', '00000000-0000-0000-0000-0000000090a0',
                                 'tech_percent', 25, 'business_percent', 40, 'tech_owns', true,
-                                'job_percent', null, 'job_type_percent', null), array[2]),
+                                'job_percent', null, 'job_type_percent', null,
+                                'tax_basis_points', null, 'tech_shares_tax', false), array[2]),
   'Given the owner on the job, when they preview or close it, then the answer says the tech owns the business'
 );
 select pg_temp.as_owner();
@@ -233,7 +234,7 @@ insert into identity.memberships (business_id, user_id, role_id, tech_percent) v
   ('00000000-0000-0000-0000-00000000900a', '00000000-0000-0000-0000-0000000090b0', '00000000-0000-0000-0000-0000000090ae', 25);
 select is(
   identity.split_percents('00000000-0000-0000-0000-00000000900a', '00000000-0000-0000-0000-0000000090b0'),
-  '{"tech_percent": 25, "business_percent": 40, "tech_owns": false}'::jsonb,
+  '{"tech_percent": 25, "business_percent": 40, "tech_owns": false, "tech_shares_tax": false}'::jsonb,
   'Given an owner of another business who is a tech here, then their percent counts as before'
 );
 update jobs.jobs set job_percent = 50, quoted_price_cents = 20000, scheduled_at = '2027-03-02 15:00+00'

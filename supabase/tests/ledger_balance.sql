@@ -283,7 +283,7 @@ select is(
 
 select is(
   jobs.correct_view(pg_temp.key_pro(), pg_temp.job('c1')),
-  '{"outcome": "ready", "tech_percent": 30, "paid_to": "tech",
+  '{"outcome": "ready", "tech_percent": 30, "paid_to": "tech", "tax_basis_points": null, "tech_shares_tax": false,
     "parts": [{"cost_cents": 3000, "paid_by": "tech"}, {"cost_cents": 1000, "paid_by": "business"}]}'::jsonb,
   'Given the owner and a done job, when it is read for a correction, then the answer has the saved percent, payer and parts'
 );

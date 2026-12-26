@@ -21,6 +21,8 @@ export interface PreviewCloseInput {
   parts: PartLine[];
   paymentMethod: PaymentMethod;
   paidTo?: MoneyParty | undefined;
+  /** Left out or null: no tax. */
+  taxBasisPoints?: number | null | undefined;
 }
 
 export type PreviewCloseError = "not_found" | "illegal_status_change" | "job_tech_changed";
@@ -41,10 +43,11 @@ export const previewClose =
     const split = splitClose(input, view);
     // The contract allows only whole cents and whole percents 0-100, so this is our bug.
     if (!split.ok) throw new Error(`preview split failed: ${split.error}`);
-    const { parts, ...money } = split.value;
+    const { parts, techSharesTax: _, ...money } = split.value;
     const techPartsCents = sum(parts.filter((part) => part.paidBy === "tech"));
     return ok({
       amountCents: input.amountCents,
+      totalCents: input.amountCents + money.taxCents,
       partsCents: sum(parts),
       techPartsCents,
       techCutCents: money.techShareCents - techPartsCents,

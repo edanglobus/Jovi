@@ -80,6 +80,7 @@ const sendFacts = (change: Record<string, unknown> = {}) => ({
   number: 1042,
   title: "Lockout",
   amountCents: 37000,
+  taxCents: 0,
   closedAt: "2026-12-18T03:30:00+00:00",
   timeZone: "America/Chicago",
   ...change,
@@ -842,5 +843,17 @@ describe("A receipt the owner sent (B717)", () => {
       expect(sent).toEqual([]);
       expect(failures()).toEqual([["system", BUSINESS, JOB]]);
     }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
+describe("A receipt with tax", () => {
+  it("Given a taxed job, then the email says the total paid", async () => {
+    const { bus, sent } = setup({ facts: sendFacts({ taxCents: 3053 }) });
+
+    await bus.publish(jobDone());
+
+    expect(sent[0]?.text).toContain("$400.53 paid");
+    expect(sent[0]?.text).not.toContain("$370.00");
   });
 });

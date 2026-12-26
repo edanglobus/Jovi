@@ -1039,7 +1039,7 @@ export const ownJobPaySchema = z.object({
   jobId: z.uuid(),
   jobTypeName: z.string(),
   closedAt: z.iso.datetime(),
-  /** What the customer paid, as last closed or corrected. */
+  /** The price before tax, as last closed or corrected. */
   amountCents: z.int(),
   /** Every part line, whoever paid; it comes off before the split. */
   partsCents: z.int().min(0),
@@ -1573,7 +1573,7 @@ export const settleUpJobSchema = z.object({
   /** null: the job has no close (a move of a job not closed, never in V0). */
   closedAt: z.iso.datetime().nullable(),
   paymentMethod: z.enum(paymentMethods).nullable(),
-  /** What the customer paid; null for a canceled job. */
+  /** The price before tax; null for a canceled job. */
   amountCents: z.int().nullable(),
 });
 export type SettleUpJob = z.infer<typeof settleUpJobSchema>;
