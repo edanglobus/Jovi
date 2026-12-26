@@ -507,6 +507,8 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    the manifest: only those may fail
 5. Run the job `backup-login` (B405, B419): the restored database has no backup login and may hold the hash of an
    older storage key
+   Then `delete from platform.admins;` in it and add the admins again ("The admin page: who may open it"): the
+   backup has admins you took away since, and no 2-step devices, so a password alone could set up a new code (B680)
 6. Only then switch over the API and app to the restored database
 
 Once after B386 is deployed, run `select identity.backfill_closed_businesses()` as the database
@@ -518,7 +520,8 @@ If price or limits force a move to plain Postgres (`scale-1000.md`, B181), these
 Supabase-only parts our migrations use (`scripts/db/supabase-only.json`) and what each needs.
 Options only: which replacement to use is decided when a move is on the table.
 
-- `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables;
+- `auth`: phone code login and the `users`, `identities`, `sessions`, `refresh_tokens` tables, and the admin's
+  2-step code with its `mfa_factors` and `mfa_amr_claims` (B680);
   `auth.uid()` and `auth.jwt()` must read our own token (the API's Supabase Auth port has a fake)
 - `storage`: the buckets, their files and the `storage.objects` access checks (API Storage port).
   The file backup's read rule needs the setting `storage.operation` and the request headers (B419)

@@ -25,6 +25,8 @@
   `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules), and
   `platform.acting_person` (B662: the person a core acts for, one row while a transaction writes, never
   committed; RLS on, no policy, no grant to any role, only functions granted to no one touch it), and
+  `platform.admins` (B680: who may open the admin page, ids only; same rules, not even `jovi_api` reads it, rows only
+  by hand), and
   `billing.features`, `billing.plans`, `billing.plan_features`, `billing.usage_days` (B677: the same for every
   business). No table of `billing` has a policy or a grant to any role
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids

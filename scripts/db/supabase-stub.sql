@@ -65,6 +65,43 @@ create table if not exists auth.sessions (
 -- A database stubbed before B118 has the table without it.
 alter table auth.sessions add column if not exists not_after timestamptz;
 
+-- Auth's own types for the 2-step code (B680).
+do $$
+begin
+  if to_regtype('auth.aal_level') is null then
+    create type auth.aal_level as enum ('aal1', 'aal2', 'aal3');
+  end if;
+  if to_regtype('auth.factor_type') is null then
+    create type auth.factor_type as enum ('totp', 'webauthn', 'phone');
+  end if;
+  if to_regtype('auth.factor_status') is null then
+    create type auth.factor_status as enum ('unverified', 'verified');
+  end if;
+end
+$$;
+alter table auth.sessions add column if not exists aal auth.aal_level;
+
+-- The devices a person set up for the 2-step code.
+create table if not exists auth.mfa_factors (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  friendly_name text,
+  factor_type auth.factor_type not null,
+  status auth.factor_status not null,
+  created_at timestamptz not null,
+  updated_at timestamptz not null
+);
+
+-- How a session was proven, one row per method. A new code moves updated_at.
+create table if not exists auth.mfa_amr_claims (
+  id uuid primary key,
+  session_id uuid not null references auth.sessions (id) on delete cascade,
+  authentication_method text not null,
+  created_at timestamptz not null,
+  updated_at timestamptz not null,
+  unique (session_id, authentication_method)
+);
+
 create table if not exists auth.refresh_tokens (
   id bigserial primary key,
   token varchar(255) unique,

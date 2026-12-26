@@ -24,6 +24,7 @@ function fakeProject(over = {}) {
     applied: ["20260101000000", "20260102000000"],
     role: true,
     noRls: [],
+    unreadable: [],
     status: { health: 200, jwks: 200, admin: 200, config: 200 },
     hook: { hook_custom_access_token_enabled: true },
     jwksKeys: [{ kid: "k1" }],
@@ -31,6 +32,8 @@ function fakeProject(over = {}) {
   };
   const sql = async (text) => {
     if (state.throwSql) throw new Error(`could not connect to ${secrets.DATABASE_URL}`);
+    // Auth's tables for the 2-step code (B680): one row per table the owner can't read.
+    if (text.includes("mfa_factors")) return state.unreadable;
     if (text.includes("schema_migrations")) return state.applied;
     if (text.includes("pg_roles")) return state.role ? ["1"] : [];
     if (text.includes("relrowsecurity")) return state.noRls;
@@ -105,6 +108,14 @@ describe("db smoke check", () => {
     const { ok, out } = await smoke({ noRls: ["jobs.secret_table"] });
     assert.equal(ok, false);
     assert.match(out, /fail rls.*jobs\.secret_table/);
+  });
+
+  it("Given the owner of our functions can't read Auth's tables for the code, when the smoke check runs, then it fails and names the table", async () => {
+    for (const table of ["auth.mfa_factors", "auth.mfa_amr_claims", "auth.sessions"]) {
+      const { ok, out } = await smoke({ unreadable: [table] });
+      assert.equal(ok, false, `${table} can't be read, but the smoke check passed`);
+      assert.match(out, new RegExp(`^fail .*${table.replace(".", "\\.")}`, "m"));
+    }
   });
 
   it("Given the publishable and secret keys swapped, when the smoke check runs, then the key kind check fails", async () => {

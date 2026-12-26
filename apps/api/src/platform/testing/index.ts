@@ -14,4 +14,10 @@ export {
 export { letItRun, noWait } from "./no-wait";
 export { queueReceipt } from "./queue-receipt";
 export { recordQueries } from "./record-queries";
+export {
+  codeClaims,
+  createSignedTokens,
+  noCodeClaims,
+  type SignedTokens,
+} from "./signed-tokens";
 export { startTestDb, type TestDb, type TestDbOptions } from "./test-db";
