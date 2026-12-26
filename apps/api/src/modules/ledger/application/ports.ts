@@ -3,6 +3,7 @@ import type {
   FixReason,
   FixRequest,
   JobLine,
+  JobsToSettle,
   LedgerEntry,
   ListedBalance,
   ListedLedgerEntry,
@@ -70,6 +71,13 @@ export interface SettlementsRepo {
   page(userId: string, request: SettlementsPageRequest): Promise<SettlementsPageOutcome>;
   /** ledger.settlement_view: null when the caller may not see it. */
   view(userId: string, businessId: string, settlementId: string): Promise<SettlementView | null>;
+}
+
+export type JobsToSettleOutcome = { outcome: "ok"; list: JobsToSettle } | { outcome: "not_found" };
+
+export interface JobsToSettleRepo {
+  /** ledger.jobs_to_settle: every job with open money, at most `perGroup` listed per group. */
+  list(userId: string, businessId: string, perGroup: number): Promise<JobsToSettleOutcome>;
 }
 
 /** The job's tech and percents for a done close; nothing is written. */

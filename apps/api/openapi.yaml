@@ -18800,6 +18800,304 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/jobs-to-settle:
+    get:
+      operationId: getJobsToSettle
+      summary:
+        "Every job with open money in one business, grouped by who owes: customers, then each tech.
+        The customers group needs job.close"
+      tags:
+        - ledger
+      security:
+        - bearer: []
+      x-permission: balance.view_all
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  counts:
+                    type: object
+                    properties:
+                      all:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                        description: "Different jobs: one open with both sides counts once"
+                      techs:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      customers:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                    required:
+                      - all
+                      - techs
+                      - customers
+                    additionalProperties: false
+                  totals:
+                    type: object
+                    properties:
+                      techsOweCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      youOweCents:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      customersOweCents:
+                        anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: "null without job.close: the customers group is left out"
+                    required:
+                      - techsOweCents
+                      - youOweCents
+                      - customersOweCents
+                    additionalProperties: false
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind:
+                          type: string
+                          description: customers or tech. An app skips a kind it doesn't know
+                        techId:
+                          anyOf:
+                            - type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            - type: "null"
+                          description: null unless the group is a tech
+                        techName:
+                          type:
+                            - string
+                            - "null"
+                        totalCents:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description:
+                            "A tech: the balance, as listBalances (positive: the business owes the tech).
+                            Customers: what they owe"
+                        jobCount:
+                          type: integer
+                          minimum: 0
+                          maximum: 9007199254740991
+                          description: Every job of the group, also past the ones listed
+                        settledAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                          description: The tech's last settle-up; null when none yet
+                        jobs:
+                          maxItems: 50
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              jobId:
+                                type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              jobNumber:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description: "Shown as #1042"
+                              jobTypeName:
+                                type: string
+                              customerName:
+                                description: null when the customer was erased, or without customer.view
+                                type:
+                                  - string
+                                  - "null"
+                              address:
+                                description: null when customerName is hidden or erased
+                                type:
+                                  - string
+                                  - "null"
+                              closedAt:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                description: The job's day
+                              techId:
+                                anyOf:
+                                  - type: string
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  - type: "null"
+                                description: Who did the job, in both kinds of group
+                              techName:
+                                description: null when removed
+                                type:
+                                  - string
+                                  - "null"
+                              techPercent:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: What the tech keeps; null on an owner's job with no split, or without job.view_all
+                              settledAt:
+                                anyOf:
+                                  - type: string
+                                    format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  - type: "null"
+                                description:
+                                  In the customers group, when the job was settled up with its tech; null while that is
+                                  open, and on a job with no split
+                              bothOpen:
+                                type: boolean
+                                description: "Open with the tech and with the customer: in both groups. false without job.close"
+                              cents:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                                description:
+                                  "In a tech group, the sum of the job's open entries (positive: the business owes the
+                                  tech). In the customers group, the invoice total"
+                              owes:
+                                anyOf:
+                                  - type: string
+                                    enum:
+                                      - business
+                                      - tech
+                                      - customer
+                                  - type: "null"
+                                description: Who owes this amount; null when it is 0
+                              invoice:
+                                anyOf:
+                                  - type: object
+                                    properties:
+                                      id:
+                                        type: string
+                                        format: uuid
+                                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                      number:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                      days:
+                                        type: integer
+                                        minimum: 0
+                                        maximum: 9007199254740991
+                                        description: Business days since it was sent; 0 today
+                                    required:
+                                      - id
+                                      - number
+                                      - days
+                                    additionalProperties: false
+                                  - type: "null"
+                                description: The unpaid invoice, in the customers group only
+                            required:
+                              - jobId
+                              - jobNumber
+                              - jobTypeName
+                              - customerName
+                              - address
+                              - closedAt
+                              - techId
+                              - techName
+                              - techPercent
+                              - settledAt
+                              - bothOpen
+                              - cents
+                              - owes
+                              - invoice
+                            additionalProperties: false
+                          description: "Customers: oldest invoice first. A tech: newest job first"
+                      required:
+                        - kind
+                        - techId
+                        - techName
+                        - totalCents
+                        - jobCount
+                        - settledAt
+                        - jobs
+                      additionalProperties: false
+                    description: "Customers first, then techs by the size of the balance. Empty: all settled"
+                required:
+                  - counts
+                  - totals
+                  - groups
+                additionalProperties: false
+        "400":
+          description: |-
+            validation_failed: A field is missing or wrong; details names each one
+
+            validation_failed: A field is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks balance.view_all
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: "not_found: The caller is not in the business"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/balances:
     get:
       operationId: listBalances

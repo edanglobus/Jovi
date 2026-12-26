@@ -182,6 +182,9 @@
   take `seen_at` like `jobs.decide_estimate_by_hand` (B417), compared under the job's lock: another
   `updated_at` answers `estimate_changed`, null skips the check. The same for
   `documents.edit_invoice` and `documents.send_invoice` (B570), with `invoice_changed`
+- Jobs to settle (B669): `ledger.jobs_to_settle` (`jovi_api`, balance.view_all live; customers only with
+  job.close) reads the open entries as `ledger.balances` does, unpaid through `documents.unpaid_sent`, the
+  rows through `jobs.money_rows` and who owns through `identity.owner_ids`, all three granted to no one
 - Own job before the lock (B553): `jobs.move_status`, `jobs.close_check` and `jobs.estimate_job` have the
   own-job rule in the `where` of the lock. Keep it there when you replace one
 - Who sees a job's customer (B433): only `jobs.sees_customer(job, see_customers)`, granted to no one:
