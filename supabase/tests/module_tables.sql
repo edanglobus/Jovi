@@ -37,6 +37,7 @@ select trim(line)
   dispatch.take_back_job -> jobs.jobs
   dispatch.unassign_not_started -> jobs.jobs
   files.enqueue_storage_cleanup -> identity.businesses
+  files.logo_for_invoice -> identity.businesses
   files.logo_target -> identity.businesses
   identity.account_deletion -> jobs.jobs
   identity.delete_my_account -> jobs.jobs
