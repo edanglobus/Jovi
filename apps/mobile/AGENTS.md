@@ -34,7 +34,8 @@ Before writing code that touches an Expo, EAS or React Native API:
 businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
 - Jobs (B505, `features/search`): `jobs-tab.ts` has the chips, what to ask, the groups, row words and buttons; the web's rules for
   pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
-  keeps old data under an error, so names would come back when the next read gets no answer
+  keeps old data under an error, so names would come back when the next read gets no answer. Rows stay while other filters
+  load (`keepRows`, B557), never those of another right, business or day
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
@@ -161,7 +162,8 @@ npx expo-doctor              # diagnose dependency and config issues
   and shared. A new language needs a rule in shared's `translator.ts`
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
-  splits the session over several keys)
+  splits a value over several keys, in two places and a pointer to the one in use: a kill while saving leaves the
+  old or the new value, B651). A test that saves twice reads through the storage, not by key name
 - Signed out, only `app/(auth)` exists; signed in, only `app/(tabs)` (`Stack.Protected` in the root
   layout). Call the API with `api.call(route, input)` from `features/auth` (typed by the contract)
 - Server data through TanStack Query hooks (`QueryProvider` from `features/shell` wraps the app);
