@@ -211,7 +211,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
   Once its detail is refused (`isRefused`, B733) the panel draws nothing of the job, and only a typed close stays open. A new check
-  over the panel goes in `JobChecks`, a new form in `openForm` asks `isRefused`: the hooks still hold the row.
+  over the panel goes in `JobChecks` and is closed in `useNoChecks`, a new form in `openForm` asks `isRefused`: the hooks still hold the row.
   An assign, a send, a Resend, a cancel, a close, a correction or an edit that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). With its job open, the panel says it (`useLateSaves`: corrections, edits, cancels and Resends, B550, B587).
   A refusal acts only on the opening of the form it was sent from (`useVisit`): the job's id is not enough. A cancel or Resend that worked closes any check or list of its job; both go one per job (`useOnePerJob`). An offered job has Resend, the Resend to list (B297, `resend.ts`,
@@ -244,7 +244,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   month (`PageDrill`): it asks `estimateWaiting`, and its rows show the estimate's total
   `/jobs?job=<id>` (B438, `jobHref`, read by `linkedJob`; any of the three above wins) opens that job's panel and keeps the
   filters (`hooks/use-linked-job.ts`): a job the list doesn't hold is found by its number
-  (`findJobRow`, page after page, the calendar and Today too, B699); closing it or picking anything
+  (`findJobRow`, page after page, at most 10, the calendar and Today too, B699); closing it or picking anything
   else goes to `/jobs`
   `/jobs?job=<id>&business=<id>` (B708, no business picker: ADR 0010) opens a job of another business over the same list:
   `useOtherJob`, a second `useJobPanel` that asks, says times and writes for that business only and waits for its zone.

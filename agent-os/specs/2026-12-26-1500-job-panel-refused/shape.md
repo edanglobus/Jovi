@@ -16,6 +16,8 @@ While `detail.refused`, also while it is asked again or gets a 500, `JobDrawer` 
   photo** don't show: they name the tech, the amount or the job type. Edit job already goes
 - The hooks keep the job's id and row, so a call on its way still lands and "Job closed" still shows (B700)
 - The job read again: the panel is back, with the form that was open and what was typed in it
+- A check or the photo open at the refusal is closed for good: it doesn't come back with the job (`useNoChecks`)
+- Calendar and Today: a job refused before its row was read says the same, not its name (`JobSide`)
 - One change in the shared drawer: Jobs, another business's job, Calendar, Today, Customers and Team all get it
 
 A failure that is no refusal (a 500, offline) keeps the head, as today.
@@ -28,7 +30,7 @@ The PRs have no review comment on these three. They are read from the row's word
 - **Find a job by its exact number**: `q: "#1042"` also finds addresses, notes and customers whose phone holds 1042.
   The web takes the row by id, but only from the first 100. It now reads the next pages (`cursor`) until the job is
   found or the pages end. The same for a job opened from Today (`readJobRow`): one function for both (`findJobRow`, the
-  calendar's search by start too)
+  calendar's search by start too). At most 10 pages of 100, then it is not found; a closed panel asks no next page
 - **An email typed by a former office person**: `customers.email_added_by` asks what the person can do _now_, so once
   they are off, removed, erased or have deleted their account, the card says "Added by" as if a tech had typed it. It now asks
   their newest membership here, live or ended: its role has `job.create` means the office typed it, no line
@@ -58,5 +60,5 @@ One migration, functions only, named after the newest of all open PRs (now `2026
 ## Touches
 
 `apps/web/src/features/jobs` (`components/JobDrawer.tsx`, `hooks/use-open-job.ts`, `api.ts`), `apps/web/src/features/calendar`
-(`api.ts`), `apps/web/src/features/customers` (a test), `apps/web/AGENTS.md`, `supabase/migrations`, `supabase/tests`, `supabase/AGENTS.md`, `apps/api/src/modules/customers`
+(`api.ts`, `components/JobSide.tsx`, `hooks/use-calendar-job.ts`), `apps/web/src/features/customers` (a test), `apps/web/AGENTS.md`, `supabase/migrations`, `supabase/tests`, `supabase/AGENTS.md`, `apps/api/src/modules/customers`
 (tests only). Tables: none changed; reads `identity.memberships`, `identity.role_permissions`.

@@ -35,18 +35,27 @@ export const readJobs = async (body: JobsTableSearch) =>
 
 /** The most rows one page may have. */
 const FIND_ROWS_LIMIT = 100;
+/** A job not on these pages is not found: a wide match must not read the whole table. */
+const FIND_PAGES_LIMIT = 10;
 
 /** What finds one job's row: its number, or the time it starts in. */
 export type JobRowFilter = { number: number } | Required<Pick<JobsTableSearch, "from" | "to">>;
 
 /**
  * One job's row (B438); null when it is no longer there. Other jobs may match too (a number is also in
- * a phone or an address), so it reads on until it finds the job or the pages end (B699).
+ * a phone or an address), so it reads on until it finds the job or the pages end (B699). `signal`: its
+ * query's, so a closed panel asks no next page.
  */
-export async function findJobRow(businessId: string, jobId: string, by: JobRowFilter) {
+export async function findJobRow(
+  businessId: string,
+  jobId: string,
+  by: JobRowFilter,
+  signal: AbortSignal,
+) {
   const filter = "number" in by ? { q: `#${by.number}` } : by;
   let cursor: string | null = null;
-  do {
+  for (let page = 0; page < FIND_PAGES_LIMIT; page += 1) {
+    signal.throwIfAborted();
     const found: JobsTablePage = await readJobs({
       businessId,
       ...filter,
@@ -56,7 +65,8 @@ export async function findJobRow(businessId: string, jobId: string, by: JobRowFi
     const row = found.items.find((one) => one.id === jobId);
     if (row) return row;
     cursor = found.nextCursor;
-  } while (cursor !== null);
+    if (cursor === null) break;
+  }
   return null;
 }
 

@@ -41,7 +41,8 @@ export function useLinkedRow(businessId: string | null, jobId: string | null): L
   const number = detail.state === "ready" ? detail.job.number : null;
   const query = useQuery({
     queryKey: ["jobs", "linked", businessId, jobId, number],
-    queryFn: () => findJobRow(businessId as string, jobId as string, { number: number as number }),
+    queryFn: ({ signal }) =>
+      findJobRow(businessId as string, jobId as string, { number: number as number }, signal),
     enabled: businessId !== null && jobId !== null && number !== null,
     staleTime: 0,
     // The customer's name and address leave memory with the panel.

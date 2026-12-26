@@ -17,6 +17,11 @@ All trace to v0-acceptance "Security and permissions", F10 (search) and F17 (a n
 - [x] Given the full size photo is open, when the detail is refused, then it goes
 - [x] Given Close the job is open with a typed amount, when the detail is refused, then the typed amount stays and Back doesn't name the job
 - [x] Given a job open from Calendar, Today, a customer or a tech, when its detail is refused, then the panel says the same and nothing of the job
+- [x] Given a check (Tech busy, Cancel this job?, a correction's parts check, the full size photo, Edit job's Tech busy) is open, when the detail is refused and Try again reads the job, then the check doesn't come back
+- [x] Given an assign on its way, when the job is refused, then told the tech is busy, and read again, then no check opens
+- [x] Given Edit job is open, when the detail is refused, then the form goes with all it says of the job (guard)
+- [x] Given a job pressed on Calendar or Today whose row isn't read yet, when its detail is refused, then the panel says the same and doesn't name the customer; Try again reads the job
+- [x] Given a job pressed there, when the read of its row is refused before its detail came, then the panel doesn't name the customer
 
 ## A linked job (B699)
 
@@ -25,6 +30,8 @@ All trace to v0-acceptance "Security and permissions", F10 (search) and F17 (a n
 - [x] Given the linked job is not among the first 100 rows its number finds, then the next page is asked and its panel opens
 - [x] Given a job pressed on Today is not among the first 100 rows its number finds, then the next page is asked and its panel opens
 - [x] Given no page has the job, then Jobs says "This job didn't open" with Try again, and no page is asked twice
+- [x] Given the linked job is not on the first 10 pages its number finds, then no more are asked and Jobs says "This job didn't open"
+- [x] Given a job pressed on Today and its first page on its way, when the panel is closed, then no next page is asked
 
 ## An email typed by the office (B699)
 

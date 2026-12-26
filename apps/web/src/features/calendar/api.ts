@@ -39,8 +39,8 @@ function rowFilter(job: SideJob): JobRowFilter {
 }
 
 /** The job's row in the Jobs table, for its side panel; null when it is no longer found there. */
-export const readJobRow = (businessId: string, job: SideJob) =>
-  findJobRow(businessId, job.id, rowFilter(job));
+export const readJobRow = (businessId: string, job: SideJob, signal: AbortSignal) =>
+  findJobRow(businessId, job.id, rowFilter(job), signal);
 
 /** Who is free for the job's time, free first (the drawer's tech list). The API names an erased
  * person "". */

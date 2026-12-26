@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   OnAppClient,
   REFUSALS,
+  refusal,
   refuse,
   seenSince,
   startAppClient,
@@ -22,9 +23,12 @@ import {
   freeTechs,
   host,
   inDialog,
+  later,
+  never,
   ok,
   openFresh,
   press,
+  settle,
   tearDown,
   words,
 } from "../../../test/jobs-page.fake";
@@ -40,6 +44,8 @@ vi.mock("../auth", async () => {
 });
 
 const NAME = "Omar Haddad";
+const NOT_OPEN = "This job didn't open";
+const title = () => words(dialog()?.querySelector("h2"));
 const nameButton = () =>
   [...host.querySelectorAll<HTMLElement>("button")].find((one) => words(one).includes(NAME));
 let facts: string[];
@@ -77,7 +83,51 @@ describe.each(pages)("a job open from %s", (_name, page) => {
 
       expect(held).toEqual(facts);
       expect(seenSince(facts, "panel")).toEqual([]);
-      expect(words(dialog()?.querySelector("h2"))).toBe("This job didn't open");
+      expect(title()).toBe(NOT_OPEN);
+      expect(inDialog("Try again")).toBeDefined();
+    },
+  );
+
+  it.each(REFUSALS)(
+    "Given a job pressed there whose row isn't read yet, when its detail is refused (%s), then the panel says the same and doesn't name the customer; Try again reads the job",
+    async (code) => {
+      const { getJobDetail } = api.answers;
+      const { table } = api;
+      await openFresh(<OnAppClient>{page}</OnAppClient>);
+      api.table = () => never();
+      await press(nameButton());
+      const held = title();
+
+      await refuse((answer) => {
+        api.answers.getJobDetail = answer;
+      }, code);
+      const refused = { title: title(), seen: seenSince(facts, "panel") };
+      api.table = table;
+      api.answers.getJobDetail = getJobDetail as () => unknown;
+      await press(inDialog("Try again"));
+
+      expect(held).toContain(NAME);
+      expect(refused).toEqual({ title: NOT_OPEN, seen: [] });
+      expect(title()).toBe(NAME);
+    },
+  );
+
+  it.each(REFUSALS)(
+    "Given a job pressed there, when the read of its row is refused (%s) before its detail came, then the panel doesn't name the customer",
+    async (code) => {
+      await openFresh(<OnAppClient>{page}</OnAppClient>);
+      api.answers.getJobDetail = () => never();
+      const row = later();
+      api.table = () => row.promise;
+      await press(nameButton());
+      const held = title();
+
+      row.answer(refusal(code));
+      await settle();
+
+      expect(held).toContain(NAME);
+      expect(title()).toBe(NOT_OPEN);
+      expect(panel()).not.toContain(NAME);
       expect(inDialog("Try again")).toBeDefined();
     },
   );

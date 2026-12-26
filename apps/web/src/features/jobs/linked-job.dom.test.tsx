@@ -27,14 +27,17 @@ import {
   detailsOf,
   dialog,
   host,
+  inDialog,
   job,
   kevin,
+  later,
   linda,
   manyJobs,
   ok,
   openFresh,
   page,
   press,
+  settle,
   setUp,
   tearDown,
   words,
@@ -154,10 +157,22 @@ describe("a job opened by its link", () => {
     expect(button("Try again")).toBeDefined();
     expect(numberAsks()).toEqual(pagesAsked(row, "page-1", "page-2"));
   });
+
+  it('Given the linked job is not on the first 10 pages its number finds, then no more are asked and Jobs says "This job didn\'t open"', async () => {
+    const row = job();
+    serve(...Array.from({ length: 10 }, () => [kevin()]), [row]);
+
+    await openLink(row);
+
+    expect(numberAsks()).toHaveLength(10);
+    expect(dialog()).toBeNull();
+    expect(words(host)).toContain(NOT_OPEN);
+  });
 });
 
 describe("a job pressed on Today", () => {
-  it("Given a job pressed on Today is not among the first 100 rows its number finds, then the next page is asked and its panel opens", async () => {
+  /** Today with Omar's job, which only the second page of the search has. */
+  async function openToday() {
     tearDown();
     setUpCalendar();
     const omar = jobOf();
@@ -170,16 +185,38 @@ describe("a job pressed on Today", () => {
         <DashboardPage />
       </OnAppClient>,
     );
-
-    await press(
+    return omar.row;
+  }
+  const pressOmar = () =>
+    press(
       [...host.querySelectorAll<HTMLElement>("button")].find((one) =>
         words(one).includes("Omar Haddad"),
       ),
     );
 
-    expect(numberAsks()).toEqual(pagesAsked(omar.row, "page-1"));
+  it("Given a job pressed on Today is not among the first 100 rows its number finds, then the next page is asked and its panel opens", async () => {
+    const row = await openToday();
+
+    await pressOmar();
+
+    expect(numberAsks()).toEqual(pagesAsked(row, "page-1"));
     expect(title()).toBe("Omar Haddad");
     // The panel, not the one that waits for the job's row.
-    expect(panel()).toContain(`#${omar.row.number}`);
+    expect(panel()).toContain(`#${row.number}`);
+  });
+
+  it("Given its first page is on its way, when the panel is closed, then no next page is asked", async () => {
+    const row = await openToday();
+    const { table } = api;
+    const first = later();
+    api.table = (body) => (numberAsks().length === 1 ? first.promise : table(body));
+    await pressOmar();
+
+    await press(inDialog("Close"));
+    first.answer(page(manyJobs(100), { nextCursor: "page-1" }));
+    await settle();
+
+    expect(dialog()).toBeNull();
+    expect(numberAsks()).toEqual(pagesAsked(row));
   });
 });
