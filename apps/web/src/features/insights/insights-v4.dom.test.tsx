@@ -79,7 +79,7 @@ beforeEach(startPage);
 afterEach(endPage);
 
 describe("this month in v4", () => {
-  it("Given the month button is pressed, then the menu offers the same 12 months with the shown one marked, works with arrow keys and Escape, and a pick changes the URL as before", async () => {
+  it("Given the month button is pressed, then the menu offers the same 12 months with the shown one marked, and works with arrow keys and Escape", async () => {
     await open();
     const [month] = menuButtons();
     month?.focus();
@@ -93,10 +93,6 @@ describe("this month in v4", () => {
     await key("ArrowDown");
     const second = document.activeElement;
     await key("Escape");
-    const closed = [menu(), document.activeElement === month, url()];
-
-    await press(month);
-    await press(menuItem("October 2026"));
 
     expect(offered).toHaveLength(12);
     expect([offered[0], offered[11]]).toEqual(["November 2026", "December 2025"]);
@@ -104,7 +100,18 @@ describe("this month in v4", () => {
     expect(first?.getAttribute("role")).toBe("menuitemradio");
     expect(second?.getAttribute("role")).toBe("menuitemradio");
     expect(second).not.toBe(first);
-    expect(closed).toEqual([null, true, "/insights"]);
+    expect([menu(), document.activeElement === month, url()]).toEqual([null, true, "/insights"]);
+  });
+
+  it("Given the month menu was closed with Escape, when it is opened again and a month is picked, then the URL changes as before", async () => {
+    await open();
+    const [month] = menuButtons();
+    await press(month);
+    await key("Escape");
+
+    await press(month);
+    await press(menuItem("October 2026"));
+
     expect(url()).toBe("/insights?month=2026-10");
     expect(shownMonth()).toBe("October 2026");
   });
@@ -132,29 +139,39 @@ describe("technician payroll in v4", () => {
     expect(cells(tableRow("Bea", payroll())).at(-1)).toBe("−$3.50");
   });
 
-  it("Given Export payroll is pressed, then `exportTechPay` gets the same month and business as before; given no tech line, offline or an export running, then the button is off", async () => {
+  it("Given Export payroll is pressed, then `exportTechPay` gets the same month and business as before; given an export running, then the button is off", async () => {
     await open("/insights?month=2026-10");
     const looks = isSecondary(payrollButton());
     await press(payrollButton());
     const asked = sentTo("exportTechPay");
     api.answers.exportTechPay = never;
-    await press(payrollButton());
-    const running = [words(payrollButton() as Element), isOff(payrollButton())];
-    freshPage();
-    await open();
-    await goOffline();
-    const offline = isOff(payrollButton());
-    await goOnline();
-    api.answers.getTechPay = () => ok({ ...payValue("2026-11"), techs: [] });
-    freshPage();
 
-    await open();
+    await press(payrollButton());
 
     expect(looks).toBe(true);
     expect(asked).toEqual([{ businessId: A, month: "2026-10" }]);
     expect(downloads).toEqual([`${PRODUCT_NAME} · Tech pay · Oct 2026.xlsx`]);
-    expect(running).toEqual(["Exporting…", true]);
+    expect([words(payrollButton() as Element), isOff(payrollButton())]).toEqual([
+      "Exporting…",
+      true,
+    ]);
+  });
+
+  it("Given no connection, then Export payroll is off", async () => {
+    await open();
+
+    await goOffline();
+    const offline = isOff(payrollButton());
+    await goOnline();
+
     expect(offline).toBe(true);
+  });
+
+  it("Given no tech line, then Export payroll is off", async () => {
+    api.answers.getTechPay = () => ok({ ...payValue("2026-11"), techs: [] });
+
+    await open();
+
     expect(isOff(payrollButton())).toBe(true);
   });
 
@@ -210,7 +227,7 @@ describe("insights exports in v4", () => {
       `${PRODUCT_NAME} · Nov 2026 vs Nov 2025 · 142 jobs.xlsx`,
     ],
   ])(
-    'Given Export to Excel on each page, then what is asked, the file, "Exporting…", "Building file…" and each banner are as before: %s',
+    'Given Export to Excel on each page, then what is asked, the file, "Exporting…" and each banner are as before: %s',
     async (_page, at, route, asked, file) => {
       await open(at);
       const looks = isSecondary(exportButton());
@@ -233,18 +250,26 @@ describe("insights exports in v4", () => {
         "Exporting…",
         true,
       ]);
-      if (route === "exportCompare") return;
+    },
+  );
 
-      // Above 2,000 jobs the file is queued; Compare has no queue.
+  // Compare has no queue.
+  it.each([
+    ["This month", "/insights", NOVEMBER],
+    ["History", HISTORY, YEAR],
+  ])(
+    'Given Export to Excel above 2,000 jobs, then the file is queued, with "Building file…" and its banner as before: %s',
+    async (_page, at, asked) => {
       api.answers.searchJobs = () =>
         ok({
           items: [],
           nextCursor: "next",
           totals: [{ businessId: A, jobs: 2480, amountCents: 1 }],
         });
-      freshPage();
       await open(at);
+
       await press(exportButton());
+
       expect(sentTo("queueJobsExport")).toMatchObject([asked]);
       expect([words(exportButton() as Element), isOff(exportButton())]).toEqual([
         "Building file…",

@@ -59,19 +59,54 @@ afterEach(tearDown);
 const SENT_OFFERS = ["Download PDF", "Resend", "Mark as paid", "Make a new version"];
 
 describe("changed meanwhile, offline", () => {
-  it("Given 409 invoice_paid, invoice_replaced, invoice_not_paid, invoice_frozen, invoice_draft, not_newest or job_canceled, when an action answers it, then the check closes, the invoice is read again and one line says why it didn't happen", async () => {
-    const cases = [
-      ["invoice_paid", "payInvoice", "Mark as paid", {}],
-      ["invoice_replaced", "payInvoice", "Mark as paid", {}],
-      ["invoice_draft", "payInvoice", "Mark as paid", {}],
-      ["invoice_not_paid", "undoInvoicePaid", "Undo paid", { status: "paid" }],
-      ["invoice_frozen", "sendInvoice", "Send by email", { status: "draft" }],
-      ["job_canceled", "sendInvoice", "Send by email", { status: "draft" }],
-      ["not_newest", "reviseInvoice", "Make a new version", { wentOutPaid: true }],
-    ] as const;
-    const said = new Set<string>();
-
-    for (const [code, route, action, parts] of cases) {
+  const REFUSALS = [
+    ["invoice_paid", "payInvoice", "Mark as paid", {}, "This invoice is already marked paid"],
+    [
+      "invoice_replaced",
+      "payInvoice",
+      "Mark as paid",
+      {},
+      "A newer version was already sent in place of this one",
+    ],
+    [
+      "invoice_draft",
+      "payInvoice",
+      "Mark as paid",
+      {},
+      "This invoice is still a draft. Send it first.",
+    ],
+    [
+      "invoice_not_paid",
+      "undoInvoicePaid",
+      "Undo paid",
+      { status: "paid" },
+      "This invoice isn't marked paid any more",
+    ],
+    [
+      "invoice_frozen",
+      "sendInvoice",
+      "Send by email",
+      { status: "draft" },
+      "This draft was already sent",
+    ],
+    [
+      "job_canceled",
+      "sendInvoice",
+      "Send by email",
+      { status: "draft" },
+      "This job is canceled, so there is nothing to bill",
+    ],
+    [
+      "not_newest",
+      "reviseInvoice",
+      "Make a new version",
+      { wentOutPaid: true },
+      "There is already a newer version",
+    ],
+  ] as const;
+  it.each(REFUSALS)(
+    "Given 409 %s, when an action answers it (%s), then the check closes, the invoice is read again and one line says why it didn't happen",
+    async (code, route, action, parts, line) => {
       await openWith(InvoicePage, invoice(parts));
       const saidBefore = news();
       // A send reads by itself first: only a read after the refusal counts.
@@ -86,13 +121,15 @@ describe("changed meanwhile, offline", () => {
       // Make a new version asks nothing first.
       if (route !== "reviseInvoice") await press(inCheck("Confirm"));
 
-      expect([code, check()]).toEqual([code, null]);
-      expect([code, invoiceReads() > readsThen]).toEqual([code, true]);
-      expect([code, news()]).not.toEqual([code, saidBefore]);
-      said.add(news());
-    }
-    // Each refusal has its own words.
-    expect(said.size).toBe(cases.length);
+      expect(check()).toBeNull();
+      expect(invoiceReads()).toBeGreaterThan(readsThen);
+      expect(news()).not.toBe(saidBefore);
+      expect(news()).toContain(line);
+    },
+  );
+
+  it("Given those refusals, then each has its own words", () => {
+    expect(new Set(REFUSALS.map((one) => one[4])).size).toBe(REFUSALS.length);
   });
 
   it("Given an action is running, when the page shows, then every other action is off", async () => {
