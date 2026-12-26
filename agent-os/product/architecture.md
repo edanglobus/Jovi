@@ -109,6 +109,8 @@ called by `audit.record_login`)), and the push waits as a `NotificationSaved` ou
 The "on the way" email (B128): trigger `jobs.queue_on_the_way` on `jobs.job_events` writes
 `JobMovedOnTheWay` {jobId, eventId} in the move's transaction; messaging's listener reads
 `messaging.on_the_way_email` (asSystem) and sends through the email port after commit.
+A move with no message is marked in `messaging.untold_moves`, at once by the trigger or after the try by the
+listener; `getJobWork` and `getJobDetail` answer it as `customerNotTold` (B686).
 The receipt (B126) works the same: trigger `jobs.queue_receipt` writes `JobDone` on the done
 event; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
 token, `messaging.receipt_page`, asSystem, 7 days from the close).

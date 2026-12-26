@@ -78,6 +78,7 @@ const savedDetail = {
   open_offers: [],
   declined_tech_ids: [],
   given_back: null,
+  customer_not_told: true,
   timeline: [
     { from_status: null, to_status: "new", by_name: "Olive", at: "2026-12-18T14:36:00+00:00" },
     {
@@ -202,6 +203,7 @@ describe("GET /v1/jobs/{jobId}", () => {
         openOffers: [],
         declinedTechIds: [],
         givenBack: null,
+        customerNotTold: true,
         timeline: [
           { fromStatus: null, toStatus: "new", byName: "Olive", at: "2026-12-18T14:36:00.000Z" },
           {

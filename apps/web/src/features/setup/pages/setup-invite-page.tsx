@@ -1,10 +1,11 @@
 // `/setup/invite`, setup step 5 (B290, B472, design v4/onboarding/web-setup-5-invite). Thin: the form is
 // features/ui's, as in Team (B479).
+import { firstNameOf } from "@jovi/shared";
 import { TextLink } from "@jovi/ui/web";
 import { Navigate, useSearch } from "@tanstack/react-router";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
-import { firstNameOf, InviteBody } from "../../ui";
+import { InviteBody } from "../../ui";
 import { MessagePreview } from "../components/MessagePreview";
 import { SetupPage } from "../components/SetupPage";
 import { useSetupInvite } from "../hooks/use-setup-invite";

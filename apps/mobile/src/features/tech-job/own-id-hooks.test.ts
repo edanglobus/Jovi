@@ -90,6 +90,7 @@ vi.mock("../my-schedule", () => ({ scheduleKey: ["schedule"] }));
 vi.mock("../shell", () => ({
   onAccountWipe: () => undefined,
   setWaitingCount: () => undefined,
+  useAppActive: () => true,
   setUnsentSource: (source: unknown) => {
     seen.unsent = source;
   },

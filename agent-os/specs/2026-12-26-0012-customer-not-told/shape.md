@@ -52,6 +52,7 @@ The API always sends it. Optional so a copy saved by an older app still reads; m
   `messaging.receipt_sends`: RLS on, no role reads it, audit trigger, `audit.columns` (nothing personal)
 - `messaging.settle_on_the_way(business, job, event, told)`: `jovi_api`, no caller (42501 with one). `false` adds the row
   once, `true` sets `told_at` where there is a row. An event that is not this job's on the way move writes nothing
+- `messaging.mark_untold(business, job, event)`: the one insert, used by the call above and by the trigger; granted to no one
 - `messaging.is_untold(business, job, event)`: the door jobs reads through, granted to no one
 - `jobs.queue_on_the_way()` (the trigger that writes `JobMovedOnTheWay`) also asks `messaging.on_the_way_email` whether an
   email can go: `no_email`, a `suppressed` address or no postal address saves the row in the same transaction. An error there is a
@@ -100,6 +101,10 @@ The words of the text live once in `@jovi/shared` (`on-the-way-text.ts`), used b
 - "I" in the tech's text and no tech name: the phone doesn't hold the person's own name today
 - Today (the next job card, phone) and the owner's lists don't show it. Only the job does
 - Only what is sent to say somebody is coming. A receipt that did not go out stays as it is
+
+- A customer already told stays told: if the same move is tried again and fails, no card comes
+- The tech's name is the first name only, as the customer's, in the title and in the text
+- A close saved on the phone (also "Customer canceled") hides the card at once, like a saved "I've arrived"
 
 ## Out of scope
 
