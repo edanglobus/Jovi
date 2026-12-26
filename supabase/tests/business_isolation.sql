@@ -791,10 +791,12 @@ select is(
         'audit.record_settlement_export(uuid,uuid,integer)',
         'audit.record_tech_pay_export(uuid,integer)',
         'billing.give_back(uuid,text,text)', 'billing.take(uuid,text,text,integer)', -- B677
-        -- Integration base. No caller only: claim_renewal, mark_broken, mark_ok, open, save_renewal, stop_renewal.
+        -- Integration base. No caller only: claim_renewal, mark_broken, mark_ok, open, reseal, save_renewal,
+        -- stop_renewal.
         'connections.claim_renewal(uuid,integer)', 'connections.disconnect(uuid,uuid)',
         'connections.list(uuid)', 'connections.mark_broken(uuid,integer,text)',
         'connections.mark_ok(uuid)', 'connections.open(uuid)', 'connections.provider_of(uuid,uuid)',
+        'connections.refusal(uuid,boolean,text)', 'connections.reseal(uuid,text,text)',
         'connections.save(uuid,text,boolean,text,jsonb)',
         'connections.save_renewal(uuid,integer,text,timestamp with time zone)',
         'connections.save_settings(uuid,uuid,jsonb)',

@@ -18,7 +18,7 @@ create table connections.connections (
   shared_address boolean not null,
   -- What the person knows it by, like an email or a phone number. Null once disconnected.
   account_label text check (char_length(account_label) between 1 and 200),
-  settings jsonb not null default '{}' check (octet_length(settings::text) <= 4096),
+  settings jsonb not null default '{}' check (octet_length(settings::text) <= 16384),
   scopes text[] not null default '{}',
   -- AES-256-GCM, made and opened only in the API. Null once broken or disconnected.
   sealed_secret text check (char_length(sealed_secret) <= 16384),
@@ -37,13 +37,18 @@ create table connections.connections (
 create unique index connections_business_account on connections.connections
   (business_id, provider, vendor_account_id, user_id) nulls not distinct;
 create unique index connections_shared_address on connections.connections (provider, vendor_account_id)
-  where shared_address and status <> 'disconnected';
+  where shared_address and status = 'active';
 create index connections_user on connections.connections (user_id);
 create index connections_connected_by on connections.connections (connected_by);
 create trigger set_updated_at before update on connections.connections
   for each row execute function platform.set_updated_at();
-create trigger audit after insert or update or delete on connections.connections
+create trigger audit after insert or delete on connections.connections
   for each row execute function audit.capture_change();
+-- Not each renewal and use: they would fill the log with nothing a person did.
+create trigger audit_change after update on connections.connections
+  for each row when ((old.status, old.settings, old.connected_by) is distinct from
+                     (new.status, new.settings, new.connected_by))
+  execute function audit.capture_change();
 
 -- One started sign in. Used once, by the person who started it.
 create table connections.sign_ins (
@@ -177,6 +182,20 @@ begin
 end
 $$;
 
+-- Door of identity: holds the business and the person's membership until the commit, so someone who is
+-- leaving, or a closing business, is over before the rights are read, or waits and sees the new row.
+-- The business first, as identity.close_business does.
+create function identity.hold_member(business uuid, person uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from identity.businesses b where b.id = hold_member.business for share;
+  perform 1 from identity.memberships m
+   where m.business_id = hold_member.business and m.user_id = hold_member.person for share;
+end
+$$;
+revoke execute on function identity.hold_member(uuid, uuid)
+  from public, anon, authenticated, service_role, jovi_api;
+
 -- Saves a working account: a new row, or the same account's row repaired. `ConnectionReady` tells the
 -- app's module to send what already exists.
 create function connections.save(business uuid, provider text, personal boolean, feature text,
@@ -185,9 +204,12 @@ language plpgsql security definer set search_path = '' as $$
 -- `on conflict` takes no table name, so `provider` there must mean the column.
 #variable_conflict use_column
 declare
-  refused text := connections.refusal(save.business, save.personal, save.feature);
+  refused text;
   saved connections.connections;
 begin
+  perform identity.hold_member(save.business, auth.uid());
+  -- Its own statement, so it reads what was committed while we waited.
+  refused := connections.refusal(save.business, save.personal, save.feature);
   if refused is not null then
     return jsonb_build_object('outcome', refused);
   end if;
@@ -221,7 +243,8 @@ begin
 end
 $$;
 
--- The caller's row, locked. Null when it isn't theirs to change.
+-- The caller's row, locked. Null when it isn't theirs to change: the right is in the `where`, so a
+-- refused caller locks nothing (B553).
 create function connections.mine(business uuid, connection uuid) returns connections.connections
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -230,11 +253,10 @@ begin
   select * into found_row from connections.connections c
    where c.id = mine.connection and c.business_id = mine.business and c.status <> 'disconnected'
      and (c.user_id is null or c.user_id = auth.uid())
+     and case when c.user_id is null
+           then (select connections.may_change(mine.business, false))
+           else (select connections.may_change(mine.business, true)) end
      for update;
-  if found_row.id is null
-     or not connections.may_change(mine.business, found_row.user_id is not null) then
-    return null;
-  end if;
   return found_row;
 end
 $$;
@@ -344,6 +366,18 @@ begin
 end
 $$;
 
+-- The same secret sealed with a newer key. Not a new version, and never during a renewal, so whoever
+-- renews or uses it now is not disturbed.
+create function connections.reseal(connection uuid, old_sealed text, new_sealed text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform connections.need_no_caller();
+  update connections.connections c set sealed_secret = reseal.new_sealed
+   where c.id = reseal.connection and c.sealed_secret = reseal.old_sealed
+     and (c.renewing_until is null or c.renewing_until < now());
+end
+$$;
+
 create function connections.stop_renewal(connection uuid, version integer) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -438,11 +472,12 @@ revoke execute on all functions in schema connections
 revoke execute on function identity.forget_member_connections(), identity.forget_business_connections()
   from public, anon, authenticated, service_role, jovi_api;
 grant execute on function
-  connections.list(uuid), connections.start_sign_in(uuid, text, boolean, text, bytea, text),
+  connections.list(uuid), connections.refusal(uuid, boolean, text), connections.start_sign_in(uuid, text, boolean, text, bytea, text),
   connections.take_sign_in(uuid, text, boolean, text, bytea),
   connections.save(uuid, text, boolean, text, jsonb), connections.provider_of(uuid, uuid),
   connections.save_settings(uuid, uuid, jsonb), connections.disconnect(uuid, uuid),
   connections.open(uuid), connections.claim_renewal(uuid, integer),
   connections.save_renewal(uuid, integer, text, timestamptz), connections.stop_renewal(uuid, integer),
+  connections.reseal(uuid, text, text),
   connections.mark_broken(uuid, integer, text), connections.mark_ok(uuid)
   to jovi_api;

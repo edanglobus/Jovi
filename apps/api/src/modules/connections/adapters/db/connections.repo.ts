@@ -71,6 +71,16 @@ export function createCallerConnections(db: Db): CallerConnections {
   return {
     list: async (userId, businessId) =>
       listAnswer.parse(await ask(userId, "select connections.list($1) as answer", [businessId])),
+    refusal: async (userId, scope) =>
+      refusal.shape.outcome
+        .nullable()
+        .parse(
+          await ask(userId, "select connections.refusal($1, $2, $3) as answer", [
+            scope.businessId,
+            scope.personal,
+            scope.feature,
+          ]),
+        ),
     startSignIn: async (userId, scope, { stateHash, sealedVerifier }) =>
       startAnswer.parse(
         await ask(
@@ -145,6 +155,9 @@ export function createWorkingConnections(db: Db): WorkingConnections {
           expiresAt,
         ]),
       ),
+    reseal: async (id, oldSealed, newSealed) => {
+      await ask("select connections.reseal($1, $2, $3) as answer", [id, oldSealed, newSealed]);
+    },
     stopRenewal: async (id, version) => {
       await ask("select connections.stop_renewal($1, $2) as answer", [id, version]);
     },

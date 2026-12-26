@@ -252,6 +252,7 @@ function connectionsModule(
     sealingKeys: deps.connectionsKey,
     off: deps.integrationsOff ?? [],
     logger: deps.logger,
+    errorReporter: deps.errorReporter,
     sleep: deps.sleep,
   });
 }

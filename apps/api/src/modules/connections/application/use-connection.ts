@@ -9,6 +9,7 @@ import type { OpenConnection, SecretBox, WorkingConnections } from "./ports";
 // Another caller renews: look again this often, for longer than one renewal call may take (10 s).
 const LOOK_AGAIN_MS = 250;
 const LOOKS = 60;
+const SAVE_TRIES = 3;
 
 export interface UsableAccount {
   connectionId: string;
@@ -55,6 +56,20 @@ export const useConnection = ({ apps, connections, box, logger, sleep }: UseDeps
     return { connection, ...opened };
   };
 
+  /** The old renewal key may be spent already, so one lost database call must not lose the new one. */
+  const saveRenewed = async (
+    ...renewal: Parameters<WorkingConnections["saveRenewal"]>
+  ): Promise<boolean> => {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await connections.saveRenewal(...renewal);
+      } catch (error) {
+        if (tries === SAVE_TRIES) throw error;
+        await sleep(LOOK_AGAIN_MS);
+      }
+    }
+  };
+
   /** Only for the one who holds the renewal. Null: the access is gone, or it was disconnected. */
   const renew = async (
     { connection, secret }: Ready,
@@ -63,11 +78,12 @@ export const useConnection = ({ apps, connections, box, logger, sleep }: UseDeps
     const { id, secretVersion, owner } = connection;
     try {
       const renewed = await renewAtApp(secret);
-      const saved = await connections.saveRenewal(id, secretVersion, {
+      return (await saveRenewed(id, secretVersion, {
         sealedSecret: box.seal(owner, renewed.secret),
         expiresAt: renewed.expiresAt,
-      });
-      return saved ? renewed.secret : null;
+      }))
+        ? renewed.secret
+        : null;
     } catch (error) {
       if (error instanceof AccessGone) {
         await markBroken(connection);
@@ -77,13 +93,6 @@ export const useConnection = ({ apps, connections, box, logger, sleep }: UseDeps
       throw error;
     }
   };
-
-  /** Sealed with an old key: seal it with the first one. A lost race is fine, then it is done already. */
-  const sealAgain = ({ connection, secret }: Ready) =>
-    connections.saveRenewal(connection.id, connection.secretVersion, {
-      sealedSecret: box.seal(connection.owner, secret),
-      expiresAt: connection.expiresAt,
-    });
 
   /** One look: a working secret, null when there is none, or "again" when the row is moving.
    * `ended`: the version of a secret the app no longer takes, though its time isn't over. */
@@ -98,9 +107,11 @@ export const useConnection = ({ apps, connections, box, logger, sleep }: UseDeps
       const secret = await renew(found, renewAtApp);
       return secret && { connection: { ...connection, secretVersion: secretVersion + 1 }, secret };
     }
-    if (!oldKey) return found;
-    await sealAgain(found);
-    return "again" as const;
+    if (oldKey && connection.sealedSecret) {
+      const { sealedSecret, owner } = connection;
+      await connections.reseal(id, sealedSecret, box.seal(owner, found.secret));
+    }
+    return found;
   };
 
   const ready = async (id: string, entry: AppEntry, ended?: number): Promise<Ready | null> => {

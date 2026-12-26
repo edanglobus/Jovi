@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { Db } from "../../platform/db";
 import type { Logger } from "../../platform/logger";
+import type { ErrorReporter } from "../../platform/monitoring";
 import type { RateLimits } from "../../platform/rate-limit";
 import { createSecretBox } from "./adapters/crypto/secret-box";
 import { createCallerConnections, createWorkingConnections } from "./adapters/db/connections.repo";
@@ -35,6 +36,7 @@ export function createConnectionsModule(deps: {
   off: readonly string[];
   publicApiUrl: string;
   logger: Logger;
+  errorReporter: ErrorReporter;
   sleep?: ((ms: number) => Promise<void>) | undefined;
 }) {
   const { logger, rateLimits, sealingKeys } = deps;
@@ -50,9 +52,10 @@ export function createConnectionsModule(deps: {
       box,
       rateLimits,
       logger,
+      errorReporter: deps.errorReporter,
       returnUrl: `${deps.publicApiUrl}/integrations/return`,
     }),
-    manage: manageUseCases({ apps, connections, box, logger }),
+    manage: manageUseCases({ apps, known, connections, box, logger }),
     /** For other modules' queue handlers: see useConnection. */
     use: useConnection({
       apps,

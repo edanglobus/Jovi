@@ -89,7 +89,7 @@ Each line becomes one test with the same words. Tests are written before code.
 
 ## Permissions
 
-- [ ] Given a tech, when they list, start, finish, paste a key for or disconnect a business's connection, then 404
+- [ ] Given a tech, when they list, then a business's apps and connections are not there, and when they start, finish, paste a key for, change or disconnect one, then 404
 - [ ] Given an owner of business A, when they use a connection of business B, then 404
 - [ ] Given one person's own connection, when the owner lists connections, then it is not there
 - [ ] Given a person whose right was taken away after `start`, when they finish, then 404

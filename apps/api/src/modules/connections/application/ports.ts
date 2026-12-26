@@ -40,6 +40,8 @@ export interface CallerConnections {
     userId: string,
     businessId: string,
   ): Promise<{ manages: boolean; connections: Connection[] } | null>;
+  /** Null: may connect it. Asked before a pasted key is sent to the app. */
+  refusal(userId: string, scope: AppScope): Promise<Refusal | null>;
   startSignIn(
     userId: string,
     scope: AppScope,
@@ -87,6 +89,8 @@ export interface WorkingConnections {
     version: number,
     renewed: { sealedSecret: string; expiresAt: string | null },
   ): Promise<boolean>;
+  /** The same secret sealed with the first key. Does nothing when the row has moved on. */
+  reseal(connectionId: string, oldSealed: string, newSealed: string): Promise<void>;
   stopRenewal(connectionId: string, version: number): Promise<void>;
   markBroken(connectionId: string, version: number, reason: string): Promise<boolean>;
   markOk(connectionId: string): Promise<void>;

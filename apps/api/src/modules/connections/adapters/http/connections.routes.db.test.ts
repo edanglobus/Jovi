@@ -1,7 +1,8 @@
 // Connected accounts on a real database, through the real routes, with one made-up app for each way to
 // connect. Spec: agent-os/specs/2026-12-26-2100-integration-base
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { AccessGone, ConnectRefused } from "../../../../platform/connect-failure";
 import { startTestDb, type TestDb } from "../../../../platform/testing";
@@ -18,13 +19,16 @@ let phone = 5125551000;
 /** What the made-up apps do next; reset before each test. */
 let vendor: {
   account: string;
+  label: string;
   expiresAt: string | null;
   refuse: boolean;
   down: boolean;
   gone: boolean;
   renewals: number;
   revoked: string[];
+  checks: number;
   renewDelayMs: number;
+  exchangeDelayMs: number;
 };
 
 const settings = z.strictObject({ calendar: z.string().optional() }) as z.ZodType<
@@ -48,6 +52,7 @@ const calendar: AppEntry = {
     signInUrl: ({ state, challenge, returnUrl }) =>
       `https://calendar.invalid/sign-in?${new URLSearchParams({ state, challenge, returnUrl })}`,
     exchange: async ({ code, verifier }) => {
+      await new Promise((done) => setTimeout(done, vendor.exchangeDelayMs));
       checkUp();
       if (vendor.refuse || !verifier) throw new ConnectRefused();
       return {
@@ -91,13 +96,14 @@ const keyApp = (
   connector: {
     connectBy,
     check: async ({ key, user }) => {
+      vendor.checks += 1;
       checkUp();
       if (vendor.refuse) throw new ConnectRefused();
       return {
         secret: { access: key, user },
         expiresAt: null,
         vendorAccountId: vendor.account,
-        label: "+1 512 555 0100",
+        label: vendor.label,
         scopes: [],
       };
     },
@@ -106,7 +112,15 @@ const keyApp = (
 const phoneApp = keyApp("made_up_phone", "key", true);
 const paidApp: AppEntry = { ...keyApp("made_up_paid", "key", false), feature: "photos" };
 const passwordApp = keyApp("made_up_password", "user_and_password", false);
-const all = [calendar, phoneApp, paidApp, passwordApp];
+/** A business's account, reached by a sign in, and only in a plan with photos. */
+const booksApp: AppEntry = {
+  ...calendar,
+  id: "made_up_books",
+  group: "accounting",
+  account: "business",
+  feature: "photos",
+};
+const all = [calendar, phoneApp, paidApp, passwordApp, booksApp];
 
 beforeAll(async () => {
   db = await startTestDb();
@@ -117,13 +131,16 @@ afterAll(async () => {
 beforeEach(() => {
   vendor = {
     account: `acct-${randomUUID()}`,
+    label: "+1 512 555 0100",
     expiresAt: soon(HOUR),
     refuse: false,
     down: false,
     gone: false,
     renewals: 0,
     revoked: [],
+    checks: 0,
     renewDelayMs: 0,
+    exchangeDelayMs: 0,
   };
 });
 
@@ -244,20 +261,32 @@ describe("the list of apps", () => {
         },
         { id: "made_up_paid" },
         { id: "made_up_password", connectBy: "user_and_password" },
+        { id: "made_up_books", connectBy: "sign_in" },
       ],
     });
     expect(JSON.stringify(answer)).not.toContain("pasted-key");
   });
 
-  it("Given a technician, when they ask, then only apps for a person's own account are there and a business app answers 404", async () => {
+  it("Given a technician, when they ask, then only apps for a person's own account are there, and a business's app or connection answers 404 to everything", async () => {
     const [app, boss] = [makeApp(), await owner()];
-    await idOf(await connectKey(boss, app));
+    const id = await idOf(await connectKey(boss, app));
     const who = await tech(boss);
     const { integrations } = (await json(await who.call(app, "GET", "/integrations"))) as {
       integrations: { id: string }[];
     };
     expect(integrations.map(({ id }) => id)).toEqual(["made_up_calendar"]);
-    expect((await connectKey(who, app)).status).toBe(404);
+    const books = "/integrations/made_up_books";
+    for (const response of [
+      await connectKey(who, app),
+      await who.call(app, "POST", `${books}/start`),
+      await who.call(app, "POST", `${books}/finish`, { state: "s", code: "c" }),
+      await who.call(app, "PATCH", `/connections/${id}`, { settings: {} }),
+      await who.call(app, "DELETE", `/connections/${id}`),
+    ]) {
+      expect(response.status).toBe(404);
+    }
+    expect((await row(id)).status).toBe("active");
+    expect(vendor.checks).toBe(1);
   });
 
   it("Given an app switched off, no key set, or an unknown app, when it is listed or started, then it is not there and the answer is 404", async () => {
@@ -272,13 +301,18 @@ describe("the list of apps", () => {
     expect(await json(await who.call(noKey, "GET", "/integrations"))).toEqual({ integrations: [] });
   });
 
-  it("Given an app that needs a plan feature the business doesn't have, when it is connected, then 403 `feature_off`", async () => {
+  it("Given an app that needs a plan feature the business doesn't have, when it is started or a key is pasted, then 403 `feature_off` and the vendor is not called", async () => {
     const [app, who] = [makeApp(), await owner()];
     await db.admin`insert into billing.business_features (business_id, feature, kind, is_on)
       select ${who.businessId}, f.key, f.kind, false from billing.features f where f.key = 'photos'`;
-    const refused = await connectKey(who, app, "made_up_paid");
-    expect(refused.status).toBe(403);
-    expect(await codeOf(refused)).toBe("feature_off");
+    for (const refused of [
+      await connectKey(who, app, "made_up_paid"),
+      await who.call(app, "POST", "/integrations/made_up_books/start"),
+    ]) {
+      expect(refused.status).toBe(403);
+      expect(await codeOf(refused)).toBe("feature_off");
+    }
+    expect(vendor.checks).toBe(0);
   });
 
   it("another business's owner gets 404 everywhere", async () => {
@@ -384,6 +418,23 @@ describe("connecting", () => {
     await idOf(await connectKey(other, app));
   });
 
+  it("Given a shared account that broke in one business, when another connects it, then it is theirs and the first can't repair it", async () => {
+    const [app, who, other] = [makeApp(), await owner(), await owner()];
+    const id = await idOf(await connectKey(who, app));
+    await app.connections.use(id, async () => {
+      throw new AccessGone();
+    });
+    await idOf(await connectKey(other, app));
+    expect(await codeOf(await connectKey(who, app))).toBe("already_connected");
+  });
+
+  it("a label longer than we keep is cut", async () => {
+    const [app, who] = [makeApp(), await owner()];
+    vendor.label = "x".repeat(300);
+    const id = await idOf(await connectKey(who, app));
+    expect((await row(id)).account_label).toBe("x".repeat(200));
+  });
+
   it("too many tries in an hour answer 429", async () => {
     const [app, who] = [makeApp(), await owner()];
     vendor.refuse = true;
@@ -472,6 +523,23 @@ describe("using a connection", () => {
     expect((await use(next, id)).result).toEqual({ ok: true, value: "done" });
     expect((await row(id)).sealed_secret).toMatch(/^v1\.k2\./);
     expect((await use(makeApp({ key: NEW_KEY }), id)).seen).toEqual(["access-c1"]);
+  });
+
+  it("Given a new sealing key, when it is used while another renews it, then the renewed secret is kept", async () => {
+    const [app, who] = [makeApp(), await owner()];
+    const id = await signIn(who, app);
+    vendor.renewDelayMs = 400;
+    const ended = app.connections.use(id, async ({ secret }) => {
+      if (secret.access === "access-c1") throw new AccessGone();
+      return secret.access;
+    });
+    await vi.waitFor(async () => expect((await row(id)).renewing_until).not.toBeNull());
+    const next = makeApp({ key: `${NEW_KEY},${KEY}` });
+    expect((await use(next, id)).seen).toEqual(["access-c1"]);
+    expect(await ended).toEqual({ ok: true, value: "renewed-1" });
+    expect(await row(id)).toMatchObject({ status: "active", secret_version: 2 });
+    expect((await use(next, id)).seen).toEqual(["renewed-1"]);
+    expect((await row(id)).sealed_secret).toMatch(/^v1\.k2\./);
   });
 
   it("Given a token that ends in under 5 minutes, when two calls use it at once, then it is renewed once and both work", async () => {
@@ -588,6 +656,44 @@ describe("people and businesses that go", () => {
       const waiting =
         await db.admin`select 1 from connections.sign_ins where user_id = ${who.userId}`;
       expect(waiting).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    [
+      "a person who is leaving",
+      (businessId: string, userId: string, tx: postgres.TransactionSql) =>
+        tx`update identity.memberships set active = false
+            where business_id = ${businessId} and user_id = ${userId}`,
+    ],
+    [
+      "a business that is closing",
+      (businessId: string, _: string, tx: postgres.TransactionSql) =>
+        tx`update identity.businesses set deleted_at = now() where id = ${businessId}`,
+    ],
+  ])(
+    "Given %s, when a sign in is saved at the same moment, then no secret stays",
+    async (_, end) => {
+      const [app, boss] = [makeApp(), await owner()];
+      const who = await tech(boss);
+      const state = await startState(who, app);
+      vendor.exchangeDelayMs = 400;
+      const finished = finish(who, app, state);
+      // The sign in is taken, and the app is being asked.
+      await vi.waitFor(async () => {
+        const waiting =
+          await db.admin`select 1 from connections.sign_ins where user_id = ${who.userId}`;
+        expect(waiting).toHaveLength(0);
+      });
+      await db.admin.begin(async (tx) => {
+        await end(boss.businessId, who.userId, tx);
+        // Long enough for the save to start: it waits for this transaction.
+        await new Promise((done) => setTimeout(done, 1_000));
+      });
+      expect((await finished).status).toBe(404);
+      const kept = await db.admin`select 1 from connections.connections
+      where business_id = ${boss.businessId} and sealed_secret is not null`;
+      expect(kept).toHaveLength(0);
     },
   );
 

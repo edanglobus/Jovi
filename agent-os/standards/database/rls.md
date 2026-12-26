@@ -86,6 +86,9 @@
   `platform.email_cap_owner`, from the email cap; B722 `messaging.reply_address`, from the five customer
   emails right before each send; B454 `files.logo_for_invoice`, from the invoice email queue item). `billing.take` and `billing.give_back` (B677) work both ways:
   with a caller only for a live member's business, with none for any
+- `connections.connections` and `connections.sign_ins` (integration base): RLS on, no policy, no grant. People get theirs through
+  functions that check them live and never answer a secret, bar `disconnect` to the API. `connections.open`, `claim_renewal`,
+  `save_renewal`, `reseal`, `stop_renewal`, `mark_broken`, `mark_ok` refuse any caller
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn
 - A no-caller function that reads or deletes a person's data refuses (42501) when

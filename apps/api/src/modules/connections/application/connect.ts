@@ -5,6 +5,7 @@ import type { Connection } from "@jovi/shared";
 import { ConnectRefused } from "../../../platform/connect-failure";
 import { failureReason } from "../../../platform/errors";
 import type { Logger } from "../../../platform/logger";
+import type { ErrorReporter } from "../../../platform/monitoring";
 import { type RateLimits, retryAfterSeconds } from "../../../platform/rate-limit";
 import type { AppEntry, GrantedAccount } from "../domain/app-entry";
 import type { AppScope, CallerConnections, Refusal, SecretBox } from "./ports";
@@ -12,6 +13,8 @@ import type { AppScope, CallerConnections, Refusal, SecretBox } from "./ports";
 // A technical default: nobody connects 20 accounts an hour by hand, and each try may call the vendor.
 const TRIES_PER_USER = 20;
 const TRIES_WINDOW_MS = 60 * 60_000;
+/** As the column's check. */
+const MAX_LABEL = 200;
 
 /** The caller, the business and the app's id from the path. */
 export interface ConnectRequest {
@@ -46,6 +49,7 @@ interface ConnectDeps {
   box: SecretBox;
   rateLimits: RateLimits;
   logger: Logger;
+  errorReporter: ErrorReporter;
   /** Where the app sends the person back after the sign in. */
   returnUrl: string;
 }
@@ -98,19 +102,18 @@ export function connectUseCases(deps: ConnectDeps) {
     try {
       account = await ask();
     } catch (error) {
-      const refused = error instanceof ConnectRefused;
-      deps.logger.warn("connecting an app failed", {
-        app: entry.id,
-        businessId: request.businessId,
-        reason: refused ? "refused" : failureReason(error),
-      });
-      return { ok: false, error: refused ? "connect_refused" : "app_unavailable" };
+      if (error instanceof ConnectRefused) return { ok: false, error: "connect_refused" };
+      const fields = { app: entry.id, businessId: request.businessId };
+      // The reason only: a vendor's error text can hold the key.
+      deps.logger.error("connecting an app failed", { ...fields, reason: failureReason(error) });
+      deps.errorReporter.capture(new Error("connecting an app failed"), fields);
+      return { ok: false, error: "app_unavailable" };
     }
     const scope = scopeOf(request, entry);
     const saved = await connections.save(request.userId, scope, {
       vendorAccountId: account.vendorAccountId,
       sharedAddress: entry.sharedAddress,
-      label: account.label,
+      label: account.label?.slice(0, MAX_LABEL) || null,
       scopes: account.scopes,
       sealedSecret: box.seal(
         {
@@ -177,11 +180,9 @@ export function connectUseCases(deps: ConnectDeps) {
       if (!entry || !connector || connector.connectBy === "sign_in") {
         return { ok: false, error: "not_found" };
       }
-      // Rights first, so a stranger's key is never sent to the app and spends no try.
-      const seen = await connections.list(request.userId, request.businessId);
-      if (!seen || (entry.account === "business" && !seen.manages)) {
-        return { ok: false, error: "not_found" };
-      }
+      // Rights and plan first: then a key is never sent to the app for nothing and spends no try.
+      const no = await connections.refusal(request.userId, scopeOf(request, entry));
+      if (no) return { ok: false, error: no };
       const tooMany = await takeTry(request.userId);
       if (tooMany) return tooMany;
       if (connector.connectBy === "user_and_password" && !input.user) {

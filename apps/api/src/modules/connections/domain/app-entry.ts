@@ -19,7 +19,8 @@ export interface GrantedAccount extends GrantedAccess {
 }
 
 interface AnyConnector {
-  /** Not set: this app's access needs no renewal. Throws AccessGone when it is over. */
+  /** Not set: this app's access needs no renewal. Throws AccessGone when it is over.
+   * Gives up by itself within 10 seconds: another caller may renew after 30. */
   renew?(secret: ConnectionSecret): Promise<GrantedAccess>;
   /** Not set: the app has no way to end access from our side. */
   revoke?(secret: ConnectionSecret): Promise<void>;

@@ -109,14 +109,14 @@ tells our own change coming back from a real one. No customer data in it. It goe
 
 All under `/v1/businesses/{businessId}`. 404 for a business, app or connection the caller may not see.
 
-| Method and path                         | Input             | Answer                                                                 | Other errors                                                                |
-| --------------------------------------- | ----------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `GET /integrations`                     |                   | the apps, each with its connections (status, label, settings, last ok) |                                                                             |
-| `POST /integrations/{provider}/start`   |                   | `{ url }`                                                              | 403 `feature_off`, 429                                                      |
-| `POST /integrations/{provider}/finish`  | `{ state, code }` | the connection                                                         | 409 `connect_expired`, 409 `already_connected`, 422 `connect_refused`, 503  |
-| `POST /integrations/{provider}/connect` | `{ key, user? }`  | the connection                                                         | 403 `feature_off`, 409 `already_connected`, 422 `connect_refused`, 429, 503 |
-| `PATCH /connections/{connectionId}`     | `{ settings }`    | the connection                                                         | 422                                                                         |
-| `DELETE /connections/{connectionId}`    |                   | 204                                                                    |                                                                             |
+| Method and path                      | Input             | Answer                                                                 | Other errors                                                                |
+| ------------------------------------ | ----------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `GET /integrations`                  |                   | the apps, each with its connections (status, label, settings, last ok) |                                                                             |
+| `POST /integrations/{appId}/start`   |                   | `{ url }`                                                              | 403 `feature_off`, 429                                                      |
+| `POST /integrations/{appId}/finish`  | `{ state, code }` | the connection                                                         | 409 `connect_expired`, 409 `already_connected`, 422 `connect_refused`, 503  |
+| `POST /integrations/{appId}/connect` | `{ key, user? }`  | the connection                                                         | 403 `feature_off`, 409 `already_connected`, 422 `connect_refused`, 429, 503 |
+| `PATCH /connections/{connectionId}`  | `{ settings }`    | the connection                                                         | 422                                                                         |
+| `DELETE /connections/{connectionId}` |                   | 204                                                                    |                                                                             |
 
 A business's connection needs `business.manage`, checked live. A personal one needs an active membership and only its person
 sees it. Each change goes to the audit log without the secret or the label.
