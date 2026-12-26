@@ -21,7 +21,9 @@
   `jovi_api` writes only through `audit.record_login`, append-only), and the email login tables
   `identity.email_codes`, `identity.email_verify_attempts`, `identity.user_logins` (B132: login
   email, password hash and codes before any business; same rules, definer functions only), and
-  `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules)
+  `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules), and
+  `platform.acting_person` (B662: the person a core acts for, one row while a transaction writes, never
+  committed; RLS on, no policy, no grant to any role, only functions granted to no one touch it)
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
   of erased customers), `identity.erased_members` (B232, techs an owner erased) and
   `identity.closed_businesses` (B386): RLS on, no policy, no table grant to any role; only the database owner
@@ -42,7 +44,7 @@
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
 - A definer function that locks a job puts the own-job rule in the `where` of the `for update` read, not
   in a check after it, or a caller can hold or wait on a row that is not theirs. After a wait Postgres
-  checks the `where` again on the new row (B553, `jobs.close_check`)
+  checks the `where` again on the new row (B553, `jobs.close_check_as`)
 - The API uses a limited DB role, not the service role key. The Supabase secret key is used only
   in four adapters and, until `backup.read_only_storage` is on, the nightly file backup
   (`backup-files`, reads files), never for tables: Auth admin calls by the session minter; the Storage

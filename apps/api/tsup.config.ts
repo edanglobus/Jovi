@@ -23,7 +23,7 @@ export default defineConfig({
   banner: {
     js: 'import { createRequire as __jovi_createRequire } from "node:module"; const require = __jovi_createRequire(import.meta.url);',
   },
-  // Files the bundle reads next to itself: the PDF fonts (with their licence) and data.trie.
+  // Files the bundle reads next to itself: the PDF fonts (with their licences) and data.trie.
   onSuccess: async () => {
     cpSync("src/integrations/pdf/fonts", "dist/fonts", { recursive: true });
     cpSync(letterTable(), "dist/data.trie");

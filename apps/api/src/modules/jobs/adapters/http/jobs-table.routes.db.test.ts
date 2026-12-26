@@ -883,7 +883,9 @@ describe("Jobs table: nothing else changes", () => {
 
     const { items } = (await response.json()) as { items: { id: string }[] };
     expect(items.map((item) => item.id)).toEqual([id]);
-    for (const key of ["quotedPriceCents", "techPhone", "needsYou", "lateSince"]) {
+    // The job has a quote; since B580 the row says null to who may not read it.
+    expect(items[0]).toHaveProperty("quotedPriceCents", null);
+    for (const key of ["techPhone", "needsYou", "lateSince"]) {
       expect(items[0]).not.toHaveProperty(key);
     }
   });

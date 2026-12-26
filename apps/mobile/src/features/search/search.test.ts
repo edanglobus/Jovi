@@ -7,6 +7,7 @@ import {
   type Calendar,
   type JobListItem,
   type JobSearchPage,
+  type JobSearchRow,
   type SavedFilter,
   saveFilters,
   searchJobs,
@@ -60,7 +61,7 @@ const me: Me = {
 const picks = (parts: Partial<SearchPicks> = {}): SearchPicks => ({ ...noPicks(), ...parts });
 const daniCashNovember = picks({ tech: dani, payment: "cash", date: "this_month" });
 
-const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
+const item = (parts: Partial<JobSearchRow> = {}): JobSearchRow => ({
   id: "0193b6a0-7c00-7000-8000-000000000101",
   businessId: BUSINESS,
   number: 1042,
@@ -77,6 +78,8 @@ const item = (parts: Partial<JobListItem> = {}): JobListItem => ({
   amountCents: 18000,
   paymentMethod: "cash",
   unpaidInvoice: null,
+  quotedPriceCents: null,
+  notes: null,
   ...parts,
 });
 

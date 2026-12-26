@@ -19,11 +19,14 @@ Money gets one row, "14 jobs to settle", that opens the list. Money itself keeps
 
 - **Settle up stays per tech**: it closes the whole balance, as today. A job can't be settled alone, so the button is on the group
 - The group's title is the balance: "Dani owes $310.00", "You owe Carlos $63.00". A job's amount is the sum of its open entries, so the
-  jobs and entries without a job add up to the title. Entries without a job show as their own line and don't count as jobs
+  jobs add up to the title. The ledger refuses an entry without a job, so there is no line for one
 - A job can owe both ways: it shows in both groups and counts once. All 14, Techs 13, Customers 2
 - Order: pay to set, customers (oldest first), then techs by the size of the balance; jobs newest first, 2 shown, then "4 more jobs"
 - A customer waiting more than 7 days is amber, the same age as Needs you on Today
 - People who left or work by link are in it while something is open. A job the owner did alone has no split and is never under a tech
+- **Autopilot default** (2026-12-25): an owner has a group while their open balance is not 0, as in `listBalances`, so Settle up can
+  close it: jobs closed before owners had no split (B641), corrections, a tech who became an owner. Their jobs that sum to 0 are
+  left out. A new owner job moves 0, so the line above stays true for it
 - A canceled or not done job with an unpaid invoice is not listed; Unpaid and Insights still count it (B591)
 - Nothing open: "All settled", one green line. A group with nothing is not shown
 - Today, the Unpaid view in Jobs and the Insights card stay. They use the same rule for Unpaid, but also count jobs that

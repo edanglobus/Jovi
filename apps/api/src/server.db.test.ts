@@ -159,8 +159,9 @@ describe("the built API", () => {
   }, 90_000);
 
   it("Given a font file is missing, when the server starts, then it fails at start", async () => {
+    // Inter (2) and Noto (6).
     const fonts = filesIn(join(folder, "dist")).filter((file) => file.endsWith(".ttf"));
-    expect(fonts.map((file) => basename(file))).toHaveLength(2);
+    expect(fonts.map((file) => basename(file))).toHaveLength(8);
 
     rmSync(fonts[0] as string);
     const server = await start();

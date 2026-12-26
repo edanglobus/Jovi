@@ -5,9 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   addJobType,
   businessDetailsSchema,
+  businessLogoSchema,
   cancelJob,
   closeJob,
   closeSchema,
+  confirmPasswordReset,
   correctJobAmount,
   createBusiness,
   createEstimate,
@@ -23,14 +25,21 @@ import {
   fixRequestSchema,
   handBackJob,
   invoiceSchema,
+  logInWithPassword,
   pendingInviteSchema,
   previewJobClose,
   queueJobsExport,
+  requestPasswordReset,
+  savedFilterSchema,
+  saveFilters,
   searchCustomers,
   searchJobs,
   searchJobsTable,
   sendFeedback,
   signUp,
+  startBusinessLogo,
+  suggestAddresses,
+  suggestBusinessPlaces,
   teamMemberSchema,
   updateBusinessDetails,
 } from "../index";
@@ -332,5 +341,138 @@ describe("odd characters in the texts left (B571)", () => {
     ].map((one) => one.success);
 
     expect(parsed).toEqual([true, true, true, true, true, true]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+const address = {
+  street: "1 Main St",
+  unit: "4B",
+  city: "Austin",
+  region: "TX",
+  postalCode: "78701",
+};
+const addressParts = ["street", "unit", "city", "region", "postalCode"] as const;
+const googlePlace = { placeId: "ChIJ_one", name: "Key Pro", address: "1 Main St" };
+const details = (body: object) => updateBusinessDetails.body.safeParse(body);
+
+const addressTexts: Record<string, Parse> = Object.fromEntries(
+  addressParts.map((part) => [
+    `address.${part}`,
+    (text: string) => details({ address: { ...address, country: "US", [part]: text } }),
+  ]),
+);
+const placeTexts: Record<string, Parse> = Object.fromEntries(
+  (["name", "address"] as const).map((part) => [
+    `googlePlace.${part}`,
+    (text: string) => details({ googlePlace: { ...googlePlace, [part]: text } }),
+  ]),
+);
+const searchTexts: Record<string, Parse> = {
+  suggestBusinessPlaces: (text) => suggestBusinessPlaces.body.safeParse({ text, sessionToken: ID }),
+  suggestAddresses: (text) =>
+    suggestAddresses.body.safeParse({ businessId: BUSINESS, text, sessionToken: ID }),
+};
+const loginNames: Record<string, Parse> = {
+  logInWithPassword: (name) => logInWithPassword.body.safeParse({ name, password: "x" }),
+  requestPasswordReset: (name) => requestPasswordReset.body.safeParse({ name }),
+  confirmPasswordReset: (name) =>
+    confirmPasswordReset.body.safeParse({ name, code: "123456", password: "blue-van-keys-42" }),
+};
+const filterName: Record<string, Parse> = {
+  saveFilters: (name) =>
+    saveFilters.body.safeParse({
+      businessId: BUSINESS,
+      name,
+      filters: { paymentMethods: ["cash"] },
+    }),
+};
+const logoName: Record<string, Parse> = {
+  startBusinessLogo: (fileName) =>
+    startBusinessLogo.body.safeParse({ id: ID, fileName, mimeType: "image/png", sizeBytes: 10 }),
+};
+const lastInputs = [addressTexts, placeTexts, searchTexts, loginNames, filterName, logoName];
+
+describe("odd characters in the last inputs (B595)", () => {
+  it("Given an odd character inside `street`, `unit`, `city`, `region` or `postalCode`, when `updateBusinessDetails` is parsed, then it fails on that part of `address`", () => {
+    const said = answers(addressTexts, ANY);
+
+    expect(said).toEqual(refusedOn(addressTexts, ANY, (field) => field));
+  });
+
+  it("Given the same inside the Google place's name or address, when `updateBusinessDetails` is parsed, then it fails on `googlePlace.name` or `googlePlace.address`", () => {
+    const said = answers(placeTexts, ANY);
+
+    expect(said).toEqual(refusedOn(placeTexts, ANY, (field) => field));
+  });
+
+  it("Given the same inside the text, when `suggestBusinessPlaces` or `suggestAddresses` is parsed, then it fails on `text`", () => {
+    const said = answers(searchTexts, ANY);
+
+    expect(said).toEqual(refusedOn(searchTexts, ANY, () => "text"));
+  });
+
+  it("Given the same inside the login name, when `logInWithPassword`, `requestPasswordReset` or `confirmPasswordReset` is parsed, then it fails on `name`", () => {
+    const said = answers(loginNames, ANY);
+
+    expect(said).toEqual(refusedOn(loginNames, ANY, () => "name"));
+  });
+
+  it("Given the same inside the name, when `saveFilters` is parsed, then it fails on `name`", () => {
+    const said = answers(filterName, ANY);
+
+    expect(said).toEqual(refusedOn(filterName, ANY, () => "name"));
+  });
+
+  it("Given the same inside the file name, when `startBusinessLogo` is parsed, then it fails on `fileName`", () => {
+    const said = answers(logoName, ANY);
+
+    expect(said).toEqual(refusedOn(logoName, ANY, () => "fileName"));
+  });
+
+  it("Given letters of other languages and whole emoji, when they are in any of these fields, then they pass", () => {
+    const text = "José דנה 王芳 😀";
+    const all = lastInputs.flatMap(Object.entries) as [string, Parse][];
+
+    const parsed = all.map(([name, parse]) => [name, JSON.stringify(parse(text).data)]);
+
+    expect(parsed).toEqual(all.map(([name]) => [name, expect.stringContaining(text)]));
+  });
+
+  it("Given a tab or line break only at the ends, when any of these fields is parsed, then it passes trimmed", () => {
+    const all = lastInputs.flatMap(Object.entries) as [string, Parse][];
+
+    const parsed = all.map(([name, parse]) => [
+      name,
+      JSON.stringify(parse("\t\r\nDead bolt\n\t").data),
+    ]);
+
+    expect(parsed).toEqual(all.map(([name]) => [name, expect.stringContaining('"Dead bolt"')]));
+  });
+
+  it("Given a null or blank unit, and a null place address, when `updateBusinessDetails` is parsed, then it still passes", () => {
+    const units = [null, "  ", "\t"].map(
+      (unit) => details({ address: { ...address, country: "US", unit } }).success,
+    );
+
+    const noPlaceAddress = details({ googlePlace: { ...googlePlace, address: null } }).success;
+
+    expect([...units, noPlaceAddress]).toEqual([true, true, true, true]);
+  });
+
+  it("Given a saved address, Google place, filter name or logo file name with an odd character, when an answer with it is parsed, then it passes", () => {
+    const old = "Dead\u0007bolt \ud83d";
+    const saved = {
+      address: { ...address, street: old, unit: old, country: "US" },
+      googlePlace: { ...googlePlace, name: old, address: old },
+    };
+
+    const parsed = [
+      businessDetailsSchema.pick({ address: true, googlePlace: true }).safeParse(saved),
+      savedFilterSchema.shape.name.safeParse(old),
+      businessLogoSchema.shape.fileName.safeParse(old),
+    ].map((one) => one.success);
+
+    expect(parsed).toEqual([true, true, true]);
   });
 });

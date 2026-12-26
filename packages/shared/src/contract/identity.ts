@@ -87,11 +87,14 @@ export type BusinessAddress = z.infer<typeof businessAddressSchema>;
 
 /** What the owner sends: the whole address, never one part, so no half address is saved. */
 export const businessAddressInput = z.object({
-  street: z.string().trim().min(1).max(200),
-  unit: z.string().trim().max(50).nullable().optional().describe("Blank or null: no unit"),
-  city: z.string().trim().min(1).max(100),
-  region: z.string().trim().min(1).max(100).describe("State or region"),
-  postalCode: z.string().trim().min(1).max(20).describe("ZIP or postal code"),
+  street: cleanLine(z.string().trim().min(1).max(200)),
+  unit: cleanLine(z.string().trim().max(50))
+    .nullable()
+    .optional()
+    .describe("Blank or null: no unit"),
+  city: cleanLine(z.string().trim().min(1).max(100)),
+  region: cleanLine(z.string().trim().min(1).max(100)).describe("State or region"),
+  postalCode: cleanLine(z.string().trim().min(1).max(20)).describe("ZIP or postal code"),
   country: z
     .string()
     .regex(/^[A-Z]{2}$/, "Use the 2-letter country code, such as US")
@@ -109,6 +112,14 @@ export const googlePlaceSchema = z.object({
 });
 
 export type GooglePlace = z.infer<typeof googlePlaceSchema>;
+
+/** What the owner sends. The schema above is an answer too, so a place saved before is still read. */
+const googlePlaceInput = googlePlaceSchema.extend({
+  name: cleanLine(googlePlaceSchema.shape.name),
+  address: cleanLine(googlePlaceSchema.shape.address.unwrap())
+    .nullable()
+    .describe("Shown only; null when none"),
+});
 
 // Settle-up day (B195, Edan #286): the weekday the owner squares up with techs. Shown only;
 // closing a week stays manual. Spec: agent-os/specs/2026-12-21-0630-settle-up-day
@@ -248,7 +259,7 @@ export const updateBusinessDetails = defineRoute({
       phone: phoneSchema.nullable().optional().describe("Typed any way; saved as E.164"),
       address: businessAddressInput.nullable().optional(),
       timeZone: z.string().refine(isTimeZone, "Unknown time zone").optional().describe("IANA name"),
-      googlePlace: googlePlaceSchema
+      googlePlace: googlePlaceInput
         .nullable()
         .optional()
         .describe("Saved whole (B295); null clears it (no review email); left out: kept"),
@@ -304,7 +315,7 @@ export const suggestBusinessPlaces = defineRoute({
   access: "business.manage",
   params: businessParams,
   body: z.object({
-    text: z.string().trim().min(3).max(200),
+    text: cleanLine(z.string().trim().min(3).max(200)),
     sessionToken: z.uuid().describe("Made on the device for one search"),
   }),
   response: {
@@ -312,7 +323,11 @@ export const suggestBusinessPlaces = defineRoute({
     schema: z.object({ suggestions: z.array(googlePlaceSchema).max(5) }),
   },
   errors: [
-    { status: 400, code: "validation_failed", when: "The text is shorter than 3 characters" },
+    {
+      status: 400,
+      code: "validation_failed",
+      when: "The text is shorter than 3 characters, or has a control or broken character inside",
+    },
     businessNotFound,
     { status: 429, code: "rate_limited", when: "Too many Places searches by this caller" },
     {
@@ -1089,6 +1104,12 @@ export const signUp = defineRoute({
   ],
 });
 
+/**
+ * A login name as typed: email or username, has "@" means email. The API lower cases it. The limits
+ * and answers never say if it is known.
+ */
+const loginNameSchema = cleanLine(z.string().trim().min(1).max(254));
+
 export const requestPasswordReset = defineRoute({
   id: "requestPasswordReset",
   method: "post",
@@ -1099,7 +1120,7 @@ export const requestPasswordReset = defineRoute({
   access: "public",
   noBusinessCheck: "Before login: no caller and no business yet, limits guard it instead",
   body: z.object({
-    name: z.string().trim().min(1).max(254).describe("Email or username; has '@' means email"),
+    name: loginNameSchema.describe("Email or username; has '@' means email"),
   }),
   response: { status: 202, schema: codeSentSchema },
   errors: [
@@ -1123,12 +1144,7 @@ export const confirmPasswordReset = defineRoute({
   access: "public",
   noBusinessCheck: "Before login: no caller and no business yet, the code and limits guard it",
   body: z.object({
-    name: z
-      .string()
-      .trim()
-      .min(1)
-      .max(254)
-      .describe("The same email or username the code was asked for"),
+    name: loginNameSchema.describe("The same email or username the code was asked for"),
     code: emailCodeSchema,
     password: newPasswordSchema,
     deviceId: deviceIdSchema,
@@ -1167,9 +1183,6 @@ export const usernameSchema = z
         "Use 3 to 30 letters, digits, '.' or '_', with at least one letter",
       ),
   );
-
-/** A login name as typed: email or username, has "@" means email. Trimmed and lower cased by the API. */
-const loginNameSchema = z.string().trim().min(1).max(254);
 
 /** A password as sent to log in or prove the current one. Over 128 is refused before hashing. */
 const currentPasswordSchema = z.string().min(1).max(1024);

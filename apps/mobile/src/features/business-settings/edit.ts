@@ -13,6 +13,7 @@ import {
   isRefused,
   mayHaveWorked,
   missingAddressFields,
+  oneLine,
   placeCards,
   shareOf,
   type TeamMember,
@@ -89,13 +90,15 @@ type Checked = { body: DetailsBody; wrong: CheckedField[] };
 
 function contactChange({ typed, saved, unsure }: DetailsEdit): Checked {
   const { name = saved.name, phone = phoneText(saved.phone) } = typed;
-  const hasName = name.trim() !== saved.name || unsure.has("name");
+  const sentName = oneLine(name);
+  // Cleaned on both sides: an old name with a tab, not touched, is not sent.
+  const hasName = sentName !== oneLine(saved.name) || unsure.has("name");
   const hasPhone = phoneOf(phone) !== saved.phone || unsure.has("phone");
   const wrong: CheckedField[] = [];
   if (hasName && !isBusinessName(name)) wrong.push("name");
   if (!isBusinessPhone(phone)) wrong.push("phone");
   return {
-    body: { ...(hasName && { name: name.trim() }), ...(hasPhone && { phone: phoneOf(phone) }) },
+    body: { ...(hasName && { name: sentName }), ...(hasPhone && { phone: phoneOf(phone) }) },
     wrong,
   };
 }
