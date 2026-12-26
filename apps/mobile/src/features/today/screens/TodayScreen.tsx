@@ -12,6 +12,7 @@ import {
 } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
+import { useAskAfterJoining } from "../../notifications";
 import { StartBusinessCard } from "../../set-up";
 import { BusinessesLeftOutNotice, TabScreen, useBusinessNames } from "../../shell";
 import { JoinTeamCard, PendingJoin, usePendingJoin } from "../../team";
@@ -34,6 +35,7 @@ export function TodayScreen() {
   const boards = useBoards(boardBusinesses(businesses));
   const names = useBusinessNames(signedIn?.userId ?? "", boards.length > 1);
   const join = usePendingJoin();
+  useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
   const offers = useTodayOffers(acceptsJobs(businesses));
   const tech = useTechDay(hasScheduleRow(businesses));
