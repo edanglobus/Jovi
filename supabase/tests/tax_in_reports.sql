@@ -7,7 +7,7 @@
 --   `tax_to_hand_over_cents`, null for one tech.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
   $$ select md5('b721 ' || name)::uuid $$;
@@ -97,7 +97,8 @@ select pg_temp.entry('e1', 'taxed', 'ann', -6800, 'job', 'anns'),
        pg_temp.entry('e2', 'dans', 'dan', -14000, 'job', 'dans'),
        pg_temp.entry('e3', 'loose', 'ann', -6800),
        pg_temp.entry('e4', 'fixed', 'ann', -6700, 'job', 'first'),
-       pg_temp.entry('e5', 'fixed', 'ann', -100, 'correction');
+       pg_temp.entry('e5', 'fixed', 'ann', -100, 'correction'),
+       pg_temp.entry('e6', 'gone', 'ann', 500, 'job', 'canceled');
 insert into messaging.notifications (business_id, user_id, category, job_id)
   select pg_temp.id('a'), pg_temp.id(p), 'job_closed', pg_temp.id('acash') from unnest(array['olive', 'hal']) p;
 insert into documents.invoices (id, business_id, job_id, number, version, status, tax_basis_points,
@@ -226,6 +227,14 @@ select is(
   'R5. Given a taxed job in a settlement, then its settle-up line and its export line have the tax, and the move is as before'
 );
 
+select is(
+  array[pg_temp.lines(pg_temp.settle_up('olive', 'canceled') -> 'jobs', 'job_id'),
+        pg_temp.lines(pg_temp.api('olive', format('analytics.settlement_export(%L, %L)', pg_temp.id('a'),
+                                                  pg_temp.id('canceled'))) -> 'jobs')],
+  array['gone - -', 'gone - -'],
+  'R5. Given a canceled job in a settlement, then its settle-up line and its export line have a null tax'
+);
+
 create function pg_temp.to_settle(person text) returns text language sql as $$
   select string_agg(pg_temp.lines(g -> 'jobs', 'job_id', 'cents'), '; ')
     from jsonb_array_elements(
@@ -293,11 +302,15 @@ select is(
   array['2800', '2000', '800'],
   'R9. Given a time from and to, then `jobs.tax_in` counts jobs done from it and before the end; not canceled, deleted, other months'' or another business''s jobs'
 );
-select ok(
-  coalesce((select not has_function_privilege('jovi_api', p.oid, 'execute')
-                   and not has_function_privilege('authenticated', p.oid, 'execute')
-              from pg_proc p where p.pronamespace = 'jobs'::regnamespace and p.proname = 'tax_in'), false),
-  'R9. Given `jobs.tax_in`, then no API or app role can call it'
+select is(
+  (select string_agg(p.proname, ', ' order by p.proname)
+     from pg_proc p
+    where p.pronamespace = 'jobs'::regnamespace
+      and p.proname in ('settle_up_rows', 'settled_rows', 'money_rows', 'booked_in', 'tax_in')
+      and not has_function_privilege('jovi_api', p.oid, 'execute')
+      and not has_function_privilege('authenticated', p.oid, 'execute')),
+  'booked_in, money_rows, settle_up_rows, settled_rows, tax_in',
+  'R9. Given `jobs.tax_in` and the four functions made again, then no API or app role can call them'
 );
 
 -- mlast: $200 cash at 10%, 40% to Ann. The sums of what a correction sends, as the API makes them.
