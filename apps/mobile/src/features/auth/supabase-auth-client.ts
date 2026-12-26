@@ -60,8 +60,17 @@ export function createSupabaseAuthClient(
     persistSession: true,
     detectSessionInUrl: false,
     flowType: "implicit",
-    // On the phone fetch answers with the body, so the limit holds for both.
-    fetch: (input, init) => stopAfter(LIMIT_MS, (signal) => fetch(input, { ...init, signal })),
+    // Expo's fetch answers at the headers and auth-js reads the body with no limit of its own, so the
+    // body has to be here first.
+    fetch: (input, init) =>
+      stopAfter(LIMIT_MS, (signal) =>
+        fetch(input, { ...init, signal }).then((answer) =>
+          answer
+            .clone()
+            .text()
+            .then(() => answer),
+        ),
+      ),
   });
 
   // Supabase's advice for apps: refresh tokens only while the app is in front.

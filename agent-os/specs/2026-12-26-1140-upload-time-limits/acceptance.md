@@ -11,6 +11,7 @@ Each line becomes one test with the same words. Limits and words: `shape.md`.
 ## Uploads
 
 - [x] Given a photo or logo whose upload never ends, when its limit is over, then the web says it wasn't sent, the button is on again and the request is stopped
+- [x] Given a logo whose caller can stop it too (Set up), when the caller stops it or its limit is over, then the request is stopped and never finished
 - [x] Given a slow upload that ends just inside its limit, when it lands, then the photo or logo is saved
 - [x] Given a close photo that timed out, when it is sent again and Storage has it already, then the job closes with it (guard)
 - [x] Given a photo on the phone whose upload never ends, when its limit is over, then it is `unreachable`, so it waits for the next round, and the request is stopped
@@ -20,7 +21,7 @@ Each line becomes one test with the same words. Limits and words: `shape.md`.
 ## Supabase calls
 
 - [x] Given a refresh that never answers, when the limit is over, then the person stays signed in, the session is still saved, and a later refresh works (web and phone)
-- [x] Given a refresh whose body never comes, then the same (web)
+- [x] Given a refresh whose body never comes, then the same (web and phone)
 - [x] Given a code check that never answers, when the limit is over, then it says "try again", not that the code is wrong (web and phone)
 - [x] Given a code send that never answers, when the limit is over, then it fails (web and phone)
 - [x] Given a session from a log in that Supabase never confirms, when the limit is over, then it is not kept and no one is signed in later (phone)

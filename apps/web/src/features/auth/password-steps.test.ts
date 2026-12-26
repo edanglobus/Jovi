@@ -93,6 +93,18 @@ describe("password log in with the web device id", () => {
     expect(bodies[0]).not.toHaveProperty("deviceId");
   });
 
+  // Spec: agent-os/specs/2026-12-26-1140-upload-time-limits (B696), "Words". Held before too.
+  it("Given a right password and a session that can't be kept, then the web says \"We couldn't log you in. Try again.\", not that it was wrong", async () => {
+    const { api, bodies } = fakeApi();
+    const adopter = { adoptSession: async () => false };
+
+    const next = await logIn(api, adopter, FORM, { deviceId: browserDeviceId() });
+
+    expect(bodies).toHaveLength(1);
+    expect(next).toEqual({ step: "password", error: "logIn.failed" });
+    expect(t("logIn.failed")).toBe("We couldn't log you in. Try again.");
+  });
+
   it("Given a log out, when the person logs in again in the same browser, then the same deviceId is sent", async () => {
     const { api, bodies } = fakeApi();
     const { adopter, logOut } = fakeAdopter();

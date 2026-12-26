@@ -432,8 +432,14 @@ describe("Is a session still saved (B512)", () => {
 describe("A call that hangs (B696)", () => {
   const LIMIT_MS = 30_000;
 
-  /** Dani is signed in unless `isNew`. Then calls to `path` wait `waitMs` (default: for ever). */
-  async function hanging(path: string, { isNew = false, waitMs = Number.POSITIVE_INFINITY } = {}) {
+  /**
+   * Dani is signed in unless `isNew`. Then calls to `path` wait `waitMs` (default: for ever), or with
+   * `noBody` answer at once with a body that never ends: Expo's fetch answers at the headers.
+   */
+  async function hanging(
+    path: string,
+    { isNew = false, waitMs = Number.POSITIVE_INFINITY, noBody = false } = {},
+  ) {
     fakeServer();
     const client = startNewClient(URL_HOSTED);
     if (!isNew) await client.adoptSession(tokens("saved"));
@@ -447,6 +453,7 @@ describe("A call that hangs (B696)", () => {
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
       if (held.isOn && new URL(input).pathname.endsWith(`/${path}`)) {
         held.signals.push(init?.signal);
+        if (noBody) return new Response(new ReadableStream());
         await new Promise<void>((done) => {
           if (Number.isFinite(waitMs)) setTimeout(done, waitMs);
         });
@@ -468,21 +475,27 @@ describe("A call that hangs (B696)", () => {
     return end;
   }
 
-  it("Given a refresh that never answers, when the limit is over, then the person stays signed in, the session is still saved, and a later refresh works", async () => {
-    const { client, held, people } = await hanging("token");
-    const before = await client.getSession();
+  it.each([
+    ["that never answers", false],
+    ["whose body never comes", true],
+  ])(
+    "Given a refresh %s, when the limit is over, then the person stays signed in, the session is still saved, and a later refresh works",
+    async (_name, noBody) => {
+      const { client, held, people } = await hanging("token", { noBody });
+      const before = await client.getSession();
 
-    expect(await endAfter(LIMIT_MS, client.refreshSession())).toBeUndefined();
+      expect(await endAfter(LIMIT_MS, client.refreshSession())).toBeUndefined();
 
-    expect(held.signals[0]?.aborted).toBe(true);
-    expect(people).not.toContain(null);
-    expect(await client.hasSavedSession()).toBe(true);
-    expect(await client.getSession()).toEqual(before);
-    held.isOn = false;
-    await vi.advanceTimersByTimeAsync(2 * MINUTE);
-    await client.refreshSession();
-    expect((await client.getSession())?.accessToken).not.toBe(before?.accessToken);
-  });
+      expect(held.signals[0]?.aborted).toBe(true);
+      expect(people).not.toContain(null);
+      expect(await client.hasSavedSession()).toBe(true);
+      expect(await client.getSession()).toEqual(before);
+      held.isOn = false;
+      await vi.advanceTimersByTimeAsync(2 * MINUTE);
+      await client.refreshSession();
+      expect((await client.getSession())?.accessToken).not.toBe(before?.accessToken);
+    },
+  );
 
   it("Given a saved session that has expired and a refresh that never answers, when the app opens, then it goes on after the limit and the session is still saved", async () => {
     const { held } = await hanging("token");
@@ -499,14 +512,20 @@ describe("A call that hangs (B696)", () => {
     expect(await opened.getSession()).toMatchObject({ userId: DANI });
   });
 
-  it('Given a code check that never answers, when the limit is over, then it says "try again", not that the code is wrong', async () => {
-    const { client } = await hanging("verify", { isNew: true });
+  it.each([
+    ["never answers", false],
+    ["answers with no end to its body", true],
+  ])(
+    'Given a code check that %s, when the limit is over, then it says "try again", not that the code is wrong',
+    async (_name, noBody) => {
+      const { client } = await hanging("verify", { isNew: true, noBody });
 
-    expect(await endAfter(LIMIT_MS, client.verifyCode(PHONE, CODE))).toEqual({
-      ok: false,
-      error: "verify_failed",
-    });
-  });
+      expect(await endAfter(LIMIT_MS, client.verifyCode(PHONE, CODE))).toEqual({
+        ok: false,
+        error: "verify_failed",
+      });
+    },
+  );
 
   it("Given a code send that never answers, when the limit is over, then it fails", async () => {
     const { client } = await hanging("otp", { isNew: true });
