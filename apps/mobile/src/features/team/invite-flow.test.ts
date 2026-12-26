@@ -303,6 +303,19 @@ describe("sending", () => {
     expect(await readAgain()).toBe(1);
   });
 
+  // agent-os/specs/2026-12-26-1615-phone-any-country
+  it("Given a phone in Israel as written at home, then the API and `wa.me` get it with its country", async () => {
+    const abroad = { channel: "whatsapp", phone: "+972501234567" } as const;
+    const { flow, bodies, opened } = await setUp({ createInvite: [made(1, abroad)] });
+    fill(flow, "whatsapp", "+972 050-123-4567");
+    await flow.press();
+
+    expect(bodies("createInvite")).toEqual([
+      { businessId: BUSINESS, name: "Luis Perez", ...abroad },
+    ]);
+    expect(readWhatsApp(opened()[0]).to).toBe("https://wa.me/972501234567");
+  });
+
   it("Given Text, when the button is pressed, then the invite is made with channel `text`, and an `sms:` link opens with the number and the message with the link", async () => {
     const { bodies, opened } = await ready(byText);
 

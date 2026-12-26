@@ -48,24 +48,24 @@ layout only, no `className` (`src/native-props.ts`).
 
 Form pages (B450, `design/v4/login/phone-*.png`):
 
-| Name            | Props                                                                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                                |
-| `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                          |
-| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                             |
-| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with their words; `positive` for money to the reader (B353), `quiet` for parts of a total (B485) |
-| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)                      |
-| `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543)          |
-| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                                        |
-| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                             |
-| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                           |
-| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                                   |
-| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                         |
-| `PhoneInput`    | `Input` props; `onChangeText` gets a US number as 718-555-0142 while it is typed (B621). Every phone field is one                                            |
-| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                           |
-| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                           |
-| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                                        |
-| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                                 |
+| Name            | Props                                                                                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `StartPage`     | `picture` (silent, in the middle), `logo`, `line`: while the app opens (B541)                                                                                        |
+| `AmountInput`   | `label`, `value` (with its `$`), `onChangeText`, `placeholder`, `disabled?`: the big amount of Close the job (B353)                                                  |
+| `CountRow`      | `title`, `line`, `count`, `disabled?`, `onLess`, `onMore`, `onRemove`, `words`: one part of Close the job (B353)                                                     |
+| `MoneyLines`    | `lines` (`{ key, label, amount, look? }`), `note?`: amounts with their words; `positive` for money to the reader (B353), `quiet` for parts of a total (B485)         |
+| `DonePage`      | `picture` (silent), `title`, `subtitle?`, `children`, `footer`, `topInset?`, `bottomInset`: something is done, e.g. a closed job (B543)                              |
+| `FramePlayer`   | `still`, `sheet`, `columns`, `rows`, `order`, `framesPerSecond`, `size`: a short movement from one picture; only `still` with reduced motion (B543)                  |
+| `EmptyState`    | `picture` (silent), `title`, `body?`, `children` (the one Button): a page with nothing to show (B541)                                                                |
+| `PeekOver`      | `source`, `size`, `top`, `edge`, `children` (a card), as on the web; the app uses it through `MascotPeek` (B540)                                                     |
+| `WelcomePage`   | `logo`, `picture` (silent, 6:5, shrinks to the room over the sheet), `title`, `subtitle`, `children` (buttons), `note?`, `insets?`                                   |
+| `FormPage`      | `logo`, `title`, `subtitle?`, `subtitleEnd?`, `onBack`, `backLabel`, `children`, `insets?`                                                                           |
+| `PasswordInput` | `Input` props, `showLabel`, `hideLabel`, `sending?`; hides when sent                                                                                                 |
+| `PhoneInput`    | `Input` props; `onChangeText` gets a US number as 718-555-0142 while it is typed (B621). `countries` (words): a country code with its list. Every phone field is one |
+| `CodeBoxes`     | `digits`, `onChange`, `hasError`, `editable`, `accessibilityLabel`                                                                                                   |
+| `TextLink`      | `children` (a string), `tone?` danger, `Pressable` props; 44 high with negative margins, so it fits on a label row                                                   |
+| `FormNote`      | `tone?` error, `align?` center, `announce?` (reads a neutral line out: "Sent"), `children` (a string)                                                                |
+| `Logo`          | `label`, `mark` (picture), `collapsed?` (icon only), `size?`                                                                                                         |
 
 The app's shell (B351, `design/v4/ux-review/phone-*.png`):
 
@@ -185,7 +185,7 @@ Same names on the phone (B350, above). Each takes its native element's props too
   and `preview.tsx` loads `styles.css`. Playwright runs `web-*` stories on the `desktop` project,
   the phone stories on `iphone`
 
-- `PhoneInput` (B621): `Input` props with `value` and `onValueChange`; writes a US number as 718-555-0142 while it is typed. Every phone field of the web is one
+- `PhoneInput` (B621): `Input` props with `value` and `onValueChange`; writes a US number as 718-555-0142 while it is typed. `countries` `{label}` puts the country's code before the number (invite, Create account). Every phone field of the web is one
 - `DatePicker` (B625): `label`, `value` ("yyyy-mm-dd" or ""), `onValueChange`, `placeholder`, `today`, `min?`, `words` `{earlier, later, today}`, `name?`, `hint?`, `error?`: the field opens a month
 - `Select` (B380): `label`, `options` `{value, label, group?}[]` (`group`: options under one heading), `hint?`, `error?`, native `select` props; the Input's look
 - `ChoiceChips` (B380): the phone's props (`label`, `choices`, `picked`, `onPick`: `null` when the picked one is

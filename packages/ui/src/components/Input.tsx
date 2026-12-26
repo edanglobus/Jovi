@@ -18,6 +18,8 @@ export type InputProps = Omit<
   hideLabel?: boolean;
   /** Icon at the start, e.g. search. */
   icon?: IconName;
+  /** Inside the field before the text, e.g. a country code. It brings its own padding. */
+  start?: ReactNode;
   /** A short line under the field; an error takes its place. */
   hint?: string;
   /** Across from the line under the field, e.g. a "Change name" link. */
@@ -49,6 +51,7 @@ export function Input({
   label,
   hideLabel,
   icon,
+  start,
   hint,
   hintEnd,
   labelEnd,
@@ -88,6 +91,7 @@ export function Input({
             <Icon name={icon} color={fg.icon} />
           </View>
         ) : null}
+        {start}
         {/* Size without line height: iOS draws a one-line field with a line height too low. */}
         <TextInput
           {...props}
@@ -105,7 +109,7 @@ export function Input({
             setFocused(false);
             onBlur?.(event);
           }}
-          className={`min-w-0 flex-1 py-2 pe-4 font-sans text-[16px] text-text-primary ${icon ? "ps-2.5" : "ps-4"} ${multiline ? "min-h-24" : ""}`}
+          className={`min-w-0 flex-1 py-2 pe-4 font-sans text-[16px] text-text-primary ${icon || start ? "ps-2.5" : "ps-4"} ${multiline ? "min-h-24" : ""}`}
           // Android centers more than one line; an iPhone starts at the top.
           style={multiline ? TOP : undefined}
         />

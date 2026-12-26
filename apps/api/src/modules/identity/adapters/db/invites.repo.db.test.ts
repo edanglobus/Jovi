@@ -108,10 +108,10 @@ function setup() {
     );
   const preview = (token: string | null, status = 200) =>
     call<{ invite: { businessName: string } }>("POST", "/auth/invites/preview", status, { token });
-  const join = (token: string | null, as: string, status = 200) =>
-    call<{ business: { id: string } }>("POST", "/v1/invites/join", status, { token }, as);
+  const join = (token: string | null, as: string, phone?: string) =>
+    call<{ business: { id: string } }>("POST", "/v1/invites/join", 200, { token, phone }, as);
   const team = (shop: Shop) =>
-    call<{ members: { userId: string; name: string; role: string }[] }>(
+    call<{ members: { userId: string; name: string; role: string; phone: string | null }[] }>(
       "GET",
       `/v1/members?businessId=${shop.id}`,
       200,
@@ -248,5 +248,54 @@ describe("the owner tries their own link", () => {
     const tech = await world.signUp(address("ann"), "Ann Lee");
     await world.join(token, tech);
     expect(await world.myBusinesses(await world.refresh(tech))).toEqual([shop.id]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1615-phone-any-country
+describe("the invite went to another phone than the tech's own", () => {
+  const SENT_TO = "+972501234567";
+  const phoneIn = async (world: World, shop: Shop, tech: string) =>
+    (await world.team(shop)).members.find(({ userId }) => userId === world.userOf(tech))?.phone;
+
+  it("Given a tech with no phone, when they join, then the team shows no phone, never the invite's", async () => {
+    const world = setup();
+    const shop = await brightHome(world);
+    const { link } = await world.invite(shop, { channel: "whatsapp", phone: SENT_TO });
+    const tech = await world.signUp(address("ann"), "Ann Lee");
+
+    await world.join(inviteTokenFrom(link), tech);
+
+    expect(await phoneIn(world, shop, tech)).toBeNull();
+  });
+
+  it("Given a tech who gives their own phone, when they join, then the team and they see that one", async () => {
+    const world = setup();
+    const shop = await brightHome(world);
+    const { link } = await world.invite(shop, { channel: "whatsapp", phone: SENT_TO });
+    const tech = await world.signUp(address("ann"), "Ann Lee");
+
+    await world.join(inviteTokenFrom(link), tech, "+1 (512) 555-0177");
+
+    expect(await phoneIn(world, shop, tech)).toBe("+15125550177");
+    expect(await world.call("GET", "/v1/me/login", 200, undefined, tech)).toMatchObject({
+      phone: "+15125550177",
+    });
+  });
+
+  it("Given a second open link to that phone, when the tech is turned off, then it stops working", async () => {
+    const world = setup();
+    const shop = await brightHome(world);
+    const { link } = await world.invite(shop, { channel: "whatsapp", phone: SENT_TO });
+    const tech = await world.signUp(address("ann"), "Ann Lee");
+    await world.join(inviteTokenFrom(link), tech);
+    const second = inviteTokenFrom(
+      (await world.invite(shop, { channel: "whatsapp", phone: SENT_TO })).link,
+    );
+    await world.preview(second);
+
+    const off = { businessId: shop.id, userId: world.userOf(tech) };
+    await world.call("POST", "/v1/members/disable", 200, off, shop.owner);
+
+    await world.preview(second, 404);
   });
 });

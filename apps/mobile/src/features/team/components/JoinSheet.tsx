@@ -1,8 +1,27 @@
 // Join sheet (design 102:2947): "Join {business}?", Role Tech, "Already in" when the person has
 // other businesses, Join this business and Not now. No inviter name or share (#539). Words come
 // from ../join-invite.ts; the join from ../hooks/use-join-invite.ts.
-import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  LegacyButton as Button,
+  colors,
+  PhoneInput,
+  radius,
+  StateCard,
+  space,
+  textStyles,
+} from "@jovi/ui";
+import type { ReactNode } from "react";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { countryWords } from "../../../i18n";
 import { useInvitation, useJoinSheet } from "../hooks/use-join-invite";
 import { invitationKey, inviteTokens, notNow } from "../join-invite";
 
@@ -20,41 +39,55 @@ export function JoinSheet({
     onClose(false);
   };
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={close}>
-      <Pressable accessibilityRole="button" style={styles.shade} onPress={close} />
-      <View style={styles.sheet}>
-        <ScrollView contentContainerStyle={styles.content}>
-          {load.status === "loaded" ? (
-            <Loaded
-              key={invitationKey(token)[1]}
-              token={token}
-              businessName={load.businessName}
-              onJoined={() => {
-                inviteTokens.clear();
-                onClose(true);
-              }}
-              onNotNow={close}
-            />
-          ) : view.kind === "loading" ? (
-            <StateCard inline tone="neutral" title={view.title} />
-          ) : view.kind === "gone" ? (
-            <StateCard
-              inline
-              tone="danger"
-              title={view.title}
-              action={{ label: view.action, onPress: close }}
-            />
-          ) : view.kind === "loaded" ? null : (
-            <StateCard
-              inline
-              tone={view.kind === "offline" ? "warning" : "danger"}
-              title={view.title}
-              body={view.body}
-              action={{ label: view.action, onPress: retry }}
-            />
-          )}
-        </ScrollView>
-      </View>
+    <Frame onClose={close}>
+      {load.status === "loaded" ? (
+        <Loaded
+          key={invitationKey(token)[1]}
+          token={token}
+          businessName={load.businessName}
+          onJoined={() => {
+            inviteTokens.clear();
+            onClose(true);
+          }}
+          onNotNow={close}
+        />
+      ) : view.kind === "loading" ? (
+        <StateCard inline tone="neutral" title={view.title} />
+      ) : view.kind === "gone" ? (
+        <StateCard
+          inline
+          tone="danger"
+          title={view.title}
+          action={{ label: view.action, onPress: close }}
+        />
+      ) : view.kind === "loaded" ? null : (
+        <StateCard
+          inline
+          tone={view.kind === "offline" ? "warning" : "danger"}
+          title={view.title}
+          body={view.body}
+          action={{ label: view.action, onPress: retry }}
+        />
+      )}
+    </Frame>
+  );
+}
+
+/** The sheet at the bottom; it stays over an iPhone's keyboard. */
+function Frame({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        style={styles.over}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <Pressable accessibilityRole="button" style={styles.shade} onPress={onClose} />
+        <View style={styles.sheet}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+            {children}
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -72,6 +105,7 @@ function Loaded({
 }) {
   const sheet = useJoinSheet(token, businessName);
   const { view, outcome } = sheet;
+  const badPhone = outcome?.kind === "phone" ? outcome.text : null;
   const join = async () => {
     const done = await sheet.join();
     if (done?.kind === "joined") onJoined();
@@ -96,7 +130,17 @@ function Loaded({
           </View>
         ))}
       </View>
-      {outcome && outcome.kind !== "joined" ? (
+      <PhoneInput
+        label={view.phone}
+        hint={view.phoneHint}
+        countries={countryWords}
+        value={sheet.phone}
+        onChangeText={sheet.setPhone}
+        textContentType="telephoneNumber"
+        autoComplete="tel"
+        {...(badPhone && { error: badPhone })}
+      />
+      {outcome && outcome.kind !== "joined" && !badPhone ? (
         <StateCard
           inline
           tone={
@@ -122,6 +166,7 @@ function Loaded({
 }
 
 const styles = StyleSheet.create({
+  over: { flex: 1 },
   shade: { flex: 1 },
   sheet: {
     maxHeight: "85%",
