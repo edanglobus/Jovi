@@ -1473,6 +1473,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [testing] (#983, #985) `pnpm structure` and `pnpm boundaries` refuse red tests too (a test with no source file next to it, a fake imported from `integrations/`) -> run both in the red step
 - 2026-12-26 [db] (#983) a new function that `jovi_api` may run turns `business_isolation.sql` red, and the item's own pgTAP file does not show it -> add it to the list there in the red step
 - 2026-12-26 [db] (#985) `jsonb::text` orders keys by length, then by letter, so a test that compared it with a typed text failed -> write the expected value as `'...'::jsonb::text`
+- 2026-12-26 [docs] (B750) a backlog row with "in progress" is wider than the second table and re-pads 600 lines -> use "blocked" with "a project thread builds it" there
 - 2026-12-26 [dispatch] (#996) a db adapter wrote its own customer shape with a required name, so Accept failed for a customer with no name; every fixture had one -> reuse the contract's schema (`jobContactSchema`) and test one job with only what it must have
 - 2026-12-26 [dispatch] (#996) `overflow-wrap: anywhere` split "Accepted" and "Directions" in the middle on a 320 px page, and no width check or test saw it -> look at the 320 px picture of every page with columns, and give short fixed words a smaller size there
 - 2026-12-26 [tooling] (#996) a Playwright `fullPage` picture draws a sticky bottom bar in the middle of the page -> set the viewport to the page's height first, then take a normal picture
