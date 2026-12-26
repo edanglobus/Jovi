@@ -529,7 +529,7 @@ async function mintAfterClaim(
     }
   } catch (error) {
     if (error instanceof LoginUnavailable && error.sessionMayExist) {
-      logger.warn("email_code_kept_spent", { code: "auth_unavailable" });
+      logger.warn("email_code_kept_spent");
     } else {
       await deps.store.release(claim.id, claim.at);
     }
@@ -625,7 +625,8 @@ export interface ConfirmResetInput {
 
 /**
  * Saves a new password with the `password_reset` code, then answers a session: no session is made
- * for a password that was not saved. A failed mint keeps the saved password and frees the code.
+ * for a password that was not saved. A failed mint keeps the saved password and frees the code,
+ * unless a session may exist: then the code stays spent.
  */
 export const confirmPasswordReset =
   (deps: EmailCodeDeps) =>
