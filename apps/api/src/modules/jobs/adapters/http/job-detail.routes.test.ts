@@ -81,6 +81,7 @@ const savedDetail = {
   declined_tech_ids: [],
   given_back: null,
   customer_not_told: true,
+  receipt: null,
   receipt_waits_until: null,
   receipt_failed_at: null,
   review_request_waits_until: null,
@@ -220,6 +221,7 @@ describe("GET /v1/jobs/{jobId}", () => {
         givenBack: null,
         customerNotTold: true,
         receiptWaitsUntil: null,
+        receipt: null,
         receiptFailedAt: null,
         reviewRequestWaitsUntil: null,
         timeline: [

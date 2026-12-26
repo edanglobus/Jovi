@@ -1,8 +1,9 @@
-// Receipt email and receipt page (B126, product spec F6, ADR 0020 points 1, 4 and 5): when a job
-// is closed done, the customer gets one email in the business's name with a link to a read-only
-// receipt page. The close never waits for it: a jobs trigger writes JobDone to the outbox and
+// Receipt email and receipt page (B126, product spec F6, ADR 0020 points 1, 4 and 5): when the owner
+// sends it (B717), the customer gets an email in the business's name with a link to a read-only
+// receipt page. A close sends none. messaging.ask_receipt writes JobDone to the outbox and
 // this listener sends after the commit. An unsubscribed address still gets its receipt.
-// Specs: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-26-0810-receipt-email-waits
+// Specs: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-26-0810-receipt-email-waits,
+// 2026-12-26-0845-owner-sends-receipt
 import { formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
@@ -18,15 +19,20 @@ import {
 import { saveWait } from "./email-wait";
 import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
 
-/** Written by the jobs trigger queue_receipt (migration 20261219095000): ids only. */
+/** Written by messaging.ask_receipt (migration 20261227080000): ids only. */
 export interface JobDone {
   name: "JobDone";
   businessId: string;
   occurredAt: string;
-  payload: { jobId: string; eventId: string };
+  payload: { jobId: string; eventId: string; sendId?: string };
 }
 
-const payloadSchema = z.object({ jobId: z.uuid(), eventId: z.uuid() });
+const payloadSchema = z.object({
+  jobId: z.uuid(),
+  eventId: z.uuid(),
+  /** New on each ask, so sending again is a new email. An event from before B717 has none. */
+  sendId: z.uuid().optional(),
+});
 
 interface Deps {
   receipts: ReceiptRepo;
@@ -34,7 +40,8 @@ interface Deps {
   emailCap: EmailCap;
   /** Stable links: a retried send carries the same key, so it must carry the same body. */
   unsubscribeUrl: (businessId: string, email: string) => string;
-  receiptUrl: (businessId: string, jobId: string) => string;
+  /** inbox: the hash of the address this email goes to. The link works only while it is saved. */
+  receiptUrl: (businessId: string, jobId: string, inbox: string) => string;
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
@@ -52,7 +59,7 @@ export const receiptDate = (at: string, timeZone: string) =>
   }).format(new Date(at));
 
 /**
- * JobDone: one receipt email when the customer gave an email. Throws on a database error or an
+ * JobDone: one receipt email to the customer's saved address. Throws on a database error or an
  * unavailable provider, so the outbox retries; the same event twice carries one idempotency key
  * and the same body. Over the daily cap (B467) it waits for the next day. A wait and a failure are saved
  * for the job's page (B692). Logs ids and reasons only, never the address, a name or the text.
@@ -70,7 +77,7 @@ export const sendReceipt =
     errorReporter,
   }: Deps) =>
   async (event: { name: string; businessId: string; payload: unknown }) => {
-    const { jobId, eventId } = payloadSchema.parse(event.payload);
+    const { jobId, eventId, sendId } = payloadSchema.parse(event.payload);
     const log = logger.child({
       eventName: event.name,
       businessId: event.businessId,
@@ -80,12 +87,14 @@ export const sendReceipt =
     const facts = await receipts.facts(event.businessId, jobId, eventId);
     if (facts.outcome === "skipped") {
       log.info("receipt email skipped", { reason: facts.reason });
+      // The owner asked for this one: they see that it did not go out.
+      if (sendId) await receipts.markFailed(event.businessId, jobId);
       return;
     }
     const thanks = `Thanks for choosing ${facts.name}.`;
     const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney(facts.amountCents)} paid`;
-    const link = receiptUrl(event.businessId, jobId);
-    const key = `receipt-${eventId}`;
+    const link = receiptUrl(event.businessId, jobId, facts.inbox);
+    const key = `receipt-${sendId ?? eventId}`;
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -133,13 +142,15 @@ export const receiptPage =
     logoUrl,
   }: {
     receipts: ReceiptRepo;
-    readToken: (token: string) => { businessId: string; jobId: string } | null;
+    readToken: (
+      token: string,
+    ) => { businessId: string; jobId: string; inbox?: string | undefined } | null;
     logoUrl?: LogoUrl | undefined;
   }) =>
   async (token: string): Promise<ReceiptPage> => {
     const target = readToken(token);
     if (target === null) return { outcome: "not_found" };
-    const facts = await receipts.page(target.businessId, target.jobId);
+    const facts = await receipts.page(target.businessId, target.jobId, target.inbox ?? null);
     if (facts.outcome === "not_found") return facts;
     const logo = facts.logoId && logoUrl ? logoUrl(target.businessId, facts.logoId) : null;
     return { ...facts, logoUrl: logo };

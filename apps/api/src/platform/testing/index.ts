@@ -12,5 +12,6 @@ export {
   waitingBehind,
 } from "./gate";
 export { letItRun, noWait } from "./no-wait";
+export { queueReceipt } from "./queue-receipt";
 export { recordQueries } from "./record-queries";
 export { startTestDb, type TestDb, type TestDbOptions } from "./test-db";

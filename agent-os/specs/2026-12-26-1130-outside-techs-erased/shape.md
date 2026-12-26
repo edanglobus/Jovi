@@ -64,9 +64,9 @@ in and null for one who doesn't, so an insert or update with an outside tech is 
 
 | File                                          | What                                                    |
 | --------------------------------------------- | ------------------------------------------------------- |
-| `20261227080000_membership_needs_login.sql`   | The key, `not valid`: already holds for new rows        |
-| `20261227080100_membership_login_checked.sql` | `validate constraint`                                   |
-| `20261227080200_closed_outside_techs.sql`     | The function, `revoke` from every role, `cron.schedule` |
+| `20261227090000_membership_needs_login.sql`   | The key, `not valid`: already holds for new rows        |
+| `20261227090100_membership_login_checked.sql` | `validate constraint`                                   |
+| `20261227090200_closed_outside_techs.sql`     | The function, `revoke` from every role, `cron.schedule` |
 
 No table, column or policy is added. `dispatch.job_links` and `dispatch.job_offers` keep their shape (B654, #972, works on them); the erase only
 writes rows there through `dispatch.end_links_of`, as today. No API route, no screen.
