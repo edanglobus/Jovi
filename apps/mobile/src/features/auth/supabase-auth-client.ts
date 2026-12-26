@@ -1,7 +1,14 @@
 // AuthClient on Supabase phone OTP (login spec, B11). The only file that imports
 // auth-js: the phone loads Supabase's auth client only, never all of supabase-js (B530).
 // The anon key is public by design; RLS and the API protect data.
-import { type AuthClient, type AuthSession, err, ok, type SessionAdopter } from "@jovi/shared";
+import {
+  type AuthClient,
+  type AuthSession,
+  err,
+  ok,
+  type SessionAdopter,
+  stopAfter,
+} from "@jovi/shared";
 import { type Session, AuthClient as SupabaseAuth } from "@supabase/auth-js";
 // An inner file on purpose: auth-js does not export its version. A test fails if it moves.
 import { version } from "@supabase/auth-js/dist/main/lib/version";
@@ -23,6 +30,12 @@ export interface SavedSessionReader {
 
 const toSession = (session: Session | null): AuthSession | null =>
   session ? { accessToken: session.access_token, userId: session.user.id } : null;
+
+/**
+ * For each call to Supabase (B696): a hung one held the app's opening. To auth-js it is "no network", so
+ * the saved session stays. Under the 35 s an API call waits for its token.
+ */
+const LIMIT_MS = 30_000;
 
 export function createSupabaseAuthClient(
   url: string,
@@ -47,6 +60,17 @@ export function createSupabaseAuthClient(
     persistSession: true,
     detectSessionInUrl: false,
     flowType: "implicit",
+    // Expo's fetch answers at the headers and auth-js reads the body with no limit of its own, so the
+    // body has to be here first.
+    fetch: (input, init) =>
+      stopAfter(LIMIT_MS, (signal) =>
+        fetch(input, { ...init, signal }).then((answer) =>
+          answer
+            .clone()
+            .text()
+            .then(() => answer),
+        ),
+      ),
   });
 
   // Supabase's advice for apps: refresh tokens only while the app is in front.
