@@ -1,7 +1,7 @@
 // B125 acceptance "Unsubscribe pages" through createApp().request(), on a fake database that
 // answers messaging.unsubscribe_target and messaging.unsubscribe_email.
 // Spec: agent-os/specs/2026-12-15-1950-email-unsubscribe
-import { MAX_PAGE_BODY_BYTES } from "@jovi/shared";
+import { type ApiError, MAX_PAGE_BODY_BYTES } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../../app";
 import { createFakeEmailSender } from "../../../../integrations/email";
@@ -40,10 +40,11 @@ function recordingLogger() {
   return { logger: make({}), lines };
 }
 
-function setup({ name = "Key Pro", dbDown = false } = {}) {
+function setup({ name = "Key Pro", dbDown = false, isUnreadable = false } = {}) {
   // The list, as the table keeps it: one row per business and address (the key).
   const list: { businessId: string; email: string }[] = [];
   const fake = createFakeDb((text, params) => {
+    if (isUnreadable) return [{ answer: { outcome: "found", name: null } }];
     if (text.includes("unsubscribe_target")) {
       const [businessId] = params;
       return [
@@ -61,15 +62,16 @@ function setup({ name = "Key Pro", dbDown = false } = {}) {
     return [];
   });
   const { logger, lines } = recordingLogger();
+  const errorReporter = createFakeErrorReporter();
   const app = createApp({
     logger,
-    errorReporter: createFakeErrorReporter(),
+    errorReporter,
     verifyToken: rejectAllTokens,
     ...(dbDown ? {} : { db: fake as Db }),
     emailLinks: { secret: SECRET, publicApiUrl: "https://api.example.com" },
   });
   const saves = () => fake.calls.filter((call) => call.text.includes("unsubscribe_email")).length;
-  return { app, list, db: fake, lines, saves };
+  return { app, list, db: fake, lines, saves, captured: errorReporter.captured };
 }
 
 const show = (app: ReturnType<typeof setup>["app"], token: string) => app.request(pathOf(token));
@@ -197,6 +199,33 @@ describe("unsubscribe pages", () => {
     expect(response.headers.get("content-type")).toMatch(/^text\/html/);
     expect(await response.text()).toContain("Try again in a minute");
   });
+
+  // B742. Spec: agent-os/specs/2026-12-26-1810-unreadable-answers
+  it("Given the database is down, when the unsubscribe page is asked for (GET), then it answers its 503 page, as before", async () => {
+    const { app } = setup({ dbDown: true });
+
+    const response = await show(app, goodToken());
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toMatch(/^text\/html/);
+    expect(await response.text()).toContain("Try again in a minute");
+  });
+
+  it.each([
+    ["GET", show],
+    ["POST", press],
+  ] as const)(
+    "Given the unsubscribe page (%s), when the database answers something its repo can't read, then it answers 500 and it is reported once",
+    async (_method, send) => {
+      const { app, captured } = setup({ isUnreadable: true });
+
+      const response = await send(app, goodToken());
+
+      expect(response.status).toBe(500);
+      expect(((await response.json()) as ApiError).error.code).toBe("internal_error");
+      expect(captured).toHaveLength(1);
+    },
+  );
 
   it("Given a POST body over 1 KiB, when it is sent, then it answers 413 and nothing is saved", async () => {
     const { app, list, saves } = setup();

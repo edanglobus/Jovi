@@ -3,7 +3,7 @@
 // Specs: agent-os/specs/2026-12-15-1030-job-queue, agent-os/specs/2026-12-15-1735-queue-hardening
 import { z } from "zod";
 import type { Db, Query } from "./db";
-import { type Logger, scrub } from "./logger";
+import { errorText, type Logger } from "./logger";
 import type { ErrorReporter } from "./monitoring";
 import { startTimer } from "./timer";
 import { TryLater } from "./try-later";
@@ -17,8 +17,6 @@ export const QUEUE_POLL_MS = 10_000;
 export const QUEUE_HANDLER_LIMIT_MS = 5 * 60_000;
 /** Items one run claims; the next run takes the rest. */
 const MAX_PER_RUN = 10;
-/** last_error keeps the error class and message only (scrubbed), never a payload value. */
-const MAX_ERROR_CHARS = 500;
 /** The SQL rule for kind names (platform.queue check). */
 const KIND_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 
@@ -217,13 +215,6 @@ const rowRef = (claimed: unknown) => {
     .safeParse(claimed);
   return ref.success ? { queueItemId: ref.data.id, kind: ref.data.kind } : {};
 };
-
-// Scrubbed with the logger's patterns before the cut, so a cut never splits a phone number.
-const errorText = (error: unknown) =>
-  scrub(error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(
-    0,
-    MAX_ERROR_CHARS,
-  );
 
 export interface QueueWorker {
   /** Runs up to `limit` due items (any business), claiming one at a time. Never throws. */

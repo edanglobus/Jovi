@@ -280,6 +280,18 @@ describe("queue worker", () => {
     expect(saved).not.toContain("555");
   });
 
+  it("Given a handler that throws a `ZodError` with a name as a key, when the row is marked failed, then the saved error has only the safe text", async () => {
+    const { worker, marks } = setup([row(1)], {
+      "exports.build": async () => {
+        z.record(z.string(), z.number()).parse({ "Maria Lopez": "x" });
+      },
+    });
+
+    await worker.runDue();
+
+    expect(marks("queue_failed")[0]?.params[1]).toBe("Error: unreadable data at * (invalid_type)");
+  });
+
   it("given the claim fails, when the worker runs, then it does not throw and the error is reported", async () => {
     const db = createFakeDb(() => {
       throw new Error("db down");

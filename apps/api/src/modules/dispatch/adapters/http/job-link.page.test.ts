@@ -1319,6 +1319,34 @@ describe("job link page: only this browser (B655)", () => {
 });
 
 describe("job link page: any page", () => {
+  // B742. Spec: agent-os/specs/2026-12-26-1810-unreadable-answers
+  it.each([
+    ["the link", (app: App) => open(app)],
+    ["the reasons", (app: App) => openReasons(app)],
+    ["accept", (app: App) => press(app, "accept")],
+    ["decline", (app: App) => press(app, "decline")],
+    ["status", (app: App) => press(app, "status")],
+    ["give-back", (app: App) => press(app, "give-back")],
+  ])(
+    "Given the job link page (%s), when the database answers something its repo can't read, then it answers 500 and it is reported once",
+    async (_handler, send) => {
+      const odd = state("a state from later");
+      const { app, captured } = setup({
+        page: odd,
+        accept: odd,
+        decline: odd,
+        move: odd,
+        giveBack: odd,
+      });
+
+      const { status, html } = await send(app);
+
+      expect(status).toBe(500);
+      expect(JSON.parse(html).error.code).toBe("internal_error");
+      expect(captured).toHaveLength(1);
+    },
+  );
+
   it("Given any page, when it answers, then it is never cached, indexed or framed, sends no referrer, and no log has the token, digits or cookie", async () => {
     const worlds = [
       setup(),
