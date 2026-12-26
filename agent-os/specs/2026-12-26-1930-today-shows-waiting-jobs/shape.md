@@ -1,7 +1,9 @@
-# Shape: Today shows every waiting job, and "Do it now" (B751, B752, B753)
+# Shape: Today shows every waiting job, and "Do it now" (B761 to B764)
 
 Edan, 2026-12-26: "i want that 'Today' section will also show the pending jobs, all the jobs that also wait for me",
 "future jobs will have the ability to do them now in a button click", and jobs he made showed under Jobs but not on Today.
+
+Two PRs: first every waiting job shows (B761 to B763), then Do it now (B764).
 
 ## Why they were missing
 
@@ -41,8 +43,8 @@ The planned time becomes now. A short dialog asks first, as the customer's agree
 ## API
 
 `getBoard` gains `comingUp`: `{ jobs: BoardJob[] (10), count }`. The app reads an older API's answer as empty.
-Migration `20261227220000_do_job_now.sql`, functions only: `jobs.coming_up` (granted to no one), `jobs.board` with it,
-`jobs.do_job_now` (`jobs.do_job_now(business, job, seen_tech, allow_overlap)`, for `jovi_api`).
+Migration `20261227220000_coming_up.sql`, functions only: `jobs.coming_up` (granted to no one) and `jobs.board` with it.
+The second PR adds `jobs.do_job_now(business, job, seen_tech, allow_overlap)` for `jovi_api` in its own migration.
 
 ## Decisions (Claude, small and reversible)
 

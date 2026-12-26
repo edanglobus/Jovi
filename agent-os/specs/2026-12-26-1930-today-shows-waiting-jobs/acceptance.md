@@ -4,12 +4,12 @@ Each line becomes one test with the same words.
 
 ## Coming up in the API
 
-- [ ] Given an accepted job tomorrow and one next week, then `comingUp` lists both, the earliest first, with the count
-- [ ] Given a job that starts at 11 PM today by the business time zone and is tomorrow in UTC, then it is not under Coming up
-- [ ] Given a job after today that is new, offered, on the way, done, canceled or deleted, then it is not under Coming up
-- [ ] Given 12 such jobs, then 10 are listed and the count is 12
-- [ ] Given another business's jobs, then none show; without `customer.view` the name is null
-- [ ] Given an answer of an older API without `comingUp`, then the app reads an empty one
+- [x] Given an accepted job tomorrow and one next week, then `comingUp` lists both, the earliest first, with the count
+- [x] Given a job that starts at 11 PM today by the business time zone and is tomorrow in UTC, then it is not under Coming up
+- [x] Given a job after today that is new, offered, on the way, done, canceled or deleted, then it is not under Coming up
+- [x] Given 12 such jobs, then 10 are listed and the count is 12
+- [x] Given another business's jobs, then none show; without `customer.view` the name is null
+- [x] Given an answer of an older API without `comingUp`, then the app reads an empty one
 
 ## Do it now in the API
 
@@ -25,17 +25,18 @@ Each line becomes one test with the same words.
 
 ## Today on the phone, owner
 
-- [ ] Given Carlos is on a job and has another one due now, then it is under Rest of today as "Due now, Carlos"
-- [ ] Given a due job that is late, not closed or the one its tech is on, then it is not listed twice
-- [ ] Given jobs after today, then Coming up lists each as "Tomorrow, 1:30 PM, Carlos" or "Tue, Dec 29, 1:30 PM, Carlos"; past the listed ones "2 more"
-- [ ] Given none, then there is no Coming up card
+- [x] Given Carlos is on a job and has another one due now, then it is under Rest of today as "Due now, Carlos"
+- [x] Given a due job that is late, not closed or the one its tech is on, then it is not listed twice
+- [x] Given jobs after today, then Coming up lists each as "Tomorrow, 1:30 PM, Carlos" or "Tue, Dec 29, 1:30 PM, Carlos"; past the listed ones "2 more"
+- [x] Given none, then there is no Coming up card
 - [ ] Given a job later today or after it, then its row has Do it now; without the rights to it there is no button
 - [ ] Given a due job, then its row has no Do it now
 
 ## Today on the phone, tech
 
-- [ ] Given jobs tomorrow and on Tuesday, then the first is the next job with Do it now, and the other is under Coming up
-- [ ] Given a business with a board, then its jobs are not under the tech's own Coming up
+- [x] Given jobs tomorrow and on Tuesday, then the first is the next job, and the other is under Coming up
+- [ ] Given a next job of another day, then it has Do it now
+- [x] Given a business with a board, then its jobs are not under the tech's own Coming up
 
 ## The dialog
 
@@ -48,8 +49,9 @@ Each line becomes one test with the same words.
 
 ## Web
 
-- [ ] Given jobs after today, then Coming up shows under the schedule with the same rows and Do it now; given none, no card
-- [ ] Given a row is pressed, then the job opens beside Today
+- [x] Given jobs after today, then Coming up shows under the schedule with the same rows; given none, no card
+- [ ] Given a job later today or after it, then its row has Do it now
+- [x] Given a row is pressed, then the job opens beside Today
 - [ ] Given Do it now, then the dialog works as on the phone
 
 ## Seen by eye

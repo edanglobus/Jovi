@@ -147,12 +147,115 @@ describe("Later today", () => {
   it("Given jobs today but none later, then one calm line and no outline rows", async () => {
     const { laterCard } = await load();
 
-    const card = laterCard(board({ openNow: [sarahs], totals: totals(1) }), viewOf());
+    const card = laterCard(
+      board({
+        openNow: [sarahs],
+        // Dani is on it, so it has its row under Your techs.
+        techs: [tech(DANI, "Dani", on("on_the_way", "Sarah Miller"))],
+        totals: totals(1),
+      }),
+      viewOf(),
+    );
 
     expect(card.rows).toEqual([]);
     expect(card.empty).toEqual({ title: expect.any(String), line: null, outline: false });
     expect(card.empty?.title).not.toBe("");
     expect(card.empty?.title).not.toBe("Nothing booked today");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B762).
+describe("Rest of today", () => {
+  const second = { ...sarahs, id: "second", status: "accepted" as const, scheduledAt: at("09:35") };
+
+  it('Given Carlos is on a job and has another one due now, then it is under Rest of today as "Due now, Carlos"', async () => {
+    const { laterCard } = await load();
+    const due = { ...lindas, scheduledAt: at("09:35") };
+    const justTaken = { ...lindas, id: "just-taken", scheduledAt: null };
+    const busy = tech(CARLOS, "Carlos", {
+      now: { job: { ...sarahs, id: "on" }, start: at("09:00") },
+    });
+
+    const card = laterCard(
+      board({ openNow: [due, justTaken], today: [lindas], techs: [busy], totals: totals(4) }),
+      viewOf(),
+    );
+
+    expect(card.rows.map((row) => row.line)).toEqual([
+      "Due now, Carlos",
+      "Due now, Carlos",
+      "1:30 PM, Carlos",
+    ]);
+    expect(card.rows[0]?.job).toEqual(due);
+  });
+
+  it("Given a due job that is late, not closed or the one its tech is on, or with no tech, then it is not listed twice", async () => {
+    const { laterCard } = await load();
+    const late = job("d1", { scheduledAt: at("09:00") });
+    const noTech = job("d2", { status: "new", techId: null, techName: null, scheduledAt: null });
+    const old = job("d3", { status: "arrived", scheduledAt: at("16:00", "2026-12-21") });
+    const older = job("d4", { status: "arrived", scheduledAt: at("16:00", "2026-12-20") });
+
+    const card = laterCard(
+      board({
+        openNow: [late, noTech, old, older, second],
+        needsYou: [
+          { reason: "late", job: late, lateSince: at("09:00"), techPhone: null },
+          { reason: "no_tech", job: noTech },
+          { reason: "not_closed", job: older, jobs: 2, sinceDay: "2026-12-20", techName: "Dani" },
+        ],
+        techs: [tech(DANI, "Dani", { now: { job: second, start: at("09:35") } })],
+        totals: totals(3),
+      }),
+      viewOf(),
+    );
+
+    expect(card.rows).toEqual([]);
+  });
+
+  it("Given a tech who left the job they reached open and set off to another one, then the row says where it stands", async () => {
+    const { laterCard } = await load();
+    const arrived = job("d5", { status: "arrived", scheduledAt: at("08:00") });
+
+    const card = laterCard(board({ openNow: [arrived], totals: totals(2) }), viewOf());
+
+    expect(card.rows.map((row) => row.line)).toEqual(["Arrived, Dani"]);
+  });
+});
+
+describe("Coming up", () => {
+  const tomorrow = { ...lindas, scheduledAt: at("13:30", "2026-12-23") };
+  const nextWeek = { ...sarahs, id: "next-week", scheduledAt: at("13:30", "2026-12-29") };
+
+  it('Given jobs after today, then Coming up lists each as "Tomorrow, 1:30 PM, Carlos" or "Tue, Dec 29, 1:30 PM, Carlos"; past the listed ones "2 more"', async () => {
+    const { comingUpCard } = await load();
+
+    const card = comingUpCard(
+      board({ comingUp: { jobs: [tomorrow, nextWeek], count: 4 } }),
+      viewOf(),
+    );
+
+    expect(card?.rows.map((row) => [row.title, row.line])).toEqual([
+      ["Linda Park, Smart lock install", "Tomorrow, 1:30 PM, Carlos"],
+      ["Sarah Miller, Lockout", "Tue, Dec 29, 1:30 PM, Dani"],
+    ]);
+    expect(card?.rows[0]?.job).toEqual(tomorrow);
+    expect(card?.count).toBe(4);
+    expect(card?.more).toBe("2 more");
+  });
+
+  it("Given every one is listed, then no line says more", async () => {
+    const { comingUpCard } = await load();
+
+    const card = comingUpCard(board({ comingUp: { jobs: [tomorrow], count: 1 } }), viewOf());
+
+    expect(card?.more).toBeNull();
+  });
+
+  it("Given none, then there is no Coming up card", async () => {
+    const { comingUpCard } = await load();
+
+    expect(comingUpCard(board(), viewOf())).toBeNull();
   });
 });
 

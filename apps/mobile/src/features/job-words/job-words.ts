@@ -1,9 +1,11 @@
 // The words of a job, the same on Jobs and Today (B505, B352).
 import {
+  addDays,
   type BoardJob,
   type Cents,
   DEFAULT_LOCALE,
   formatDate,
+  formatDay,
   formatMoney,
   formatTime,
   type JobListItem,
@@ -19,6 +21,10 @@ export const commas = (parts: readonly (string | null)[]): string =>
 /** "Dec 21" in the business's zone. */
 export const dayText = (at: string, timeZone: string): string =>
   formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "monthDay" });
+
+/** "Tomorrow", else "Tue, Dec 29". Both are days of the business, `yyyy-mm-dd`. */
+export const dayAhead = (day: string, today: string): string =>
+  day === addDays(today, 1) ? t("search.tomorrow") : formatDay(day, DEFAULT_LOCALE);
 
 /** "Originally Dec 27" on a job that was done before its planned day (B627), else null. */
 export const originalText = (

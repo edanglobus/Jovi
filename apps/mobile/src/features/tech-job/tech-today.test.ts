@@ -447,6 +447,41 @@ describe("later today", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B762).
+describe("coming up", () => {
+  const tomorrow = scheduled("d1", "09:00", { day: "2026-12-23" });
+  const tuesday = scheduled("d2", "13:30", { day: "2026-12-29", address: "8 Elm St" });
+
+  it("Given jobs tomorrow and on Tuesday, then the first is the next job, and the other is under Coming up", async () => {
+    const day = await dayOf([tomorrow, tuesday]);
+
+    expect(day.next?.jobId).toBe(tomorrow.id);
+    expect(day.comingUp.map((row) => [row.id, row.title, row.line])).toEqual([
+      [tuesday.id, "Lockout", "Tue, Dec 29, 1:30 PM, 8 Elm St"],
+    ]);
+    expect(day.comingUp[0]?.href).toEqual(jobRoute(A, tuesday.id));
+  });
+
+  it("Given a job today, then tomorrow's is under Coming up and not under Rest of today", async () => {
+    const day = await dayOf([sarahs, tomorrow]);
+
+    expect(day.later).toEqual([]);
+    expect(day.comingUp.map((row) => row.line)).toEqual(["Tomorrow, 9:00 AM, 12 Oak St"]);
+  });
+
+  it("Given a business with a board, then its jobs are not under the tech's own Coming up", async () => {
+    const businesses = {
+      [A]: ["job.view_all", "job.accept", "job.update_status"],
+      [B]: ["job.accept", "job.update_status"],
+    } as BusinessActions;
+    const atB = { ...tuesday, id: "at-b", businessId: B };
+
+    const day = await dayOf([sarahs, tomorrow, atB], { businesses });
+
+    expect(day.comingUp.map((row) => row.id)).toEqual([atB.id]);
+  });
+});
+
 describe("no network", () => {
   it('Given the saved schedule with no network, then the next job and later jobs show from it; with none, "You\'re offline" and Check connection', async () => {
     const { scheduleProblem } = await load();
