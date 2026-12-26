@@ -31,9 +31,9 @@ import { hasTimeAhead } from "../slot";
 const NO_LINE = "\u00a0";
 
 /** Assign holds the job it was opened on, so a refused calendar closes it. */
-function useAssignOnPage(calendar: Calendar | undefined, now: Date, isRefused: boolean) {
+function useAssignOnPage(calendar: Calendar | undefined, now: Date, wasRefused: boolean) {
   const assign = useAssign(calendar, now);
-  if (isRefused && assign.drawer) assign.onReplace();
+  if (wasRefused && assign.drawer) assign.onReplace();
   return assign;
 }
 
@@ -43,7 +43,7 @@ export function CalendarPage() {
   const [day, setDay] = useState(() => browserDay(new Date()));
   const [view, setView] = useState<CalendarView>("day");
   const now = useNow();
-  const { businessId, calendar: read, state, isRefused, retry } = useCalendar(view, day);
+  const { businessId, calendar: read, state, wasRefused, retry } = useCalendar(view, day);
   const slots = useSlots(businessId);
   // After a 403 or 404 nothing held may show, the open job's panel either.
   const calendar: Calendar | undefined = state === "error" ? undefined : read;
@@ -52,12 +52,12 @@ export function CalendarPage() {
   const isNow = shown === (view === "week" ? weekStart(today) : today);
   const techsNow = useTechsNow(businessId, calendar !== undefined && view === "day" && isNow);
   const { timeOff } = useTimeOff({ businessId, from: calendar?.from ?? null });
-  const assign = useAssignOnPage(calendar, now, isRefused);
+  const assign = useAssignOnPage(calendar, now, wasRefused);
   const side = useCalendarJob(businessId, calendar, state === "error");
 
   const allLate = lateOnce(assign.late, side.panel.late);
-  // The others name a job, which may not show now.
-  const late = state === "error" ? allLate.filter((one) => one.isDone) : allLate;
+  // The others name a job, which may not show until a good read.
+  const late = wasRefused || state === "error" ? allLate.filter((one) => one.isDone) : allLate;
 
   if (state === "no_access") {
     return (

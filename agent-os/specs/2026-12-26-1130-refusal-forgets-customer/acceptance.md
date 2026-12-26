@@ -30,6 +30,7 @@ test of a refusal runs all three. Lines marked (guard) hold today.
 
 - [x] Given a close that worked after a refusal, when another job is closed, in view or refused too, then the first line stays, and Close takes one line away
 - [x] Given a close on its way from Calendar or Today and the page is refused, when the close works, then the page says "Job closed" with no customer, and Close takes the line away
+- [x] Given a line on Calendar that names a job and the calendar is refused, when Try again or another day is pressed, then no line shows until a good read, which brings it back
 
 ## Team's erase
 
