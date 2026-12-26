@@ -16,3 +16,5 @@
 - [x] Given another business, when it asks, then 404
 - [x] Given 1,000 open jobs, when the list opens, then the number of queries is the same as for 10 jobs, and each group has at most 50 jobs
 - [x] Given a phone without signal, when the list opens, then the saved list shows with its time, and the buttons don't send
+- [x] Given an open Settle up or Mark paid, when the business changes or the list is refused, then its name and amount are gone and nothing is sent
+- [x] Given Techs or Customers is on, when its last group leaves, then All is on and the other groups show

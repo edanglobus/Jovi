@@ -1,6 +1,7 @@
 // The jobs to settle page's state (B670): the list, the filter, Settle up and what each needs.
+// Give the component a `key` of the business: an open Settle up, its note and the filter are of one.
 // Asked again on window focus, after every job action, Mark paid and settle-up; no polling.
-import { codeOf, isAllSettled, type SettleListSide } from "@jovi/shared";
+import { codeOf, isAllSettled, type SettleListSide, settleSideOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBusinesses } from "../../auth";
@@ -44,7 +45,7 @@ export function useJobsToSettle() {
     list: state === "error" || state === "no_access" ? undefined : list,
     timeZone: day.timeZone,
     wasRefused,
-    side,
+    side: list ? settleSideOf(list, side) : side,
     onSide: setSide,
     settle,
     // Display only: the API decides.

@@ -17,6 +17,10 @@ const REFUSALS: Record<string, TextKey> = {
   not_found: "money.markPaid.gone",
 };
 
+/** What the open sheet says when trying again may work. No answer: it may be paid already. */
+export const payFailure = (code: string | null): string =>
+  t(code === null || code === "service_unavailable" ? "common.noAnswer" : "money.markPaid.failed");
+
 /** Why it can't be marked paid; null when trying again may work. */
 export function payRefusal(code: string | null): string | null {
   if (code === null) return null;

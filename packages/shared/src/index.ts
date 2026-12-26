@@ -980,6 +980,7 @@ export {
   settleGroupJobs,
   settleGroupsOf,
   settleListSides,
+  settleSideOf,
 } from "./jobs-to-settle";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";

@@ -292,6 +292,24 @@ describe("the list", () => {
     expect(page.text()).toContain("Dani owes $310.00");
   });
 
+  it.each([
+    ["Customers 2", () => [techGroup(DANI, "Dani", daniJobs())], "Dani owes $310.00"],
+    ["Techs 8", () => [customers([oak()])], "Oak Cafe"],
+  ])(
+    "Given the filter %s, when its last group leaves, then All is on and the others show",
+    async (name, groups, left) => {
+      const page = await openList();
+      await page.pick(name);
+
+      now = answerOf({ groups: groups() });
+      await backToFront("screen");
+
+      const chips = page.all().find(({ type }) => type === "FilterChips")?.props.chips;
+      expect(page.text()).toContain(left);
+      expect(chips).toContainEqual(expect.objectContaining({ id: "all", on: true }));
+    },
+  );
+
   it("Given a removed person, an erased customer and a group of a kind the app doesn't know, then the first two are named so and the group is skipped", async () => {
     now = answerOf({
       groups: [
@@ -452,6 +470,46 @@ describe("Settle up and Mark paid", () => {
   });
 });
 
+describe("Mark paid that failed", () => {
+  const UNSURE = "We can't tell if this worked. Check your connection and try again.";
+
+  async function payInto(route: () => unknown) {
+    api.routes.payInvoice = route;
+    const page = await openList();
+    await pressSpoken(page, "Mark paid for Oak Cafe");
+    await page.pick("Cash");
+    await page.press("Confirm");
+    return page;
+  }
+
+  it.each([
+    ["the API can't be reached", () => bad("service_unavailable")],
+    [
+      "the call throws",
+      () => {
+        throw new Error("network");
+      },
+    ],
+  ])(
+    "Given no answer (%s), then it says it can't tell, and the list is read again",
+    async (_, route) => {
+      const page = await payInto(route);
+
+      expect(page.text()).toContain(UNSURE);
+      expect(page.text()).not.toContain("That didn't go through");
+      expect(api.asked("getJobsToSettle").length).toBeGreaterThan(1);
+      expect(page.canPress("Confirm")).toBe(true);
+    },
+  );
+
+  it("Given an answer that it failed, then it says it didn't go through", async () => {
+    const page = await payInto(() => bad("internal_error", 500));
+
+    expect(page.text()).toContain("That didn't go through. Try again.");
+    expect(page.text()).not.toContain(UNSURE);
+  });
+});
+
 describe("permissions", () => {
   it("Given a caller without `settlement.manage`, then there is no Settle up", async () => {
     seen.businesses = { [A]: without("settlement.manage") };
@@ -510,6 +568,71 @@ describe("without signal", () => {
     expect(api.asked("closeSettlement")).toEqual([]);
     expect(api.asked("payInvoice")).toEqual([]);
   });
+});
+
+describe("a check that is open when the list gets old", () => {
+  const WAYS_TO_GET_OLD = [
+    ["the phone is offline", "service_unavailable", undefined, true],
+    ["the list can't be read again", "internal_error", 500, false],
+  ] as const;
+  /** A read while the check stays open, as after a failed send. */
+  async function readAgain() {
+    void (seen.client as QueryClient).invalidateQueries();
+    await settle();
+  }
+  /** Is the button there, and does a press do something? */
+  const isOn = (page: Page, label: string) =>
+    page
+      .all()
+      .some(
+        ({ type, props, kids }) =>
+          ["Action", "Button"].includes(type) && kids.includes(label) && !props.disabled,
+      );
+  async function getOld(code: string, status: number | undefined, offline: boolean) {
+    seen.offline = offline;
+    api.routes.getJobsToSettle = () => bad(code, status);
+    await readAgain();
+  }
+
+  it.each(WAYS_TO_GET_OLD)(
+    "Given Settle up is open, when %s, then it can't send until the list is read",
+    async (_, code, status, offline) => {
+      api.routes.closeSettlement = () => good({ settlement: {} });
+      const page = await openList();
+      await pressSpoken(page, "Settle up with Dani");
+
+      await getOld(code, status, offline);
+      const asked = page.text();
+      const couldSend = isOn(page, "Mark as received");
+      seen.offline = false;
+      api.routes.getJobsToSettle = () => good(now);
+      await readAgain();
+
+      expect(asked).toContain("Mark $310.00 as received?");
+      expect(couldSend).toBe(false);
+      expect(isOn(page, "Mark as received")).toBe(true);
+    },
+  );
+
+  it.each(WAYS_TO_GET_OLD)(
+    "Given Mark paid is open with its way picked, when %s, then it can't send until the list is read",
+    async (_, code, status, offline) => {
+      const page = await openList();
+      await pressSpoken(page, "Mark paid for Oak Cafe");
+      await page.pick("Cash");
+
+      await getOld(code, status, offline);
+      const asked = page.text();
+      const couldSend = isOn(page, "Confirm");
+      seen.offline = false;
+      api.routes.getJobsToSettle = () => good(now);
+      await readAgain();
+
+      expect(asked).toContain("Mark invoice 1021 for $320.00 as paid?");
+      expect(couldSend).toBe(false);
+      expect(isOn(page, "Confirm")).toBe(true);
+    },
+  );
 });
 
 describe("a refusal (B566)", () => {

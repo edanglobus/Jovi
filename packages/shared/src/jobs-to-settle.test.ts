@@ -9,6 +9,7 @@ import {
   settleGroupJobs,
   settleGroupsOf,
   settleListSides,
+  settleSideOf,
 } from ".";
 
 const group = (kind: string, sent: number, jobCount = sent): SettleGroup => ({
@@ -35,6 +36,16 @@ describe("jobs to settle", () => {
     );
 
     expect(kinds).toEqual([["customers", "tech"], ["tech"], ["customers"]]);
+  });
+
+  it("Given a filter with no group left, then All is on while others remain; with groups it stays", () => {
+    const sides = [
+      settleSideOf(list([group("tech", 1)]), "customers"),
+      settleSideOf(list([group("customers", 1)]), "techs"),
+      settleSideOf(list([group("tech", 1)]), "techs"),
+    ];
+
+    expect(sides).toEqual(["all", "all", "techs"]);
   });
 
   it("Given a balance with no job, then it is not all settled; given no group, then it is", () => {

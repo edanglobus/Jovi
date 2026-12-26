@@ -3,6 +3,7 @@
 import { settleGroupsOf, settleListSides } from "@jovi/shared";
 import { Card, EmptyRow, Segmented, StatStrip, TextLink } from "@jovi/ui/web";
 import { personName, t } from "../../../i18n";
+import { useBusinesses } from "../../auth";
 import { MarkPaidCheck, NoticeLine, useMarkPaid } from "../../invoices";
 import {
   AppLink,
@@ -17,7 +18,7 @@ import { SettleCheck } from "../components/SettleCheck";
 import { ToSettleTable } from "../components/ToSettleTable";
 import { type JobsToSettleView, useJobsToSettle } from "../hooks/use-jobs-to-settle";
 import { toSettleTotals } from "../jobs-to-settle";
-import { techLabel } from "../money";
+import { moneyBusiness, techLabel } from "../money";
 
 function BackToMoney() {
   const label = t("money.title");
@@ -113,7 +114,8 @@ function Filter({ view }: { view: JobsToSettleView }) {
   );
 }
 
-function ListOfBusiness({ view }: { view: JobsToSettleView }) {
+function ListOfBusiness() {
+  const view = useJobsToSettle();
   const { list } = view;
   const markPaid = useMarkPaid(view.businessId, view.wasRefused);
   const count = list?.counts.all ?? 0;
@@ -142,8 +144,7 @@ function ListOfBusiness({ view }: { view: JobsToSettleView }) {
   );
 }
 
-/** Another business starts over: a check or an answer of the one before shows nothing here. */
+/** Another business starts over: all state is under the key, so no open check, note or late answer of the one before is left. */
 export function JobsToSettlePage() {
-  const view = useJobsToSettle();
-  return <ListOfBusiness key={view.businessId} view={view} />;
+  return <ListOfBusiness key={moneyBusiness(useBusinesses())} />;
 }

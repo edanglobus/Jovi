@@ -4,7 +4,14 @@ import { Dialog } from "@jovi/ui";
 import { t } from "../../../i18n";
 import type { useSettle } from "../hooks/use-settle";
 
-export function SettleConfirm({ settle }: { settle: ReturnType<typeof useSettle> }) {
+export function SettleConfirm({
+  settle,
+  canSend = true,
+}: {
+  settle: ReturnType<typeof useSettle>;
+  /** False on a saved list: the balance may have changed since. */
+  canSend?: boolean;
+}) {
   const { dialog, cancel, confirm } = settle;
   const failed = dialog?.failed ?? null;
   return (
@@ -15,6 +22,7 @@ export function SettleConfirm({ settle }: { settle: ReturnType<typeof useSettle>
       failed={failed}
       main={{
         label: failed ? t("money.retry") : (dialog?.words.confirm ?? ""),
+        disabled: !canSend,
         loading: dialog?.sending ?? false,
         onPress: () => void confirm(),
       }}

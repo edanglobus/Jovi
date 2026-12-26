@@ -6,6 +6,7 @@ import {
   type SettleListSide,
   settleGroupsOf,
   settleListSides,
+  settleSideOf,
   tokens,
 } from "@jovi/shared";
 import { EmptyRow, FilterChips, FormNote, GroupCard, TabPage } from "@jovi/ui";
@@ -85,11 +86,12 @@ function List({
   businessId,
 }: Place & { list: JobsToSettle; look: SettleLook; canSend: boolean }) {
   const router = useRouter();
-  const [side, setSide] = useState<SettleListSide>("all");
+  const [picked, setPicked] = useState<SettleListSide>("all");
   const settle = useSettle({ userId, businessId });
   const markPaid = useMarkPaid(businessId);
   const { note } = markPaid;
   const sides = settleListSides(list);
+  const side = settleSideOf(list, picked);
   return (
     <>
       {settle.note ? <FormNote tone="error">{settle.note}</FormNote> : null}
@@ -115,7 +117,7 @@ function List({
               label: t(`money.toSettle.side.${id}`, { count: list.counts[id] }),
               on: id === side,
             }))}
-            onPress={(id) => setSide(sides.find((one) => one === id) ?? "all")}
+            onPress={(id) => setPicked(sides.find((one) => one === id) ?? "all")}
           />
           <SettleGroups
             groups={settleGroupsOf(list, side)}
@@ -127,8 +129,8 @@ function List({
           />
         </>
       )}
-      <SettleConfirm settle={settle} />
-      <MarkPaidSheet markPaid={markPaid} />
+      <SettleConfirm settle={settle} canSend={canSend} />
+      <MarkPaidSheet markPaid={markPaid} canSend={canSend} />
     </>
   );
 }

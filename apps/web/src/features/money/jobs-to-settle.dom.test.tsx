@@ -21,12 +21,15 @@ import {
   A,
   api,
   auth,
+  B,
   button,
   CARLOS,
   DANI,
   failed,
   host,
+  later,
   lines,
+  MIKE,
   never,
   ok,
   open,
@@ -334,6 +337,23 @@ describe("the list", () => {
     expect(shown()).toContain("Dani owes $310.00");
   });
 
+  it.each([
+    ["Customers 2", () => [techGroup(DANI, "Dani", daniJobs())], "Dani owes $310.00"],
+    ["Techs 8", () => [customers([oak()])], "Oak Cafe"],
+  ])(
+    "Given the filter %s, when its last group leaves, then All is on and the others show",
+    async (name, groups, left) => {
+      await openList();
+      await press(radio(name));
+
+      now = answerOf({ groups: groups() });
+      await askAgain();
+
+      expect(shown()).toContain(left);
+      expect(radio("All 9")?.getAttribute("aria-checked")).toBe("true");
+    },
+  );
+
   it("Given a removed person, an erased customer and a group of a kind the app doesn't know, then the first two are named so and the group is skipped", async () => {
     now = answerOf({
       groups: [
@@ -511,6 +531,91 @@ describe("Settle up and Mark paid", () => {
   });
 });
 
+describe("another business", () => {
+  const OF_A = ["Dani", "Oak Cafe", "$310.00", "$320.00", "1021", "The balance changed"];
+
+  /** The person now has only business B, with one customer and one tech of its own. */
+  async function switchToB() {
+    now = answerOf({
+      counts: { all: 2, techs: 1, customers: 1 },
+      totals: { techsOweCents: 700, youOweCents: 0, customersOweCents: 800 },
+      groups: [
+        customers([job("Bea Fox", 800, { techName: "Zoe", owes: "customer" })]),
+        techGroup(MIKE, "Zoe", [job("Uma Lee", -700, { techId: MIKE, techName: "Zoe" })]),
+      ],
+    });
+    auth.businesses = { [B]: ALL };
+    // The same page is drawn again with the new businesses, as the auth door does.
+    await openList();
+  }
+  const expectOnlyB = () => {
+    expect(shown()).toContain("Zoe owes $7.00");
+    expect(OF_A.filter((text) => shown().includes(text))).toEqual([]);
+  };
+
+  it("Given an open Settle up, when the business changes, then it is gone and nothing is sent", async () => {
+    await openList();
+    await press(button("Settle up with Dani"));
+    const asked = shown();
+
+    await switchToB();
+    const left = button("Mark as received");
+    if (left) await press(left);
+
+    expect(asked).toContain("Mark $310.00 as received?");
+    expect(left).toBeUndefined();
+    expect(sentTo("closeSettlement")).toEqual([]);
+    expectOnlyB();
+  });
+
+  it("Given an open Mark paid with its way picked, when the business changes, then it is gone and nothing is sent", async () => {
+    await openList();
+    await press(button("Mark paid for Oak Cafe"));
+    await pickWay("Cash");
+    const asked = words(check());
+
+    await switchToB();
+    const left = inCheck("Confirm");
+    if (left) await press(left);
+
+    expect(asked).toContain("Mark invoice 1021 for $320.00 as paid?");
+    expect(left).toBeUndefined();
+    expect(sentTo("payInvoice")).toEqual([]);
+    expectOnlyB();
+  });
+
+  it("Given a note about a changed balance, when the business changes, then the note is gone", async () => {
+    api.answers.closeSettlement = () => failed("balance_changed");
+    await openList();
+    await press(button("Settle up with Dani"));
+    await press(button("Mark as received"));
+    const noted = shown();
+
+    await switchToB();
+
+    expect(noted).toContain("The balance changed");
+    expectOnlyB();
+  });
+
+  it("Given a Settle up on its way, when the business changes, then its answer says nothing and the new one can settle", async () => {
+    const sent = later();
+    api.answers.closeSettlement = () => sent.promise;
+    await openList();
+    await press(button("Settle up with Dani"));
+    await press(button("Mark as received"));
+
+    await switchToB();
+    await press(button("Settle up with Zoe"));
+    const canConfirm = button("Mark as received")?.disabled === false;
+    sent.answer(failed("balance_changed"));
+    await wait(100);
+
+    expect(canConfirm).toBe(true);
+    expect(shown()).toContain("Mark $7.00 as received?");
+    expectOnlyB();
+  });
+});
+
 describe("permissions", () => {
   it("Given a caller without `settlement.manage`, then there is no Settle up", async () => {
     auth.businesses = { [A]: without("settlement.manage") };
@@ -559,6 +664,28 @@ describe("a refusal (B566)", () => {
       for (const text of PRIVATE) expect(held).toContain(text);
       expect(refused.page).toContain("Jobs to settle couldn't load");
       expect(seenSince(PRIVATE)).toEqual([]);
+    },
+  );
+
+  it.each(REFUSALS)(
+    "Given an open Settle up, when the list is refused (%s), then its name and amount are gone, also after a 500",
+    async (code) => {
+      await openList();
+      await press(button("Settle up with Dani"));
+      const held = words(check());
+
+      await refuse((answer) => {
+        api.answers.getJobsToSettle = answer;
+      }, code);
+      const left = check();
+      await askInto500((answer) => {
+        api.answers.getJobsToSettle = answer;
+      });
+
+      expect(held).toContain("Mark $310.00 as received?");
+      expect(held).toContain("Dani");
+      expect(left).toBeNull();
+      expect(seenSince(["Dani", "$310.00"])).toEqual([]);
     },
   );
 

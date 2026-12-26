@@ -7,7 +7,14 @@ import { t } from "../../../i18n";
 import type { MarkPaid } from "../hooks/use-mark-paid";
 import { markPaidWords } from "../mark-paid";
 
-export function MarkPaidSheet({ markPaid }: { markPaid: MarkPaid }) {
+export function MarkPaidSheet({
+  markPaid,
+  canSend,
+}: {
+  markPaid: MarkPaid;
+  /** False on a saved list: the invoice may have changed since. */
+  canSend: boolean;
+}) {
   const { bottom } = useSafeAreaInsets();
   const { sheet, cancel } = markPaid;
   if (!sheet) return null;
@@ -43,7 +50,7 @@ export function MarkPaidSheet({ markPaid }: { markPaid: MarkPaid }) {
           <View style={styles.buttons}>
             <Button
               loading={sending}
-              disabled={way === null}
+              disabled={way === null || !canSend}
               onPress={() => void markPaid.confirm()}
             >
               {t("money.markPaid.confirm")}

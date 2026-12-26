@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { api } from "../../auth";
 import { jobsToSettleKey } from "../jobs-to-settle";
-import { type InvoiceToPay, payRefusal } from "../mark-paid";
+import { type InvoiceToPay, payFailure, payRefusal } from "../mark-paid";
 
 type Sheet = { invoice: InvoiceToPay; press: string };
 
@@ -40,8 +40,14 @@ export function useMarkPaid(businessId: string) {
       haptic("success");
       setNote({ text: t("money.markPaid.done", { number }), isError: false });
     } catch (error) {
-      const refusal = payRefusal(codeOf(error));
-      if (refusal === null) return setProblem(t("money.markPaid.failed"));
+      const code = codeOf(error);
+      const refusal = payRefusal(code);
+      if (refusal === null) {
+        setProblem(payFailure(code));
+        // It may be paid, and Confirm is off until the list is read again. No one waits for it.
+        void readAgain();
+        return;
+      }
       setNote({ text: refusal, isError: true });
     }
     setSheet(null);
@@ -62,7 +68,7 @@ export function useMarkPaid(businessId: string) {
       // An answer on its way decides what shows.
       if (running.current) return;
       setSheet(null);
-      // After a lost answer it may be paid.
+      // The read after the failure may have failed too.
       if (problem !== null) void readAgain();
     },
     confirm: async () => {

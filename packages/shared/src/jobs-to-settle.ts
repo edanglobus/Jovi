@@ -27,6 +27,10 @@ export const isAllSettled = (list: JobsToSettle): boolean => list.groups.length 
 export const settleListSides = (list: JobsToSettle): SettleListSide[] =>
   list.totals.customersOweCents === null ? ["all", "techs"] : ["all", "techs", "customers"];
 
+/** The filter that is on: a side whose last group left falls back to all, so the page is never blank. */
+export const settleSideOf = (list: JobsToSettle, picked: SettleListSide): SettleListSide =>
+  settleGroupsOf(list, picked).length > 0 ? picked : "all";
+
 /** `hidden`: how many more a press shows. `elsewhere`: how many the API did not send, once all it sent show. */
 export function settleGroupJobs(
   group: SettleGroup,
