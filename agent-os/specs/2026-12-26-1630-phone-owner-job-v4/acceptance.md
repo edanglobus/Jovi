@@ -24,7 +24,7 @@ old kit. All tests of today stay (one color name changes, see `shape.md`): this 
 
 ## Sheets
 
-- [ ] Given the job type sheet, then each type is a radio row with its usual length and only the job's type is checked; a press picks it as before
+- [ ] Given the job type sheet, then each type is a radio row with its usual length and only the picked one is checked; a press picks it as before
 - [ ] Given the types are loading, failed or offline, then their words show in the sheet, and the button asks again
 - [ ] Given the Tech share sheet, then its title, line, both choices, the API's three amounts and Save share show, all from v4 parts; given no price, then no amounts
 - [ ] Given Save share fails or there is no connection, then its words show, only the failure in red, and the pick stays
