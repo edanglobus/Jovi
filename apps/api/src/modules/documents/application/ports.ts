@@ -147,8 +147,10 @@ export interface InvoiceDocument {
   questions: string | null;
   madeAt: string;
 }
+export const PDF_TOO_BIG = "pdf_too_big";
 export interface PdfPort {
-  /** missing: characters printed as "?" because the font has no letter for them. */
+  /** Throws an error with the reason PDF_TOO_BIG when the file is over 1 MB: always, for this document.
+   * missing: characters printed as "?" because the font has no letter for them. */
   write(document: InvoiceDocument): Promise<{ bytes: Uint8Array; missing: number }>;
 }
 

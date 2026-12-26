@@ -20,10 +20,14 @@ invoice email: B451 decided that why it failed is for ops. No contract, database
 
 ## B705
 
-`email-cap.db.test.ts` picks its midnights from the day it was loaded. The fair order tests need the next
-one to stay ahead of the database's real clock, which a test can't set. Now the file picks the first
-midnight at least 30 minutes ahead, so none passes while it runs. It is at most 24.5 hours ahead, and the
-database takes 25.
+The file picked its midnights from the day it was loaded, so for one minute after UTC midnight the time a
+receipt waits for (00:01) was still ahead of the database's real clock. Then a row claimed in the same
+batch, due again 60 seconds later, falls in the same half hour, and the receipt gets the next place in
+the row: 00:01:20, not 00:01:00. The product is right; the test's clock was not. #911 failed on this.
+
+A test can't set the database's clock, so it sets its own: three days ago, where both midnights it waits
+for are over at any time of day. The fair order tests need a midnight that is still ahead: they ask the
+database for the first one at least 30 minutes ahead (at most 24.5 hours, and the database takes 25).
 
 ## Question for Edan
 
