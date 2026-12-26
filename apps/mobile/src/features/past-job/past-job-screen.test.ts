@@ -108,7 +108,7 @@ it("Given a job told $150 and closed at $220, then Money shows both, before tax 
   const textOf = async (quotedPriceCents: number | null, tax = {}) => {
     fakeRoutes({
       getJobDetail: () => good({ job: { ...job, quotedPriceCents } }),
-      getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+      getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
       getJobClosePhoto: () => good({ photo: null }),
       getJobMoney: () => good({ money: { ...money, ...tax } }),
     });
