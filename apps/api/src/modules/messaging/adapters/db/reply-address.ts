@@ -1,4 +1,4 @@
-// Postgres side of ReplyAddress: messaging.reply_address (migration 20261227130000, B722).
+// Postgres side of ReplyAddress: messaging.reply_address (migration 20261227145000, B722).
 import { customerEmailSchema } from "@jovi/shared";
 import type { Db } from "../../../../platform/db";
 import type { Logger } from "../../../../platform/logger";

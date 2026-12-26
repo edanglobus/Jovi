@@ -390,11 +390,11 @@ describe("permissions (B325)", () => {
 
 // B722. Spec: agent-os/specs/2026-12-26-1300-customer-reply-address
 describe("the Privacy Policy and customer replies (B722)", () => {
-  it("Given the Privacy Policy, then it says that a customer's reply goes to the owner's login email and the customer can see it, that Resend gets it, and that estimates are emailed too", async () => {
+  it("Given the Privacy Policy, then it says that customer emails carry the owner's login email, so the customer can see it, and replies go there, that Resend gets it, and that estimates are emailed too", async () => {
     await open("/privacy");
 
     expect(words()).toContain(
-      "When a customer replies to one of these emails, the reply goes to the email the business's owner logs in with, so the customer can see that address.",
+      "These emails carry the email the business's owner logs in with, so the customer can see it. Replies go there.",
     );
     expect(words()).toContain(
       "sends our emails, so it gets the email address, the owner's email for replies, and what the email says, with an invoice's PDF",

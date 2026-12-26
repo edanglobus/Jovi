@@ -20,6 +20,7 @@ import {
 } from "./customer-email";
 import { saveWait } from "./email-wait";
 import type { EmailPort, ReviewRequestRepo } from "./ports";
+import { sendKey } from "./send-key";
 
 interface Deps {
   reviewRequests: ReviewRequestRepo;
@@ -69,7 +70,7 @@ export const sendReviewRequest =
     const thanks = `Thanks again for choosing ${facts.name}.`;
     const ask = "If you have a minute, a Google review helps us a lot.";
     const link = reviewLink(facts.placeId);
-    const key = `review-request-${jobId}`;
+    const key = sendKey("review-request", jobId, facts.to);
     const prepared = composeCustomerEmail(
       facts,
       {

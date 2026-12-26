@@ -31,7 +31,7 @@ No API route changes, no table changes.
 
 ## Database
 
-One migration, `20261227130000_customer_reply_address.sql`. No existing function changes, so PR 982's `receipt_email` is untouched.
+One migration, `20261227145000_customer_reply_address.sql`. No existing function changes, so PR 982's `receipt_email` is untouched.
 
 - `identity.owner_login_email(business)`: the rule above. Helper: revoked from every role
 - `messaging.reply_address(business)`: definer, `stable`, `search_path = ''`. Raises 42501 when `auth.uid()` is not null, so a
@@ -61,9 +61,9 @@ today). We call it `unavailable`, try 10 times, then tell the owner it failed. T
 - Messaging wraps its email port once (`index.ts`): `already_sent` counts as sent, logged without a value. So the marks are
   right and no second email goes. Other modules don't: a login code with another body was not sent. There it is a failure as today
 - `already_sent` must not be true for another inbox. The estimate's key has a digest of its address already, and an invoice's
-  address is fixed per `emailId`. The receipt and "on the way" save an outcome people read, so their keys get the same digest:
+  address is fixed per `emailId`. The receipt, "on the way" and review request keys get the same digest:
   move the digest of `keyOf` to a shared helper. The estimate's key stays the same byte for byte. The key given to the daily
-  cap is the same one. The review request saves no "sent", so its key stays
+  cap is the same one
 - Not saved per try: that would be a copy of the owner's email to erase later
 
 ## Words
@@ -84,8 +84,8 @@ Estimate email, text and html, last line before the footer:
 
 `content/privacy.ts`, and `LEGAL_PAGES.updated.privacy` = the day it merges:
 
-- "Who can see it", **The customer**, after the first sentence: "When a customer replies to one of these emails, the reply goes to
-  the email the business's owner logs in with, so the customer can see that address."
+- "Who can see it", **The customer**, after the first sentence: "These emails carry the email the
+  business's owner logs in with, so the customer can see it. Replies go there." The address is in every one, not only after a reply
 - **Resend**: "sends our emails, so it gets the email address, the owner's email for replies, and what the email says, with an invoice's PDF"
 - "Emails" leaves out estimates, which are sent since B333: add them to the list, and to "Receipts and invoices still come"
 
@@ -102,4 +102,6 @@ ADR 0020 point 4: "reply-to the business email if set" becomes the owner's login
 
 - A customer learns the owner's login email. The limits on wrong passwords are the guard, as today
 - An email whose first answer was lost over a deploy has another key after it, so it may arrive twice, once
+- `already_sent` rests on Resend keeping a key only for an email it accepted. That is not proven for a first try that ended
+  in a 5xx or 429: if it keeps those too, an email counts as sent that never went. Check it with a Resend test key before the pilot
 - Replies are not in the app, and we never see them

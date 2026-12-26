@@ -36,7 +36,7 @@ Each line becomes one test. All trace to Edan's answer on #829.
 - [x] Given the first answer got lost and the owner's email changed, when the receipt is tried again and the port says `already_sent`, then it is marked sent, not failed
 - [x] Given the port says `already_sent`, when an estimate, invoice, "on the way" or review request is tried again, then it ends as sent and nothing is reported as an error
 - [x] Given the port says `already_sent` for a login code, then it counts as a failed send
-- [x] Given a receipt or "on the way" email, when the customer's address changed between two tries, then the key is another one; unchanged, it is the same
+- [x] Given a receipt, "on the way" or review request email, when the customer's address changed between two tries, then the key is another one; unchanged, it is the same
 - [x] Given an estimate email, then its key is the same as before this change
 - [x] Given a retry with the same key, then the daily cap counts it once
 
@@ -46,7 +46,7 @@ Each line becomes one test. All trace to Edan's answer on #829.
 - [x] Given a reply address and no phone, then they say "Questions? Reply to this email."
 - [x] Given no reply address, then they say "Questions? Call 512-555-0100.", with no phone nothing, and never "reply"
 - [x] Given any of the five emails, then no text or html holds the reply address
-- [x] Given the Privacy Policy, then it says that a customer's reply goes to the owner's login email and the customer can see it, that Resend gets it, and that estimates are emailed too
+- [x] Given the Privacy Policy, then it says that customer emails carry the owner's login email, so the customer can see it, and replies go there, that Resend gets it, and that estimates are emailed too
 
 ## Out of scope
 

@@ -30,7 +30,7 @@ B126 listener errors and logs; standards `api/events.md`, `security/input-and-da
 - [ ] Given a deleted job or a removed business, when ReviewRequestDue is delivered, then nothing is sent (skipped, not_found)
 - [ ] Given a job closed more than 24 hours ago (or with no close time), when messaging.review_request_email is called, then it answers skipped too_late
 - [ ] Given a Place ID that is not URL safe, when it is saved on identity.businesses, then it is refused (check violation)
-- [ ] Given the same ReviewRequestDue delivered twice, when both sends go out, then both carry idempotencyKey "review-request-<jobId>" and the same text and html
+- [ ] Given the same ReviewRequestDue delivered twice, when both sends go out, then both carry idempotencyKey "review-request-<jobId>-<address digest>" and the same text and html
 - [ ] Given the email provider answers unavailable, when the listener runs, then it throws so the outbox retries
 - [ ] Given the database fails while reading the facts, when the listener runs, then it throws so the outbox retries
 - [ ] Given the email provider answers rejected or not_allowed, when the listener runs, then it does not throw, and the error is logged and reported

@@ -52,7 +52,7 @@ export const privacyText: LegalText = (facts) => ({
       title: "Who can see it",
       blocks: [
         "**People in the business.** The owner sees the business's jobs, customers, team and money. A tech who gets a job offer sees the kind of job, the time and the city or ZIP. They see the customer's name, phone, address and notes only while the job is theirs, until they close it. A tech sees their own pay, not other techs' pay. One business can't see another business's data.",
-        "**The customer.** Emails and invoices show the business's name, logo and postal address. When a customer replies to one of these emails, the reply goes to the email the business's owner logs in with, so the customer can see that address. The \"on the way\" email names the tech. A receipt has a link: for 7 days after it was last sent, anyone with the link sees the customer's first name and last initial, the address, the job, the amount, how it was paid, the tech's first name and last initial, and the business's phone. After that it shows only how to reach the business.",
+        "**The customer.** Emails and invoices show the business's name, logo and postal address. These emails carry the email the business's owner logs in with, so the customer can see it. Replies go there. The \"on the way\" email names the tech. A receipt has a link: for 7 days after it was last sent, anyone with the link sees the customer's first name and last initial, the address, the job, the amount, how it was paid, the tech's first name and last initial, and the business's phone. After that it shows only how to reach the business.",
         "**Companies that work for us.** They get only what their part needs:",
         {
           list: [

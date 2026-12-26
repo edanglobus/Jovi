@@ -348,7 +348,7 @@ describe("a retry whose body changed (B722)", () => {
     },
   );
 
-  it.each(["receipt", "on the way"] as const)(
+  it.each(["receipt", "on the way", "review request"] as const)(
     "Given a %s email, when the customer's address changed between two tries, then the key is another one; unchanged, it is the same",
     async (kind) => {
       const app = setup();
@@ -373,7 +373,7 @@ describe("a retry whose body changed (B722)", () => {
     expect(message.idempotencyKey).toBe(`estimate-${EMAIL_ID}-${digest}`);
   });
 
-  it.each(["receipt", "on the way"] as const)(
+  it.each(["receipt", "on the way", "review request"] as const)(
     "Given a retry with the same key, then the daily cap counts it once (%s)",
     async (kind) => {
       const app = setup();
