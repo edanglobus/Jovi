@@ -171,6 +171,7 @@ describe("jobButtons", () => {
     for (const status of ["accepted", "on_the_way", "arrived"] as const) {
       expect(jobButtons(status, true, true)).toEqual({
         step: null,
+        closeEarly: false,
         customerCanceled: false,
         handBack: false,
       });
@@ -180,6 +181,7 @@ describe("jobButtons", () => {
   it("Given an arrived job and someone without job.close, when the job screen shows, then neither Close job nor Customer canceled shows", () => {
     expect(jobButtons("arrived", false)).toEqual({
       step: null,
+      closeEarly: false,
       customerCanceled: false,
       handBack: false,
     });
@@ -188,6 +190,7 @@ describe("jobButtons", () => {
   it("Given an arrived job and someone with job.close, when the job screen shows, then both show", () => {
     expect(jobButtons("arrived", true)).toEqual({
       step: { label: "techJob.closeJob", to: "close" },
+      closeEarly: false,
       customerCanceled: true,
       handBack: false,
     });
@@ -196,6 +199,23 @@ describe("jobButtons", () => {
   it("Given an accepted job without job.close, when the job screen shows, then I'm on my way still shows", () => {
     expect(jobButtons("accepted", false).step?.to).toBe("on_the_way");
   });
+});
+
+// Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B803)
+describe("Close job before Arrived", () => {
+  it.each(["accepted", "on_the_way"] as const)(
+    "Given a job `%s`, then who may close has Close job too, also while a move waits; nobody else, and not while a close waits",
+    (status) => {
+      const early = [
+        jobButtons(status, true),
+        jobButtons(status, true, false, true),
+        jobButtons(status, false),
+        jobButtons(status, true, true),
+      ];
+
+      expect(early.map(({ closeEarly }) => closeEarly)).toEqual([true, true, false, false]);
+    },
+  );
 });
 
 // Spec: agent-os/specs/2026-12-15-1025-hand-back (B115, "Phone (tech)")

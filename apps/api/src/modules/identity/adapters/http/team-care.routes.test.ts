@@ -62,6 +62,31 @@ describe("private notes", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-2300-location-per-tech
+describe("the location switch", () => {
+  const send = (locationOn: unknown) => ({ businessId: BUSINESS, userId: DANI, locationOn });
+
+  it("Given `team.manage`, when the switch is sent, then it is saved and answered", async () => {
+    const { ask, db } = setup({ outcome: "saved", user_id: DANI, location_on: true });
+
+    const answer = await ask("POST", "/v1/members/location", send(true));
+
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ member: { userId: DANI, locationOn: true } });
+    expect(db.calls[0]?.params).toEqual([BUSINESS, DANI, true]);
+  });
+
+  it("Given someone not on the team, no yes or no, or no `team.manage`, then it is refused", async () => {
+    const { ask } = setup({ outcome: "not_found" });
+
+    const stranger = await ask("POST", "/v1/members/location", send(true));
+    const unclear = await ask("POST", "/v1/members/location", send("yes"));
+    const tech = await ask("POST", "/v1/members/location", send(true), "dani");
+
+    expect([stranger.status, unclear.status, tech.status]).toEqual([404, 400, 403]);
+  });
+});
+
 describe("days off", () => {
   it("Given days off, then they are saved, listed from a day on, and removed", async () => {
     const saved = await setup({ outcome: "saved", time_off: row }).ask("POST", TIME_OFF, week);

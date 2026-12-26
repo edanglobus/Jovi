@@ -361,6 +361,17 @@ describe("the facts (B325)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-2200-faster-on-my-way
+it("Given the Privacy page, then it says location is off until the business turns it on, and the place of On my way can be from up to 15 seconds before the tap", async () => {
+  await open("/privacy");
+
+  expect(words()).toContain(
+    "For On my way it can be where the phone was up to 15 seconds before the tap.",
+  );
+  // B802, spec 2026-12-26-2300-location-per-tech
+  expect(words()).toContain("Location is off until the business turns it on for a tech.");
+});
+
 describe("permissions (B325)", () => {
   it.each([
     ["an owner", OWNER, "owner"],

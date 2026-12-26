@@ -213,6 +213,7 @@ const teamRows = [
     open_jobs: 0,
     login_email: "olive@keypro.test",
     notes: null,
+    location_on: true,
   },
   {
     user_id: ANN,
@@ -228,6 +229,7 @@ const teamRows = [
     open_jobs: 3,
     login_email: "ann@keypro.test",
     notes: null,
+    location_on: true,
   },
   {
     user_id: ZED,
@@ -243,6 +245,7 @@ const teamRows = [
     open_jobs: 1,
     login_email: null,
     notes: null,
+    location_on: true,
   },
 ];
 
@@ -285,6 +288,7 @@ describe("GET /v1/members", () => {
           openJobs: 0,
           loginEmail: "olive@keypro.test",
           notes: null,
+          locationOn: true,
         },
         {
           userId: ANN,
@@ -300,6 +304,7 @@ describe("GET /v1/members", () => {
           openJobs: 3,
           loginEmail: "ann@keypro.test",
           notes: null,
+          locationOn: true,
         },
         {
           userId: ZED,
@@ -315,6 +320,7 @@ describe("GET /v1/members", () => {
           openJobs: 1,
           loginEmail: null,
           notes: null,
+          locationOn: true,
         },
       ],
     });

@@ -1,11 +1,11 @@
-// Days off and private notes in a tech's panel (B624), in the looks of design/v4/side-panel.
+// Days off, the location switch (B802) and private notes in a tech's panel (B624), in the looks of design/v4/side-panel.
 // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off
 import { MAX_MEMBER_NOTES, type TeamMember, type TimeOff } from "@jovi/shared";
 import { Button, DrawerFields, DrawerNote, DrawerRow, DrawerSection, Textarea } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { DayField, daysOffText } from "../../ui";
 import type { CareDrafts } from "../hooks/use-care-drafts";
-import { type DaysOffView, useDaysOff, useNotes } from "../hooks/use-tech-care";
+import { type DaysOffView, useDaysOff, useLocationSwitch, useNotes } from "../hooks/use-tech-care";
 import { firstName } from "../member";
 
 export type TimeOffRead = {
@@ -151,6 +151,36 @@ function DaysOffSection({ read, ...input }: CareProps & { read: TimeOffRead }) {
   );
 }
 
+function LocationSection({ businessId, member, onRefused }: Omit<CareProps, "read" | "drafts">) {
+  const view = useLocationSwitch({ businessId, member, onRefused });
+  const name = firstName(member);
+  return (
+    <DrawerSection title={t("team.location")}>
+      <DrawerFields>
+        <DrawerRow
+          icon="map"
+          title={t(view.isOn ? "team.location.on" : "team.location.off")}
+          line={t("team.location.line", { name })}
+          end={
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={view.isBusy}
+              aria-label={t(view.isOn ? "team.location.turnOffFor" : "team.location.turnOnFor", {
+                name,
+              })}
+              onClick={view.onPress}
+            >
+              {t(view.isOn ? "team.location.turnOff" : "team.location.turnOn")}
+            </Button>
+          }
+        />
+        {view.error ? <DrawerNote role="alert">{view.error}</DrawerNote> : null}
+      </DrawerFields>
+    </DrawerSection>
+  );
+}
+
 function NotesSection(props: Omit<CareProps, "read">) {
   const view = useNotes(props);
   return (
@@ -188,6 +218,7 @@ function NotesSection(props: Omit<CareProps, "read">) {
 export const TechCare = ({ read, ...props }: CareProps) => (
   <>
     {read ? <DaysOffSection {...props} read={read} /> : null}
+    {props.member.takesJobs ? <LocationSection {...props} /> : null}
     <NotesSection {...props} />
   </>
 );

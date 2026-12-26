@@ -204,7 +204,8 @@ grant all on answers to jovi_api;
 insert into answers values ('c1', pg_temp.close(pg_temp.ann(), 1));
 insert into answers values ('c2', pg_temp.close(pg_temp.olive(), 2));
 insert into answers values ('c3', pg_temp.close(pg_temp.ann(), 3, 'customer_canceled'));
-insert into answers values ('c4', pg_temp.close(pg_temp.ann(), 4));
+-- c1 is closed already.
+insert into answers values ('c4', pg_temp.close(pg_temp.ann(), 1));
 
 -- Database
 
@@ -231,9 +232,9 @@ select results_eq(
 );
 
 select results_eq(
-  $$values ((select answer from answers where name = 'c4')), (pg_temp.all_closed_notices(4)::text)$$,
-  $$values ('illegal'), ('0')$$,
-  'Given a close refused as illegal, when it answers, then no `job_closed` is written'
+  $$values ((select answer from answers where name = 'c4')), (pg_temp.all_closed_notices(1)::text)$$,
+  $$values ('illegal'), ('3')$$,
+  'Given a close refused as illegal, when it answers, then no `job_closed` is written besides the ones of the first close'
 );
 
 -- Olive turns job_closed off; Ann closes c5. Olive turns it on again.

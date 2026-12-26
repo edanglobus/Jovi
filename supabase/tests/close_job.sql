@@ -217,16 +217,18 @@ select ok(
   'Given a customer canceled close with no reason, when it is saved, then the database rejects it'
 );
 
+-- No tech holds a new job, so the owner asks.
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000040a0');
 select is(
-  array[pg_temp.done('c2') ->> 'outcome', jobs.close_view('00000000-0000-0000-0000-00000000400a', pg_temp.job('c2'), 'done') ->> 'outcome'],
+  array[pg_temp.done('c6') ->> 'outcome', jobs.close_view('00000000-0000-0000-0000-00000000400a', pg_temp.job('c6'), 'done') ->> 'outcome'],
   array['illegal', 'illegal'],
-  'Given a job that is not arrived, when it is closed as done, then the answer is illegal'
+  'Given a job nobody took, when it is closed as done, then the answer is illegal'
 );
 select pg_temp.as_owner();
 select is(
-  array[(select status from jobs.jobs where id = pg_temp.job('c2')), cardinality(pg_temp.moves('c2'))::text],
-  array['on_the_way', '0'],
-  'Given a job that is not arrived, when it is closed as done, then nothing is saved'
+  array[(select status from jobs.jobs where id = pg_temp.job('c6')), cardinality(pg_temp.moves('c6'))::text],
+  array['new', '0'],
+  'Given a job nobody took, when it is closed as done, then nothing is saved'
 );
 
 -- Customer canceled

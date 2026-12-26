@@ -5,9 +5,10 @@ import {
   type BusinessActions,
   type Job,
   type JobStatus,
+  type JobWork,
   type MovableStatus,
 } from "@jovi/shared";
-import type { TextKey } from "../../i18n";
+import { type TextKey, t } from "../../i18n";
 
 export interface NextStep {
   label: TextKey;
@@ -41,8 +42,8 @@ export const canHandBack = (status: JobStatus): boolean =>
   status === "accepted" || status === "on_the_way";
 
 /**
- * The job screen's buttons: the next step, Customer canceled (needs job.close) and Give job
- * back. `closeWaiting`: a close of this job waits on the phone (F15), so nothing more until it
+ * The job screen's buttons: the next step, Close job before Arrived (B803), Customer canceled (both
+ * need job.close) and Give job back. `closeWaiting`: a close of this job waits on the phone (F15), so nothing more until it
  * is sent. `moveWaiting`: a move waits; the tech goes on, but a hand-back needs the server.
  */
 export function jobButtons(
@@ -51,14 +52,26 @@ export function jobButtons(
   closeWaiting = false,
   moveWaiting = false,
 ) {
-  if (closeWaiting) return { step: null, customerCanceled: false, handBack: false };
+  if (closeWaiting) {
+    return { step: null, closeEarly: false, customerCanceled: false, handBack: false };
+  }
   const next = nextStep(status);
   return {
     step: next?.to === "close" && !closer ? null : next,
+    // On my way and Arrived help, they are not a must: the job can be done without them.
+    closeEarly: closer && next !== null && next.to !== "close",
     customerCanceled: closer && canCloseAsCanceled(status),
     handBack: !moveWaiting && canHandBack(status),
   };
 }
+
+/** Why On my way is worth a tap: the customer gets an email (B804). Null: they would not. */
+export const moveHint = (
+  work: Pick<JobWork, "willTellCustomer"> | null | undefined,
+  status: JobStatus,
+  hasStep: boolean,
+): string | null =>
+  work?.willTellCustomer && status === "accepted" && hasStep ? t("techJob.onMyWayEmails") : null;
 
 export type MoveOutcome =
   | { kind: "moved" }

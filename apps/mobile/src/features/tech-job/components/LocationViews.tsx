@@ -1,4 +1,4 @@
-// Location before "On the way" (B87): the explainer, and what shows when it is off. They look like "Don't
+// Location before "On the way" (B87, B802): the explainer, and what shows when it is off. They look like "Don't
 // miss a job". The decisions are in ../status-point.ts.
 import { Button, GroupCard, ListRow, SheetPage } from "@jovi/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,15 +12,17 @@ function useInsets() {
 }
 
 interface ExplainerProps {
+  /** The business that turned it on. */
+  business: string;
   busy: boolean;
   onAnswer: (answer: "continue" | "not_now") => void;
 }
 
-export function LocationExplainer({ busy, onAnswer }: ExplainerProps) {
+export function LocationExplainer({ business, busy, onAnswer }: ExplainerProps) {
   return (
     <SheetPage
       title={t("techJob.location.title")}
-      lead={t("techJob.location.body")}
+      lead={t("techJob.location.body", { business })}
       {...useInsets()}
       footer={
         <>

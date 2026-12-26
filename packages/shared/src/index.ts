@@ -890,6 +890,7 @@ export {
   listTimeOff,
   MAX_MEMBER_NOTES,
   removeTimeOff,
+  setMemberLocation,
   setMemberNotes,
   type TimeOff,
 } from "./contract/team";

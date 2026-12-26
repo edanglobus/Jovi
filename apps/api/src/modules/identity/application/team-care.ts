@@ -1,4 +1,5 @@
-// What the team keeps about a person (B624): private notes, and days off that the calendar and the
+// What the team keeps about a person (B624): private notes, whether their phone
+// may ask for location (B802), and days off that the calendar and the
 // lists of techs show. Days off stop no job: an owner may have agreed on one with the tech.
 import { err, ok, type Result, type TimeOff } from "@jovi/shared";
 import type { TeamCareRepo } from "./ports";
@@ -14,6 +15,19 @@ export const setMemberNotes =
     notes: string,
   ): Promise<Result<{ member: { userId: string; notes: string | null } }, "not_found">> => {
     const member = await care.setNotes(userId, businessId, memberId, notes);
+    return member ? ok({ member }) : err("not_found");
+  };
+
+/** Off for everyone at first. On, the person still chooses on their phone (B802). */
+export const setMemberLocation =
+  ({ care }: Deps) =>
+  async (
+    userId: string,
+    businessId: string,
+    memberId: string,
+    locationOn: boolean,
+  ): Promise<Result<{ member: { userId: string; locationOn: boolean } }, "not_found">> => {
+    const member = await care.setLocation(userId, businessId, memberId, locationOn);
     return member ? ok({ member }) : err("not_found");
   };
 

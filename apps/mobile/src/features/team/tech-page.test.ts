@@ -61,6 +61,7 @@ beforeEach(async () => {
       return good(undefined);
     },
     setMemberPercent: ({ body }) => change({ techPercent: body?.techPercent }),
+    setMemberLocation: ({ body }) => change({ locationOn: body?.locationOn }),
     setMemberNotes: ({ body }) => change({ notes: body?.notes }),
   });
 });
@@ -98,6 +99,21 @@ describe("a tech's page", () => {
       { businessId: BUSINESS, userId: dani.userId, techPercent: 36 },
     ]);
     expect(api.asked("setMemberNotes").map(({ body }) => body?.notes)).toEqual([`${NOTE}.`]);
+    expect(seen.router.back).toHaveBeenCalledTimes(1);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B802)
+  it("Given a tech, then location is off; when it is turned on and Save is pressed, then only that is sent", async () => {
+    const page = await openTech();
+    const before = page.switches();
+    await page.toggle("Ask to share location", true);
+    await page.press("Save");
+
+    expect(before).toEqual([{ label: "Ask to share location", on: false, disabled: false }]);
+    expect(api.asked("setMemberLocation").map(({ body }) => body)).toEqual([
+      { businessId: BUSINESS, userId: dani.userId, locationOn: true },
+    ]);
+    expect(api.asked("setMemberPercent")).toEqual([]);
     expect(seen.router.back).toHaveBeenCalledTimes(1);
   });
 

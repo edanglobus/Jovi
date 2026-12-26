@@ -62,13 +62,13 @@ select is(
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a0', 'jovi_api');
 select is(identity.my_businesses(),
-  '[{"id": "00000000-0000-0000-0000-00000008000b", "name": "Bob Locks", "owner": false, "features": ["address_search", "emails", "photos"]},
-    {"id": "00000000-0000-0000-0000-00000008000a", "name": "Key Pro", "owner": true, "features": ["address_search", "emails", "photos"]}]'::jsonb,
+  '[{"id": "00000000-0000-0000-0000-00000008000b", "name": "Bob Locks", "owner": false, "features": ["address_search", "emails", "photos"], "locationOn": false},
+    {"id": "00000000-0000-0000-0000-00000008000a", "name": "Key Pro", "owner": true, "features": ["address_search", "emails", "photos"], "locationOn": false}]'::jsonb,
   'a person who owns A and is a tech in B gets both by name, owner only for A; a removed business is left out');
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800b0', 'jovi_api');
 select is(identity.my_businesses(),
-  '[{"id": "00000000-0000-0000-0000-00000008000b", "name": "Bob Locks", "owner": true, "features": ["address_search", "emails", "photos"]}]'::jsonb,
+  '[{"id": "00000000-0000-0000-0000-00000008000b", "name": "Bob Locks", "owner": true, "features": ["address_search", "emails", "photos"], "locationOn": false}]'::jsonb,
   'the owner of business B never sees business A');
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a4', 'jovi_api');
@@ -102,8 +102,8 @@ select is(pg_temp.keys_of_bob(), '["address_search", "emails", "photos"]'::jsonb
   'Given a feature that is on but at its limit or paused, when the list is read, then its key is still there');
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(identity.my_businesses() -> 0) k),
-  array['features', 'id', 'name', 'owner'],
-  'Given any member, when they read their businesses, then each has the keys that are on, with no plan, number or price');
+  array['features', 'id', 'locationOn', 'name', 'owner'],
+  'Given any member, when they read their businesses, then each has the keys that are on and their own location switch, with no plan, number or price');
 
 reset role;
 insert into billing.business_features (business_id, feature, kind, is_on, month_limit)

@@ -4,7 +4,7 @@
 -- Calls go through pg_temp.run, which answers {error: sqlstate}, so each test fails on its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000005080' || s)::uuid
@@ -445,7 +445,7 @@ select is(
                   from pg_proc p
                  cross join unnest(array['anon', 'authenticated', 'jovi_api', 'public', 'service_role']) r
                  where p.pronamespace = 'jobs'::regnamespace and p.proname <> 'close_job'
-                   and (p.proname in ('can_close_done', 'close_tells_customer') or p.prosrc like '%jobs.closing_early%')
+                   and (p.proname in ('can_close_done', 'close_tells_customer', 'close_asks_review') or p.prosrc like '%jobs.closing_early%')
                    and has_function_privilege(r, p.oid, 'EXECUTE'))),
   '{"rules_exist": true, "may_run": []}'::jsonb,
   'Given the new functions, then no app role may run them'
@@ -456,13 +456,22 @@ select is(
 select pg_temp.make('60', 'a1', array['accepted']);
 select pg_temp.make('61', 'a1', array['accepted', 'on_the_way']);
 create temp table ann_early as
-  select array[pg_temp.word(pg_temp.done('a1', '60')), pg_temp.word(pg_temp.done('a1', '61')),
-               pg_temp.word(pg_temp.preview('a1', '60')), pg_temp.word(pg_temp.preview('a1', '61'))] as words;
+  with previews as materialized (
+    select pg_temp.word(pg_temp.preview('a1', '60')) as one, pg_temp.word(pg_temp.preview('a1', '61')) as two)
+  select array[pg_temp.word(pg_temp.done('a1', '60')), pg_temp.word(pg_temp.done('a1', '61')), one, two] as words
+    from previews;
 select is(
-  (select words from ann_early)
-    || array[pg_temp.untouched('60', 'accepted')::text, pg_temp.untouched('61', 'on_the_way')::text],
-  array['illegal', 'illegal', 'illegal', 'illegal', 'true', 'true'],
-  'Given Ann''s own accepted or on the way job, when Ann closes it as done or asks for its preview, then the answer is illegal and nothing is saved'
+  (select words from ann_early) || array[pg_temp.status('60'), pg_temp.status('61')]
+    || pg_temp.moves('60') || pg_temp.moves('61'),
+  array['closed', 'closed', 'ready', 'ready', 'done', 'done', 'a1 -10400', 'a1 -10400'],
+  'Given Ann''s own accepted or on the way job, when Ann asks for its preview and closes it as done, then it closes with one move (B803)'
+);
+select is(
+  array[(select string_agg(e.from_status || '>' || e.to_status, ',' order by e.seq) from jobs.job_events e
+          where e.job_id = pg_temp.id('60') and e.to_status = 'done'),
+        pg_temp.messages('60') ->> 'review', pg_temp.messages('61') ->> 'review'],
+  array['accepted>done', '1', '1'],
+  'And no step is made up, and the customer is asked for a review: the tech who did the job closed it (B803)'
 );
 
 select pg_temp.make('62', 'a1', array['accepted', 'on_the_way', 'arrived']);

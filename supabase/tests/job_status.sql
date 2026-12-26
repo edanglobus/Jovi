@@ -40,6 +40,8 @@ insert into identity.memberships (business_id, user_id, role_id, active) values
   ('00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030a3', '00000000-0000-0000-0000-0000000030ae', true),
   ('00000000-0000-0000-0000-00000000300a', '00000000-0000-0000-0000-0000000030a4', '00000000-0000-0000-0000-0000000030ae', true),
   ('00000000-0000-0000-0000-00000000300b', '00000000-0000-0000-0000-0000000030b0', '00000000-0000-0000-0000-0000000030bd', true);
+-- Where a tech tapped is kept only when the owner turned location on (B802, location_per_tech.sql).
+update identity.memberships set location_on = true;
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000030e1', '00000000-0000-0000-0000-00000000300a', 'car_lockout', 'Car lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000000030e3', '00000000-0000-0000-0000-00000000300b', 'rekey', 'Rekey', 'key', 60);

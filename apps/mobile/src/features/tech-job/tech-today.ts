@@ -23,7 +23,7 @@ import { type MoveOrSave, pendingMove, type SavedAction, waitingFor } from "./cl
 import { type MeasureMiles, offerMiles } from "./offer";
 import { jobRoute, offerRoute } from "./routes";
 import type { PhoneLocation } from "./status-point";
-import { jobButtons, mayClose, type NextStep } from "./work";
+import { jobButtons, mayClose, moveHint, type NextStep } from "./work";
 
 const MINUTE_MS = 60_000;
 
@@ -167,6 +167,7 @@ const nowOf = (
 function nextCard(job: DayJob, { now, works, businesses }: DayInput) {
   const { id, businessId, address, jobType, start, status, timeZone } = job;
   const customer = works.get(id)?.customer;
+  const step = stepOf(job, businesses);
   const name = customer?.name ?? null;
   return {
     jobId: id,
@@ -176,7 +177,8 @@ function nextCard(job: DayJob, { now, works, businesses }: DayInput) {
     when: isMoving(job) ? null : whenOf(job, now),
     title: name ?? jobType.name,
     line: commas([name ? jobType.name : null, timeText(start, timeZone), address]),
-    step: stepOf(job, businesses),
+    step,
+    hint: moveHint(works.get(id), status, step !== null),
     /** In place of the step while its day has not come. */
     now: job.day > job.today ? nowOf(job, name ?? jobType.name, businesses) : null,
     call: customer ? callUrl(customer.phone) : null,

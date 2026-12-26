@@ -13,7 +13,7 @@ import { offersKey, offersOptions } from "../offers-read";
 import { offerCards, offerMilesOptions, offersProblem } from "../tech-today";
 import { createTodayOffers } from "../today-offers";
 import { phoneZone } from "../when";
-import { phoneLocation } from "./phone-location";
+import { useLocation } from "./use-location";
 
 const measureOf =
   ({ jobId, businessId }: OfferView): MeasureMiles =>
@@ -49,8 +49,13 @@ export function useTodayOffers(accepts: boolean) {
 
   const held = isRefused(read.data) ? undefined : read.data?.offers;
   const shown = answers.shown(held ?? []);
+  const location = useLocation();
   const miles = useQueries({
-    queries: shown.map((offer) => offerMilesOptions(phoneLocation, measureOf, offer)),
+    queries: shown.map((offer) => ({
+      ...offerMilesOptions(location.phoneFor(offer.businessId), measureOf, offer),
+      // The answer is kept while Today is open, so none before the business says it is on (B802).
+      enabled: location.isOn(offer.businessId),
+    })),
     combine: (reads) => reads.map(({ data }) => data ?? null),
   });
   const cards = offerCards(shown, {

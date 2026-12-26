@@ -1,4 +1,4 @@
-// One tech's page (B624): their share, days off and private notes. What it shows, what Save sends, and what a
+// One tech's page (B624): their share, location switch, days off and private notes. What it shows, what Save sends, and what a
 // refusal means. The API decides; this asks and words it.
 // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off
 import {
@@ -8,6 +8,7 @@ import {
   DEFAULT_TECH_PERCENT,
   isGoneCode,
   removeTimeOff,
+  setMemberLocation,
   setMemberNotes,
   setMemberPercent,
   type TeamMember,
@@ -22,12 +23,14 @@ type Call = ApiClient["call"];
 export interface TechForm {
   share: "follow" | "custom";
   percent: number | null;
+  locationOn: boolean;
   notes: string;
 }
 
-export const techForm = ({ techPercent, notes }: TeamMember): TechForm => ({
+export const techForm = ({ techPercent, locationOn, notes }: TeamMember): TechForm => ({
   share: techPercent === null ? "follow" : "custom",
   percent: techPercent,
+  locationOn: locationOn === true,
   notes: notes ?? "",
 });
 
@@ -58,6 +61,7 @@ const savedShare = (form: TechForm) => (form.share === "follow" ? null : form.pe
 
 const changes = (member: TeamMember, form: TechForm) => ({
   share: savedShare(form) !== member.techPercent,
+  locationOn: form.locationOn !== (member.locationOn === true),
   notes: form.notes.trim() !== (member.notes ?? ""),
 });
 export const isChanged = (member: TeamMember, form: TechForm): boolean =>
@@ -98,6 +102,13 @@ export async function saveTech(options: {
     if (failed) return { failed, member };
     member = { ...member, techPercent };
   }
+  if (changed.locationOn) {
+    const { locationOn } = form;
+    const answer = await call(setMemberLocation, { body: { businessId, userId, locationOn } });
+    const failed = failedOf(answer, "");
+    if (failed) return { failed, member };
+    member = { ...member, locationOn };
+  }
   if (changed.notes) {
     const answer = await call(setMemberNotes, { body: { businessId, userId, notes: form.notes } });
     const failed = failedOf(answer, "");
@@ -128,6 +139,18 @@ export const shareView = (member: TeamMember, form: TechForm, defaultPercent: nu
     more: t("team.invite.more"),
   },
 });
+
+/** Null: they take no jobs, so there is nothing to share. */
+export const locationView = (member: TeamMember, form: TechForm) =>
+  member.takesJobs
+    ? {
+        title: t("team.location"),
+        line: t("team.location.line", {
+          name: firstName(member.name ?? "") || t("team.invite.them"),
+        }),
+        isOn: form.locationOn,
+      }
+    : null;
 
 export type DaysForm = { id: string; firstDay: string; lastDay: string };
 

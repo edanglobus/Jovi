@@ -89,7 +89,7 @@ export async function offerMiles(
 ): Promise<number | null> {
   try {
     if ((await phone.status()) !== "granted") return null;
-    const raw = await readWithin(phone, READING_TIMEOUT_MS);
+    const raw = await readWithin(() => phone.current(), READING_TIMEOUT_MS);
     const from = raw ? phonePointSchema.safeParse({ lat: raw.lat, lng: raw.lng }) : null;
     if (!from?.success) return null;
     const result = await measure(from.data);

@@ -61,6 +61,7 @@ function setup(email: string | null = null) {
               custom_field_list: customFieldList,
               is_own_note: true,
               customer_not_told: true,
+              will_tell_customer: true,
               customer: { name: "Carla", phone: "+15551112222", email },
             }
           : { outcome: "not_found" },
@@ -96,6 +97,7 @@ describe("GET /v1/jobs/{jobId}/work", () => {
       customFieldList,
       isOwnNote: true,
       customerNotTold: true,
+      willTellCustomer: true,
       customer: { name: "Carla", phone: "+15551112222", email: null },
     });
     expect(db.calls[0]).toMatchObject({ userId: ANN, params: [BUSINESS, JOB] });

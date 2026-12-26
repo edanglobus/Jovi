@@ -228,6 +228,41 @@ describe("what is typed and not saved", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B802)
+describe("location in the tech panel", () => {
+  const location = () => words(section("Location"));
+
+  it("Given a tech, then location is off; when it is turned on and off, then each is saved at the press and the panel says so", async () => {
+    await openDani();
+    const before = location();
+    await press(inDialog("Turn on location for Dani"));
+    const on = location();
+    await press(inDialog("Turn off location for Dani"));
+
+    expect(before).toContain("Off");
+    expect(on).toContain("Asked to share");
+    expect(location()).toContain("Off");
+    expect(sentTo("setMemberLocation").map(({ input }) => input.body)).toEqual([
+      { businessId: A, userId: DANI, locationOn: true },
+      { businessId: A, userId: DANI, locationOn: false },
+    ]);
+  });
+
+  it("Given the save fails, then the panel says so and it stays off; given it is refused, then the team is hidden", async () => {
+    world.fails.setMemberLocation = "internal_error";
+    await openDani();
+    await press(inDialog("Turn on location for Dani"));
+    const failed = location();
+    world.fails.setMemberLocation = "permission_denied";
+    await press(inDialog("Turn on location for Dani"));
+
+    expect(failed).toContain("Off");
+    expect(failed).toContain("Try again");
+    expect(panels()).toEqual([]);
+    expect(words(host)).not.toContain("Dani Reyes");
+  });
+});
+
 describe("private notes in the tech panel", () => {
   it("Given notes are typed and saved, then the panel says so and they are there when it opens again; blank clears them", async () => {
     await openDani();

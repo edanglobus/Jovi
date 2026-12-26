@@ -612,6 +612,7 @@ export const en = {
   "techJob.canceled.hidden": "Hidden after cancel",
   "techJob.linkFailed": "This phone has no app to open that.",
   "techJob.customerCanceled": "Customer canceled",
+  "techJob.onMyWayEmails": "On my way emails the customer that you're coming.",
   // Give job back (B115). Design job-flow and states-job-flow "Cancel job", words for a hand-back.
   "techJob.handBack.open": "Give job back",
   "techJob.handBack.heading": "Give job back",
@@ -641,12 +642,12 @@ export const en = {
   // V0 sends one point per move, no tracking: the text says only that (needs-edan #169).
   "techJob.location.title": "Share your location while on a job",
   "techJob.location.body":
-    "When you tap “On the way” or “Arrived”, your business sees where you were at that moment. Nothing in between.",
+    "When you tap “On my way”, we save for {business} where you were at that moment or up to 15 seconds before. When you tap “I've arrived”, we save where you are. Nothing in between. You can say no and still do the job.",
   "techJob.location.onlyJobs": "Only during jobs",
   "techJob.location.onlyJobsBody": "Never off the clock",
   "techJob.location.turnOff": "You can turn it off",
-  "techJob.location.turnOffBody": "In your phone's settings",
-  "techJob.location.notNow": "Not now",
+  "techJob.location.turnOffBody": "In Me, or in your phone's settings",
+  "techJob.location.notNow": "Don't share",
   "techJob.location.continue": "Continue",
   "techJob.location.offTitle": "Location is off",
   "techJob.location.offBody": "You can still do this job.",
@@ -656,6 +657,10 @@ export const en = {
   "techJob.location.settingsPath": `${PRODUCT_NAME} › Location › While using the app`,
   "techJob.location.continueWithout": "Continue without",
   "techJob.location.openSettings": "Open Settings",
+  // Me, a row for each business that turned location on for the person (B802).
+  "techJob.location.row": "Location for {business}",
+  "techJob.location.shared": "Shared",
+  "techJob.location.notShared": "Not shared",
   "close.title": "Close the job",
   "close.paid": "Customer paid",
   "close.customerPays": "Customer pays",
@@ -1995,6 +2000,10 @@ export const en = {
   "team.daysOff.overlap": "{name} is already off on one of these days",
   "team.daysOff.remove": "Remove",
   "team.daysOff.removeSpoken": "Remove days off {days}",
+  // Location switch of one tech (B802).
+  "team.location": "Ask to share location",
+  "team.location.line":
+    "Saves where {name} taps On my way and Arrived, and shows them how far an offer is. They can say no.",
   "team.notes": "Private notes",
   "team.notes.hint": "Only people who manage the team see this",
   "team.notes.placeholder": "Skills, van, keys, hours",

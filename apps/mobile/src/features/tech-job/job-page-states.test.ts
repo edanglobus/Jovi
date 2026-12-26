@@ -18,7 +18,7 @@ import {
   settle,
   start,
 } from "../../../test/screen.fake";
-import { A, at, savedMove, scheduled, TECH, workOf } from "./fake-today";
+import { A, at, B, savedMove, scheduled, TECH, workOf } from "./fake-today";
 import { JobScreen } from "./screens/JobScreen";
 import type { PermissionStatus } from "./status-point";
 
@@ -27,6 +27,8 @@ const outbox = vi.hoisted(() => ({ items: [] as unknown[] }));
 const phone = vi.hoisted(() => ({
   status: "unavailable" as string,
   ask: async (): Promise<unknown> => "denied",
+  /** How many times a place was read. */
+  reads: 0,
 }));
 
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
@@ -56,7 +58,15 @@ vi.mock("../my-schedule", async () => {
   };
 });
 vi.mock("./hooks/phone-location", () => ({
-  phoneLocation: { status: async () => phone.status, ask: () => phone.ask() },
+  phoneLocation: {
+    status: async () => phone.status,
+    ask: () => phone.ask(),
+    recent: async () => null,
+    current: async () => {
+      phone.reads += 1;
+      return { lat: 40.7, lng: -74 };
+    },
+  },
 }));
 vi.mock("./hooks/use-business-name", () => ({ useBusinessName: () => null }));
 vi.mock("./hooks/use-close-outbox", () => ({
@@ -76,6 +86,10 @@ const canceledJob: CanceledJob = {
   canceledAt: at("09:00"),
   reason: "Customer canceled",
 };
+
+/** What the tech said on the location page, as the phone keeps it (B802). */
+const noteOf = (businessId: string) => `jovi.location.${seen.userId}.${businessId}`;
+const saysYes = () => void seen.kept.set(noteOf(A), "yes.0");
 
 async function openJob(routes: Parameters<typeof fakeRoutes>[0] = {}) {
   const api = fakeRoutes({
@@ -98,6 +112,7 @@ beforeEach(async () => {
   outbox.items = [];
   phone.status = "unavailable" satisfies PermissionStatus;
   phone.ask = async () => "denied";
+  phone.reads = 0;
 });
 afterEach(async () => {
   await leave();
@@ -209,10 +224,17 @@ describe("Canceled job and job page", () => {
 });
 
 describe("Location", () => {
+  /** The owner turned it on (B802), unless a test says other. */
+  beforeEach(() => {
+    seen.names = [
+      { id: A, name: "Key Pro", locationOn: true },
+      { id: B, name: "Bob Locks", locationOn: true },
+    ];
+  });
   const TITLE = "Share your location while on a job";
   const NO_POINT = { businessId: A, status: "on_the_way", techId: expect.any(String) };
 
-  it("Given On my way for the first time, then the explainer shows its title, words, both points, Continue and Not now from v4 parts", async () => {
+  it("Given On my way for the first time, then the explainer shows its title, words, both points, Continue and Don't share from v4 parts", async () => {
     phone.status = "undetermined";
     const { page, api } = await openJob();
 
@@ -221,13 +243,13 @@ describe("Location", () => {
     expect(page.words()).toEqual(
       expect.arrayContaining([
         TITLE,
-        "When you tap “On the way” or “Arrived”, your business sees where you were at that moment. Nothing in between.",
+        "When you tap “On my way”, we save for Key Pro where you were at that moment or up to 15 seconds before. When you tap “I've arrived”, we save where you are. Nothing in between. You can say no and still do the job.",
         "Only during jobs",
         "Never off the clock",
         "You can turn it off",
-        "In your phone's settings",
+        "In Me, or in your phone's settings",
         "Continue",
-        "Not now",
+        "Don't share",
       ]),
     );
     expect(page.oldKit()).toEqual([]);
@@ -235,16 +257,17 @@ describe("Location", () => {
     expect(api.asked("moveJobStatus")).toEqual([]);
   });
 
-  it("Given On my way for the first time, then each button gives the same answer as before: Not now moves with no point and never asks the phone, Continue asks it", async () => {
+  it("Given On my way for the first time, then each button gives the same answer as before: Don't share moves with no point and never asks the phone, Continue asks it", async () => {
     phone.status = "undetermined";
     const ask = vi.fn(async () => "denied");
     phone.ask = ask;
     const { page, api } = await openJob();
     await page.press("On my way");
 
-    await page.press("Not now");
+    await page.press("Don't share");
     const notNow = { asked: ask.mock.calls.length, moves: api.asked("moveJobStatus") };
     await leave();
+    seen.kept.clear();
     const second = await openJob();
     await second.page.press("On my way");
     await second.page.press("Continue");
@@ -258,6 +281,7 @@ describe("Location", () => {
 
   it("Given location is off, then the page shows what is not shared, and the settings row and Open Settings both open the phone's settings; Continue without goes on", async () => {
     phone.status = "denied";
+    saysYes();
     const { page, api } = await openJob();
     await page.press("On my way");
     const words = page.words();
@@ -288,18 +312,69 @@ describe("Location", () => {
     expect(kit).toEqual([]);
   });
 
-  it("Given the app has location off (B801), when On my way is tapped for the first time, then no question shows and the job moves with no point", async () => {
-    phone.status = "unavailable";
-    const { page, api } = await openJob();
+  // Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B802)
+  it.each([
+    ["off for the tech", [{ id: A, name: "Key Pro", locationOn: false }]],
+    ["not in an older API's answer", [{ id: A, name: "Key Pro" }]],
+    ["not read yet", undefined],
+  ])(
+    "Given location is %s, when On my way is tapped, then no page shows, the phone is not asked and the move has no point",
+    async (_what, names) => {
+      seen.names = names;
+      phone.status = "granted";
+      saysYes();
+      const { page, api } = await openJob();
 
-    await page.press("On my way");
+      await page.press("On my way");
 
-    expect(page.words()).not.toContain(TITLE);
-    expect(page.words()).not.toContain("Location is off");
-    expect(api.asked("moveJobStatus").map(({ body }) => body)).toEqual([NO_POINT]);
+      expect(page.words()).not.toContain(TITLE);
+      expect(phone.reads).toBe(0);
+      expect(api.asked("moveJobStatus").map(({ body }) => body)).toEqual([NO_POINT]);
+    },
+  );
+
+  it("Given the phone allowed location for another business, when On my way is tapped here for the first time, then the page still shows; Continue sends the point and the page does not show again", async () => {
+    phone.status = "granted";
+    phone.ask = async () => "granted";
+    seen.kept.set(noteOf(B), "yes.0");
+    const first = await openJob();
+    await first.page.press("On my way");
+    const asked = first.page.words().includes(TITLE);
+    await first.page.press("Continue");
+    await leave();
+    const second = await openJob();
+    await second.page.press("On my way");
+
+    const point = { ...NO_POINT, location: { lat: 40.7, lng: -74 } };
+    expect(asked).toBe(true);
+    expect(first.api.asked("moveJobStatus").map(({ body }) => body)).toEqual([point]);
+    expect(second.page.words()).not.toContain(TITLE);
+    expect(second.api.asked("moveJobStatus").map(({ body }) => body)).toEqual([point]);
   });
 
-  it("Given Continue on its way, then Not now can't be pressed", async () => {
+  it.each([
+    ["Don't share", "undetermined"],
+    ["Continue without", "denied"],
+  ])(
+    "Given %s, then the next On my way asks nothing, reads nothing and has no point",
+    async (no, status) => {
+      phone.status = status;
+      if (status === "denied") saysYes();
+      const first = await openJob();
+      await first.page.press("On my way");
+      await first.page.press(no);
+      await leave();
+      phone.status = "granted";
+      const { page, api } = await openJob();
+      await page.press("On my way");
+
+      expect(page.words()).not.toContain(TITLE);
+      expect(phone.reads).toBe(0);
+      expect(api.asked("moveJobStatus").map(({ body }) => body)).toEqual([NO_POINT]);
+    },
+  );
+
+  it("Given Continue on its way, then Don't share can't be pressed", async () => {
     phone.status = "undetermined";
     const dialog = held();
     phone.ask = dialog.route;
@@ -307,8 +382,8 @@ describe("Location", () => {
     await page.press("On my way");
 
     await page.press("Continue");
-    const buttons = [page.button("Continue")?.loading, page.button("Not now")?.disabled];
-    await page.press("Not now");
+    const buttons = [page.button("Continue")?.loading, page.button("Don't share")?.disabled];
+    await page.press("Don't share");
 
     expect(buttons).toEqual([true, true]);
     expect(api.asked("moveJobStatus")).toEqual([]);

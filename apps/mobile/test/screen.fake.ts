@@ -29,6 +29,8 @@ export const seen = {
   behind: true,
   params: {} as Record<string, string>,
   businesses: {} as Record<string, string[]>,
+  /** What `useBusinessNames` answers where the shell is a stand-in; undefined: not read. */
+  names: undefined as { id: string; name: string; locationOn?: boolean }[] | undefined,
   appListeners: new Set<(state: string) => void>(),
   appState: "active",
   api: (_id: string, _input: unknown): unknown => undefined,
@@ -493,6 +495,7 @@ export async function shell() {
     ...checkRow,
     ...zone,
     ...active,
+    useBusinessNames: () => seen.names,
     useTabBarRoom: () => 0,
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
     ReadNote: ({ text, line, isError, retry }: Props) =>
@@ -893,6 +896,7 @@ export async function start(now: string) {
   seen.userId = PERSON;
   seen.truncated = false;
   seen.offline = false;
+  seen.names = undefined;
   seen.behind = true;
   seen.kept.clear();
   seen.openSettings.mockClear();

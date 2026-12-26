@@ -12,6 +12,7 @@ import {
   removeTimeOff,
   searchJobs,
   searchJobsTable,
+  setMemberLocation,
   setMemberNotes,
   setMemberPercent,
   type TimeOff,
@@ -92,6 +93,11 @@ export const setPercent = async (businessId: string, userId: string, techPercent
 /** Blank clears them (B624). */
 export const saveNotes = async (businessId: string, userId: string, notes: string) =>
   valueOrThrow(await getApi().call(setMemberNotes, { body: { businessId, userId, notes } })).member;
+
+/** Off for everyone at first. On, the tech still chooses on their phone (B802). */
+export const saveLocation = async (businessId: string, userId: string, locationOn: boolean) =>
+  valueOrThrow(await getApi().call(setMemberLocation, { body: { businessId, userId, locationOn } }))
+    .member;
 
 /** The id is ours, so sending the same days again saves them once. */
 export const saveDaysOff = async (businessId: string, timeOff: TimeOff) =>

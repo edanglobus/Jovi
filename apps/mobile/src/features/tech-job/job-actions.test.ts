@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-26-1930-job-page-actions, "Change the tech, phone" (B786), "Pick a map app, phone" (B787) and "Copy, phone"
 // (B788) on the tech's job page. The real page runs on the stand-in screen over a fake API.
+import type { JobWork } from "@jovi/shared";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, good, leave, open, seen, settle, start } from "../../../test/screen.fake";
@@ -58,8 +59,8 @@ const JOB_WORK = workOf(scheduled("c1", "17:15"), "Kevin Brooks", "+15125550101"
 const { job } = JOB_WORK;
 const WORKING_OWNER = [...TECH, "job.view_all", "job.assign"] as const;
 
-async function openJob() {
-  fakeRoutes({ getJobWork: () => good(JOB_WORK) });
+async function openJob(work: JobWork = JOB_WORK) {
+  fakeRoutes({ getJobWork: () => good(work) });
   return open(() => jsx(JobScreen, { businessId: A, jobId: job.id }));
 }
 
@@ -72,6 +73,36 @@ beforeEach(async () => {
 afterEach(async () => {
   await leave();
   vi.useRealTimers();
+});
+
+// Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B803, B804)
+describe("On my way is a help, not a must", () => {
+  it("Given an accepted job, when Close the job is pressed, then the close page opens for it", async () => {
+    const page = await openJob();
+
+    await page.press("Close the job");
+
+    expect(seen.router.push.mock.calls).toEqual([
+      [{ pathname: "/close/[jobId]", params: { jobId: job.id, businessId: A, mode: "done" } }],
+    ]);
+  });
+
+  it("Given a customer who gets an email, then the accepted job says so over On my way; else, or once on the way, nothing", async () => {
+    const HINT = "On my way emails the customer that you're coming.";
+    const said: boolean[] = [];
+    for (const work of [
+      { ...JOB_WORK, willTellCustomer: true },
+      { ...JOB_WORK, willTellCustomer: false },
+      JOB_WORK,
+      { ...JOB_WORK, willTellCustomer: true, job: { ...job, status: "on_the_way" as const } },
+    ]) {
+      const page = await openJob(work);
+      said.push(page.words().includes(HINT));
+      await leave();
+    }
+
+    expect(said).toEqual([true, false, false, false]);
+  });
 });
 
 describe("the tech's job page", () => {

@@ -39,6 +39,23 @@ export const setMemberNotes = defineRoute({
   errors: [personNotFound],
 });
 
+// Spec: agent-os/specs/2026-12-26-2300-location-per-tech (B802)
+export const setMemberLocation = defineRoute({
+  id: "setMemberLocation",
+  method: "post",
+  path: "/v1/members/location",
+  tag: "identity",
+  summary:
+    "Turn location on or off for a person. Off for everyone at first. On: their phone may ask to share where they tap On my way and Arrived, and they can say no",
+  access: "team.manage",
+  body: z.object({ businessId: z.uuid(), userId: z.uuid(), locationOn: z.boolean() }),
+  response: {
+    status: 200,
+    schema: z.object({ member: z.object({ userId: z.uuid(), locationOn: z.boolean() }) }),
+  },
+  errors: [personNotFound],
+});
+
 /** Days a person does not work, both ends included, as calendar days of the business. */
 export const timeOffSchema = z.object({
   id: z.uuid(),
@@ -107,4 +124,10 @@ export const removeTimeOff = defineRoute({
   errors: [],
 });
 
-export const teamRoutes = [setMemberNotes, listTimeOff, addTimeOff, removeTimeOff] as const;
+export const teamRoutes = [
+  setMemberNotes,
+  setMemberLocation,
+  listTimeOff,
+  addTimeOff,
+  removeTimeOff,
+] as const;

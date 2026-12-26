@@ -244,7 +244,7 @@ export const previewJobClose = defineRoute({
     {
       status: 409,
       code: "illegal_status_change",
-      when: "The job can't close as done now: it needs arrived, or with job.view_all accepted, on the way or arrived",
+      when: "The job is not accepted, on the way or arrived",
     },
     { ...jobTechChanged, when: "techId is not the job's tech now: read the job again" },
   ],

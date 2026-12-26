@@ -63,6 +63,7 @@ export default function RootLayout() {
           {/* No drag to close: it would drop the typed amount and parts. Cancel does. */}
           <Stack.Screen name="close/[jobId]" options={lockedSheetOptions(Platform.OS)} />
           <Stack.Screen name="hand-back/[jobId]" />
+          <Stack.Screen name="location/[businessId]" />
           <Stack.Screen name="owner-job/[jobId]" />
           <Stack.Screen name="owner-job/edit/[jobId]" />
           <Stack.Screen name="owner-job/close/[jobId]" options={lockedSheetOptions(Platform.OS)} />

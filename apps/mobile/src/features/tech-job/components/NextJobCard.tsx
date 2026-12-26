@@ -1,7 +1,7 @@
 // The next job on a tech's Today (B352, design/v4/ux-review/phone-tech-today.png) with its one main
 // button and Call, or the place where it will show (design/v4/empty-states/phone-tech-today.png). A
 // move goes as on the job page (use-job-work.ts); after On my way, directions open.
-import { Button, EmptyRow, FormNote, GroupCard, OutlineRows } from "@jovi/ui";
+import { Button, EmptyRow, GroupCard, OutlineRows } from "@jovi/ui";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Platform } from "react-native";
@@ -14,7 +14,7 @@ import type { useTechDay } from "../hooks/use-tech-day";
 import { closeRoute } from "../routes";
 import { type NextJob as Job, opensDirections } from "../tech-today";
 import type { NextStep } from "../work";
-import { jobNotes } from "./JobActions";
+import { JobNotes, jobNotes } from "./JobActions";
 import { LocationDenied, LocationExplainer } from "./LocationViews";
 import { CardButtons, TodayCard } from "./TodayCard";
 
@@ -41,7 +41,7 @@ export function NextJob({
 }
 
 function NextJobCard({ job, onDoNow }: { job: Job; onDoNow: OnDoNow }) {
-  const { jobId, businessId, address, label, when, title, line, step, now, call, href } = job;
+  const { jobId, businessId, address, label, when, title, line, step, hint, now, call, href } = job;
   const { moveTo, moving, moved, location } = useJobWork(businessId, jobId, false);
   const [linkFailed, setLinkFailed] = useState(false);
   // No app for the link (no maps or dialer): say so instead of failing quietly (errors.md).
@@ -83,11 +83,7 @@ function NextJobCard({ job, onDoNow }: { job: Job; onDoNow: OnDoNow }) {
   return (
     <>
       <TodayCard label={label} tone="job" end={when} title={title} line={line} href={href}>
-        {notes.map(({ text, isError }) => (
-          <FormNote key={text} {...(isError ? { tone: "error" } : { announce: true })}>
-            {text}
-          </FormNote>
-        ))}
+        <JobNotes notes={notes} hint={hint} />
         {step || now || call ? (
           <CardButtons
             main={
@@ -126,7 +122,11 @@ function NextJobCard({ job, onDoNow }: { job: Job; onDoNow: OnDoNow }) {
         onDismiss={onUncovered}
       >
         {location.view?.kind === "explainer" ? (
-          <LocationExplainer busy={moving} onAnswer={location.explainer} />
+          <LocationExplainer
+            business={location.business}
+            busy={moving}
+            onAnswer={location.explainer}
+          />
         ) : null}
         {location.view?.kind === "denied" ? <LocationDenied onAnswer={location.denied} /> : null}
       </Modal>

@@ -1,5 +1,5 @@
 // Postgres side of TeamCareRepo: identity.set_member_notes, list_time_off, add_time_off and
-// remove_time_off (migration 20261226010000).
+// remove_time_off (migration 20261226010000), set_member_location (20261229020000).
 import type { TimeOff } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
@@ -10,6 +10,15 @@ const notesAnswer = z.discriminatedUnion("outcome", [
     outcome: z.literal("saved"),
     user_id: z.string(),
     notes: z.string().nullable(),
+  }),
+  z.object({ outcome: z.literal("not_found") }),
+]);
+
+const locationAnswer = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("saved"),
+    user_id: z.string(),
+    location_on: z.boolean(),
   }),
   z.object({ outcome: z.literal("not_found") }),
 ]);
@@ -46,6 +55,18 @@ export function createTeamCareRepo(db: Db): TeamCareRepo {
         ]),
       );
       return answer.outcome === "saved" ? { userId: answer.user_id, notes: answer.notes } : null;
+    },
+    setLocation: async (userId, businessId, memberId, locationOn) => {
+      const answer = locationAnswer.parse(
+        await ask(userId, "select identity.set_member_location($1, $2, $3) as answer", [
+          businessId,
+          memberId,
+          locationOn,
+        ]),
+      );
+      return answer.outcome === "saved"
+        ? { userId: answer.user_id, locationOn: answer.location_on }
+        : null;
     },
     listTimeOff: async (userId, businessId, from) =>
       z

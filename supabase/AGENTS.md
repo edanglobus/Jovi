@@ -168,9 +168,10 @@
   core starts with `platform.need_person(person)` (22004 on null), else null counts as the caller or as the
   holder of a job with no tech. The audit log, job events and ledger lines read `platform.acting_user_id()`. It is a table, not a setting: any
   role can set a setting. All granted to no one
-- Who may close as done from where (B508) is only `jobs.can_close_done` (arrived; accepted or on the
-  way with `job.view_all`). Whether a done close plans the review request is only
-  `jobs.close_tells_customer` (from arrived). Both granted to no one
+- Who may close as done from where (B508) is only `jobs.can_close_done` (accepted, on the way or arrived,
+  B803; a job link only from arrived, `dispatch.close_job_link`). Whether a done close plans the review request is only
+  `jobs.close_asks_review` (from arrived, or closed by the job's own tech). Both granted to no one
+- A tech's place is saved with a step only while `memberships.location_on` is true (B802, `identity.location_on`)
 - Sweeps (B22, B23): a function with no caller check. `messaging.alert_unanswered_offers` alerts
   owners of an offered job nobody took in `OFFER_ALERT_MINUTES`; `messaging.remind_scheduled_jobs`
   reminds a tech `JOB_REMINDER_MINUTES` before a scheduled job. pg_cron runs them every minute
