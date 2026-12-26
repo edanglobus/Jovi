@@ -32,7 +32,7 @@ export function createChoiceStore<T extends string>(
       try {
         storage.setItem(key, next);
       } catch {
-        // Blocked or full: the pick holds until then.
+        // Blocked or full: the pick holds until the app or page closes.
       }
       tellAll();
     },

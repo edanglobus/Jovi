@@ -46,7 +46,7 @@ export function TodayScreen() {
     boards.some(({ state }) => state === "failed" || state === "offline");
   const backdrop = useStreet({
     hour: now.getHours(),
-    jobs: streetJobs({ now, boards: boardsRead, schedule, hasProblem }),
+    jobs: streetJobs({ now, businesses, boards: boardsRead, schedule, hasProblem }),
     hasMascot: useMayShowGetStarted(boards.map(({ businessId }) => businessId)),
   });
 

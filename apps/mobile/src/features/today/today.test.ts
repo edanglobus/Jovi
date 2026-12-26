@@ -125,6 +125,7 @@ describe("the day's jobs, for the street", () => {
   ) =>
     (await load()).streetJobs({
       now: NOW,
+      businesses: {},
       boards: [],
       schedule: undefined,
       hasProblem: false,
@@ -149,6 +150,24 @@ describe("the day's jobs, for the street", () => {
     const days = ["2026-12-22", "2026-12-23"];
 
     expect(await jobsOf({ schedule: schedule(days) })).toEqual({ toDo: 1, closed: 0 });
+  });
+
+  it("Given my board here is all closed and I am a tech in another business, then its job today is still to do, and nothing is known before it is read", async () => {
+    const businesses = roles({ [A]: TECH, [B]: [...OWNER, ...TECH] });
+    const boards = [busy(0, 0, 3)];
+    const here = schedule(["2026-12-22", "2026-12-23"]);
+
+    expect(await jobsOf({ businesses, boards, schedule: here })).toEqual({ toDo: 1, closed: 3 });
+    expect(await jobsOf({ businesses, boards })).toBeNull();
+  });
+
+  it("Given I do jobs myself in the business with my board, then they count once, and the schedule is not waited for", async () => {
+    const businesses = roles({ [A]: [...OWNER, ...TECH] });
+    const boards = [busy(0, 1, 0)];
+    const mine = schedule(["2026-12-22"]);
+
+    expect(await jobsOf({ businesses, boards, schedule: mine })).toEqual({ toDo: 1, closed: 0 });
+    expect(await jobsOf({ businesses, boards })).toEqual({ toDo: 1, closed: 0 });
   });
 
   it("Given a board or schedule not read yet, or a problem on the page, then nothing is known", async () => {

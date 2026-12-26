@@ -27,7 +27,7 @@
 - [x] Given Bax's street in Light, when Today opens from 17:00, then it is evening and he gives a thumbs up
 - [x] Given Bax's street in Light, when Today opens at 23:00, then it is still the evening street and the app's colors are Light
 - [x] Given Bax's street in Dark, when Today opens at any hour, then it is the night street
-- [x] Given it is after 17:00 and all jobs of the day are done or canceled, when Today opens, then he sleeps; with one job left he does not
+- [x] Given it is after 17:00 and all jobs of the day are done or canceled, when Today opens, then he sleeps; with one job left he does not (a tech with no board: he stays awake, see `b674-b676.md`)
 - [x] Given a day with many jobs, when Today opens, then the first card starts at the same place as on Clean
 - [x] Given he already shows on Today (Get started, a new offer, nothing on), when the street shows, then it has no second Bax
 - [ ] Given large text, a narrow screen or a long line under the title, when Today opens, then the words are never over houses or Bax

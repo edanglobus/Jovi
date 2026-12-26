@@ -6,7 +6,7 @@ import { Platform, Pressable, Text, View } from "react-native";
 // Loads and checks the config at startup, so a bad build fails at once (config.md). On
 // purpose outside the ErrorBoundary: don't wrap it to "recover" from a wrong build.
 import "../config";
-import { useLookOnPhone } from "../features/appearance";
+import { isAlwaysLight, useLookOnPhone } from "../features/appearance";
 import { useShellScreen } from "../features/auth";
 import { AppLogo, Mascot } from "../features/brand";
 // Its wipes of saved drafts must be there at app start, before New job is opened.
@@ -27,10 +27,11 @@ export default function RootLayout() {
   const screen = useShellScreen();
   useOfferPresses(useOpenOffer(screen === "tabs"));
   usePushTaps(screen === "tabs");
-  useLookOnPhone(usePathname() === "/join" || screen === "welcome");
+  useLookOnPhone(isAlwaysLight({ path: usePathname(), screen }));
   const { bg } = useColors();
   const look = useLook();
   // The same picture as the start screen in app.json, so nothing jumps while the session loads.
+  // The phone's start screen is always light; in Dark this page is already dark.
   if (screen === "loading") {
     return (
       <StartPage

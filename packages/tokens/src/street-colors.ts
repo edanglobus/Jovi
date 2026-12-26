@@ -27,7 +27,7 @@ export const streetColors: Record<"morning" | "evening" | "night", StreetColors>
   },
   evening: {
     sky: ["#C3C6F5", "#FFE0C6"],
-    ground: "#DDCDEB",
+    ground: "#EADFF4",
     shine: "#FF9F5A",
     house: "#BDB5EB",
     roof: "#958FDD",

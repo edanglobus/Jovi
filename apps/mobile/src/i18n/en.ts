@@ -112,7 +112,6 @@ export const en = {
   "tabs.soonBody": `This part of ${PRODUCT_NAME} is being built.`,
   "me.signOut": "Sign out",
   "me.account": "Your account",
-  // Me > Account (B44, "Account" since B324). Design: new-account-access-and-roles
   // Appearance (B675, design/v4/backgrounds/phone-appearance)
   "appearance.title": "Appearance",
   "appearance.look": "Look",
@@ -126,6 +125,7 @@ export const en = {
   "appearance.background.sand": "Sand",
   "appearance.background.sage": "Sage",
   "appearance.onlyYou": "Only you see this, on this phone. The street picture shows on Today.",
+  // Me > Account (B44, "Account" since B324). Design: new-account-access-and-roles
   "me.login.title": "Account",
   "me.login.subtitle": `How you get into ${PRODUCT_NAME}. One login for every business you work with.`,
   "me.login.username": "Username",

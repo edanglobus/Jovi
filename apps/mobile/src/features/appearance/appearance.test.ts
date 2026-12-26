@@ -94,6 +94,40 @@ describe("Appearance", () => {
     expect(inside).toEqual({ look: "dark", background: "clean" });
   });
 
+  it("Given a new link, log in or the first setup of a phone, then the page is always light; inside it is not", async () => {
+    const { door } = await openApp();
+
+    expect(door.isAlwaysLight({ path: "/join", screen: "tabs" })).toBe(true);
+    expect(door.isAlwaysLight({ path: "/", screen: "welcome" })).toBe(true);
+    expect(door.isAlwaysLight({ path: "/", screen: "tabs" })).toBe(false);
+    expect(door.isAlwaysLight({ path: "/appearance", screen: "loading" })).toBe(false);
+  });
+
+  it("Given Dark is picked, then Me says so", async () => {
+    kept.set("jovi.look", "dark");
+    const { door, open } = await openApp();
+    let word = "";
+
+    await open(() => {
+      word = door.useLookWord();
+      return null;
+    });
+
+    expect(word).toBe("Dark");
+  });
+
+  it("Given another mascot name, then the street has the new name", async () => {
+    vi.doMock("@jovi/shared", async (real) => ({
+      ...(await real<object>()),
+      MASCOT_NAME: "Rex",
+    }));
+
+    const names = (await openApp()).groups()[1]?.choices.map(({ label }) => label);
+    vi.doUnmock("@jovi/shared");
+
+    expect(names).toContain("Rex's street");
+  });
+
   it("Given saved words this version does not know, then it is Light and Clean and nothing breaks", async () => {
     kept.set("jovi.look", "midnight");
     kept.set("jovi.background", "beach");

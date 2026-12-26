@@ -3,6 +3,10 @@ import { showLook } from "@jovi/ui";
 import { useLayoutEffect } from "react";
 import { useBackgroundChoice, useLookChoice } from "./appearance-store";
 
+/** Log in, the first setup and a join link show before or beside anyone's own choice (shape.md). */
+export const isAlwaysLight = ({ path, screen }: { path: string; screen: string }): boolean =>
+  path === "/join" || screen === "welcome";
+
 /** Turns the app to the phone's choices. `isLightPage`: log in and join are always light and clean. */
 export function useLookOnPhone(isLightPage: boolean): void {
   const look = useLookChoice();
