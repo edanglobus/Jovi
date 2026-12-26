@@ -142,7 +142,6 @@ describe("job close repo", () => {
         jobPercent: null,
         jobTypePercent: null,
         techOwns: false,
-        jobTaxBasisPoints: null,
         techSharesTax: false,
       },
     ]);
@@ -322,7 +321,6 @@ describe("job close repo with a job type percent", () => {
         jobPercent: null,
         jobTypePercent: 40,
         techOwns: false,
-        jobTaxBasisPoints: null,
         techSharesTax: false,
       },
     ]);

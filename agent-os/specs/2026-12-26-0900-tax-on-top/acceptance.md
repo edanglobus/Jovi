@@ -18,6 +18,8 @@ Each line becomes one test.
 - [x] Given a correction of the amount, then the tax follows the rate it closed with; given another rate, then that one; the ledger gets the difference
 - [x] Given the business's choice changes after a close, then a correction of that job still uses the choice it closed with
 - [x] Given a closed job, then its tax can't be changed any other way
+- [x] Given an open job priced at its approved estimate's total before this, then it gets the price before tax and the rate; an
+      edited price or an ended job stays (a one-time change: run by hand on a scratch database, 2026-12-26)
 - [x] Given a job closed before this, then it reads no tax, and a correction of it writes the same move as before
 - [x] Given an estimate with tax is approved, then the price is its amount before tax and the job has its rate
 
@@ -25,7 +27,7 @@ Each line becomes one test.
 
 - [x] Given a rate on create or edit, then the job detail answers it; null clears it
 - [x] Given a close with a rate, then the answer has rate, tax and total, and the preview before it has the same numbers
-- [x] Given a close that says nothing about tax, then the job's own rate counts; null and 0 are no tax
+- [x] Given a close without a rate, then there is no tax, also when the job had one (an older app asks for all the customer paid)
 - [x] Given the owner saves who keeps the tax, then the next read and the next close use it; a tech gets 403, another business's owner 404
 - [x] Given -1, 10001 or 8.25, then 400
 - [x] Given a tech closes their job, then their rate is taken; a tech who can't close gets 403

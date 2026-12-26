@@ -38,7 +38,6 @@ const ann: CloseView = {
   jobPercent: null,
   jobTypePercent: null,
   techOwns: false,
-  jobTaxBasisPoints: null,
   techSharesTax: false,
 };
 const once = { key: KEY, requestHash: "a".repeat(64) };
@@ -105,7 +104,6 @@ describe("closeJob", () => {
       jobPercent: null,
       jobTypePercent: null,
       techOwns: false,
-      jobTaxBasisPoints: null,
       techSharesTax: false,
     });
     await closeJob({ closes: business.closes, outbox: quietOutbox })(
@@ -120,7 +118,6 @@ describe("closeJob", () => {
       jobPercent: null,
       jobTypePercent: null,
       techOwns: false,
-      jobTaxBasisPoints: null,
       techSharesTax: false,
     });
     await closeJob({ closes: fallback.closes, outbox: quietOutbox })(
@@ -241,7 +238,6 @@ describe("closeJob", () => {
       jobPercent: 0,
       jobTypePercent: null,
       techOwns: false,
-      jobTaxBasisPoints: null,
       techSharesTax: false,
     };
     const { closes, writes } = fakeRepo(view);
@@ -287,7 +283,6 @@ describe("closeJob", () => {
       jobPercent: null,
       jobTypePercent: null,
       techOwns: false,
-      jobTaxBasisPoints: null,
       techSharesTax: false,
     });
     await closeJob({ closes: byDefault.closes, outbox: quietOutbox })(
@@ -333,7 +328,6 @@ describe("closeJob with a job type percent", () => {
     jobPercent: null,
     jobTypePercent: 40,
     techOwns: false,
-    jobTaxBasisPoints: null,
     techSharesTax: false,
   } as CloseView;
   const close = async (view: CloseView, input: CloseJobInput) => {

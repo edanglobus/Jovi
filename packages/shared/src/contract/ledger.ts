@@ -224,7 +224,7 @@ export const previewJobClose = defineRoute({
     taxBasisPoints: taxBasisPoints
       .nullable()
       .optional()
-      .describe("Tax on top; leave out for the job's own rate, null or 0 is no tax"),
+      .describe("Tax on top; left out, null or 0 is no tax"),
     parts: z.array(partLineInput).max(50).default([]),
     paymentMethod: z.enum(paymentMethods),
     paidTo: z
@@ -282,7 +282,7 @@ export const jobLineSchema = z.object({
   businessName: z.string().describe("For the header: a tech can't read the business details"),
   jobNumber: z.int(),
   jobTypeName: z.string(),
-  amountCents: z.int().describe("What the customer paid, as last closed or corrected"),
+  amountCents: z.int().describe("The price before tax, as last closed or corrected"),
   techPercent: z.int(),
   lineCents: z.int().describe("Sum of the tech's ledger moves for this job, from the tech's side"),
   ownerName: z.string().nullable().describe("Who gets the ask; null when no owner has a name"),

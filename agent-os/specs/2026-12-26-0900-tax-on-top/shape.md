@@ -43,16 +43,17 @@ at close). Jobs closed before have null and count as no tax: nobody is billed ag
 
 ## Contract (B718, no new route, only optional fields)
 
-| Route                                                  | Change                                                                 |
-| ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `createJob`, `editJob`                                 | body `taxBasisPoints`, null clears it                                  |
-| `closeJob`, `previewJobClose`                          | body `taxBasisPoints`, left out: the job's own rate; null or 0: no tax |
-| `correctJobAmount`, `previewJobCorrection`             | `taxBasisPoints`, left out: the rate it closed with; null or 0: no tax |
-| `getBusinessDetails`, `updateBusinessDetails`          | `techSharesTax` (`business.manage`)                                    |
-| the job routes' answers, `getJobMoney`, `getJobDetail` | `taxBasisPoints`, `taxCents`, `totalCents` where there is an amount    |
+| Route                                                  | Change                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------- |
+| `createJob`, `editJob`                                 | body `taxBasisPoints`, null clears it                               |
+| `closeJob`, `previewJobClose`                          | body `taxBasisPoints`, left out, null or 0: no tax                  |
+| `correctJobAmount`, `previewJobCorrection`             | `taxBasisPoints`, left out: the rate it closed with; 0: no tax      |
+| `getBusinessDetails`, `updateBusinessDetails`          | `techSharesTax` (`business.manage`)                                 |
+| the job routes' answers, `getJobMoney`, `getJobDetail` | `taxBasisPoints`, `taxCents`, `totalCents` where there is an amount |
 
-A tech may close with another rate than the owner's (Edan: "the one who closed the job"). So an older app, which sends no rate,
-closes with the owner's rate, and the owner always sees a job's rate and tax on the job.
+A tech may close with another rate than the owner's (Edan: "the one who closed the job"). The new close form starts with
+the job's rate, else the saved one, and sends it. An app from before this asks for "Customer paid" and sends no rate: its
+number is all the customer paid, so tax is never added on top of it. The owner always sees a job's rate and tax on the job.
 
 The owner's preview of a tech percent (`previewJobPercent`) counts the shared tax too, so it says what the close will do.
 

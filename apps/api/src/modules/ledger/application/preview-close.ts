@@ -21,7 +21,7 @@ export interface PreviewCloseInput {
   parts: PartLine[];
   paymentMethod: PaymentMethod;
   paidTo?: MoneyParty | undefined;
-  /** Left out: the job's own rate. Null: no tax. */
+  /** Left out or null: no tax. */
   taxBasisPoints?: number | null | undefined;
 }
 

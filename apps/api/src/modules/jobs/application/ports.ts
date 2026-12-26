@@ -383,6 +383,8 @@ export interface CorrectionPreviewRepo {
 
 /** An open job's saved tech share and what the preview splits, read with no lock (B187). */
 export interface JobPercentPeek extends SplitView {
+  /** The job's own tax rate (B718); null: nobody set one. */
+  jobTaxBasisPoints: number | null;
   techName: string | null;
   quotedPriceCents: number | null;
   partsCents: number;

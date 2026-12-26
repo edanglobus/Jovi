@@ -456,7 +456,7 @@ export const closeJob = defineRoute({
         .nullable()
         .optional()
         .describe(
-          "Tax on top of the amount: 825 is 8.25%. Leave out for the job's own rate; null or 0 is no tax",
+          "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null or 0 is no tax",
         ),
       parts: z.array(partLineInput).max(50).default([]),
       paymentMethod: z.enum(paymentMethods),

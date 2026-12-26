@@ -179,7 +179,6 @@ describe("splitClose when the tech is an owner", () => {
     jobTypePercent: 40,
     techPercent: 30,
     businessPercent: 35,
-    jobTaxBasisPoints: null,
     techSharesTax: false,
   };
   const cash = {
@@ -230,12 +229,11 @@ describe("splitClose with tax", () => {
     techPercent: 40,
     businessPercent: 35,
     techOwns: false,
-    jobTaxBasisPoints: null,
     techSharesTax: false,
   };
   const close = (
     change: Partial<Parameters<typeof splitClose>[0]>,
-    viewChange: Partial<typeof view> | { jobTaxBasisPoints: number } = {},
+    viewChange: Partial<typeof view> = {},
   ) => {
     const split = splitClose(
       { amountCents: 10000, parts: [], paymentMethod: "cash", taxBasisPoints: 800, ...change },
@@ -271,12 +269,9 @@ describe("splitClose with tax", () => {
     expect(close({}, { techOwns: true, techSharesTax: true })).toEqual([0, 10000, 800, 0]);
   });
 
-  it("Given a close that says nothing about tax, then the job's own rate counts; null and 0 are no tax", () => {
-    const owners = { jobTaxBasisPoints: 825 };
-
-    expect(close({ taxBasisPoints: undefined }, owners)[2]).toBe(825);
-    expect(close({ taxBasisPoints: null }, owners)[2]).toBe(0);
-    expect(close({ taxBasisPoints: 0 }, owners)[2]).toBe(0);
-    expect(close({ taxBasisPoints: undefined })[2]).toBe(0);
+  it("Given a close that says nothing about tax, null or 0, then there is no tax", () => {
+    for (const taxBasisPoints of [undefined, null, 0]) {
+      expect(close({ taxBasisPoints })[2]).toBe(0);
+    }
   });
 });

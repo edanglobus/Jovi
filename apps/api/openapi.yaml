@@ -7891,8 +7891,8 @@ paths:
                       description: The price before tax, in cents
                     taxBasisPoints:
                       description:
-                        "Tax on top of the amount: 825 is 8.25%. Leave out for the job's own rate; null or 0 is
-                        no tax"
+                        "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null
+                        or 0 is no tax"
                       anyOf:
                         - type: integer
                           minimum: 0
@@ -16483,7 +16483,8 @@ paths:
       summary:
         "Mark a draft, sent or expired estimate approved or declined for the customer, who said so
         by phone, in person or in a message. Freezes a draft, emails nothing, needs no customer
-        email. Approved: its total becomes the job's quoted price, for good"
+        email. Approved: its subtotal becomes the job's quoted price, for good, and its tax rate the
+        job's"
       tags:
         - jobs
       security:
@@ -20340,7 +20341,7 @@ paths:
                   maximum: 10000000
                   description: The price before tax, in cents
                 taxBasisPoints:
-                  description: Tax on top; leave out for the job's own rate, null or 0 is no tax
+                  description: Tax on top; left out, null or 0 is no tax
                   anyOf:
                     - type: integer
                       minimum: 0
@@ -20609,7 +20610,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: What the customer paid, as last closed or corrected
+                        description: The price before tax, as last closed or corrected
                       techPercent:
                         type: integer
                         minimum: -9007199254740991

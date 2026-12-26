@@ -87,8 +87,6 @@ export interface SplitView {
   techPercent: number | null;
   businessPercent: number | null;
   techOwns: boolean;
-  /** The job's own tax rate (B718); null: nobody set one. */
-  jobTaxBasisPoints: number | null;
   /** The business splits the tax like the price; false: it keeps it all. */
   techSharesTax: boolean;
 }
@@ -116,7 +114,7 @@ export function splitClose(
     parts: PartLine[];
     paymentMethod: PaymentMethod;
     paidTo?: Party | undefined;
-    /** Left out: the job's own rate. Null: no tax. */
+    /** Left out: no tax. An app from before B718 asks for all the customer paid and sends none. */
     taxBasisPoints?: number | null | undefined;
   },
   view: SplitView,
@@ -132,8 +130,7 @@ export function splitClose(
     business: view.businessPercent ?? DEFAULT_TECH_PERCENT,
     techOwns: view.techOwns,
   });
-  const taxBasisPoints =
-    input.taxBasisPoints === undefined ? view.jobTaxBasisPoints : input.taxBasisPoints;
+  const taxBasisPoints = input.taxBasisPoints ?? null;
   const taxCents = taxOf(input.amountCents as Cents, taxBasisPoints);
   const split = splitPartLines({
     amount: input.amountCents as Cents,

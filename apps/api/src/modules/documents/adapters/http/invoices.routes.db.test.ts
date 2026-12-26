@@ -570,9 +570,9 @@ describe("invoices: create and read", () => {
     await approvedEstimate(s, untaxed);
     await approvedEstimate(s, cheaper);
     // The estimate's price before tax; the job has its rate (B718).
-    await endJob(s, same, "done", 43_400);
-    await endJob(s, untaxed, "done", 43_400, { taxBasisPoints: null });
-    await endJob(s, cheaper, "done", 40_000);
+    await endJob(s, same, "done", 43_400, { taxBasisPoints: 825 });
+    await endJob(s, untaxed, "done", 43_400);
+    await endJob(s, cheaper, "done", 40_000, { taxBasisPoints: 825 });
 
     const copied = await create(s, s.owner, same);
     const noTax = await create(s, s.owner, untaxed);

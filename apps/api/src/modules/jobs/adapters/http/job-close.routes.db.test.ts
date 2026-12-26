@@ -1328,7 +1328,7 @@ describe("tax on top of a job's price (B718)", () => {
     expect(await detail()).toBeNull();
   });
 
-  it("Given a tech closes their job with a rate, then the answer has rate, tax and total, and the preview before it has the same numbers; another job of theirs keeps the owner's rate when they say nothing", async () => {
+  it("Given a tech closes their job with a rate, then the answer has rate, tax and total, and the preview before it has the same numbers; a close that sends no rate has no tax, also when the job had one", async () => {
     const app = db.app();
     const s = await shop(app);
     const jobId = await s.arrived({ taxBasisPoints: 825 });
@@ -1346,10 +1346,10 @@ describe("tax on top of a job's price (B718)", () => {
     expect(closed.body.close.money).toMatchObject(tax);
 
     const other = await s.arrived({ taxBasisPoints: 825 });
-    expect((await s.preview(other)).body.preview.taxCents).toBe(825);
+    expect((await s.preview(other)).body.preview.taxCents).toBe(0);
     expect((await s.close(other)).body.close.money).toMatchObject({
-      taxBasisPoints: 825,
-      totalCents: 10825,
+      taxBasisPoints: null,
+      totalCents: 10000,
     });
     const none = await s.arrived({ taxBasisPoints: 825 });
     expect((await s.close(none, { taxBasisPoints: null })).body.close.money).toMatchObject({
@@ -1367,6 +1367,12 @@ describe("tax on top of a job's price (B718)", () => {
     await s.close(first, { taxBasisPoints: 800 });
 
     const saved = await s.settings({ techSharesTax: true });
+    const readBack = await call<{ business: BusinessDetails }>(
+      app,
+      s.owner,
+      "GET",
+      `/v1/businesses/${s.businessId}`,
+    );
     const second = await s.arrived();
     const closed = await s.close(second, { taxBasisPoints: 800 });
     const corrected = await call<{ close: JobClose; correctionCents: number }>(
@@ -1378,6 +1384,7 @@ describe("tax on top of a job's price (B718)", () => {
     );
 
     expect(saved.body.business.techSharesTax).toBe(true);
+    expect(readBack.body.business.techSharesTax).toBe(true);
     expect(closed.body.close.money).toMatchObject({
       techShareCents: 4320,
       businessShareCents: 5680,
@@ -1413,6 +1420,30 @@ describe("tax on top of a job's price (B718)", () => {
     expect((await preview("&taxBasisPoints=0")).after).toMatchObject({
       taxCents: 0,
       totalCents: 10000,
+    });
+    const path = `/v1/jobs/${jobId}/correction-preview?businessId=${s.businessId}`;
+    for (const wrong of ["-1", "10001", "8.25"]) {
+      const { status } = await call(app, s.owner, "GET", `${path}&taxBasisPoints=${wrong}`);
+      expect(status).toBe(400);
+    }
+
+    await call(app, s.owner, "POST", `/v1/jobs/${jobId}/correct-amount`, {
+      businessId: s.businessId,
+      amountCents: 10000,
+      taxBasisPoints: 500,
+      reason: "Wrong rate",
+    });
+    const money = await call<{ money: object }>(
+      app,
+      s.owner,
+      "GET",
+      `/v1/jobs/${jobId}/money?businessId=${s.businessId}`,
+    );
+    expect(money.body.money).toMatchObject({
+      amountCents: 10000,
+      taxBasisPoints: 500,
+      taxCents: 500,
+      totalCents: 10500,
     });
   });
 
