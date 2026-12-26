@@ -362,7 +362,7 @@ describe("the change notice", () => {
     const store = spied();
     const { cap } = setup(store.wrap);
 
-    await cap.countNotice();
+    await cap.countNotice("email_changed");
 
     const most = store.totals().map((check) => check.limit);
     expect(most).toEqual([COUNTED_EMAILS_PER_DAY + EMAIL_SPARE_PER_DAY]);
@@ -374,7 +374,7 @@ describe("the change notice", () => {
     const { cap, take, fill } = setup(store.wrap);
     await fill(40);
 
-    await expect(cap.countNotice()).resolves.toBeUndefined();
+    await expect(cap.countNotice("email_changed")).resolves.toBeUndefined();
 
     expect(store.totals()).toHaveLength(41);
     expect(await take("receipt")).toEqual(TOTAL_FULL);
@@ -383,15 +383,41 @@ describe("the change notice", () => {
   it("Given 50 counted today, when a notice is sent, then it goes out too, and `email_daily_cap_reached` is reported once", async () => {
     const { cap, fill, alerts } = setup();
     await fill(40);
-    for (let n = 0; n < 10; n++) await cap.countNotice();
+    for (let n = 0; n < 10; n++) await cap.countNotice("email_changed");
     const atFifty = named(alerts(), "email_daily_cap_reached");
 
-    await expect(cap.countNotice()).resolves.toBeUndefined();
-    await expect(cap.countNotice()).resolves.toBeUndefined();
+    await expect(cap.countNotice("email_changed")).resolves.toBeUndefined();
+    await expect(cap.countNotice("email_changed")).resolves.toBeUndefined();
 
     expect(atFifty).toEqual([]);
     expect(named(alerts(), "email_daily_cap_reached")).toHaveLength(1);
   });
+
+  // B679. Spec: agent-os/specs/2026-12-25-2350-paid-features/b679.md
+  it.each(["email_changed", "paid_feature_full"] as const)(
+    "Given a %s notice, when the day is full or it can't be counted, then the alert and the log line name that kind",
+    async (kind) => {
+      const full = setup();
+      await full.fill(40);
+      for (let n = 0; n < 11; n++) await full.cap.countNotice(kind);
+      const broken = setup(() => ({
+        take: async () => {
+          throw new Error("db down");
+        },
+      }));
+
+      await broken.cap.countNotice(kind);
+
+      const alert = full.errorReporter.captured.find(
+        ({ context }) => context.alert === "email_daily_cap_reached",
+      );
+      expect(alert?.context.kind).toBe(kind);
+      expect(JSON.parse(broken.lines[0] ?? "{}")).toMatchObject({
+        message: "email notice not counted",
+        kind,
+      });
+    },
+  );
 });
 
 describe("Resend's quota through the wrapped port", () => {

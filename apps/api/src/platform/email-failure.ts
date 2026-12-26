@@ -1,7 +1,7 @@
 // What a failed email send says, for every module. Application code may not import integrations/,
 // so the reason is read by shape (integrations/email EmailSendFailed).
 
-const portReasons = ["rejected", "not_allowed", "quota", "unavailable"] as const;
+const portReasons = ["rejected", "not_allowed", "quota", "already_sent", "unavailable"] as const;
 
 /** Safe to log: the email port's own reason, else `failed`. Never the error's text. */
 export type SafeEmailFailReason = (typeof portReasons)[number] | "failed";

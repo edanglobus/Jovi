@@ -36,6 +36,8 @@
 - `billing.usage` and `billing.usage_keys` (B677) are counters: no audit trigger or soft delete, excluded by
   name. Keys are deleted after 35 days, month counts stay. `billing.business_plans` has the trigger but no
   `deleted_at`: a business always has a plan
+- `billing.admin_changes` (B679: who changed a switch, before, after and why) is a log itself: no audit trigger, excluded
+  by name, append-only for every role (triggers refuse update, delete and truncate). `business_id` is null for everyone
 - `messaging.push_tokens` (B73, a person's phones, no business) has no audit trigger and no soft
   delete: a phone sends its token again on start. Hard deleted on remove, on Expo's
   `DeviceNotRegistered`, and by a trigger when the account is deleted

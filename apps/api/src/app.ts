@@ -38,7 +38,7 @@ import {
   mountSettleUpRoutes,
   mountTechPayRoutes,
 } from "./modules/analytics";
-import { createBillingModule } from "./modules/billing";
+import { createBillingModule, subscribeBilling } from "./modules/billing";
 import {
   createCustomersModule,
   mountCustomerEditRoutes,
@@ -413,6 +413,14 @@ export function createApp(deps: AppDeps) {
   });
   mountSupportRoutes(app, support);
   subscribeSupport(events, support);
+  // A paid feature used up its day (B679): an email to us, not to a business.
+  subscribeBilling(events, {
+    email: patientEmail,
+    emailCap,
+    supportEmail: deps.supportEmail,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
   const documents = createDocumentsModule({ db, outbox, rateLimits });
   mountInvoiceRoutes(app, documents, { storage });
   // Last, so every API route above matches first (ADR 0021).
