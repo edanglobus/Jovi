@@ -1,4 +1,4 @@
-// Phone CopyRow (B772): the second one was just copied.
+// Phone CopyRow (B788): the second one was just copied.
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { Button } from "./Button";
 import { CopyRow } from "./CopyRow";

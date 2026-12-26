@@ -308,7 +308,8 @@
 - Re-erase after restore (B230): `customers.erase` lists the customer in
   `platform.erased_customers` (ids and time, append-only, RLS on, no grant). After any restore the
   owner runs `platform.re_erase()` (via `scripts/restore/erased.sh apply`), which calls the door
-  `customers.re_erase`; all three granted to no one. A new personal column must join both
+  `customers.re_erase`; all three granted to no one. It first cancels the customer's open jobs through the
+  door `jobs.end_open_jobs` (B742: by no one, at the listed time, nobody is told). A new personal column must join both
   `customers.erase` and `customers.re_erase`
 - Member erase (B232): `identity.erase_member` (`jovi_api`, `team.erase` checked live) erases one
   person in one business: points through the door `jobs.erase_member_points(business, person)`
@@ -394,6 +395,9 @@
   `dispatch.hold_link` (find, hold the person and the job, read again), then calls a core with the link's person; what
   the core did is read from `link_view`. The customer, address, note and price come only from `jobs.held_job_as`: null
   unless that person holds the open job
+- The close behind a link (B656): `dispatch.close_view_job_link` (holds the job, writes nothing) and `close_job_link`,
+  same rules. The money of a closed job comes only from `jobs.closed_money_as`, for whoever did it: a new key there must
+  never be text a person typed. `link_view` ends a link 720 hours after `closed_at`
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

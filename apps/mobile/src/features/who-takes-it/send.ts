@@ -1,4 +1,4 @@
-// The sheet's calls (B377, B770), one at a time: assign one tech, offer to all free ones, or move a job
+// The sheet's calls (B377, B786), one at a time: assign one tech, offer to all free ones, or move a job
 // a tech holds. The API decides; this sends, sorts the answers and says what a late one means.
 // Spec: agent-os/specs/2026-12-23-1046-who-should-take-it
 import {
@@ -13,7 +13,7 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { t } from "../../i18n";
 import { failureText } from "./failure";
-import type { MoveCheck } from "./read";
+import { type Holder, moveCheck } from "./read";
 
 export interface PickedTech {
   id: string;
@@ -22,8 +22,13 @@ export interface PickedTech {
 
 type Sending = { kind: "assign" | "move"; techId: string } | { kind: "offer" | "takeBack" };
 
-/** What waits for a yes: a job taken from someone who is driving or at the door, or left with no tech (B770). */
-export type Asking = { kind: "move"; tech: PickedTech } | { kind: "takeBack" };
+/** What waits for a yes: a job taken from someone who is driving or at the door, or left with no tech (B786). */
+export type Asking = ({ kind: "move"; tech: PickedTech } | { kind: "takeBack" }) & From;
+
+/** Who had the job when the person pressed: a yes is good for that only (B789). */
+interface From {
+  from: Holder | null;
+}
 
 export interface SendState {
   /** The call on its way. */
@@ -43,9 +48,8 @@ type Details = Parameters<typeof refusedTechIds>[0];
 
 type Send =
   | { kind: "assign"; tech: PickedTech; allowOverlap: boolean }
-  /** `hasAsked`: the person said yes to taking it from someone on the way or at the door. */
-  | { kind: "move"; tech: PickedTech; allowOverlap: boolean; hasAsked: boolean }
-  | { kind: "takeBack" }
+  | ({ kind: "move"; tech: PickedTech; allowOverlap: boolean } & From)
+  | ({ kind: "takeBack" } & From)
   | { kind: "offer"; techIds: readonly string[] };
 
 /** The job or the techs are not what the screens show, so they read again. */
@@ -72,8 +76,10 @@ export function createSendFlow(options: {
   client: Pick<QueryClient, "invalidateQueries">;
   businessId: string;
   jobId: string;
-  /** Reads the job again: the tech may be on the way since the list was read (B770). */
-  checkMove: () => Promise<MoveCheck>;
+  /** Who has the job, as the sheet shows it. */
+  holder: () => Holder | null;
+  /** Reads that again: the tech may be on the way by now (B786). Null: no answer, so the move itself says so. */
+  readHolder: () => Promise<Holder | null>;
   /** Names the job in a late alert. */
   jobTitle: () => string;
   /** It worked and the sheet is still open: say the text and close. */
@@ -152,11 +158,12 @@ export function createSendFlow(options: {
 
   /** False: the job is not as the list showed it, so a move waits for a yes or stops. */
   async function isStillOn(send: Send): Promise<boolean> {
-    if (send.kind !== "move" || send.hasAsked) return true;
-    const check = await options.checkMove();
+    if (send.kind !== "move" && send.kind !== "takeBack") return true;
+    const now = await options.readHolder();
+    const check = now ? moveCheck(send.from, now) : "go";
     if (check === "go") return true;
     if (hasLeft || check === "changed") onFailure(send, { code: "illegal_status_change" });
-    else set({ sending: null, asking: { kind: "move", tech: send.tech } });
+    else set({ sending: null, asking: { ...send, from: now } });
     return false;
   }
 
@@ -188,17 +195,17 @@ export function createSendFlow(options: {
     assign: (tech: PickedTech) => run({ kind: "assign", tech, allowOverlap: false }),
     /** `asks`: someone is on the way or at the door, so the person says yes first. */
     async move(tech: PickedTech, asks: boolean): Promise<void> {
-      if (asks) set({ asking: { kind: "move", tech } });
-      else await run({ kind: "move", tech, allowOverlap: false, hasAsked: false });
+      const move = { kind: "move" as const, tech, from: options.holder() };
+      if (asks) set({ asking: move });
+      else await run({ ...move, allowOverlap: false });
     },
     /** To no tech: always asks first. */
-    takeBack: () => set({ asking: { kind: "takeBack" } }),
+    takeBack: () => set({ asking: { kind: "takeBack", from: options.holder() } }),
     keepTech: () => set({ asking: null }),
     async goOn(): Promise<void> {
       const { asking } = state;
       if (!asking) return;
-      const isMove = asking.kind === "move";
-      await run(isMove ? { ...asking, allowOverlap: false, hasAsked: true } : asking);
+      await run(asking.kind === "move" ? { ...asking, allowOverlap: false } : asking);
     },
     async assignAnyway(): Promise<void> {
       const { overlap: tech } = state;

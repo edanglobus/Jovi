@@ -1614,7 +1614,9 @@ const boardSchema = z.object({
       inProgress: z.int().min(0).describe("On the way or arrived"),
       bookedCents: z
         .int()
-        .describe("Amounts of done jobs plus quoted prices of open ones, before tax"),
+        .describe(
+          "Amounts of done jobs with their tax, plus quoted prices of open ones before tax",
+        ),
       techsOweCents: z
         .int()
         .nullable()

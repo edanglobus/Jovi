@@ -1,10 +1,11 @@
 // Words and layout of the page behind a job's link: the offer, the digits and every state that is over
-// (B654). The job itself is in job-link-details.html.ts. No script, no template engine.
+// (B654). The job itself is in job-link-details.html.ts, its close in job-link-close.html.ts. No script, no template engine.
 // Layout from design/v4/job-by-link (page-1, 2, 8 to 11); words not in a picture are ours.
 // Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, "Pages")
 import { escapeHtml } from "../../../../platform/html";
 import type { PageStatus } from "../../../../platform/http";
 import type { LinkPageState } from "../../application/ports";
+import { closedHtml } from "./job-link-close.html";
 import { jobDetailsHtml } from "./job-link-details.html";
 import {
   type Business,
@@ -235,6 +236,9 @@ export function linkPageHtml(
   });
   if (state === "not_found") return message(plain.badLink);
   if (state === "ended" || !business) return message(linkEnded());
+  if (state === "done" && view.money) {
+    return { status: 200, html: closedHtml({ business, logoUrl }, view.money, now) };
+  }
   if (state !== "waiting" && state !== "new_browser" && state !== "taken") {
     return message(over[state](business, view.wasTaken), { business, logoUrl });
   }

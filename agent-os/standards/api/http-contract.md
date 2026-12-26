@@ -64,8 +64,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   learns nothing about input before access passes
 - Params, query and body are zod schemas in the contract; `mountRoute` parses them. Bad input is
   400 `validation_failed` with `details`
-- Handlers get input already parsed. A `ZodError` thrown inside a handler is a 500 (our data is
-  wrong); to refuse caller data there, throw `validationFailed(...)`
+- Handlers get input already parsed. A `ZodError` that reaches the error handler is a 500 on every
+  route, plain pages too (B742): our data is wrong. Only who reads the caller's input makes a 400:
+  `mountRoute`, or `safeParse` and `validationFailed(...)`
 - The answer is parsed by the response schema: fields not in it are dropped, a wrong shape is 500.
   Response schemas are plain `z.object`s: no `looseObject`, `catchall`, `record` or `any`, which
   would let every field through
@@ -106,6 +107,9 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
   `idempotency_key_required`. Keys are scoped by business and user (`platform.idempotency_keys`)
 - A route that got its key after apps were installed is `idempotent: "optional"` (B698): no key works
   as before, a key that is not a UUID is 400, and the apps' client always sends one
+- A page with no script has no key (B656, `/j/{token}/close`): the record's status, read under its lock,
+  lets the action through once, and the press sends back the numbers the person saw. Other numbers now: 409
+  and the page asks again
 - The repo claims the key in the action's own `asCaller` transaction (`platform/idempotency.ts`).
   A repeat never runs the action again; the same key with another request (`requestHash` of route,
   params and body) is 409 `idempotency_key_reused`. To refuse, throw inside the work: the rollback

@@ -3655,8 +3655,12 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "503":
           description: >-
-            auth_unavailable: The reset could not finish, or the leaked-password check could not be
-            reached. The code is not spent; retry
+            auth_unavailable: The leaked-password check could not be reached. Nothing is saved and
+            the code is not spent; retry
+
+
+            password_saved: The new password is saved, but the session could not be made. Log in
+            with the new password
 
 
             database_busy: The database took too long. Nothing was saved; retry
@@ -12297,7 +12301,7 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                        description: Amounts of done jobs plus quoted prices of open ones, before tax
+                        description: Amounts of done jobs with their tax, plus quoted prices of open ones before tax
                       techsOweCents:
                         anyOf:
                           - type: integer

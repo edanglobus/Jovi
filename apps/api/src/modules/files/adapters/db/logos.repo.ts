@@ -45,10 +45,13 @@ const removeAnswer = z
   .object({ outcome: z.enum(["removed", "none", "not_found"]) })
   .transform(({ outcome }) => outcome);
 
+const targetRow = z.object({ path: z.string().nullable() }).optional();
+
 export function createLogosRepo(db: Db): LogosRepo {
   const fileOf = (text: string, businessId: string, logoId: string) =>
     db.asSystem(async (query) => {
-      const [row] = await query<{ path: string | null }>(text, [businessId, logoId]);
+      const [answered] = await query(text, [businessId, logoId]);
+      const row = targetRow.parse(answered);
       return row?.path ? { bucket: "logos", path: row.path } : null;
     });
   const answer = <T>(userId: string, text: string, params: unknown[], schema: z.ZodType<T>) =>

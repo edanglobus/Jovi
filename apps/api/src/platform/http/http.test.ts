@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { type ApiError, pageRoutes } from "@jovi/shared";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
@@ -20,9 +21,29 @@ function setup({ causeCode }: { causeCode?: unknown } = {}) {
   app.get("/closed", () => {
     throw conflict("job_already_closed", "This job is already closed");
   });
-  app.get("/bad-input", () => {
-    z.object({ priceCents: z.number().int() }).parse({ priceCents: 1.5 });
-    return new Response();
+  // B742: spec agent-os/specs/2026-12-26-1810-unreadable-answers.
+  const readRow = () =>
+    z
+      .object({
+        prices: z.record(z.string(), z.number()),
+        extra: z.strictObject({ size: z.number() }),
+        kind: z.enum(["Dana Ray"]),
+        who: z.string().refine(() => false, "Rosa Diaz is not known"),
+      })
+      .parse({
+        prices: { "Maria Lopez": "x" },
+        extra: { size: 1, "Jose Garcia": 2 },
+        kind: "other",
+        who: "someone",
+      });
+  app.get("/unreadable", (c) => c.json(readRow()));
+  app.get("/unreadable-cause", (c) => {
+    try {
+      return c.json(readRow());
+    } catch (cause) {
+      const middle = new Error("could not read the job", { cause });
+      throw new Error("page failed", { cause: middle });
+    }
   });
   app.get("/boom", () => {
     throw new Error("db password=hunter2 leaked in message");
@@ -153,15 +174,55 @@ describe("error handler", () => {
     expect(reporter.captured).toHaveLength(0);
   });
 
-  it("turns a zod error into validation_failed with field details", async () => {
-    const { app } = setup();
+  it('Given a plain route whose work throws a `ZodError`, when it is called, then the answer is 500 `internal_error` "Something went wrong" with no `details`, one error line is written and it is reported once', async () => {
+    const { app, lines, reporter } = setup();
 
-    const response = await app.request("/bad-input");
-    const body = (await response.json()) as ApiError;
+    const response = await app.request("/unreadable", { headers: { "x-request-id": "r9" } });
 
-    expect(response.status).toBe(400);
-    expect(body.error.code).toBe("validation_failed");
-    expect(body.error.details?.[0]?.path).toBe("priceCents");
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      error: { code: "internal_error", message: "Something went wrong", requestId: "r9" },
+    });
+    // Next to the access log line, which every 5xx has.
+    const errors = lines.filter((line) => line.severity === "ERROR");
+    expect(errors.map((line) => line.message)).toEqual(["unexpected error", "request failed"]);
+    expect(reporter.captured.map(({ context }) => context)).toEqual([
+      { requestId: "r9", route: "/unreadable" },
+    ]);
+  });
+
+  const NAMES = /Maria|Lopez|Jose|Garcia|Dana|Rosa|Diaz/;
+  /** All an error tracker could read of an error: message, stack, own fields and causes. */
+  const allOf = (error: unknown) =>
+    inspect(error, { depth: Number.POSITIVE_INFINITY, showHidden: true });
+
+  it("Given a `ZodError` with names in its keys, value list and message, when it is reported, then the reported error and its causes hold none of those texts either", async () => {
+    const { app, reporter } = setup();
+
+    await app.request("/unreadable");
+
+    const reported = reporter.captured[0]?.error;
+    expect(reported).toBeInstanceOf(Error);
+    expect((reported as Error).message).toContain("prices.*");
+    expect((reported as Error).message).toContain("unrecognized_keys");
+    expect(allOf(reported)).not.toMatch(NAMES);
+  });
+
+  it("Given a `ZodError` as the cause of another error, when it is logged and reported, then the same holds", async () => {
+    const { app, lines, reporter } = setup();
+
+    const response = await app.request("/unreadable-cause");
+
+    expect(response.status).toBe(500);
+    expect(reporter.captured).toHaveLength(1);
+    // Still says what failed, and where the data was unreadable.
+    const reported = allOf(reporter.captured[0]?.error);
+    for (const text of [reported, JSON.stringify(lines)]) {
+      for (const part of ["page failed", "could not read the job", "prices.*"]) {
+        expect(text).toContain(part);
+      }
+      expect(text).not.toMatch(NAMES);
+    }
   });
 
   it("hides unexpected errors, logs them in full and reports them", async () => {

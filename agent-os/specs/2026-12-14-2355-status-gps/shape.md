@@ -1,5 +1,7 @@
 # Shape: GPS point on status moves (B87)
 
+> Since B801 (2026-12-26-2200-no-location-question) location is off in the app: none of this shows until B802.
+
 ## Scope
 
 When the person on a job taps "On the way" or "Arrived", the phone adds its GPS point to the

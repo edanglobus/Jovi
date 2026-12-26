@@ -1,4 +1,4 @@
-// Who to call and where to go, each row copied by a press, and all of the job at once (B772). On an app
+// Who to call and where to go, each row copied by a press, and all of the job at once (B788). On an app
 // built before the clipboard the rows are only read.
 import { typedPhone } from "@jovi/shared";
 import { Button, CopyRow, GroupCard, InfoRow, type InfoRowProps } from "@jovi/ui";

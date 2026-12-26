@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B772)
+// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B788)
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "../../testing/phone";
 import { CopyRow } from "../index";

@@ -9,10 +9,10 @@ import {
   DrawerNote,
   DrawerSection,
 } from "@jovi/ui/web";
-import { useEffect, useRef } from "react";
 import { t } from "../../../i18n";
 import { doneMoney, paidWithTax } from "../correction";
 import type { CorrectionPreviewView, CorrectionView } from "../hooks/use-correction";
+import { useFocusWhenShown } from "../hooks/use-focus-when-shown";
 import type { ShareRowView, ShareView } from "../hooks/use-job-share";
 import { shortDateTime } from "../jobs";
 import { priceText, rateText } from "../share";
@@ -101,21 +101,6 @@ export function JobMoney({
   return share?.row ? <OpenMoney detail={detail} share={share} row={share.row} /> : null;
 }
 
-/** The focus goes back to Change once its form closes, unless the owner has moved on by then. */
-function useBackToChange(isOpen: boolean) {
-  const change = useRef<HTMLSpanElement>(null);
-  const wasOpen = useRef(isOpen);
-  useEffect(() => {
-    const button = change.current?.querySelector("button");
-    // The focused button went with the form, so the focus is on what is around Change.
-    if (wasOpen.current && !isOpen && button && document.activeElement?.contains(button)) {
-      button.focus();
-    }
-    wasOpen.current = isOpen;
-  }, [isOpen]);
-  return change;
-}
-
 /** The price and the tech share of a job not closed yet (B296). */
 function OpenMoney({
   detail,
@@ -126,7 +111,7 @@ function OpenMoney({
   share: ShareView;
   row: ShareRowView;
 }) {
-  const change = useBackToChange(share.change !== null);
+  const change = useFocusWhenShown(share.change === null);
   const price = priceText(detail.quotedPriceCents, detail.jobType);
   const rate = rateText(detail.taxBasisPoints);
   const label = detail.quotedPriceCents === null ? "jobs.share.priceRange" : "jobs.share.quote";

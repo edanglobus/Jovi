@@ -1,19 +1,25 @@
 // The page behind a job's link: GET /j/{token}, POST its accept and decline (B654), its status, and
-// the give-back page with its POST (B655). HTML, no login, outside /v1. The token in the address and
+// the give-back page with its POST (B655), and the close: form, check, POST (B656). HTML, no login, outside /v1. The token in the address and
 // a cookie of the browser are the only proof, so neither is ever logged: the access log keeps the
 // route pattern only. GET changes nothing in the database, as preview robots open links.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md)
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, b656.md)
 import { createHash } from "node:crypto";
 import {
   acceptJobLink,
+  checkCloseJobLink,
+  closeJobLink,
   declineJobLink,
   giveBackJobLink,
+  jobLinkCloseFormSchema,
   jobLinkDigitsFormSchema,
   jobLinkGiveBackFormSchema,
+  jobLinkSeenFormSchema,
   jobLinkStatusFormSchema,
   jobLinkTokenSchema,
   MAX_PAGE_BODY_BYTES,
   moveJobLink,
+  reopenCheckJobLink,
+  showCloseJobLink,
   showGiveBack,
   showJobLink,
 } from "@jovi/shared";
@@ -23,6 +29,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   type AppEnv,
   answerPage,
+  formFields,
   formValue,
   orDownPage,
   type PageStatus,
@@ -30,10 +37,17 @@ import {
   toHonoPath,
 } from "../../../../platform/http";
 import type { ErrorReporter } from "../../../../platform/monitoring";
-import type { JobLinkPage } from "../../application/job-link-page";
+import type { CloseAnswer, JobLinkPage } from "../../application/job-link-page";
 import type { LinkPageState, LinkPageView } from "../../application/ports";
 import { linkPageHtml, type PageForm, plain } from "./job-link.html";
-import { giveBackHtml, tooLateHtml } from "./job-link-details.html";
+import {
+  type CloseField,
+  checkHtml,
+  closeFields,
+  closeFormHtml,
+  type TypedClose,
+} from "./job-link-close.html";
+import { giveBackHtml, type ShownJob, tooLateHtml } from "./job-link-details.html";
 import { messageHtml } from "./job-link-shell.html";
 
 export interface DispatchPagesDeps {
@@ -62,6 +76,18 @@ const answer = (c: Context<AppEnv>, status: PageStatus, html: string, images: st
   answerPage(c, status, html, { form: true, images });
 const say = (c: Context<AppEnv>, words: (typeof plain)[keyof typeof plain]) =>
   answer(c, words.status, messageHtml(words));
+
+/** What was typed, to show again, and what it means. */
+async function readCloseForm(c: Context<AppEnv>) {
+  const posted = await formFields(c, closeFields);
+  const form = jobLinkCloseFormSchema.safeParse(posted);
+  const typed = Object.fromEntries(
+    closeFields.map((field) => [field, posted[field] ?? ""]),
+  ) as TypedClose;
+  const wrong = new Set(form.error?.issues.map(({ path }) => path[0] as CloseField));
+  return { typed, form, wrong };
+}
+const seenFields = jobLinkSeenFormSchema.keyof().options;
 
 export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
   const { jobLinkPage: page } = deps;
@@ -120,6 +146,48 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
     return answer(c, isPickMissing ? 400 : 200, html, images);
   };
 
+  /** `draw` null, or a job that is not at the door: the link's own page says how it is. */
+  const showClose = (
+    c: Context<AppEnv>,
+    token: string,
+    view: LinkPageView,
+    draw: ((shown: ShownJob, path: string) => string) | null,
+    status: PageStatus = 200,
+  ) => {
+    const path = `/j/${token}`;
+    if (view.state !== "taken" && view.state !== "done") return show(c, token, view);
+    const shown = jobOf(view);
+    if (shown?.job.status !== "arrived" || !draw) return seePage(c, path);
+    keepCookie(c, token, view, c.req.method === "POST");
+    return answer(c, status, draw(shown, path), shown.logoUrl ? deps.logoImageSources() : []);
+  };
+
+  const showCheck = (
+    c: Context<AppEnv>,
+    token: string,
+    { view, check, ask }: CloseAnswer,
+    typed: TypedClose,
+  ) =>
+    showClose(
+      c,
+      token,
+      view,
+      check && ((shown, path) => checkHtml(shown, path, { check, ask, typed })),
+      ask ? 409 : 200,
+    );
+
+  /** The form as it was typed, with what is wrong in it. */
+  const showTyped = async (
+    c: Context<AppEnv>,
+    token: string,
+    typed: TypedClose,
+    wrong: ReadonlySet<CloseField> = new Set(),
+  ) => {
+    const view = await page.show(token, cookieOf(c, token));
+    const draw = (shown: ShownJob, path: string) => closeFormHtml(shown, path, typed, wrong);
+    return showClose(c, token, view, draw, wrong.size > 0 ? 400 : 200);
+  };
+
   const sayNoCookie = (c: Context<AppEnv>, view: LinkPageView) => {
     const logoUrl = logoOf(view);
     const shown = view.business ? { business: view.business, logoUrl } : undefined;
@@ -155,7 +223,14 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
     return isAsking(view) ? null : show(c, token, view);
   };
 
-  for (const { path } of [acceptJobLink, declineJobLink, moveJobLink, giveBackJobLink]) {
+  for (const { path } of [
+    acceptJobLink,
+    declineJobLink,
+    moveJobLink,
+    giveBackJobLink,
+    checkCloseJobLink,
+    closeJobLink,
+  ]) {
     app.use(
       toHonoPath(path),
       bodyLimit({ maxSize: MAX_PAGE_BODY_BYTES, onError: (c) => say(c, plain.tooBig) }),
@@ -218,6 +293,45 @@ export function mountDispatchPages(app: Hono<AppEnv>, deps: DispatchPagesDeps) {
       // They just said it, also when the first answer got lost.
       if (view.state === "given_back") return show(c, token, view, { status: 200 });
       return showReasons(c, token, view);
+    }),
+  );
+
+  app.get(toHonoPath(showCloseJobLink.path), (c) =>
+    withToken(c, async (token) =>
+      showClose(c, token, await page.show(token, cookieOf(c, token)), closeFormHtml),
+    ),
+  );
+
+  // A tab the browser opens again asks for the check with GET, and its numbers are gone.
+  app.get(toHonoPath(reopenCheckJobLink.path), (c) =>
+    withToken(c, async (token) => seePage(c, `/j/${token}/close`)),
+  );
+
+  app.post(toHonoPath(checkCloseJobLink.path), (c) =>
+    withPress(c, async (token) => {
+      const { typed, form, wrong } = await readCloseForm(c);
+      if ((await formValue(c, "change")) !== null) return showTyped(c, token, typed);
+      if (!form.success) return showTyped(c, token, typed, wrong);
+      const checked = await page.checkClose(token, cookieOf(c, token), form.data);
+      return showCheck(c, token, checked, typed);
+    }),
+  );
+
+  app.post(toHonoPath(closeJobLink.path), (c) =>
+    withPress(c, async (token) => {
+      const { typed, form, wrong } = await readCloseForm(c);
+      if (!form.success) return showTyped(c, token, typed, wrong);
+      const cookie = cookieOf(c, token);
+      const seen = jobLinkSeenFormSchema.safeParse(await formFields(c, seenFields));
+      if (!seen.success) {
+        const checked = await page.checkClose(token, cookie, form.data);
+        return showCheck(c, token, { ...checked, ask: "changed" }, typed);
+      }
+      const isConfirmed = (await formValue(c, "confirm_parts")) !== null;
+      const closed = await page.close(token, cookie, form.data, seen.data, isConfirmed);
+      // Back must not show the customer from the browser's memory. Not "cookies": ours opens the money.
+      if (closed.view.state === "done") c.header("Clear-Site-Data", '"cache"');
+      return showCheck(c, token, closed, typed);
     }),
   );
 }

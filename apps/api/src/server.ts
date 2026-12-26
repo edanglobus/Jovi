@@ -26,14 +26,15 @@ import {
 import { createPostgresDb, unavailableDb } from "./platform/db";
 import { createSupabaseTokenVerifier, createWebHost, rejectAllTokens } from "./platform/http";
 import { createLogger } from "./platform/logger";
-import { createNoopErrorReporter } from "./platform/monitoring";
+import { createNoopErrorReporter, safeReporter } from "./platform/monitoring";
 import { createPostgresRateLimits } from "./platform/rate-limit";
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL, { service: "api", env: config.APP_ENV });
 logger.info("config loaded", configSummary(config));
 warnPooler(config, logger);
-const errorReporter = createNoopErrorReporter(); // Sentry adapter replaces this (see ADR 0005)
+// The Sentry adapter replaces the noop, inside safeReporter (see ADR 0005).
+const errorReporter = safeReporter(createNoopErrorReporter());
 
 // Last line of defense: log, report, and exit so Cloud Run starts a clean instance.
 const crash = (kind: string) => (error: unknown) => {

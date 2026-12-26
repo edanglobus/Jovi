@@ -77,14 +77,18 @@ function checkMigrations(manifest, copy, files) {
   return problems;
 }
 
-// Re-erase after restore adds rows from newer lists and writes their audit rows, so these
-// (all append-only) may hold more in the copy than in the manifest.
+// Re-erase after restore adds rows from newer lists and writes their audit rows, and ending an open
+// job of an erased customer (B742) adds its event, month and board signal. So these may hold more in
+// the copy than in the manifest.
 const MAY_GROW = new Set([
   "platform.erased_customers",
   "identity.erased_members",
   "identity.deleted_accounts",
   "identity.closed_businesses",
   "audit.log",
+  "jobs.job_events",
+  "analytics.monthly_stats",
+  "jobs.board_changes",
 ]);
 // A replay of a member erase or account delete (B357) deletes these rows, so they may hold fewer,
 // but only when the replay erased a member or account (its count above 0). A customer erase or a
@@ -140,13 +144,13 @@ function checkSettlements(copy) {
   );
 }
 
-/** Listed customers, member erases and accounts that still hold personal data, and listed businesses still open: ids and counts only, never a value. */
+/** Listed customers, member erases and accounts that still hold personal data, listed customers with an open job, and listed businesses still open: ids and counts only, never a value. */
 function checkErased(copy) {
   const customers = (copy.erased ?? [])
-    .filter((c) => c.personal_columns > 0 || c.unclean_jobs > 0)
+    .filter((c) => c.personal_columns > 0 || c.unclean_jobs > 0 || c.open_jobs > 0)
     .map(
       (c) =>
-        `customer ${c.customer_id} of business ${c.business_id} has ${c.personal_columns} personal columns and ${c.unclean_jobs} jobs with details`,
+        `customer ${c.customer_id} of business ${c.business_id} has ${c.personal_columns} personal columns, ${c.unclean_jobs} jobs with details and ${c.open_jobs} open jobs`,
     );
   const members = (copy.erased_members ?? []).flatMap((m) => {
     const who = `member ${m.user_id} of business ${m.business_id}`;
@@ -339,7 +343,7 @@ export async function readDatabase(sql, { settlements = false } = {}) {
     );
     // Counts only: a value never leaves the database.
     result.erased = await json(
-      "select coalesce(json_agg(t order by t.customer_id), '[]') from (select l.business_id, l.customer_id, coalesce((select num_nonnulls(c.phone, c.name, c.email, c.last_address, to_jsonb(c) ->> 'company', nullif(to_jsonb(c) ->> 'properties', '[]')) from customers.customers c where c.id = l.customer_id and c.business_id = l.business_id), 0) as personal_columns, (select count(*) from jobs.jobs j where j.business_id = l.business_id and j.customer_id = l.customer_id and (j.address <> 'erased' or j.notes is not null or j.cancel_reason is not null or j.custom_fields <> '{}')) as unclean_jobs from platform.erased_customers l) t",
+      "select coalesce(json_agg(t order by t.customer_id), '[]') from (select l.business_id, l.customer_id, coalesce((select num_nonnulls(c.phone, c.name, c.email, c.last_address, to_jsonb(c) ->> 'company', nullif(to_jsonb(c) ->> 'properties', '[]')) from customers.customers c where c.id = l.customer_id and c.business_id = l.business_id), 0) as personal_columns, (select count(*) from jobs.jobs j where j.business_id = l.business_id and j.customer_id = l.customer_id and (j.address <> 'erased' or j.notes is not null or j.cancel_reason is not null or j.custom_fields <> '{}')) as unclean_jobs, (select count(*) from jobs.jobs j where j.business_id = l.business_id and j.customer_id = l.customer_id and j.deleted_at is null and j.status not in ('done', 'canceled')) as open_jobs from platform.erased_customers l) t",
     );
     // What is left of a login is counted only when the erase wiped it (B412) and no newer live
     // membership keeps it, as in identity.wipes_login. to_jsonb: a backup from before the migration
