@@ -18,9 +18,10 @@ export function useCloseTax(input: {
   userId: string | null;
   /** The job's own rate; null: it has none; undefined: not known, or a canceled job. */
   jobRate: number | null | undefined;
+  isJobReading: boolean;
   form: CloseForm;
 }) {
-  const { businessId, userId, jobRate, form } = input;
+  const { businessId, userId, jobRate, isJobReading, form } = input;
   const needsSaved = userId !== null && jobRate === null;
   const saved = useQuery({
     ...savedRateOptions(api.call, { userId: userId ?? "", businessId }),
@@ -28,12 +29,13 @@ export function useCloseTax(input: {
   });
   const isUntyped = needsSaved && form.taxText === null && saved.data === undefined;
   // A slow read must not close a job without its tax; after one failed try, or offline, they type it.
-  const waits = isUntyped && saved.isFetching && saved.failureCount === 0;
+  const isSavedReading = isUntyped && saved.isFetching && saved.failureCount === 0;
+  const waits = isSavedReading || (isJobReading && form.taxText === null);
   const filled: CloseForm = {
     ...form,
     taxText: form.taxText ?? taxRateText(jobRate ?? saved.data),
   };
-  const isUnread = (isUntyped && !waits) || (jobRate === undefined && form.taxText === null);
+  const isUnread = !waits && form.taxText === null && (isUntyped || jobRate === undefined);
   const tax: CloseTax = {
     value: filled.taxText ?? "",
     hint: t(isUnread ? "close.taxUnread" : "newJob.tax.hint"),

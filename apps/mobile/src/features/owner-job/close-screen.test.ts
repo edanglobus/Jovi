@@ -46,6 +46,11 @@ vi.mock("../photos", () => ({ photoErrorCodes: [], prepareLimits: {} }));
 vi.mock("../my-schedule", () => ({
   useWorkBusinesses: () => ({ businesses: undefined }),
   dropEarlierRow: async () => undefined,
+  readSavedJobWork: async () => {
+    const answer = (await seen.api("getJobWork", {})) as { ok: boolean; value: unknown };
+    if (!answer.ok) throw new Error("not read");
+    return { value: answer.value, saved: false };
+  },
 }));
 /** The phone's saved list; null: the close goes straight to the API. */
 const phone = vi.hoisted(() => ({ list: null as unknown }));
@@ -361,7 +366,34 @@ describe("tax on the close form", () => {
       },
     );
 
-    it("Given the job is not known here, then the saved rate does not take its place and the field says so", async () => {
+    const answered = (rate: number | null) =>
+      good({ job: { ...arrived, techId: DANI, taxBasisPoints: rate }, customer: null });
+
+    it.each([
+      ["8.25%", 825, "8.25%", 825],
+      ["none", null, "7%", 700],
+    ])(
+      "Given Close was pressed on Today, with no job page under it, and the job's rate is %s, then the job is read here and that is sent",
+      async (_, rate, shown, sent) => {
+        const read = held();
+        api.routes.getJobWork = read.route;
+        const page = await openClose();
+        await fill(page, "cash");
+        await pressClose(page);
+        const early = sentRates("closeJob");
+        read.answer(answered(rate));
+        await settle(1_000);
+        const start = tax(page)?.value;
+        await pressClose(page);
+
+        expect(early).toEqual([]);
+        expect(start).toBe(shown);
+        expect(sentRates("closeJob")).toEqual([sent]);
+      },
+    );
+
+    it("Given the job can't be read, then the saved rate does not take its place and the field says so", async () => {
+      api.routes.getJobWork = () => bad("service_unavailable", 503);
       const page = await openClose();
 
       expect(tax(page)?.value).toBe("");

@@ -53,6 +53,8 @@ Each line becomes one test.
 
 ## Phone (B720)
 
+- [x] Given Close is pressed on Today, with no job page under it, then the job is read first and Tax starts with its rate; the
+  job can't close before that read ends or fails
 - [x] Given a saved rate, when New job opens, then Tax starts with it; a changed or emptied one is sent
 - [x] Given a job with a rate, when the close form opens, then Tax starts with it, else with the saved one
 - [x] Given an amount and a rate, then the form says the tax and what the customer pays, from the preview

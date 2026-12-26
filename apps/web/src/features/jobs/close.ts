@@ -178,8 +178,7 @@ export function partsRow(parts: PartDraft[], techName: string): { title: string;
 export const partEach = (part: PartDraft, payer: string): string =>
   t("jobs.close.partLine", { price: money(part.eachCents), name: payer });
 
-/** "Close job · $140.73": what the customer pays, tax and all, so it is never
- * sent without a look. Its own sum, from the shared rule the database checks: it shows before the preview. */
+/** "Close job · $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
 export function sendLabel(draft: CloseDraft): string {
   const cents = correctionCents(draft.amount);
   const rate = taxRateOfText(draft.tax);
