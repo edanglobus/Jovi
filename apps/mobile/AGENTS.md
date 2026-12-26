@@ -78,6 +78,12 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - An offer answered on Today is never kept to send later
 - A tech's page with one thing on it (offer, message, failed read) uses `FullPage` in `tech-job/components`: long text scrolls (B642)
 
+## Setup (B473, `features/set-up`)
+
+- A person with no business gets "Start your own business" on Today, then `/set-up`: the trade, then the name and phone. `makeBusiness`
+  in `@jovi/shared` makes it for both apps. The rest is Get started's until setup's next steps are built
+- The business id is kept on the phone per person (`keptBusinessId`): a retry after a restart must send the same one
+
 ## Insights (B461, `features/insights`)
 
 - `/insights`, one tech and the four parts are for `analytics.view_all`, the first such business by id (`insightsAccess`).
@@ -131,6 +137,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   (`refusedOf` in `@jovi/shared`), an answer and never an error
 - A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
 - A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
+- Job types (B299, B582): one sheet changes, adds and stops offering (`use-job-type-sheet.ts`). The checks and the save are shared with the
+  web (`job-type-rules.ts`, `job-type-save.ts` in `@jovi/shared`) and answer codes: a new code needs a `businessSettings.jobType.<code>` word
 - `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
 
 ## Estimates (B485, `features/estimates`)
@@ -253,7 +261,7 @@ npx expo-doctor              # diagnose dependency and config issues
   after the sheet closes, when the person leaves, and at app start (B489)
 - New job (B379): `NewJobForm` puts one file per row in order and knows no route, business list or role. The rules are in
   `form.ts`, `when.ts`, `who.ts` and shared's `new-job.ts` (the web uses it too). A job type's questions and the
-  description sit in `JobTypeRow` (B738). Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
+  description sit in `JobTypeRow` (B750). Another field: in `MorePart`, and in shared's `hasMoreValue` and `hasMoreProblem`, so its value or problem opens the part
 - Add a job (B436, `own-job.ts`, `own-job-send.ts`): a tech's form for a business they work for, with New job's rows. It never calls
   `lookupCustomer`, `getBoard` or `getFreeTechs`: the tech must not learn that the business knows the customer. A change after a send
   with no answer gets a new id and undoes the first job first (`renewed`, `sent`); change its draft only through `edit`

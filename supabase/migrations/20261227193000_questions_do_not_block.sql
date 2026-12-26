@@ -1,4 +1,4 @@
--- No pack question stops a job from being made (B738): the packs' vehicle and lock questions are
+-- No pack question stops a job from being made (B750): the packs' vehicle and lock questions are
 -- optional now, and so are those of the businesses made before. No owner could change a question yet,
 -- so every one of these is the pack's own. "Other" keeps "What is the job?" required.
 -- Archived rows stay as their jobs had them.

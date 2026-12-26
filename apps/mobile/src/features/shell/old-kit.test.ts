@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-24-0642-phone-last-screens-v4 (B354), "The old kit and size" and the parts it
-// replaces; agent-os/specs/2026-12-26-1600-phone-offer-pages-v4 (B642) for `features/tech-job`.
+// replaces; agent-os/specs/2026-12-26-1600-phone-offer-pages-v4 (B642) for `features/tech-job`;
+// agent-os/specs/2026-12-26-1630-phone-owner-job-v4 (B643) for `features/owner-job` and `features/help`.
 // File guard: what the screens show and do is tested on the screens.
 // Not a unit test: the bundle against its base (tasks.md 11), CI measures it against the cap below.
 import { describe, expect, it } from "vitest";
@@ -37,7 +38,7 @@ const codeIn = (dir: string): Code[] =>
     return [{ path, text }];
   });
 
-const FEATURES = ["me", "notifications", "my-schedule", "shell", "tech-job"];
+const FEATURES = ["me", "notifications", "my-schedule", "shell", "tech-job", "owner-job", "help"];
 const files = FEATURES.flatMap((name) => codeIn(`features/${name}`));
 const screens = files.filter(({ path }) => path.endsWith(".tsx"));
 const where = (code: Code[], found: RegExp) =>
@@ -50,6 +51,17 @@ const imported = (text: string) =>
     ([, names = ""]) => names.split(",").map((name) => name.trim().split(" as ")[0] ?? ""),
   );
 
+const V3 = ["colors", "radius", "space", "textStyles", "typography"];
+const filesOf = (...names: string[]) =>
+  files.filter(({ path }) => names.some((name) => path.startsWith(`features/${name}/`)));
+/** Which of these names the files still import. */
+const stillIn = (code: Code[], names: string[]) =>
+  code.flatMap(({ path, text }) =>
+    imported(text)
+      .filter((name) => names.includes(name))
+      .map((name) => `${path}: ${name}`),
+  );
+
 /** The keys of these features. Help's words stay as they are (part 3 of the spec). */
 const KEYS = Object.keys(en).filter(
   (key) =>
@@ -58,14 +70,8 @@ const KEYS = Object.keys(en).filter(
 
 describe("The old kit and size", () => {
   it("Given `features/me`, `features/notifications`, `features/my-schedule`, `features/shell` and `features/tech-job`, then no file imports `LegacyButton`, `StateCard`, `Notice`, `TextField`, `colors` or `textStyles`", () => {
-    const old = files.flatMap(({ path, text }) =>
-      imported(text)
-        .filter((name) => OLD.includes(name))
-        .map((name) => `${path}: ${name}`),
-    );
-
     expect(files.length).toBeGreaterThan(40);
-    expect(old).toEqual([]);
+    expect(stillIn(files, OLD)).toEqual([]);
   });
 
   it("Given the new screens, then every word comes from `t()`, every color and size from tokens, and no word key of these features is left unused", () => {
@@ -93,17 +99,10 @@ describe("The old kit and size", () => {
   });
 
   it("Given `features/tech-job`, then `ReasonRow` is gone, and every color and size of its pages comes from `tokens`", () => {
-    const techJob = files.filter(({ path }) => path.startsWith("features/tech-job/"));
-    const oldLook = ["colors", "radius", "space", "textStyles", "typography"];
-
-    const old = techJob.flatMap(({ path, text }) =>
-      imported(text)
-        .filter((name) => oldLook.includes(name))
-        .map((name) => `${path}: ${name}`),
-    );
+    const techJob = filesOf("tech-job");
 
     expect(where(techJob, /\bReasonRow\b/)).toEqual([]);
-    expect(old).toEqual([]);
+    expect(stillIn(techJob, V3)).toEqual([]);
   });
 
   it("Given the app bundle, then it is smaller than its base on iOS and on Android, measured with CI's flags, and the cap is not raised", () => {
@@ -130,5 +129,17 @@ describe("The old kit and size", () => {
     expect(gone.filter((path) => fs.existsSync(new URL(path, src)))).toEqual([]);
     expect(door).toMatch(/\bEditPage\b/);
     expect(door).toMatch(/\bReadNote\b/);
+  });
+
+  it("Given `features/owner-job` and `features/help`, then no file imports `LegacyButton`, `StateCard`, `Notice`, `TextField`, `colors` or `textStyles`", () => {
+    const moved = filesOf("owner-job", "help");
+
+    expect(moved.length).toBeGreaterThan(15);
+    expect(stillIn(moved, OLD)).toEqual([]);
+  });
+
+  // Colors and sizes written by hand: the test of the new screens above.
+  it("Given these pages, then every color and size comes from `tokens`", () => {
+    expect(stillIn(filesOf("owner-job", "help"), V3)).toEqual([]);
   });
 });

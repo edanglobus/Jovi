@@ -1,4 +1,4 @@
-// Locksmith pack. Its questions are optional, so none stops a job (B738); the owner may change that. Durations are starting guesses; prices are left to the owner.
+// Locksmith pack. Its questions are optional, so none stops a job (B750); the owner may change that. Durations are starting guesses; prices are left to the owner.
 // Spec: agent-os/specs/2026-12-13-1900-owner-onboarding
 import { otherJobType } from "./job-type";
 import type { TradePack } from "./pack-schema";

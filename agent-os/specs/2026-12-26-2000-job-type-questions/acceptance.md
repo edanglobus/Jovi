@@ -2,7 +2,7 @@
 
 Each line becomes one test with the same words.
 
-## New job (B738)
+## New job (B750)
 
 - [x] Given a picked type, then all its questions show under Job type, then the description, and none in the open part (phone, web)
 - [x] Given an optional question, then its label says "(optional)"; given a required one, then it does not (phone, web)
@@ -12,7 +12,7 @@ Each line becomes one test with the same words.
 - [x] Given the locksmith pack, when a job type is picked, then no question but Other's stops the job from being made
 - [x] Given a business made before, when the migration has run, then its vehicle and lock questions are optional, and Other's is still required (pgTAP)
 
-## The owner's questions: API (B739)
+## The owner's questions: API (B751)
 
 - [ ] Given a job type, when its questions are changed, then the answer has them in the order sent, a saved one with its key and a new one with a key made from its words
 - [ ] Given two new questions whose words make the same key, then the second key gets `_2`
@@ -23,7 +23,7 @@ Each line becomes one test with the same words.
 - [ ] Given a new job type with questions, when it is added, then they are saved with it
 - [ ] Given a tech, when they change questions, then it is refused
 
-## The owner's questions: phone and web (B739)
+## The owner's questions: phone and web (B751)
 
 - [ ] Given a job type, when its sheet opens, then each question shows its words, answer kind and Required
 - [ ] Given Add question, words and Save, then `editJobType` gets the whole list, and the sheet closes

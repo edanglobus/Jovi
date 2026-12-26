@@ -1,10 +1,10 @@
-# Shape: what each job type asks (B738, B739)
+# Shape: what each job type asks (B750, B751)
 
 Edan, 2026-12-26: "some job types open mandatory fields under them, can we do that the owner decide
 what will open from each type? or we will just do a general description?" Both: every job has one
 optional description, and the owner decides per job type what is asked and what is required.
 
-## New job (B738)
+## New job (B750)
 
 - All of a type's questions show right under Job type, required or not. An optional one says so.
   Before, the optional ones were under "Add price, notes or source", where nobody looks on a call
@@ -12,10 +12,10 @@ optional description, and the owner decides per job type what is asked and what 
   same field, same limit, the tech still sees it after they accept
 - The packs' vehicle make, model and number of locks are optional now, in businesses made before too,
   so no question stops a job. Other still needs "What is the job?" (Edan's QA, B622): the type says
-  nothing by itself. The owner can turn that off (B739)
+  nothing by itself. The owner can turn that off (B751)
 - The closed part is "Add price, email or source" ("Add price or email" on a tech's Add a job)
 
-## The owner's questions (B739)
+## The owner's questions (B751)
 
 - In the job type's sheet (phone) and side panel (web), under the price: "What to ask", a list of
   questions. Each has its words, an answer kind (Text, Number, Yes or no) and Required. Add question,

@@ -602,7 +602,7 @@ describe("the pick by itself", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B738)
+// Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B750)
 describe("a job type's questions", () => {
   it('Given an optional question, then its label says "(optional)"; given a required one, then it does not', async () => {
     const screen = await openSheet();

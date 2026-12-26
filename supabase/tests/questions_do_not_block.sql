@@ -1,4 +1,4 @@
--- B738: the packs' vehicle and lock questions are optional in businesses made before too.
+-- B750: the packs' vehicle and lock questions are optional in businesses made before too.
 -- Spec: agent-os/specs/2026-12-26-2000-job-type-questions. The migration itself runs again over older rows.
 begin;
 create extension if not exists pgtap with schema extensions;
