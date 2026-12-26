@@ -2,13 +2,14 @@
 // The API decides who gets what and every export state; this only shows it.
 // Spec: agent-os/specs/2026-12-21-0026-web-big-export-queue
 import {
+  type BusinessActions,
   type ClientListedNotification,
   EXPORT_KEEP_DAYS,
   isGoneCode,
   type SavedExport,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { jobHref } from "../ui";
+import { jobHref, viewAllBusiness } from "../ui";
 
 // One locale until the web picks one per user.
 const LOCALE = "en-US";
@@ -51,15 +52,19 @@ export function plainRow(item: ClientListedNotification): RowView {
 }
 
 /**
- * Where a press on the row goes: its job, when Jobs shows its business; else null (B438, B694).
+ * Where a press on the row goes: its job, when the person sees every job there; else null (B438, B694).
+ * The link names the business when Jobs shows another one (B708).
  * The API sends `jobTitle` only for a job the person may see now. No list of kinds: a new one links too.
  */
 export const rowHref = (
   { category, addedJob, jobId, jobTitle, businessId }: ClientListedNotification,
-  shownBusiness: string | null,
+  businesses: BusinessActions,
 ): string | null =>
-  jobId && jobTitle && businessId === shownBusiness && (category !== "job_added" || addedJob)
-    ? jobHref(jobId)
+  jobId &&
+  jobTitle &&
+  businesses[businessId]?.includes("job.view_all") &&
+  (category !== "job_added" || addedJob)
+    ? jobHref(jobId, businessId === viewAllBusiness(businesses) ? undefined : businessId)
     : null;
 
 /** The export a row is about, when it is an `export_ready` row with one. */

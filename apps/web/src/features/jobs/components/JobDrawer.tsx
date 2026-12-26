@@ -85,6 +85,8 @@ export type JobDrawerProps = {
   back?: { label: string; onBack: () => void };
   /** Where the focus goes on closing when what opened the panel is gone. */
   returnTo?: () => HTMLElement | null;
+  /** The job is of a business that isn't the page's (B708); `name` null: not read. */
+  otherBusiness?: { id: string; name: string | null } | undefined;
   /** Opened from its customer: Details don't link to them, Back does that. */
   isFromCustomer?: boolean;
   onClose: () => void;
@@ -230,7 +232,7 @@ function OpenJobPanel(props: OpenJob) {
           back={props.back}
           title={panelTitle(job, ready)}
           eyebrow={<Status job={job} />}
-          facts={panelFacts(job, ready, timeZone, now)}
+          facts={panelFacts(job, ready, timeZone, now, props.otherBusiness?.name)}
           links={ready?.customer ? <ContactLinks {...ready.customer} /> : null}
           {...footerProps(props, toSend, sending)}
         >

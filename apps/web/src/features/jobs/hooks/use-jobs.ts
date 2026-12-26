@@ -5,11 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useBusinesses } from "../../auth";
 import { useBusinessDay, useDebouncedSearch, viewAllBusiness } from "../../ui";
 import { jobTypesQuery } from "../api";
-import { drillChip, type PageDrill, pageDrillHref } from "../drill";
+import { drillChip, type LinkedJob, type PageDrill, pageDrillHref } from "../drill";
 import { type JobFilters, NO_FILTERS, type QuickView, withView } from "../jobs";
 import { useJobPanel } from "./use-job-panel";
-import { useJobsPages } from "./use-jobs-pages";
+import { type JobsPages, useJobsPages } from "./use-jobs-pages";
 import { useLinkedRow, useLinkedSelection } from "./use-linked-job";
+import { useOtherJob } from "./use-other-job";
 
 /** The chip of a drill from Insights (B266, B594): its words, from the page's techs and job types. */
 function useDrillChip(
@@ -77,6 +78,45 @@ function useLinkedView(
   }, [movedOn, onLeave]);
 }
 
+type OpenPanelAsk = {
+  businessId: string | null;
+  timeZone: string | null;
+  list: JobsPages;
+  selectedId: string | null;
+  linkedJob: LinkedJob | null;
+};
+
+/**
+ * The one open job: of the list, or of the business its link names (B708). That one opens whatever the
+ * list does, and nothing asks the list's business for it.
+ */
+function useOpenPanel({ businessId, timeZone, list, selectedId, linkedJob }: OpenPanelAsk) {
+  const linkBusiness = linkedJob?.business ?? businessId;
+  const isOther =
+    businessId !== null && linkBusiness !== businessId && selectedId === linkedJob?.job;
+  const other = useOtherJob(isOther ? linkBusiness : null, isOther ? selectedId : null);
+
+  const openId = list.wasRefused || isOther ? null : selectedId;
+  const listed = list.page?.items.find((job) => job.id === openId);
+  const own = useLinkedRow(businessId, listed || openId !== linkedJob?.job ? null : openId);
+  const panel = useJobPanel({
+    businessId,
+    selectedId: openId,
+    listed: listed ?? own.row,
+    listedAt: listed ? list.readAt : own.readAt,
+    timeZone,
+  });
+  const onRetryOwn = panel.openJob ? null : own.onRetry;
+  return {
+    ...panel,
+    late: [...other.panel.late, ...panel.late],
+    /** The open job of another business and its panel; null: the panel is the list's. */
+    other: isOther ? other : null,
+    /** The link's job didn't open: asks for it again; null while there is nothing to say. */
+    onRetryLinked: isOther ? other.onRetry : onRetryOwn,
+  };
+}
+
 /**
  * The jobs page's state. `drill` (B266) and `linked` (B463) and `linkedJob` (B438) come from the URL;
  * `onLeaveUrl` goes to the plain /jobs, on ×, Clear filters or a business change.
@@ -84,9 +124,10 @@ function useLinkedView(
 export function useJobs(
   drill: PageDrill | null = null,
   linked: QuickView | null = null,
-  linkedJob: string | null = null,
+  linkedJob: LinkedJob | null = null,
   onLeaveUrl: () => void = () => undefined,
 ) {
+  const linkedId = linkedJob?.job ?? null;
   const businesses = useBusinesses();
   const businessId = viewAllBusiness(businesses);
   const day = useBusinessDay(businessId);
@@ -97,7 +138,7 @@ export function useJobs(
   const [search, setSearch] = useState("");
   // Set once older jobs were asked for past Last 7 days: how many rows page one then brings.
   const [firstLimit, setFirstLimit] = useState<number | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(linkedJob);
+  const [selectedId, setSelectedId] = useState<string | null>(linkedId);
   // Page one also closes the open row: it may not be on the new page.
   const toPageOne = useCallback(() => {
     setFirstLimit(null);
@@ -119,7 +160,7 @@ export function useJobs(
   }
   const askedDrill = useAskedDrill(businessId, drill, onLeaveUrl, toPageOne);
   // After every start over above: the link's job stays open through it.
-  useLinkedSelection(linkedJob, selectedId, setSelectedId, onLeaveUrl);
+  useLinkedSelection(linkedId, selectedId, setSelectedId, onLeaveUrl);
   const drillName = useDrillChip(businessId, askedDrill, techs);
   const list = useJobsPages({
     businessId,
@@ -135,16 +176,7 @@ export function useJobs(
     },
   });
 
-  const listed = list.page?.items.find((job) => job.id === selectedId);
-  const openId = list.wasRefused ? null : selectedId;
-  const own = useLinkedRow(businessId, listed || openId !== linkedJob ? null : openId);
-  const panel = useJobPanel({
-    businessId,
-    selectedId: openId,
-    listed: listed ?? own.row,
-    listedAt: listed ? list.readAt : own.readAt,
-    timeZone,
-  });
+  const open = useOpenPanel({ businessId, timeZone, list, selectedId, linkedJob });
 
   const changeFilters = (next: JobFilters) => {
     setFilters(next);
@@ -166,9 +198,7 @@ export function useJobs(
     search,
     drillChip: drillName,
     selectedId,
-    ...panel,
-    /** The link's job didn't open: asks for it again; null while there is nothing to say. */
-    onRetryLinked: panel.openJob ? null : own.onRetry,
+    ...open,
     onSearch: setSearch,
     onFilters: changeFilters,
     onReset: () => changeFilters(NO_FILTERS),

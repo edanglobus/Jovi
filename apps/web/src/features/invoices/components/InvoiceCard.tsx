@@ -23,18 +23,22 @@ export function InvoiceCard({
   businessId,
   job,
   canSeeCustomer,
+  linkBusiness,
 }: {
   businessId: string;
   job: Pick<JobDetail, "id" | "status" | "customer">;
   canSeeCustomer: boolean;
+  /** For the page's link (B708). */
+  linkBusiness?: string | undefined;
 }) {
   const jobId = job.id;
+  const href = invoiceHref(jobId, linkBusiness);
   const held = useQuery(invoiceQuery(businessId, jobId));
-  if (held.data?.current) return <Shown held={held.data} jobId={jobId} />;
+  if (held.data?.current) return <Shown held={held.data} href={href} />;
   if (held.data) {
     return whyNoInvoice(job, canSeeCustomer) ? null : (
       <DrawerSection title={t("invoices.card")}>
-        <PageLink jobId={jobId} label={t("invoices.create")} />
+        <PageLink href={href} label={t("invoices.create")} />
       </DrawerSection>
     );
   }
@@ -54,7 +58,7 @@ export function InvoiceCard({
   );
 }
 
-function Shown({ held, jobId }: { held: HeldInvoice; jobId: string }) {
+function Shown({ held, href }: { held: HeldInvoice; href: string }) {
   const { current } = held;
   if (!current) return null;
   const fixed = fixedBy(held, current);
@@ -75,13 +79,12 @@ function Shown({ held, jobId }: { held: HeldInvoice; jobId: string }) {
       </div>
       {hasFailedEmail ? <Badge tone="error">{t("invoices.emailFailed")}</Badge> : null}
       {hasWaitingEmail ? <Badge tone="warning">{t("priced.emailWaits")}</Badge> : null}
-      <PageLink jobId={jobId} label={t("invoices.view")} />
+      <PageLink href={href} label={t("invoices.view")} />
     </DrawerSection>
   );
 }
 
-function PageLink({ jobId, label }: { jobId: string; label: string }) {
-  const href = invoiceHref(jobId);
+function PageLink({ href, label }: { href: string; label: string }) {
   return (
     <div>
       <ButtonLink
