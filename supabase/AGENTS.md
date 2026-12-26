@@ -329,6 +329,13 @@
   newest membership ended by leaving: an erase of a live membership ends it at its own
   `erased_at`, so that equality marks it erased-not-left. Jobs through the door
   `jobs.tech_job_counts` (any status, granted to no one)
+- Outside techs (B652, ADR 0024): `identity.users.has_login` false means no login, and it never changes.
+  Only a person with a login has a `login_id`, and that is the key to `auth.users`. Their name and
+  phone are only in `identity.outside_techs` (RLS on, no policy; `identity.list_outside_techs`,
+  `edit_outside_tech`, `remove_outside_tech` for `jovi_api`, each right live). Read a name with
+  `identity.member_name`, never from `identity.users`. They are in no list built from memberships, and
+  `messaging.record` writes them no notice. New ones come only from `identity.outside_tech_to_send`,
+  granted to no one: it checks no right, so its caller must
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

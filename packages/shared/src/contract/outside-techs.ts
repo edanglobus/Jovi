@@ -109,3 +109,5 @@ export const removeOutsideTech = defineRoute({
     },
   ],
 });
+
+export const outsideTechRoutes = [listOutsideTechs, editOutsideTech, removeOutsideTech] as const;

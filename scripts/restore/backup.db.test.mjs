@@ -1,6 +1,6 @@
 // The database backup end to end on a local Postgres and a fake Google Storage. Run by
 // `pnpm test:restore` next to restore.db.test.mjs (same needs, same rules).
-// Spec: agent-os/specs/2026-12-22-1935-off-site-backups
+// Spec: agent-os/specs/2026-12-22-1935-off-site-backups, agent-os/specs/2026-12-25-2200-job-by-link (b652.md)
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -242,6 +242,17 @@ describe("database backup end to end", () => {
     assert.equal(psql(copy, keptChecks), psql(source, keptChecks));
     assert.deepEqual(manifestOf(monthly).ledger, manifestOf(daily).ledger);
     assert.equal(manifestOf(monthly).tables["jobs.jobs"], manifestOf(daily).tables["jobs.jobs"]);
+  });
+
+  it("Given an outside tech, when the monthly copy is made, then it has their row and share, and no name or phone of them", async () => {
+    const { code, out } = await backup("daily");
+
+    assert.equal(code, 0, out);
+    const daily = textOf(open(stored("daily")[0]));
+    const monthly = textOf(open(`monthly/${month}.tar.gz`));
+    assert.match(daily, /Otis Reed\t\+15550018309\t45/);
+    assert.match(monthly, /COPY identity\.outside_techs[^;]*;\n[^\n]*0000000183a9\t\\N\t\\N\t45/);
+    assert.doesNotMatch(monthly, /Otis|5550018309/);
   });
 
   it("Given the download size can't be read, when the daily backup runs, then every backup is stored, it passes and the log says so", async () => {
