@@ -103,8 +103,22 @@ describe("what is typed about a job type (B582)", () => {
     const edited = typedOf({ jobType: saved, percent: 0 });
     const added = typedOf({ jobType: null, percent: null });
 
-    expect(edited).toEqual({ name: "Rekey", min: "$95", max: "", isOwnShare: true, percent: "0%" });
-    expect(added).toEqual({ name: "", min: "", max: "", isOwnShare: false, percent: "" });
+    expect(edited).toEqual({
+      name: "Rekey",
+      min: "$95",
+      max: "",
+      questions: [],
+      isOwnShare: true,
+      percent: "0%",
+    });
+    expect(added).toEqual({
+      name: "",
+      min: "",
+      max: "",
+      questions: [],
+      isOwnShare: false,
+      percent: "",
+    });
     expect([priceText(180_000), priceText(9_550), priceText(null)]).toEqual([
       "$1,800",
       "$95.50",

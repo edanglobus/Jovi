@@ -1,6 +1,7 @@
 // Postgres side of job types: jobs.load_trade_pack (migration 20261223222000),
 // jobs.list_job_types (20261214120000), add, edit and archive (20261215214000, B112), and the
-// tech percent per job type (20261220190000, B298).
+// tech percent per job type (20261220190000, B298). Questions of a
+// type an owner makes or edits: 20261227210000, B751.
 import {
   fieldDefinitionSchema,
   type JobType,
@@ -122,7 +123,7 @@ export function createJobTypesRepo(db: Db): JobTypesRepo {
         const done = await db.asCaller(userId, (query) =>
           onceOnly(query, { businessId: jobType.businessId, ...once }, async () => {
             const [row] = await query<{ answer: unknown }>(
-              "select jobs.add_job_type($1, $2, $3, $4, $5, $6) as answer",
+              "select jobs.add_job_type($1, $2, $3, $4, $5, $6, $7::text::jsonb) as answer",
               [
                 jobType.businessId,
                 jobType.name.trim(),
@@ -130,6 +131,7 @@ export function createJobTypesRepo(db: Db): JobTypesRepo {
                 jobType.durationMinutes,
                 jobType.priceMinCents,
                 jobType.priceMaxCents,
+                JSON.stringify(jobType.fields),
               ],
             );
             const answer = addAnswer.parse(row?.answer);
@@ -154,6 +156,7 @@ export function createJobTypesRepo(db: Db): JobTypesRepo {
           ...(changes.name !== undefined && { name: changes.name.trim() }),
           ...(changes.priceMinCents !== undefined && { price_min_cents: changes.priceMinCents }),
           ...(changes.priceMaxCents !== undefined && { price_max_cents: changes.priceMaxCents }),
+          ...(changes.fields !== undefined && { fields: changes.fields }),
         };
         const [row] = await query<{ answer: unknown }>(
           "select jobs.edit_job_type($1, $2, $3::text::jsonb) as answer",

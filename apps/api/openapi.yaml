@@ -5980,9 +5980,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     post:
       operationId: addJobType
-      summary:
-        Add a job type to the business, with no custom fields, after the others. Its key is made
-        from the name
+      summary: Add a job type to the business, after the others. Its key is made from the name
       tags:
         - jobs
       security:
@@ -6053,6 +6051,43 @@ paths:
                       minimum: 0
                       maximum: 10000000
                     - type: "null"
+                fields:
+                  description: The questions New job asks for it, in order; leave out for none
+                  maxItems: 10
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        description: A saved question's key; leave out for a new one, the API makes it from the label
+                        type: string
+                        maxLength: 60
+                        pattern: ^[a-z][a-z0-9_]*$
+                      label:
+                        type: string
+                        minLength: 1
+                        maxLength: 60
+                      type:
+                        type: string
+                        enum:
+                          - text
+                          - number
+                          - boolean
+                          - select
+                      required:
+                        type: boolean
+                      options:
+                        minItems: 1
+                        maxItems: 20
+                        type: array
+                        items:
+                          type: string
+                          minLength: 1
+                          maxLength: 200
+                    required:
+                      - label
+                      - type
+                      - required
               required:
                 - businessId
                 - name
@@ -6222,9 +6257,10 @@ paths:
     patch:
       operationId: editJobType
       summary:
-        "Rename a job type or change its price range; only the fields sent change. Jobs keep the
-        old name and price: when jobs use the type, the answer is a new job type (new id) and the
-        old one is archived. An edit that changes nothing writes nothing"
+        "Rename a job type, or change its price range or the questions it asks; only the fields
+        sent change. Jobs keep the old name, price and questions: when jobs use the type, the answer
+        is a new job type (new id) and the old one is archived. An edit that changes nothing writes
+        nothing"
       tags:
         - jobs
       security:
@@ -6265,6 +6301,43 @@ paths:
                       minimum: 0
                       maximum: 10000000
                     - type: "null"
+                fields:
+                  description: "All its questions, in order: one left out is not asked any more"
+                  maxItems: 10
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        description: A saved question's key; leave out for a new one, the API makes it from the label
+                        type: string
+                        maxLength: 60
+                        pattern: ^[a-z][a-z0-9_]*$
+                      label:
+                        type: string
+                        minLength: 1
+                        maxLength: 60
+                      type:
+                        type: string
+                        enum:
+                          - text
+                          - number
+                          - boolean
+                          - select
+                      required:
+                        type: boolean
+                      options:
+                        minItems: 1
+                        maxItems: 20
+                        type: array
+                        items:
+                          type: string
+                          minLength: 1
+                          maxLength: 200
+                    required:
+                      - label
+                      - type
+                      - required
               required:
                 - businessId
       responses:

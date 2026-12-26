@@ -1,5 +1,5 @@
-// The sheet of one job type, or of a new one (B582, grown from B299's share sheet): name, usual price, tech
-// share, Save and Stop offering. State and calls: ../hooks/use-job-type-sheet.ts; words: ../job-types.ts.
+// The sheet of one job type, or of a new one (B582, grown from B299's share sheet): name, usual price,
+// what to ask, tech share, Save and Stop offering. State and calls: ../hooks/use-job-type-sheet.ts; words: ../job-types.ts.
 import {
   LegacyButton as Button,
   colors,
@@ -26,6 +26,7 @@ import { t } from "../../../i18n";
 import { type OpenedJobType, useJobTypeSheet } from "../hooks/use-job-type-sheet";
 import type { JobTypesList } from "../hooks/use-job-types";
 import { codeText, stopBody } from "../job-types";
+import { QuestionFields } from "./QuestionFields";
 
 type Sheet = ReturnType<typeof useJobTypeSheet>;
 
@@ -128,6 +129,12 @@ function Fields({ sheet: { typed, lines, busy, type } }: { sheet: Sheet }) {
         />
       </View>
       <Text style={styles.muted}>{t("businessSettings.jobType.priceHint")}</Text>
+      <QuestionFields
+        questions={typed.questions ?? []}
+        lines={lines.questions ?? {}}
+        disabled={busy}
+        onChange={(questions) => type({ questions })}
+      />
     </>
   );
 }

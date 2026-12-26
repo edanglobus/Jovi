@@ -294,3 +294,44 @@ describe("a refused job type, on the real database", () => {
     expect(kept.map((row) => row.key)).toEqual([keys[0]]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B751)
+describe("a job type's questions, on the real database", () => {
+  it("Given a job type added with questions, when one is changed, one removed and one added, then the list shows them in the order sent", async () => {
+    const s = await shop();
+    const ask = (label: string, more = {}) => ({ label, type: "text", required: false, ...more });
+    type Answer = { jobType: { id: string; fields: { key: string }[] } };
+    const added = await send(
+      s.owner,
+      "POST",
+      "/v1/job-types",
+      {
+        businessId: s.businessId,
+        name: "Garage door",
+        icon: "wrench",
+        durationMinutes: 60,
+        priceMinCents: null,
+        priceMaxCents: null,
+        fields: [ask("Door size"), ask("Color")],
+      },
+      randomUUID(),
+    );
+    const { jobType } = (await added.json()) as Answer;
+
+    const fields = [
+      ask("Has power?", { type: "boolean" }),
+      ask("Door size", { key: jobType.fields[0]?.key, required: true }),
+    ];
+    const edited = await send(s.owner, "PATCH", `/v1/job-types/${jobType.id}`, {
+      businessId: s.businessId,
+      fields,
+    });
+
+    expect([added.status, edited.status]).toEqual([201, 200]);
+    const saved = (await types(s)).find((one) => one.id === jobType.id);
+    expect(saved?.fields).toEqual([
+      { key: "has_power", ...fields[0] },
+      { ...fields[1], key: "door_size" },
+    ]);
+  });
+});

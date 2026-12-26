@@ -634,6 +634,8 @@ export {
   defaultPaidTo,
   editJob,
   editJobType,
+  FIELD_LABEL_MAX,
+  type FieldInput,
   type FreeTech,
   type FreeTechs,
   type FreeTechsJob,
@@ -692,6 +694,7 @@ export {
   listJobTypes,
   listSavedFilters,
   MAX_CORRECTION_REASON,
+  MAX_JOB_TYPE_FIELDS,
   MAX_JOB_TYPES,
   MAX_NEEDS_YOU,
   MAX_QUOTED_PRICE_CENTS,
@@ -1043,6 +1046,17 @@ export {
   jobEditExtras,
 } from "./job-edit";
 // A job type's checks and its save (B582, moved down from the web).
+export {
+  type AnswerKind,
+  answerKinds,
+  canAddQuestion,
+  type QuestionLines,
+  questionLines,
+  type TypedQuestion,
+  withNewQuestion,
+  withoutQuestion,
+  withQuestion,
+} from "./job-type-questions";
 export {
   type JobTypeLineCode,
   type JobTypeLines,
