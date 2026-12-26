@@ -180,6 +180,26 @@ describe("queued moves", () => {
     expect(await queue.list()).toEqual([]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-1000-late-answers-after-log-out
+  it("Given a move whose answer was dropped, then it is saved in its person's list with the same key and body", async () => {
+    const queue = createActionQueue(memoryStorage(), ANN, () => 5);
+    const dropped = {
+      ok: false as const,
+      error: { code: "session_ended", message: "The session ended" },
+    };
+
+    const answer = await moveOrSave(
+      dropped,
+      { key: "move-1", businessId: BUSINESS, jobId: JOB, body: onTheWay },
+      queue,
+    );
+
+    expect(answer).toEqual({ kind: "saved" });
+    expect(await queue.list()).toEqual([
+      { ...byAnn(move("move-1", onTheWay, JOB, 5)), notSent: null },
+    ]);
+  });
+
   it("Given a move the phone can't save, when it had no network, then the screen says offline and shows nothing pending", async () => {
     const storage = memoryStorage();
     storage.setItem = async () => {
@@ -424,7 +444,8 @@ describe("queued moves", () => {
   });
 
   it.each([
-    ["401", fail("unauthorized", 401)],
+    ["401 `not_signed_in`", fail("not_signed_in", 401)],
+    ["401 `token_invalid`", fail("token_invalid", 401)],
     ["429", fail("rate_limited", 429)],
     ["500", fail("internal_error", 500)],
     ["503", offline],

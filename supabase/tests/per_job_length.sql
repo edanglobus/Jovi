@@ -471,15 +471,15 @@ select results_eq(
 
 select ok(
   to_regprocedure('jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean)') is null
-    and to_regprocedure('jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean,integer)') is not null,
+    and to_regprocedure('jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean,integer,integer)') is not null,
   'Given the new length argument, when the migration runs, then jobs.create_job is dropped and made again with `duration_minutes` last (one signature, derived)'
 );
 
 select ok(
-  case when to_regprocedure('jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean,integer)') is null then false
-       else has_function_privilege('jovi_api', 'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean,integer)', 'execute')
+  case when to_regprocedure('jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean,integer,integer)') is null then false
+       else has_function_privilege('jovi_api', 'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean,integer,integer)', 'execute')
             and not exists (select 1 from unnest(array['authenticated', 'anon', 'service_role']) r
-                             where has_function_privilege(r, 'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean,integer)', 'execute')) end,
+                             where has_function_privilege(r, 'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamptz,boolean,integer,text,text,jsonb,boolean,integer,integer)', 'execute')) end,
   'Given the new jobs.create_job, when anyone but `jovi_api` calls it, then the database refuses (granted to `jovi_api` only, derived)'
 );
 

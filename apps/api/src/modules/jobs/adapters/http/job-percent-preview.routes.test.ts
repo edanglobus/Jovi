@@ -44,6 +44,8 @@ const ready = (parts: Record<string, unknown> = {}) => ({
   job_percent: null,
   job_type_percent: null,
   tech_owns: false,
+  tax_basis_points: null,
+  tech_shares_tax: false,
   tech_percent: 40,
   business_percent: 35,
   tech_name: "Dani",

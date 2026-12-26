@@ -861,7 +861,7 @@ select is(
         'identity.sms_send_counts(text,text,timestamp with time zone,timestamp with time zone)',
         'identity.sms_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.team_members(uuid)',
-        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean)',
+        'identity.update_business(uuid,text,text,boolean,text,jsonb,boolean,jsonb,boolean,smallint,boolean,integer,boolean,boolean)',
         'identity.user_id_by_phone(text)', 'identity.user_login_by_email(text)',
         'identity.user_login_by_username(text)', 'identity.user_login_email_taken(text)',
         'identity.user_login_of(uuid)',
@@ -879,7 +879,7 @@ select is(
         'jobs.corrected_job(uuid,uuid)',
         'jobs.correction_peek(uuid,uuid)',
         'jobs.create_estimate(uuid,uuid,jsonb)',
-        'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer)',
+        'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer,integer)',
         'jobs.decide_estimate(uuid,uuid,text,text)', -- B533
         'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',

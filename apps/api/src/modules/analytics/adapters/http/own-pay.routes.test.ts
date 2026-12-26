@@ -45,6 +45,7 @@ const booked = (
 ) => ({
   day: n,
   quoted_price_cents: price,
+  tax_basis_points: null,
   job_percent: percents.job ?? null,
   job_type_percent: percents.jobType ?? null,
   tech_percent: percents.tech ?? null,
@@ -86,6 +87,8 @@ const december = {
   tech_percent: 35 as number | null,
   business_percent: 40 as number | null,
   tech_owns: false,
+  tax_basis_points: null,
+  tech_shares_tax: false,
   days: [day(5, 14350, 2), day(17, 0, 0, 1), day(18, 30150, 3)],
   // The whole month before.
   before_days: [day(10, 10000, 1, 1), day(25, 4000, 1)],

@@ -61,6 +61,8 @@ export interface BusinessDetailsChange {
   worksAlone?: boolean | undefined;
   /** B487: 825 is 8.25%; null clears it; left out: kept. */
   taxBasisPoints?: number | null | undefined;
+  /** B718: true splits the tax like the price; left out: kept. */
+  techSharesTax?: boolean | undefined;
 }
 
 export type BusinessDetailsOutcome =

@@ -64,6 +64,7 @@ const savedDetail = {
   tech_id: DANI,
   tech_name: "Dani",
   quoted_price_cents: 18000,
+  tax_basis_points: null,
   job_percent: 40,
   customer: {
     id: CUSTOMER,
@@ -207,6 +208,7 @@ describe("GET /v1/jobs/{jobId}", () => {
         techId: DANI,
         techName: "Dani",
         quotedPriceCents: 18000,
+        taxBasisPoints: null,
         jobPercent: 40,
         customer: {
           id: CUSTOMER,

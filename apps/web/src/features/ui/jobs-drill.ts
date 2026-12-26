@@ -92,8 +92,9 @@ export const UNPAID_JOBS_HREF = "/jobs?view=unpaid";
 /** The jobs of the Estimates card's Waiting row (B594); `jobsPageDrill` in the jobs feature reads it. */
 export const ESTIMATES_WAITING_HREF = "/jobs?estimates=waiting";
 
-/** Jobs with this job's panel open (B438). */
-export const jobHref = (jobId: string) => `/jobs?job=${encodeURIComponent(jobId)}`;
+/** Jobs with this job's panel open (B438); `businessId` only when it isn't the one Jobs shows (B708). */
+export const jobHref = (jobId: string, businessId?: string) =>
+  `/jobs?job=${encodeURIComponent(jobId)}${businessId ? `&business=${businessId}` : ""}`;
 
 const NOON = 12;
 const clockHour = (hour: number) => hour % NOON || NOON;

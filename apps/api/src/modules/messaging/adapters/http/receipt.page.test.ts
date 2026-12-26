@@ -40,6 +40,8 @@ const found = (change: Record<string, unknown> = {}) => ({
   address: "412 7th Ave, Park Slope",
   title: "Lockout",
   amountCents: 37000,
+  taxBasisPoints: 0,
+  taxCents: 0,
   paymentMethod: "cash",
   techName: "Dani Rosen",
   ...change,
@@ -239,6 +241,19 @@ describe("receipt page", () => {
 
     expect(shownText(html)).toContain("$400.00");
     expect(html).not.toContain("$370.00");
+  });
+
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
+  it("Given a taxed receipt, then the page shows the price, the tax with its rate and the total paid; without tax there is no tax line", async () => {
+    const taxed = setup({ answer: found({ taxBasisPoints: 825, taxCents: 3053 }) });
+    const plain = setup({ answer: found({}) });
+
+    const text = shownText((await open(taxed.app, goodToken())).html);
+
+    expect(text).toContain("$370.00");
+    expect(text).toMatch(/Tax 8\.25%\s*\$30\.53/);
+    expect(text).toMatch(/Total paid\s*\$400\.53/);
+    expect(shownText((await open(plain.app, goodToken())).html)).not.toContain("Tax");
   });
 
   it('Given names or an address with < > & ", when the page is shown, then they are escaped', async () => {
