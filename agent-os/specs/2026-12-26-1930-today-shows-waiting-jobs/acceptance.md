@@ -57,7 +57,7 @@ Each line becomes one test with the same words.
 
 ## Seen by eye
 
-- [ ] Phone and web pictures in the PR, also at 320 wide
+- [x] Phone and web pictures in the PR, also at 320 wide
 
 ## Out of scope
 
