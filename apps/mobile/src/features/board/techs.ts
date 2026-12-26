@@ -3,6 +3,7 @@
 // Specs: agent-os/specs/2026-12-24-0040-phone-today-v4, 2026-12-26-1930-today-shows-waiting-jobs
 import { type Board, type BoardJob, businessClock, statusWord, type TodayTech } from "@jovi/shared";
 import { personName, t } from "../../i18n";
+import { nowJob } from "../do-now";
 import { commas, dayAhead, jobRowRoute, jobTitle, moneyText, timeText } from "../job-words";
 import { offThroughText } from "../time-off";
 import { dueJobs } from "./open-jobs";
@@ -52,6 +53,14 @@ function emptyLater(board: Board, view: BoardView) {
   return { title: t("board.nothingBooked"), line, outline: true };
 }
 
+const nowOf = (job: BoardJob, { timeZone }: Board, { businessId, businesses, me }: BoardView) =>
+  job.scheduledAt
+    ? nowJob(
+        { ...job, businessId, title: jobTitle(job), start: job.scheduledAt },
+        { userId: me.userId, actions: businesses[businessId] ?? [], timeZone },
+      )
+    : null;
+
 const dueWord = ({ status }: BoardJob) =>
   status === "accepted" ? t("board.dueNow") : t(`status.${statusWord(status)}`);
 
@@ -64,10 +73,11 @@ export function laterCard(board: Board, view: BoardView) {
     job: tapJob(job, view),
   });
   const rows = [
-    ...dueJobs(board).map((job) => rowOf(job, dueWord(job))),
-    ...board.today.map((job) =>
-      rowOf(job, job.scheduledAt ? timeText(job.scheduledAt, board.timeZone) : null),
-    ),
+    ...dueJobs(board).map((job) => ({ ...rowOf(job, dueWord(job)), now: null })),
+    ...board.today.map((job) => ({
+      ...rowOf(job, job.scheduledAt ? timeText(job.scheduledAt, board.timeZone) : null),
+      now: nowOf(job, board, view),
+    })),
   ];
   return { rows, empty: rows.length === 0 ? emptyLater(board, view) : null };
 }
@@ -88,6 +98,7 @@ export function comingUpCard(board: Board, view: BoardView) {
       title: jobTitle(job),
       line: commas([...(job.scheduledAt ? whenOf(job.scheduledAt) : []), techOf(job)]),
       job: tapJob(job, view),
+      now: nowOf(job, board, view),
     })),
     /** The last line, when the API lists only the first ones. */
     more: hidden > 0 ? t("board.more", { count: hidden }) : null,

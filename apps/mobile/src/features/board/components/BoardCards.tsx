@@ -3,12 +3,14 @@ import type { BoardJob } from "@jovi/shared";
 import { Button, EmptyRow, GroupCard, ListRow, OutlineRows } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { t } from "../../../i18n";
+import { DoNowButton, type NowJob } from "../../do-now";
 import { CheckRow } from "../../shell";
 import type { NeedButton, NeedRow, needsYouCard } from "../needs-you";
 import type { closedCard, comingUpCard, laterCard, techsCard } from "../techs";
 
 type OnJob = (job: BoardJob) => void;
 type OnOpen = (href: Href) => void;
+type OnDoNow = (job: NowJob) => void;
 
 /** What a tap does: Job actions, else a page, else nothing. */
 function tapOf({ job, href }: Pick<NeedRow, "job" | "href">, onJob: OnJob, onOpen: OnOpen) {
@@ -93,12 +95,34 @@ export function Techs({
   );
 }
 
+type Later = ReturnType<typeof laterCard>["rows"][number];
+
+function LaterRow({
+  title,
+  line,
+  job,
+  now,
+  onJob,
+  onDoNow,
+}: Later & { onJob: OnJob; onDoNow: OnDoNow }) {
+  return (
+    <ListRow
+      title={title}
+      line={line}
+      onPress={job ? () => onJob(job) : undefined}
+      end={now ? <DoNowButton job={now} onPress={onDoNow} /> : undefined}
+    />
+  );
+}
+
 export function RestOfToday({
   card: { rows, empty },
   onJob,
+  onDoNow,
 }: {
   card: ReturnType<typeof laterCard>;
   onJob: OnJob;
+  onDoNow: OnDoNow;
 }) {
   if (empty && !empty.outline) return <GroupCard title={t("board.later")} note={empty.title} />;
   return (
@@ -111,8 +135,8 @@ export function RestOfToday({
         />
       ) : null}
       {empty ? <OutlineRows rows={2} /> : null}
-      {rows.map(({ id, title, line, job }) => (
-        <ListRow key={id} title={title} line={line} onPress={job ? () => onJob(job) : undefined} />
+      {rows.map((row) => (
+        <LaterRow key={row.id} {...row} onJob={onJob} onDoNow={onDoNow} />
       ))}
     </GroupCard>
   );
@@ -121,14 +145,16 @@ export function RestOfToday({
 export function ComingUp({
   card: { count, rows, more },
   onJob,
+  onDoNow,
 }: {
   card: NonNullable<ReturnType<typeof comingUpCard>>;
   onJob: OnJob;
+  onDoNow: OnDoNow;
 }) {
   return (
     <GroupCard title={t("board.comingUp")} count={String(count)} note={more ?? undefined}>
-      {rows.map(({ id, title, line, job }) => (
-        <ListRow key={id} title={title} line={line} onPress={job ? () => onJob(job) : undefined} />
+      {rows.map((row) => (
+        <LaterRow key={row.id} {...row} onJob={onJob} onDoNow={onDoNow} />
       ))}
     </GroupCard>
   );

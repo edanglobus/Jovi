@@ -39,6 +39,7 @@ vi.mock("../../auth", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
     useBusinesses: () => useSyncExternalStore(session.subscribe, session.get),
+    useUserId: () => null,
     getWebAuth: () => ({ liveJobs: session.liveJobs }),
   };
 });

@@ -46,4 +46,4 @@ for each job status.
 Screens not drawn in v4 are built from the v4 components with the same rules. While the move
 runs, older folders here still show the v3 look; B355 re-exports everything with `design-sync`.
 
-`today-waiting/` has Today with Rest of today and Coming up, web and phone. It adds to `ux-review/`.
+`today-waiting/` has Today with Rest of today, Coming up and Do it now, web and phone. It adds to `ux-review/`.
