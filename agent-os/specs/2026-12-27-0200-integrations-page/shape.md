@@ -48,6 +48,9 @@ The pictures use the icons for design only. Google's rules are partly behind a s
 - One way: Servlex to Google. Scope `calendar.app.created`: Servlex makes the calendar "Servlex jobs" and can't see any other
 - An event has the job type, time, address and tech. Customer's name only when the owner turns it on. Never price, notes, phone
 - The id of "Servlex jobs" is a record link of a new kind, never a setting. The owner deleted that calendar in Google: we make it again and send the upcoming jobs
+- Google's answer to "make a calendar" can get lost, and a second try makes a second calendar. The narrow scope can read a calendar by id
+  but can't list them (calendarList.list needs more), so we can't look for the first one. Save the id before any event is sent, so a
+  stray calendar is always empty, and make one try per job run, not a fast loop. Asking for a wider scope only for this isn't worth it
 - Reconnect promises that missed jobs are added, so this app must do it: on `ConnectionReady` it sends all upcoming jobs again, and removes
   events of jobs canceled or deleted meanwhile. The words stay off the page until this is built and tested
 - "No updates since" is `lastOkAt`, the last call that worked. `brokenAt` is only when we noticed, maybe hours later

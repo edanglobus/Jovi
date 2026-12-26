@@ -23,6 +23,7 @@
 - [ ] Given a connected calendar, when a job is made, moved or canceled, then its event is added, moved or removed in "Servlex jobs"
 - [ ] Given jobs were made, moved and canceled while it was broken, when it is reconnected, then the calendar matches Servlex for all upcoming jobs, with no doubles
 - [ ] Given the owner deleted "Servlex jobs" in Google, when the next job is sent, then the calendar is made again with all upcoming jobs
+- [ ] Given Google's answer to making the calendar is lost, when it is tried again, then all events are in one calendar and any other is empty
 - [ ] Given the default settings, when an event is made, then it has no customer name, phone, price or note
 - [ ] Given the sign in, when Google shows what we ask for, then it is only calendars Servlex made
 
