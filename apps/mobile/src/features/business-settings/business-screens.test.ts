@@ -73,6 +73,7 @@ describe("Shell and shared parts", () => {
       "Job types and prices",
       "Tech share",
       "Settle-up day",
+      "Who keeps the tax",
       "Team",
       "Invite a tech",
       "Time zone",

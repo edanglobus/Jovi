@@ -10,17 +10,19 @@ import {
 } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { t } from "../../i18n";
-import { noSplitLine } from "./close-send";
+import { noSplitLine, paidLines, taxLines } from "./close-send";
 
 /** Whose job an owner closes, as they saw it. */
 export interface SeenTech {
   techId: string;
   name: string;
+  /** The job's tax rate as they saw it (B720). */
+  taxBasisPoints: number | null;
 }
 
 const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);
 
-type Shares = Pick<ClosePreview, "paidTo" | "techShareCents" | "businessShareCents">;
+type Shares = Pick<ClosePreview, "paidTo" | "techShareCents" | "businessShareCents" | "taxCents">;
 
 /** Below zero a share is money paid, so the words turn around: no line ever has a minus. */
 function shareLabels(techHasIt: boolean, hasBusinessParts: boolean) {
@@ -40,7 +42,9 @@ function shareLabels(techHasIt: boolean, hasBusinessParts: boolean) {
 }
 
 function shareLines(shares: Shares, hasBusinessParts: boolean, name: string): MoneyLine[] {
-  const { paidTo, techShareCents, businessShareCents } = shares;
+  const { paidTo, techShareCents, businessShareCents, taxCents = 0 } = shares;
+  // The tax is in the business's side: it keeps it, or hands it over.
+  const yours = businessShareCents + taxCents;
   const labels = shareLabels(paidTo === "tech", hasBusinessParts);
   return [
     {
@@ -50,10 +54,10 @@ function shareLines(shares: Shares, hasBusinessParts: boolean, name: string): Mo
     },
     {
       key: "you",
-      label: t(labels.you[businessShareCents < 0 ? 1 : 0], { name }),
-      amount: money(businessShareCents),
+      label: t(labels.you[yours < 0 ? 1 : 0], { name }),
+      amount: money(yours),
       // Green is money that comes to you: a loss stays dark.
-      ...(businessShareCents >= 0 && { look: "positive" as const }),
+      ...(yours >= 0 && { look: "positive" as const }),
     },
   ];
 }
@@ -64,13 +68,16 @@ export function ownerSplitWords(
 ): { lines: MoneyLine[]; note: string } {
   // The tech is an owner too (B641): nothing goes between them and the business.
   if (hasNoSplit(preview)) {
-    return { lines: [noSplitLine(preview.amountCents)], note: t("close.note.none") };
+    return {
+      lines: [...taxLines(preview), noSplitLine(preview)],
+      note: t("close.note.none"),
+    };
   }
   const { partsCents, techPartsCents, techCutCents, techPercent: percent } = preview;
   const words = { name, parts: money(techPartsCents), percent, cut: money(techCutCents) };
   const kind = techCutCents < 0 ? "loss" : "cut";
   return {
-    lines: shareLines(preview, partsCents > techPartsCents, name),
+    lines: [...taxLines(preview), ...shareLines(preview, partsCents > techPartsCents, name)],
     note: t(
       techPartsCents === 0 ? `close.owner.note.${kind}` : `close.owner.note.parts_${kind}`,
       words,
@@ -81,8 +88,8 @@ export function ownerSplitWords(
 /** What the API saved: the amount, then the same two lines. */
 export function ownerClosedLines({ money: saved }: JobClose, name: string): MoneyLine[] {
   if (!saved) return [];
-  const paid = { key: "paid", label: t("close.paid"), amount: money(saved.amountCents) };
-  if (hasNoSplit(saved)) return [paid, noSplitLine(saved.amountCents)];
+  const paid = paidLines(saved);
+  if (hasNoSplit(saved)) return [...paid, noSplitLine(saved)];
   const hasBusinessParts = saved.parts.some((part) => part.paidBy === "business");
-  return [paid, ...shareLines(saved, hasBusinessParts, name)];
+  return [...paid, ...shareLines(saved, hasBusinessParts, name)];
 }

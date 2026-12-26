@@ -19,6 +19,7 @@ import type { useJobTypes } from "./use-job-types";
 const PATHS: Partial<Record<keyof NewJobDraft, string>> = {
   aptNote: "address",
   price: "quotedPriceCents",
+  tax: "taxBasisPoints",
 };
 
 export function useFormFields(input: {

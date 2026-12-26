@@ -23,6 +23,7 @@ import type { CloseMode } from "../routes";
 import { useCloseJob } from "./use-close-job";
 import { useClosePhoto } from "./use-close-photo";
 import { useClosePreview } from "./use-close-preview";
+import { useCloseTax } from "./use-close-tax";
 
 export function useClosePage(
   businessId: string,
@@ -45,12 +46,19 @@ export function useClosePage(
   const [reason, setReason] = useState("");
   const [triedReason, setTriedReason] = useState(false);
   const [askConfirm, setAskConfirm] = useState(false);
-  const preview = useClosePreview(businessId, jobId, form, techId);
+  const { filled, tax, waits } = useCloseTax({
+    businessId,
+    userId,
+    // An owner's page has no work read of the tech's job: it brings the rate.
+    jobRate: mode === "canceled" ? undefined : ((seen ?? work?.job)?.taxBasisPoints ?? null),
+    form,
+  });
+  const preview = useClosePreview(businessId, jobId, filled, techId);
   const photo = useClosePhoto();
 
   const sendClose = (confirmed: boolean) => {
     const choice: CloseChoice =
-      mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form };
+      mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form: filled };
     const body = closeBody(businessId, choice, confirmed, techId);
     if (!body) return;
     const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
@@ -59,7 +67,10 @@ export function useClosePage(
   return {
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
+    /** As typed; `filled` has the tax rate it starts with. */
     form,
+    filled,
+    tax,
     setForm,
     part,
     setPart: (next: TypedPart) => {
@@ -77,13 +88,13 @@ export function useClosePage(
     outcome,
     savedBody,
     sending: send.isPending,
-    canSend: mode === "canceled" || (canGoOn(form) && photo.state.kind !== "working"),
+    canSend: mode === "canceled" || (canGoOn(filled) && !waits && photo.state.kind !== "working"),
     /** The F4 question: asked before sending, or when the API says the parts cost more (409). */
     asksConfirm: askConfirm || outcome?.kind === "confirm_parts",
     onClose: () => {
       clearOutcome();
       setTriedReason(true);
-      const action = mode === "canceled" ? "send" : nextAction(form, part);
+      const action = mode === "canceled" ? "send" : nextAction(filled, part);
       if (action === "part_waits") {
         setPartWaits(true);
         setPartsOpen(true);

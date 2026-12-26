@@ -17,7 +17,10 @@ export type ClosePage = ComponentType<{
   mode: "done";
   number: number;
   /** Null: the person closes their own job. */
-  owner: { tech: { techId: string; name: string }; onLeave: () => void } | null;
+  owner: {
+    tech: { techId: string; name: string; taxBasisPoints: number | null };
+    onLeave: () => void;
+  } | null;
 }>;
 
 export function OwnerJobCloseScreen({
@@ -73,7 +76,11 @@ function Page({
 }) {
   // Their own job closes in a tech's words, as from the job page.
   const isOwn = techId === useSignedIn()?.userId;
-  const tech = { techId, name: job.techName ?? t("close.owner.tech") };
+  const tech = {
+    techId,
+    name: job.techName ?? t("close.owner.tech"),
+    taxBasisPoints: job.taxBasisPoints ?? null,
+  };
   return (
     <CloseJob
       businessId={job.businessId}

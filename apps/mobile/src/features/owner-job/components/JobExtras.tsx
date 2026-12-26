@@ -33,6 +33,16 @@ export function JobExtras({ businessId, view, onEdit }: Props) {
         keyboardType="decimal-pad"
         ltr
       />
+      <Input
+        label={t("priced.tax")}
+        placeholder={t("priced.noTax")}
+        value={extras.tax}
+        onChangeText={(tax) => onEdit({ tax })}
+        hint={t("newJob.tax.hint")}
+        error={fieldErrors.taxBasisPoints}
+        keyboardType="decimal-pad"
+        ltr
+      />
       {extras.notes === null ? null : (
         <Input
           label={t("newJob.notes")}

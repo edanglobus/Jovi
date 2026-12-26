@@ -14,6 +14,7 @@ import {
   type JobDetail,
   type JobStatus,
   statusWord,
+  taxPercentText,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { ownerJobCloseRoute, ownerJobEditRoute } from "./routes";
@@ -33,7 +34,7 @@ export const techShareLine = (jobPercent: number | null, followPercent: number):
     : t("ownerJob.shareJobOnly", { percent: jobPercent });
 
 export interface OwnerJobRow {
-  key: "status" | "price" | "techShare";
+  key: "status" | "price" | "tax" | "techShare";
   label: string;
   value: string;
   hint?: string;
@@ -82,6 +83,10 @@ function addedLine({ timeline }: JobDetail, ctx: OwnerJobContext): string | null
   return `${by} · ${whenOf(added.at, ctx)}`;
 }
 
+/** "8.25%, added on top of the price", or "No tax" when someone said so. */
+const rateLine = (rate: number) =>
+  rate === 0 ? t("priced.noTax") : t("ownerJob.taxOnTop", { rate: taxPercentText(rate) });
+
 export function ownerJobView(
   job: JobDetail,
   followPercent: number,
@@ -98,6 +103,9 @@ export function ownerJobView(
       value: formatMoney(job.quotedPriceCents as Cents, LOCALE),
       hint: t("ownerJob.priceHint"),
     });
+  }
+  if (job.taxBasisPoints != null) {
+    rows.push({ key: "tax", label: t("priced.tax"), value: rateLine(job.taxBasisPoints) });
   }
   rows.push({
     key: "techShare",

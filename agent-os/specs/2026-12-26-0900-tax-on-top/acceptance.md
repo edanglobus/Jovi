@@ -53,11 +53,11 @@ Each line becomes one test.
 
 ## Phone (B720)
 
-- [ ] Given a saved rate, when New job opens, then Tax starts with it; a changed or emptied one is sent
-- [ ] Given a job with a rate, when the close form opens, then Tax starts with it, else with the saved one
-- [ ] Given an amount and a rate, then the form says the tax and what the customer pays, from the preview
-- [ ] Given "101" or "abc", then nothing is sent and the field says what to type
-- [ ] Given a done job with tax, then Money shows the price, the tax and the total; without tax it is as before
-- [ ] Given Settings, then the owner can choose who keeps the tax
-- [ ] Given a job with a rate, then the owner sees it on the job, open or done
-- [ ] Given a job with a rate, then a new estimate starts with it
+- [x] Given a saved rate, when New job opens, then Tax starts with it; a changed or emptied one is sent
+- [x] Given a job with a rate, when the close form opens, then Tax starts with it, else with the saved one
+- [x] Given an amount and a rate, then the form says the tax and what the customer pays, from the preview
+- [x] Given "101" or "abc", then nothing is sent and the field says what to type
+- [x] Given a done job with tax, then Money shows the price, the tax and the total; without tax it is as before
+- [x] Given Settings, then the owner can choose who keeps the tax
+- [x] Given a job with a rate, then the owner sees it on the job, open or done
+- [x] Given a job with a rate, then a new estimate starts with it

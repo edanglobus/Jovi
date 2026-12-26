@@ -4,7 +4,7 @@ import { type Cents, formatMoney } from "@jovi/shared";
 import { Button, Dialog, FormNote, GroupCard, Input, SheetPage } from "@jovi/ui";
 import { errorMessage, t } from "../../../i18n";
 import { useLockedSheetInsets } from "../../shell";
-import { amountCents, emailProblem } from "../close-form";
+import { customerPays, emailProblem } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
 import type { CloseMode } from "../routes";
 import { PhotoRow, photoWaitsNote } from "./ClosePhoto";
@@ -56,7 +56,13 @@ function Done({ page }: { page: ClosePage }) {
   const waits = photoWaitsNote(page);
   return (
     <>
-      <PaidCard form={form} techName={page.techName} disabled={sending} onChange={setForm} />
+      <PaidCard
+        form={form}
+        tax={page.tax}
+        techName={page.techName}
+        disabled={sending}
+        onChange={setForm}
+      />
       <GroupCard>
         <PartsRow page={page} />
         <PhotoRow page={page} />
@@ -115,9 +121,9 @@ function Footer({
   onBack: () => void;
 }) {
   const problem = problemOf(page);
-  const { amountText } = page.form;
-  const amount = formatMoney(amountCents(amountText) as Cents);
-  const label = amountText ? t("close.sendAmount", { amount }) : t("close.send");
+  const { filled } = page;
+  const amount = formatMoney(customerPays(filled) as Cents);
+  const label = filled.amountText ? t("close.sendAmount", { amount }) : t("close.send");
   return (
     <>
       {problem ? (

@@ -360,6 +360,24 @@ describe("Past job Money card (B316)", () => {
     ]);
   });
 
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)
+  it("Given a job closed with tax, then the price, the tax and the total show, and the business's side has the tax; at 0 it is as before", () => {
+    const parts = { partsByTechCents: 0, techCutCents: 5250, businessCutCents: 9750 };
+
+    const rows = moneyRows(money({ ...parts, taxBasisPoints: 825, taxCents: 1238 }));
+
+    expect(rows.map(({ label, value }) => `${label} ${value}`)).toEqual([
+      "Price $150.00",
+      "Tax 8.25% $12.38",
+      "Collected · cash $162.38",
+      "Dani's share (35%) $52.50",
+      "Bright Home's share (65%) and the tax $109.88",
+    ]);
+    expect(moneyRows(money({ ...parts, taxBasisPoints: null, taxCents: 0 }))).toEqual(
+      moneyRows(money(parts)),
+    );
+  });
+
   it("Given no parts, when the card shows, then there is no parts row", () => {
     const answer = money({
       partsByTechCents: 0,

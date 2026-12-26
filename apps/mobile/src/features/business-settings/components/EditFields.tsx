@@ -109,6 +109,24 @@ export function ReviewsFields({ view, onChange }: FieldsProps<"reviews">) {
   );
 }
 
+/** Who keeps the tax (B720). */
+export function TaxFields({ view, onChange }: FieldsProps<"tax">) {
+  return (
+    <GroupCard role="radiogroup" aria-label={view.title}>
+      {view.keepers.map(({ techSharesTax, name, line, picked }) => (
+        <ListRow
+          key={name}
+          title={name}
+          line={line}
+          picked={picked}
+          disabled={view.locked}
+          onPress={() => onChange({ techSharesTax })}
+        />
+      ))}
+    </GroupCard>
+  );
+}
+
 export function ZoneFields({ view, onChange }: FieldsProps<"time-zone">) {
   return (
     <GroupCard role="radiogroup" aria-label={view.title}>
