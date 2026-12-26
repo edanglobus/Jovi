@@ -112,7 +112,7 @@ function Actions({
   );
 }
 
-/** Both sentences in one alert: `ReadNote` reads out only the first by itself. */
+/** Both sentences in one alert. */
 function AnswerNote(note: ComponentProps<typeof ReadNote>) {
   return (
     <View role="alert">
