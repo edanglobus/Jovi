@@ -341,6 +341,13 @@ export interface EmailRepo {
   context(userId: string, businessId: string, email: string): Promise<EmailContext>;
   /** With no caller (an outbox listener): the job's on_the_way event of this business. */
   onTheWayFacts(businessId: string, jobId: string, eventId: string): Promise<OnTheWayFacts>;
+  /** With no caller: how the last try of this move ended. The job says so while nobody was told (B686). */
+  settleOnTheWay(move: {
+    businessId: string;
+    jobId: string;
+    eventId: string;
+    told: boolean;
+  }): Promise<void>;
   /** The name of a live business, for the unsubscribe page. */
   unsubscribeTarget(businessId: string): Promise<UnsubscribeOutcome>;
   /** Adds the address to the business's list (once). */

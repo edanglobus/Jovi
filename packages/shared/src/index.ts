@@ -902,6 +902,7 @@ export {
   type FeedbackState,
   type FeedbackSteps,
 } from "./feedback-steps";
+export { firstNameOf } from "./first-name";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
@@ -993,6 +994,7 @@ export {
   type When,
   whenChoices,
 } from "./new-job";
+export { onTheWayText } from "./on-the-way-text";
 export {
   type BusinessActions,
   type PermissionKey,

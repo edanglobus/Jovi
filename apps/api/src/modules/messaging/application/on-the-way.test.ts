@@ -14,6 +14,7 @@ import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { createOutboxDeliverer } from "../../../platform/outbox";
 import { outsideTransaction } from "../../../platform/outside-transaction";
 import { createTestEmailCap } from "../../../platform/testing";
+import { TryLater } from "../../../platform/try-later";
 import { createMessagingModule, readUnsubscribeToken, subscribeMessaging } from "../index";
 
 type EmailFailReason = "rejected" | "not_allowed" | "unavailable";
@@ -110,11 +111,19 @@ function setup({
   facts = sendFacts() as Record<string, unknown>,
   emailFails,
   dbFails = false,
+  markFails = false,
+  isDayFull = false,
+  isQuotaUsedUp = false,
   logoUrl = fakeLogoUrl,
 }: {
   facts?: Record<string, unknown>;
   emailFails?: EmailFailReason;
   dbFails?: boolean;
+  /** B686: messaging.settle_on_the_way throws. */
+  markFails?: boolean;
+  /** The day's emails of this business are used up: ours (B467) or the provider's (B526). */
+  isDayFull?: boolean;
+  isQuotaUsedUp?: boolean;
   /** B148: the files module's logoUrl door; null when the logo reader is `off`. */
   logoUrl?: (businessId: string, logoId: string) => string | null;
 } = {}) {
@@ -126,6 +135,7 @@ function setup({
       return rows;
     }
     if (text.includes("event_delivered") || text.includes("event_failed")) return [];
+    if (text.includes("settle_on_the_way") && markFails) throw new Error("db down");
     if (text.includes("on_the_way_email")) {
       if (dbFails) throw new Error("db down");
       return [{ answer: facts }];
@@ -135,16 +145,22 @@ function setup({
   const sent: SentEmail[] = [];
   const email = outsideTransaction("email", {
     async send(message: SentEmail) {
+      if (isQuotaUsedUp) throw new TryLater(new Date("2026-12-20T00:01:00.000Z"));
       if (emailFails) throw emailSendFailed(emailFails);
       sent.push(structuredClone(message));
       return { providerMessageId: `fake-${sent.length}` };
     },
   });
+  const emailCap = createTestEmailCap();
+  const useUpTheDay = async () => {
+    for (let i = 0; isDayFull && i < 40; i += 1)
+      await emailCap.take({ kind: "on_the_way", businessId: BUSINESS, key: `earlier-${i}` });
+  };
   const lines: LogLine[] = [];
   const logger = recordingLogger(lines);
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
-    emailCap: createTestEmailCap(),
+    emailCap,
     db,
     push: { send: async () => undefined },
     logger,
@@ -174,7 +190,9 @@ function setup({
   const marked = (step: "event_delivered" | "event_failed") =>
     db.calls.filter((call) => call.text.includes(step)).length;
   const factCalls = () => db.calls.filter((call) => call.text.includes("on_the_way_email"));
-  return { sent, lines, reporter, bus, deliver, marked, factCalls };
+  /** Every settle call (B686). */
+  const settles = () => db.calls.filter((call) => call.text.includes("settle_on_the_way"));
+  return { sent, lines, reporter, bus, deliver, marked, factCalls, settles, useUpTheDay };
 }
 
 const footerOf = (name: string, url: string) =>
@@ -538,4 +556,133 @@ describe("The on-the-way email logo (B148)", () => {
 
     expect(JSON.stringify(lines)).not.toContain("/logo/");
   });
+});
+
+// B686: after each try the listener says if the customer was told (messaging.settle_on_the_way). The
+// SQL rules are in supabase/tests/customer_not_told.sql.
+// Spec: agent-os/specs/2026-12-26-0012-customer-not-told
+type World = NonNullable<Parameters<typeof setup>[0]>;
+
+const UNTOLD = [BUSINESS, JOB, EVENT, false];
+const TOLD = [BUSINESS, JOB, EVENT, true];
+
+/** JSON leaves an error's words out; a log line has them. */
+const withErrors = (_key: string, value: unknown) =>
+  value instanceof Error ? { ...value, message: value.message, stack: value.stack } : value;
+
+async function listener(world: World = {}) {
+  const { bus, settles, useUpTheDay, sent, lines, reporter } = setup(world);
+  await useUpTheDay();
+  return {
+    sent,
+    /** Runs the listener once; gives what it threw, so the outbox would try again, or null. */
+    run: (): Promise<unknown> =>
+      bus.publish(onTheWay()).then(
+        () => null,
+        (error: unknown) => error,
+      ),
+    /** Every settle call, each as [business, job, event, told]. */
+    marks: () => settles().map((call) => call.params),
+    markCallers: () => settles().map((call) => call.userId),
+    written: () => JSON.stringify([lines, reporter.captured], withErrors),
+  };
+}
+
+const NOT_SENT: [string, World][] = [
+  ["no email", { facts: skipped("no_email") }],
+  ["an unsubscribed customer", { facts: sendFacts({ suppressed: true }) }],
+  ["no postal address", { facts: sendFacts({ address: null }) }],
+];
+const GIVEN_UP: [string, World][] = [
+  ["our day's limit", { isDayFull: true }],
+  ["the provider's day limit", { isQuotaUsedUp: true }],
+  ["a refused email (rejected)", { emailFails: "rejected" }],
+  ["a refused email (not_allowed)", { emailFails: "not_allowed" }],
+];
+const DOWN: World = { emailFails: "unavailable" };
+
+describe("the customer got no message: the on the way listener (B686)", () => {
+  it.each(NOT_SENT)(
+    "Given no email, an unsubscribed customer or no postal address (%s), when the listener runs, then the move is marked untold and nothing is sent",
+    async (_what, world) => {
+      const { run, marks, markCallers, sent } = await listener(world);
+
+      const thrown = await run();
+
+      expect(marks()).toEqual([UNTOLD]);
+      expect(markCallers()).toEqual(["system"]);
+      expect(sent).toEqual([]);
+      expect(thrown).toBeNull();
+    },
+  );
+
+  it.each(GIVEN_UP)(
+    "Given the day's limit (ours or the provider's), or the provider refused the email (%s), then the move is marked untold and it is not tried again",
+    async (_what, world) => {
+      const { run, marks, sent } = await listener(world);
+
+      const thrown = await run();
+
+      expect(marks()).toEqual([UNTOLD]);
+      expect(sent).toEqual([]);
+      expect(thrown).toBeNull();
+    },
+  );
+
+  it.each([
+    ["the mark is saved", DOWN],
+    ["the mark fails", { ...DOWN, markFails: true }],
+  ])(
+    "Given the provider is down, then the move is marked untold and the first error is thrown, so the outbox tries again; also when the mark fails (%s)",
+    async (_what, world) => {
+      const { run, marks } = await listener(world);
+
+      const thrown = await run();
+
+      expect(marks()).toEqual([UNTOLD]);
+      expect(thrown).toMatchObject({ name: "EmailSendFailed", reason: "unavailable" });
+    },
+  );
+
+  it("Given a try that gets through, then the move is marked told", async () => {
+    const { run, marks, sent } = await listener();
+
+    const thrown = await run();
+
+    expect(sent).toHaveLength(1);
+    expect(marks()).toEqual([TOLD]);
+    expect(thrown).toBeNull();
+  });
+
+  it.each(["not_found", "not_on_the_way"])(
+    "Given a job that is gone or not on the way any more (%s), then nothing is marked",
+    async (reason) => {
+      const { run, marks, sent } = await listener({ facts: skipped(reason) });
+
+      const thrown = await run();
+
+      expect(marks()).toEqual([]);
+      expect(sent).toEqual([]);
+      expect(thrown).toBeNull();
+    },
+  );
+
+  it.each([
+    ...NOT_SENT,
+    ...GIVEN_UP,
+    ["the provider down", DOWN],
+    ["a failed mark", { ...DOWN, markFails: true }],
+    ["a sent email", {}],
+  ] as [string, World][])(
+    "Given any of these (%s), then no log line has the customer's name, email or phone",
+    async (_what, world) => {
+      const { run, marks, written } = await listener(world);
+
+      await run();
+
+      expect(marks()).toHaveLength(1);
+      for (const secret of [CARLA, "Carla", "+1512"])
+        expect(written(), secret).not.toContain(secret);
+    },
+  );
 });

@@ -1,5 +1,6 @@
 // Postgres side of EmailRepo: messaging.email_context, unsubscribe_target and unsubscribe_email
-// (migration 20261215213000, B125), on_the_way_email (20261219091000, B128).
+// (migration 20261215213000, B125), on_the_way_email (20261219091000, B128),
+// settle_on_the_way (20261226190000, B686).
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type {
@@ -75,6 +76,15 @@ export function createEmailRepo(db: Db): EmailRepo {
           [businessId, jobId, eventId],
         );
         return onTheWayAnswer.parse(row?.answer);
+      }),
+    settleOnTheWay: ({ businessId, jobId, eventId, told }) =>
+      db.asSystem(async (query) => {
+        await query("select messaging.settle_on_the_way($1, $2, $3, $4)", [
+          businessId,
+          jobId,
+          eventId,
+          told,
+        ]);
       }),
     unsubscribeTarget: (businessId) =>
       db.asSystem(async (query) => {

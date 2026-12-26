@@ -1,7 +1,7 @@
 // What a step of the invite form shows (B479, design/v4/invite-tech/web-invite.png and
 // web-invite-ready.png): no head, no buttons and no width of its own, so Team's side panel and
 // setup's page each draw around it.
-import { INVITE_CHANNELS, INVITE_NAME_MAX } from "@jovi/shared";
+import { firstNameOf, INVITE_CHANNELS, INVITE_NAME_MAX } from "@jovi/shared";
 import {
   DrawerActions,
   DrawerField,
@@ -16,7 +16,6 @@ import {
 } from "@jovi/ui/web";
 import type { CSSProperties } from "react";
 import { t } from "../../i18n";
-import { firstNameOf } from "./first-name";
 import { messageText } from "./invite";
 import { ShareChoices } from "./ShareChoices";
 import { muted, text } from "./styles";
