@@ -18,6 +18,7 @@ import { jobsRoute } from "./routes/jobs";
 import { joinRoute } from "./routes/join";
 import { logInRoute } from "./routes/log-in";
 import { moneyRoute } from "./routes/money";
+import { moneyToSettleRoute } from "./routes/money-to-settle";
 import { notFoundRoute } from "./routes/not-found";
 import { privacyRoute } from "./routes/privacy";
 import { rootRoute } from "./routes/root";
@@ -44,6 +45,7 @@ export const routeTree = rootRoute.addChildren([
     jobInvoiceRoute,
     customersRoute,
     moneyRoute,
+    moneyToSettleRoute,
     insightsRoute,
     insightsCompareRoute,
     insightsCustomersRoute,

@@ -13,6 +13,7 @@ import { SettlementDrawer } from "../components/SettlementDrawer";
 import { SettlementHistory } from "../components/SettlementHistory";
 import { SettleUpTable } from "../components/SettleUpTable";
 import { TechDrawer } from "../components/TechDrawer";
+import { ToSettleRow } from "../components/ToSettleRow";
 import { type MoneyView, useMoney } from "../hooks/use-money";
 import { techLabel } from "../money";
 import { moneySearch } from "../url";
@@ -65,6 +66,7 @@ function Body({ view, isPanelOpen }: { view: MoneyView; isPanelOpen: boolean }) 
       <MissedSettleUp view={view} />
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xxl)" }}>
         <OwesStrip balances={balances} />
+        <ToSettleRow list={view.toSettle} />
         <SettleUpTable
           balances={balances}
           settlements={view.history.settlements}

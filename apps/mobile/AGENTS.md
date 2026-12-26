@@ -47,6 +47,9 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
+- Jobs to settle (B670, `features/money`, `app/jobs-to-settle/[businessId]`): the key is `jobsToSettleKey`; whatever closes a balance
+  or an invoice reads it again. Settle up is Money's own desk (`use-settle.ts`), one for the whole app: a test signs in after it
+  starts, or the desk keeps the last test's query client. `MarkPaidSheet` is here until it joins the one in `features/invoices`
 
 ## Today (B352, `features/today`)
 

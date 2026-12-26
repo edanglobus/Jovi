@@ -626,13 +626,21 @@ function page(root: Root) {
     all()
       .filter((node) => node.type === type)
       .map((node) => node.props);
-  const chips = () =>
-    parts("ChoiceChips").flatMap(({ choices, onPick }) =>
+  /** The choices of a form field and of a filter row. */
+  const chips = () => [
+    ...parts("FilterChips").flatMap(({ chips: filters, onPress }) =>
+      (filters as { label: string; id: string }[]).map(({ label, id }) => ({
+        label,
+        pick: () => (onPress as (id: string) => void)(id),
+      })),
+    ),
+    ...parts("ChoiceChips").flatMap(({ choices, onPick }) =>
       (choices as { label: string; value: string }[]).map(({ label, value }) => ({
         label,
         pick: () => (onPick as (value: string) => void)(value),
       })),
-    );
+    ),
+  ];
   return {
     /** Every part on screen, the inner ones first, for what the words don't say. */
     all,

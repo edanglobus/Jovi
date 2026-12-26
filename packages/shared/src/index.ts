@@ -964,6 +964,14 @@ export {
   onePage,
   spanOf,
 } from "./jobs-table";
+export {
+  isAllSettled,
+  isLateToPay,
+  type SettleListSide,
+  settleGroupJobs,
+  settleGroupsOf,
+  settleListSides,
+} from "./jobs-to-settle";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { directionsUrl } from "./maps";

@@ -308,6 +308,10 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   search `year` (`archiveYear`), a row per month that opens `/insights?month=…`, vs prev. by
   `difference`. No month with a job (`archiveEmpty`, B215): design 07 Empty, no years or table.
   Money's Look back links to it. Logic in `archive.ts`; `ArchivePanel` is the page without hooks
+- Jobs to settle (B670, `/money/to-settle`, `JobsToSettlePage` in `features/money`): every job with open money, customers first,
+  then a band per tech. The API counts and sums (`GET /v1/jobs-to-settle`). Its key starts with `["jobs"]`, so each job action
+  and Mark paid read it again; a settle-up does it by `readSettledAgain`. Order, sides and "2 jobs, then more" are in
+  `@jovi/shared` (`jobs-to-settle.ts`), shared with the phone
 - `src/features/money/`: `/money`, balances and settle-ups (B102, v4 B347): Techs owe you / You owe
   (`StatStrip`), the Settle up table with a row per tech from `/v1/balances` (first business with
   `balance.view_all`), Look back (links to Insights, only when it shows the same business), and the
@@ -333,6 +337,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/money?settle=<techId>` opens that tech's confirm step and `?questions=open` the questions drawer
   (B346, `url.ts`, `hooks/use-url-drawer.ts`), once per URL, after a read of this visit
   has ended (`readEnded`: `!isFetching` is also true while a read is paused), sending nothing;
+  `?tech=<techId>` opens that tech's balance, read only (B670);
   `&business=<id>` of another business, or not an id, opens nothing;
   closing drops them
 - `src/features/new-job/`: New job (B380, `design/v4/side-panel/web-new-job.png`), the short form in the

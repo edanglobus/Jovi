@@ -542,6 +542,43 @@ describe("@jovi/ui/web DataTable groups", () => {
       none.done();
     });
 
+    it.each([1024, 390])(
+      "Given a group with a note, a button and more at %i px, then the note is by the title, the button is named and works, and more is under the rows; with a button it shows with no rows",
+      (width) => {
+        setWindowWidth(width);
+        const onSelect = vi.fn();
+        const action = { label: "Settle up", name: "Settle up with Dani", onSelect };
+        const view = mount(
+          <DataTable
+            {...shared}
+            card={card}
+            groups={[
+              {
+                id: "dani",
+                title: "Dani owes $310.00",
+                note: "6 jobs",
+                action,
+                more: <p>4 more jobs</p>,
+                rows: jobs.slice(0, 2),
+              },
+              { id: "sam", title: "Sam owes $5.00", action, rows: [] },
+            ]}
+          />,
+        );
+        const title = leaf(view.host, "Dani owes $310.00");
+        const note = leaf(view.host, "6 jobs");
+        const more = leaf(view.host, "4 more jobs");
+
+        act(() => buttonNamed(view.host, "Settle up with Dani").click());
+
+        expect(onSelect).toHaveBeenCalledTimes(1);
+        expect(title?.parentElement).toBe(note?.parentElement);
+        expect(isBefore(leaf(view.host, "#1002"), more)).toBe(true);
+        expect(isBefore(more, leaf(view.host, "Sam owes $5.00"))).toBe(true);
+        view.done();
+      },
+    );
+
     it("Given groups with more than 10 rows, then every row shows and there is no Previous or Next", () => {
       const view = mount(<DataTable {...shared} groups={longGroups} />);
 

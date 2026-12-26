@@ -8,6 +8,7 @@ import { randomUUID } from "expo-crypto";
 import { useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useSyncExternalStore } from "react";
 import { api, sessionStore } from "../../auth";
+import { jobsToSettleKey } from "../jobs-to-settle";
 import { ledgerLinesKey } from "../ledger-lines";
 import { balancesKey } from "../owner-balances";
 import { settleDesk } from "../settle";
@@ -29,6 +30,7 @@ export function useSettle(ask: { userId: string; businessId: string; techId?: st
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: balancesKey(businessId) }),
           queryClient.invalidateQueries({ queryKey: ledgerLinesKey(businessId, techId) }),
+          queryClient.invalidateQueries({ queryKey: jobsToSettleKey(businessId) }),
         ]);
       },
       haptic,

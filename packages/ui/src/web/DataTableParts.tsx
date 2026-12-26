@@ -6,6 +6,7 @@ import type {
   DataTableAction,
   DataTableLoadMore,
   DataTableRowOpen,
+  DataTableSection,
   DataTableTotals,
 } from "./data-table-types";
 
@@ -89,14 +90,29 @@ export function ActionButton({ action }: { action: DataTableAction }) {
   );
 }
 
-/** A group's title and total. The caller gives the 48 px band around it. */
-export function BandText({ title, total }: { title: string; total?: string | undefined }) {
+/** A group's title, note, total and button. The caller gives the 48 px band around it. */
+export function BandText<Row extends object>({
+  section: { title, note, total, action },
+}: {
+  section: DataTableSection<Row>;
+}) {
+  const end = "text-[13px] font-[500] leading-5 text-text-secondary tabular-nums";
+  const name = <span className="text-body font-[600] text-text-primary">{title}</span>;
   return (
     <span className="flex items-center justify-between gap-3">
-      <span className="text-body font-[600] text-text-primary">{title}</span>
-      {total ? (
-        <span className="text-[13px] font-[500] leading-5 text-text-secondary tabular-nums">
-          {total}
+      {note ? (
+        // With no room the note goes under the title.
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 wrap-anywhere">
+          {name}
+          <span className={end}>{note}</span>
+        </span>
+      ) : (
+        name
+      )}
+      {total ? <span className={end}>{total}</span> : null}
+      {action ? (
+        <span className="shrink-0 font-[400]">
+          <ActionButton action={action} />
         </span>
       ) : null}
     </span>

@@ -1,0 +1,144 @@
+// The groups of the jobs to settle (design v4 phone-12): customers with Mark paid, then each tech with
+// Settle up on the band. 2 jobs show, then "4 more jobs".
+import { type SettleGroup, settleGroupJobs, tokens } from "@jovi/shared";
+import { Button, GroupCard, ListRow, TextLink } from "@jovi/ui";
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { t } from "../../../i18n";
+import {
+  type SettleGroupView,
+  type SettleJobView,
+  type SettleLook,
+  settleGroupView,
+  settleJobView,
+} from "../jobs-to-settle";
+import type { InvoiceToPay } from "../mark-paid";
+
+type Acts = {
+  /** False on a saved list: its buttons are off. */
+  canSend: boolean;
+  onSettleUp: (tech: NonNullable<SettleGroupView["settle"]>) => void;
+  onMarkPaid: (invoice: InvoiceToPay) => void;
+  /** A tech's own page, for the jobs past what the API sends. */
+  onTech: (techId: string) => void;
+};
+
+export function SettleGroups({
+  groups,
+  look,
+  ...acts
+}: Acts & { groups: SettleGroup[]; look: SettleLook }) {
+  return groups.map((group) => (
+    <Group key={group.techId ?? group.kind} group={group} look={look} {...acts} />
+  ));
+}
+
+function Group({
+  group,
+  look,
+  canSend,
+  onSettleUp,
+  onMarkPaid,
+  onTech,
+}: Acts & { group: SettleGroup; look: SettleLook }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { title, line, amount, settle } = settleGroupView(group, look);
+  const { jobs, hidden, elsewhere } = settleGroupJobs(group, isOpen);
+  const { techId } = group;
+  const isCutOff = elsewhere > 0 && techId === null;
+  return (
+    <GroupCard
+      title={title}
+      line={line}
+      {...(amount !== undefined && { amount })}
+      hasBoxedAction
+      action={
+        settle ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={settle.spoken}
+            disabled={!canSend}
+            onPress={() => onSettleUp(settle)}
+          >
+            {t("money.owner.settleUp")}
+          </Button>
+        ) : undefined
+      }
+      // The phone has no list of every unpaid invoice yet.
+      {...(isCutOff && { note: t("money.toSettle.moreOnWeb", { count: elsewhere }) })}
+    >
+      {jobs.map((job) => (
+        <JobRow
+          key={job.jobId}
+          job={settleJobView(job, look)}
+          canSend={canSend}
+          onMarkPaid={onMarkPaid}
+        />
+      ))}
+      {hidden > 0 ? <More count={hidden} onPress={() => setIsOpen(true)} /> : null}
+      {elsewhere > 0 && techId !== null ? (
+        <More count={elsewhere} onPress={() => onTech(techId)} />
+      ) : null}
+    </GroupCard>
+  );
+}
+
+function More({ count, onPress }: { count: number; onPress: () => void }) {
+  return (
+    <View style={styles.more}>
+      <TextLink onPress={onPress}>{t("money.toSettle.more", { count })}</TextLink>
+    </View>
+  );
+}
+
+function JobRow({
+  job,
+  canSend,
+  onMarkPaid,
+}: {
+  job: SettleJobView;
+  canSend: boolean;
+  onMarkPaid: Acts["onMarkPaid"];
+}) {
+  const { title, line, isLate, amount, invoice } = job;
+  return (
+    <ListRow
+      title={title}
+      line={line}
+      tone={isLate ? "warning" : "neutral"}
+      end={
+        invoice ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={t("money.markPaid.for", { name: title })}
+            disabled={!canSend}
+            onPress={() => onMarkPaid(invoice)}
+          >
+            {t("money.markPaid.button")}
+          </Button>
+        ) : amount ? (
+          <View style={styles.end}>
+            <Text style={styles.amount}>{amount.text}</Text>
+            {amount.owes ? <Text style={styles.owes}>{amount.owes}</Text> : null}
+          </View>
+        ) : null
+      }
+    />
+  );
+}
+
+const { text } = tokens.color.semantic;
+
+const styles = StyleSheet.create({
+  more: { alignItems: "center", paddingVertical: tokens.space[3] },
+  end: { alignItems: "flex-end" },
+  amount: {
+    ...tokens.text.body,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+    color: text.primary,
+  },
+  owes: { ...tokens.text.bodySmall, color: text.tertiary },
+});

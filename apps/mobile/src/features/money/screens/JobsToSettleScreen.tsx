@@ -1,0 +1,134 @@
+// Jobs to settle in one business (B670, design v4 phone-12, phone-13): who owes what, by customers and
+// by tech. Words and states come from ../jobs-to-settle.ts.
+import {
+  isAllSettled,
+  type JobsToSettle,
+  type SettleListSide,
+  settleGroupsOf,
+  settleListSides,
+  tokens,
+} from "@jovi/shared";
+import { EmptyRow, FilterChips, FormNote, GroupCard, TabPage } from "@jovi/ui";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { t } from "../../../i18n";
+import { useOffline, useSignedIn } from "../../auth";
+import { backOr, ReadNote, useBusinessTimeZone } from "../../shell";
+import { SettleConfirm } from "../components/SettleConfirm";
+import { SettleGroups } from "../components/SettleGroups";
+import { useJobsToSettle } from "../hooks/use-jobs-to-settle";
+import { useMarkPaid } from "../hooks/use-mark-paid";
+import { useSettle } from "../hooks/use-settle";
+import { type SettleLook, toSettleView } from "../jobs-to-settle";
+import { MarkPaidSheet } from "./MarkPaidSheet";
+
+export function JobsToSettleScreen() {
+  const signedIn = useSignedIn();
+  const { businessId = "" } = useLocalSearchParams<{ businessId?: string }>();
+  const actions = signedIn?.businesses[businessId] ?? [];
+  const { top, bottom } = useSafeAreaInsets();
+  return (
+    <TabPage
+      title={t("money.toSettle.title")}
+      subtitle={t("money.toSettle.subtitle")}
+      back={{ label: t("money.toSettle.back"), onPress: () => backOr("/money") }}
+      topInset={top}
+    >
+      <ScrollView
+        contentContainerStyle={{ gap: tokens.space[4], paddingBottom: bottom + tokens.space[6] }}
+      >
+        {signedIn && actions.includes("balance.view_all") ? (
+          // The key: another person or business starts clean.
+          <ToSettle
+            key={`${signedIn.userId}/${businessId}`}
+            userId={signedIn.userId}
+            businessId={businessId}
+            actions={actions}
+          />
+        ) : (
+          <ReadNote text={t("money.toSettle.refused")} />
+        )}
+      </ScrollView>
+    </TabPage>
+  );
+}
+
+type Place = { userId: string; businessId: string };
+
+function ToSettle({ actions, ...place }: Place & { actions: readonly string[] }) {
+  const { query, errorCode } = useJobsToSettle(place.businessId);
+  const { data, isPending, dataUpdatedAt } = query;
+  const timeZone = useBusinessTimeZone(place.businessId);
+  const offline = useOffline();
+  const look = { timeZone, now: new Date(), actions };
+  const view = toSettleView({ data, isPending, dataUpdatedAt, errorCode }, offline, look);
+  const retry = { label: t("money.retry"), onPress: () => void query.refetch() };
+  if (view.state === "waiting") {
+    return <ReadNote text={view.message} {...(view.canRetry && { retry })} />;
+  }
+  return (
+    <>
+      {view.saved ? <ReadNote text={view.saved} retry={retry} /> : null}
+      {/* On its own, so a refusal also drops an open sheet with its number and amount. */}
+      <List list={view.list} look={look} canSend={view.canSend} {...place} />
+    </>
+  );
+}
+
+function List({
+  list,
+  look,
+  canSend,
+  userId,
+  businessId,
+}: Place & { list: JobsToSettle; look: SettleLook; canSend: boolean }) {
+  const router = useRouter();
+  const [side, setSide] = useState<SettleListSide>("all");
+  const settle = useSettle({ userId, businessId });
+  const markPaid = useMarkPaid(businessId);
+  const { note } = markPaid;
+  const sides = settleListSides(list);
+  return (
+    <>
+      {settle.note ? <FormNote tone="error">{settle.note}</FormNote> : null}
+      {note ? (
+        <FormNote announce tone={note.isError ? "error" : "neutral"}>
+          {note.text}
+        </FormNote>
+      ) : null}
+      {isAllSettled(list) ? (
+        <GroupCard>
+          <EmptyRow
+            tone="done"
+            title={t("money.toSettle.allSettled")}
+            body={t("money.toSettle.allSettledBody")}
+          />
+        </GroupCard>
+      ) : (
+        <>
+          <FilterChips
+            label={t("money.toSettle.filter")}
+            chips={sides.map((id) => ({
+              id,
+              label: t(`money.toSettle.side.${id}`, { count: list.counts[id] }),
+              on: id === side,
+            }))}
+            onPress={(id) => setSide(sides.find((one) => one === id) ?? "all")}
+          />
+          <SettleGroups
+            groups={settleGroupsOf(list, side)}
+            look={look}
+            canSend={canSend}
+            onSettleUp={settle.open}
+            onMarkPaid={markPaid.open}
+            onTech={(techId) => router.push(`/balances/${businessId}/${techId}`)}
+          />
+        </>
+      )}
+      <SettleConfirm settle={settle} />
+      <MarkPaidSheet markPaid={markPaid} />
+    </>
+  );
+}

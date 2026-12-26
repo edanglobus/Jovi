@@ -29,24 +29,25 @@ export function DataTableCards<Row extends object>({
 }: DataTableCardsProps<Row>) {
   return sections.map((section) => {
     // A plain list with no rows would be an empty box.
-    if (section.rows.length === 0) return null;
-    const list = (
-      <ul
-        aria-label={section.title === undefined ? label : undefined}
-        className="m-0 list-none p-0 font-sans"
-      >
-        {section.rows.map(({ id, row }) => (
-          <CardRow
-            key={id}
-            row={row}
-            content={card(row)}
-            isOpen={rowOpen?.openId === id}
-            rowOpen={opening(rowOpen, row)}
-            rowAction={rowAction}
-          />
-        ))}
-      </ul>
-    );
+    if (section.rows.length === 0 && !section.action) return null;
+    const list =
+      section.rows.length === 0 ? null : (
+        <ul
+          aria-label={section.title === undefined ? label : undefined}
+          className="m-0 list-none p-0 font-sans"
+        >
+          {section.rows.map(({ id, row }) => (
+            <CardRow
+              key={id}
+              row={row}
+              content={card(row)}
+              isOpen={rowOpen?.openId === id}
+              rowOpen={opening(rowOpen, row)}
+              rowAction={rowAction}
+            />
+          ))}
+        </ul>
+      );
     if (section.title === undefined) {
       return (
         <div key={section.id} className={CARD}>
@@ -56,10 +57,15 @@ export function DataTableCards<Row extends object>({
     }
     return (
       <section key={section.id} aria-label={section.title} className={CARD}>
-        <div className="box-border flex h-12 flex-col justify-center border-b border-border-default bg-bg-selected px-3.5 font-sans">
-          <BandText title={section.title} total={section.total} />
+        <div className="box-border flex min-h-12 flex-col justify-center border-b border-border-default bg-bg-selected px-3.5 py-2 font-sans last:border-b-0">
+          <BandText section={section} />
         </div>
         {list}
+        {section.more ? (
+          <div className="flex h-12 items-center justify-center border-t border-border-default font-sans">
+            {section.more}
+          </div>
+        ) : null}
       </section>
     );
   });
