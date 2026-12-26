@@ -18,6 +18,7 @@ import {
   useOpenNewJob,
 } from "../../ui";
 import { ComingUp } from "../components/ComingUp";
+import { DoNowCheck } from "../components/DoNow";
 import { GetStartedCard } from "../components/GetStartedCard";
 import { NeedsYou } from "../components/NeedsYou";
 import { Schedule } from "../components/Schedule";
@@ -26,9 +27,10 @@ import { bannerState, streetJobs } from "../dashboard";
 import { stepOpens } from "../get-started";
 import { useAssigning } from "../hooks/use-assigning";
 import { type DashboardData, useDashboard } from "../hooks/use-dashboard";
+import { useDoNow } from "../hooks/use-do-now";
 import { useGetStarted } from "../hooks/use-get-started";
 import { type OpenTodayJob, useTodayJob } from "../hooks/use-today-job";
-import { dayStats, greeting, jobDay, subtitle } from "../today";
+import { dayStats, greeting, jobDay, type NowJob, subtitle } from "../today";
 
 /** The day in one line, Needs you by Your techs, then the schedule and the days after it. */
 function TodayBody({
@@ -37,6 +39,7 @@ function TodayBody({
   now,
   onAssign,
   onOpenJob,
+  onDoNow,
   onFirstJob,
 }: {
   board: Board;
@@ -44,6 +47,7 @@ function TodayBody({
   now: Date;
   onAssign: (job: BoardJob) => void;
   onOpenJob: OpenTodayJob;
+  onDoNow: (job: NowJob) => void;
   /** The business has no job at all: opens New job. */
   onFirstJob: (() => void) | null;
 }) {
@@ -73,12 +77,14 @@ function TodayBody({
         schedule={data.schedule}
         now={now}
         canClose={data.can.close}
+        rights={data.can.now}
         onOpenJob={onOpenJob}
+        onDoNow={onDoNow}
         onRetry={data.retrySchedule}
         canAdd={data.can.create}
         onFirstJob={onFirstJob}
       />
-      <ComingUp board={board} onOpenJob={onOpenJob} />
+      <ComingUp board={board} rights={data.can.now} onOpenJob={onOpenJob} onDoNow={onDoNow} />
     </div>
   );
 }
@@ -124,6 +130,7 @@ export function DashboardPage() {
   // Outside the shell there is no drawer, so nothing that opens it.
   const newOwner = data.newOwner && openNewJob !== null;
   const assigning = useAssigning(board ? data.businessId : null, data.can.assign);
+  const doNow = useDoNow(board ? data.businessId : null);
   const { side, onOpenJob } = useTodayJob(data.businessId, board, data.schedule);
   if (!board || data.businessId === null) {
     return (
@@ -186,10 +193,12 @@ export function DashboardPage() {
             now={now}
             onAssign={onAssign}
             onOpenJob={onOpen}
+            onDoNow={doNow.onOpen}
             onFirstJob={newOwner ? newJob : null}
           />
         </div>
       </div>
+      <DoNowCheck {...doNow} />
       <JobSide view={side} />
       {job ? (
         <AssignJob

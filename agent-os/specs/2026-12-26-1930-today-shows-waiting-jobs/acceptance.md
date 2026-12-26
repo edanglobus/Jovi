@@ -13,15 +13,15 @@ Each line becomes one test with the same words.
 
 ## Do it now in the API
 
-- [ ] Given the job's tech and an accepted job tomorrow, when they do it now, then it is planned for now, still accepted, and no one is told
-- [ ] Given an owner and Carlos's job tomorrow, when they do it now, then Carlos gets one `job_changed` notice
-- [ ] Given a job whose start passed, when it is done now, then nothing changes and no one is told
-- [ ] Given the tech has another job at this time, then 409 `tech_busy` with its id and nothing changes; with `allowOverlap` it is saved
-- [ ] Given a job that is not accepted, then 409 `illegal_status_change`
-- [ ] Given another tech holds the job now than the one sent, then 409 `job_tech_changed` and nothing changes
-- [ ] Given a tech, when they ask for another tech's job, then 404; another business's job, 404
-- [ ] Given neither `job.update_status` nor `job.create` with `job.view_all`, then 403
-- [ ] Given a real database, when a tech does their job now, then their schedule has it today
+- [x] Given the job's tech and an accepted job tomorrow, when they do it now, then it is planned for now, still accepted, and no one is told
+- [x] Given an owner and Carlos's job tomorrow, when they do it now, then Carlos gets one `job_changed` notice
+- [x] Given a job whose start passed, when it is done now, then nothing changes and no one is told
+- [x] Given the tech has another job at this time, then 409 `tech_busy` with its id and nothing changes; with `allowOverlap` it is saved
+- [x] Given a job that is not accepted, then 409 `illegal_status_change`
+- [x] Given another tech holds the job now than the one sent, then 409 `job_tech_changed` and nothing changes
+- [x] Given a tech, when they ask for another tech's job, then 404; another business's job, 404
+- [x] Given neither `job.update_status` nor both `job.create` and `job.view_all`, then 403
+- [x] Given a real database, when a tech does their job now, then their schedule has it today
 
 ## Today on the phone, owner
 
@@ -30,30 +30,31 @@ Each line becomes one test with the same words.
 - [x] Given a tech who left the job they reached open and set off to another one, then its row says "Arrived, Dani", also with no time set
 - [x] Given jobs after today, then Coming up lists each as "Tomorrow, 1:30 PM, Carlos" or "Tue, Dec 29, 1:30 PM, Carlos"; past the listed ones "2 more"
 - [x] Given none, then there is no Coming up card
-- [ ] Given a job later today or after it, then its row has Do it now; without the rights to it there is no button
-- [ ] Given a due job, then its row has no Do it now
+- [x] Given a job later today or after it, then its row has Do it now; without the rights to it there is no button
+- [x] Given a due job, then its row has no Do it now
 
 ## Today on the phone, tech
 
 - [x] Given jobs tomorrow and on Monday, then the first is the next job, and the other is under Coming up
-- [ ] Given a next job of another day, then it has Do it now
+- [x] Given a next job of another day, then it has Do it now
 - [x] Given a business with a board, then its jobs are not under the tech's own Coming up
 
 ## The dialog
 
-- [ ] Given Do it now is pressed, then the dialog names the planned day and time and, when someone else has the job, that they will be told; nothing is sent yet
-- [ ] Given Do it now in the dialog, then one call goes out, the dialog closes, and Today, the schedule, the calendar and Jobs are read again
-- [ ] Given `tech_busy`, then the dialog says the tech (or you) has another job now, and Do it anyway sends it with `allowOverlap`
-- [ ] Given no network or another failure, then the dialog stays with the words, and nothing is kept to send later
-- [ ] Given the job moved on or has another tech, then the words say so and Today is read again
-- [ ] Given Keep the time, then nothing is sent
+- [x] Given Do it now is pressed, then the dialog names the planned day and time and, when someone else has the job, that they will be told; nothing is sent yet
+- [x] Given Do it now in the dialog, then one call goes out, the dialog closes, and Today, the schedule, the calendar and Jobs are read again
+- [x] Given `tech_busy`, then the dialog says the tech (or you) has another job now, and Do it anyway sends it with `allowOverlap`
+- [x] Given no network or another failure, then the dialog stays with the words, and nothing is kept to send later
+- [x] Given the job moved on or has another tech, then the words say so and Today is read again
+- [x] Given its dialog is open, when the lists are read again, then the job asked about stays the same
+- [x] Given Keep the time, then nothing is sent
 
 ## Web
 
 - [x] Given jobs after today, then Coming up shows under the schedule with the same rows; given none, no card
-- [ ] Given a job later today or after it, then its row has Do it now
+- [x] Given a job later today or after it, then its row has Do it now
 - [x] Given a row is pressed, then the job opens beside Today
-- [ ] Given Do it now, then the dialog works as on the phone
+- [x] Given Do it now, then the dialog works as on the phone
 
 ## Seen by eye
 

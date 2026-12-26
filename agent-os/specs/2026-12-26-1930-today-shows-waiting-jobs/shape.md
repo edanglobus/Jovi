@@ -34,10 +34,12 @@ The planned time becomes now. A short dialog asks first, as the customer's agree
 - New route `doJobNow`, not `editJob`: a tech may do it on their own job, and only this, never any other time
 - Who: the job's tech (`job.update_status`), or who may edit jobs (`job.create` and `job.view_all`)
 - Only a job that is `accepted`. The status does not move: On my way is still the person's own press, and only that emails the customer
-- Its start already passed: answers the job, changes and tells nothing (a second press)
+- `POST /v1/jobs/{jobId}/now` answers only `techNotified`: the app reads its lists again after every answer but `tech_busy`
+- Its start already passed: answers the same, changes and tells nothing (a second press)
 - Another job of that tech at this time: 409 `tech_busy`; the dialog turns to "Carlos has another job now", with Do it anyway
 - The tech gets the same `job_changed` notice as after an edit, unless the tech pressed it. The customer gets nothing
-- The app sends the tech it saw (`techId`): another tech now is 409 `job_tech_changed`, so nobody is told by mistake
+- The app sends the tech it saw (`techId`): another tech now is 409 `job_tech_changed`, so nobody is told by mistake.
+  The page holds the dialog, with the job as it was when pressed: a list read again under it never changes the question
 - No network: the dialog says so and stays. Nothing is kept to send later: "now" would be wrong by then
 
 ## API

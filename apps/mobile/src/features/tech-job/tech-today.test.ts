@@ -482,6 +482,37 @@ describe("coming up", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764).
+describe("Do it now on a tech's Today", () => {
+  const tomorrow = scheduled("d1", "09:00", { day: "2026-12-23" });
+  const monday = scheduled("d2", "13:30", { day: "2026-12-28" });
+
+  it("Given a next job of another day, then it has Do it now, and so has one under Coming up", async () => {
+    const day = await dayOf([tomorrow, monday]);
+
+    expect(day.next?.step).toBeNull();
+    expect(day.next?.now).toMatchObject({
+      id: tomorrow.id,
+      tech: null,
+      planned: "Wed, Dec 23, 9:00 AM",
+    });
+    expect(day.comingUp[0]?.now).toMatchObject({ id: monday.id, planned: "Mon, Dec 28, 1:30 PM" });
+  });
+
+  it("Given another job later today, then its row has Do it now", async () => {
+    const day = await dayOf([sarahs, lindas]);
+
+    expect(day.later[0]?.now).toMatchObject({ id: lindas.id, planned: "Tue, Dec 22, 1:30 PM" });
+  });
+
+  it("Given a next job of today, then it has On my way and no Do it now", async () => {
+    const day = await dayOf([sarahs]);
+
+    expect(day.next?.step?.to).toBe("on_the_way");
+    expect(day.next?.now).toBeNull();
+  });
+});
+
 describe("no network", () => {
   it('Given the saved schedule with no network, then the next job and later jobs show from it; with none, "You\'re offline" and Check connection', async () => {
     const { scheduleProblem } = await load();
