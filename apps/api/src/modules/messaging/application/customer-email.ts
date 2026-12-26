@@ -16,6 +16,8 @@ export interface CustomerEmail {
   subject: string;
   text: string;
   html?: string | undefined;
+  /** From `ReplyAddress`. Required, so a new kind of email can't forget it. */
+  replyTo: string | null;
   idempotencyKey?: string | undefined;
   attachments?: CustomerEmailMessage["attachments"];
 }
@@ -27,6 +29,9 @@ export type PreparedEmail =
 /** The files module's logo link (B148); null when the logo reader is off. Never logged. */
 export type LogoUrl = (businessId: string, logoId: string) => string | null;
 
+/** The owner's login email, where a customer's reply goes (B722); null: none. Never logged. */
+export type ReplyAddress = (businessId: string) => Promise<string | null>;
+
 /** The public web address the Privacy link opens on; null: no link (B325). */
 export type WebAddress = string | null;
 
@@ -36,6 +41,7 @@ interface Deps {
   unsubscribeUrl: (businessId: string, email: string) => string;
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
+  replyAddress: ReplyAddress;
 }
 
 /** The logo (48 px, alt "" as the name is next to it) and the business name in one row. */
@@ -87,6 +93,7 @@ export function composeCustomerEmail(
         : { html: header + email.html + htmlFooter(sender.name, sender.address, links) }),
       senderName: sender.name,
       unsubscribeUrl: url,
+      ...(email.replyTo === null ? {} : { replyTo: email.replyTo }),
       ...(email.idempotencyKey === undefined ? {} : { idempotencyKey: email.idempotencyKey }),
       ...(email.attachments === undefined ? {} : { attachments: email.attachments }),
     },
@@ -94,10 +101,14 @@ export function composeCustomerEmail(
 }
 
 export const prepareCustomerEmail =
-  ({ emails, ...links }: Deps) =>
-  async (userId: string, email: CustomerEmail): Promise<PreparedEmail> => {
+  ({ emails, replyAddress, ...links }: Deps) =>
+  async (userId: string, email: Omit<CustomerEmail, "replyTo">): Promise<PreparedEmail> => {
     const to = email.to.trim().toLowerCase();
     const context = await emails.context(userId, email.businessId, to);
     if (context.outcome === "not_found") return { outcome: "skipped", reason: "not_found" };
-    return composeCustomerEmail(context, email, links);
+    return composeCustomerEmail(
+      context,
+      { ...email, replyTo: await replyAddress(email.businessId) },
+      links,
+    );
   };

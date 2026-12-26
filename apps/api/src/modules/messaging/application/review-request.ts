@@ -15,10 +15,12 @@ import {
   composeCustomerEmail,
   type LogoUrl,
   notRetriedReason,
+  type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
 import type { EmailPort, ReviewRequestRepo } from "./ports";
+import { sendKey } from "./send-key";
 
 interface Deps {
   reviewRequests: ReviewRequestRepo;
@@ -29,6 +31,7 @@ interface Deps {
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
+  replyAddress: ReplyAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -51,6 +54,7 @@ export const sendReviewRequest =
     unsubscribeUrl,
     logoUrl,
     webAddress,
+    replyAddress,
     logger,
     errorReporter,
   }: Deps) =>
@@ -66,7 +70,7 @@ export const sendReviewRequest =
     const thanks = `Thanks again for choosing ${facts.name}.`;
     const ask = "If you have a minute, a Google review helps us a lot.";
     const link = reviewLink(facts.placeId);
-    const key = `review-request-${jobId}`;
+    const key = sendKey("review-request", jobId, facts.to);
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -76,6 +80,7 @@ export const sendReviewRequest =
         subject: `How did ${facts.name} do?`,
         text: [thanks, ask, `Leave a review: ${link}`].join("\n\n"),
         html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(ask)}</p><p><a href="${escapeHtml(link)}">Leave a review</a></p>`,
+        replyTo: await replyAddress(businessId),
         idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },
