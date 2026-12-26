@@ -60,14 +60,22 @@ export type ResolvedColors = {
   semantic: Record<string, string>;
 };
 
-/** Every color token resolved to hex, keyed by its Figma-style name. */
-export function resolveColors(files: unknown[]): ResolvedColors {
-  const tokens = flattenTokens(files);
-  const colors: ResolvedColors = { primitive: {}, semantic: {} };
+/** The colors under one group ("dark"), resolved to hex, by their Figma-style name. */
+export function colorsUnder(tokens: Map<string, Token>, group: string): Record<string, string> {
+  const colors: Record<string, string> = {};
   for (const [path, token] of tokens) {
-    const [tier, ...name] = path.split(".");
-    if (token.type !== "color" || (tier !== "primitive" && tier !== "semantic")) continue;
-    colors[tier][name.join("/")] = toHex(resolve(tokens, token.value) as ColorValue);
+    if (token.type !== "color" || !path.startsWith(`${group}.`)) continue;
+    const name = path.slice(group.length + 1).replaceAll(".", "/");
+    colors[name] = toHex(resolve(tokens, token.value) as ColorValue);
   }
   return colors;
+}
+
+/** Every primitive and semantic color. */
+export function resolveColors(files: unknown[]): ResolvedColors {
+  const tokens = flattenTokens(files);
+  return {
+    primitive: colorsUnder(tokens, "primitive"),
+    semantic: colorsUnder(tokens, "semantic"),
+  };
 }

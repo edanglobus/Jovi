@@ -8,7 +8,8 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./theme.css": "./src/theme.css"
+    "./theme.css": "./src/theme.css",
+    "./looks.css": "./src/looks.css"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
