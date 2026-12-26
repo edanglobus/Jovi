@@ -12,6 +12,7 @@ import {
   joinInvite,
   logInWithPassword,
   myLoginSchema,
+  previewInvite,
   refreshWebSession,
   sendSmsCode,
   startWebSession,
@@ -297,5 +298,35 @@ describe("login name contract (B483)", () => {
 
   it("Given an answer with `name`, when `myLoginSchema` (an installed phone app) reads it, then it gets the email and username", () => {
     expect(myLoginSchema.parse({ ...answer, name: "Avi Cohen" })).toEqual(answer);
+  });
+});
+
+describe("invite preview contract (B695)", () => {
+  const invite = {
+    businessName: "Key Pro",
+    invitedName: "Tia",
+    expiresAt: "2026-12-29T18:00:00.000Z",
+  };
+
+  it("Given an invite answer with no time zone (an older API) or a zone the device does not know, when the app reads it, then the zone is null and the names and the end stay", () => {
+    const { reads } = previewInvite.response;
+
+    const older = reads?.parse({ invite });
+    const unknown = reads?.parse({ invite: { ...invite, timeZone: "Mars/Base" } });
+    const known = reads?.parse({ invite: { ...invite, timeZone: "America/Chicago" } });
+
+    expect(older?.invite).toEqual({ ...invite, timeZone: null });
+    expect(unknown?.invite).toEqual({ ...invite, timeZone: null });
+    expect(known?.invite).toEqual({ ...invite, timeZone: "America/Chicago" });
+  });
+
+  it("Given the API's answer, when it has no time zone, then the contract refuses it", () => {
+    const { schema } = previewInvite.response;
+
+    const without = schema.safeParse({ invite });
+    const withZone = schema.safeParse({ invite: { ...invite, timeZone: "America/Chicago" } });
+
+    expect(without.success).toBe(false);
+    expect(withZone.success).toBe(true);
   });
 });

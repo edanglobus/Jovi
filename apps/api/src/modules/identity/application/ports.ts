@@ -167,7 +167,7 @@ export interface InvitesRepo {
   create(userId: string, invite: NewInviteRow, tokenHash: string): Promise<CreateInviteOutcome>;
   /** Adds the caller to the business of the invite with this token hash (hex). */
   join(userId: string, tokenHash: string): Promise<JoinInviteOutcome>;
-  /** Business name, invited name and end of a live invite, before sign in; null for any other. */
+  /** Business name, invited name, end and time zone of a live invite, before sign in; else null. */
   preview(tokenHash: string): Promise<InvitePreview | null>;
   /** Open invites of the business, newest first; expired ones too. */
   listPending(userId: string, businessId: string): Promise<PendingInvite[]>;

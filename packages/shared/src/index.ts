@@ -500,6 +500,7 @@ export {
   pastMemberSchema,
   pendingInviteSchema,
   previewInvite,
+  type ReadInvitePreview,
   refreshWebSession,
   requestAccountDeletionCode,
   requestEmailChange,

@@ -786,7 +786,7 @@ const PREVIEW_TOKEN = "k".repeat(43);
 
 /**
  * A database that answers like identity.preview_invite: `{ business_name, invited_name,
- * expires_at }` for a live invite, else null. This fake answers more than the screen may show, so the test proves the
+ * expires_at, time_zone }` for a live invite, else null. This fake answers more than the screen may show, so the test proves the
  * route drops phone, percent, inviter and id.
  */
 function setupPreview(live = true) {
@@ -803,6 +803,7 @@ function setupPreview(live = true) {
           phone: "+15551234567",
           tech_percent: 40,
           expires_at: "2026-12-20T20:00:00+00:00",
+          time_zone: "America/Chicago",
           inviter_name: "Olive",
         },
       },
@@ -831,7 +832,7 @@ function setupPreview(live = true) {
 }
 
 describe("POST /auth/invites/preview", () => {
-  it("Given a live invite token, when the preview is asked, then the answer is the business name and the invited name, and no phone, percent, inviter or invite id", async () => {
+  it("Given a live invite token, when the preview is asked, then the answer is the business name, the invited name, the end and the business's time zone, and no phone, percent, inviter or invite id", async () => {
     const { preview, db } = setupPreview();
 
     const response = await preview(PREVIEW_TOKEN);
@@ -843,6 +844,7 @@ describe("POST /auth/invites/preview", () => {
         businessName: "Key Pro",
         invitedName: "Tia",
         expiresAt: "2026-12-20T20:00:00.000Z",
+        timeZone: "America/Chicago",
       },
     });
     expect(text).not.toMatch(/5551234567|40|Olive|0000000000f1|00000000000a/);
@@ -851,15 +853,16 @@ describe("POST /auth/invites/preview", () => {
     expect(db.calls[0]?.params).not.toContain(PREVIEW_TOKEN);
   });
 
-  it("Given a used, expired, replaced, canceled or unknown token or a deleted business, when the preview is asked, then the answer is one 404 `invite_not_found`", async () => {
+  it("Given a used, expired, replaced, canceled or unknown token or a deleted business, when the preview is asked, then the answer is one 404 `invite_not_found` with no time zone", async () => {
     const { preview } = setupPreview(false);
 
     const response = await preview(PREVIEW_TOKEN);
-    const error = await errorOf(response);
+    const body = (await response.json()) as ApiError;
 
     expect(response.status).toBe(404);
-    expect(error.code).toBe("invite_not_found");
-    expect(error.message).not.toMatch(/used|expired|replaced|canceled|deleted/i);
+    expect(body.error.code).toBe("invite_not_found");
+    expect(body.error.message).not.toMatch(/used|expired|replaced|canceled|deleted/i);
+    expect(JSON.stringify(body)).not.toMatch(/time_?zone/i);
   });
 
   it("Given 30 preview calls from one IP in 15 minutes, when another comes, then the answer is 429 `rate_limited`", async () => {
