@@ -12,3 +12,11 @@ export const errorMessage = (error: Pick<ApiError["error"], "code" | "message">)
 
 /** A person's name, or "Removed person" when the row has their id but the API answers no name. */
 export const personName = (name: string | null): string => name ?? t("person.removed");
+
+/** For a `PhoneInput` that takes numbers of every country. */
+export const countryWords = {
+  label: t("phone.country"),
+  search: t("phone.country.search"),
+  none: t("phone.country.none"),
+  close: t("phone.country.close"),
+};

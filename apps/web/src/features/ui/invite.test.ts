@@ -96,7 +96,7 @@ describe("invite form", () => {
 
     expect(byText).toEqual({
       ok: false,
-      errors: { name: "Add their name", phone: "Check the phone number" },
+      errors: { name: "Add their name", phone: "Check the phone number and its country" },
     });
     expect(byEmail).toEqual({
       ok: false,

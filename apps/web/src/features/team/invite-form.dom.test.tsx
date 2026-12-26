@@ -239,6 +239,22 @@ describe("sending an invite", () => {
     expect(browser.texts).toEqual([]);
   });
 
+  // agent-os/specs/2026-12-26-1615-phone-any-country
+  it("Given Israel is picked and a phone as written there, then the invite is made with the whole number and `wa.me` opens with it", async () => {
+    await openForm();
+    await fillLuis("WhatsApp");
+    const country = document.querySelector<HTMLSelectElement>('select[aria-label="Country code"]');
+    await act(async () => {
+      if (country) country.value = "Israel";
+      country?.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await typeIn("Mobile phone", "050-123-4567");
+    await pressMain(BUTTONS.WhatsApp);
+
+    expect(bodies("createInvite")).toMatchObject([{ phone: "+972501234567" }]);
+    expect(readWhatsApp(browser.tabs[0]?.url).to).toBe("972501234567");
+  });
+
   it("Given Text, when the button is pressed, then the invite is made with channel `text`, and an `sms:` link opens with the number and the message with the link", async () => {
     await inviteLuis("Text");
 

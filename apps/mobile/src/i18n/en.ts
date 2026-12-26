@@ -15,6 +15,10 @@ export const en = {
   "person.removed": "Removed person",
 
   "common.back": "Back",
+  "phone.country": "Country code",
+  "phone.country.search": "Search by country or code",
+  "phone.country.none": "No country found.",
+  "phone.country.close": "Cancel",
   // No answer to a write: it may have worked (B604).
   "common.noAnswer": "We can't tell if this worked. Check your connection and try again.",
 
@@ -1961,7 +1965,7 @@ export const en = {
   "team.open.whatsapp": "Open WhatsApp",
   "team.open.email": "Send email invite",
   "team.invite.nameMissing": "Add their name",
-  "team.invite.phoneInvalid": "Check the phone number",
+  "team.invite.phoneInvalid": "Check the phone number and its country",
   "team.invite.emailInvalid": "Check the email",
   "team.invite.alreadyMember": "This person is already on your team.",
   "team.invite.limited":
@@ -2032,6 +2036,9 @@ export const en = {
   "team.join.sheet.tech": "Tech",
   "team.join.sheet.alreadyIn": "Already in",
   "team.join.sheet.joiner": ", ",
+  "team.join.sheet.phone": "Your work phone (optional)",
+  "team.join.sheet.phoneHint":
+    "So your team can call you. It can differ from the one that got the invite.",
   "team.join.sheet.join": "Join this business",
   "team.join.sheet.notNow": "Not now",
   "team.join.already": "You're already on this team.",

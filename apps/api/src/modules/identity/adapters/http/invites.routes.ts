@@ -120,7 +120,7 @@ export function mountInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps) {
       c.get("logger").warn("join refused: too many tries", { limit: limit.name });
       throw rateLimited();
     }
-    const result = await deps.joinInvite(caller.userId, body.token);
+    const result = await deps.joinInvite(caller.userId, body.token, body.phone ?? null);
     if (result.ok) return result.value;
     if (result.error === "invite_expired") {
       throw conflict(
