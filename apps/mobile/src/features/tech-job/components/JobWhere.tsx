@@ -1,4 +1,4 @@
-// Where to go and who to call on the job page (B378), each copied by a press (B772).
+// Where to go and who to call on the job page (B378), each copied by a press (B788).
 import { type JobWork, jobCopyText } from "@jovi/shared";
 import { CopyCard } from "../../copy-details";
 import { phoneZone } from "../when";
