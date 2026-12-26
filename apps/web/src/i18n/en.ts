@@ -826,6 +826,8 @@ export const en = {
   "jobs.money.closedBy": "Closed {time} by {name} · {method}",
   "jobs.money.closed": "Closed {time} · {method}",
   "jobs.money.paid": "Customer paid",
+  "jobs.money.told": "Told {told}, closed at {closed}",
+  "jobs.money.toldBeforeTax": "Told {told}, closed at {closed}, before tax",
   "jobs.money.parts": "Parts",
   "jobs.money.share": "Tech share",
   "jobs.money.percent": "{percent}%",

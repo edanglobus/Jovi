@@ -1608,6 +1608,8 @@ export const en = {
   "pastJob.full.hint": "Pinch to zoom",
   "pastJob.money.title": "Money",
   "pastJob.money.subtitle": "How the {amount} was split",
+  "pastJob.money.told": "Told {told}, closed at {closed}",
+  "pastJob.money.toldBeforeTax": "Told {told}, closed at {closed}, before tax",
   "pastJob.money.collected": "Collected · {method}",
   "pastJob.money.method.cash": "cash",
   "pastJob.money.method.card": "card",

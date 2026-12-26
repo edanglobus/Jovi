@@ -24,6 +24,7 @@ export function MoneyCard({ card, onRetry }: { card: Card; onRetry: () => void }
     <View style={styles.card}>
       <Text style={styles.headline}>{card.title}</Text>
       <Text style={styles.muted}>{card.subtitle}</Text>
+      {card.told ? <Text style={styles.label}>{card.told}</Text> : null}
       {card.rows.map((row, index) => (
         // Two parts rows read the same when the tech and the business share a name.
         // biome-ignore lint/suspicious/noArrayIndexKey: the rows never reorder
