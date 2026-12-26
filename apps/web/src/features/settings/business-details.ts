@@ -27,11 +27,9 @@ export const checkName = (name: string): FieldErrors =>
 export const checkPhone = (phone: string): FieldErrors =>
   isBusinessPhone(phone) ? {} : { phone: "settings.phone.wrong" };
 
-export const taxRateOf = taxRateOfText;
-
 /** Blank is right: it clears the rate. */
 export const checkTaxRate = (typed: string): FieldErrors =>
-  taxRateOf(typed) === undefined ? { taxBasisPoints: "priced.problem.tax" } : {};
+  taxRateOfText(typed) === undefined ? { taxBasisPoints: "priced.problem.tax" } : {};
 
 /** "1910 Greenville Ave, Dallas, TX 75206": the saved address on one line. */
 export function addressLine(address: BusinessAddress): string {

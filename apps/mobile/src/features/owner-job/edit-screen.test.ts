@@ -171,4 +171,22 @@ describe("Edit job on the phone, the whole page", () => {
       ["Wrong address", "Wrong quotedPriceCents", "Wrong notes"],
     );
   });
+
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)
+  it("Given Tax is typed on Edit job, then only the rate is sent; a wrong one says what to type and sends nothing", async () => {
+    const { api, page } = await openPage(() => good({ job: {}, techNotified: false }));
+    const shown = page.field("Tax")?.value;
+    await page.type("Tax", "101");
+    await page.press("Save changes");
+    const problem = page.field("Tax")?.error;
+    const early = api.asked("editJob").length;
+    await page.type("Tax", "8.25");
+    await page.press("Save changes");
+
+    expect(shown).toBe("");
+    expect([problem, early]).toEqual(["Use 0 to 100, like 8.25", 0]);
+    expect(api.asked("editJob").map((one) => one.body)).toEqual([
+      { businessId: BUSINESS, taxBasisPoints: 825 },
+    ]);
+  });
 });

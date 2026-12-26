@@ -20,6 +20,8 @@ import {
   leadSources,
   oneLine,
   type RandomBytes,
+  taxRateOfText,
+  taxRateText,
   toE164,
   typedFieldProblems,
   typedFieldValues,
@@ -53,6 +55,8 @@ export const draftSchema = z
     urgent: z.boolean(),
     /** Dollars as typed, like "150" or "$150.50". */
     price: z.string(),
+    /** Tax in percent as typed (B720); null: not touched, the business's saved rate shows. */
+    tax: z.string().nullable().default(null),
     leadSource: z.enum(leadSources).nullable(),
     notes: z.string(),
     /** `scheduled` is Pick a day. Defaults keep drafts saved before B81. */
@@ -92,6 +96,7 @@ export type FormProblem =
   | "required"
   | "phoneInvalid"
   | "priceInvalid"
+  | "taxInvalid"
   | "numberInvalid"
   | "jobTypeMissing"
   | "scheduledPast"
@@ -110,6 +115,7 @@ export const emptyDraft = (id: string): NewJobDraft => ({
   customFields: {},
   urgent: false,
   price: "",
+  tax: null,
   leadSource: null,
   notes: "",
   when: "now",
@@ -149,6 +155,17 @@ function phoneProblem(phone: string): FormProblem | null {
   return lookupPhone(phone) === null ? "phoneInvalid" : null;
 }
 
+function priceProblems({ price, tax }: NewJobDraft): Record<string, FormProblem> {
+  return {
+    ...(centsOfText(price) === undefined && { quotedPriceCents: "priceInvalid" as const }),
+    ...(taxRateOfText(tax ?? "") === undefined && { taxBasisPoints: "taxInvalid" as const }),
+  };
+}
+
+/** The draft as it is sent: with the saved rate that shows, unless another was typed. */
+export const withSavedRate = (draft: NewJobDraft, saved: number | null): NewJobDraft =>
+  draft.tax === null && saved !== null ? { ...draft, tax: taxRateText(saved) } : draft;
+
 /** What blocks sending, by field path. Empty: the form may be sent. */
 export function formProblems(
   draft: NewJobDraft,
@@ -165,7 +182,7 @@ export function formProblems(
   // Picked, but not in the loaded list (still loading, failed, or deleted since the draft).
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
   Object.assign(problems, typedFieldProblems(draft.customFields, jobType?.fields ?? []));
-  if (centsOfText(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  Object.assign(problems, priceProblems(draft));
   if (
     draft.durationMinutes !== null &&
     !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
@@ -326,6 +343,8 @@ export function toCreateBody(
     // "Now" sends no time, even if one was picked before.
     scheduledAt: draft.when !== "now" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: cents ?? undefined,
+    // Emptied is "no tax"; not known here is left out.
+    taxBasisPoints: draft.tax === null ? undefined : (taxRateOfText(draft.tax) ?? 0),
     leadSource: draft.leadSource ?? undefined,
     notes: optional(cleanLines(draft.notes)),
     customFields: typedFieldValues(draft.customFields, options.jobType.fields),

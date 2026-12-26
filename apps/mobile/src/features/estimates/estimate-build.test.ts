@@ -90,6 +90,22 @@ describe("a new estimate", () => {
     },
   );
 
+  // Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)
+  it.each([
+    ["the owner", OWNER],
+    ["the tech", TECH],
+  ])(
+    "Given a job with its own rate, when %s starts an estimate, then Tax starts with that one",
+    async (_, actions) => {
+      seen.businesses = { [A]: actions };
+      api.world.jobRate = 500;
+
+      const page = await openEstimate();
+
+      expect(valuesOf(page, "tax")).toEqual(["5%"]);
+    },
+  );
+
   it("Given the rate is loading, then the form waits", async () => {
     const rate = late();
     api.routes.getBusinessTaxRate = rate.answer;

@@ -13,8 +13,8 @@ import {
 } from "@jovi/shared";
 import type { MoneyLine } from "@jovi/ui";
 import { type TextKey, t } from "../../i18n";
-import { amountCents, type CloseForm, ownId } from "./close-form";
-import { balanceMove, noSplitLine, splitLines } from "./close-send";
+import { type CloseForm, doneParts, ownId, taxInvalid } from "./close-form";
+import { balanceMove, noSplitLine, splitLines, taxLines } from "./close-send";
 import { ownerSplitWords } from "./owner-split";
 
 export {
@@ -33,14 +33,12 @@ export function previewBody(
   form: CloseForm,
   userId: string | null,
 ): PreviewBody | null {
-  if (form.amountText === "" || !form.paymentMethod) return null;
-  const { parts, paymentMethod, paidTo } = form;
+  const { paymentMethod } = form;
+  if (form.amountText === "" || !paymentMethod || taxInvalid(form)) return null;
   return donePreviewBody({
     businessId,
-    amountCents: amountCents(form.amountText),
-    parts,
     paymentMethod,
-    paidTo,
+    ...doneParts(form),
     ...ownId(userId),
   });
 }
@@ -77,16 +75,22 @@ export function splitCard(view: PreviewView, techName: string | null = null): Sp
 
 const money = (cents: number) => formatMoney(Math.abs(cents) as Cents);
 
-/** The split as the API sent it, no sums here. */
+/** The tax and the split as the API sent them. */
 export function splitWords(preview: ClosePreview): { lines: MoneyLine[]; note: string } {
   if (hasNoSplit(preview)) {
-    return { lines: [noSplitLine(preview.amountCents)], note: t("close.note.none") };
+    return {
+      lines: [...taxLines(preview), noSplitLine(preview)],
+      note: t("close.note.none"),
+    };
   }
   const { techPartsCents, techCutCents, techPercent: percent } = preview;
   const words = { parts: money(techPartsCents), percent, cut: money(techCutCents) };
   const kind = techCutCents < 0 ? "loss" : "cut";
   return {
-    lines: splitLines(preview.techShareCents, balanceMove(preview.balanceChangeCents)),
+    lines: [
+      ...taxLines(preview),
+      ...splitLines(preview.techShareCents, balanceMove(preview.balanceChangeCents)),
+    ],
     note: t(techPartsCents === 0 ? `close.note.${kind}` : `close.note.parts_${kind}`, words),
   };
 }

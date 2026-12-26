@@ -6,5 +6,5 @@ Spec approved by: Edan (his answer on #887, 2026-12-26). Who keeps the tax: each
 - [x] 1. Spec
 - [x] 2. B718: contract, rules, database, API, receipt, invoice, estimate
 - [x] 3. B719: web
-- [ ] 4. B720: phone
+- [x] 4. B720: phone
 - [ ] 5. B721: export, settle-up lines, the month's tax

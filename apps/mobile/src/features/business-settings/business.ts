@@ -36,7 +36,7 @@ export function businessRows(
 }
 
 /** The pages under Business settings that edit one part each. */
-export const EDIT_PARTS = ["contact", "address", "reviews", "share", "time-zone"] as const;
+export const EDIT_PARTS = ["contact", "address", "reviews", "share", "tax", "time-zone"] as const;
 export type EditPart = (typeof EDIT_PARTS)[number];
 export const isEditPart = (part: string): part is EditPart =>
   EDIT_PARTS.some((known) => known === part);
@@ -71,6 +71,10 @@ function techsText(members: readonly TeamMember[]): string {
   const count = members.filter((member) => member.active && !member.manages).length;
   return count === 0 ? t("businessSettings.noTechs") : t("team.techs", { count });
 }
+
+/** Who keeps the tax, in a row's few words and on its page. */
+export const taxKeeper = (techSharesTax: boolean): string =>
+  t(techSharesTax ? "businessSettings.tax.split" : "businessSettings.tax.business");
 
 /** Every row there is; `needs` hides one, and its read is not asked then. */
 function allParts(businessId: string, { details, split, jobTypes, team }: BusinessReads) {
@@ -125,6 +129,12 @@ function allParts(businessId: string, { details, split, jobTypes, team }: Busine
           value: wordsOf(details, ({ settleUp }) => dayName(settleUp.weekday)),
           /** The Settle-up day sheet opens over this page. */
           href: null,
+          needs: ["business"],
+        },
+        {
+          label: t("businessSettings.tax.title"),
+          value: wordsOf(details, ({ techSharesTax = false }) => taxKeeper(techSharesTax)),
+          href: page("tax"),
           needs: ["business"],
         },
       ],

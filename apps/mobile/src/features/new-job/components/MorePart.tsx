@@ -1,5 +1,5 @@
 // The part under "Add price, notes or source": what most calls don't need. Hide keeps what is typed.
-import { leadSources, optionalFields } from "@jovi/shared";
+import { leadSources, optionalFields, taxRateText } from "@jovi/shared";
 import { Checkbox, ChoiceChips, FormNote, Input, MoreRow } from "@jovi/ui";
 import { View } from "react-native";
 import { t } from "../../../i18n";
@@ -10,15 +10,21 @@ import { LengthChips } from "./LengthChips";
 
 type Fields = Pick<NewJobForm, "errors" | "jobType" | "more" | "setCustomField" | "update">;
 
-/** `isOwn`: a tech's Add a job (B436), with no length, source or urgent: those are the owner's to set. */
+/**
+ * `isOwn`: a tech's Add a job (B436), with no tax, length, source or urgent: those are the owner's to
+ * set. A tech sets the tax when they close it.
+ */
 export function MorePart({
   form,
   draft,
   isOwn = false,
+  savedRate = null,
 }: {
   form: Fields;
   draft: NewJobDraft;
   isOwn?: boolean;
+  /** The business's tax rate: Tax shows it until another is typed. */
+  savedRate?: number | null;
 }) {
   const { errors, jobType, more } = form;
   return (
@@ -39,6 +45,18 @@ export function MorePart({
         keyboardType="decimal-pad"
         ltr
       />
+      {isOwn ? null : (
+        <Input
+          label={t("priced.tax")}
+          placeholder={t("priced.noTax")}
+          value={draft.tax ?? taxRateText(savedRate)}
+          onChangeText={(value) => form.update("tax", value)}
+          hint={t("newJob.tax.hint")}
+          error={errors.taxBasisPoints}
+          keyboardType="decimal-pad"
+          ltr
+        />
+      )}
       {jobType && !isOwn ? (
         // A new job type starts again, so a box left open for the old one closes.
         <LengthChips
