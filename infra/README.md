@@ -553,7 +553,8 @@ What each kind of build needs:
   `eas build -p ios --profile testflight --auto-submit` (yes to the certificate, profile, push key and App Store
   Connect key). It makes the app record "Servlex Dev" too. Testers in an **internal** group (people added in Users
   and Access, up to 100) need no Apple review; an **external** group does. A build works for 90 days.
-  First sent on 2026-12-26 (`ascAppId` in `eas.json`). Later builds: Actions > EAS build, profile `testflight`, platform `ios`
+  First sent on 2026-12-26 (`ascAppId` in `eas.json`). Later builds: Actions > EAS build, profile `testflight`, platform `ios`.
+  GitHub shows that button only once `eas-build.yml` is on `main`; until then, the command above on a computer
 - **What is uploaded**: the repository without the lines of `.easignore`. Expo reads that file instead of
   `.gitignore`, so a new line in `.gitignore` goes there too (a test checks)
 - **iOS simulator**: no Apple account, but only on a Mac (not used yet)
