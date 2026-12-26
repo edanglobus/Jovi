@@ -11,10 +11,10 @@ import {
 } from "@jovi/ui/web";
 import { useEffect, useRef } from "react";
 import { t } from "../../../i18n";
-import { doneMoney } from "../correction";
+import { doneMoney, paidWithTax } from "../correction";
 import type { CorrectionPreviewView, CorrectionView } from "../hooks/use-correction";
 import type { ShareRowView, ShareView } from "../hooks/use-job-share";
-import { shortDateTime, totalText } from "../jobs";
+import { shortDateTime } from "../jobs";
 import { priceText, rateText } from "../share";
 import { ShareChangeCard, shareFact } from "./ShareCards";
 
@@ -28,14 +28,14 @@ function Payment({
   detail: JobDetail;
   timeZone: string;
 }) {
-  const rate = detail.taxBasisPoints ? rateText(detail.taxBasisPoints) : null;
+  const paid = paidWithTax(job, detail.taxBasisPoints);
   return (
     <DrawerSection
       title={t("jobs.money.title")}
       aside={job.paymentMethod ? t(`jobs.payment.${job.paymentMethod}`) : undefined}
     >
-      <DrawerAmount>{totalText(job)}</DrawerAmount>
-      {rate ? <DrawerNote>{t("jobs.money.taxOnTop", { rate })}</DrawerNote> : null}
+      <DrawerAmount>{paid.amount}</DrawerAmount>
+      {paid.lines.length > 0 ? <DrawerLines items={paid.lines} /> : null}
       {job.closedAt ? (
         <DrawerNote>
           {t("jobs.drawer.closed", { time: shortDateTime(job.closedAt, timeZone) })}

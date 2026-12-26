@@ -14,7 +14,7 @@ import {
   MAX_CORRECTION_REASON,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
-import { changeText, correctionCents, correctionErrorText } from "../ui";
+import { changeText, correctionCents, correctionErrorText, priceAndTax, withTax } from "../ui";
 
 /** Display only: the page's business also lets this person change a closed job's amount. */
 export const mayAccept = (businesses: BusinessActions, businessId: string | null): boolean =>
@@ -57,9 +57,13 @@ export const askedLine = (ask: FixRequest, timeZone: string): string =>
     time: formatTime(ask.createdAt, { locale: DEFAULT_LOCALE, timeZone }),
   });
 
-/** The saved money: "Customer paid now", "Dani gets now". */
+/** The saved money: "Customer paid now", with its price and tax when there is one, "Dani gets now". */
 export const nowLines = (ask: FixRequest, preview: CorrectionPreview): AnswerLine[] => [
-  { label: t("money.accept.paidNow"), value: money(preview.now.amountCents) },
+  ...priceAndTax(preview.now).map(({ label, value }) => ({ label, value })),
+  {
+    label: t("money.accept.paidNow"),
+    value: money(withTax(preview.now.amountCents, preview.now)),
+  },
   {
     label: t("money.accept.getsNow", { name: personName(ask.techName) }),
     value: money(preview.now.techShareCents),
@@ -77,7 +81,10 @@ export function changeLines(ask: FixRequest, preview: CorrectionPreview): Answer
     },
     {
       label: t("money.accept.keeps"),
-      value: changeText(now.businessKeepsCents, after.businessKeepsCents),
+      value: changeText(
+        withTax(now.businessKeepsCents, now),
+        withTax(after.businessKeepsCents, after),
+      ),
     },
   ];
 }

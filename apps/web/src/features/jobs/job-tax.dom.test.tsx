@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-26-0900-tax-on-top (Web, B719): tax in Close the job and on the job.
 import type { CorrectionPreview, JobDetail } from "@jovi/shared";
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CLOSER,
@@ -20,13 +21,23 @@ import {
   A,
   api,
   auth,
+  DANI,
+  detailsOf,
+  doneJob,
   failed,
   later,
+  moneyPreview,
+  OWNER,
   ok,
   open,
+  openButton,
+  openFresh,
+  page,
   press,
+  rowOf,
   sentTo,
   setUp,
+  sharePreview,
   tearDown,
   wait,
   words,
@@ -139,6 +150,7 @@ describe("tax in Close the job", () => {
 
     expect(waits).toBe(true);
     expect(field("Tax")?.value).toBe("");
+    expect(panel()).toContain("Couldn't read your saved tax rate");
     expect(isOff(closeButton())).toBe(false);
   });
 
@@ -156,6 +168,83 @@ describe("tax in Close the job", () => {
     await wait(400);
 
     expect(previews().at(-1)).toMatchObject({ taxBasisPoints: 500 });
+  });
+});
+
+async function typeReason(text: string) {
+  const label = [...document.querySelectorAll("label")].find((one) =>
+    words(one).startsWith("Reason"),
+  );
+  const box =
+    label?.querySelector<HTMLElement>("input, textarea") ??
+    document.getElementById(label?.htmlFor ?? "");
+  if (!box) throw new Error("No Reason field");
+  const proto = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+  act(() => {
+    Object.getOwnPropertyDescriptor(proto.prototype, "value")?.set?.call(box, text);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await wait(300);
+}
+
+describe("tax on the job's panel", () => {
+  const closed = () =>
+    doneJob({ customerName: "Sarah Miller", techId: DANI, techName: "Dani", amountCents: 10_000 });
+  const openDone = async (actions: readonly string[]) => {
+    auth.businesses = { [A]: [...OWNER, ...actions] };
+    const row = closed();
+    api.table = () => page([row]);
+    api.answers.getJobDetail = (input) => {
+      const answer = detailsOf([row])(input) as { ok: true; value: { job: object } };
+      return ok({ job: { ...answer.value.job, taxBasisPoints: 800 } });
+    };
+    api.answers.getJobClosePhoto = () => ok({ photo: null });
+    api.answers.previewJobPercent = sharePreview;
+    await openFresh(<JobsPage />);
+    await press(openButton(rowOf("Sarah Miller")));
+  };
+
+  it("Given an open job with a rate, then Money shows it", async () => {
+    auth.businesses = { [A]: [...CLOSER, "job.view_all", "team.manage"] };
+    api.answers.previewJobPercent = sharePreview;
+    await openJob(<JobsPage />, omar(), { taxBasisPoints: 825, quotedPriceCents: 10_000 });
+
+    expect(panel()).toContain("Tax 8.25%");
+  });
+
+  it("Given a done job and a person who can't correct it, then Money shows the price, the tax and all that was paid", async () => {
+    await openDone([]);
+
+    const shown = panel();
+    for (const one of ["$108.00", "$100.00", "Tax 8%", "$8.00"]) expect(shown).toContain(one);
+  });
+
+  it("Given Correct the amount, when another rate is typed, then the split is asked with it and Save sends it with the saved price", async () => {
+    const now = {
+      amountCents: 10_000,
+      techShareCents: 3_500,
+      businessShareCents: 6_500,
+      businessKeepsCents: 6_500,
+      taxBasisPoints: 800,
+      taxCents: 800,
+      totalCents: 10_800,
+    };
+    api.answers.previewJobCorrection = () => ok({ preview: { ...moneyPreview({}), now } });
+    await openDone(["job.change_amount_after_close"]);
+    await press(inPanel("Correct the amount"));
+    expect(field("Tax")?.value).toBe("8%");
+
+    await fill("Tax", "5");
+    await wait(400);
+    await typeReason("Wrong tax");
+    await press(inPanel("Save correction"));
+
+    expect(sentTo("previewJobCorrection").at(-1)?.input.query).toMatchObject({
+      taxBasisPoints: 500,
+    });
+    expect(sentTo("correctJobAmount").map(({ input }) => input.body)).toMatchObject([
+      { amountCents: 10_000, taxBasisPoints: 500, reason: "Wrong tax" },
+    ]);
   });
 });
 

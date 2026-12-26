@@ -181,7 +181,7 @@ export function useNewJob({
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
   const rate = useQuery({
     ...taxRateQuery(businessId),
-    enabled: businessId !== "" && held.includes("business.manage"),
+    enabled: businessId !== "" && held.includes("job.close"),
   });
   const savedRate = rate.data ?? null;
   const who = useWho({ businessId, held, userId, draft, jobType });

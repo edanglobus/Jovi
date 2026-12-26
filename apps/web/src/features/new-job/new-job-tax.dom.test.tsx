@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 afterEach(tearDown);
 
-const openAsOwner = () => open({ [A]: [...OWNER, "business.manage"] });
+const openAsOwner = () => open({ [A]: [...OWNER, "job.close"] });
 const made = () => bodyOf("createJob")?.taxBasisPoints;
 
 describe("Tax on New job", () => {

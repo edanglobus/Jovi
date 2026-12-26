@@ -124,7 +124,8 @@ function useStarts(
   });
   return {
     draft: typed && withRate(withQuote(typed, job.quote), job.rate ?? saved.data ?? null),
-    // A slow read must not close a job without its tax. A failed one leaves the field empty.
+    // A slow read must not close a job without its tax. A failed one leaves the field empty and says so.
+    rateUnread: typed?.taxTyped === false && saved.isError,
     waits: typed?.taxTyped === false && saved.isFetching && saved.data === undefined,
   };
 }
@@ -216,7 +217,7 @@ export function useCloseJob(
     setFailed(null);
     setAsking(false);
   });
-  const { draft, waits: rateWaits } = useStarts(businessId, typed, { quote, rate });
+  const { draft, rateUnread, waits: rateWaits } = useStarts(businessId, typed, { quote, rate });
   const sending = jobId !== null && sender.waiting.includes(jobId);
   const isOpen = open && draft !== null;
   const close = closeNow(businessId, isOpen && !rateWaits ? draft : null, formTech);
@@ -311,6 +312,7 @@ export function useCloseJob(
     rights,
     open: isOpen,
     draft,
+    rateUnread,
     ...looksOf(draft, quote),
     ...namesOf(techToName(detail, formTech), business),
     preview,

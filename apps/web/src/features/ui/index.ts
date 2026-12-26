@@ -38,8 +38,10 @@ export {
   changeText,
   correctionCents,
   correctionErrorText,
+  priceAndTax,
   readCorrectionPreview,
   saveCorrection,
+  withTax,
 } from "./correction";
 export { customerEmailQuery } from "./customer-email";
 export { DayField, TimeField, timeOptions } from "./DayTimeFields";

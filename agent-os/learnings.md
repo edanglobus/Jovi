@@ -1434,3 +1434,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [security] (B717) a link that never changes and "days since the last send" together open old links again -> put the hash of the address it went to in the token, as estimates do (B533)
 - 2026-12-26 [db] (B718) a new key on a view that several modules read broke 13 far tests, all found only by the full run -> after changing `jobs.*_view` or `split_percents`, run all of pgTAP and `test:db` before the PR
 - 2026-12-26 [api] (B718) a new optional money field meets old apps whose form means something else ("Customer paid", tax in it) -> left out must mean what the old form meant (no tax added), never a new default
+- 2026-12-26 [web] (B719) to see a screen with real data without Docker: copy `scripts/e2e/run.mjs` to a file you delete after, change its steps and take screenshots; it runs the built API and web on a local Postgres (`PLAYWRIGHT_CHROMIUM_PATH` for the browser)
+- 2026-12-26 [web] (B719) a money rule changed on the job panel but not on "Accept and pay" in Money, which shows the same preview -> grep every use of `previewJobCorrection` and `amountCents` before the reviews

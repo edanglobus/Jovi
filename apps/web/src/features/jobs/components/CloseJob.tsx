@@ -42,7 +42,7 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
             inputMode="decimal"
             autoComplete="off"
             placeholder={t("priced.noTax")}
-            hint={t("newJob.tax.hint")}
+            hint={t(close.rateUnread ? "jobs.close.taxUnread" : "newJob.tax.hint")}
             value={draft.tax}
             onChange={(event) => close.onTax(event.target.value)}
             disabled={off}

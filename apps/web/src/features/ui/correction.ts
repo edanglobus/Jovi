@@ -3,12 +3,14 @@
 // down from jobs. The API splits, checks and saves; this only reads, words and sends.
 import {
   type Cents,
+  type CorrectionPreview,
   centsOfText,
   correctJobAmount,
   formatMoney,
   isGoneCode,
   MAX_CLOSE_CENTS,
   previewJobCorrection,
+  taxPercentText,
   valueOrThrow,
 } from "@jovi/shared";
 import { getApi } from "../../api";
@@ -27,6 +29,25 @@ export const changeText = (before: number, after: number): string =>
     before: formatMoney(before as Cents),
     after: formatMoney(after as Cents),
   });
+
+type Amounts = Pick<CorrectionPreview["now"], "amountCents" | "taxBasisPoints" | "taxCents">;
+
+/** Your side with the tax in it: you keep it, or hand it over (B718). */
+export const withTax = (cents: number, { taxCents = 0 }: Pick<Amounts, "taxCents">): number =>
+  cents + taxCents;
+
+/** "Price" and "Tax 8.25%" over what the customer paid; nothing without tax. */
+export const priceAndTax = ({ amountCents, taxBasisPoints, taxCents = 0 }: Amounts) =>
+  taxCents === 0
+    ? []
+    : ([
+        { key: "price", label: t("newJob.price"), value: formatMoney(amountCents as Cents) },
+        {
+          key: "tax",
+          label: t("priced.taxRate", { rate: taxPercentText(taxBasisPoints ?? 0) }),
+          value: formatMoney(taxCents as Cents),
+        },
+      ] as const);
 
 // The job is no longer done, gone, or access changed: Try again would fail the same way.
 const isOver = (code: string | null) => code === "illegal_status_change" || isGoneCode(code);

@@ -8,13 +8,13 @@ import {
   formatMoney,
   hasNoSplit,
   type JobListItem,
-  taxPercentText,
+  taxOf,
   taxRateOfText,
 } from "@jovi/shared";
 import { t } from "../../i18n";
-import { changeText, correctionCents, correctionErrorText } from "../ui";
+import { changeText, correctionCents, correctionErrorText, priceAndTax, withTax } from "../ui";
 import { mayHaveSaved } from "./close";
-import { jobTechName, shortDateTime, techFirstName } from "./jobs";
+import { jobTechName, shortDateTime, techFirstName, totalText } from "./jobs";
 import { needsPartsConfirm } from "./parts-confirm";
 
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
@@ -38,24 +38,6 @@ export type MoneyLine = {
   label: string;
   value: string;
 };
-
-type Amounts = CorrectionPreview["now"];
-
-/** Your side with the tax in it: you keep it, or hand it over (B718). */
-const withTax = (cents: number, { taxCents = 0 }: Amounts): number => cents + taxCents;
-
-/** "Price" and "Tax 8.25%" over what the customer paid; nothing without tax. */
-const priceAndTax = ({ amountCents, taxBasisPoints, taxCents = 0 }: Amounts) =>
-  taxCents === 0
-    ? []
-    : ([
-        { key: "price", label: t("newJob.price"), value: money(amountCents) },
-        {
-          key: "tax",
-          label: t("priced.taxRate", { rate: taxPercentText(taxBasisPoints ?? 0) }),
-          value: money(taxCents),
-        },
-      ] as const);
 
 /** The Money card: "Closed <time> by <tech> · <method>", then the saved money. */
 export function moneyCard(
@@ -90,6 +72,20 @@ export function moneyCard(
       { kind: "techGets", label: techGets(job), value: money(preview.now.techShareCents) },
     ],
   };
+}
+
+/** What the customer paid for a done job, with its price and tax lines when there is a tax. */
+export function paidWithTax(job: JobListItem, taxBasisPoints: number | null = null) {
+  if (job.status !== "done" || job.amountCents === null) {
+    return { amount: totalText(job), lines: [] };
+  }
+  const { amountCents } = job;
+  const now = {
+    amountCents,
+    taxBasisPoints,
+    taxCents: taxOf(amountCents as Cents, taxBasisPoints),
+  };
+  return { amount: money(withTax(amountCents, now)), lines: [...priceAndTax(now)] };
 }
 
 export interface DoneMoney {

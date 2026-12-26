@@ -45,8 +45,11 @@ Each line becomes one test.
 - [x] Given Correct amount, then the owner can change the rate
 - [x] Given a job with a rate, then the owner sees it on the job, open or done
 - [x] Given a tech who can't read the business's details, when they close, then Tax starts with its saved rate too
-- [x] Given the saved rate is still being read, then the job can't close without it; a read that fails leaves Tax empty
+- [x] Given the saved rate is still being read, then the job can't close without it; a read that fails leaves Tax
+      empty and says so
 - [x] Given a job with a rate, then a new estimate starts with it
+- [x] Given a tech's question about a taxed job, then Accept and pay shows the price, the tax and what was paid, and asks for
+      the new price before tax
 
 ## Phone (B720)
 
