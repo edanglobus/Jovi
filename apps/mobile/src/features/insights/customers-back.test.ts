@@ -814,6 +814,7 @@ describe("Call again", () => {
     const page = await openCallAgain();
 
     expect(page.parts("TabPage")[0]?.title).toBe("Call again");
+    expect(page.text()).toContain("Used you twice or more, nothing in 3 months");
     expect(peopleOnPage(page)).toEqual([
       ...FIRST_THREE,
       ["Tom Becker", "2 jobs, last in August"],
@@ -1245,6 +1246,87 @@ describe("permissions", () => {
       }
     },
   );
+
+  it.each(
+    (["customers", "call-again"] as const).flatMap((name) =>
+      REFUSALS.map(([code, status]) => ({ name, code, status })),
+    ),
+  )(
+    "Given the list refused on either page over Insights, then no held month keeps the best customers, also for a page opened later with no network ($name, $code)",
+    async ({ name, code, status }) => {
+      await open(InsightsRoute);
+      const november = await openCustomers("2026-11");
+      const page = await openRoute(name);
+      const before = inMemory();
+
+      route("getReturningCustomers", () => bad("service_unavailable"));
+      route("listCallAgain", () => bad(code, status));
+      await backToFront("screen");
+      await settle(RETRIED);
+      const kept = inMemory();
+      await page.close();
+      await november.close();
+      route("listCallAgain", () => bad("service_unavailable"));
+      const later = await openCustomers();
+      await settle(RETRIED);
+
+      expect(before).toContain(BEST_NAME);
+      expect(kept).not.toMatch(PERSONAL);
+      expect(says(later, KEPT)).toBe("$2,393");
+      expect(cardOf(later, BEST)).toBeUndefined();
+      expect(later.text()).not.toMatch(PERSONAL);
+    },
+  );
+
+  it("Given the list refused while the numbers are on their way, then that answer brings no name, and the numbers are asked again", async () => {
+    const late = held();
+    route("getReturningCustomers", late.route);
+    const lateList = held();
+    route("listCallAgain", lateList.route);
+    const page = await openCustomers("2026-11");
+    // The API gives no names to who may not see customers.
+    answer({ bestCustomers: null });
+
+    lateList.answer(bad("permission_denied", 403));
+    await settle();
+    late.answer(good(returningValue("2026-11")));
+    await settle();
+
+    expect(inMemory()).not.toMatch(PERSONAL);
+    expect(cardOf(page, KEPT)).toBeDefined();
+    expect(page.text()).not.toContain("Loading");
+  });
+
+  it("Given one month's numbers refused while another month's are on their way, then that answer brings no name or number back", async () => {
+    const insights = await open(InsightsRoute);
+    const page = await openCustomers("2026-11");
+    const before = inMemory();
+    const late = held();
+    api.routes.getReturningCustomers = ({ query }) =>
+      query?.month ? bad("permission_denied", 403) : late.route();
+
+    await backToFront("screen");
+    late.answer(good(returningValue()));
+    await settle();
+
+    expect(before).toContain(BEST_NAME);
+    expect(page.text()).toContain(REFUSED);
+    expect(inMemory()).not.toMatch(PERSONAL);
+    expect(insights.text()).not.toContain(FROM_PAST);
+  });
+
+  it("Given the list refused and then failing, then fresh numbers have no line that they are from before", async () => {
+    const page = await openCustomers();
+    route("listCallAgain", () => bad("permission_denied", 403));
+    await backToFront("screen");
+
+    route("listCallAgain", () => bad("internal_error", 500));
+    await backToFront("screen");
+    await settle(RETRIED);
+
+    expect(says(page, KEPT)).toBe("$2,393");
+    expect(page.text()).not.toContain("from before");
+  });
 
   it("Given the list has no answer yet, then Your best customers waits for it", async () => {
     const late = held();

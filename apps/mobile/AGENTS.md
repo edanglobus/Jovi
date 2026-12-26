@@ -87,7 +87,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   its key, asked only while a month shows. A 403 or 404 takes the card away; a failed read leaves the rest of the page
 - Customers who come back and Call again (B465, `customers-back.ts`): `returningCustomerWords` in `@jovi/shared`, as the web.
   Names and phones need `customer.view` too. A page opens with what Insights holds, so a refusal goes through `dropCustomers`:
-  never `resetQueries` on a read with `initialData`, it would bring the old answer back
+  never `resetQueries` on a read with `initialData`, it would bring the old answer back.
+  The list refused: `dropBestCustomers` takes the names out of every held month
 
 ## My month and My week (B462, `features/insights`)
 

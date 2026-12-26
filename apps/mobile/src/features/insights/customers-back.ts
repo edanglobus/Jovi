@@ -10,6 +10,7 @@ import {
   isRefused,
   listCallAgain,
   QUIET_MONTHS,
+  type Refused,
   type ReturningCustomers,
   refusedOf,
   returningCustomerWords,
@@ -74,15 +75,44 @@ export const callAgainOptions = (ask: OwnAsk) => {
   });
 };
 
+type Numbers = ReturningCustomers | Refused;
+
 /**
  * Insights or these numbers are refused: no name or phone stays in memory. The numbers become a refusal and
- * are not reset: a page that opened with Insights' answer would go back to it.
+ * are not reset: a page that opened with Insights' answer would go back to it. One on its way is stopped first,
+ * or its answer would bring them back.
  */
-export function dropCustomers(client: QueryClient, userId: string, businessId: string) {
-  client.setQueriesData({ queryKey: returningKey(userId, businessId) }, (held: unknown) =>
-    held === undefined || isRefused(held) ? undefined : { refused: "permission_denied" },
-  );
+export async function dropCustomers(client: QueryClient, userId: string, businessId: string) {
   void client.resetQueries({ queryKey: callAgainKey(userId, businessId) });
+  const held = {
+    queryKey: returningKey(userId, businessId),
+    predicate: ({ state }: { state: { data?: unknown } }) => !isRefused(state.data),
+  };
+  await client.cancelQueries(held);
+  client.setQueriesData(held, { refused: "permission_denied" });
+}
+
+/**
+ * The list is refused: the best customers leave every month held, as Insights keeps the numbers after the page
+ * closes. A read that was on its way may have names from before, so it is stopped and asked again.
+ */
+export async function dropBestCustomers(client: QueryClient, userId: string, businessId: string) {
+  const queryKey = returningKey(userId, businessId);
+  const stopped = new Set(
+    client
+      .getQueryCache()
+      .findAll({ queryKey, predicate: ({ state }) => state.fetchStatus !== "idle" })
+      .map(({ queryHash }) => queryHash),
+  );
+  await client.cancelQueries({ queryKey });
+  client.setQueriesData<Numbers>({ queryKey }, (held) =>
+    !held || isRefused(held) ? held : { ...held, bestCustomers: null },
+  );
+  await client.refetchQueries({
+    queryKey,
+    type: "active",
+    predicate: ({ queryHash }) => stopped.has(queryHash),
+  });
 }
 
 // ---- The row on Insights ----
@@ -221,7 +251,8 @@ function customersBody(data: ReturningCustomers, input: CustomersInput) {
   const isAllowed = unlessRefused(list.data) !== undefined || list.errorCode !== null;
   return {
     kind: "customers" as const,
-    stale: staleLine(numbers.errorCode) ?? (list.data ? staleLine(list.errorCode) : null),
+    stale:
+      staleLine(numbers.errorCode) ?? (unlessRefused(list.data) ? staleLine(list.errorCode) : null),
     kept: { ...kept, chart: sayDays(kept.chart, data.month, data.before?.month ?? null) },
     numbers: numberItems(data),
     call: canSeeCustomers ? callCard(list, !data.isRunning, now) : null,

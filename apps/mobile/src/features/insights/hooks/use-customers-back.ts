@@ -8,6 +8,7 @@ import {
   callAgainOptions,
   callAgainPage,
   customersPage,
+  dropBestCustomers,
   dropCustomers,
   returningOptions,
 } from "../customers-back";
@@ -41,7 +42,7 @@ export function useReturning(
   });
   const isDropped = isPageRefused || isRefused(query.data);
   useEffect(() => {
-    if (isDropped) dropCustomers(client, userId, businessId);
+    if (isDropped) void dropCustomers(client, userId, businessId);
   }, [client, userId, businessId, isDropped]);
   return query;
 }
@@ -49,7 +50,15 @@ export function useReturning(
 function useCallAgain({ userId, access, isOn }: Who & { isOn: boolean }) {
   const isFront = useAppActive();
   const businessId = access?.businessId ?? "";
-  return useQuery(callAgainOptions({ call: api.call, userId, businessId, canOpen: isOn, isFront }));
+  const client = useQueryClient();
+  const query = useQuery(
+    callAgainOptions({ call: api.call, userId, businessId, canOpen: isOn, isFront }),
+  );
+  const isListRefused = isRefused(query.data);
+  useEffect(() => {
+    if (isListRefused) void dropBestCustomers(client, userId, businessId);
+  }, [client, userId, businessId, isListRefused]);
+  return query;
 }
 
 export function useCustomersPage({ userId, access, month }: Who & { month: string | null }) {

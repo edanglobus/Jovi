@@ -52,7 +52,8 @@ answer says so. The same the other way round: the money rows, then this row with
 keeps it. Any month held of the numbers becomes that refusal too, because the page opens with what Insights holds. A
 money read that is refused does the same. Your best customers waits for the list's first answer. The numbers refused: the held list leaves memory, so its names and phones do not come back
 when the next read fails. The list refused: Your best customers goes too, as both need `customer.view`; it is back only
-when the list is. A page that closes keeps nothing (`ownPayLife`).
+when the list is. Every held month loses them, as Insights keeps its numbers when the page closes, and a read on its way
+is stopped and asked again. A page that closes keeps nothing (`ownPayLife`).
 
 ## Code
 

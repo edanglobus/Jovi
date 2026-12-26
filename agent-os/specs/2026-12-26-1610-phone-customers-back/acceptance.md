@@ -81,6 +81,10 @@ line in `../2026-12-25-1946-phone-insights-cards`.
 - [x] Given the list answers 403 or 404, then its card and Your best customers leave, also when the numbers then fail, and the other cards stay (W)
 - [x] Given Call again open and its list refused, then the page has no name or phone, and none after a later failed read (W)
 - [x] Given the page opened with what Insights held, then a refusal takes the names from both, also for a page opened later whose read fails
+- [x] Given the list refused on either page over Insights, then no held month keeps the best customers, also for a page opened later with no network
+- [x] Given the list refused while the numbers are on their way, then that answer brings no name, and the numbers are asked again
+- [x] Given one month's numbers refused while another month's are on their way, then that answer brings no name or number back
+- [x] Given the list refused and then failing, then fresh numbers have no line that they are from before
 - [x] Given the list has no answer yet, then Your best customers waits for it
 - [x] Given the month on Insights or the money read is refused, then the card is gone with this row (B593)
 - [x] Given another person or business, then the first one's names, phones and money never show under it (W)
