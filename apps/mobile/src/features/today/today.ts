@@ -128,3 +128,37 @@ export function todayLine({
   const count = jobsToday(schedule, now);
   return count === 0 ? t("today.noJobs", { day }) : t("today.jobs", { day, count });
 }
+
+/** What a part of Today says of its own read. */
+type PartRead = { problem: unknown; refetch: () => void };
+
+/**
+ * Which parts show, and the one note in the place of two or more that can't load (B821): its Try again
+ * asks them all. One part that can't load says it in its own place, so then `note` is null.
+ */
+export function shownParts<
+  Offers extends PartRead,
+  Read extends { state: "loading" | "offline" | "failed" | "ready"; refetch: () => void },
+>(parts: { offers: Offers; tech: PartRead; boards: readonly Read[]; isOffline: boolean }) {
+  const { offers, tech, boards, isOffline } = parts;
+  const hasFailed = ({ state }: Read) => state === "failed" || state === "offline";
+  const failed = [
+    ...[offers, tech].filter(({ problem }) => problem !== null),
+    ...boards.filter(hasFailed),
+  ];
+  const all = { hasProblem: failed.length > 0, note: null, offers, boards, hasNextJobRead: true };
+  if (failed.length < 2) return all;
+  const askAgain = () => {
+    for (const { refetch } of failed) refetch();
+  };
+  return {
+    ...all,
+    note: {
+      text: t(isOffline ? "board.offline" : "today.partsFailed"),
+      retry: { label: t("board.retry"), onPress: askAgain },
+    },
+    offers: { ...offers, problem: null },
+    boards: boards.filter((read) => !hasFailed(read)),
+    hasNextJobRead: tech.problem === null,
+  };
+}
