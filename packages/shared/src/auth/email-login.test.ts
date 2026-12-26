@@ -1,7 +1,7 @@
 // B132 (spec 2026-12-15-0510-login-without-sms): the phone app's Create account, Email code,
 // Forgot password and New password steps, over a fake API and session adopter.
 import { describe, expect, it } from "vitest";
-import type { ApiClient, ApiResult } from "../contract/client";
+import { type ApiClient, type ApiResult, createApiClient } from "../contract/client";
 import type { RouteContract } from "../contract/route";
 import {
   askPasswordReset,
@@ -284,4 +284,104 @@ describe("Reset log in device id (B281)", () => {
     expect(calls[0]?.body).not.toHaveProperty("deviceId");
     expect(adopter.adopted).toHaveLength(1);
   });
+});
+
+// Spec: agent-os/specs/2026-12-26-1515-lost-answer-sign-up (B732), "A lost answer (shared)". The real
+// API client on a fake fetch, so what counts as "no answer" is the client's own.
+describe("A lost answer (B732)", () => {
+  const steps = [
+    [
+      "a sign up",
+      (api: ApiClient, adopter: ReturnType<typeof fakeAdopter>, code: string) =>
+        finishSignUp(api, adopter, signUpDetails(form()), code),
+    ],
+    [
+      "a reset",
+      (api: ApiClient, adopter: ReturnType<typeof fakeAdopter>, code: string) =>
+        finishPasswordReset(api, adopter, {
+          name: "dani@example.com",
+          code,
+          password: "red-truck-locks-77",
+          deviceId: null,
+        }),
+    ],
+  ] as const;
+
+  function clientOn(answer: () => Response, baseUrl: string | undefined = "https://api.test") {
+    let sent = 0;
+    const api = createApiClient({
+      baseUrl,
+      fetch: async () => {
+        sent += 1;
+        return answer();
+      },
+      getAccessToken: async () => null,
+      onUnauthorized: () => undefined,
+      newId: () => "0193b6a0-7c00-7000-8000-000000000732",
+    });
+    return { api, sent: () => sent };
+  }
+
+  const refusal = (status: number, code: string) =>
+    new Response(JSON.stringify({ error: { code, message: "m" } }), { status });
+  const lost: [string, () => Response][] = [
+    [
+      "no answer",
+      () => {
+        throw new TypeError("Network request failed");
+      },
+    ],
+    ["a 200 that can't be read", () => new Response("<html>", { status: 200 })],
+    ["a 500", () => refusal(500, "internal_error")],
+  ];
+
+  it.each(steps.flatMap(([step, finish]) => lost.map((one) => [step, ...one, finish] as const)))(
+    "Given %s that gets %s, when it ends, then it is `unknown` and no session is kept",
+    async (_step, _name, answer, finish) => {
+      const { api, sent } = clientOn(answer);
+      const adopter = fakeAdopter();
+
+      const result = await finish(api, adopter, "482917");
+
+      expect(sent()).toBe(1);
+      expect(result).toEqual({ kind: "unknown" });
+      expect(adopter.adopted).toEqual([]);
+    },
+  );
+
+  it.each(steps)(
+    "Given %s that the API answers with `auth_unavailable`, then it is `failed`",
+    async (_step, finish) => {
+      const { api, sent } = clientOn(() => refusal(503, "auth_unavailable"));
+
+      const result = await finish(api, fakeAdopter(), "482917");
+
+      expect(sent()).toBe(1);
+      expect(result).toEqual({ kind: "failed" });
+    },
+  );
+
+  it.each(steps)(
+    "Given %s that was never sent because its fields are wrong, then it is `failed`",
+    async (_step, finish) => {
+      const { api, sent } = clientOn(() => refusal(500, "internal_error"));
+
+      const result = await finish(api, fakeAdopter(), "12");
+
+      expect(sent()).toBe(0);
+      expect(result).toEqual({ kind: "failed" });
+    },
+  );
+
+  it.each(steps)(
+    "Given %s that was never sent because config has no API URL, then it is `failed`",
+    async (_step, finish) => {
+      const { api, sent } = clientOn(() => refusal(500, "internal_error"), "");
+
+      const result = await finish(api, fakeAdopter(), "482917");
+
+      expect(sent()).toBe(0);
+      expect(result).toEqual({ kind: "failed" });
+    },
+  );
 });

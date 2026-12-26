@@ -17,6 +17,8 @@ import {
   zoneOptions,
 } from "./business-settings-rules";
 import { type TeamMember, updateBusinessDetails } from "./contract/identity";
+import type { JobPercentPreview } from "./contract/jobs";
+import * as shared from "./index";
 
 const form = {
   street: " 12 Oak St ",
@@ -107,7 +109,7 @@ describe("tech share", () => {
     expect(SHARE_STEP).toBe(5);
   });
 
-  it("says who has a set share, whether every tech has one, and whether the owner follows the default", () => {
+  it("says who has a set share, and whether every tech has one; an owner is no part of it (B710)", () => {
     const carlos = member("Carlos", { techPercent: 40 });
 
     const some = shareFacts([
@@ -118,13 +120,48 @@ describe("tech share", () => {
     ]);
     const all = shareFacts([owner(), carlos]);
 
-    expect(some).toEqual({ setShares: [carlos], everyTechSet: false, ownerFollows: false });
-    expect(all).toEqual({ setShares: [carlos], everyTechSet: true, ownerFollows: true });
-    expect(shareFacts([owner({ takesJobs: false })])).toEqual({
-      setShares: [],
-      everyTechSet: false,
-      ownerFollows: false,
-    });
+    expect(some).toEqual({ setShares: [carlos], everyTechSet: false });
+    expect(all).toEqual({ setShares: [carlos], everyTechSet: true });
+    expect(shareFacts([owner()])).toEqual({ setShares: [], everyTechSet: false });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-1505-owner-no-split-rest (B710): one rule for both apps, through the door.
+describe("a job an owner has", () => {
+  const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a9";
+  const DANI = "0193b6a0-7c00-7000-8000-0000000000d1";
+  const preview = (percent: number): JobPercentPreview => ({
+    jobId: "0193b6a0-7c00-7000-8000-0000000000c1",
+    jobPercent: null,
+    followPercent: 35,
+    techName: null,
+    percent,
+    quotedPriceCents: null,
+    partsCents: 0,
+    split: null,
+  });
+
+  it("may be an owner's only when the preview says 0% and someone has the job", () => {
+    const read = [
+      shared.mayBeOwners(preview(0), OLIVE),
+      shared.mayBeOwners(preview(35), OLIVE),
+      shared.mayBeOwners(preview(0), null),
+      shared.mayBeOwners(undefined, OLIVE),
+    ];
+
+    expect(read).toEqual([true, false, false, false]);
+  });
+
+  it("is an owner's when the team says that person's role is owner, not just that they manage", () => {
+    const team = [
+      owner({ userId: OLIVE, roleKey: "owner" }),
+      member("Dani", { userId: DANI, roleKey: "technician", manages: true }),
+    ];
+
+    const read = [OLIVE, DANI, null].map((techId) => shared.isOwners(team, techId));
+
+    expect(read).toEqual([true, false, false]);
+    expect(shared.isOwners([], OLIVE)).toBe(false);
   });
 });
 

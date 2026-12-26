@@ -245,6 +245,10 @@ describe("Getting there (B328)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-1505-owner-no-split-rest (B710). The phone's help test has the same words.
+const SPLIT_ANSWER =
+  "Parts are paid back first, to whoever paid for them. The rest is split by the tech's percent. A percent set on the job counts first, then the job type's, then the tech's own, then the business default. When an owner does the job, there is no split: all of it goes to the business.";
+
 describe("Common questions (B328)", () => {
   it("Given an owner, then the web lists invite, split, settle, estimate, export and offline", async () => {
     await show();
@@ -261,7 +265,7 @@ describe("Common questions (B328)", () => {
 
   it("Given a closed question, when it is pressed, then its answer shows under it and it reads as expanded; pressed again, it closes", async () => {
     await show();
-    const words = "Parts are paid back first";
+    const words = SPLIT_ANSWER;
     const split = () => question("How is the money split worked out?");
     const closed = [split()?.getAttribute("aria-expanded"), shown().includes(words)];
 

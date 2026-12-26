@@ -93,6 +93,8 @@ export {
   BUSINESS_NAME_MAX_LENGTH,
   isBusinessName,
   isBusinessPhone,
+  isOwners,
+  mayBeOwners,
   missingAddressFields,
   type NeededAddressField,
   PLACE_SEARCH_MIN_LENGTH,
@@ -315,6 +317,7 @@ export {
   orRefused,
   type Refused,
   refusedOf,
+  unlessRefused,
   valueOrThrow,
 } from "./contract/api-failure";
 export {

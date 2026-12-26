@@ -14,6 +14,7 @@ import {
 } from "../contract/identity";
 import { oneLine } from "../control-characters";
 import type { PhoneE164 } from "../phone";
+import { mayHaveWorked } from "./delete-account-steps";
 import { toUsPhone } from "./login";
 
 /** Hands a session the API minted to the app's Supabase client; false when it can't be kept. */
@@ -134,6 +135,8 @@ export type FinishResult =
   | { kind: "limited" }
   /** The API took it, but the session can't be kept here (B696). The code is used up. */
   | { kind: "log_in_next" }
+  /** The answer is lost: it may have worked, and then the code is used up (B732). */
+  | { kind: "unknown" }
   | { kind: "failed" };
 
 /** Turns the confirm answer into what the screen shows; a session is handed to Supabase. */
@@ -153,7 +156,8 @@ async function finish(adopter: SessionAdopter, answer: AskAnswer): Promise<Finis
   if (code === "rate_limited") return { kind: "limited" };
   const rejected = rejectedPassword(answer);
   if (rejected) return { kind: "password", problem: rejected };
-  return { kind: "failed" };
+  // `auth_unavailable` is a 5xx, but the API's own "try again".
+  return { kind: code !== "auth_unavailable" && mayHaveWorked(answer) ? "unknown" : "failed" };
 }
 
 /** Makes the account with the emailed code and signs in. */

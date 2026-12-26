@@ -8,7 +8,6 @@ import {
   isGoneCode,
   type JobPercentPreview,
   type JobStatus,
-  type TeamMember,
   taxPercentText,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -42,19 +41,6 @@ export function priceText(quotedPriceCents: number | null, range: PriceRange = {
   const { priceMinCents: min, priceMaxCents: max } = range;
   return min == null || max == null ? null : priceRangeText(min, max);
 }
-
-/**
- * Only a 0% may be an owner's job: the preview answers 0% for an owner (B641) and for a tech set to
- * 0%, so the team says which. Other jobs ask nothing more.
- */
-export const mayBeOwners = (
-  preview: JobPercentPreview | undefined,
-  techId: string | null,
-): boolean => preview?.percent === 0 && techId !== null;
-
-/** An owner of this business has the job: no split, whatever percent is saved. */
-export const isOwners = (team: readonly TeamMember[], techId: string | null): boolean =>
-  team.some((member) => member.userId === techId && member.roleKey === "owner");
 
 /** The saved value as a pick: Change opens on it. */
 export const startChoice = (preview: JobPercentPreview): ShareChoice =>
