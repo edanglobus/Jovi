@@ -112,11 +112,17 @@ export function shortDollars(cents: number): string {
 }
 
 type DayParts = Pick<Intl.DateTimeFormatOptions, "weekday" | "month" | "day">;
-/** A calendar day (yyyy-mm-dd) or month (yyyy-mm) in words: a label, so no time zone shift. */
-const inWords = (parts: DayParts) => (day: string) =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { ...parts, timeZone: "UTC" }).format(
-    new Date(`${day.length === 7 ? `${day}-01` : day}T00:00:00Z`),
-  );
+/**
+ * A calendar day (yyyy-mm-dd) or month (yyyy-mm) in words: a label, so no time zone shift.
+ * A formatter is slow to build, so each is built once, on first use.
+ */
+const inWords = (parts: DayParts) => {
+  let format: Intl.DateTimeFormat | undefined;
+  return (day: string) => {
+    format ??= new Intl.DateTimeFormat(DEFAULT_LOCALE, { ...parts, timeZone: "UTC" });
+    return format.format(new Date(`${day.length === 7 ? `${day}-01` : day}T00:00:00Z`));
+  };
+};
 export const longMonth = inWords({ month: "long" });
 export const shortMonth = inWords({ month: "short" });
 export const longDay = inWords({ month: "long", day: "numeric" });
