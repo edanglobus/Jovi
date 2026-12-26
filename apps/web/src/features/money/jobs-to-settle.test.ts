@@ -82,3 +82,43 @@ describe("jobs to settle in words", () => {
     ]);
   });
 });
+
+// B738: agent-os/specs/2026-12-26-0900-tax-on-top/b738.md. W10 and W12 need the group's last
+// settle-up, so they are on the whole page, in jobs-to-settle.dom.test.tsx.
+describe("jobs to settle with tax", () => {
+  const amountOf = (parts: Partial<JobToSettle>) =>
+    settleRow("customers", job(parts), words).amount;
+
+  it('W11. Given a taxed job\'s unpaid invoice, with the same tax or another, then its row says "Invoice 1042" and nothing of tax', () => {
+    const invoice = { id: TECH, number: 1042, days: 3 };
+
+    const same = amountOf({ cents: 10_800, taxCents: 800, invoice });
+    // The job has 8% tax, its invoice 5%.
+    const other = amountOf({ cents: 10_500, taxCents: 800, invoice });
+
+    expect(same).toEqual({ top: "$108.00", bottom: "Invoice 1042" });
+    expect(other).toEqual({ top: "$105.00", bottom: "Invoice 1042" });
+  });
+
+  it("W15. Given `taxCents` 0, null or left out, then a row to settle reads exactly as today", () => {
+    const owing: Partial<JobToSettle> = { owes: "tech", cents: -6_000, invoice: null };
+
+    const invoiced = [{ taxCents: 0 }, { taxCents: null }, {}].map(amountOf);
+    const owed = [{ taxCents: 0 }, { taxCents: null }, {}].map((tax) =>
+      amountOf({ ...owing, ...tax }),
+    );
+
+    expect(invoiced).toEqual(Array(3).fill({ top: "$95.00", bottom: "Invoice 1021" }));
+    expect(owed).toEqual(Array(3).fill({ top: "$60.00", bottom: "Owes you" }));
+  });
+
+  it("W16. Given a caller without `job.view_all` (`taxCents` null), then jobs to settle says nothing of tax", () => {
+    const owing: Partial<JobToSettle> = { owes: "tech", cents: -6_800, invoice: null };
+
+    const seesAll = amountOf({ ...owing, taxCents: 800 });
+    const without = amountOf({ ...owing, taxCents: null, techPercent: null });
+
+    expect(seesAll.bottom).toBe("Owes you · includes $8.00 tax");
+    expect(without.bottom).toBe("Owes you");
+  });
+});

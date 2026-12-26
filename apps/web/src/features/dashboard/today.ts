@@ -14,6 +14,7 @@ import {
   formatMoney,
   formatTime,
   lateNote,
+  paidCents,
   type StatusDot,
   shiftDay,
   statusDot,
@@ -323,7 +324,7 @@ function scheduleRow(
   const customer = held?.customerName ?? job.customerName;
   const named = calendar.techs.find((tech) => tech.id === job.techId)?.name;
   const tech = job.techId ? personName(named || held?.techName) : null;
-  const cents = job.status === "done" ? (held?.amountCents ?? null) : job.quotedPriceCents;
+  const cents = job.status === "done" ? (held ? paidCents(held) : null) : job.quotedPriceCents;
   return {
     id: job.id,
     time: timeOf(job.start, calendar.timeZone),

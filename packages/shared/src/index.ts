@@ -1204,7 +1204,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
-export { taxOf, taxRateOfText, taxRateText } from "./tax";
+export { paidCents, taxOf, taxRateOfText, taxRateText } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,

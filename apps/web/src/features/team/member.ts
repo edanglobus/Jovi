@@ -10,6 +10,7 @@ import {
   type JobListItem,
   type JobStatus,
   type JobsTableRow,
+  paidCents,
   type TeamMember,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -68,9 +69,9 @@ export const todayLine = (job: JobsTableRow, timeZone: string): string =>
       .join(" · "),
   });
 
-/** What a done job was paid, else the quote, else nothing. */
+/** What a done job was paid with its tax, else the quote, else nothing. */
 export function todayAmount(job: JobsTableRow): string | undefined {
-  const cents = job.status === "done" ? job.amountCents : job.quotedPriceCents;
+  const cents = job.status === "done" ? paidCents(job) : job.quotedPriceCents;
   return cents === null ? undefined : formatMoney(cents as Cents);
 }
 
