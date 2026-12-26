@@ -1,11 +1,14 @@
 // Spec: agent-os/specs/2026-12-15-1030-storage-base (integration `storage`: port, adapter, fake),
 // 2026-12-24-0040-invoice-pdf-name (the download name of a read link).
-import { describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../platform/config";
+import { realVendors } from "../../platform/testing/cloud-env";
 import * as storageIntegration from "./index";
 import {
   createFakeFileStorage,
   createFileStorage,
+  createLogoReader,
   createStorageRemover,
   createSupabaseFileStorage,
   createSupabaseStorageRemover,
@@ -92,6 +95,49 @@ const failureOf = async (work: Promise<unknown>) => {
   }
   throw new Error("expected the call to fail");
 };
+
+// Spec: agent-os/specs/2026-12-26-2030-integration-safety
+describe("Supabase storage links: time limit", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("given Storage never answers, when a link is signed, then the call stops after 10 seconds and throws StorageUnavailable", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => AbortSignal.abort(new DOMException("too slow", "TimeoutError")));
+    const neverAnswers = ((_url: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        if (init?.signal?.aborted) reject(init.signal.reason);
+      })) as typeof globalThis.fetch;
+    const storage = createSupabaseFileStorage({
+      url: SUPABASE_URL,
+      publishableKey: PUBLISHABLE_KEY,
+      fetch: neverAnswers,
+    });
+    const logos = createLogoReader(
+      loadConfig({
+        ...required,
+        STORAGE_PROVIDER: "supabase",
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+        SUPABASE_SECRET_KEY: "sb_secret_fake_test_key",
+      }),
+      {
+        fetch: neverAnswers,
+      },
+    );
+    const file = { bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN };
+
+    await expect(storage.signUpload(file)).rejects.toBeInstanceOf(StorageUnavailable);
+    await expect(storage.signRead({ ...file, seconds: 300 })).rejects.toBeInstanceOf(
+      StorageUnavailable,
+    );
+    await expect(
+      logos.signRead({ bucket: "logos", path: `${randomUUID()}/${randomUUID()}`, seconds: 300 }),
+    ).rejects.toBeInstanceOf(StorageUnavailable);
+
+    expect(timeout.mock.calls).toEqual([[10_000], [10_000], [10_000]]);
+  }, 1_000);
+});
 
 describe("Supabase Storage adapter", () => {
   it("given a path, when an upload link is signed, then it posts to upload/sign with the caller's own token and the publishable key and answers an absolute Storage url that lasts 2 hours", async () => {
@@ -378,9 +424,7 @@ describe("picking the Storage adapter", () => {
 
   it("given APP_ENV staging or prod and no STORAGE_PROVIDER, when a link is signed, then it throws StorageUnavailable and hands out no fake link", async () => {
     for (const APP_ENV of ["staging", "prod"]) {
-      const storage = createFileStorage(
-        loadConfig({ ...required, APP_ENV, GOOGLE_MAPS_API_KEY: "maps-key" }),
-      );
+      const storage = createFileStorage(loadConfig({ ...required, ...realVendors, APP_ENV }));
 
       const upload = storage.signUpload({ bucket: BUCKET, path: PATH, accessToken: ACCESS_TOKEN });
       const read = storage.signRead({
@@ -559,7 +603,7 @@ describe("removing files", () => {
 
   it("given APP_ENV staging and no STORAGE_PROVIDER, when `remove` runs, then it throws `StorageUnavailable`", async () => {
     const storage = createStorageRemover(
-      loadConfig({ ...required, APP_ENV: "staging", GOOGLE_MAPS_API_KEY: "maps-key" }),
+      loadConfig({ ...required, ...realVendors, APP_ENV: "staging" }),
     );
 
     const error = await failureOf(storage.remove({ bucket: "exports", paths: EXPORT_PATHS }));
@@ -696,9 +740,7 @@ describe("writing files (StorageWriter)", () => {
   it("given APP_ENV staging and no STORAGE_PROVIDER, when `put` runs, then it throws `StorageUnavailable`", async () => {
     const make = factories.createStorageWriter;
     if (!make) throw new Error("createStorageWriter is not exported from integrations/storage");
-    const storage = make(
-      loadConfig({ ...required, APP_ENV: "staging", GOOGLE_MAPS_API_KEY: "maps-key" }),
-    );
+    const storage = make(loadConfig({ ...required, ...realVendors, APP_ENV: "staging" }));
 
     const error = await failureOf(
       storage.put({ bucket: "exports", path: EXPORT_PATH, bytes: BYTES, mimeType: XLSX }),
@@ -891,7 +933,7 @@ describe("logo reader (LogoReader)", () => {
       if (!make) throw new Error("createLogoReader is not exported from integrations/storage");
 
       const readers = ["local", "dev", "staging", "prod"].map((env) =>
-        make(loadConfig({ ...required, GOOGLE_MAPS_API_KEY: "maps-key", ...envOf(env) }), {
+        make(loadConfig({ ...required, ...realVendors, ...envOf(env) }), {
           fetch: supabase.fetch,
         }),
       );

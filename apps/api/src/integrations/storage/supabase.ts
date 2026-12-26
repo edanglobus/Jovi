@@ -30,6 +30,8 @@ export interface SupabaseSecretKeyDeps {
   fetch: typeof globalThis.fetch;
 }
 
+/** For the links a person waits on; the queue handlers pass their own signal. */
+const timeoutMs = 10_000;
 const uploadBody = z.object({ url: z.string().min(1) });
 const readBody = z.object({ signedURL: z.string().min(1) });
 const UPLOAD_STEP = "sign_upload";
@@ -79,6 +81,7 @@ export function createSupabaseFileStorage(deps: SupabaseFileStorageDeps): FileSt
           authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
       }),
     );
     const parsed = schema.safeParse(await response.json().catch(() => null));
@@ -203,6 +206,7 @@ export function createSupabaseLogoReader(
           method: "POST",
           headers: { "content-type": "application/json", apikey: key },
           body: JSON.stringify({ expiresIn: seconds }),
+          signal: AbortSignal.timeout(timeoutMs),
         }),
       );
       // A body that is not JSON becomes null, so it fails the parse as unavailable, not a throw.

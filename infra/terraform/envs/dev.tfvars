@@ -20,6 +20,7 @@ api = {
   log_level           = "debug"
   sms_provider        = "fake"
   push_provider       = "expo" # B326: Apple's push key is in the Expo project
+  storage_provider    = "supabase" # B203: the pilot's photos, logos and invoice PDFs
   deletion_protection = false
   # The web's API base and email links (B125). Same origin as the web (ADR 0021).
   public_api_url = "https://dev.servlex.app"

@@ -85,14 +85,23 @@ const configFields = z.object({
 });
 
 // Checks across fields. Kept apart so apiConfigKeys can still read the object's shape.
-const configSchema = configFields.superRefine((config, ctx) => {
+const cloudChecked = configFields.superRefine((config, ctx) => {
+  if (config.APP_ENV !== "staging" && config.APP_ENV !== "prod") return;
   // Real customers type addresses there: the fake's few fixed addresses would be wrong (B82).
-  if ((config.APP_ENV === "staging" || config.APP_ENV === "prod") && !config.GOOGLE_MAPS_API_KEY)
+  if (!config.GOOGLE_MAPS_API_KEY)
     ctx.addIssue({
       code: "custom",
       path: ["GOOGLE_MAPS_API_KEY"],
       message: "Required in staging and prod",
     });
+  // A fake answers "sent" and sends nothing, or lets a leaked password in. SMS may stay fake: it is
+  // V1 (ADR 0020). Storage answers 503 there by itself (integrations/storage).
+  for (const key of ["EMAIL_PROVIDER", "PUSH_PROVIDER", "LEAKED_PASSWORDS_PROVIDER"] as const) {
+    if (config[key] === "fake")
+      ctx.addIssue({ code: "custom", path: [key], message: "Not fake in staging and prod" });
+  }
+});
+const configSchema = cloudChecked.superRefine((config, ctx) => {
   if (config.STORAGE_PROVIDER === "supabase") {
     for (const key of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"] as const) {
       if (!config[key])
