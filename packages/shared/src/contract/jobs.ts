@@ -386,6 +386,48 @@ export const moveJobStatus = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764)
+export const doJobNow = defineRoute({
+  id: "doJobNow",
+  method: "post",
+  path: "/v1/jobs/{jobId}/now",
+  tag: "jobs",
+  summary:
+    "Do a taken job now: its planned time becomes now. For the job's own tech, or someone with job.create and job.view_all. The status stays accepted, and the customer is told nothing. A job whose time already came changes nothing",
+  access: ["job.update_status", "job.create"],
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({
+    businessId: z.uuid(),
+    techId: z.uuid().describe("The tech the person saw on the job; another one now is a 409"),
+    allowOverlap: z
+      .boolean()
+      .default(false)
+      .describe("Send true after the person saw the overlap warning"),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      techNotified: z
+        .boolean()
+        .describe("true when the job's tech got a job_changed notification; never for the caller"),
+    }),
+  },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "The caller is not in the business, or no such job they can see",
+    },
+    { status: 409, code: "illegal_status_change", when: "The job is not accepted (any more)" },
+    {
+      status: 409,
+      code: "tech_busy",
+      when: "The tech has another taken job at this time and allowOverlap is not true. details lists each (path busyJobIds, message = job id)",
+    },
+    jobTechChanged,
+  ],
+});
+
 /** How the customer paid (F4). Card means the business's own terminal. */
 export const paymentMethods = ["cash", "card", "check", "zelle", "venmo"] as const;
 export type PaymentMethod = (typeof paymentMethods)[number];
@@ -2313,6 +2355,7 @@ export const jobRoutes = [
   setJobPercent,
   previewJobPercent,
   cancelJob,
+  doJobNow,
   editJob,
   getJobWork,
   getCanceledJob,

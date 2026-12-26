@@ -51,6 +51,10 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
 - `api` answers `session_ended`, with no `status`, once the person who called has left (B697). It is not a refusal: a write may have
   landed, so code that keeps work on the phone treats it like no network
+- The same sheet moves a job a tech holds (B770): push `changeTechRoute`, null when there is no Change
+- Directions (B771): `openDirections(address, onFail)` from `features/map-apps`, never a maps link of your own. On an iPhone it is an
+  action sheet, so over a closing Modal it needs `sheetHandoff` too. A new map app needs its scheme in `app.json` and a new build
+- Copy (B772): `CopyCard` and `copyText` from `features/copy-details`; the job as text is `jobCopyText` from `@jovi/shared`
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`

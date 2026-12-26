@@ -43,6 +43,7 @@ export const ICONS = {
   mail: { lucide: "mail" },
   link: { lucide: "link" },
   clock: { lucide: "clock" },
+  copy: { lucide: "copy" },
 } as const satisfies Record<string, { lucide: string; mirror?: true }>;
 
 export type IconName = keyof typeof ICONS;

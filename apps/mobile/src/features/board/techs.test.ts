@@ -315,3 +315,41 @@ describe("a tap", () => {
     expect(mayOpen.rows[0]?.job).toEqual(lindas);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764).
+describe("Do it now on the board", () => {
+  const ahead = { ...lindas, scheduledAt: at("13:30", "2026-12-29") };
+  const due = { ...lindas, id: "due", scheduledAt: at("09:35") };
+  const busy = tech(CARLOS, "Carlos", { now: { job: sarahs, start: at("09:00") } });
+  const full = board({
+    openNow: [due],
+    today: [lindas],
+    techs: [busy],
+    comingUp: { jobs: [ahead], count: 1 },
+    totals: totals(3),
+  });
+
+  it("Given a job later today or after it, then its row has Do it now with its day and time; a due job has none", async () => {
+    const { comingUpCard, laterCard } = await load();
+
+    expect(comingUpCard(full, viewOf())?.rows[0]?.now).toEqual({
+      businessId: A,
+      id: ahead.id,
+      title: "Linda Park, Smart lock install",
+      tech: { id: CARLOS, name: "Carlos" },
+      planned: "Tue, Dec 29, 1:30 PM",
+    });
+    expect(laterCard(full, viewOf()).rows.map(({ now }) => now?.planned)).toEqual([
+      undefined,
+      "Tue, Dec 22, 1:30 PM",
+    ]);
+  });
+
+  it("Given no rights to edit jobs, then there is no button", async () => {
+    const { comingUpCard, laterCard } = await load();
+    const view = viewOf(without("job.create"));
+
+    expect(comingUpCard(full, view)?.rows[0]?.now).toBeNull();
+    expect(laterCard(full, view).rows.map(({ now }) => now)).toEqual([null, null]);
+  });
+});

@@ -29,3 +29,18 @@ describe("directionsUrl", () => {
     );
   });
 });
+
+// B771. Spec: agent-os/specs/2026-12-26-1930-job-page-actions
+describe("mapAppUrl", () => {
+  it("Given a pick, then that app opens with the address", () => {
+    const address = "412 7th Ave #2, Brooklyn";
+
+    const urls = shared.mapApps.map((app) => shared.mapAppUrl(app, address));
+
+    expect(urls).toEqual([
+      "https://maps.apple.com/?daddr=412%207th%20Ave%20%232%2C%20Brooklyn",
+      "https://www.google.com/maps/dir/?api=1&destination=412%207th%20Ave%20%232%2C%20Brooklyn",
+      "https://waze.com/ul?navigate=yes&q=412%207th%20Ave%20%232%2C%20Brooklyn",
+    ]);
+  });
+});

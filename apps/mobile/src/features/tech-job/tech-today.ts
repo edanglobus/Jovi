@@ -7,7 +7,6 @@ import {
   businessClock,
   callUrl,
   DEFAULT_LOCALE,
-  directionsUrl,
   formatDay,
   type JobWork,
   type MySchedule,
@@ -17,6 +16,7 @@ import {
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { t } from "../../i18n";
+import { nowJob } from "../do-now";
 import { commas, dayAhead, seesAll, spanText, spanWords, timeText } from "../job-words";
 import type { ScheduleState } from "../my-schedule";
 import { type MoveOrSave, pendingMove, type SavedAction, waitingFor } from "./close-outbox";
@@ -153,6 +153,17 @@ function stepOf(job: DayJob, businesses: BusinessActions) {
   return step && { label: t(step.label), to: step.to };
 }
 
+/** The person's own job, so their id is not needed: nobody else has it. */
+const nowOf = (
+  { businessId, id, status, start, timeZone }: DayJob,
+  title: string,
+  businesses: BusinessActions,
+) =>
+  nowJob(
+    { businessId, id, status, start, title, techId: "me", techName: null },
+    { userId: "me", actions: businesses[businessId] ?? [], timeZone },
+  );
+
 function nextCard(job: DayJob, { now, works, businesses }: DayInput) {
   const { id, businessId, address, jobType, start, status, timeZone } = job;
   const customer = works.get(id)?.customer;
@@ -166,27 +177,37 @@ function nextCard(job: DayJob, { now, works, businesses }: DayInput) {
     title: name ?? jobType.name,
     line: commas([name ? jobType.name : null, timeText(start, timeZone), address]),
     step: stepOf(job, businesses),
+    /** In place of the step while its day has not come. */
+    now: job.day > job.today ? nowOf(job, name ?? jobType.name, businesses) : null,
     call: customer ? callUrl(customer.phone) : null,
     href: jobRoute(businessId, id),
   };
 }
 
-function laterRow({ id, businessId, address, jobType, start, timeZone }: DayJob, name?: string) {
+function laterRow(job: DayJob, { now, works, businesses }: DayInput) {
+  const { id, businessId, address, jobType, start, timeZone } = job;
+  const name = works.get(id)?.customer.name;
+  const isLater = Date.parse(start) > now.getTime();
   return {
     id,
     title: commas([timeText(start, timeZone), name ?? jobType.name]),
     line: name ? jobType.name : address,
+    now: isLater ? nowOf(job, name ?? jobType.name, businesses) : null,
     href: jobRoute(businessId, id),
   };
 }
 
 /** Its customer is not read before its day: the job type and address say enough here. */
-const comingRow = ({ id, businessId, address, jobType, start, timeZone, day, today }: DayJob) => ({
-  id,
-  title: jobType.name,
-  line: commas([dayAhead(day, today), timeText(start, timeZone), address]),
-  href: jobRoute(businessId, id),
-});
+function comingRow(job: DayJob, businesses: BusinessActions) {
+  const { id, businessId, address, jobType, start, timeZone, day, today } = job;
+  return {
+    id,
+    title: jobType.name,
+    line: commas([dayAhead(day, today), timeText(start, timeZone), address]),
+    now: nowOf(job, jobType.name, businesses),
+    href: jobRoute(businessId, id),
+  };
+}
 
 export function techToday(input: DayInput) {
   const { works, businesses } = input;
@@ -198,8 +219,8 @@ export function techToday(input: DayInput) {
   const later = others.filter((job) => job.day === job.today);
   return {
     next: next ? nextCard(next, input) : null,
-    later: later.map((job) => laterRow(job, works.get(job.id)?.customer.name ?? undefined)),
-    comingUp: others.filter((job) => job.day > job.today).map(comingRow),
+    later: later.map((job) => laterRow(job, input)),
+    comingUp: others.filter((job) => job.day > job.today).map((job) => comingRow(job, businesses)),
     empty: next ? null : t("techToday.empty"),
   };
 }
@@ -207,15 +228,8 @@ export function techToday(input: DayInput) {
 export type NextJob = NonNullable<ReturnType<typeof techToday>["next"]>;
 
 /** Only On my way opens directions, once the move is taken or saved. */
-export const directionsAfter = (
-  to: NextStep["to"],
-  moved: MoveOrSave | null,
-  address: string,
-  os: "ios" | "android",
-): string | null =>
-  to === "on_the_way" && (moved?.kind === "moved" || moved?.kind === "saved")
-    ? directionsUrl(address, os)
-    : null;
+export const opensDirections = (to: NextStep["to"], moved: MoveOrSave | null): boolean =>
+  to === "on_the_way" && (moved?.kind === "moved" || moved?.kind === "saved");
 
 /** In place of the next job, with nothing read; a saved schedule shows instead. */
 export function scheduleProblem({ state, hasData }: { state: ScheduleState; hasData: boolean }) {
