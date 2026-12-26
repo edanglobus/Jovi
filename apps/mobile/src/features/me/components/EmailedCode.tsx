@@ -1,7 +1,7 @@
 // The emailed code of a new email and of Delete account (B354): where it went, the boxes, and a new code.
 import { tokens } from "@jovi/shared";
-import { CodeBoxes, FormNote, TextLink } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { CodeBoxes, FormNote, TextLink, themed } from "@jovi/ui";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 
 type Props = {
@@ -18,6 +18,7 @@ type Props = {
 };
 
 export function EmailedCode(props: Props) {
+  const styles = useStyles();
   const { digits, sentTo, hasError, isBusy, onChange, resend, onResend, edit } = props;
   return (
     <View style={styles.step}>
@@ -43,9 +44,9 @@ export function EmailedCode(props: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   step: { gap: tokens.space[4] },
   sent: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: tokens.space[2] },
-  text: { ...tokens.text.body, color: tokens.color.semantic.text.primary, flexShrink: 1 },
+  text: { ...tokens.text.body, color: colors.text.primary, flexShrink: 1 },
   resend: { alignSelf: "flex-start" },
-});
+}));

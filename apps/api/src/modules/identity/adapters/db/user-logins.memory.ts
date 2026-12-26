@@ -80,6 +80,7 @@ export function createMemoryUserLoginStore(
       if (logins.some((login) => login.userId === userId && login.removed)) return null;
       return accounts.find((account) => account.userId === userId)?.name.trim() || null;
     },
+    phoneOf: async (userId) => accounts.find((account) => account.userId === userId)?.phone ?? null,
     saveUsername: async (userId, username, reservedHmac) => {
       const row = live(userId);
       if (!row) return "gone";

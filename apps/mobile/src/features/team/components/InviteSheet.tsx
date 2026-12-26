@@ -19,6 +19,7 @@ import {
 } from "@jovi/ui";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { countryWords } from "../../../i18n";
 import { useInvite } from "../hooks/use-invite";
 import type { InviteFlow } from "../invite-flow";
 import type { WayKey } from "../invite-state";
@@ -98,7 +99,7 @@ function Fields({ view, flow }: PartProps) {
           value={contact.value}
           onChangeText={flow.setContact}
           autoComplete="off"
-          {...(contact.kind === "email" && EMAIL_FIELD)}
+          {...(contact.kind === "email" ? EMAIL_FIELD : { countries: countryWords })}
           {...(contact.error && { error: contact.error })}
         />
       ) : null}

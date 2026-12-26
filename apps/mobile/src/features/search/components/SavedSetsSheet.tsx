@@ -1,6 +1,14 @@
 // Jobs / Saved sets / Sheet (design N.6): title, subtitle, one row per set (bookmark, name,
 // summary, chevron) and "Save current filters". The words and rows come from savedSetsView.
-import { LegacyButton as Button, colors, Icon, radius, space, textStyles } from "@jovi/ui";
+import {
+  LegacyButton as Button,
+  Icon,
+  radius,
+  space,
+  textStyles,
+  themed,
+  useColors,
+} from "@jovi/ui";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { SavedSetsView } from "../search";
@@ -20,6 +28,8 @@ export function SavedSetsSheet({
   onSave: () => void;
   onClose: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable
@@ -49,7 +59,7 @@ export function SavedSetsSheet({
                   pressed && styles.pressed,
                 ]}
               >
-                <Icon name="bookmark" color={colors.accent} />
+                <Icon name="bookmark" color={colors.legacy.accent} />
                 <View style={styles.rowText}>
                   <Text style={styles.name} numberOfLines={1}>
                     {row.name}
@@ -58,7 +68,7 @@ export function SavedSetsSheet({
                     {row.summary}
                   </Text>
                 </View>
-                <Icon name="chevron-forward" color={colors.inkMuted} />
+                <Icon name="chevron-forward" color={colors.legacy.inkMuted} />
               </Pressable>
             ))}
           </ScrollView>
@@ -72,7 +82,7 @@ export function SavedSetsSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     maxHeight: "90%",
@@ -81,24 +91,24 @@ const styles = StyleSheet.create({
     paddingBottom: space.xxl,
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
     height: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.separator,
+    backgroundColor: colors.legacy.separator,
   },
   head: { gap: space.xs },
-  title: { ...textStyles.title2, color: colors.ink },
-  subtitle: { ...textStyles.callout, color: colors.inkMuted },
-  list: { borderRadius: radius.lg, backgroundColor: colors.background },
+  title: { ...textStyles.title2, color: colors.legacy.ink },
+  subtitle: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  list: { borderRadius: radius.lg, backgroundColor: colors.legacy.background },
   row: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg },
-  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.legacy.separator },
   pressed: { opacity: 0.85 },
   rowText: { flex: 1, gap: space.xs },
-  name: { ...textStyles.headline, color: colors.ink },
-  summary: { ...textStyles.callout, color: colors.inkMuted },
-  message: { ...textStyles.callout, color: colors.danger },
-});
+  name: { ...textStyles.headline, color: colors.legacy.ink },
+  summary: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  message: { ...textStyles.callout, color: colors.legacy.danger },
+}));

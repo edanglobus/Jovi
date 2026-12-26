@@ -1,6 +1,6 @@
 // Notification settings (B74): one business at a time, the person's categories.
 import { tokens } from "@jovi/shared";
-import { ChoiceChips, FormNote, GroupCard, ListRow } from "@jovi/ui";
+import { ChoiceChips, FormNote, GroupCard, ListRow, useColors } from "@jovi/ui";
 import { useState } from "react";
 import { ScrollView, Switch } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,8 +11,6 @@ import { NotificationsPage } from "../components/NotificationsPage";
 import { OffBanner } from "../components/OffBanner";
 import { useNotificationSettings } from "../hooks/use-notification-settings";
 import { businessChips, firstBusiness, settingRows, visibleSettings } from "../settings";
-
-const { status, border } = tokens.color.semantic;
 
 export function SettingsScreen() {
   const businesses = useSignedIn()?.businesses ?? {};
@@ -46,6 +44,7 @@ export function SettingsScreen() {
 }
 
 function Switches({ businessId }: { businessId: string }) {
+  const colors = useColors();
   const businesses = useSignedIn()?.businesses ?? {};
   const { query, view, settings, message, change } = useNotificationSettings(businessId);
   if (view.state !== "ready") {
@@ -66,7 +65,7 @@ function Switches({ businessId }: { businessId: string }) {
                 value={row.on}
                 disabled={row.disabled}
                 onValueChange={(on) => void change(row.category, on)}
-                trackColor={{ true: status.success, false: border.strong }}
+                trackColor={{ true: colors.status.success, false: colors.border.strong }}
               />
             }
           />

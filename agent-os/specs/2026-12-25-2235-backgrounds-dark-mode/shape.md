@@ -27,7 +27,7 @@ Edan on 2026-12-25: "choose the backgrounds that you think we must have", "do al
 - One Bax per screen (spec 2026-12-23-1555-bax-character): when Today shows him already (Get started, a new offer, nothing on), the
   street has houses and no Bax
 - Houses and Bax give way to words: a long line under the title or large text hides them, the sky stays
-- Decoration: hidden from screen readers, not pressable, and it scrolls away with the title. Nothing moves
+- Decoration: hidden from screen readers, not pressable, and on the web it scrolls away with the title (the phone's titles stay in place, so it does too). Nothing moves
 - Pictures: `scenes/*.svg`, poses from `design/v4/bax/poses`. Behind `features/brand` as `MascotStreet`; the code never says "Bax".
   The name comes from `MASCOT_NAME` in "{name}'s street". On the phone use a made picture if the app has no SVG drawing yet: no new
   package for this
@@ -102,7 +102,7 @@ They need a new `text/on-mascot`, `{gray.900}` in both looks.
 | `chart/late`                 | `#F7AE68`   |
 | `chart/best`                 | `#A9C6FF`   |
 
-Shadows: none in Dark, the border does the work. The look is set by hand, not by inverting: pictures, photos, logos and Bax keep their colors.
+Shadows: none in Dark, the border does the work (the phone keeps its faint ink shadows: they can't be seen there). The look is set by hand, not by inverting: pictures, photos, logos and Bax keep their colors.
 
 ## Encapsulation
 

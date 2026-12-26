@@ -70,7 +70,7 @@ export const en = {
   "signUp.nameMissing": "Enter your name.",
   "signUp.emailMissing": "Enter your email.",
   "signUp.emailInvalid": "Enter a full email, like name@example.com.",
-  "signUp.phoneInvalid": "Enter a 10-digit US phone, or leave it empty.",
+  "signUp.phoneInvalid": "Check the phone number and its country, or leave it empty.",
   "signUp.failed": "We couldn't create your account. Try again.",
   // The sentence with its two links: "... agree to the Terms of Service and Privacy Policy."
   "signUp.agree": "By creating an account, you agree to the",
@@ -1881,7 +1881,8 @@ export const en = {
   "team.invite.messageNoName": "Join our team on {product}: {link}",
   "team.invite.emailMessage": "Join {name} on {product}, with a Join button",
   "team.invite.note": "The link works once, for {days} days",
-  "team.invite.phoneInvalid": "Check the phone number",
+  "team.invite.phoneInvalid": "Check the phone number and its country",
+  "phone.country": "Country code",
   "team.invite.emailInvalid": "Check the email",
   "team.invite.nameMissing": "Add their name",
   "team.invite.alreadyMember": "This person is already on your team.",

@@ -1,0 +1,15 @@
+// Phone colors follow the look (B674): a color read outside a hook stays light in Dark. On for
+// apps/mobile/src and the phone files of packages/ui (biome.json).
+language js
+
+or {
+  `$tokens.color` as $fixed where { $tokens <: `tokens` },
+  JsNamedImportSpecifiers() as $fixed where {
+    $fixed <: contains or {
+      `colors`,
+      `legacy`
+    }
+  }
+} where {
+  register_diagnostic(span=$fixed, message="A fixed color stays light in Dark: use themed() for styles or useColors() from @jovi/ui.")
+}

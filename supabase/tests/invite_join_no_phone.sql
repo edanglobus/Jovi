@@ -167,8 +167,8 @@ select identity.join_invite(pg_temp.hash('tok-pia'));
 reset role;
 select results_eq(
   $$select id, phone from identity.users where id in (pg_temp.nora(), pg_temp.pia()) order by id$$,
-  $$values (pg_temp.nora(), '+15550380031'), (pg_temp.pia(), '+15550380032')$$,
-  'Given a person with no contact phone, when they join, then the invite''s phone becomes their contact phone; a person with a phone keeps theirs'
+  $$values (pg_temp.nora(), null), (pg_temp.pia(), '+15550380032')$$,
+  'Given a person with no contact phone, when they join, then they still have none, never the invite''s; a person with a phone keeps theirs'
 );
 
 select pg_temp.as_caller(pg_temp.ann());
@@ -318,7 +318,7 @@ select is(
 
 select is(
   (select coalesce(array_agg(format('%s %s', f, r) order by 1), '{}')
-     from unnest(array['identity.preview_invite(bytea)', 'identity.join_invite(bytea)']) f
+     from unnest(array['identity.preview_invite(bytea)', 'identity.join_invite(bytea)', 'identity.join_invite(bytea,text)']) f
     cross join (values ('anon'), ('authenticated'), ('public'), ('service_role'), ('jovi_api')) roles(r)
     where has_function_privilege(r, f::regprocedure, 'EXECUTE') <> (r = 'jovi_api')),
   '{}'::text[],
