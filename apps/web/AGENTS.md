@@ -97,7 +97,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     needs (else home, never another business); no id: the only such business. `watchSession()` after every wait
 - `src/features/join/` (B478): `/join#t=<token>`, the page an invite link opens in a browser, bare and
   shown to anyone (`gateFor`). The token stays in the hash and the preview's body; the API's page answer
-  adds `no-referrer` and `noindex` there. Store buttons: `APP_STORE_URL`, `PLAY_STORE_URL` in the API's env
+  adds `no-referrer` and `noindex` there. Store buttons: `APP_STORE_URL`, `PLAY_STORE_URL` in the API's env.
+  The last day is in the invite's `timeZone`, or the browser's when it is null (B695)
 - `src/features/notifications/` (B303): `NotificationsBell`, the bell in the shell's toolbar
   (top end of the content), opens the panel (`role="dialog"`, Escape or a click outside closes):
   the first page of `listNotifications`; an `export_ready` row reads its export by the row's own
