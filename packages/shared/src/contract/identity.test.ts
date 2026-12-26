@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   apiRoutes,
   confirmPasswordReset,
@@ -10,6 +11,7 @@ import {
   inviteSchema,
   isTimeZone,
   joinInvite,
+  listMyBusinesses,
   logInWithPassword,
   myLoginSchema,
   previewInvite,
@@ -328,5 +330,30 @@ describe("invite preview contract (B695)", () => {
 
     expect(without.success).toBe(false);
     expect(withZone.success).toBe(true);
+  });
+});
+
+describe("listMyBusinesses features (B677)", () => {
+  const line = { id: "0193b6a0-7c00-7000-8000-00000000000a", name: "Key Pro", owner: true };
+  const read = (business: object) =>
+    listMyBusinesses.response.reads.parse({ businesses: [business] }).businesses[0];
+
+  it("given an answer with no list, or with a key this app does not know, when the app reads it, then the rest of the answer works", () => {
+    expect(read(line)).toEqual({ ...line, features: [] });
+    expect(read({ ...line, features: "broken" })).toEqual({ ...line, features: [] });
+    expect(read({ ...line, features: ["emails", "later_one"] })).toEqual({
+      ...line,
+      features: ["emails"],
+    });
+  });
+
+  it("given the app of today, when it reads the new answer, then it works as before", () => {
+    const today = z.object({
+      businesses: z.array(z.object({ id: z.uuid(), name: z.string(), owner: z.boolean() })),
+    });
+
+    const answer = today.parse({ businesses: [{ ...line, features: ["emails"] }] });
+
+    expect(answer).toEqual({ businesses: [line] });
   });
 });

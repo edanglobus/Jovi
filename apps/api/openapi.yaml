@@ -3843,10 +3843,21 @@ paths:
                         owner:
                           type: boolean
                           description: True when the caller's role here is owner (You own it)
+                        features:
+                          type: array
+                          items:
+                            type: string
+                            enum:
+                              - address_search
+                              - texts
+                              - emails
+                              - photos
+                          description: The paid features that are on in this business
                       required:
                         - id
                         - name
                         - owner
+                        - features
                       additionalProperties: false
                 required:
                   - businesses

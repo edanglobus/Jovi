@@ -72,6 +72,10 @@
   move `updated_at`. `documents.invoice_to_email` answers `newer_email`: only the newest invoice email goes out
   B693: it also writes: a held email whose paid mark changed is swapped for a new one, through the door
   `documents.swap_held_email` (granted to no one), never one that may have gone out
+- Paid features (B677): `billing.take` and `billing.give_back` (`jovi_api`) are the only way to count a paid
+  call. Who has what is only in `billing.rules_of`. Lock order: key row, month row, day row. The day row is one
+  for every business, so never call them inside a longer transaction. A new business gets its plan by the
+  trigger `start_plan`. pg_cron `delete-old-usage-keys` (`23 4 * * *`) deletes keys after 35 days
 - `dispatch.send_offers(business, job, techs, only_who)` (B501, `jovi_api`): `free` or `taking_offers`
   skips techs and answers `skipped` with a reason; null refuses the list. An unlisted tech who takes
   no offers is named only with `job.view_all`

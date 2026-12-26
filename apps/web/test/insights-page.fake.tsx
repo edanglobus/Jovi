@@ -165,8 +165,8 @@ const usual: Answers = {
   listMyBusinesses: () =>
     ok({
       businesses: [
-        { id: A, name: "Bright Home", owner: true },
-        { id: B, name: "Key Pro", owner: true },
+        { id: A, name: "Bright Home", owner: true, features: [] },
+        { id: B, name: "Key Pro", owner: true, features: [] },
       ],
     }),
   getTechPay: (input) => ok(payValue(monthOf(input))),

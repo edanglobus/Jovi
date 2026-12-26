@@ -4,6 +4,7 @@
 // 2026-12-15-0510-login-without-sms, 2026-12-13-0840-login (B37)
 import { z } from "zod";
 import { DEFAULT_TECH_PERCENT } from "../constants/limits";
+import { paidFeatureSchema } from "../paid-features";
 import { phoneSchema } from "../phone";
 import { tradePackKeys } from "../trade-packs";
 import { customerEmailSchema } from "./customers";
@@ -1288,9 +1289,18 @@ export const myBusinessSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   owner: z.boolean().describe("True when the caller's role here is owner (You own it)"),
+  features: z.array(paidFeatureSchema).describe("The paid features that are on in this business"),
 });
 
 export type MyBusiness = z.infer<typeof myBusinessSchema>;
+
+/** A missing list reads as none and a later key is dropped, so either side may be older (B677). */
+const myBusinessReads = myBusinessSchema.extend({
+  features: z
+    .array(paidFeatureSchema.nullable().catch(null))
+    .transform((keys) => keys.filter((key) => key !== null))
+    .catch([]),
+});
 
 export const listMyBusinesses = defineRoute({
   id: "listMyBusinesses",
@@ -1302,7 +1312,11 @@ export const listMyBusinesses = defineRoute({
   access: "signed_in",
   noBusinessCheck:
     "The caller's own memberships; the database keeps only businesses in platform.my_business_ids(), read live",
-  response: { status: 200, schema: z.object({ businesses: z.array(myBusinessSchema) }) },
+  response: {
+    status: 200,
+    schema: z.object({ businesses: z.array(myBusinessSchema) }),
+    reads: z.object({ businesses: z.array(myBusinessReads) }),
+  },
   errors: [databaseBusy],
 });
 

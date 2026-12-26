@@ -100,7 +100,12 @@ function stubInvites(
   };
   const read = (path: string) => {
     if (path === "/v1/me/businesses") {
-      const businesses = Object.entries(NAMES).map(([id, name]) => ({ id, name, owner: true }));
+      const businesses = Object.entries(NAMES).map(([id, name]) => ({
+        id,
+        name,
+        owner: true,
+        features: [],
+      }));
       return json(200, { businesses });
     }
     if (path === "/v1/calendar") {

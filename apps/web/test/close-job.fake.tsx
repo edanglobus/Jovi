@@ -150,8 +150,8 @@ export function closeAnswers() {
     ok(
       listMyBusinesses.response.schema.parse({
         businesses: [
-          { id: A, name: "Bright Home", owner: true },
-          { id: B, name: "Other Co", owner: true },
+          { id: A, name: "Bright Home", owner: true, features: [] },
+          { id: B, name: "Other Co", owner: true, features: [] },
         ],
       }),
     );

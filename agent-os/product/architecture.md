@@ -43,13 +43,16 @@ agent-os/              Product, standards, specs, decisions, learnings
 | files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
 | support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                       |
 | documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451)   |
+| billing   | plans, paid features, what was used (B677)       | nothing yet                                                                                        |
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
 draft never sent. Events `EstimateSent` (messaging emails the link, B333), `EstimateDecided` (outbox, no listener).
 
-Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
-(F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `trade-packs`
+Paid features (B677) are data: `billing.take` is the one check before a call that costs us money. Paying for
+a plan (F13, `SubscriptionChanged`; its screens only in `apps/web`) joins `billing` later.
+
+Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `inventory` (F14, `StockLow`), `trade-packs`
 (job types and custom fields as data). Data model and storage buckets:
 `reference/product-spec.md` section 8.
 

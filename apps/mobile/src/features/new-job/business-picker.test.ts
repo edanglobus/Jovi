@@ -24,8 +24,8 @@ const JOB_A = "0193b6a0-7c00-7000-8000-0000000000c1";
 const both: BusinessActions = { [A]: ["job.create"], [B]: ["job.create", "job.accept"] };
 /** As the route answers: by name, then id. A is "Rapid Fix Co.", B "Bright Home Services". */
 const names: MyBusiness[] = [
-  { id: B, name: "Bright Home Services", owner: false },
-  { id: A, name: "Rapid Fix Co.", owner: true },
+  { id: B, name: "Bright Home Services", owner: false, features: [] },
+  { id: A, name: "Rapid Fix Co.", owner: true, features: [] },
 ];
 
 function memoryStorage(): DraftStorage & { values: Map<string, string> } {
@@ -112,7 +112,10 @@ describe("which business is chosen on open", () => {
 describe("the sheet (N.2)", () => {
   it('Given the row is tapped, when the sheet opens, then it shows "Create this job for", one line per business with job.create in the route\'s order, and a check on the chosen one', () => {
     const businesses: BusinessActions = { ...both, [C]: ["job.accept"] };
-    const listed: MyBusiness[] = [...names, { id: C, name: "Cool Air", owner: false }];
+    const listed: MyBusiness[] = [
+      ...names,
+      { id: C, name: "Cool Air", owner: false, features: [] },
+    ];
 
     const tap = rowTap({ fixed: false, names: "ready" });
     const sheet = pickerSheet({ businesses, names: listed, chosenId: A });

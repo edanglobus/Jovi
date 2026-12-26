@@ -305,7 +305,12 @@ const work: Record<string, (id: string, body: Body, input: Input) => Answer> = {
   listInvites: () => ok({ invites: world.invites }),
   listMyBusinesses: () =>
     ok({
-      businesses: Object.values(world.details).map(({ id, name }) => ({ id, name, owner: true })),
+      businesses: Object.values(world.details).map(({ id, name }) => ({
+        id,
+        name,
+        owner: true,
+        features: [],
+      })),
     }),
   [getMyLogin.id]: () => ok({ email: "marcus@example.com", username: "marcus" }),
 };

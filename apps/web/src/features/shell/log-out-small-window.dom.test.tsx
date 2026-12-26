@@ -192,7 +192,8 @@ beforeEach(() => {
   auth.logOut = async () => true;
   api.answers = {
     listNotifications: () => ok({ items: [], nextCursor: null }),
-    listMyBusinesses: () => ok({ businesses: [{ id: A, name: BUSINESS, owner: true }] }),
+    listMyBusinesses: () =>
+      ok({ businesses: [{ id: A, name: BUSINESS, owner: true, features: [] }] }),
     getMyLogin: () => ok({ email: EMAIL, username: USERNAME }),
   };
   vi.spyOn(window.navigator, "onLine", "get").mockImplementation(() => true);

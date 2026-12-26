@@ -1043,6 +1043,13 @@ export {
 } from "./new-job";
 export { onTheWayText } from "./on-the-way-text";
 export {
+  featureOffError,
+  hasFeature,
+  type PaidFeature,
+  paidFeatureSchema,
+  paidFeatures,
+} from "./paid-features";
+export {
   type BusinessActions,
   type PermissionKey,
   permissionKeySchema,

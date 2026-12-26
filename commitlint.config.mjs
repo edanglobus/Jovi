@@ -29,6 +29,7 @@ export default {
         "analytics",
         "support",
         "documents",
+        "billing",
         "release",
       ],
     ],

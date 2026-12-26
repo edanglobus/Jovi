@@ -3,6 +3,8 @@
 - Folder per kind: `integrations/sms/` with `port.ts`, `<vendor>.ts`, `fake.ts`, `index.ts`
 - Business code knows only the port interface
 - `index.ts` picks the adapter from config. Nowhere else knows the vendor name
+- A new folder says if it is free or which paid feature it counts as, in
+  `modules/billing/domain/integration-costs.ts`; a test fails until it does (B677)
 - A new vendor that gets personal data is named in the Privacy Policy in the same PR: a test in
   `apps/web/src/features/legal` fails until it is (B325)
 - Every port has a fake for tests and local dev. Default in dev is `fake`

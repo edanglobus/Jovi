@@ -25,6 +25,8 @@ select is(
       and (n.nspname, c.relname) <> ('jobs', 'board_changes')
       -- B177: the month summary is derived from audited job rows (counts and cents, no person).
       and (n.nspname, c.relname) <> ('analytics', 'monthly_stats')
+      -- B677: usage counts are counters; an audit row per paid call would only be noise.
+      and (n.nspname, c.relname) not in (('billing', 'usage'), ('billing', 'usage_keys'))
       -- B76: the event outbox is a signal-like table (ids only); every claim would write an audit row.
       and (n.nspname, c.relname) <> ('platform', 'outbox')
       -- B172: the work queue is signal-like too (ids only); every claim would write an audit row.
