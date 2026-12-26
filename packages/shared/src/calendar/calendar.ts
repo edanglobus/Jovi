@@ -1,6 +1,8 @@
 // Calendar time both apps use (F11): places jobs by the business time zone, never the device's.
 // Moved from the phone (B104) so the owner web shares it. Spec: agent-os/specs/2026-12-14-2030-calendar
+
 import type { Calendar, CalendarJob, JobStatus } from "../contract/jobs";
+import { dateTimeFormat } from "../format/kept-formats";
 
 export type CalendarView = "day" | "week";
 
@@ -25,7 +27,7 @@ export function shownStart(
 /** The business's wall clock at `at`: its day (`yyyy-mm-dd`) and minutes since its midnight. */
 export function businessClock(at: Date, timeZone: string): { day: string; minute: number } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
+    dateTimeFormat("en-US", {
       timeZone,
       year: "numeric",
       month: "2-digit",

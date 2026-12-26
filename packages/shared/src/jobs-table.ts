@@ -5,6 +5,7 @@ import { addDays } from "./calendar/calendar";
 import { DEFAULT_LOCALE } from "./constants/locales";
 import type { JobsTablePage, JobsTableRow } from "./contract/jobs";
 import { formatDay } from "./format/date";
+import { dateTimeFormat } from "./format/kept-formats";
 
 const MINUTE_MS = 60_000;
 const HOUR = 60;
@@ -52,7 +53,7 @@ export function jobsGroupKind(
 /** "Sat, Dec 19", with the year when it is not this one. */
 export function jobsDayText(day: string, today: string): string {
   if (day.slice(0, 4) === today.slice(0, 4)) return formatDay(day, DEFAULT_LOCALE);
-  return new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  return dateTimeFormat(DEFAULT_LOCALE, {
     weekday: "short",
     month: "short",
     day: "numeric",

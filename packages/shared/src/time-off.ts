@@ -1,7 +1,9 @@
 // Who is off on a day (B624): the one rule for the Team list, the calendar and every list of techs.
 // Spec: agent-os/specs/2026-12-26-0100-team-notes-days-off
+
 import { DEFAULT_LOCALE } from "./constants/locales";
 import type { TimeOff } from "./contract/team";
+import { dateTimeFormat } from "./format/kept-formats";
 
 /** The person's days off that `day` ("yyyy-mm-dd" of the business) is in; null when they work. */
 export const offOn = (timeOff: readonly TimeOff[], userId: string, day: string): TimeOff | null =>
@@ -17,7 +19,7 @@ export const offWithin = (
 
 /** "Dec 28" for "2026-12-28", whatever the phone's or browser's zone. */
 export const offDayText = (day: string): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  dateTimeFormat(DEFAULT_LOCALE, {
     month: "short",
     day: "numeric",
     timeZone: "UTC",

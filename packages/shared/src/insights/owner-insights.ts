@@ -4,6 +4,7 @@
 // tall a drawing is. Each app maps the rows to its own parts and adds its links. What only the web says
 // stays there: the phone ships all of this package.
 // Spec: agent-os/specs/2026-12-24-0143-phone-insights/shape.md
+
 import { DEFAULT_LOCALE } from "../constants/locales";
 import {
   BUSY_BLOCK_HOURS,
@@ -11,6 +12,7 @@ import {
   MIN_JOBS_FOR_CHARTS,
   type OwnerInsights,
 } from "../contract/analytics";
+import { dateTimeFormat } from "../format/kept-formats";
 import type { TextParams } from "../i18n/translator";
 import { lastDayOf, monthWord, runningChart } from "./running-chart";
 import type { InsightTextKey } from "./texts";
@@ -70,7 +72,7 @@ const WEEKDAY_DAYS = 6;
 function closedDay(closedAt: string, timeZone: string, now: Date) {
   const at = new Date(closedAt);
   const isNear = now.getTime() - at.getTime() < WEEKDAY_DAYS * DAY_MS;
-  return new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  return dateTimeFormat(DEFAULT_LOCALE, {
     timeZone,
     ...(isNear ? { weekday: "long" } : { month: "short", day: "numeric" }),
   }).format(at);
