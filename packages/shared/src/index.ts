@@ -398,8 +398,15 @@ export {
   acceptJobLink,
   declineJobLink,
   dispatchPages,
+  type GiveBackReason,
+  giveBackJobLink,
+  giveBackReasons,
   jobLinkDigitsFormSchema,
+  jobLinkGiveBackFormSchema,
+  jobLinkStatusFormSchema,
   jobLinkTokenSchema,
+  moveJobLink,
+  showGiveBack,
   showJobLink,
 } from "./contract/dispatch-pages";
 export {
