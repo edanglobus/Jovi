@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import postgres from "postgres";
 import { z } from "zod";
 import { AppError, permissionDenied } from "./errors";
+import { createParamTypes } from "./param-types";
 
 /** Runs one SQL text with $1..$n params. Never build SQL from input; pass it as a param. */
 export type Query = <Row = Record<string, unknown>>(
@@ -106,6 +107,12 @@ export const postgresOptions = (maxConnections: number) => ({
   onnotice: ignoreNotice,
 });
 
+/**
+ * Postgres's id of the type `text`. A named type saves a round trip: with `prepare: false` the driver
+ * first asks the database for the type of every text it sends.
+ */
+const TEXT_OID = 25;
+
 /** Connects as the limited role jovi_api (DATABASE_URL), at most `maxConnections` at a time (DB_MAX_CONNECTIONS). */
 export function createPostgresDb(
   url: string,
@@ -113,6 +120,7 @@ export function createPostgresDb(
   limits: DbLimits = defaultLimits,
 ): Db {
   const sql = postgres(url, postgresOptions(maxConnections));
+  const paramTypes = createParamTypes((value, type) => sql.typed(value, type));
   const run = async <T>(
     setup: { text: string; params: string[] },
     work: (query: Query) => Promise<T>,
@@ -121,11 +129,26 @@ export function createPostgresDb(
       .begin(async (tx) => {
         // As jovi_api even when the url names a bigger role (local postgres), so dev runs with
         // prod's grants. The legacy claim.sub would win in auth.uid(), so it is cleared.
-        await tx.unsafe("set local role jovi_api");
-        await tx.unsafe(setup.text, setup.params);
+        // Not awaited before the work: Postgres runs them in the order sent, so the first query of
+        // the work travels with them. If one fails, Postgres refuses all that follow it.
+        const ready = Promise.all([
+          tx.unsafe("set local role jovi_api"),
+          tx.unsafe(
+            setup.text,
+            setup.params.map((param) => sql.typed(param, TEXT_OID)),
+          ),
+        ]);
         const query: Query = async (text, params = []) =>
-          (await tx.unsafe(text, params as postgres.ParameterOrJSON<never>[])) as never;
-        return inTransaction(() => work(query));
+          (await paramTypes.run(
+            (sent, values) => tx.unsafe(sent, values as postgres.ParameterOrJSON<never>[]),
+            text,
+            params,
+          )) as never;
+        const worked = inTransaction(async () => work(query));
+        // Its failure is given below, after the setup's own, which would be the reason for it.
+        worked.catch(() => undefined);
+        await ready;
+        return worked;
       })
       .catch(rethrowMapped)) as T;
   return {
