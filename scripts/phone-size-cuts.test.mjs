@@ -463,7 +463,7 @@ describe("zod's JSON Schema writer on the phone (B715)", () => {
 
   it("Given the code of the phone app, `@jovi/ui` and `@jovi/shared`, when it is scanned, then only openapi.yaml's writer uses it, and nothing reads a schema's own limits", () => {
     const uses =
-      /\b(toJSONSchema|JSONSchemaGenerator)\b|["']~standard["']|\.(minLength|maxLength|minValue|maxValue|isInt|minDate|maxDate)\b|\.format\b(?!\s*\()/;
+      /\b(toJSONSchema|JSONSchemaGenerator)\b|["']~standard["']|\.(minLength|maxLength|minValue|maxValue|isInt|minDate|maxDate)\b|(?<!\.)\.format\b(?!\s*\()/;
 
     const found = phoneCode()
       .filter((path) => !/\.test\.tsx?$/.test(path) && !path.startsWith("packages/ui/src/web/"))
