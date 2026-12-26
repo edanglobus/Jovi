@@ -259,7 +259,8 @@ describe("send rounds", () => {
   });
 
   it.each([
-    ["401", fail("unauthorized", 401)],
+    ["401 `not_signed_in`", fail("not_signed_in", 401)],
+    ["401 `token_invalid`", fail("token_invalid", 401)],
     ["429", fail("rate_limited", 429)],
     ["500", fail("internal_error", 500)],
     ["503", offline],

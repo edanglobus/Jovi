@@ -42,13 +42,21 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refusal = (status: number, code: string) => json(status, { error: { code, message: code } });
 
-/** Every call is answered with `answer`, once `during` ran. Gives the tokens that were sent. */
-function answers(answer: () => Response, during: () => void = () => undefined) {
+/**
+ * Every call is answered with `answer`, once `during` ran, and one with no token with the API's own
+ * 401, as on every route but the public ones. Gives the tokens that were sent.
+ */
+function answers(
+  answer: () => Response,
+  during: () => void = () => undefined,
+  { isPublic = false } = {},
+) {
   const tokens: (string | null)[] = [];
   vi.stubGlobal("fetch", async (_url: string, init: { headers: Headers }) => {
-    tokens.push(init.headers.get("authorization"));
+    const token = init.headers.get("authorization");
+    tokens.push(token);
     during();
-    return answer();
+    return token || isPublic ? answer() : refusal(401, "not_signed_in");
   });
   return tokens;
 }
@@ -102,6 +110,30 @@ describe("an answer that lands after the session ended", () => {
     expect(tokens).not.toContain("Bearer olive-1");
   });
 
+  it("Given a call that waits for its token, when its person logs out first, then it goes out with no token and the call answers `session_ended`, not that 401", async () => {
+    const tokens = answers(healthy);
+
+    const call = askHealth();
+    become(null);
+    const answer = await call;
+
+    expect(tokens).toEqual([null]);
+    expect(answer).toMatchObject(ENDED);
+    expect(answer).not.toHaveProperty("status");
+  });
+
+  it("Given a call on its way, when the person logs out and then a 401 for their token lands, then the call answers `session_ended`", async () => {
+    answers(
+      () => refusal(401, "token_invalid"),
+      () => become(null),
+    );
+
+    const answer = await askHealth();
+
+    expect(answer).toMatchObject(ENDED);
+    expect(answer).not.toHaveProperty("status");
+  });
+
   it("Given a call that finds no network, when the session ended, then the offline bar still hears of it", async () => {
     answers(
       () => {
@@ -117,12 +149,12 @@ describe("an answer that lands after the session ended", () => {
 
 describe("an answer that is still given", () => {
   it("Given a 401 that ends the session, then the call still answers its 401", async () => {
-    answers(() => refusal(401, "unauthorized"));
+    answers(() => refusal(401, "token_invalid"));
 
     const answer = await askHealth();
 
     expect(sessionStore.state().status).toBe("signed_out");
-    expect(answer).toMatchObject({ ok: false, status: 401, error: { code: "unauthorized" } });
+    expect(answer).toMatchObject({ ok: false, status: 401, error: { code: "token_invalid" } });
   });
 
   it("Given a call on its way, when only the token is refreshed, then the answer comes as it is", async () => {
@@ -133,7 +165,7 @@ describe("an answer that is still given", () => {
 
   it("Given nobody signed in, when a person logs in during a call, then the answer comes as it is", async () => {
     become(null);
-    answers(healthy, () => become(ANN));
+    answers(healthy, () => become(ANN), { isPublic: true });
 
     expect(await askHealth()).toEqual({ ok: true, value: { status: "ok" } });
   });

@@ -53,6 +53,12 @@ onPersonLeaves(sessionStore, () => {
   run += 1;
 });
 
+/** The token of who is signed in now. */
+const tokenNow = () => {
+  const state = sessionStore.state();
+  return state.status === "signed_in" ? state.session.accessToken : null;
+};
+
 /**
  * Calls a contract route as the signed-in person. A 401 signs them out. An answer that comes after
  * they left is dropped, OK or not, as on the web (B697): it answers `session_ended` with no status,
@@ -61,6 +67,7 @@ onPersonLeaves(sessionStore, () => {
 export const api: ApiClient = {
   call: (async (route, input) => {
     const mine = run;
+    let isEndedHere = false;
     const client = createApiClient({
       baseUrl: config.EXPO_PUBLIC_API_URL,
       fetch: (url, init) => fetch(url, init),
@@ -70,16 +77,16 @@ export const api: ApiClient = {
         return run === mine ? token : null;
       },
       onUnauthorized: (sentToken) => {
+        isEndedHere = run === mine && sentToken !== null && sentToken === tokenNow();
         void sessionStore.signOutIfToken(sentToken);
       },
       newId: randomUUID,
     });
     const result = await client.call(route, input);
     offlineSignal.seen(result);
-    // A 401 already says that the session is over. A deleted account's answer says that the phone
-    // owes it a wipe, by user id.
-    const isKept = (!result.ok && result.status === 401) || route.id === deleteMyAccount.id;
-    if (run === mine || isKept) return result;
+    // The call whose own token ended the session still answers its 401. Another late 401 may only say
+    // that no token went out. A deleted account's answer says that the phone owes it a wipe, by user id.
+    if (run === mine || isEndedHere || route.id === deleteMyAccount.id) return result;
     return { ok: false, error: { code: "session_ended", message: "The session ended" } };
   }) as ApiClient["call"],
 };

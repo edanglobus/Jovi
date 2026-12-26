@@ -747,6 +747,23 @@ describe("upload and retry", () => {
     expect(phone.files.has(fileUri)).toBe(true);
   });
 
+  it.each(["not_signed_in", "token_invalid"])(
+    "Given the API answers 401 `%s`, when a round sends a photo, then the round stops and the photo waits",
+    async (code) => {
+      const { queue, phone, files, rounds } = setup({ start: () => fail(code, 401) });
+      await keptPhoto(queue, phone);
+      await queue.save(closeEntry("close-1", JOB_2, 2));
+
+      await rounds.run();
+
+      expect(files.calls).toEqual([`start:${PHOTO}`]);
+      expect((await queue.list()).map((s) => [s.key, s.notSent])).toEqual([
+        [PHOTO, null],
+        ["close-1", null],
+      ]);
+    },
+  );
+
   it("Given start answers 503 `storage_unavailable`, when a round sends a photo, then it waits for the next round and is not marked not sent", async () => {
     let answer: StartAnswer | undefined = fail("storage_unavailable", 503);
     const { queue, phone, files, rounds } = setup({ start: () => answer });
