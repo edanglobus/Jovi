@@ -26,6 +26,7 @@ took stays gone when the next read gets no answer. Three places still broke it. 
 ## Defaults (autopilot, Edan can change)
 
 - One refused settle-up takes only itself: it may be only that one that is gone
+- A tech's own opened settle-up also goes when someone else's list is refused; it is asked again when opened
 - A refused month does not take the months list, nor the other way: each goes when it is read again (B731's rule)
 - A refused `historyMonths` hides the settle-up day in My settle-ups and My month, as when it was never read. Their other reads decide the rest
 
@@ -38,7 +39,7 @@ took stays gone when the next read gets no answer. Three places still broke it. 
 
 ## Left (files of open PRs)
 
-- `apps/mobile/AGENTS.md` (#1020, #1026) says that `monthInsights` and `historyMonths` "stay errors". Wrong after this: fix it once both merged
+- Nothing: `apps/mobile/AGENTS.md` is right since both PRs merged
 - Owner job, Past job and the Jobs tab keep the old `monthInsights` answer in memory, never on screen, until #1019 merges
 
 ## Touches

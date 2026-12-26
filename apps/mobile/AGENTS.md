@@ -66,8 +66,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   failed for any reason). A screen that settles shows `SavedLine` and gives `canSend` to its button and to `SettleConfirm`
 - Refused (B731): in Money, settle-ups and History a 403 or 404 is the read's answer (`orRefused`), and `pagesOrRefused` makes one
   refused page refuse the whole list. Refused balances also empty the settle desk (`desk.drop()`), so no name comes back with them.
-  `monthInsights` and `historyMonths` stay errors: other features read those keys too. A refused month, settle-ups
-  or lines list takes every held copy of that list (`refuseLists`, `features/shell`)
+  The read itself takes every held copy of what was refused (B743, `orRefuseHeld` in `features/shell`), so a list left before its
+  refusal lands goes too. Month detail's numbers have their own key, `historyMonth`; every reader of `historyMonths` uses the same wrapper
 
 ## Today (B352, `features/today`)
 
