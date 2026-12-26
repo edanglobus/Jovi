@@ -35,7 +35,9 @@ names him or a picture, so a change stays here:
    `design/v4/backgrounds/scenes`. The sky stretches, its last 150 px fade into the page. The houses keep their size, the first one at x 426
    On the phone (B676) the same street is drawn in code: `apps/mobile/src/features/brand/Street.tsx`, its colors in
    `packages/tokens/src/street-colors.ts`
-5. His yellow: `bg/mascot` in `packages/tokens`
+5. He also stands in two scenes behind Today, The workshop (`lean`) and Up close (`peek`, B780): place and size are `sceneMascots` in
+   `packages/tokens/src/scenes/draw-scene.ts`. Look at both after a change of these poses
+6. His yellow: `bg/mascot` in `packages/tokens`
 
 Not part of a rename (accounts and installed apps depend on them): the `jovi://` link, bundle ids,
 Expo slug, cloud projects, the repository, `@jovi/*` packages, storage keys and cookies.

@@ -303,6 +303,7 @@ describe("the facts (B325)", () => {
     "pdf/any-script": null,
     "pdf/fonts": null,
     "pdf/pdfkit": null,
+    "pdf/picture": null,
     "push/expo": "Expo",
     "push/expo-receipts": "Expo",
     "push/words": null,

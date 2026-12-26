@@ -1,0 +1,50 @@
+/* A scene behind Today's title (B781, design/v4/backgrounds/more). Its colors come with the drawing. */
+.scene-sky {
+  position: absolute;
+  inset: 0;
+}
+
+/* Runs on under the first card into the page's color. */
+.scene-fade {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  block-size: 150px;
+}
+
+/* Cuts what of the mascot is under the first card. */
+.scene-place {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  overflow-y: clip;
+}
+
+.scene-place img {
+  position: absolute;
+  max-inline-size: none;
+}
+
+.scene-place .scene-drawing {
+  inset-block-end: 0;
+}
+
+.behind-title-small .scene-fade {
+  block-size: 100%;
+}
+
+/* The phone's drawing is 147 px high: 0.39 of it fills the small page's top, at its end. */
+.scene-small {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: 167px;
+  block-size: 147px;
+  transform: scale(0.39);
+  transform-origin: 100% 100%;
+}
+
+.scene-small .scene-place {
+  inset-inline-end: auto;
+  inline-size: 100%;
+}

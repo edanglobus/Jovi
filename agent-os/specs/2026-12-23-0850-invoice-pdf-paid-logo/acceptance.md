@@ -36,25 +36,6 @@ paid marked by hand); backlog B452; the B410 and B421 specs. The logo (B454) is 
 - Removing the `later` text from `messaging`, once no old item can run
 - The logo in the PDF (below); telling a customer who got a paid copy that it was undone
 
-## Later: the logo (B454, waits for #795)
+## Later: the logo (B454)
 
-Not part of B452: no test and no code until Edan answers issue #795.
-
-- [ ] Given a business with a PNG or a JPG logo, when an invoice is sent, then its PDF has the picture above the business name, inside 160 x 48 points with its shape kept, and the name, address and phone are still there
-- [ ] Given a business with no logo, or the logo reader off, when an invoice is sent, then its PDF is the same as today
-- [ ] Given a logo, when the paid copy is made, then it has the logo too
-- [ ] Given one document with a logo, when the real writer builds it twice at different times, then the bytes are the same
-- [ ] Given the logo is replaced or removed between two tries, when the item runs again, then the email and its file are the same; a later resend has the logo of then
-- [ ] Given a logo file that is gone or that Storage refuses, when the item runs, then the PDF has the business name only, and it is saved and emailed in that try
-- [ ] Given Storage can't be reached for the logo, when the item runs, then tries 1 and 2 throw and email nothing, and try 3 saves and emails the PDF with the business name only
-- [ ] Given a logo that is not a picture, is cut off or is over 4 million pixels, when the PDF is built, then it has the business name only and nothing throws
-- [ ] Given a small PNG that unpacks to far more than its size says, when the PDF is built, then it is refused before it is unpacked in full, and the PDF has the business name only
-- [ ] Given a logo that makes the PDF larger than 1 MB, when it is built, then the PDF is built without the logo; without a logo over 1 MB still throws
-- [ ] Given a logo was left out, when the item logs, then the log has ids and a reason and never a link, path, token or name
-- [ ] Given an invoice of business A, when its PDF is made with the id of a logo of business B, then files.logo_for_invoice answers null and the PDF has the business name only
-- [ ] Given a pending logo, one whose file was removed, or an unknown id, when files.logo_for_invoice runs, then it answers null; a ready or replaced one of the business answers its path
-- [ ] Given a call with a person's claims, when files.logo_for_invoice runs, then it is refused with 42501; authenticated, anon and service_role may not run it
-- [ ] Given the logo reader, when it reads bytes, then it refuses any bucket but logos and any path that is not two uuids before a call, sends the key only to sign, follows no redirect and stops after 2 MB
-- [ ] Given a replaced logo, when its public logo link is opened, then it still answers 404
-
-Out of scope there: making a large logo smaller so it always fits, and the logo on the estimate.
+See `../2026-12-26-1700-invoice-logo`.
