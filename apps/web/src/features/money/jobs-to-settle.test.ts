@@ -89,12 +89,15 @@ describe("jobs to settle with tax", () => {
   const amountOf = (parts: Partial<JobToSettle>) =>
     settleRow("customers", job(parts), words).amount;
 
-  it('W11. Given a taxed job\'s unpaid invoice, then its row says "Invoice 1042 · includes $8.00 tax"', () => {
+  it('W11. Given a taxed job\'s unpaid invoice, with the same tax or another, then its row says "Invoice 1042" and nothing of tax', () => {
     const invoice = { id: TECH, number: 1042, days: 3 };
 
-    const amount = amountOf({ cents: 10_800, taxCents: 800, invoice });
+    const same = amountOf({ cents: 10_800, taxCents: 800, invoice });
+    // The job has 8% tax, its invoice 5%.
+    const other = amountOf({ cents: 10_500, taxCents: 800, invoice });
 
-    expect(amount).toEqual({ top: "$108.00", bottom: "Invoice 1042 · includes $8.00 tax" });
+    expect(same).toEqual({ top: "$108.00", bottom: "Invoice 1042" });
+    expect(other).toEqual({ top: "$105.00", bottom: "Invoice 1042" });
   });
 
   it("W15. Given `taxCents` 0, null or left out, then a row to settle reads exactly as today", () => {
@@ -110,10 +113,12 @@ describe("jobs to settle with tax", () => {
   });
 
   it("W16. Given a caller without `job.view_all` (`taxCents` null), then jobs to settle says nothing of tax", () => {
-    const seesAll = amountOf({ cents: 10_800, taxCents: 800 });
-    const without = amountOf({ cents: 10_800, taxCents: null, techPercent: null });
+    const owing: Partial<JobToSettle> = { owes: "tech", cents: -6_800, invoice: null };
 
-    expect(seesAll.bottom).toBe("Invoice 1021 · includes $8.00 tax");
-    expect(without.bottom).toBe("Invoice 1021");
+    const seesAll = amountOf({ ...owing, taxCents: 800 });
+    const without = amountOf({ ...owing, taxCents: null, techPercent: null });
+
+    expect(seesAll.bottom).toBe("Owes you · includes $8.00 tax");
+    expect(without.bottom).toBe("Owes you");
   });
 });
