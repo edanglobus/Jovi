@@ -11,6 +11,7 @@ import {
   type OwnJobPay,
   type Refused,
   refusedOf,
+  unlessRefused,
   valueOrThrow,
 } from "@jovi/shared";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
@@ -44,6 +45,16 @@ export const readPayAgain = (client: QueryClient, userId: string, also?: QueryKe
 
 /** Money leaves memory with the page; what is read again replaces what is shown. */
 export const ownPayLife = { retry: 1, staleTime: 0, gcTime: 0 };
+
+/** Insights asks the running month without its name: a page on that month opens with its answer, and reads again. */
+export function sameMonth<T extends { month: string }>(
+  client: QueryClient,
+  key: QueryKey,
+  month: string | null,
+): T | undefined {
+  const held = unlessRefused(client.getQueryData<T | Refused>(key));
+  return held?.month === month ? held : undefined;
+}
 
 /** Asks; when the API says `path` is not there yet in this business (400), asks for its current one. */
 export async function askOwn<T>(
@@ -101,11 +112,17 @@ export function shortDollars(cents: number): string {
 }
 
 type DayParts = Pick<Intl.DateTimeFormatOptions, "weekday" | "month" | "day">;
-/** A calendar day (yyyy-mm-dd) or month (yyyy-mm) in words: a label, so no time zone shift. */
-const inWords = (parts: DayParts) => (day: string) =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, { ...parts, timeZone: "UTC" }).format(
-    new Date(`${day.length === 7 ? `${day}-01` : day}T00:00:00Z`),
-  );
+/**
+ * A calendar day (yyyy-mm-dd) or month (yyyy-mm) in words: a label, so no time zone shift.
+ * A formatter is slow to build, so each is built once, on first use.
+ */
+const inWords = (parts: DayParts) => {
+  let format: Intl.DateTimeFormat | undefined;
+  return (day: string) => {
+    format ??= new Intl.DateTimeFormat(DEFAULT_LOCALE, { ...parts, timeZone: "UTC" });
+    return format.format(new Date(`${day.length === 7 ? `${day}-01` : day}T00:00:00Z`));
+  };
+};
 export const longMonth = inWords({ month: "long" });
 export const shortMonth = inWords({ month: "short" });
 export const longDay = inWords({ month: "long", day: "numeric" });
