@@ -1,4 +1,5 @@
 // Settle-ups list, a page at a time, for every tech or one.
+import { isRefused, orRefused, pagesOrRefused } from "@jovi/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ApiFailure, api, isOffline, valueOrThrow } from "../../auth";
 import { askSettleUps, nextSettleUpsCursor, settleUpsState } from "../settle-ups";
@@ -6,18 +7,22 @@ import { askSettleUps, nextSettleUpsCursor, settleUpsState } from "../settle-ups
 export function useSettleUps(businessId: string, techId: string | null) {
   const list = useInfiniteQuery({
     queryKey: ["settleUps", businessId, techId],
-    queryFn: async ({ pageParam }) =>
-      valueOrThrow(await askSettleUps(api.call, businessId, techId, pageParam)),
+    // A refusal is the answer, so it takes the rows and the tech chips away (B731).
+    queryFn: ({ pageParam }) =>
+      orRefused(async () =>
+        valueOrThrow(await askSettleUps(api.call, businessId, techId, pageParam)),
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextSettleUpsCursor,
   });
-  const first = list.data?.pages[0];
-  const items = list.data?.pages.flatMap((page) => page.items);
+  const read = pagesOrRefused(list.data?.pages);
+  const pages = isRefused(read) ? undefined : read;
+  const items = pages?.flatMap((page) => page.items);
   return {
-    first,
+    first: pages?.[0],
     items: items ?? [],
     state: settleUpsState({
-      items,
+      items: isRefused(read) ? read : items,
       isPending: list.isPending,
       errorCode: list.error instanceof ApiFailure ? list.error.code : null,
       offline: isOffline(list.error),

@@ -28,7 +28,7 @@ export function LedgerLines({
     return (
       <>
         <Text style={styles.muted}>
-          {view.state === "offline" ? t("money.lines.offline") : t("money.lines.failed")}
+          {t(view.state === "refused" ? "money.refused" : `money.lines.${view.state}`)}
         </Text>
         <Button variant="tinted" label={t("money.retry")} onPress={() => void query.refetch()} />
       </>

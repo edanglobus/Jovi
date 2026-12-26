@@ -313,6 +313,7 @@ export {
   isGoneCode,
   isRefused,
   orRefused,
+  pagesOrRefused,
   type Refused,
   refusedOf,
   valueOrThrow,

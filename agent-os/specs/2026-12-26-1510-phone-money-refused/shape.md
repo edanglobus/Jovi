@@ -8,7 +8,8 @@ permission changes.
 
 - **Refused** is `not_found`, `permission_denied` or `no_business` (`isGoneCode`). It is the query's answer, never its error:
   under an error TanStack Query keeps the old names, and they would come back when the next read gets no answer
-- Helpers are there already in `@jovi/shared`: `orRefused` around the read, `isRefused` where it is shown. No new helper
+- Helpers in `@jovi/shared`: `orRefused` around the read, `isRefused` where it is shown. New next to them: `pagesOrRefused`,
+  for the four reads that come page by page
 - No network, a 500 or an error without a code keep the old data as today (B711: `savedView`, nothing can be sent)
 - In a list read page by page, one refused page hides every page
 
@@ -27,14 +28,17 @@ permission changes.
 
 - **Shared keys**: `monthInsights` and `historyMonths` are also read by owner-job, past-job, search and insights, so their
   answer keeps its shape here: a `Refused` in that cache would break those screens
-- **The check**: the part that calls `useSettle` is drawn only when the balances are not refused, as `List` in
-  `JobsToSettleScreen`. Leaving it cancels the open check, so it doesn't open again by itself
+- **The check**: `useSettle` is told that the balances are refused. It shows no check and no note, and the settle desk drops
+  both (`desk.drop()`), so they don't open again by themselves
 - Jobs to settle and the settle-up day handle a refusal already
 
 ## Defaults (autopilot, Edan can change)
 
 - Words: `money.refused` "You can't see balances here any more." and `settleUps.refused` "You can't see settle-ups here any
   more.", with Try again. History keeps `history.gone`, with no button
+- A refusal of the balances also drops the settle desk's note and open check, so nothing comes back with the balances. The
+  answer of a settle-up already on its way then writes no note; the desk keeps its key, so it is never sent twice
+- A refused next page counts as a refusal of the whole list
 - Each read drops only what it holds. A copy under another key (another tech's chip) goes when that one is read again
 
 ## Touches

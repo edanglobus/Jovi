@@ -739,6 +739,7 @@ export const en = {
   "money.failed": "We couldn't load your balance.",
   "money.offline": "No connection. Your balance shows when you're back online.",
   "money.retry": "Try again",
+  "money.refused": "You can't see balances here any more.",
   "money.none": "No balance of your own to show here yet.",
   // The lines behind the balance (B91)
   "money.lines.job": "Job",
@@ -1624,6 +1625,7 @@ export const en = {
   "settleUps.loading": "Loading settle-ups…",
   "settleUps.loadMore": "Loading more settle-ups…",
   "settleUps.failed": "Settle-ups couldn't load",
+  "settleUps.refused": "You can't see settle-ups here any more.",
   "settleUps.oneLoading": "Loading settle-up…",
   "settleUps.oneFailed": "This settle-up couldn't load",
   "settleUps.closedBy": "Closed {day} by {name}",
