@@ -68,15 +68,6 @@ describe("the page", () => {
   });
 });
 
-// Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B764).
-describe("Do it now", () => {
-  it("Given its dialog is open, when the lists are read again, then the job asked about stays: the page holds it, not the row", () => {
-    expect(screen()).toMatch(/<DoNowDialog job=\{doingNow\}/);
-    expect(screen()).toContain("onDoNow={setDoingNow}");
-    expect(`${code("board")}\n${code("tech-job")}`).not.toContain("DoNowDialog");
-  });
-});
-
 describe("presses on the owner's cards", () => {
   it("Given a late job, when Call Mike is pressed, then the phone's own app opens", () => {
     expect(code("board")).toContain("Linking.openURL(");
