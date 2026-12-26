@@ -5,21 +5,21 @@ approved rule of `2026-12-22-1100-clear-reads-on-sign-out` ("Answers still on th
 
 ## The API client
 
-- [ ] Given a call on its way, when the person logs out before an OK answer, then the call answers a `session_ended` failure
-- [ ] Given a call on its way, when the person logs out before a refusal, then the call answers `session_ended`, not the refusal
-- [ ] Given a call on its way, when the same person logged out and in again, or someone else signed in, then the call answers `session_ended`
-- [ ] Given a call that waits for its token, when someone else signs in first, then nothing is sent with their token and the call answers `session_ended`
-- [ ] Given a 401 that ends the session, then the call still answers its 401
-- [ ] Given a call on its way, when only the token is refreshed, then the answer comes as it is
-- [ ] Given nobody signed in, when a person logs in during a call, then the answer comes as it is
-- [ ] Given a call that finds no network, when the session ended, then the offline bar still hears of it
-- [ ] Given the delete of the account on its way, when the session ends first, then its real answer comes, so the wipe is known to be owed
+- [x] Given a call on its way, when the person logs out before an OK answer, then the call answers a `session_ended` failure
+- [x] Given a call on its way, when the person logs out before a refusal, then the call answers `session_ended`, not the refusal
+- [x] Given a call on its way, when the same person logged out and in again, or someone else signed in, then the call answers `session_ended`
+- [x] Given a call that waits for its token, when someone else signs in first, then nothing is sent with their token and the call answers `session_ended`
+- [x] Given a 401 that ends the session, then the call still answers its 401
+- [x] Given a call on its way, when only the token is refreshed, then the answer comes as it is
+- [x] Given nobody signed in, when a person logs in during a call, then the answer comes as it is
+- [x] Given a call that finds no network, when the session ended, then the offline bar still hears of it
+- [x] Given the delete of the account on its way, when the session ends first, then its real answer comes, so the wipe is known to be owed
 
 ## Closes, moves and photos
 
-- [ ] Given a close or a move whose answer was dropped, then it is saved in its person's list with the same key and body
-- [ ] Given a round, when an answer is dropped, then the round stops, and the close, move or photo waits and is not marked as refused
-- [ ] Given a photo whose file is being uploaded, when its person leaves, then no finish is sent and the photo waits
+- [x] Given a close or a move whose answer was dropped, then it is saved in its person's list with the same key and body
+- [x] Given a round, when an answer is dropped, then the round stops, and the close, move or photo waits and is not marked as refused
+- [x] Given a photo whose file is being uploaded, when its person leaves, then no finish is sent and the photo waits
 
 ## Out of scope
 

@@ -409,6 +409,10 @@ export async function trySave(
   }
 }
 
+/** The person left before the answer came (B697): it may have landed, so it goes again with its key. */
+const isDropped = (result: ApiResult<unknown>) =>
+  !result.ok && result.error.code === "session_ended";
+
 /** The close screen's answer: a close with no network is saved, if the phone can save it. */
 export async function closeOrSave(
   result: ApiResult<{ close: JobClose }>,
@@ -416,7 +420,7 @@ export async function closeOrSave(
   queue: Pick<ActionQueue, "save">,
 ): Promise<SendOutcome> {
   const outcome = closeOutcome(result);
-  if (outcome.kind !== "offline") return outcome;
+  if (outcome.kind !== "offline" && !isDropped(result)) return outcome;
   // Not saved: the screen says offline, and what was typed stays.
   return (await trySave(queue, { ...sent, kind: "close" })) ? { kind: "saved" } : outcome;
 }
@@ -430,12 +434,12 @@ export async function moveOrSave(
   queue: Pick<ActionQueue, "save">,
 ): Promise<MoveOrSave> {
   const outcome = moveOutcome(result);
-  if (outcome.kind !== "offline") return outcome;
+  if (outcome.kind !== "offline" && !isDropped(result)) return outcome;
   return (await trySave(queue, { ...sent, kind: "move" })) ? { kind: "saved" } : outcome;
 }
 
 /** No network or no session: nothing else can be sent now, so the round stops. */
-const stopRound = new Set(["service_unavailable", "unauthorized"]);
+const stopRound = new Set(["service_unavailable", "unauthorized", "session_ended"]);
 /** The server failed on this one: it waits for the next round, and the next one is sent. */
 const tryLater = new Set(["rate_limited", "internal_error", "storage_unavailable"]);
 
@@ -552,7 +556,12 @@ export function createActionRounds(
   ): Promise<"sent" | "wait" | "notSent" | "stop"> => {
     if (!photos) return "wait";
     if (!isOwner()) return "stop";
-    const answer = await sendPhoto(saved.body, photos, photos.device);
+    const finish: PhotoSenders["finish"] = async (ask) =>
+      // The upload can take long: its person may have left, and the call is made as who is there.
+      isOwner()
+        ? photos.finish(ask)
+        : { ok: false, error: { code: "session_ended", message: "The session ended" } };
+    const answer = await sendPhoto(saved.body, { start: photos.start, finish }, photos.device);
     if (answer.kind === "sent") return sent(saved, round);
     if (answer.kind === "wait") return waited(saved);
     if (stopRound.has(answer.error.code)) return "stop";

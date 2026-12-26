@@ -9,7 +9,7 @@ screen or new word.
 - One **run** is one person's time signed in. It ends at a log out, a 401 for the current token, or when someone else signs in. A
   refreshed token keeps it, and a log in from nobody does not end one
 - A call remembers its run. When the run is over once the answer comes, OK or not, the call answers `session_ended` and no `status`
-- The 401 that ends the session is still answered as a 401
+- A 401 is still answered as a 401: it already says that the session is over
 - A call that still waits for its token when the run ends sends no token, so never the next person's
 - The offline bar still hears if there was a network
 
@@ -27,11 +27,10 @@ stops for another person. The answer holds no more than a date and the ids of th
 
 ## Where
 
-| Part                                 | Change                                                                 |
-| ------------------------------------ | ---------------------------------------------------------------------- |
-| `features/auth/session-api.ts` (new) | The client that knows its run, on `onPersonLeaves` from `@jovi/shared` |
-| `features/auth/app-auth.ts`          | Builds `api` with it                                                   |
-| `features/tech-job/close-outbox.ts`  | The three lines above                                                  |
+| Part                                | Change                                                       |
+| ----------------------------------- | ------------------------------------------------------------ |
+| `features/auth/app-auth.ts`         | `api` knows its run, on `onPersonLeaves` from `@jovi/shared` |
+| `features/tech-job/close-outbox.ts` | The three lines above                                        |
 
 ## Autopilot default (Edan can change)
 

@@ -3,6 +3,8 @@ import {
   type ApiClient,
   createApiClient,
   createSessionStore,
+  deleteMyAccount,
+  onPersonLeaves,
   type SessionAdopter,
   unconfiguredAuthClient,
 } from "@jovi/shared";
@@ -45,21 +47,39 @@ export const onSignOut = signOutSteps.onSignOut;
 /** Offline while the last API call found no network (F15): the tabs show the offline bar. */
 export const offlineSignal = createOfflineSignal();
 
-const client = createApiClient({
-  baseUrl: config.EXPO_PUBLIC_API_URL,
-  fetch: (input, init) => fetch(input, init),
-  getAccessToken: () => sessionStore.accessToken(),
-  onUnauthorized: (sentToken) => {
-    void sessionStore.signOutIfToken(sentToken);
-  },
-  newId: randomUUID,
+/** One up when the signed-in person leaves, so an answer to a call of theirs is known as late. */
+let run = 0;
+onPersonLeaves(sessionStore, () => {
+  run += 1;
 });
 
-/** Calls a contract route as the signed-in person. A 401 signs them out. */
+/**
+ * Calls a contract route as the signed-in person. A 401 signs them out. An answer that comes after
+ * they left is dropped, OK or not, as on the web (B697): it answers `session_ended` with no status,
+ * as a write may have worked.
+ */
 export const api: ApiClient = {
   call: (async (route, input) => {
+    const mine = run;
+    const client = createApiClient({
+      baseUrl: config.EXPO_PUBLIC_API_URL,
+      fetch: (url, init) => fetch(url, init),
+      getAccessToken: async () => {
+        const token = await sessionStore.accessToken();
+        // Never the next person's token on this person's call.
+        return run === mine ? token : null;
+      },
+      onUnauthorized: (sentToken) => {
+        void sessionStore.signOutIfToken(sentToken);
+      },
+      newId: randomUUID,
+    });
     const result = await client.call(route, input);
     offlineSignal.seen(result);
-    return result;
+    // A 401 already says that the session is over. A deleted account's answer says that the phone
+    // owes it a wipe, by user id.
+    const isKept = (!result.ok && result.status === 401) || route.id === deleteMyAccount.id;
+    if (run === mine || isKept) return result;
+    return { ok: false, error: { code: "session_ended", message: "The session ended" } };
   }) as ApiClient["call"],
 };

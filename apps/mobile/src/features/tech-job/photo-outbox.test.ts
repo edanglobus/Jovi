@@ -660,6 +660,42 @@ describe("waits too long", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-1000-late-answers-after-log-out (B697)
+describe("the person leaves during a photo's send", () => {
+  it("Given a round, when a photo's answer is dropped, then the round stops, and the photo waits and is not marked as refused", async () => {
+    const { queue, phone, files, rounds } = setup({ start: () => fail("session_ended", 0) });
+    await keptPhoto(queue, phone);
+    await queue.save(closeEntry("close-1", JOB_2, 2));
+
+    await rounds.run();
+
+    expect(files.calls).toEqual([`start:${PHOTO}`]);
+    expect((await queue.list()).map((s) => [s.key, s.notSent])).toEqual([
+      [PHOTO, null],
+      ["close-1", null],
+    ]);
+  });
+
+  it("Given a photo whose file is being uploaded, when its person leaves, then no finish is sent and the photo waits", async () => {
+    const { queue, phone, device, files } = setup();
+    const { fileUri } = await keptPhoto(queue, phone);
+    let isOwner = true;
+    const put: typeof device.put = async (...args) => {
+      isOwner = false;
+      return device.put(...args);
+    };
+    const parts = { ...files.photo, device: { ...device, put } };
+
+    await createActionRounds(queue, closeSenders(files.calls), () => isOwner, parts).run();
+
+    expect(phone.puts).toHaveLength(1);
+    expect(files.calls).toEqual([`start:${PHOTO}`]);
+    const [saved] = await queue.list();
+    expect(saved).toMatchObject({ key: PHOTO, notSent: null });
+    expect(phone.files.has(fileUri)).toBe(true);
+  });
+});
+
 describe("upload and retry", () => {
   it("Given a waiting photo and network, when a round runs, then start is asked with its id, kind, type, size and hash, the file is PUT to the link as `image/jpeg`, finish is asked, the photo leaves the list and its kept file is deleted", async () => {
     const { queue, phone, files, rounds } = setup();
