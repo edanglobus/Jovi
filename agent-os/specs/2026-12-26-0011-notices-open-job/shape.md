@@ -42,4 +42,4 @@ Autopilot default (Edan can change): every kind opens the job's panel at its top
 ## Touches
 
 `apps/web/src/features/notifications`, `apps/web/src/features/shell` (tests only), `apps/web/AGENTS.md`. No API, contract,
-table or new words. First load: 345,456 of 350,000 bytes; one condition changes, at most 100 bytes more.
+table or new words. First load: 345,617 of 350,000 bytes; one condition changes, at most 100 bytes more.
