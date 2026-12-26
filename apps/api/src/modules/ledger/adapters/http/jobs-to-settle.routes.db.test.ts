@@ -116,7 +116,13 @@ async function newJob(s: Shop) {
 }
 
 /** A done job. card: the business holds the money and owes the worker. cash: the other way. */
-async function doneJob(s: Shop, paymentMethod = "card", amountCents = 20_000, worker = s.ann) {
+async function doneJob(
+  s: Shop,
+  paymentMethod = "card",
+  amountCents = 20_000,
+  worker = s.ann,
+  tax: { taxBasisPoints?: number } = {},
+) {
   const jobId = await newJob(s);
   const { businessId } = s;
   await ok(
@@ -129,7 +135,7 @@ async function doneJob(s: Shop, paymentMethod = "card", amountCents = 20_000, wo
   for (const status of ["on_the_way", "arrived"]) {
     await ok(call(worker, "POST", `/v1/jobs/${jobId}/status`, { businessId, status }));
   }
-  const body = { businessId, result: "done", amountCents, parts: [], paymentMethod };
+  const body = { businessId, result: "done", amountCents, parts: [], paymentMethod, ...tax };
   await ok(call(worker, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()));
   return jobId;
 }
@@ -485,5 +491,40 @@ describe("GET /v1/jobs-to-settle on Postgres", () => {
     expect(techOf(thousand.answer, big.ann)).toMatchObject({ jobCount: 1_000 });
     expect(techOf(thousand.answer, big.ann)?.jobs).toHaveLength(50);
     expect(thousand.answer.counts).toEqual({ all: 1_000, techs: 1_000, customers: 0 });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("GET /v1/jobs-to-settle: tax", () => {
+  it("R6. Given a taxed job not settled, then its line in jobs to settle has the tax and the same cents as before; without `job.view_all` the tax is null", async () => {
+    const s = await shop();
+    const taxed = await doneJob(s, "cash", 10_000, s.ann, { taxBasisPoints: 800 });
+    const plain = await doneJob(s, "cash", 10_000);
+    const vic = await person();
+    await db.admin`
+      insert into identity.roles (business_id, key, name) values (${s.businessId}, 'money', 'Money')`;
+    await db.admin`
+      insert into identity.role_permissions (business_id, role_id, permission_key)
+      select ${s.businessId}, id, 'balance.view_all' from identity.roles
+       where business_id = ${s.businessId} and key = 'money'`;
+    await db.admin`
+      insert into identity.memberships (business_id, user_id, role_id)
+      select ${s.businessId}, ${vic.userId}, id from identity.roles
+       where business_id = ${s.businessId} and key = 'money'`;
+
+    const asOwner = await list(s);
+    const asVic = await list(s, await freshToken(vic));
+
+    const taxes = (answer: JobsToSettle) =>
+      Object.fromEntries(
+        (techOf(answer, s.ann)?.jobs ?? []).map((job) => [job.jobId, job.taxCents]),
+      );
+    const cents = (answer: JobsToSettle, jobId: string) =>
+      techOf(answer, s.ann)?.jobs.find((job) => job.jobId === jobId)?.cents;
+    expect(taxes(asOwner)).toEqual({ [taxed]: 800, [plain]: 0 });
+    expect(taxes(asVic)).toEqual({ [taxed]: null, [plain]: null });
+    // The tech holds the customer's $8 of tax too.
+    expect(cents(asOwner, taxed)).toBe(await openCents(s, taxed));
+    expect(cents(asOwner, taxed)).toBe((cents(asOwner, plain) ?? 0) - 800);
   });
 });

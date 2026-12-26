@@ -4,7 +4,8 @@ import {
   type HeldInvoice,
   type Invoice,
   type InvoiceAction,
-  type InvoiceStatus,
+  type InvoiceLook,
+  invoiceLook,
   isInvoiceErased,
   type JobDetail,
   type PaymentMethod,
@@ -17,11 +18,12 @@ import { t } from "../../i18n";
 import { centsText, dayText, emailWaitsText } from "../priced";
 import type { InvoiceCheck, InvoicePageView } from "./invoice-flow";
 
-export const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
+export const STATUS_TONES: Record<InvoiceLook, BadgeTone> = {
   draft: "neutral",
   sent: "warning",
   paid: "success",
   replaced: "neutral",
+  canceled: "neutral",
 };
 
 const joined = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
@@ -144,7 +146,7 @@ export function cardRow(held: HeldInvoice, current: Invoice): CardRow {
   const isWaiting = current.emailWaitsUntil ?? fixed?.emailWaitsUntil;
   return {
     title: t("invoices.numbered", { number: current.number }),
-    value: t(`invoices.status.${current.status}`),
+    value: t(`invoices.status.${invoiceLook(current)}`),
     amount: centsText(current.totalCents),
     ...(isWaiting && { line: t("priced.emailWaits"), tone: "warning" }),
     ...(hasFailed && { line: t("priced.emailFailed"), tone: "error" }),

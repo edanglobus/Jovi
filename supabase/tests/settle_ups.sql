@@ -191,11 +191,11 @@ select is(analytics.settle_up(pg_temp.id('0a'), pg_temp.id('51')) -> 'jobs',
   jsonb_build_array(
     jsonb_build_object('job_id', pg_temp.id('c1'), 'number', (select number from job_numbers where id = pg_temp.id('c1')),
                        'job_type', 'Car lockout', 'closed_at', '2026-12-12T15:00:00+00:00'::timestamptz,
-                       'payment_method', 'cash', 'amount_cents', 42000, 'status', 'done',
+                       'payment_method', 'cash', 'amount_cents', 42000, 'tax_cents', 0, 'status', 'done',
                        'parts_paid_cents', 9000, 'tech_share_cents', 16800),
     jsonb_build_object('job_id', pg_temp.id('c2'), 'number', (select number from job_numbers where id = pg_temp.id('c2')),
                        'job_type', 'Rekey', 'closed_at', '2026-12-10T15:00:00+00:00'::timestamptz,
-                       'payment_method', 'card', 'amount_cents', 18000, 'status', 'done',
+                       'payment_method', 'card', 'amount_cents', 18000, 'tax_cents', 0, 'status', 'done',
                        'parts_paid_cents', 0, 'tech_share_cents', 7200)),
   'given a settlement over 2 jobs (one with a correction), when opened, then each job once, closed newest first, with its close values and tech-paid parts');
 select is(

@@ -555,6 +555,7 @@ export {
   webAccessSchema,
 } from "./contract/identity";
 export {
+  cancelInvoice,
   createInvoice,
   editInvoice,
   getInvoice,
@@ -1005,8 +1006,11 @@ export {
   type HeldInvoice,
   holdsInvoiceBody,
   type InvoiceAction,
+  type InvoiceLook,
   invoiceActions,
+  invoiceLook,
   invoiceRefusal,
+  isInvoiceCanceled,
   isInvoiceErased,
   newerOf,
   pdfSaysPaid,
@@ -1015,6 +1019,7 @@ export {
   versionsOf,
   whyNoInvoice,
   withAnswer,
+  withoutVersion,
 } from "./invoice-rules";
 export {
   type InvoiceCalls,

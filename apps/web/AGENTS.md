@@ -271,6 +271,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A save
   sends the `updatedAt` its text started from, a send that of its check (B570): no read before; `invoice_changed` reads again. `use-focus-back.ts`: the focus after a check.
   `use-mark-paid.ts`: the same check from a list, which holds only id, number and total.
+  Cancel invoice and Delete draft (B591, `cancelOf` in `invoices.ts`, `job.change_amount_after_close`) are not in `invoiceActions`: the
+  phone draws from that table and has no check for them. A canceled one is `replaced` with `canceledAt`: show `invoiceLook`, never
+  `status`. A deleted draft may leave no invoice: `onArrive` hands the line and the focus to `CreateInvoice`.
   Looking makes nothing: `CreateInvoice` sends `createInvoice` on a press and the API picks the lines. A draft is a form
   (`use-invoice-draft.ts`). `versionOnPage`: typed text
   keeps its draft on the page. `use-paid-way.ts`: a send asks how it was paid, a done job's method is picked

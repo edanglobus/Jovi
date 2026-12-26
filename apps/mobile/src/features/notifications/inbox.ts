@@ -59,15 +59,21 @@ function timeWords(createdAt: string, now: Date, timeZone: string): string {
   return formatDate(createdAt, { locale: DEFAULT_LOCALE, timeZone, show: "date" });
 }
 
-/** B218: "Job #1042 closed", plus the amount for people with money rights (the API decides). */
-function closedTitle(number: number, amountCents: number | null): string {
+/** B218: "Job #1042 closed", plus what the customer paid, tax too (B721), for people with money rights (the API decides). */
+function closedTitle(
+  number: number,
+  { amountCents, taxCents }: Pick<ClientListedNotification, "amountCents" | "taxCents">,
+): string {
   if (amountCents === null) return t("notifications.jobClosed", { number });
-  return t("notifications.jobClosedAmount", { number, amount: formatMoney(amountCents as Cents) });
+  return t("notifications.jobClosedAmount", {
+    number,
+    amount: formatMoney((amountCents + (taxCents ?? 0)) as Cents),
+  });
 }
 
 function rowTitle(n: ClientListedNotification): string {
   if (n.category === "job_closed" && n.jobNumber !== null) {
-    return closedTitle(n.jobNumber, n.amountCents);
+    return closedTitle(n.jobNumber, n);
   }
   const category = t(`notifications.category.${n.category}`);
   return n.jobTitle ? t("notifications.rowTitle", { category, job: n.jobTitle }) : category;

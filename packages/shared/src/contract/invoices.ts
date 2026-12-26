@@ -4,7 +4,7 @@
 // emailed to the customer as a PDF.
 // Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-22-2107-invoice-pdf-email,
 // 2026-12-23-0002-undo-invoice-paid, 2026-12-23-0321-invoice-email-failed,
-// 2026-12-23-1721-invoice-went-out-paid
+// 2026-12-23-1721-invoice-went-out-paid, 2026-12-26-1400-cancel-invoice
 import { z } from "zod";
 import {
   customerNote,
@@ -17,7 +17,10 @@ import { businessAddressSchema } from "./identity";
 import { paymentMethods } from "./jobs";
 import { defineRoute } from "./route";
 
-/** What the invoice is now. `sent` is shown as Unpaid; `replaced`: its next version was sent. */
+/**
+ * What the invoice is now. `sent` is shown as Unpaid; `replaced`: its next version was sent, or, with
+ * `canceledAt`, it was canceled (older apps fail on a status they don't know).
+ */
 export const invoiceStatuses = ["draft", "sent", "paid", "replaced"] as const;
 export type InvoiceStatus = (typeof invoiceStatuses)[number];
 
@@ -28,7 +31,22 @@ export const invoiceSchema = z.object({
   number: z.int().describe("Per business from 1001; the same on every version"),
   version: z.int().min(1),
   previousVersionId: z.uuid().nullable(),
-  status: z.enum(invoiceStatuses),
+  status: z
+    .enum(invoiceStatuses)
+    .describe("replaced with canceledAt set: the invoice was canceled. Read canceledAt first"),
+  canceledAt: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      "When the owner canceled it, else null. The API always sends it; missing (an older API) counts as null (B591)",
+    ),
+  canceledInvoices: z
+    .array(z.object({ id: z.uuid(), number: z.int() }))
+    .optional()
+    .describe(
+      "This job's other canceled invoices, highest number first: the last version of each. The API always sends it; missing counts as none (B591)",
+    ),
   estimateNumber: z
     .int()
     .nullable()
@@ -125,6 +143,11 @@ const alreadyPaid = {
   code: "invoice_paid",
   when: "A version of this invoice is paid",
 } as const;
+const alreadyCanceled = {
+  status: 409,
+  code: "invoice_canceled",
+  when: "The invoice was canceled: make a new one with createInvoice",
+} as const;
 const totalTooLarge = {
   status: 422,
   code: "total_too_large",
@@ -145,7 +168,7 @@ export const createInvoice = defineRoute({
   path: "/v1/jobs/{jobId}/invoices",
   tag: "documents",
   summary:
-    "Start the job's invoice as a draft with its number. With no lines it copies the approved estimate (for a done job only when its total is the amount charged), else one line with the job's type and price. A job has one invoice; fix a sent one with reviseInvoice",
+    "Start the job's invoice as a draft with its number. With no lines it copies the approved estimate (for a done job only when its total is the amount charged), else one line with the job's type and price. A job has one invoice; fix a sent one with reviseInvoice. After cancelInvoice a new one can be made, with its own number",
   // Who may close (price) the job may bill it: the owner any job, a tech their own.
   access: "job.close",
   idempotent: true,
@@ -165,7 +188,11 @@ export const createInvoice = defineRoute({
   errors: [
     notFoundOrErased,
     jobCanceled,
-    { status: 409, code: "invoice_exists", when: "The job already has an invoice" },
+    {
+      status: 409,
+      code: "invoice_exists",
+      when: "The job already has an invoice that is not canceled",
+    },
     totalTooLarge,
   ],
 });
@@ -176,7 +203,8 @@ export const getJobInvoice = defineRoute({
   method: "get",
   path: "/v1/jobs/{jobId}/invoice",
   tag: "documents",
-  summary: "The job's invoice: its paid version when there is one, else its newest",
+  summary:
+    "The job's invoice: its paid version when there is one, else the newest version of its highest number. A canceled one only while the job has no other",
   access: "job.close",
   params: jobParams,
   query: inBusiness,
@@ -275,6 +303,7 @@ export const reviseInvoice = defineRoute({
   errors: [
     notFoundOrErased,
     jobCanceled,
+    alreadyCanceled,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: edit it instead" },
     alreadyPaid,
     { status: 409, code: "not_newest", when: "A newer version exists: revise that one" },
@@ -296,6 +325,7 @@ export const payInvoice = defineRoute({
   response: { status: 200, schema: invoiceAnswer },
   errors: [
     notFound,
+    alreadyCanceled,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
     { status: 409, code: "invoice_replaced", when: "A newer version was sent: mark that one" },
     alreadyPaid,
@@ -326,6 +356,41 @@ export const undoInvoicePaid = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2026-12-26-1400-cancel-invoice
+export const cancelInvoice = defineRoute({
+  id: "cancelInvoice",
+  method: "post",
+  path: "/v1/invoices/{invoiceId}/cancel",
+  tag: "documents",
+  summary:
+    "Delete a draft, or cancel a sent, unpaid invoice: it is owed no more and stays in the records with its number and PDF. A draft of a new version goes alone; the sent version still stands. Emails nobody, and changes no split, balance or job amount",
+  // The owner's right to fix money after the fact, as undoInvoicePaid.
+  access: "job.change_amount_after_close",
+  idempotent: true,
+  params: invoiceParams,
+  body: inBusiness.extend({
+    updatedAt: seenUpdatedAt.describe(
+      "The invoice's updatedAt as the person saw it, unchanged: a draft sent meanwhile is never canceled by a press on Delete",
+    ),
+  }),
+  response: {
+    status: 200,
+    schema: z.object({
+      invoice: invoiceSchema
+        .nullable()
+        .describe("The canceled invoice; null: the draft is deleted"),
+    }),
+  },
+  errors: [
+    { ...notFound, when: `${notFound.when}, or the draft was deleted already` },
+    alreadyCanceled,
+    { status: 409, code: "invoice_paid", when: "This version is paid: undo the paid mark first" },
+    { status: 409, code: "invoice_replaced", when: "A newer version was sent: cancel that one" },
+    invoiceChanged,
+    { status: 409, code: "not_newest", when: "A newer draft exists: delete or send it first" },
+  ],
+});
+
 /** How long a link to an invoice's PDF works. Short: the file holds the customer's address. */
 export const INVOICE_PDF_LINK_SECONDS = 60;
 
@@ -344,6 +409,7 @@ export const resendInvoice = defineRoute({
   response: { status: 200, schema: invoiceAnswer },
   errors: [
     notFoundOrErased,
+    alreadyCanceled,
     { status: 409, code: "invoice_draft", when: "The invoice is a draft: send it first" },
     { status: 409, code: "invoice_replaced", when: "A newer version was sent: resend that one" },
     {
@@ -362,7 +428,7 @@ export const getInvoicePdf = defineRoute({
   path: "/v1/invoices/{invoiceId}/pdf",
   tag: "documents",
   summary:
-    "A short-lived signed link to the PDF of a sent invoice, older versions too. A new link each call",
+    "A short-lived signed link to the PDF of a sent invoice, older versions too. A new link each call. A canceled one gives the PDF as it was sent",
   access: "job.close",
   params: invoiceParams,
   query: inBusiness,
@@ -401,6 +467,7 @@ export const invoiceRoutes = [
   reviseInvoice,
   payInvoice,
   undoInvoicePaid,
+  cancelInvoice,
   resendInvoice,
   getInvoicePdf,
 ] as const;

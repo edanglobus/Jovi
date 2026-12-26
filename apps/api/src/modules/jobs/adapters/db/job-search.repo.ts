@@ -1,7 +1,7 @@
 // Postgres side of JobSearchRepo: jobs.search_jobs (migration 20261214213000, number 20261215062200,
 // drill-down filters 20261219090000, shared filter 20261222183000,
 // cancel reason 20261223232000, unpaid 20261224090100, closed early 20261225210000,
-// quote and notes 20261226180100).
+// quote and notes 20261226180100, tax 20261227170000).
 import {
   type JobListItem,
   jobNumberSchema,
@@ -30,6 +30,8 @@ export const listRow = z.object({
   planned_start: utc.nullish(),
   closed_at: utc.nullable(),
   amount_cents: z.int().nullable(),
+  // Left out by a database from before B721.
+  tax_cents: z.int().nullish(),
   payment_method: z.enum(paymentMethods).nullable(),
   unpaid_invoice: z
     .object({ id: z.uuid(), number: z.int(), total_cents: z.int() })
@@ -53,6 +55,7 @@ export const listItem = (r: z.infer<typeof listRow>): JobListItem => ({
   ...(r.planned_start && { plannedStart: r.planned_start }),
   closedAt: r.closed_at,
   amountCents: r.amount_cents,
+  taxCents: r.tax_cents,
   paymentMethod: r.payment_method,
   unpaidInvoice: r.unpaid_invoice,
 });
@@ -73,6 +76,7 @@ const searchAnswer = z
         business_id: z.uuid(),
         jobs: z.int(),
         amount_cents: z.int(),
+        tax_cents: z.int().optional(),
         unpaid_cents: z.int(),
       }),
     ),
@@ -84,6 +88,7 @@ const searchAnswer = z
         businessId: t.business_id,
         jobs: t.jobs,
         amountCents: t.amount_cents,
+        taxCents: t.tax_cents,
         unpaidCents: t.unpaid_cents,
       })),
     }),

@@ -797,6 +797,8 @@ select is(
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
+        'documents.cancel_invoice(uuid,uuid,timestamp with time zone)', -- B591
+        'documents.canceled_invoice(uuid,uuid)', -- B591
         'documents.create_invoice(uuid,uuid,jsonb)',
         'documents.edit_invoice(uuid,uuid,jsonb,timestamp with time zone)', -- B570
         'documents.hold_invoice_email(uuid,uuid,uuid,timestamp with time zone)', -- B525
