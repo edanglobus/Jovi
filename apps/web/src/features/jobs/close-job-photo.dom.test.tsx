@@ -389,7 +389,7 @@ describe("photo: try again after a lost answer", () => {
 describe("photo: an upload that takes too long", () => {
   /** Holds the PUT open. Answers its signal, and how to let the file land. */
   function holdPut() {
-    const held = { signal: undefined as AbortSignal | undefined, land: () => undefined as void };
+    const held = { signal: undefined as AbortSignal | undefined, land: (): void => undefined };
     vi.stubGlobal("fetch", (_url: unknown, init?: RequestInit) => {
       order.push("PUT");
       held.signal = init?.signal ?? undefined;
