@@ -85,3 +85,28 @@ export const Person: StoryObj = {
     </View>
   ),
 };
+
+/** design/v4/onboarding/phone-setup-1-trade.png */
+export const WithSteps: StoryObj = {
+  render: () => (
+    <View style={FULL}>
+      <TabPage
+        title="What kind of work do you do?"
+        subtitle="We start your job list from this. Edit it any time."
+        topInset={59}
+        back={{ label: "Back", onPress: noop }}
+        steps={{ label: "Step 1 of 2", value: 1, max: 2 }}
+      >
+        <GroupCard role="radiogroup" aria-label="What kind of work do you do?">
+          <ListRow icon="key" title="Locksmith" picked={false} onPress={noop} />
+          <ListRow icon="droplets" title="Plumbing" picked onPress={noop} />
+          <ListRow icon="zap" title="Electrical" picked={false} onPress={noop} />
+        </GroupCard>
+        <GroupCard title="On a receipt">
+          <ListRow avatar="Key Pro" title="Key Pro" line="512-555-0142" />
+          <ListRow title="Job" value="Leak repair" />
+        </GroupCard>
+      </TabPage>
+    </View>
+  ),
+};

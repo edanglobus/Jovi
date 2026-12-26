@@ -66,31 +66,8 @@ export {
   sendInvite,
   splitQuery,
 } from "./invite";
-// Setup and Settings, Job types (B475): the checks of a job type, moved down from setup.
-export {
-  ADDED_ICON,
-  ADDED_MINUTES,
-  lineText,
-  nameLine,
-  percentOfText,
-  percentText,
-  priceLine,
-  priceText,
-} from "./job-type";
-// Setup and Settings, Job types (B322): the save, Stop offering and the price's words.
-export {
-  isJobTypeChanged,
-  type JobTypeLines,
-  type JobTypeSaveEnd,
-  type JobTypeSaveResult,
-  NOTHING_UNSURE,
-  type SavedJobType,
-  saveJobType,
-  stopOffering,
-  type TypedJobType,
-  type Unsure,
-  usualPrice,
-} from "./job-type-save";
+// Setup and Settings, Job types (B475, B322): the words of the shared checks and save.
+export { FAILURE_WORDS, lineText, usualPrice } from "./job-type";
 // This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
 export {
   type DrillNames,
