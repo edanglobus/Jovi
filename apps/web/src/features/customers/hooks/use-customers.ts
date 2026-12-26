@@ -27,7 +27,6 @@ import { readCustomer, readCustomerJobs, readCustomers } from "../api";
 import {
   type CustomersPageState,
   customersBusiness,
-  customersSearch,
   customersState,
   type DrawerCustomer,
   heldPage,
@@ -35,6 +34,7 @@ import {
   searchBody,
   withoutNotes,
 } from "../customers";
+import { customersSearch } from "../url";
 
 /** What the drawer shows for the open customer's jobs. */
 export type CustomerJobsView = {

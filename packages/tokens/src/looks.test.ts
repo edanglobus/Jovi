@@ -238,3 +238,41 @@ describe("looks and backgrounds", () => {
     expect(read("./looks.ts")).toBe(toLooksTs(files));
   });
 });
+
+// The web in Dark (B672): a box marked data-look="light" is light inside a dark page.
+describe("the light look in looks.css (B672)", () => {
+  const rules = [...toLooksCss(files).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+    ([, selector = "", body = ""]) => ({
+      selector: selector.replace(/\/\*[\s\S]*?\*\//g, "").trim(),
+      vars: colorVars(body),
+    }),
+  );
+  const lightRule = rules.find(({ selector }) => selector === '[data-look="light"]');
+
+  it('Given a receipt marked `data-look="light"` in a dark page, then every semantic color has its value of theme.css again', () => {
+    const { "bg/top": _top, ...light } = expected("light", "clean");
+
+    const vars = lightRule?.vars;
+
+    expect(vars).toEqual(
+      Object.fromEntries(Object.entries(light).map(([name, hex]) => [varName(name), hex])),
+    );
+  });
+
+  it("Given looks.css, then the light block comes first, so a background still wins in Light", () => {
+    const order = rules.map(({ selector }) => selector);
+
+    expect(order.slice(0, 2)).toEqual(['[data-look="light"]', '[data-look="dark"]']);
+    expect(order).toContain('[data-background="sand"]');
+  });
+
+  it.each([
+    ["status/danger", "status/danger-bg"],
+    ["text/tertiary", "bg/brand-selected"],
+  ])(
+    "Given Dark on the web, when the old names show %s on %s, then the pair is in contrast-pairs.ts, so no word is unreadable",
+    (foreground, background) => {
+      expect(contrastPairs).toContainEqual({ foreground, background, kind: "text" });
+    },
+  );
+});

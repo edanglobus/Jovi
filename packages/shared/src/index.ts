@@ -6,6 +6,15 @@ export { type ActionKeys, actionKeys } from "./action-keys";
 export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export { addressWithNote, lacksStreetNumber } from "./address";
+// Which look the app shows, the same in both apps (B672).
+export {
+  DEFAULT_LOOK_CHOICE,
+  LOOK_CHOICES,
+  type Look,
+  type LookChoice,
+  lookChoiceOf,
+  shownLook,
+} from "./appearance";
 export {
   type AskCodeResult,
   type AuthClient,

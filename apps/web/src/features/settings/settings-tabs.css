@@ -32,7 +32,7 @@
   box-shadow: 0 0 0 4px var(--color-focus-ring);
 }
 
-/* A phone: all four fit on one line. */
+/* A phone: narrower tabs. All five take two lines (B672). */
 @media (width < 600px) {
   .settings-tabs a {
     padding-inline: 12px;

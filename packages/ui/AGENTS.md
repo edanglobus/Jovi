@@ -208,6 +208,8 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                                                                                                                                                |
 | `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                                                                                                                                                            |
 
+- `PictureChoices` (B672): radio pictures with a name under each: `label`, `choices` (`value`, `label`, `picture`: hidden from
+  screen readers), `picked`, `onPick`
 - `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
   `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
 - `TextPage` (`logo`, `title`, `note?`, `children`, `foot?`): a long text, 680 px wide at most; lays out the h2,
@@ -237,6 +239,8 @@ string, `packages/ui` never calls `t()`.
   `empty={<EmptyRow/>}` and `outline` (a column's `outline` is its shape: lines, line, person), `emptyPicture` `{picture, words}`
   over the faded rows; `next` is the same row after the few that are there (Team). In a `GroupCard`: `empty`. A `ChartCard` with nothing to show yet draws
   `OutlineChart` (`look` bars, grid, line), and `ProgressBar` with `steps` one piece per job to go. Outlines are still and hidden from screen readers: loading is `Skeleton`
+- Dark (B672): `dark:` follows `data-look` on `<html>`, not the computer, and stops inside `data-look="light"`. A shadow or veil made of
+  `text/primary` turns white in Dark: give it a `dark:` look (`layer.test.ts` fails without one)
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`
@@ -271,7 +275,7 @@ string, `packages/ui` never calls `t()`.
   to what replaced it. A `Dialog` over it whose opener goes away gives the focus to the panel: `returnTo={openDrawer}`, or with no panel open to the title: `pageHeading`
 - A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
   `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto`,
-  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`): the app can't
+  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`, `DrawerNote` in its own file): the app can't
   style with classes, so a new look goes there
 - A typing Drawer's body is `DrawerFields` with `DrawerPair` (two fields in a line), `DrawerField` (a label
   over a line, while its field can't show), `DrawerMore` (a part under a link, moves the focus) and `DrawerPicks`

@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { colors, radius, space, textStyles, typography } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
+import { cssRules } from "../../test/css-rules";
 import { toCssVariables } from "./css-variables";
 
 const tokens = { colors, space, radius, textStyles, typography };
@@ -152,5 +153,75 @@ describe("v4 theme next to tokens.css", () => {
     const old = main.indexOf('import "./styles/tokens.css";');
     expect(door).toBeGreaterThanOrEqual(0);
     expect(old).toBeGreaterThan(door);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Look, B672). About 40 files still use the
+// v3 names, so in Dark each name points at a v4 color.
+describe("the old names in Dark (B672)", () => {
+  const DARK: Record<keyof typeof colors, string> = {
+    ink: "text-primary",
+    inkMuted: "text-tertiary",
+    inkFaint: "text-quaternary",
+    background: "bg-page",
+    surface: "bg-surface",
+    warm: "bg-selected",
+    soft: "bg-selected",
+    separator: "border-default",
+    accent: "text-link",
+    accentFillInk: "text-link",
+    accentSoft: "bg-brand-selected",
+    accentFill: "bg-brand-selected",
+    success: "status-success",
+    warning: "status-warning",
+    danger: "status-danger",
+    successSoft: "status-success-bg",
+    warningSoft: "status-warning-bg",
+    dangerSoft: "status-danger-bg",
+  };
+  const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  /** What a stylesheet of this folder says for `data-look="dark"`. */
+  const inDark = (file: string) =>
+    new Map(
+      cssRules(join(srcRoot, "styles", file))
+        .filter(({ selector }) => selector.includes('[data-look="dark"]'))
+        .flatMap(({ body }) => [...body]),
+    );
+
+  it("Given Dark, when a page with the old names shows, then each has a dark value, so no light box and no dark word is left", () => {
+    const values = inDark("dark.css");
+
+    expect(Object.keys(DARK).sort()).toEqual(Object.keys(colors).sort());
+    expect(Object.fromEntries(values)).toEqual(
+      Object.fromEntries(
+        Object.entries(DARK).map(([name, v4]) => [`--color-${kebab(name)}`, `var(--color-${v4})`]),
+      ),
+    );
+  });
+
+  it("Given dark.css, then every color it points at is one looks.css sets for Dark", () => {
+    const looks = read("../../../../packages/tokens/src/looks.css");
+    const dark = variables(looks.match(/\[data-look="dark"\]\s*\{[^}]*\}/)?.[0] ?? "");
+
+    const targets = [...inDark("dark.css").values()].map((value) => value.slice(4, -1));
+
+    expect(targets).not.toHaveLength(0);
+    expect(targets.filter((name) => !dark.has(name))).toEqual([]);
+  });
+
+  it("Given main.tsx, then dark.css comes after tokens.css, so its values win in Dark", () => {
+    const main = read("../main.tsx");
+
+    const old = main.indexOf('import "./styles/tokens.css";');
+    const dark = main.indexOf('import "./styles/dark.css";');
+
+    expect(old).toBeGreaterThanOrEqual(0);
+    expect(dark).toBeGreaterThan(old);
+  });
+
+  it("Given Dark, when a page is short or pulled past its end, then what shows behind it is dark too", () => {
+    const base = inDark("base.css");
+
+    expect(base.get("background") ?? base.get("background-color")).toBe("var(--color-bg-page)");
   });
 });
