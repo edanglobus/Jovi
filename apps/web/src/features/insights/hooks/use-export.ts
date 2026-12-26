@@ -23,7 +23,7 @@ import { NOTIFICATIONS_KEY } from "../../notifications";
 import { downloadFile, useVisible } from "../../ui";
 import { countJobs, queueExport, readCompareExport, readExport, readSavedExport } from "../api";
 import { EXPORT_POLL_MS, exportBanner, queuedBanner } from "../insights";
-import { EXPORT_READ } from "./use-read";
+import { dropAfterRefusal, EXPORT_READ } from "./use-read";
 
 /** Two months of one business (Compare, B239); else the job list's filters. */
 export type CompareBody = { businessId: string; month: string; with: string };
@@ -48,6 +48,16 @@ type Run = { id: number; state: MutationState<Ran, unknown, ExportRun> };
 /** A job list (not Compare) in one business: counted first, so a big one can be queued. */
 const isJobList = (body: ExportAsk["body"]): body is JobFilters & { businessId: string } =>
   !("with" in body) && typeof body.businessId === "string";
+
+/** A refused export (count, file, queue or poll) drops what the cards of its business hold (B691). */
+async function orDrop<T>(client: QueryClient, businessId: string | null, ask: () => Promise<T>) {
+  try {
+    return await ask();
+  } catch (error) {
+    if (isGoneCode(codeOf(error))) dropAfterRefusal(client, businessId);
+    throw error;
+  }
+}
 
 /** Count, then the file at once or the queue (B303); a list that grew since the count is queued (B312). */
 async function runExport(asked: ExportRun): Promise<Ran> {
@@ -133,7 +143,9 @@ function useSavedExport(saved: SavedExport | null, online: boolean) {
     queryFn: async () => {
       // Never null while enabled; the check keeps the types honest.
       if (saved === null) return null;
-      const now = await readSavedExport(saved.id, saved.businessId);
+      const now = await orDrop(client, saved.businessId, () =>
+        readSavedExport(saved.id, saved.businessId),
+      );
       // Ready or failed: its notice is in the list now.
       if (now.state !== "building") void client.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
       return now;
@@ -157,7 +169,12 @@ export function useExport(businessId: string | null, online: boolean, ask: Expor
   const client = useQueryClient();
   const cache = client.getMutationCache();
   const cached = (): Run[] => cache.findAll({ mutationKey, exact: true }).map(asRun);
-  const run = useMutation({ mutationKey, mutationFn: runExport });
+  const run = useMutation({
+    mutationKey,
+    // The client and the business it was sent for: the page may show another by the time it is refused.
+    mutationFn: (asked: ExportRun, sent) =>
+      orDrop(sent.client, asked.body.businessId ?? null, () => runExport(asked)),
+  });
   // Only the subscription: it re-renders when a run of this business changes. The runs themselves
   // are read from the cache in this render, by this render's key, so the first render on a new
   // business never holds the old business's runs (some TanStack v5 versions read filters late).

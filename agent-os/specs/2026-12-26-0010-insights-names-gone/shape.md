@@ -18,6 +18,11 @@ Follow-up of B605 (#917), from its security review. No API, contract, table, per
   must be asked again, once
 - **No loop**: only a person's press or the poll sends an export, and a refused poll stops. Cards asked again hold nothing,
   so B605's rule still ends the asking
+- **How**: a checked answer is marked until it is saved. A refusal in between drops it right after the save, before the
+  page draws it. An answer just after another read's refusal was already dropped (B605): that line is a pin
+- **Known, as before**: the cards under the month are off until it is back. When the month and those cards answer
+  together after a refusal, the cards are old by the time they are on, so they are asked once more (Unpaid and
+  Estimates, Customers who come back, Call again). Same before this change; it ends by itself and shows no old name
 
 **Autopilot default (Edan can change)**: any refusal of an export drops the names, also `not_found` for one export only,
 because the code can't say why. If the access is still there, the cards load again after a short gray state.
