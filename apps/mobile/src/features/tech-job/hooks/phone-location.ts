@@ -3,12 +3,7 @@
 // (no native module) a top-level import throws and the job screen would crash.
 import { requireOptionalNativeModule } from "expo";
 import type * as ExpoLocation from "expo-location";
-import {
-  type PermissionStatus,
-  type PhoneLocation,
-  pickPhoneLocation,
-  recentOrNew,
-} from "../status-point";
+import { type PermissionStatus, type PhoneLocation, pickPhoneLocation } from "../status-point";
 
 const toStatus = (status: string): PermissionStatus =>
   status === "granted" || status === "denied" ? status : "undetermined";
@@ -27,9 +22,8 @@ function expoAdapter(Location: typeof ExpoLocation): PhoneLocation {
     status: () => orUnavailable(Location.getForegroundPermissionsAsync),
     ask: () => orUnavailable(Location.requestForegroundPermissionsAsync),
     current: async () => {
-      const { coords } = await recentOrNew({
-        recent: (limits) => Location.getLastKnownPositionAsync(limits),
-        fresh: () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      const { coords } = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
       });
       return {
         lat: coords.latitude,

@@ -3,7 +3,6 @@
 // (B713): as an error, the query would keep the customer and the price on the screen.
 import {
   getJobDetail,
-  getMonthInsights,
   isOwners,
   listMembers,
   mayBeOwners,
@@ -13,16 +12,14 @@ import {
 } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api, isOffline, valueOrThrow } from "../../auth";
+import { businessTimeZoneQuery } from "../../shell";
 import { type JobHolder, type OwnerJobState, ownerJobState } from "../owner-job";
 
 export const ownerJobKey = (businessId: string, jobId: string) => ["ownerJob", businessId, jobId];
 
 export function useOwnerJob(businessId: string, jobId: string) {
-  // Same key as the Jobs tab: one read of the business's numbers serves both.
-  const numbers = useQuery({
-    queryKey: ["monthInsights", businessId, null],
-    queryFn: async () => valueOrThrow(await api.call(getMonthInsights, { query: { businessId } })),
-  });
+  // The page waits for this, so it is the small read the Jobs tab already made, not the month's numbers.
+  const zone = useQuery(businessTimeZoneQuery(businessId));
   const detail = useQuery({
     queryKey: [...ownerJobKey(businessId, jobId), "detail"],
     queryFn: () =>
@@ -58,10 +55,10 @@ export function useOwnerJob(businessId: string, jobId: string) {
   if (asksTeam && team.isPending) holder = "asking";
   else if (asksTeam && isOwners(team.data ?? [], techId)) holder = "owner";
 
-  const failed = numbers.error ?? detail.error ?? saved.error;
-  const ready = numbers.data && job && share;
+  const failed = zone.error ?? detail.error ?? saved.error;
+  const ready = zone.data && job && share;
   const state: OwnerJobState = ownerJobState({
-    isPending: numbers.isPending || detail.isPending || saved.isPending,
+    isPending: zone.isPending || detail.isPending || saved.isPending,
     data: ready ? job : undefined,
     offline: isOffline(failed),
   });
@@ -70,9 +67,9 @@ export function useOwnerJob(businessId: string, jobId: string) {
     job,
     share,
     holder,
-    timeZone: numbers.data?.timeZone,
+    timeZone: zone.data,
     refetch: () => {
-      void numbers.refetch();
+      void zone.refetch();
       void detail.refetch();
       void saved.refetch();
     },

@@ -40,22 +40,6 @@ export function pickPhoneLocation(hasModule: boolean, load: () => PhoneLocation)
   }
 }
 
-/** How old a reading may be and still be "now", and how far off: a few houses. */
-export const RECENT_READING = { maxAge: 15_000, requiredAccuracy: 100 } as const;
-
-/**
- * The reading the phone already has when it is fresh (a tech who drives with a map open), else a new
- * one, which can take seconds while the person waits for the button.
- */
-export async function recentOrNew<Reading>(phone: {
-  recent(limits: typeof RECENT_READING): Promise<Reading | null>;
-  fresh(): Promise<Reading>;
-}): Promise<Reading> {
-  // Failing to give a held one says nothing about a new one.
-  const held = await phone.recent(RECENT_READING).catch(() => null);
-  return held ?? phone.fresh();
-}
-
 /** What the job screen does next: show a view, send the move (with a point or not), or wait. */
 export type MovePlan =
   | { kind: "explainer" }

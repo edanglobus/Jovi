@@ -114,7 +114,7 @@ describe("Edit job on the phone, the whole page", () => {
   };
   const openPage = async (editJob: () => unknown) => {
     const api = fakeRoutes({
-      getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+      getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
       getJobDetail: () => good({ job }),
       previewJobPercent: () => good({ preview: {} }),
       editJob,

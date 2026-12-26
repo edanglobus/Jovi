@@ -31,14 +31,10 @@ Each line becomes one test with the same words. Tests are written before code.
 - [x] Given a save the keychain refuses, when the session is asked for, then it is what the keychain has
 - [x] Given nothing saved, when it is asked twice, then the keychain is asked both times
 
-## Jobs list
+## Jobs list and job pages
 
-- [x] Given the Jobs list, when it opens, then it waits for the business's time zone and not for the month's numbers (the tests of `jobs-kept-rows` and `jobs-mark-paid` have no month numbers)
-
-## On my way and Arrived
-
-- [x] Given the phone read its place in the last 15 s within 100 m, when the point is asked, then that one is used and no new reading is waited for
-- [x] Given the phone has no such reading, or fails to give it, when the point is asked, then a new reading is taken
+- [x] Given the Jobs list, when it opens, then it reads the business's time zone and never asks for the month's numbers
+- [x] Given an owner's job or a past job, when it opens, then the same is true (every screen test of both has the time zone route only)
 
 ## A press can be seen
 

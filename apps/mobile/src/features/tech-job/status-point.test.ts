@@ -9,7 +9,6 @@ import {
   pickPhoneLocation,
   planMove,
   type RawPoint,
-  recentOrNew,
   toStatusPoint,
 } from "./status-point";
 import { afterMove } from "./work";
@@ -262,45 +261,5 @@ describe("pickPhoneLocation: an app built before the location module", () => {
   it("Given a phone with the location module, when the app starts, then the real adapter is used", () => {
     const real = fake("granted");
     expect(pickPhoneLocation(true, () => real)).toBe(real);
-  });
-});
-
-// Spec: agent-os/specs/2026-12-26-1745-app-speed, "On my way and Arrived"
-describe("recentOrNew: the point of a tap", () => {
-  const OLD: RawPoint = { lat: 40.71, lng: -74.01, accuracyMeters: 20 };
-
-  function gps(recent: () => Promise<RawPoint | null>) {
-    const asked: unknown[] = [];
-    return {
-      asked,
-      recent: (limits: object) => {
-        asked.push(limits);
-        return recent();
-      },
-      fresh: async () => {
-        asked.push("fresh");
-        return POINT;
-      },
-    };
-  }
-
-  it("Given the phone read its place in the last 15 s within 100 m, when the point is asked, then that one is used and no new reading is waited for", async () => {
-    const phone = gps(async () => OLD);
-
-    expect(await recentOrNew(phone)).toEqual(OLD);
-    expect(phone.asked).toEqual([{ maxAge: 15_000, requiredAccuracy: 100 }]);
-  });
-
-  it("Given the phone has no such reading, or fails to give it, when the point is asked, then a new reading is taken", async () => {
-    const noReading = async () => null;
-    const failing = async () => {
-      throw new Error("no last position");
-    };
-    for (const recent of [noReading, failing]) {
-      const phone = gps(recent);
-
-      expect(await recentOrNew(phone)).toEqual(POINT);
-      expect(phone.asked.at(-1)).toBe("fresh");
-    }
   });
 });

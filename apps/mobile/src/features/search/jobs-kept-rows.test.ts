@@ -373,3 +373,14 @@ describe("permissions", () => {
     expect(api.asked("searchJobsTable")).toEqual([]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-26-1745-app-speed, "Jobs list and job pages"
+it("Given the Jobs list, when it opens, then it reads the business's time zone and never asks for the month's numbers", async () => {
+  const month = vi.fn(() => bad("not_found", 404));
+  api.routes.getMonthInsights = month;
+
+  const page = await open(JobsList);
+
+  expect(has(page, "Linda Park")).toBe(true);
+  expect(month).not.toHaveBeenCalled();
+});
