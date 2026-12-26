@@ -1,15 +1,20 @@
-// The items of the estimate (B485, design phone-estimate.png): a row each, and the pressed one's three
-// fields in its place.
-import { type EstimateFormLine, estimateLimits, isBlankEstimateLine, tokens } from "@jovi/shared";
+// The items of an estimate or an invoice (B485, design phone-estimate.png): a row each, and the pressed one's
+// three fields in its place.
+import { estimateLimits, isBlankPricedLine, type PricedFormLine, tokens } from "@jovi/shared";
 import { Button, GroupCard, Input, ListRow, TextLink } from "@jovi/ui";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
-import type { EstimateFlow, EstimatePageView } from "../estimate-flow";
-import { type ItemRow, itemRows, problemText } from "../estimate-view";
+import type { itemEdits } from "../item-edits";
+import { type ItemRow, itemRows, type PricedPage, problemText } from "../priced-view";
 
-type Props = { view: EstimatePageView; flow: EstimateFlow };
+type Props = {
+  view: PricedPage;
+  flow: ReturnType<typeof itemEdits> & { openItem: (at: number | null) => void };
+};
 
-export function EstimateItems({ view, flow }: Props) {
+/** `children`: what stands under them in the same card. */
+export function PricedItems({ view, flow, children }: Props & { children?: ReactNode }) {
   const { form, isEditing, openItem } = view;
   const rows = itemRows(view).map((row, at) =>
     at === openItem ? (
@@ -27,12 +32,17 @@ export function EstimateItems({ view, flow }: Props) {
           disabled={form.lines.length >= estimateLimits.maxLines}
           onPress={flow.addItem}
         >
-          {t("estimates.addItem")}
+          {t("priced.addItem")}
         </Button>
       </View>,
     );
   }
-  return <GroupCard title={t("estimates.items")}>{rows}</GroupCard>;
+  return (
+    <GroupCard title={t("priced.items")}>
+      {rows}
+      {children}
+    </GroupCard>
+  );
 }
 
 function Item({
@@ -62,7 +72,7 @@ const PARTS = {
 function ItemFields({ view, flow, at, name }: Props & { at: number; name: string }) {
   const line = view.form.lines[at];
   if (!line) return null;
-  const field = (part: keyof EstimateFormLine, label: string, spoken: string) => {
+  const field = (part: keyof PricedFormLine, label: string, spoken: string) => {
     const error = problemText(`lines.${at}.${part}`, view.problems[`lines.${at}.${part}`]);
     return (
       <Input
@@ -72,27 +82,27 @@ function ItemFields({ view, flow, at, name }: Props & { at: number; name: string
         value={line[part]}
         onChangeText={(typed) => flow.typeItem(at, part, typed)}
         {...(error && { error })}
-        {...(part === "text" ? { autoFocus: at > 0 && isBlankEstimateLine(line) } : SIDE)}
+        {...(part === "text" ? { autoFocus: at > 0 && isBlankPricedLine(line) } : SIDE)}
       />
     );
   };
   return (
     <View style={styles.fields}>
-      {field("text", t("estimates.item"), t("estimates.itemNumber", { number: at + 1 }))}
+      {field("text", t("priced.item"), t("priced.itemNumber", { number: at + 1 }))}
       <View style={styles.side}>
-        {field("quantity", t("estimates.quantity"), t("estimates.quantityOf", { item: name }))}
-        {field("price", t("estimates.price"), t("estimates.priceOf", { item: name }))}
+        {field("quantity", t("priced.quantity"), t("priced.quantityOf", { item: name }))}
+        {field("price", t("priced.price"), t("priced.priceOf", { item: name }))}
       </View>
       <View style={styles.ends}>
         <TextLink
           tone="danger"
-          accessibilityLabel={t("estimates.removeItem", { item: name })}
+          accessibilityLabel={t("priced.removeItem", { item: name })}
           onPress={() => flow.removeItem(at)}
         >
-          {t("estimates.remove")}
+          {t("priced.remove")}
         </TextLink>
         <Button variant="secondary" size="sm" onPress={() => flow.openItem(null)}>
-          {t("estimates.done")}
+          {t("priced.done")}
         </Button>
       </View>
     </View>

@@ -27,7 +27,7 @@ function Card({ ids, status }: { ids: EstimateIds; status: JobStatus }) {
         <GroupCard title={t("estimates.title")}>
           <ListRow
             title={t("estimates.loadFailed")}
-            line={t("estimates.tryAgain")}
+            line={t("priced.tryAgain")}
             disabled={isFetching}
             onPress={() => void refetch()}
           />

@@ -3,19 +3,16 @@
 // Spec: agent-os/specs/2026-12-24-0643-phone-estimates
 import {
   type ApiClient,
-  type ApiResult,
   estimateCalls,
   getBusinessTaxRate,
-  getCustomer,
   getJobDetail,
   getJobWork,
-  isGoneCode,
   type JobDetail,
   type JobStatus,
   type JobWork,
-  valueOrThrow,
 } from "@jovi/shared";
 import { queryOptions } from "@tanstack/react-query";
+import { FRESH, orNull, readEmail } from "../priced";
 
 export type Call = ApiClient["call"];
 /** The person is in every key: another one on this phone must not see what the first one read. */
@@ -29,13 +26,6 @@ export interface EstimateJob {
   customerName: string | null;
   address: string | null;
 }
-
-/** Read again each time, and gone from memory with the page. */
-const FRESH = { staleTime: 0, gcTime: 0 } as const;
-
-/** What is `held` of an answer; null when the API refuses it. */
-const orNull = <T, Held>(answer: ApiResult<T>, held: (value: T) => Held): Held | null =>
-  !answer.ok && isGoneCode(answer.error.code) ? null : held(valueOrThrow(answer));
 
 /** Every read of one job's page starts with this key. */
 export const pageKey = ({ userId, businessId, jobId }: EstimateIds) =>
@@ -83,10 +73,7 @@ export const jobOptions = (call: Call, ids: EstimateIds, seesAll: boolean) =>
 export const emailOptions = (call: Call, ids: EstimateIds, customerId: string) =>
   queryOptions({
     queryKey: [...pageKey(ids), "email", customerId],
-    queryFn: () =>
-      call(getCustomer, { params: { customerId }, query: { businessId: ids.businessId } }).then(
-        (answer) => orNull(answer, ({ customer }) => customer.email),
-      ),
+    queryFn: () => readEmail(call, ids.businessId, customerId),
     ...FRESH,
   });
 

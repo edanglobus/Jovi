@@ -1,7 +1,7 @@
+import { fixedBy, type HeldInvoice, pdfSaysPaid } from "@jovi/shared";
 import { t } from "../../../i18n";
 import { Banner, ConflictBanner, WaitingEmail } from "../../ui";
 import type { InvoiceActions } from "../hooks/use-invoice-actions";
-import { fixedBy, type HeldInvoice, pdfSaysPaid } from "../invoices";
 import { NoticeLine } from "./NoticeLine";
 
 /** What the person must know before the paper: how an action went, a failed or waiting email, an older version. */
