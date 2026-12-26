@@ -1,4 +1,4 @@
-// The tech who has the job in the job panel (B773), with Change for who may assign: then the list to
+// The tech who has the job in the job panel (B789), with Change for who may assign: then the list to
 // move it shows in its place (WhoCanTakeIt), with Take back and a way out under it.
 import type { JobDetail } from "@jovi/shared";
 import { Button, DrawerPeople, DrawerPerson, DrawerSection } from "@jovi/ui/web";

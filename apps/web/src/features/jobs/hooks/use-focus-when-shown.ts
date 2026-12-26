@@ -1,4 +1,4 @@
-// The focus follows a button that comes back in the place of the one that was pressed (B296, B773), unless
+// The focus follows a button that comes back in the place of the one that was pressed (B296, B789), unless
 // the person has moved on by then.
 import { useEffect, useRef } from "react";
 

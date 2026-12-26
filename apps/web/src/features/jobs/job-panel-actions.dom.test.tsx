@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B773), "Web" and "Permissions". The whole page with
+// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B789), "Web" and "Permissions". The whole page with
 // its hooks in happy-dom; the API and the signed in person are fakes (test/jobs-page.fake.tsx).
 import type { JobDetail } from "@jovi/shared";
 import { act } from "react";

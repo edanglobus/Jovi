@@ -342,7 +342,7 @@ describe("states", () => {
   });
 });
 
-describe("a move after a question (B773)", () => {
+describe("a move after a question (B789)", () => {
   const held = (status: Holder["status"]) => ({ status, techId: DANI });
 
   it.each([

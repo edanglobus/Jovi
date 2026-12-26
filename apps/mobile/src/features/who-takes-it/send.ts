@@ -1,4 +1,4 @@
-// The sheet's calls (B377, B770), one at a time: assign one tech, offer to all free ones, or move a job
+// The sheet's calls (B377, B786), one at a time: assign one tech, offer to all free ones, or move a job
 // a tech holds. The API decides; this sends, sorts the answers and says what a late one means.
 // Spec: agent-os/specs/2026-12-23-1046-who-should-take-it
 import {
@@ -22,10 +22,10 @@ export interface PickedTech {
 
 type Sending = { kind: "assign" | "move"; techId: string } | { kind: "offer" | "takeBack" };
 
-/** What waits for a yes: a job taken from someone who is driving or at the door, or left with no tech (B770). */
+/** What waits for a yes: a job taken from someone who is driving or at the door, or left with no tech (B786). */
 export type Asking = ({ kind: "move"; tech: PickedTech } | { kind: "takeBack" }) & From;
 
-/** Who had the job when the person pressed: a yes is good for that only (B773). */
+/** Who had the job when the person pressed: a yes is good for that only (B789). */
 interface From {
   from: Holder | null;
 }
@@ -78,7 +78,7 @@ export function createSendFlow(options: {
   jobId: string;
   /** Who has the job, as the sheet shows it. */
   holder: () => Holder | null;
-  /** Reads that again: the tech may be on the way by now (B770). Null: no answer, so the move itself says so. */
+  /** Reads that again: the tech may be on the way by now (B786). Null: no answer, so the move itself says so. */
   readHolder: () => Promise<Holder | null>;
   /** Names the job in a late alert. */
   jobTitle: () => string;

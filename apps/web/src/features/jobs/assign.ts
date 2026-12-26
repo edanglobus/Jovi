@@ -35,7 +35,7 @@ export {
 export const chooseTechShown = (status: JobStatus, canAssign: boolean): boolean =>
   canAssign && waitsForTech(status);
 
-/** A tech holds it: the panel names them, with Change for who may assign (B773; display only). */
+/** A tech holds it: the panel names them, with Change for who may assign (B789; display only). */
 export const isHeld = (status: JobStatus): boolean =>
   (activeJobStatuses as readonly JobStatus[]).includes(status);
 
@@ -43,7 +43,7 @@ export const isHeld = (status: JobStatus): boolean =>
 export const isUnderway = (status: JobStatus): boolean =>
   status === "on_the_way" || status === "arrived";
 
-/** Who has the job, for who may move it (B773). */
+/** Who has the job, for who may move it (B789). */
 export type Holder = { status: JobStatus; techId: string | null };
 
 /** Null: no tech holds it, or the person may not move it. As on the phone: a tech who only sees their own jobs

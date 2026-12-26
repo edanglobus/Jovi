@@ -126,7 +126,7 @@ export const assignTech = async (
     }),
   );
 
-/** Moves a job a tech holds to another tech, or to nobody (`techId` null) (B773). */
+/** Moves a job a tech holds to another tech, or to nobody (`techId` null) (B789). */
 export const moveJob = async (
   businessId: string,
   jobId: string,

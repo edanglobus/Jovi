@@ -106,7 +106,7 @@ describe("panel head", () => {
     expect(links({})).toEqual([]);
   });
 
-  // Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B773).
+  // Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B789).
   it("Given Map, then a menu has Google Maps, Apple Maps and Waze, each a link with the address", () => {
     const items = mapItems("1 Main St & 2nd");
 
@@ -343,7 +343,7 @@ describe("history and banners", () => {
   });
 });
 
-describe("who may change the tech (B773)", () => {
+describe("who may change the tech (B789)", () => {
   const held = { status: "accepted", techId: "dani" } as const;
 
   it("Given both `job.assign` and `job.view_all`, then a job a tech holds can be moved; without one of them, or not held, it can't", () => {

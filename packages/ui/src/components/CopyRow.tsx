@@ -1,4 +1,4 @@
-// Phone CopyRow (B772): an InfoRow that a press copies. It names no color of its own, so it follows the
+// Phone CopyRow (B788): an InfoRow that a press copies. It names no color of its own, so it follows the
 // page's look through the parts in it.
 import { Pressable, Text, View } from "react-native";
 import { Icon } from "./Icon";

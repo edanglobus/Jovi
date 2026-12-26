@@ -1,6 +1,6 @@
 // Details in the job panel (B374): what we know about the place and the customer. A field with
 // nothing in it is left out. Open goes to the customer on the customers page (B255). The phone, the
-// address and all of it can be copied (B773).
+// address and all of it can be copied (B789).
 import { callUrl, type JobDetail, jobCopyText } from "@jovi/shared";
 import { type DrawerFact, DrawerFacts, DrawerNote, DrawerSection, TextLink } from "@jovi/ui/web";
 import { t } from "../../../i18n";

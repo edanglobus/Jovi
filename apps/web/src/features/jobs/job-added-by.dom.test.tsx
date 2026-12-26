@@ -55,7 +55,7 @@ describe("who added the job", () => {
   it('Given an added job, when its panel opens, then Details says "Added by" with "Dani Reyes · Today, 2:10 PM" in the business time zone', async () => {
     const { details } = await openJob(ADDED);
 
-    // Copy all is on the title's line (B773).
+    // Copy all is on the title's line (B789).
     expect(details.slice(0, 4)).toEqual(["Details", "Copy all", "Added by", TODAY]);
   });
 

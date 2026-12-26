@@ -1,4 +1,4 @@
-// Copies one text at a time and says how it went (B773): "copied" for 2 seconds, or that the browser refused.
+// Copies one text at a time and says how it went (B789): "copied" for 2 seconds, or that the browser refused.
 import { useEffect, useState } from "react";
 
 const SHOWN_MS = 2_000;

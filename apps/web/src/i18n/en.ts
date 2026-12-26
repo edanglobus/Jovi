@@ -367,6 +367,22 @@ export const en = {
   "dashboard.techs.call": "Call",
   "dashboard.comingUp": "Coming up",
   "dashboard.comingUp.tomorrow": "Tomorrow",
+  "dashboard.doNow": "Do it now",
+  "dashboard.doNow.title": "Do this job now?",
+  "dashboard.doNow.planned": "{day}, {time}",
+  "dashboard.doNow.body": "It is planned for {planned}.",
+  "dashboard.doNow.bodyTold": "It is planned for {planned}. {name} will be told.",
+  "dashboard.doNow.keep": "Keep the time",
+  "dashboard.doNow.busy": "{name} has another job now",
+  "dashboard.doNow.busyBody": "{name} will have both jobs at the same time.",
+  "dashboard.doNow.busySelf": "You have another job now",
+  "dashboard.doNow.busySelfBody": "You will have both jobs at the same time.",
+  "dashboard.doNow.anyway": "Do it anyway",
+  "dashboard.doNow.changed": "This job changed",
+  "dashboard.doNow.changedBody": "Someone changed it just now. Today shows how it is now.",
+  "dashboard.doNow.close": "Close",
+  "dashboard.doNow.offline": "No connection. Try again.",
+  "dashboard.doNow.failed": "That didn't work. Try again.",
   "dashboard.schedule": "Today's schedule",
   "dashboard.schedule.openCalendar": "Open calendar",
   "dashboard.schedule.none": "No jobs today",
@@ -734,7 +750,7 @@ export const en = {
   "jobs.receipt.problem.failed": "That didn't go through. Try again.",
   "jobs.panel.emails.bothWait":
     "The email limit is reached. They go out by themselves after {time} on {day}.",
-  // Copy the details (B773)
+  // Copy the details (B789)
   "jobs.copy.all": "Copy all",
   "jobs.copy.address": "Copy the address",
   "jobs.copy.phone": "Copy the phone number",
@@ -742,7 +758,7 @@ export const en = {
   "jobs.copy.phoneCopied": "Phone copied",
   "jobs.copy.addressCopied": "Address copied",
   "jobs.copy.refused": "Your browser didn't let us copy. Select the text and copy it.",
-  // The tech who has the job, and moving it (B773)
+  // The tech who has the job, and moving it (B789)
   "jobs.tech.title": "Tech",
   "jobs.tech.change": "Change tech",
   "jobs.tech.changeTitle": "Change the tech",

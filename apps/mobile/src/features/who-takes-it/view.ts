@@ -40,7 +40,7 @@ interface SheetButton {
   disabled: boolean;
 }
 
-/** What only a job that a tech holds has (B770). */
+/** What only a job that a tech holds has (B786). */
 export interface MoveView {
   /** The tech is on the way or there: a move asks first. */
   asks: boolean;

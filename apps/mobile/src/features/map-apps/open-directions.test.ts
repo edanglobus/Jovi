@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B771), "Pick a map app, phone".
+// Spec: agent-os/specs/2026-12-26-1930-job-page-actions (B787), "Pick a map app, phone".
 import { Linking, Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canCopy, copyText } from "../copy-details";

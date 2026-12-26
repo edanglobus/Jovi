@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2026-12-26-1930-job-page-actions, "Change the tech, phone" (B770), "Copy, phone" (B772) and "Permissions": what
+// Spec: agent-os/specs/2026-12-26-1930-job-page-actions, "Change the tech, phone" (B786), "Copy, phone" (B788) and "Permissions": what
 // Owner job offers for the customer and the tech.
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

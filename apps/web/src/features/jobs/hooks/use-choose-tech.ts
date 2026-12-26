@@ -1,7 +1,7 @@
 // Who can take it in the job panel (B374, before: Choose a tech, B255): the free techs, asked when
 // the job opens, and the assign call. A 409 tech_busy opens the Tech busy check; other failures show
 // the Assign error banner and read the list again. Words come from assign.ts.
-// A job a tech holds is moved by the same list, after Change (B773): Move, or Take back.
+// A job a tech holds is moved by the same list, after Change (B789): Move, or Take back.
 // An assign that fails once its job's panel is closed is kept in `late`, for the page (B443).
 import { ApiFailure, codeOf, type FreeTech, type FreeTechs, type JobListItem } from "@jovi/shared";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";

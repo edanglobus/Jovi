@@ -48,7 +48,7 @@ export interface OwnerJobRow {
   opens?: boolean;
 }
 
-/** The person to go to and to call (B772); null without `customer.view`. */
+/** The person to go to and to call (B788); null without `customer.view`. */
 export interface OwnerJobContact {
   /** Their name, else the phone number. */
   title: string;
@@ -126,7 +126,7 @@ function contactOf(job: JobDetail, { timeZone }: OwnerJobContext): OwnerJobConta
   };
 }
 
-/** Who has the job (B770). A tech who was removed has no name any more. */
+/** Who has the job (B786). A tech who was removed has no name any more. */
 const techLine = ({ status, techName }: JobDetail): string =>
   techName ?? t(waitsForTech(status) ? "ownerJob.noTech" : "person.removed");
 

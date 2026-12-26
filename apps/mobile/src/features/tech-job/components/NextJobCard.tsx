@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Platform } from "react-native";
 import { t } from "../../../i18n";
+import { DoNowButton, type NowJob } from "../../do-now";
 import { openDirections } from "../../map-apps";
 import { ReadNote, sheetHandoff } from "../../shell";
 import { useJobWork } from "../hooks/use-job-work";
@@ -17,13 +18,20 @@ import { jobNotes } from "./JobActions";
 import { LocationDenied, LocationExplainer } from "./LocationViews";
 import { CardButtons, TodayCard } from "./TodayCard";
 
-export function NextJob({ day, problem, refetch }: ReturnType<typeof useTechDay>) {
+type OnDoNow = (job: NowJob) => void;
+
+export function NextJob({
+  day,
+  problem,
+  refetch,
+  onDoNow,
+}: ReturnType<typeof useTechDay> & { onDoNow: OnDoNow }) {
   if (problem) {
     const retry = { label: problem.action, onPress: refetch };
     return <ReadNote text={problem.title} retry={retry} />;
   }
   if (!day) return <ReadNote text={t("techToday.loading")} />;
-  if (day.next) return <NextJobCard key={day.next.jobId} job={day.next} />;
+  if (day.next) return <NextJobCard key={day.next.jobId} job={day.next} onDoNow={onDoNow} />;
   return (
     <GroupCard title={t("techToday.nextJob")}>
       <EmptyRow icon="briefcase" title={day.empty ?? ""} body={t("techToday.emptyBody")} />
@@ -32,8 +40,8 @@ export function NextJob({ day, problem, refetch }: ReturnType<typeof useTechDay>
   );
 }
 
-function NextJobCard({ job }: { job: Job }) {
-  const { jobId, businessId, address, label, when, title, line, step, call, href } = job;
+function NextJobCard({ job, onDoNow }: { job: Job; onDoNow: OnDoNow }) {
+  const { jobId, businessId, address, label, when, title, line, step, now, call, href } = job;
   const { moveTo, moving, moved, location } = useJobWork(businessId, jobId, false);
   const [linkFailed, setLinkFailed] = useState(false);
   // No app for the link (no maps or dialer): say so instead of failing quietly (errors.md).
@@ -80,7 +88,7 @@ function NextJobCard({ job }: { job: Job }) {
             {text}
           </FormNote>
         ))}
-        {step || call ? (
+        {step || now || call ? (
           <CardButtons
             main={
               step ? (
@@ -92,6 +100,8 @@ function NextJobCard({ job }: { job: Job }) {
                 >
                   {step.label}
                 </Button>
+              ) : now ? (
+                <DoNowButton job={now} size="xl" onPress={onDoNow} />
               ) : null
             }
             side={

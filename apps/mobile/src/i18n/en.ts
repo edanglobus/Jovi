@@ -557,13 +557,13 @@ export const en = {
   "techJob.headLine": "{customer} · {when}, about {length}",
   "techJob.number": "#{number}",
   "techJob.directions": "Directions",
-  // Pick a map app (B771).
+  // Pick a map app (B787).
   "maps.apple": "Apple Maps",
   "maps.google": "Google Maps",
   "maps.waze": "Waze",
   "maps.copyAddress": "Copy address",
   "maps.cancel": "Cancel",
-  // Copy the details of a job (B772).
+  // Copy the details of a job (B788).
   "copy.title": "Contact details",
   "copy.phone": "Phone",
   "copy.all": "Copy all",
@@ -907,6 +907,21 @@ export const en = {
   "today.noJobs": "{day}, no open jobs",
   // Read aloud: which card or row the button is about.
   "today.buttonFor": "{button}: {title}",
+  "doNow.button": "Do it now",
+  "doNow.title": "Do this job now?",
+  "doNow.body": "It is planned for {planned}.",
+  "doNow.bodyTold": "It is planned for {planned}. {name} will be told.",
+  "doNow.keep": "Keep the time",
+  "doNow.busy": "{name} has another job now",
+  "doNow.busyBody": "{name} will have both jobs at the same time.",
+  "doNow.busySelf": "You have another job now",
+  "doNow.busySelfBody": "You will have both jobs at the same time.",
+  "doNow.anyway": "Do it anyway",
+  "doNow.changed": "This job changed",
+  "doNow.changedBody": "Someone changed it just now. Today shows how it is now.",
+  "doNow.close": "Close",
+  "doNow.offline": "No connection. Try again.",
+  "doNow.failed": "That didn't work. Try again.",
   "techToday.newOffer": "New offer",
   "techToday.sent": "Sent {time} ago",
   "techToday.miles": "about {miles} mi",
@@ -2125,7 +2140,7 @@ export const en = {
   "whoTakesIt.refused": "can't get offers now",
   "whoTakesIt.assign": "Assign",
   "whoTakesIt.assignTo": "Assign to {name}",
-  // A job a tech holds (B770).
+  // A job a tech holds (B786).
   "whoTakesIt.changeTitle": "Change the tech",
   "whoTakesIt.change": "Change",
   "whoTakesIt.changeTech": "Change tech",
