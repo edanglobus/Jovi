@@ -1255,8 +1255,8 @@ describe("permissions", () => {
     "Given the list refused on either page over Insights, then no held month keeps the best customers, also for a page opened later with no network ($name, $code)",
     async ({ name, code, status }) => {
       await open(InsightsRoute);
-      const november = await openCustomers("2026-11");
-      const page = await openRoute(name);
+      // Another month than Insights', so both are held.
+      const page = await openRoute(name, name === "customers" ? { month: "2026-11" } : {});
       const before = inMemory();
 
       route("getReturningCustomers", () => bad("service_unavailable"));
@@ -1265,7 +1265,6 @@ describe("permissions", () => {
       await settle(RETRIED);
       const kept = inMemory();
       await page.close();
-      await november.close();
       route("listCallAgain", () => bad("service_unavailable"));
       const later = await openCustomers();
       await settle(RETRIED);
