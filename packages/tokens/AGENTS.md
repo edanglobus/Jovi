@@ -14,6 +14,8 @@ no React, no Node API outside `scripts/` and tests (`pnpm boundaries`).
   `src/looks.css` (web: load it after `theme.css`; `data-look` and `data-background` on `<html>`)
   and `src/looks.ts` (phone: `colorsFor(look, background)`). Never edit these two either.
   `looks.css` starts with a light block, so a box marked `data-look="light"` is light in a dark page (B672)
+- v3 screens in Dark (B674): `legacyColorsFor(look, background)` gives the `legacy` colors, made from the v4 ones. `streetColors`:
+  the drawing behind the phone's Today (B676), no semantic colors
 - The page color at the top of a tab page: web `var(--color-bg-top, var(--color-bg-page))` (Clean sets no
   `--color-bg-top`), phone `bg.top`. On Sky, Sand and Sage in Light, links, warnings and positive money fail AA there
 - `src/theme-before-dark.txt` is Light and Clean as it was before Dark. Change it only with a wanted change to `theme.css`

@@ -30,6 +30,9 @@ vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-secure-store", async () =>
+  (await import("../../../test/screen.fake")).expoSecureStore(),
+);
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());

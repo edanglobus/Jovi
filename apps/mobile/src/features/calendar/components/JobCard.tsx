@@ -1,10 +1,10 @@
 // One job of the day: its start beside a card with the customer, one line, and the tech or Assign at the end
 // (design/v4/calendar-customers/phone-calendar.png). The words come from ../day-list.ts.
 import { tokens } from "@jovi/shared";
-import { Avatar, Button } from "@jovi/ui";
+import { Avatar, Button, themed } from "@jovi/ui";
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import type { JobEnd, JobRow } from "../day-list";
 import { TimeRow } from "./TimeRow";
 
@@ -12,6 +12,8 @@ import { TimeRow } from "./TimeRow";
 const WORDS = 130;
 
 export function JobCard({ row, onOpen }: { row: JobRow; onOpen: (route: Href) => void }) {
+  const styles = useStyles();
+  const looks = useLooks();
   const { end, look, opens } = row;
   const { fontScale } = useWindowDimensions();
   const room = { flexBasis: WORDS * fontScale };
@@ -48,6 +50,8 @@ function Words({
   onPress: (() => void) | undefined;
   style: { flexBasis: number };
 }) {
+  const styles = useStyles();
+  const tones = useTones();
   const tech = techOf(row.end);
   const spoken = [`${row.time} ${row.half}`, row.name, row.line, tech].filter(Boolean).join(", ");
   const words: ReactNode = (
@@ -78,10 +82,9 @@ function Words({
   );
 }
 
-const { bg, border, status, text } = tokens.color.semantic;
 const DOT = 8;
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   card: {
     flex: 1,
     flexDirection: "row",
@@ -102,28 +105,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: tokens.space[2],
   },
-  pressed: { backgroundColor: bg.selected },
+  pressed: { backgroundColor: colors.bg.selected },
   text: { flex: 1 },
-  name: { ...tokens.text.body, fontWeight: "600", color: text.primary },
-  closedName: { fontWeight: "500", color: text.secondary },
+  name: { ...tokens.text.body, fontWeight: "600", color: colors.text.primary },
+  closedName: { fontWeight: "500", color: colors.text.secondary },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
   lineText: { ...tokens.text.bodySmall, flexShrink: 1 },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: status.danger },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: colors.status.danger },
   assign: { marginStart: "auto", paddingEnd: 14, paddingVertical: tokens.space[1] },
-});
+}));
 
-const looks = StyleSheet.create({
-  open: { borderColor: border.default, backgroundColor: bg.surface },
+const useLooks = themed((colors) => ({
+  open: { borderColor: colors.border.default, backgroundColor: colors.bg.surface },
   needsTech: {
     borderStyle: "dashed",
-    borderColor: status.warning,
-    backgroundColor: bg.surface,
+    borderColor: colors.status.warning,
+    backgroundColor: colors.bg.surface,
   },
-  closed: { borderColor: border.default, backgroundColor: bg.page },
-});
+  closed: { borderColor: colors.border.default, backgroundColor: colors.bg.page },
+}));
 
-const tones = StyleSheet.create({
-  neutral: { color: text.tertiary },
-  warning: { color: status.warning },
-  error: { color: status.danger },
-});
+const useTones = themed((colors) => ({
+  neutral: { color: colors.text.tertiary },
+  warning: { color: colors.status.warning },
+  error: { color: colors.status.danger },
+}));

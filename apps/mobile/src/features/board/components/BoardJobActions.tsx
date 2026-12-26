@@ -1,10 +1,10 @@
 // What opens from a board row (B220): Job actions, then the job's page or the cancel reason sheet, and
 // the "Job canceled." line under the board after a cancel.
 import type { BoardJob } from "@jovi/shared";
-import { colors, textStyles } from "@jovi/ui";
+import { textStyles, themed } from "@jovi/ui";
 import { router } from "expo-router";
 import { useRef } from "react";
-import { Platform, StyleSheet, Text } from "react-native";
+import { Platform, Text } from "react-native";
 import { useSignedIn } from "../../auth";
 import { jobTitle, type Me } from "../../job-words";
 import { sheetHandoff } from "../../shell";
@@ -27,6 +27,7 @@ export function BoardJobActions({
   onPick: (jobs: BoardJob[]) => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const signedIn = useSignedIn();
   const [picked, ...others] = jobs;
   const cancel = useCancelJob(businessId);
@@ -71,6 +72,6 @@ export function BoardJobActions({
   );
 }
 
-const styles = StyleSheet.create({
-  line: { ...textStyles.callout, color: colors.inkMuted },
-});
+const useStyles = themed((colors) => ({
+  line: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

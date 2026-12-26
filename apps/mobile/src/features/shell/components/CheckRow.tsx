@@ -1,11 +1,9 @@
 // A row of a GroupCard that says all is well (design/v4/empty-states/phone-today.png): a round green
 // check, the words, and what sits at the end (a switch). `on` false or an `icon`: a gray circle.
 import { tokens } from "@jovi/shared";
-import { Icon, type IconName } from "@jovi/ui";
+import { Icon, type IconName, themed, useColors } from "@jovi/ui";
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
-
-const { bg, fg, status, text } = tokens.color.semantic;
+import { Text, View } from "react-native";
 
 export function CheckRow({
   title,
@@ -21,13 +19,15 @@ export function CheckRow({
   on?: boolean;
   end?: ReactNode;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <View aria-hidden style={[styles.mark, !on && styles.off]}>
         <Icon
           name={icon ?? (on ? "check" : "minus")}
           size={18}
-          color={on ? status.success : fg.icon}
+          color={on ? colors.status.success : colors.fg.icon}
         />
       </View>
       <View style={styles.words}>
@@ -39,7 +39,7 @@ export function CheckRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: {
     minHeight: 44,
     flexDirection: "row",
@@ -54,10 +54,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: tokens.radius.full,
-    backgroundColor: status.successBg,
+    backgroundColor: colors.status.successBg,
   },
-  off: { backgroundColor: bg.selected },
+  off: { backgroundColor: colors.bg.selected },
   words: { flex: 1, minWidth: 0 },
-  title: { ...tokens.text.body, fontWeight: "500", color: text.primary },
-  line: { ...tokens.text.bodySmall, color: text.tertiary },
-});
+  title: { ...tokens.text.body, fontWeight: "500", color: colors.text.primary },
+  line: { ...tokens.text.bodySmall, color: colors.text.tertiary },
+}));

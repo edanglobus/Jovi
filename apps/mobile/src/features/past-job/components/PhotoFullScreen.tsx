@@ -1,8 +1,8 @@
 // Full size close photo (design 268:9666): dark screen, Close, the photo fitted, pinch 1x to 4x.
 // Pinch is read from two touches (no gesture library); the zoom rule is photoViewer.
-import { colors, space, textStyles } from "@jovi/ui";
+import { space, textStyles, themed } from "@jovi/ui";
 import { useRef } from "react";
-import { Image, Modal, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Modal, PanResponder, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { FullSizeView } from "../past-job";
 
@@ -21,6 +21,7 @@ export function PhotoFullScreen({
   onPinch: (scale: number) => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   const start = useRef({ spread: 0, zoom: 1 });
   const zoomNow = useRef(zoom);
   zoomNow.current = zoom;
@@ -63,11 +64,11 @@ export function PhotoFullScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.ink, padding: space.lg, gap: space.md },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.stage.back, padding: space.lg, gap: space.md },
   bar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   photoArea: { flex: 1, overflow: "hidden" },
   photo: { flex: 1 },
-  light: { ...textStyles.headline, color: colors.surface },
-  caption: { ...textStyles.caption, color: colors.surface, textAlign: "center" },
-});
+  light: { ...textStyles.headline, color: colors.stage.words },
+  caption: { ...textStyles.caption, color: colors.stage.words, textAlign: "center" },
+}));

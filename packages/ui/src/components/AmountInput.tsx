@@ -1,7 +1,7 @@
 // Phone AmountInput (design/v4/ux-review/phone-close-job.png): the one amount a page is about, big and
 // in the middle, typed on the phone's number keys.
-import { tokens } from "@jovi/tokens";
 import { Text, TextInput, View } from "react-native";
+import { useColors } from "../look";
 
 export type AmountInputProps = {
   /** Over the amount, and its name for a screen reader. */
@@ -23,6 +23,7 @@ export function AmountInput({
   placeholder,
   disabled = false,
 }: AmountInputProps) {
+  const colors = useColors();
   return (
     <View className="items-center gap-1">
       {/* The field says its label itself. */}
@@ -34,7 +35,7 @@ export function AmountInput({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={tokens.color.semantic.text.tertiary}
+        placeholderTextColor={colors.text.tertiary}
         editable={!disabled}
         inputMode="decimal"
         // A new press types the amount again, as a calculator does.

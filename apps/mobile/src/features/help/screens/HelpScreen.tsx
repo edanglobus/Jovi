@@ -1,7 +1,15 @@
 import { tokens } from "@jovi/shared";
-import { DisclosureRow, FormNote, GroupCard, IconButton, ListRow, PageSection } from "@jovi/ui";
+import {
+  DisclosureRow,
+  FormNote,
+  GroupCard,
+  IconButton,
+  ListRow,
+  PageSection,
+  themed,
+} from "@jovi/ui";
 import { useRouter } from "expo-router";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { ContactCard } from "../components/ContactCard";
@@ -29,6 +37,7 @@ function About({
 
 /** Me > Help (B328, design v0-release/phone-help). */
 export function HelpScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { view, setText, send, emailUs, openLegal } = useHelp();
   return (
@@ -77,10 +86,8 @@ export function HelpScreen() {
   );
 }
 
-const { bg, text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: bg.page },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.bg.page },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -89,6 +96,6 @@ const styles = StyleSheet.create({
   },
   // The same on both sides, so the title sits in the middle.
   side: { flex: 1, flexDirection: "row" },
-  title: { ...tokens.text.title, color: text.primary },
+  title: { ...tokens.text.title, color: colors.text.primary },
   content: { gap: tokens.space[5], padding: tokens.space[4] },
-});
+}));

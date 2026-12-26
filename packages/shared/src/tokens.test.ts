@@ -77,7 +77,7 @@ describe("shared design tokens", () => {
 
   // @jovi/ui pulls in React Native, which vitest in Node can't load, so its tokens file is read
   // as text: it must re-export the shared tokens and hold no value of its own.
-  it("Given @jovi/ui, then colors, space, radius, textStyles and typography are still exported, and are the same objects @jovi/shared exports (no second copy of a value)", () => {
+  it("Given @jovi/ui, then space, radius, textStyles and typography are still exported, the same objects @jovi/shared exports (no second copy of a value), and colors only through a hook (B674)", () => {
     const uiTokens = readFileSync(new URL("../../ui/src/tokens.ts", import.meta.url), "utf8");
     const uiIndex = readFileSync(new URL("../../ui/src/index.ts", import.meta.url), "utf8");
     const uiPackage = JSON.parse(
@@ -92,9 +92,11 @@ describe("shared design tokens", () => {
     expect(uiTokens).not.toMatch(/#[0-9a-fA-F]{6}/);
     expect(uiTokens).not.toMatch(/fontSize\s*:/);
     expect(uiPackage.dependencies?.["@jovi/shared"]).toBe("workspace:*");
-    for (const name of ["colors", "space", "radius", "textStyles", "typography"]) {
+    for (const name of ["space", "radius", "textStyles", "typography", "themed", "useColors"]) {
       expect(uiIndex).toMatch(new RegExp(`\\b${name}\\b`));
     }
+    // A fixed color would stay light in Dark.
+    expect(uiIndex).not.toMatch(/\bcolors\b/);
   });
 
   it("Given @jovi/shared, then colors, space, radius, textStyles and typography are the same objects @jovi/tokens exports as legacy (no second copy of a value)", () => {

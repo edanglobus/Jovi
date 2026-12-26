@@ -1,7 +1,7 @@
 // Phone DateStepper (design/v4/insights/phone-my-month.png): the month or week shown, between two arrows.
 // The web's twin.
-import { tokens } from "@jovi/tokens";
 import { Pressable, Text, View } from "react-native";
+import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";
 import { Icon } from "./Icon";
 
@@ -40,6 +40,7 @@ export function DateStepper({ title, back, forward }: DateStepperProps) {
 }
 
 function Arrow({ step, icon }: { step: DateStep; icon: "chevron-back" | "chevron-forward" }) {
+  const colors = useColors();
   const off = step.onPress === undefined;
   return (
     <Pressable
@@ -49,7 +50,7 @@ function Arrow({ step, icon }: { step: DateStep; icon: "chevron-back" | "chevron
       onPress={step.onPress}
       className={`size-11 items-center justify-center ${off ? "opacity-35" : "opacity-100"}`}
     >
-      <Icon name={icon} size={16} color={tokens.color.semantic.text.secondary} />
+      <Icon name={icon} size={16} color={colors.text.secondary} />
     </Pressable>
   );
 }
