@@ -2041,7 +2041,17 @@ export const en = {
   "settings.tab.business": "Business",
   "settings.tab.jobTypes": "Job types",
   "settings.tab.account": "My account",
+  "settings.tab.appearance": "Appearance",
   "settings.tab.help": "Help",
+  // Appearance (B672, design/v4/backgrounds/web-appearance)
+  "settings.appearance.look": "Look",
+  "settings.appearance.lookLine":
+    "Light is easiest to read in daylight. Dark is easier on your eyes at night.",
+  "settings.appearance.look.light": "Light",
+  "settings.appearance.look.dark": "Dark",
+  "settings.appearance.look.device": "Same as computer",
+  "settings.appearance.onlyYou":
+    "Only you see this, on this computer. Your customers and your team don't.",
   // Help (B328, design v0-release/web-help). Never a promise of how soon we answer
   "settings.help.questions": "Common questions",
   "settings.help.q.invite": "How do I invite a tech?",

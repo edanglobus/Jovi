@@ -29,8 +29,9 @@ export function ReceiptPreview({
     [t("receipt.tech"), t("receipt.techExample")],
     ...(isWhole ? [[t("receipt.paidWith"), t("receipt.paidWithExample")]] : []),
   ];
+  // The customer's page is always light, so its picture is too (B672).
   return (
-    <div className="receipt" data-whole={isWhole || undefined}>
+    <div className="receipt" data-look="light" data-whole={isWhole || undefined}>
       <div className="receipt-head">
         {logoUrl === undefined ? null : <LogoTile url={logoUrl ?? undefined} name={name} />}
         <div>

@@ -92,6 +92,7 @@ export function toTokens(files: unknown[]) {
 }
 
 type LookColors = {
+  light: Record<string, string>;
   dark: Record<string, string>;
   /** By background ("sky"), then look: only the colors it changes. */
   background: Record<string, { light: Record<string, string>; dark: Record<string, string> }>;
@@ -100,10 +101,12 @@ type LookColors = {
 function lookColors(files: unknown[]): LookColors {
   const tokens = flattenTokens(files);
   const dark = colorsUnder(tokens, "dark");
-  const missing = Object.keys(colorsUnder(tokens, "semantic")).filter((name) => !dark[name]);
+  const light = colorsUnder(tokens, "semantic");
+  const missing = Object.keys(light).filter((name) => !dark[name]);
   if (missing.length > 0) throw new Error(`No dark value for ${missing.join(", ")}`);
   const names = new Set(groupOf(tokens, "background").map(([path]) => path.split(".")[0] ?? ""));
   return {
+    light,
     dark,
     background: Object.fromEntries(
       [...names].map((name) => [
@@ -157,9 +160,13 @@ export function toTokensTs(files: unknown[]): string {
 
 /** What `data-look` and `data-background` on <html> change. Load it after theme.css. */
 export function toLooksCss(files: unknown[]): string {
-  const { dark, background } = lookColors(files);
+  const { light, dark, background } = lookColors(files);
   const darkLook = '[data-look="dark"]';
-  const blocks: [string, Record<string, string>][] = [[darkLook, dark]];
+  // Light too: a box marked light is light inside a dark page. First, so a background wins over it.
+  const blocks: [string, Record<string, string>][] = [
+    ['[data-look="light"]', light],
+    [darkLook, dark],
+  ];
   for (const [name, colors] of Object.entries(background)) {
     const selector = `[data-background="${name}"]`;
     blocks.push([selector, colors.light], [`${darkLook}${selector}`, colors.dark]);

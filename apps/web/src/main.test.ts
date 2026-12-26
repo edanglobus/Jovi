@@ -77,4 +77,20 @@ describe("web build", () => {
     expect(sources.length).toBeGreaterThan(100);
     expect(heavy).toEqual([]);
   }, 120_000);
+
+  // Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Look, B672).
+  it("Given a build, then its CSS holds both looks, and the page asks for look.js in `<head>`", () => {
+    const build = buildWeb();
+    const page = readFileSync(join(out, "index.html"), "utf8");
+    const css = readdirSync(join(out, "assets"))
+      .filter((name) => name.endsWith(".css"))
+      .map((name) => readFileSync(join(out, "assets", name), "utf8"))
+      .join("\n");
+
+    expect(build.status, String(build.stderr)).toBe(0);
+    expect(css).toMatch(/\[data-look="?light"?\]\s*\{[^}]*--color-bg-page:\s*\Wf7f6f3/i);
+    expect(css).toMatch(/\[data-look="?dark"?\]\s*\{[^}]*--color-bg-page:\s*\W0b1420/i);
+    expect(existsSync(join(out, "look.js"))).toBe(true);
+    expect(page.split("</head>")[0]).toMatch(/<script src="\/look\.js">/);
+  }, 120_000);
 });

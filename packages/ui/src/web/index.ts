@@ -133,6 +133,11 @@ export { PeriodPicker, type PeriodPickerProps } from "./PeriodPicker";
 export { PersonList, type PersonListProps, type PersonListRow } from "./PersonList";
 export { PhoneFrame, type PhoneFrameProps } from "./PhoneFrame";
 export { PhoneInput, type PhoneInputProps } from "./PhoneInput";
+export {
+  type PictureChoice,
+  PictureChoices,
+  type PictureChoicesProps,
+} from "./PictureChoices";
 export { PreviewPanel, type PreviewPanelProps } from "./PreviewPanel";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
 export {
