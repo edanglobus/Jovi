@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { ApiError, ListedBalance, Settlement } from "@jovi/shared";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakePushSender } from "../../../../integrations/push";
 import {
   expectNoCrash,
   inOrderAtRow,
@@ -374,5 +375,31 @@ describe("Jobs since the last settle-up", () => {
     expect(justSettled).toEqual([{ ...ann, balanceCents: 0, jobs: 0, settledAt: closedAt }]);
     expect(later).toEqual([{ ...ann, balanceCents: line?.cents, jobs: 1, settledAt: closedAt }]);
     expect(own).toEqual(later);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0840-week-closed-notice (B646). The functions are in
+// supabase/tests/week_closed_notice.sql.
+describe("the tech's week closed notice", () => {
+  it("Given a settled week, when the same key is sent again, then the tech still has one `week_closed`, pushed once", async () => {
+    const s = await shop();
+    await doneJob(s);
+    const seen = await balanceOf(s);
+    const key = randomUUID();
+    const push = createFakePushSender();
+    const owner = { ...s.owner, app: db.app({ db: db.openDb(2), push }) };
+
+    await expectStatus(await confirm(s, seen, key, owner), 201);
+    await expectStatus(await confirm(s, seen, key, owner), 201);
+
+    const notices = await db.admin`
+      select user_id, job_id from messaging.notifications
+       where business_id = ${s.businessId} and category = 'week_closed'`;
+    expect([...notices]).toEqual([{ user_id: s.ann.userId, job_id: null }]);
+    expect(
+      push.sent.filter(
+        ({ userId, category }) => userId === s.ann.userId && category === "week_closed",
+      ),
+    ).toHaveLength(1);
   });
 });

@@ -1,6 +1,7 @@
 // Close week and read settlements (F5). Spec: agent-os/specs/2026-12-14-0700-settlement
 import { err, ok, type Result, type Settlement } from "@jovi/shared";
 import { decodeCursor, pageOfRows } from "../../../platform/cursor";
+import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
 import type { SettlementsRepo } from "./ports";
 
 export type CloseSettlementError =
@@ -9,7 +10,13 @@ export type CloseSettlementError =
   | "idempotency_key_reused";
 
 export const closeSettlement =
-  ({ settlements }: { settlements: SettlementsRepo }) =>
+  ({
+    settlements,
+    outbox,
+  }: {
+    settlements: SettlementsRepo;
+    outbox: Pick<OutboxDeliverer, "deliverDue">;
+  }) =>
   async (
     userId: string,
     input: { businessId: string; techId: string; seenBalanceCents?: number | undefined },
@@ -18,6 +25,9 @@ export const closeSettlement =
     const closed = await settlements.close(userId, { ...input, ...once });
     switch (closed.outcome) {
       case "closed":
+        // The tech's week_closed push waits in the outbox (B646): send it now, as askFix does.
+        await outbox.deliverDue(REQUEST_DELIVER_MAX);
+        return ok({ settlement: closed.settlement });
       case "repeat":
         return ok({ settlement: closed.settlement });
       case "nothing_to_settle":
