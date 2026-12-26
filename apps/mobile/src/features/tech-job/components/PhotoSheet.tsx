@@ -1,6 +1,7 @@
 // Add a photo (B67, design 251:8834): Take a photo, Choose from photos and, once a photo was
 // added, Remove photo. The picker opens only after the sheet has gone (iOS shows one at a time).
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { tokens } from "@jovi/shared";
+import { Button, GroupCard, ListRow, TextLink } from "@jovi/ui";
 import { useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
@@ -53,50 +54,53 @@ export function PhotoSheet({
       />
       <View style={styles.sheet}>
         <View style={styles.grabber} />
-        <Text accessibilityRole="header" style={styles.title}>
-          {t("close.photo.sheetTitle")}
-        </Text>
-        <Text style={styles.muted}>{t("close.photo.sheetBody")}</Text>
-        <View style={styles.list}>
-          {rows.map((row, index) => (
-            <Pressable
-              key={row}
-              accessibilityRole="button"
-              style={[styles.row, index > 0 && styles.rowLine]}
-              onPress={() => choose(row)}
-            >
-              <Text style={row === "remove" ? styles.danger : styles.rowText}>{rowText(row)}</Text>
-            </Pressable>
-          ))}
+        <View style={styles.words}>
+          <Text role="heading" style={styles.title}>
+            {t("close.photo.sheetTitle")}
+          </Text>
+          <Text style={styles.line}>{t("close.photo.sheetBody")}</Text>
         </View>
-        <Button variant="ghost" label={t("close.photo.cancel")} onPress={onClose} />
+        <GroupCard>
+          {rows
+            .filter((row) => row !== "remove")
+            .map((row) => (
+              <ListRow key={row} title={rowText(row)} onPress={() => choose(row)} />
+            ))}
+        </GroupCard>
+        {rows.includes("remove") ? (
+          <TextLink tone="danger" style={styles.remove} onPress={() => choose("remove")}>
+            {rowText("remove")}
+          </TextLink>
+        ) : null}
+        <Button variant="tertiary" onPress={onClose}>
+          {t("close.photo.cancel")}
+        </Button>
       </View>
     </Modal>
   );
 }
 
+const { bg, border, text } = tokens.color.semantic;
+
 const styles = StyleSheet.create({
   shade: { flex: 1 },
   sheet: {
-    gap: space.lg,
-    padding: space.xl,
-    paddingBottom: space.xxl,
-    borderTopStartRadius: radius.xl,
-    borderTopEndRadius: radius.xl,
-    backgroundColor: colors.surface,
+    gap: tokens.space[4],
+    padding: tokens.space[4],
+    paddingBottom: tokens.space[6],
+    borderTopStartRadius: tokens.radius.phoneCard,
+    borderTopEndRadius: tokens.radius.phoneCard,
+    backgroundColor: bg.surface,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
     height: 5,
-    borderRadius: radius.full,
-    backgroundColor: colors.separator,
+    borderRadius: tokens.radius.full,
+    backgroundColor: border.strong,
   },
-  title: { ...textStyles.title1, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  list: { borderRadius: radius.lg, backgroundColor: colors.background, overflow: "hidden" },
-  row: { padding: space.lg },
-  rowLine: { borderTopWidth: 1, borderTopColor: colors.separator },
-  rowText: { ...textStyles.body, color: colors.ink },
-  danger: { ...textStyles.body, color: colors.danger },
+  words: { gap: tokens.space[1] },
+  title: { ...tokens.text.heading2, color: text.primary },
+  line: { ...tokens.text.bodySmall, color: text.tertiary },
+  remove: { alignSelf: "center" },
 });
