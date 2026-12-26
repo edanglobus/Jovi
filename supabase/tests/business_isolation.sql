@@ -342,6 +342,23 @@ begin
   end if;
 end
 $$;
+-- billing (B677): each business got its plan by the trigger; a change, a month count and a key each.
+-- Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('billing.business_features') is not null then
+    execute $q$insert into billing.business_features (business_id, feature, kind, is_on, month_limit)
+                 select id, 'texts', 'stops', true, 5 from identity.businesses
+                  where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
+    execute $q$insert into billing.usage (business_id, feature, month, used)
+                 select id, 'texts', '2027-01-01', 1 from identity.businesses
+                  where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
+    execute $q$insert into billing.usage_keys (business_id, feature, key, answer, units, calls, counted_at)
+                 select id, 'texts', 'iso', 'taken', 1, 1, now() from identity.businesses
+                  where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
 -- identity.closed_businesses (B386): one close per business (an id and a time only); no role
 -- reads it, only the database owner. Dynamic so a missing table fails its named check below.
 do $$
@@ -583,6 +600,10 @@ select is(
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
         'platform.acting_person', -- who a core acts for, never seen committed (B662): job_doors.sql
         'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
+        'billing.features',      -- global catalog of paid features (B677): billing_plans.sql
+        'billing.plans',         -- global list of plans (B677)
+        'billing.plan_features', -- what each plan has (B677)
+        'billing.usage_days',    -- one count per feature and day for all businesses (B677)
         'audit.columns',         -- global list of audited columns, no one reads it
         'audit.login_events',    -- login log, a login has no business (B229): login_events.sql
         'messaging.push_tokens',  -- a phone is the person's (B73): push_tokens.sql
@@ -729,6 +750,7 @@ select is(
         'audit.record_queued_jobs_export(uuid,uuid,integer)',
         'audit.record_settlement_export(uuid,uuid,integer)',
         'audit.record_tech_pay_export(uuid,integer)',
+        'billing.give_back(uuid,text,text)', 'billing.take(uuid,text,text,integer)', -- B677
         'customers.by_id(uuid,uuid)', 'customers.edit(uuid,uuid,jsonb)',
         'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',

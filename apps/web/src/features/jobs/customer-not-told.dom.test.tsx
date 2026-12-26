@@ -69,7 +69,7 @@ beforeEach(async () => {
   setUp();
   auth.businesses = { [A]: OWNER };
   api.answers.listMyBusinesses = () =>
-    ok({ businesses: [{ id: A, name: "Lock Pros", owner: true }] });
+    ok({ businesses: [{ id: A, name: "Lock Pros", owner: true, features: [] }] });
   await open(<p />);
 });
 afterEach(tearDown);

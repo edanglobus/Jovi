@@ -88,7 +88,7 @@ function setUp({ businesses, jobs = 12 }: { businesses: BusinessActions; jobs?: 
   };
   const mine = (): Answer => ({
     ok: true,
-    value: { businesses: ids.map((id) => ({ id, name: NAMES[id], owner: false })) },
+    value: { businesses: ids.map((id) => ({ id, name: NAMES[id], owner: false, features: [] })) },
   });
   const routes: Record<string, (body: Body) => Answer> = {
     [exportJobs.id]: exportNow,

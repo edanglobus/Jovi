@@ -15,3 +15,12 @@ export const featureOffError = {
   code: "feature_off",
   when: "The business doesn't have this feature. No vendor was called",
 } as const satisfies RouteError;
+
+/** The one rule of both apps: show a paid feature only when its key is in the list from the API.
+ * Not loaded, or a business that is not in the list: hidden. */
+export const hasFeature = (
+  businesses: readonly { id: string; features?: readonly PaidFeature[] }[] | undefined,
+  businessId: string,
+  feature: PaidFeature,
+): boolean =>
+  businesses?.find((business) => business.id === businessId)?.features?.includes(feature) ?? false;

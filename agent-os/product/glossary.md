@@ -61,6 +61,6 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Went out paid     | The invoice was sent marked paid, that was undone and it is unpaid now: its PDF still says paid, so make a new version, not a resend (B494) | `wentOutPaid`, `sent_as_paid`                  |
 | Delete my account | A person deletes their own login and personal data. Not "erase", which the owner does to a member                                           | `deleteMyAccount`                              |
 | Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |
-| Entitlement       | What the subscription allows (e.g. `jobs.create` needs an active plan)                                                                      | `entitlement`                                  |
+| Paid feature      | A feature that costs us money each time. The plan, or a change for one business, says if it is on (B677)                                    | `PaidFeature`, `billing.features`              |
 | Cents             | All money is a whole number of cents                                                                                                        | `Cents`, fields end in `Cents`                 |
 | Mint a session    | The API makes a real Supabase session for a person after its own check (ADR 0015); the app never does                                       |

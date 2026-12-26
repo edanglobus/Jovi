@@ -157,7 +157,7 @@ function answerTo(owner: Owner, method: string, path: string, body: { name?: str
       ...(loginNames.has(owner.userId) ? { name: loginNames.get(owner.userId) } : {}),
     },
     "GET /v1/me/businesses": {
-      businesses: [{ id: owner.businessId, name: owner.businessName, owner: true }],
+      businesses: [{ id: owner.businessId, name: owner.businessName, owner: true, features: [] }],
     },
     "POST /v1/customers/search": { items: [customerRow(owner)], nextCursor: null, total: 1 },
     "POST /v1/jobs/search": {

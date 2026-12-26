@@ -1,0 +1,148 @@
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b677.md, the lines that need two connections.
+import { randomUUID } from "node:crypto";
+import { paidFeatures } from "@jovi/shared";
+import postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startTestDb, type TestDb, untilWaiting } from "../../../../platform/testing";
+import { createBillingModule } from "../../index";
+
+let db: TestDb;
+/** Superuser connections: one holds a row, others run `take_at`, one watches who waits. */
+let owner: postgres.Sql;
+
+beforeAll(async () => {
+  db = await startTestDb();
+  // The same server and superuser as `db.admin`, with room for a held row and two callers.
+  const { host, port, user, pass } = db.admin.options;
+  owner = postgres({
+    host: host[0] as string,
+    port: port[0] as number,
+    user,
+    password: pass ?? undefined,
+    database: db.name,
+    max: 4,
+    prepare: false,
+    onnotice: () => undefined,
+  });
+}, 60_000);
+
+afterAll(async () => {
+  await owner?.end({ timeout: 5 });
+  await db?.stop();
+});
+
+const billing = () => createBillingModule({ db: db.openDb(2) });
+
+async function newBusiness() {
+  const id = randomUUID();
+  await db.admin`
+    insert into identity.businesses (id, name, time_zone, default_tech_percent)
+    values (${id}, 'Key Pro', 'America/Chicago', 35)`;
+  return id;
+}
+
+async function monthRow(businessId: string, used: number, month?: string) {
+  await db.admin`
+    insert into billing.usage (business_id, feature, month, used)
+    values (${businessId}, 'address_search',
+            coalesce(${month ?? null}::date, date_trunc('month', now() at time zone 'utc')::date),
+            ${used})`;
+}
+
+async function used(businessId: string) {
+  const [row] = await db.admin`
+    select coalesce(sum(used), 0)::int as used from billing.usage where business_id = ${businessId}`;
+  return row?.used as number;
+}
+
+/** Holds the business's month rows, starts the calls in order, each one waiting, then lets go. */
+async function atOnce<T>(businessId: string, calls: (() => Promise<T>)[]) {
+  const started: Promise<T>[] = [];
+  await owner.begin(async (tx) => {
+    const [me] = await tx`select pg_backend_pid() as pid`;
+    await tx`select 1 from billing.usage where business_id = ${businessId} for update`;
+    for (const call of calls) {
+      started.push(call());
+      await untilWaiting(db.admin, me?.pid as number, started.length);
+    }
+  });
+  return Promise.all(started);
+}
+
+describe("billing: asked at once", () => {
+  it("Given 499 of 500 used, when two requests ask at once, then one is `taken`, one is `limit_reached` and 500 are used", async () => {
+    const businessId = await newBusiness();
+    await monthRow(businessId, 499);
+    const ask = (key: string) => () =>
+      billing().take({ businessId, feature: "address_search", key });
+
+    const outcomes = await atOnce(businessId, [ask("one"), ask("two")]);
+
+    expect(outcomes.sort()).toEqual(["limit_reached", "taken"]);
+    expect(await used(businessId)).toBe(500);
+  });
+
+  it("Given the same key twice, also at once, when it is asked, then one is counted", async () => {
+    const businessId = await newBusiness();
+    await monthRow(businessId, 0);
+    const ask = () => billing().take({ businessId, feature: "address_search", key: "same" });
+
+    const outcomes = await atOnce(businessId, [ask, ask]);
+    const later = await ask();
+
+    expect([...outcomes, later]).toEqual(["taken", "taken", "taken"]);
+    expect(await used(businessId)).toBe(1);
+  });
+
+  it("Given the same key at once on both sides of the end of a month, when it is asked, then one is counted", async () => {
+    const businessId = await newBusiness();
+    await monthRow(businessId, 0, "2027-01-01");
+    await monthRow(businessId, 0, "2027-02-01");
+    const askAt = (at: string) => async () => {
+      const [row] = await owner`
+        select billing.take_at(${businessId}, 'address_search', 'edge', 1, ${at}::text::timestamptz) as answer`;
+      const answer = row?.answer as { outcome: string } | undefined;
+      return answer?.outcome;
+    };
+
+    const outcomes = await atOnce(businessId, [
+      askAt("2027-01-31 23:59:59.999+00"),
+      askAt("2027-02-01 00:00:00+00"),
+    ]);
+
+    expect(outcomes).toEqual(["taken", "taken"]);
+    expect(await used(businessId)).toBe(1);
+  });
+
+  it("Given businesses that ask at once, when many run, some with give back, then none deadlocks", async () => {
+    const businesses = [await newBusiness(), await newBusiness(), await newBusiness()];
+    const module = createBillingModule({ db: db.openDb(10) });
+    const calls = businesses.flatMap((businessId) =>
+      Array.from({ length: 20 }, async (_, n) => {
+        const call = { businessId, feature: "address_search" as const, key: `key-${n}` };
+        const outcome = await module.take(call);
+        if (n % 2 === 0) await Promise.all([module.giveBack(call), module.take(call)]);
+        return outcome;
+      }),
+    );
+
+    const outcomes = await Promise.all(calls);
+
+    expect(new Set(outcomes)).toEqual(new Set(["taken"]));
+    const [drift] = await db.admin`
+      select count(*)::int as wrong from billing.usage u
+       where u.business_id = any(${businesses}::uuid[])
+         and u.used <> (select coalesce(sum(k.units), 0) from billing.usage_keys k
+                         where k.business_id = u.business_id and k.feature = u.feature
+                           and k.answer = 'taken' and not k.given_back)`;
+    expect(drift?.wrong).toBe(0);
+  });
+});
+
+describe("billing: the keys", () => {
+  it("Given `paidFeatures` in `@jovi/shared`, when they are compared with `billing.features`, then the keys are the same", async () => {
+    const rows = await db.admin<{ key: string }[]>`select key from billing.features`;
+
+    expect(rows.map((row) => row.key).sort()).toEqual([...paidFeatures].sort());
+  });
+});

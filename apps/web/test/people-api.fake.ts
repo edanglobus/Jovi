@@ -513,6 +513,7 @@ export function fillWorld() {
           id,
           name: inviteWorld.names[id] ?? "Another business",
           owner: auth.businesses[id]?.includes("team.manage") === true,
+          features: [],
         })),
       }),
     ...teamCare,

@@ -30,6 +30,9 @@
 - Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
   trigger and no soft delete, are written only by definer functions, are excluded by name, and
   set a key with nothing left to 0 instead of deleting it
+- `billing.usage` and `billing.usage_keys` (B677) are counters: no audit trigger or soft delete, excluded by
+  name. Keys are deleted after 35 days, month counts stay. `billing.business_plans` has the trigger but no
+  `deleted_at`: a business always has a plan
 - `messaging.push_tokens` (B73, a person's phones, no business) has no audit trigger and no soft
   delete: a phone sends its token again on start. Hard deleted on remove, on Expo's
   `DeviceNotRegistered`, and by a trigger when the account is deleted

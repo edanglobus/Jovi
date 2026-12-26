@@ -1,12 +1,11 @@
-// Postgres side of MyBusinessesRepo: identity.my_businesses (migration 20261219235800, B80).
-import type { MyBusiness } from "@jovi/shared";
-import { z } from "zod";
+// Postgres side of MyBusinessesRepo: identity.my_businesses (migration 20261227010100, B80, B677).
+import { listMyBusinesses } from "@jovi/shared";
 import type { Db } from "../../../../platform/db";
 import type { MyBusinessesRepo } from "../../application/ports";
 
-const listAnswer: z.ZodType<MyBusiness[]> = z.array(
-  z.object({ id: z.string(), name: z.string(), owner: z.boolean() }),
-);
+// The contract's reader: a deploy migrates first, so the database may know a feature this API
+// does not (B677).
+const listAnswer = listMyBusinesses.response.reads.shape.businesses;
 
 export function createMyBusinessesRepo(db: Db): MyBusinessesRepo {
   return {

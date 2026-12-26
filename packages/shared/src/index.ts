@@ -1022,6 +1022,7 @@ export {
 export { onTheWayText } from "./on-the-way-text";
 export {
   featureOffError,
+  hasFeature,
   type PaidFeature,
   paidFeatureSchema,
   paidFeatures,

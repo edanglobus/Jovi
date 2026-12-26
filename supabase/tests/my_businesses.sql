@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2026-12-19-1430-new-job-business-picker
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 -- Olive owns Key Pro and is a tech in Bob Locks; Eve was a tech in Key Pro and is disabled.
 -- Gone Locks is removed; Olive is still its owner on paper. In Key Pro, Mia's membership is
@@ -62,13 +62,13 @@ select is(
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a0', 'jovi_api');
 select is(identity.my_businesses(),
-  '[{"id": "00000000-0000-0000-0000-00000008000b", "name": "Bob Locks", "owner": false},
-    {"id": "00000000-0000-0000-0000-00000008000a", "name": "Key Pro", "owner": true}]'::jsonb,
+  '[{"id": "00000000-0000-0000-0000-00000008000b", "name": "Bob Locks", "owner": false, "features": ["address_search", "emails", "photos"]},
+    {"id": "00000000-0000-0000-0000-00000008000a", "name": "Key Pro", "owner": true, "features": ["address_search", "emails", "photos"]}]'::jsonb,
   'a person who owns A and is a tech in B gets both by name, owner only for A; a removed business is left out');
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800b0', 'jovi_api');
 select is(identity.my_businesses(),
-  '[{"id": "00000000-0000-0000-0000-00000008000b", "name": "Bob Locks", "owner": true}]'::jsonb,
+  '[{"id": "00000000-0000-0000-0000-00000008000b", "name": "Bob Locks", "owner": true, "features": ["address_search", "emails", "photos"]}]'::jsonb,
   'the owner of business B never sees business A');
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a4', 'jovi_api');
@@ -89,6 +89,28 @@ select throws_ok($$ select identity.my_businesses() $$, '42501', null,
 
 select pg_temp.as_caller('00000000-0000-0000-0000-0000000800a0', 'anon');
 select throws_ok($$ select identity.my_businesses() $$, '42501', null, 'anon may not call it');
+
+-- B677: the keys that are on. Spec: agent-os/specs/2026-12-25-2350-paid-features/b677.md
+reset role;
+create function pg_temp.keys_of_bob() returns jsonb language sql as
+  $$ select identity.my_businesses() -> 0 -> 'features' $$;
+
+update billing.plan_features set month_limit = 0 where plan = 'early_access' and feature = 'address_search';
+update billing.features set paused_since = now() where key = 'address_search';
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000800b0', 'jovi_api');
+select is(pg_temp.keys_of_bob(), '["address_search", "emails", "photos"]'::jsonb,
+  'Given a feature that is on but at its limit or paused, when the list is read, then its key is still there');
+select is(
+  (select array_agg(k order by k) from jsonb_object_keys(identity.my_businesses() -> 0) k),
+  array['features', 'id', 'name', 'owner'],
+  'Given any member, when they read their businesses, then each has the keys that are on, with no plan, number or price');
+
+reset role;
+insert into billing.business_features (business_id, feature, kind, is_on, month_limit)
+values ('00000000-0000-0000-0000-00000008000b', 'emails', 'counts', false, null);
+select pg_temp.as_caller('00000000-0000-0000-0000-0000000800b0', 'jovi_api');
+select is(pg_temp.keys_of_bob(), '["address_search", "photos"]'::jsonb,
+  'Given a feature turned off, when the list is read again, then its key is gone');
 
 select * from finish();
 rollback;

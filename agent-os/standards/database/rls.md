@@ -23,7 +23,9 @@
   email, password hash and codes before any business; same rules, definer functions only), and
   `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules), and
   `platform.acting_person` (B662: the person a core acts for, one row while a transaction writes, never
-  committed; RLS on, no policy, no grant to any role, only functions granted to no one touch it)
+  committed; RLS on, no policy, no grant to any role, only functions granted to no one touch it), and
+  `billing.features`, `billing.plans`, `billing.plan_features`, `billing.usage_days` (B677: the same for every
+  business). No table of `billing` has a policy or a grant to any role
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
   of erased customers), `identity.erased_members` (B232, techs an owner erased) and
   `identity.closed_businesses` (B386): RLS on, no policy, no table grant to any role; only the database owner
@@ -76,7 +78,8 @@
   the two invoice email queue items; B532 `messaging.settle_estimate_email`, from the `EstimateSent`
   listener and its failed queue item; B333 `messaging.estimate_email`, from that listener, and
   `messaging.estimate_page`, from the estimate page after the link token checked out; B526
-  `platform.email_cap_owner`, from the email cap)
+  `platform.email_cap_owner`, from the email cap). `billing.take` and `billing.give_back` (B677) work both ways:
+  with a caller only for a live member's business, with none for any
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn
 - A no-caller function that reads or deletes a person's data refuses (42501) when
