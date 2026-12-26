@@ -4,7 +4,8 @@
 -- Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 -- agent-os/specs/2026-12-22-1601-restore-reerase-people,
 -- agent-os/specs/2026-12-22-1806-restore-closed-businesses,
--- agent-os/specs/2026-12-22-2105-restore-login-wiped
+-- agent-os/specs/2026-12-22-2105-restore-login-wiped,
+-- agent-os/specs/2026-12-25-2200-job-by-link (b652.md)
 
 insert into auth.users (id, phone, phone_confirmed_at) values
   ('00000000-0000-0000-0000-0000000183a0', '+15550018300', now()),
@@ -94,6 +95,18 @@ insert into identity.memberships (business_id, user_id, role_id) values
   ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a4', '00000000-0000-0000-0000-0000000183ae'),
   ('00000000-0000-0000-0000-00000001830b', '00000000-0000-0000-0000-0000000183a4', '00000000-0000-0000-0000-0000000183be'),
   ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a5', '00000000-0000-0000-0000-0000000183ae');
+-- Otis (a9) is an outside tech of Key Pro (B652): a name and phone, no login. The restore test removes
+-- him after the dump. Dynamic like Una's row above.
+do $$
+begin
+  if to_regclass('identity.outside_techs') is not null then
+    execute $q$insert into identity.users (id, has_login) values
+                 ('00000000-0000-0000-0000-0000000183a9', false)$q$;
+    execute $q$insert into identity.outside_techs (business_id, user_id, name, phone, tech_percent) values
+                 ('00000000-0000-0000-0000-00000001830a', '00000000-0000-0000-0000-0000000183a9', 'Otis Reed', '+15550018309', 45)$q$;
+  end if;
+end
+$$;
 insert into jobs.job_types (id, business_id, key, name, icon, duration_minutes) values
   ('00000000-0000-0000-0000-0000000183e1', '00000000-0000-0000-0000-00000001830a', 'car_lockout', 'Car lockout', 'car', 30),
   ('00000000-0000-0000-0000-0000000183e2', '00000000-0000-0000-0000-00000001830b', 'rekey', 'Rekey', 'key', 60);

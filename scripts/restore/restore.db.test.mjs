@@ -4,7 +4,8 @@
 // Spec: agent-os/specs/2026-12-15-1110-restore-test, agent-os/specs/2026-12-18-2231-re-erase-after-restore,
 // agent-os/specs/2026-12-22-1601-restore-reerase-people,
 // agent-os/specs/2026-12-22-1806-restore-closed-businesses,
-// agent-os/specs/2026-12-22-2105-restore-login-wiped
+// agent-os/specs/2026-12-22-2105-restore-login-wiped,
+// agent-os/specs/2026-12-25-2200-job-by-link (b652.md)
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -353,6 +354,19 @@ function olderExport() {
   }
   return older;
 }
+
+// B652. Otis is an outside tech of Key Pro: a name and phone in outside_techs, no login (seed).
+const otis = "00000000-0000-0000-0000-0000000183a9";
+const otisValues = /Otis|5550018309/;
+/** What is saved about Otis: name, phone, share, and if both his rows are marked removed. */
+const otisIn = (db) =>
+  psql(
+    db,
+    `select concat_ws('|', coalesce(o.name, '-'), coalesce(o.phone, '-'), o.tech_percent,
+       o.deleted_at is not null, u.deleted_at is not null)
+       from identity.outside_techs o join identity.users u on u.id = o.user_id
+      where o.user_id = '${otis}'`,
+  );
 
 /** The line of the erased check on a copy. The other checks may fail: tests add rows by hand. */
 function erasedLine(db) {
@@ -802,6 +816,56 @@ describe("restore end to end", () => {
 
     assert.equal(code, 0, out);
     assert.match(out, /^ok erased: /m);
+  });
+
+  // B652: outside techs are in the list of erased members.
+
+  it("Given an erased outside tech, when a backup is restored and replayed, then the name and phone are gone and the check passes", () => {
+    const removed = copySource("src_outside");
+    const answer = psql(
+      removed,
+      `begin;
+       insert into identity.role_permissions (business_id, role_id, permission_key)
+         values ('${keyPro}', '00000000-0000-0000-0000-0000000183ad', 'team.erase') on conflict do nothing;
+       select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000183a0","role":"authenticated"}', true);
+       select identity.remove_outside_tech('${keyPro}', '${otis}');
+       commit;`,
+    );
+    const dir = join(work, "dump-outside");
+    cpSync(dumpDir, dir, { recursive: true });
+    const exported = erased(["export", dir], removed);
+    assert.equal(exported.code, 0, `erased.sh export failed: ${exported.out}`);
+
+    const { db: copy, out: restoreOut } = restoreWithLog("outside", dir);
+    const { code, out } = check(copy, dir);
+
+    // The dump itself is from before: he is in it.
+    assert.equal(otisIn(source), "Otis Reed|+15550018309|45|f|f");
+    assert.equal(otisIn(removed), "-|-|45|t|t", answer);
+    // More than him when an earlier test erased people on the source.
+    assert.match(restoreOut, /^re-erase: [1-9]\d* erased again$/m);
+    assert.equal(otisIn(copy), "-|-|45|t|t");
+    assert.equal(code, 0, out);
+    assert.doesNotMatch(`${restoreOut}${out}`, otisValues);
+  });
+
+  it("Given a listed outside tech whose name and phone are still in the copy, when the check runs, then the erased check fails and names only ids and counts", () => {
+    const copy = restore("check_outside");
+    listMember(copy, keyPro, otis, "now()", true);
+
+    const line = erasedLine(copy);
+
+    assert.match(line, new RegExp(`^fail erased: .*${otis}[^;]*\\b2 personal columns`));
+    assert.doesNotMatch(line, otisValues);
+  });
+
+  it("Given a copy from before outside techs (no such table), when the check runs, then the erased check is ok", () => {
+    const copy = restore("check_no_outside");
+    psql(copy, "drop table identity.outside_techs cascade");
+
+    const line = erasedLine(copy);
+
+    assert.match(line, /^ok erased: /);
   });
 
   it("Given no reachable Postgres, when `pnpm test:restore` runs, then it fails with a message naming the PG settings; nothing is skipped", () => {
