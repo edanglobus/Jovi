@@ -88,7 +88,7 @@ export function ownerApi(
 ) {
   seen.businesses = { [A]: OWNER };
   return fakeRoutes({
-    getMonthInsights: () => good({ timeZone: "America/Chicago" }),
+    getBusinessTimeZone: () => good({ timeZone: "America/Chicago" }),
     getJobDetail: () => good({ job: { ...job, ...parts } }),
     previewJobPercent: () => good({ preview }),
     listJobTypes: () => good({ jobTypes: [LOCKOUT_TYPE, REKEY_TYPE] }),
