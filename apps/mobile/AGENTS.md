@@ -114,6 +114,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - `me-links.ts` has Me's own rows, `EditField.tsx` the fields of Account's edit pages, `EmailedCode.tsx` the emailed code of both flows
 - The inbox: a row with nothing to do has no `onPress`. `notifications/hear.ts` says what each person hears about when it is empty:
   it follows what the API sends, so a new category changes it too
+- Today opens "Don't miss a job" by itself once per person (B790, `ask-once.ts`), and never over the join sheet: something new that opens
+  over Today by itself goes in `isBusy` of `useAskAfterJoining`
 
 ## Appearance (B674 to B676, `features/appearance`)
 
