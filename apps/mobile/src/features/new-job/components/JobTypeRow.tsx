@@ -1,6 +1,6 @@
-// Job type as chips: the first few, More for the rest, then the picked type's required fields.
-import { requiredFields, shownJobTypes } from "@jovi/shared";
-import { Button, ChoiceChips, FormNote } from "@jovi/ui";
+// Job type as chips: the first few, More for the rest, then the picked type's questions and the job's description.
+import { shownJobTypes } from "@jovi/shared";
+import { Button, ChoiceChips, FormNote, Input } from "@jovi/ui";
 import { useState } from "react";
 import { type TextKey, t } from "../../../i18n";
 import { isOffline } from "../../auth";
@@ -10,7 +10,7 @@ import { CustomFields } from "./CustomFields";
 
 type Fields = Pick<
   NewJobForm,
-  "jobTypes" | "jobType" | "errors" | "pickJobType" | "setCustomField"
+  "jobTypes" | "jobType" | "errors" | "pickJobType" | "setCustomField" | "update"
 >;
 
 /** The line in place of the chips while there are none; null: there are. */
@@ -50,6 +50,7 @@ export function JobTypeRow({
           </Button>
         ) : null}
         {errors.jobTypeId ? <FormNote tone="error">{errors.jobTypeId}</FormNote> : null}
+        <Description form={form} draft={draft} />
       </>
     );
   }
@@ -70,8 +71,29 @@ export function JobTypeRow({
             : undefined
         }
       />
-      <CustomFields form={form} draft={draft} fields={requiredFields(jobType)} />
+      <CustomFields form={form} draft={draft} fields={jobType?.fields ?? []} />
+      <Description form={form} draft={draft} />
     </>
+  );
+}
+
+/** On every job, whatever its type asks. */
+function Description({
+  form,
+  draft,
+}: {
+  form: Pick<Fields, "errors" | "update">;
+  draft: NewJobDraft;
+}) {
+  return (
+    <Input
+      label={t("newJob.notes")}
+      placeholder={t("newJob.notes.placeholder")}
+      value={draft.notes}
+      onChangeText={(value) => form.update("notes", value)}
+      error={form.errors.notes}
+      multiline
+    />
   );
 }
 
