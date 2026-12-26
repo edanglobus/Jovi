@@ -36,13 +36,14 @@ export const sceneBox = (size: SceneSize) => {
 
 /**
  * What must be free beside the words, from the drawing's start in px, or the scene is only its sky:
- * its main part is then never cut or under a button. The rest may run on under the buttons.
+ * its main part is then never cut or under a button: he, or what the first closed job changes. The rest may
+ * run on under the buttons.
  */
 export const sceneNeeds: Record<Scene, Record<SceneSize, number>> = {
-  road: { wide: 340, narrow: 158 },
+  road: { wide: 430, narrow: 158 },
   workshop: { wide: 385, narrow: 158 },
   town: { wide: 340, narrow: 158 },
-  lights: { wide: 340, narrow: 158 },
+  lights: { wide: 420, narrow: 158 },
   kites: { wide: 340, narrow: 158 },
   close: { wide: 430, narrow: 158 },
 };

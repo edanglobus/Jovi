@@ -3,6 +3,7 @@
 import { BACKGROUND_CHOICES, type BusinessActions } from "@jovi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A, OWNER_ACTIONS } from "../../../../test/auth.fake";
+import { scenesIn } from "../../../../test/street-layout.fake";
 import {
   background,
   close,
@@ -242,6 +243,14 @@ describe("Background (B673)", () => {
     expect(picked("Background")).toEqual(["Clean"]);
     expect(said).toContain(line);
     expect(said.indexOf("Only you see this")).toBeGreaterThan(said.indexOf(line));
+  });
+
+  it("Given Appearance, then each background with a picture shows its own small one (B781)", async () => {
+    await open();
+
+    const drawings = radios("Background").map((one) => scenesIn(one.closest("label") ?? one));
+    expect(drawings.map((found) => found.length)).toEqual([0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0]);
+    expect(new Set(drawings.flat()).size).toBe(6);
   });
 
   it("Given Sand is pressed, then the whole app has it at once, the look stays, nothing goes to the API, and a teammate's computer stays Clean", async () => {

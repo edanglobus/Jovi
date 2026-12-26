@@ -96,6 +96,24 @@ describe("what changes with the day", () => {
   );
 });
 
+// The drawing starts after its lead, 430 on the x of its parts.
+const START = 430;
+const ROOM = /<rect x="([\d.]+)"[^>]* width="([\d.]+)"[^>]* fill="#FFE7A3"/g;
+const GREEN_PIN = /translate\(([\d.]+) [\d.]+\)[^>]*><ellipse[^>]*><path[^>]* fill="#12A06E"/g;
+
+it("Given the first closed job, then what it changes on the web is in the part New job never hides", () => {
+  const draw = (scene: "road" | "lights") =>
+    drawScene({ scene, size: "wide", look: "light", share: 0.25, hasMascot: true });
+
+  const rooms = [...draw("lights").matchAll(ROOM)].map(([, x, width]) => Number(x) + Number(width));
+  const pins = [...draw("road").matchAll(GREEN_PIN)].map(([, x]) => Number(x));
+
+  expect(rooms).toHaveLength(3);
+  expect(pins).toHaveLength(1);
+  expect(Math.max(...rooms) - START).toBeLessThanOrEqual(sceneNeeds.lights.wide);
+  expect(Math.max(...pins) - START).toBeLessThan(sceneNeeds.road.wide);
+});
+
 describe("the mascot in a scene", () => {
   it("Given the workshop, when he is there, then the wrench's place is empty; without him it hangs there", () => {
     const [withHim, without] = [true, false].map((hasMascot) =>

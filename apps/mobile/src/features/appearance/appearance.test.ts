@@ -172,6 +172,26 @@ async function drawnAt(
   return drawn && { ...drawn.props, of: drawn.type };
 }
 
+it("Given Appearance, then each background with a picture shows its own small one (B782)", async () => {
+  type Part = { type: (props: object) => Drawn | null; props: { scene: Part } };
+  const { groups } = await openApp();
+  const choices = (groups()[1]?.choices ?? []) as unknown as { value: string; picture: Part }[];
+
+  const shown = choices.flatMap(({ value, picture: { props } }) => {
+    const drawn = props.scene.type(props.scene.props);
+    return drawn ? [[value, drawn.type, drawn.props.scene]] : [];
+  });
+
+  expect(shown).toEqual([
+    ["street", "SmallMascotStreet", undefined],
+    ...["road", "workshop", "town", "lights", "kites", "close"].map((scene) => [
+      scene,
+      "SmallScene",
+      scene,
+    ]),
+  ]);
+});
+
 describe("the street on Today", () => {
   it("Given another background, then there is no picture", async () => {
     expect(await drawnAt(9, "sky")).toBeUndefined();
