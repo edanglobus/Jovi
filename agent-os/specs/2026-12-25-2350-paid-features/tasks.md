@@ -7,7 +7,7 @@ Spec approved by: Edan, 2026-12-25 (screens, rules and ADR 0025)
 2. **B678** Address search asks the check, and the hint when it is off, phone and web (after 1). The only real cost today. Done, PR #971
 3. **B679** The switch and the number a day for everyone, with the email to `SUPPORT_EMAIL`, then to admins once 4 is done (after 1). Done, PR #985; the email to admins comes with 5
 4. **B680** The 2-step code: a spike on a hosted project first (does a session made by the API, ADR 0015, reach `aal2` and keep it on refresh?),
-   then the admin door in the API and the database. Security review
+   then the admin door in the API and the database. Security review. Spike done locally, it works: `2026-12-26-2140-admin-door`
 5. **B681** Admin API: businesses, plans, switches, changes (after 3, 4). Security review
 6. **B682** Admin web: 2-step code, Businesses, one business, edit a feature, History (after 5)
 7. **B683** Admin web: Plans, and Switches also on a phone (after 5)

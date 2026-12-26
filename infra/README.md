@@ -269,6 +269,37 @@ select changed_at, changed_by, what, before, after, reason from billing.admin_ch
 - 1,000 more address searches cost at most about $40 a day
 - **Today only `address_search` asks the switch.** Pausing `texts`, `emails` or `photos` is saved but stops nothing until B687 and B684. To stop our emails now, use Resend
 
+## The admin page: who may open it (B680)
+
+An admin is a row in `platform.admins`, added only here, by hand (ADR 0025). **Nothing to do until the admin page is live (B682)**: the code is set up
+there. On dev first, then prod. Never write an admin's email or id in the repo or an issue.
+
+1. Your **Supabase account** has its own 2-step code (supabase.com > Account > Security). It can add admins, so it is the real master key
+2. Supabase dashboard > Authentication > Multi-Factor: **TOTP on** ("Verify" and "Enroll")
+3. In the app, sign up with an email **only for admin**, a long password used nowhere else, and make no business. Each time you enter a code, Supabase logs that person out
+   everywhere they are logged in without one. With your owner login that would be your phone app
+4. Set up the code on **two devices**, then look in the SQL editor. Two rows `verified`, made by you just now, or stop here:
+
+   ```sql
+   select f.id, f.friendly_name, f.status, f.created_at
+     from auth.mfa_factors f join identity.user_logins l on l.user_id = f.user_id
+    where l.email = '<admin email>';
+   ```
+
+5. Add the row. It is refused while there is no confirmed device:
+
+   ```sql
+   insert into platform.admins (user_id)
+   select user_id from identity.user_logins where email = '<admin email>' returning user_id;
+   ```
+
+6. Open the admin page: it asks for a code, then opens. Your owner login must get "not found"
+
+- **Take an admin away**: `delete from platform.admins where user_id = (select user_id from identity.user_logins where email = '<admin email>');`.
+  It works on the next call
+- **A device is lost**: take the admin away **first**, else whoever has the password could set up a new code. Then delete the devices
+  (`delete from auth.mfa_factors where user_id = ...`, or the person's page under Authentication > Users), and do 4 to 6 again
+
 ## Link tokens stay out of Google's request log (B534)
 
 Links in customer emails (estimate, receipt, logo, unsubscribe) and the link of a job (`/j/`, B654) need no login, and Cloud Run logs every full
