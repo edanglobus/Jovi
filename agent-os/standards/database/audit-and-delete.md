@@ -25,6 +25,8 @@
   in) and `identity.deleted_accounts` (B357, keyed `user_id`, no `business_id`: a named
   exception in `business_isolation.sql`) follow the same rules, as does
   `identity.closed_businesses` (B386, keyed `business_id`, closes to replay after a restore)
+- A removed outside tech (B652) is in `identity.erased_members` too, with `login_wiped` true. Every erase of
+  one, live or in a replay, goes through `identity.erase_outside_tech_data`
 - Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
   trigger and no soft delete, are written only by definer functions, are excluded by name, and
   set a key with nothing left to 0 instead of deleting it
