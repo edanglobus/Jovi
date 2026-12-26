@@ -42,6 +42,7 @@ vi.mock("../../../api", () => ({
   getApi: () => ({
     call: async (route: { id: string }, input: unknown) => {
       api.calls.push({ route: route.id, input });
+      if (route.id === "getBusinessLogo") await heldRead;
       return api.answer(route.id, input);
     },
   }),
@@ -78,10 +79,21 @@ let savedLogo: BusinessLogo | null = null;
 let started: Record<string, { fileName: string; sizeBytes: number }> = {};
 /** What a route answers instead of the normal answer (a failure), by route id. */
 let failing: Record<string, Result> = {};
+/** A route that does its work and then answers this: the answer of a call that may have worked. */
+let workedThen: Record<string, Result> = {};
+/** While set, the logo read waits for it. */
+let heldRead: Promise<void> | undefined;
 
 function answer(route: string, input: unknown): Result {
   const failure = failing[route];
   if (failure) return failure;
+  const lost = workedThen[route];
+  if (!lost) return work(route, input);
+  work(route, input);
+  return lost;
+}
+
+function work(route: string, input: unknown): Result {
   const { params, body } = input as Input;
   if (route === "getBusinessDetails") return { ok: true, value: { business: business() } };
   if (route === "updateBusinessDetails") return { ok: true, value: { business: business() } };
@@ -214,6 +226,8 @@ beforeEach(() => {
   savedLogo = null;
   started = {};
   failing = {};
+  workedThen = {};
+  heldRead = undefined;
   storage.puts = [];
   storage.status = 200;
   storage.hold = false;
@@ -496,12 +510,12 @@ describe("Logo row (B148)", () => {
     expect(callsOf("updateBusinessDetails")).toEqual([]);
   });
 
-  it("Given Remove fails, then the row says so and the logo stays", async () => {
+  it('Given a Remove that is refused (404), then the row says "The logo was not removed. Try again."', async () => {
     savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
     failing.removeBusinessLogo = {
       ok: false,
-      status: 503,
-      error: { code: "storage_unavailable", message: "storage_unavailable" },
+      status: 404,
+      error: { code: "not_found", message: "not_found" },
     };
     await show();
 
@@ -549,4 +563,138 @@ describe("odd characters in the logo's file name (B595)", () => {
     const names = Object.values(started).map((one) => one.fileName);
     expect(names).toEqual(["Key Pro .png", "logo"]);
   });
+});
+
+// Spec: agent-os/specs/2026-12-26-2140-may-have-worked (B745).
+describe("a logo call that may have worked (B745)", () => {
+  const CANT_TELL = "We can't tell if this worked. Check your connection and try again.";
+  const MAY_HAVE: [string, Result][] = [
+    ["a 503", { ok: false, status: 503, error: { code: "storage_unavailable", message: "x" } }],
+    ["no answer", { ok: false, error: { code: "service_unavailable", message: "x" } }],
+    [
+      "a 200 we can't read",
+      { ok: false, status: 200, error: { code: "internal_error", message: "x" } },
+    ],
+  ];
+  const READ_FAILS: Result = {
+    ok: false,
+    status: 503,
+    error: { code: "database_busy", message: "database_busy" },
+  };
+  const withOldLogo = async () => {
+    savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
+    await show();
+    return savedLogo;
+  };
+
+  it.each(MAY_HAVE)(
+    "Given a last call that may have worked (%s), when the logo is read again and is a new one, then the new logo shows and there is no red line",
+    async (_, lost) => {
+      await withOldLogo();
+      workedThen.finishBusinessLogo = lost;
+
+      await pick(png("new-logo.png", 90 * KB));
+
+      expect(shownImage()?.getAttribute("src")).toBe(savedLogo?.url);
+      expect(words(logoRow())).toContain("new-logo.png");
+      expect(redLine()).toBe("");
+    },
+  );
+
+  it.each(
+    MAY_HAVE.flatMap(([name, lost]) => [
+      [name, "the old one", lost, false] as const,
+      [name, "a failed read", lost, true] as const,
+    ]),
+  )(
+    "Given a last call that may have worked (%s), when the logo read again is the old one, or that read fails (%s), then the row says it can't tell and the old logo stays",
+    async (_, __, lost, readFails) => {
+      const old = await withOldLogo();
+      failing.finishBusinessLogo = lost;
+      if (readFails) failing.getBusinessLogo = READ_FAILS;
+
+      await pick(png("new-logo.png", 90 * KB));
+
+      expect(redLine()).toBe(CANT_TELL);
+      expect(shownImage()?.getAttribute("src")).toBe(old.url);
+    },
+  );
+
+  it.each(MAY_HAVE)(
+    "Given a Remove that may have worked (%s), when the logo is read again and there is none, then the initials show and there is no red line",
+    async (_, lost) => {
+      await withOldLogo();
+      workedThen.removeBusinessLogo = lost;
+
+      await press(named(logoRow(), "Remove"));
+
+      expect(shownImage()).toBeNull();
+      expect(words(logoRow())).toContain("Your initials, until you add a logo");
+      expect(redLine()).toBe("");
+    },
+  );
+
+  it.each([
+    ["the logo is still there", false],
+    ["that read fails", true],
+  ])(
+    "Given a Remove that may have worked, when the logo is still there, or that read fails (%s), then the row says the same line and the logo stays",
+    async (_, readFails) => {
+      const old = await withOldLogo();
+      failing.removeBusinessLogo = READ_FAILS;
+      if (readFails) failing.getBusinessLogo = READ_FAILS;
+
+      await press(named(logoRow(), "Remove"));
+
+      expect(redLine()).toBe(CANT_TELL);
+      expect(shownImage()?.getAttribute("src")).toBe(old.url);
+    },
+  );
+
+  it.each([
+    ["an upload", "finishBusinessLogo", true],
+    ["a first upload", "finishBusinessLogo", false],
+    ["a Remove", "removeBusinessLogo", true],
+  ])(
+    "Given such an answer (%s), then Upload, Replace and Remove stay off until the logo is read again",
+    async (_, route, hasLogo) => {
+      if (hasLogo) savedLogo = logoOf(OLD_LOGO, "old-logo.png", 84 * KB);
+      await show();
+      failing[route] = READ_FAILS;
+      let release: () => void = () => undefined;
+      heldRead = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const buttons = hasLogo ? ["Replace", "Remove"] : ["Upload"];
+      const areOff = () => buttons.map((name) => named(logoRow(), name)?.disabled);
+
+      if (route === "removeBusinessLogo") await press(named(logoRow(), "Remove"));
+      else await pick(png("new-logo.png", 90 * KB));
+      const whileReading = areOff();
+      release();
+      await settle();
+
+      expect(whileReading).toEqual(buttons.map(() => true));
+      expect(areOff()).toEqual(buttons.map(() => false));
+    },
+  );
+
+  // A guard: it holds today.
+  it.each([
+    ["the start", "startBusinessLogo", 503],
+    ["the PUT", "PUT", 500],
+    ["the last call, refused", "finishBusinessLogo", 409],
+  ])(
+    'Given the start or the PUT fails, or the last call is refused (409) (%s), then the row says "The logo did not upload. Try again."',
+    async (_, route, status) => {
+      const old = await withOldLogo();
+      if (route === "PUT") storage.status = status;
+      else failing[route] = { ok: false, status, error: { code: "x", message: "x" } };
+
+      await pick(png("new-logo.png", 90 * KB));
+
+      expect(redLine()).toBe("The logo did not upload. Try again.");
+      expect(shownImage()?.getAttribute("src")).toBe(old.url);
+    },
+  );
 });

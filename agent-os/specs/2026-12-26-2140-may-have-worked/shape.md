@@ -39,7 +39,8 @@ version before this one still works. `jobs.matching_jobs` and `searchJobs` stay 
 ## New job asks again
 
 `useNewJob` asks the customer lookup again when another read of the form is refused, but the team read of B710 is not in
-that list. It goes in, and so does the tax rate read, which has the same gap: two words in one line.
+that list. It goes in, and so does the tax rate read, which has the same gap. That read answered a refusal as "none saved" (`ui/tax-rate.ts`);
+it now keeps the refusal, and `taxRateReadQuery` shows it to New job. The other pages still get null.
 
 ## Defaults (autopilot, Edan can change)
 
@@ -60,6 +61,6 @@ that list. It goes in, and so does the tax rate read, which has the same gap: tw
 ## Touches
 
 `packages/shared/src` (`contract/client.ts`, `contract/jobs.ts`, `auth`, `feedback-steps.ts`, `customer-edit.ts`, `job-type-save.ts`, `index.ts`),
-`apps/web/src/features/ui` (`business-logo.ts`), `apps/web/src/features/settings`, `apps/web/src/features/new-job`,
+`apps/web/src/features/ui` (`business-logo.ts`, `tax-rate.ts`), `apps/web/src/features/settings`, `apps/web/src/features/new-job`,
 `apps/web/src/features/setup` and `apps/mobile/src/features/help` (tests only), `apps/api/src/modules/jobs`, `apps/api/openapi.yaml`,
 `supabase/migrations`, `supabase/tests`. Tables: none changed; reads `jobs.jobs`.

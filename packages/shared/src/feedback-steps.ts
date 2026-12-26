@@ -1,7 +1,7 @@
 // Send feedback (B328): the text, one key per message, and what happened to it. Both apps use these
 // steps; the words are each app's own.
 // Spec: agent-os/specs/2026-12-22-2308-help-screens
-import type { ApiClient, ApiResult } from "./contract/client";
+import { type ApiClient, type ApiResult, mayHaveWorked } from "./contract/client";
 import { feedbackLimits, sendFeedback } from "./contract/support";
 import { cleanLines } from "./control-characters";
 import { cleanDevice } from "./help";
@@ -9,8 +9,8 @@ import { cleanDevice } from "./help";
 export interface FeedbackState {
   text: string;
   /**
-   * too_long: nothing was sent. limited: too much feedback lately. unknown: no answer came, so it
-   * may have been sent. failed: the API refused it.
+   * too_long: nothing was sent. limited: too much feedback lately. unknown: it may have been
+   * sent. failed: the API refused it, or it never left the app.
    */
   step: "idle" | "busy" | "sent" | "too_long" | "limited" | "unknown" | "failed";
   /** Characters over the limit. */
@@ -31,10 +31,7 @@ export interface FeedbackDeps {
 
 function failureStep(answer: Extract<ApiResult<unknown>, { ok: false }>): FeedbackState["step"] {
   if (answer.error.code === "rate_limited") return "limited";
-  // The client's own check stopped it.
-  if (answer.error.code === "validation_failed") return "failed";
-  // No status: no answer came. A 2xx we can't read was saved.
-  return answer.status === undefined || answer.status < 300 ? "unknown" : "failed";
+  return mayHaveWorked(answer) ? "unknown" : "failed";
 }
 
 export function createFeedbackSteps(deps: FeedbackDeps) {

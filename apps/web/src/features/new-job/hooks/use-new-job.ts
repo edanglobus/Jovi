@@ -8,8 +8,10 @@ import {
   hasMoreValue,
   isGoneCode,
   isOwners,
+  isRefused,
   type JobType,
   taxRateText,
+  unlessRefused,
   uuidv7,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +23,7 @@ import {
   myBusinessesQuery,
   type NewJobCustomer,
   type NewJobSlot,
-  taxRateQuery,
+  taxRateReadQuery,
   useBusinessDay,
 } from "../../ui";
 import { dispatchCall, jobTypesQuery, splitQuery, teamQuery } from "../api";
@@ -174,10 +176,10 @@ export function useNewJob({
   const zone = useBusinessDay(businessId === "" ? null : businessId);
   const split = useQuery({ ...splitQuery(businessId), enabled: canSeeSplit && businessId !== "" });
   const rate = useQuery({
-    ...taxRateQuery(businessId),
+    ...taxRateReadQuery(businessId),
     enabled: businessId !== "" && held.includes("job.close"),
   });
-  const savedRate = rate.data ?? null;
+  const savedRate = unlessRefused(rate.data) ?? null;
   const who = useWho({ businessId, held, userId, draft, jobType });
   const { takerId } = who;
   const asksTeam = canSeeSplit && takerId !== null;
@@ -197,7 +199,9 @@ export function useNewJob({
     [client, businessId],
   );
   const isRefusedElsewhere =
-    who.isRefused || [jobTypes, split, zone].some(({ error }) => isRefusal(error));
+    who.isRefused ||
+    isRefused(rate.data) ||
+    [jobTypes, split, team, zone].some(({ error }) => isRefusal(error));
   useEffect(() => {
     if (isRefusedElsewhere) lookAgain();
   }, [isRefusedElsewhere, lookAgain]);

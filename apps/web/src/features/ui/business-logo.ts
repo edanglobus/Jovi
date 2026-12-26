@@ -5,6 +5,7 @@ import {
   type BusinessLogo,
   businessLogoFile,
   finishBusinessLogo,
+  mayHaveWorked,
   oneLine,
   startBusinessLogo,
   stopAfter,
@@ -53,7 +54,7 @@ export type LogoSent =
   | { kind: "saved"; logo: BusinessLogo }
   /** The API can't use this file. */
   | { kind: "refused" }
-  /** `isUnsure`: the last call got no answer, so it may be saved. */
+  /** `isUnsure`: the last call may have worked, so it may be saved. */
   | { kind: "failed"; isUnsure?: true }
   /** The person logged out while it was on its way. */
   | { kind: "ended" };
@@ -89,6 +90,5 @@ export async function sendBusinessLogo(
     params: { businessId, logoId: id },
   });
   if (finished.ok) return { kind: "saved", logo: finished.value.logo };
-  // No status: no answer came.
-  return finished.status === undefined ? { kind: "failed", isUnsure: true } : { kind: "failed" };
+  return mayHaveWorked(finished) ? { kind: "failed", isUnsure: true } : { kind: "failed" };
 }
