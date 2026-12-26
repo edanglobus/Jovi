@@ -2,14 +2,14 @@
 // address or phone before accepting (F2). Area and distance (B62): "Brooklyn · 2.4 mi · Now".
 // Map and countdown wait on B82, B22.
 import type { OfferView } from "@jovi/shared";
-import { LegacyButton as Button, colors, radius, space, textStyles } from "@jovi/ui";
+import { Button, Card, FormNote } from "@jovi/ui";
 import { Redirect } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
 import { useAppActive } from "../../shell";
+import { FullPage } from "../components/FullPage";
 import { Message } from "../components/Message";
 import { StateView } from "../components/StateView";
+import { CardButtons, CardUnder, CardWords } from "../components/TodayCard";
 import { useOffer } from "../hooks/use-offer";
 import { useOfferDistance } from "../hooks/use-offer-distance";
 import { type OfferCard, offerCard, offerMeta, offlineText } from "../offer";
@@ -31,19 +31,17 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
     return (
       <Message
         title={taken ? t("techJob.taken") : t("techJob.gone")}
-        body={taken ? t("techJob.takenBody") : null}
+        {...(taken && { body: t("techJob.takenBody") })}
       />
     );
   }
   if (state === "gone") return <Message title={t("techJob.gone")} />;
   if (state !== "ready" || !offer.data) {
     return (
-      <SafeAreaView style={styles.screen}>
-        <StateView
-          state={state === "ready" ? "loading" : state}
-          onRetry={() => void offer.refetch()}
-        />
-      </SafeAreaView>
+      <StateView
+        state={state === "ready" ? "loading" : state}
+        onRetry={() => void offer.refetch()}
+      />
     );
   }
 
@@ -57,7 +55,6 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
     <OpenOffer
       card={card}
       answer={answer}
-      busy={accept.isPending || pass.isPending}
       accepting={accept.isPending}
       passing={pass.isPending}
       onAccept={() => accept.mutate(shown)}
@@ -70,7 +67,6 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
 function OpenOffer({
   card,
   answer,
-  busy,
   accepting,
   passing,
   onAccept,
@@ -78,78 +74,48 @@ function OpenOffer({
 }: {
   card: Extract<OfferCard, { kind: "open" }>;
   answer: ReturnType<typeof useOffer>["answer"];
-  busy: boolean;
   accepting: boolean;
   passing: boolean;
   onAccept: () => void;
   onPass: () => void;
 }) {
   const offline = offlineText(answer);
+  const failed = answer?.kind === "failed" ? errorMessage(answer.error) : null;
+  const problem = offline ? t(offline) : failed;
   const parts = offerMeta(card, {
     miles: (miles) => t("techJob.offerMiles", { miles }),
     now: t("techJob.now"),
   });
   const meta = (card.urgent ? [t("techJob.urgent"), ...parts] : parts).join(" · ");
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.card}>
-        <Text style={styles.label}>{t("techJob.offer")}</Text>
-        <Text accessibilityRole="header" style={styles.title}>
-          {card.jobType}
-        </Text>
-        <Text style={[styles.meta, card.urgent && styles.urgent]}>{meta}</Text>
-        <Text style={styles.locked}>{t("techJob.locked")}</Text>
-        {offline ? <Text style={styles.problem}>{t(offline)}</Text> : null}
-        {answer?.kind === "failed" ? (
-          <Text style={styles.problem}>{errorMessage(answer.error)}</Text>
-        ) : null}
-        <View style={styles.buttons}>
-          <View style={styles.pass}>
-            <Button
-              variant="tinted"
-              label={t("techJob.pass")}
-              disabled={busy}
-              loading={passing}
-              onPress={onPass}
-            />
-          </View>
-          <View style={styles.accept}>
-            <Button
-              variant="accent"
-              label={t("techJob.accept")}
-              disabled={busy}
-              loading={accepting}
-              onPress={onAccept}
-            />
-          </View>
-        </View>
-      </View>
-    </SafeAreaView>
+    <FullPage at="bottom">
+      <Card>
+        <CardWords
+          label={t("techJob.offer")}
+          tone="offer"
+          isHeading
+          title={card.jobType}
+          line={meta}
+          isUrgent={card.urgent}
+        />
+        <CardUnder>
+          <FormNote>{t("techJob.locked")}</FormNote>
+          {problem ? <FormNote tone="error">{problem}</FormNote> : null}
+          <CardButtons
+            sideFirst
+            main={
+              <Button disabled={passing} loading={accepting} onPress={onAccept}>
+                {t("techJob.accept")}
+              </Button>
+            }
+            side={
+              <Button variant="secondary" disabled={accepting} loading={passing} onPress={onPass}>
+                {t("techJob.pass")}
+              </Button>
+            }
+          />
+        </CardUnder>
+      </Card>
+    </FullPage>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: "flex-end",
-    padding: space.lg,
-    backgroundColor: colors.background,
-  },
-  card: {
-    gap: space.sm,
-    padding: space.xl,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.separator,
-  },
-  label: { ...textStyles.subhead, color: colors.inkMuted },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  meta: { ...textStyles.callout, color: colors.inkMuted },
-  urgent: { color: colors.danger },
-  locked: { ...textStyles.footnote, color: colors.inkMuted, marginTop: space.md },
-  problem: { ...textStyles.footnote, color: colors.danger },
-  buttons: { flexDirection: "row", gap: space.md, marginTop: space.lg },
-  pass: { flex: 1 },
-  accept: { flex: 2 },
-});
