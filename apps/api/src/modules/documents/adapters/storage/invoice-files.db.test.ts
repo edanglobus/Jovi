@@ -4,7 +4,8 @@
 // 2026-12-23-0033-invoice-email-address-cap, 2026-12-23-0321-invoice-email-failed,
 // 2026-12-23-0850-invoice-pdf-paid-logo, 2026-12-23-1045-daily-email-cap,
 // 2026-12-23-1721-invoice-went-out-paid, 2026-12-24-0040-clean-after-deploy,
-// 2026-12-24-0040-invoice-pdf-name, 2026-12-25-1901-email-waits-for-tomorrow
+// 2026-12-24-0040-invoice-pdf-name, 2026-12-25-1901-email-waits-for-tomorrow,
+// 2026-12-26-0430-invoice-waits-paid
 import { createHash, randomUUID } from "node:crypto";
 import type { ApiError, Invoice, ListedNotification } from "@jovi/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -2227,6 +2228,209 @@ describe("an invoice email that waits for the next day", () => {
     expect(failed.emailFailedAt).toEqual(expect.any(String));
     expect(waitOf(resent)).toEqual(NOTHING);
     expect(waitOf(await byId(s, invoice.id))).toEqual(waits());
+  });
+
+  // B693. Spec: agent-os/specs/2026-12-26-0430-invoice-waits-paid
+  describe("marked paid or undone since", () => {
+    it("Given a waiting unpaid invoice marked paid since, when its turn comes, then the customer gets one email, the paid copy, and `emailWaitsUntil` is null", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      await markPaid(s, invoice.id);
+      const queuedByPaid = (await items(s)).length;
+
+      await runQueue(world);
+      await runQueue(world);
+
+      expect(queuedByPaid).toBe(1);
+      expect(said(world)).toEqual(["paid"]);
+      expect(textOf(emailedDocument(world.invoiceMails()[0]))).toContain("Cash");
+      expect(waitOf(await byId(s, invoice.id))).toEqual(NOTHING);
+    });
+
+    it("Given a waiting paid copy whose payment was undone since, when its turn comes, then the customer gets one email that says the total is due", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await sent(s);
+      await markPaid(s, invoice.id);
+      await answer(await resend(s, s.owner, invoice.id));
+      await triedWhile(world, "quota");
+      await undoPaid(s, invoice.id);
+
+      await runQueue(world);
+
+      expect(said(world)).toEqual(["due"]);
+      expect(textOf(emailedDocument(world.invoiceMails()[0]))).toContain("Total due");
+    });
+
+    it("Given a waiting invoice that was sent as paid and undone since, when its turn comes, then the one email and its PDF say the total is due, and the saved PDF stays as sent", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+      await triedWhile(world, "quota");
+      await undoPaid(s, invoice.id);
+
+      await runQueue(world);
+
+      expect(said(world)).toEqual(["due"]);
+      const emailed = textOf(emailedDocument(world.invoiceMails()[0]));
+      expect(emailed).toContain("Total due");
+      expect(emailed).not.toContain("Cash");
+      const saved = world.puts().map((put) => textOf(documentIn(put.bytes)));
+      expect(saved.length).toBeGreaterThan(1);
+      expect(saved.filter((text) => !text.includes("Cash"))).toEqual([]);
+    });
+
+    it("Given a waiting paid copy that was undone and marked paid with another method, when its turn comes, then the one email's PDF names the new method", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await sent(s, {}, { paymentMethod: "cash" });
+      await triedWhile(world, "quota");
+      await undoPaid(s, invoice.id);
+      await markPaid(s, invoice.id, "check");
+
+      await runQueue(world);
+
+      expect(said(world)).toEqual(["paid"]);
+      const emailed = textOf(emailedDocument(world.invoiceMails()[0]));
+      expect(emailed).toContain("Check");
+      expect(emailed).not.toContain("Cash");
+    });
+
+    it("Given a waiting invoice marked paid and undone again, when its turn comes, then the email that waited goes out and nothing new is queued", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      const [waited] = await items(s);
+      await markPaid(s, invoice.id);
+      await undoPaid(s, invoice.id);
+
+      await runQueue(world);
+
+      expect(await items(s)).toHaveLength(1);
+      expect(said(world)).toEqual(["due"]);
+      expect(world.invoiceMails()[0]?.idempotencyKey).toBe(`invoice-${waited?.payload.emailId}`);
+    });
+
+    it("Given a waiting invoice marked paid, when its turn comes and it is held back again, then it waits again, and Resend queues nothing", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      await markPaid(s, invoice.id);
+      await triedWhile(world, "quota");
+      const queued = (await items(s)).length;
+
+      const resent = await answer(await resend(s, s.owner, invoice.id));
+
+      expect(queued).toBe(2);
+      expect(waitOf(resent)).toEqual(waits());
+      expect(await items(s)).toHaveLength(2);
+      await runQueue(world);
+      expect(said(world)).toEqual(["paid"]);
+    });
+
+    it("Given a waiting invoice marked paid while a draft of a new version is edited, when its turn comes, then the paid copy of the sent version goes out and the draft does not change", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      const second = await revise(s, invoice.id);
+      const lines = [{ text: "Rekey cylinder", quantity: 1, unitCents: 4500 }];
+      const edited = await answer(await edit(s, s.owner, second.id, { lines }));
+      await markPaid(s, invoice.id);
+
+      await runQueue(world);
+
+      expect(said(world)).toEqual(["paid"]);
+      expect(world.invoiceMails()[0]?.text).toContain("$97.43 paid");
+      expect(await byId(s, second.id)).toEqual(edited);
+    });
+
+    it("Given a waiting invoice, when it is marked paid while the provider has the email, then nothing more is queued or sent", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      const { send: works } = world.email;
+      world.email.send = async (message) => {
+        await markPaid(s, invoice.id);
+        return works(message);
+      };
+
+      await runQueue(world);
+      await runQueue(world);
+
+      expect(said(world)).toEqual(["due"]);
+      expect(await items(s)).toMatchObject([{ state: "done" }]);
+    });
+
+    it("Given a waiting invoice whose earlier try failed, when it is marked paid, then the same email goes out with the same key and words", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await sent(s);
+      const { send: works } = world.email;
+      const tries: EmailMessage[] = [];
+      world.email.send = async (message) => {
+        tries.push(structuredClone(message));
+        // As an answer that never came: the customer may have it.
+        throw new EmailSendFailed("unavailable");
+      };
+      await runQueue(world);
+      world.email.send = works;
+      await triedWhile(world, "quota");
+      const held = await byId(s, invoice.id);
+      await markPaid(s, invoice.id);
+
+      await runQueue(world);
+
+      expect(waitOf(held)).toEqual(waits());
+      expect(await items(s)).toHaveLength(1);
+      expect(world.invoiceMails()).toEqual(tries);
+    });
+
+    it("Given an invoice email that went out, when the invoice is marked paid or undone, then nothing is queued", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      await runQueue(world);
+
+      await markPaid(s, invoice.id);
+      await runQueue(world);
+      await undoPaid(s, invoice.id);
+      await runQueue(world);
+
+      expect(await items(s)).toHaveLength(1);
+      expect(said(world)).toEqual(["due"]);
+    });
+
+    it("Given a waiting invoice marked paid, when the business is closed before its turn comes, then nothing more is queued and nothing is emailed", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      await markPaid(s, invoice.id);
+      await db.admin`update identity.businesses set deleted_at = now() where id = ${s.businessId}`;
+
+      await runQueue(world);
+      await runQueue(world);
+
+      expect(await items(s)).toMatchObject([{ state: "done" }]);
+      expect(world.invoiceMails()).toEqual([]);
+    });
+
+    it("Given a waiting invoice, when it is marked paid while its PDF is made, then only the paid copy goes out", async () => {
+      const world = makeWorld();
+      const s = await shop(world);
+      const { invoice } = await waitingInvoice(s);
+      const { put } = world.writer;
+      let marked = false;
+      world.writer.put = async (input) => {
+        if (!marked) await markPaid(s, invoice.id);
+        marked = true;
+        await put(input);
+      };
+
+      await runQueue(world);
+
+      expect(said(world)).toEqual(["paid"]);
+    });
   });
 });
 
