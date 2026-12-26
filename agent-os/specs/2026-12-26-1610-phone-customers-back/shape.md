@@ -99,6 +99,9 @@ Measured on 2026-12-26 against `f594e42b`, bundle and assets in bytes. More than
 | iOS      | 5,857,360 | 5,880,240 | +22,880 | 49,760 |
 | Android  | 5,861,214 | 5,883,938 | +22,724 | 46,062 |
 
+After the review fixes, with pre-develop at `4fc2494d` merged in: iOS 5,886,228, Android 5,890,046, so 39,954 left. That base
+was not measured on its own.
+
 ## Looked at
 
 In a throwaway Storybook with the real screens and hooks, beside the pictures: both pages at 390, 320 and 195 (200% text),
