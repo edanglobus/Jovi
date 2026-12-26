@@ -21,10 +21,11 @@ const HOOK_URI = "pg-functions://postgres/identity/custom_access_token_hook";
  */
 export const ADMIN_CODE_QUERY = `
 with needed (tab, col) as (values
-  ('auth.mfa_factors', 'user_id'), ('auth.mfa_factors', 'factor_type'), ('auth.mfa_factors', 'status'),
+  ('auth.mfa_factors', 'id'), ('auth.mfa_factors', 'user_id'), ('auth.mfa_factors', 'factor_type'), ('auth.mfa_factors', 'status'),
   ('auth.mfa_amr_claims', 'session_id'), ('auth.mfa_amr_claims', 'authentication_method'),
   ('auth.mfa_amr_claims', 'updated_at'),
-  ('auth.sessions', 'id'), ('auth.sessions', 'user_id'), ('auth.sessions', 'aal'), ('auth.sessions', 'not_after')
+  ('auth.sessions', 'id'), ('auth.sessions', 'user_id'), ('auth.sessions', 'aal'), ('auth.sessions', 'not_after'),
+  ('auth.sessions', 'factor_id'), ('auth.users', 'id'), ('auth.users', 'banned_until')
 ), reader as (
   select r.oid, r.rolsuper or r.rolbypassrls as skips_rls from pg_roles r
    where r.oid = (select proowner from pg_proc where oid = 'platform.check_admin(uuid)'::regprocedure)

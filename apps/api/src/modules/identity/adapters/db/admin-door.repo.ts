@@ -1,4 +1,4 @@
-// Until when an admin's 2-step code is good: platform.check_admin (migration 20261228140000, B680).
+// Until when an admin's 2-step code is good: platform.check_admin (migration 20261229100000, B680).
 import { type Db, utcTime } from "../../../../platform/db";
 import { asAdmin, type Caller } from "../../../../platform/http";
 

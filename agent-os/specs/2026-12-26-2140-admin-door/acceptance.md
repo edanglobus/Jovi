@@ -21,7 +21,8 @@ Each line becomes one test with the same words. From "Admin" in the paid-feature
 - [ ] Given a session with a log in `otp` and no `totp`, when `check_admin` runs, then it refuses with `second_step_needed`
 - [ ] Given a session at `aal1` with an old `totp` row, when `check_admin` runs, then it refuses with `second_step_needed`
 - [ ] Given the devices were deleted and the session is still `aal2`, when `check_admin` runs, then it refuses with `second_step_needed`
-- [ ] Given a device that was never confirmed, when `check_admin` runs, then it refuses with `second_step_needed`
+- [ ] Given one of two devices was removed, when `check_admin` runs, then it refuses the session with a code of that device and answers for the other device
+- [ ] Given a device that was never confirmed or is no authenticator app, when `check_admin` runs, then it refuses with `second_step_needed`
 - [ ] Given a session that is gone, past its end or null, when `check_admin` runs, then it refuses with `second_step_needed`
 - [ ] Given another admin's session id, when `check_admin` runs, then it refuses with `second_step_needed`
 - [ ] Given an admin with no business, when `check_admin` runs, then it answers
@@ -30,6 +31,7 @@ Each line becomes one test with the same words. From "Admin" in the paid-feature
 
 - [ ] Given an owner with a fresh code and no row, when `check_admin` runs, then it refuses with `not_admin`
 - [ ] Given a removed person (`deleted_at`) with a row, when `is_admin` runs, then it is false and `check_admin` refuses with `not_admin`
+- [ ] Given a banned login with a row, when `is_admin` runs, then it is false and `check_admin` refuses with `not_admin`; a ban that is over changes nothing
 - [ ] Given no caller, when `is_admin` or `check_admin` runs, then it is false, and it refuses with `not_admin`
 - [ ] Given a person with no confirmed device, when their row is added, then the database refuses and says to set up the code first
 - [ ] Given a login that is deleted, when the admins are read, then its row is gone

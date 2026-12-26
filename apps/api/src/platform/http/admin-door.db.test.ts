@@ -47,7 +47,10 @@ async function logIn(userId: string) {
 }
 
 async function enterCode(sessionId: string) {
-  await db.admin`update auth.sessions set aal = 'aal2' where id = ${sessionId}`;
+  await db.admin`
+    update auth.sessions s set aal = 'aal2',
+           factor_id = (select f.id from auth.mfa_factors f where f.user_id = s.user_id)
+     where s.id = ${sessionId}`;
   await saveStep(sessionId, "totp");
 }
 

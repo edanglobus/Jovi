@@ -34,10 +34,13 @@ $$;
 create trigger admin_has_code before insert or update on platform.admins
   for each row execute function platform.admin_has_code();
 
+-- Banning the login in the Supabase dashboard shuts the door too.
 create function platform.is_admin() returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  return exists (select 1 from platform.admins a where a.user_id = auth.uid())
+  return exists (select 1 from platform.admins a join auth.users l on l.id = a.user_id
+                  where a.user_id = auth.uid()
+                    and (l.banned_until is null or l.banned_until <= now()))
      and not exists (select 1 from identity.users u
                       where u.id = auth.uid() and u.deleted_at is not null);
 end
@@ -54,16 +57,17 @@ begin
     raise exception 'not_admin' using errcode = 'insufficient_privilege';
   end if;
   -- updated_at: Auth moves it with each new code, created_at stays at the first one. The log in is
-  -- 'otp' (ADR 0015), so only 'totp' is the code. The device is asked too: one Auth version leaves a
-  -- session at aal2 after its devices were deleted.
+  -- 'otp' (ADR 0015), so only 'totp' is the code. factor_id: the device of the session's last code. It must still be there:
+  -- one Auth version leaves a session at aal2 after its device was deleted.
   select max(c.updated_at) + interval '12 hours' into good_until
     from auth.sessions s
     join auth.mfa_amr_claims c on c.session_id = s.id and c.authentication_method = 'totp'
+    join auth.mfa_factors f on f.id = s.factor_id and f.user_id = s.user_id
+     and f.factor_type = 'totp' and f.status = 'verified'
    where s.id = check_admin.session_id
      and s.user_id = auth.uid()
      and s.aal = 'aal2'
-     and (s.not_after is null or s.not_after > now())
-     and platform.has_code_device(s.user_id);
+     and (s.not_after is null or s.not_after > now());
   if good_until is null or good_until < now() then
     raise exception 'second_step_needed' using errcode = 'insufficient_privilege';
   end if;

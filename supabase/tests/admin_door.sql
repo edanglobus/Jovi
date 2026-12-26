@@ -3,7 +3,7 @@
 -- now() stands still in this transaction, so "exactly 12 hours" is exact.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(24);
 
 grant usage on schema extensions to anon, authenticated, service_role, jovi_api;
 
@@ -58,20 +58,25 @@ create function pg_temp.check_admin(person text, session text) returns text lang
 $$;
 
 -- Fixtures, as Auth writes them.
-create function pg_temp.add_device(person text, device_status text, device_type text default 'totp')
+create function pg_temp.add_device(
+  person text, device_status text, device_type text default 'totp', device text default null)
 returns text language sql as $$
   select pg_temp.run(format(
     'insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
-     values (gen_random_uuid(), %L, %L, %L, now(), now())', pg_temp.id(person), device_type, device_status))
+     values (%L, %L, %L, %L, now(), now())',
+    pg_temp.id(coalesce(device, person || ' device')), pg_temp.id(person), device_type, device_status))
 $$;
 create function pg_temp.add_admin(person text) returns text language sql as $$
   select pg_temp.run(format('insert into platform.admins (user_id) values (%L)', pg_temp.id(person)))
 $$;
-create function pg_temp.add_session(session text, person text, aal text, ends timestamptz default null)
+-- factor_id: the device whose code the session took last.
+create function pg_temp.add_session(
+  session text, person text, aal text, ends timestamptz default null, device text default null)
 returns text language sql as $$
-  select pg_temp.run(format('insert into auth.sessions (id, user_id, aal, created_at, not_after)
-                             values (%L, %L, %L, now() - interval ''2 days'', %L)',
-                            pg_temp.id(session), pg_temp.id(person), aal, ends))
+  select pg_temp.run(format('insert into auth.sessions (id, user_id, aal, created_at, not_after, factor_id)
+                             values (%L, %L, %L, now() - interval ''2 days'', %L, %L)',
+                            pg_temp.id(session), pg_temp.id(person), aal, ends,
+                            pg_temp.id(coalesce(device, person || ' device'))))
 $$;
 -- Auth moves updated_at to the newest code and leaves created_at at the first one.
 create function pg_temp.add_step(session text, step text, at timestamptz) returns text language sql as $$
@@ -82,8 +87,9 @@ $$;
 
 -- ada, bea: admins. nia: an admin with no business. dee: her devices get deleted. una: her device is
 -- not confirmed. rem: gets removed. lou: the login gets deleted. olive: an owner, no admin row.
+-- two: one of the two devices gets removed. ban, was: the login is banned, and was until a second ago.
 insert into auth.users (id)
-  select pg_temp.id(p) from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'rem', 'lou', 'olive', 'new']) p;
+  select pg_temp.id(p) from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'rem', 'lou', 'olive', 'new', 'two', 'ban', 'was']) p;
 insert into identity.users (id, name) values
   (pg_temp.id('ada'), 'Ada'), (pg_temp.id('rem'), 'Rem'), (pg_temp.id('olive'), 'Olive');
 insert into identity.businesses (id, name, time_zone) values (pg_temp.id('key pro'), 'Key Pro', 'America/Chicago');
@@ -97,31 +103,40 @@ insert into identity.memberships (business_id, user_id, role_id)
 create temp table fixtures (n serial, answer text);
 insert into fixtures (answer)
   select pg_temp.add_device(p, 'verified')
-    from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'rem', 'lou', 'olive']) p;
+    from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'rem', 'lou', 'olive', 'two', 'ban', 'was']) p;
+insert into fixtures (answer) values (pg_temp.add_device('two', 'verified', 'totp', 'lost device'));
 insert into fixtures (answer)
-  select pg_temp.add_admin(p) from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'rem', 'lou']) p;
+  select pg_temp.add_admin(p) from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'rem', 'lou', 'two', 'ban', 'was']) p;
 insert into fixtures (answer)
-  select pg_temp.add_session(p, p, 'aal2') from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'olive']) p;
+  select pg_temp.add_session(p, p, 'aal2')
+    from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'olive', 'two', 'ban', 'was']) p;
 insert into fixtures (answer)
   select pg_temp.add_step(p, step, now())
-    from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'olive']) p, unnest(array['otp', 'totp']) step;
+    from unnest(array['ada', 'bea', 'nia', 'dee', 'una', 'olive', 'two', 'ban', 'was']) p, unnest(array['otp', 'totp']) step;
 insert into fixtures (answer) values
   (pg_temp.add_session('ada 12h', 'ada', 'aal2')),
   (pg_temp.add_session('ada too old', 'ada', 'aal2')),
   (pg_temp.add_session('ada otp only', 'ada', 'aal2')),
   (pg_temp.add_session('ada aal1', 'ada', 'aal1')),
-  (pg_temp.add_session('ada ended', 'ada', 'aal2', now() - interval '1 second'));
+  (pg_temp.add_session('ada ended', 'ada', 'aal2', now() - interval '1 second')),
+  (pg_temp.add_session('una phone', 'una', 'aal2', null, 'una phone')),
+  (pg_temp.add_session('two lost', 'two', 'aal2', null, 'lost device'));
 insert into fixtures (answer) values
   (pg_temp.add_step('ada 12h', 'totp', now() - interval '12 hours')),
   (pg_temp.add_step('ada too old', 'totp', now() - interval '12 hours 1 second')),
   (pg_temp.add_step('ada otp only', 'otp', now())),
   (pg_temp.add_step('ada aal1', 'totp', now() - interval '1 hour')),
-  (pg_temp.add_step('ada ended', 'totp', now()));
+  (pg_temp.add_step('ada ended', 'totp', now())),
+  (pg_temp.add_step('una phone', 'totp', now())),
+  (pg_temp.add_step('two lost', 'totp', now()));
 -- Only after the row, which needs a confirmed device. Una's confirmed phone is not an authenticator app.
 insert into fixtures (answer) values
   (pg_temp.run(format('delete from auth.mfa_factors where user_id = %L', pg_temp.id('dee')))),
   (pg_temp.run(format('update auth.mfa_factors set status = ''unverified'' where user_id = %L', pg_temp.id('una')))),
-  (pg_temp.add_device('una', 'verified', 'phone'));
+  (pg_temp.add_device('una', 'verified', 'phone', 'una phone')),
+  (pg_temp.run(format('delete from auth.mfa_factors where id = %L', pg_temp.id('lost device')))),
+  (pg_temp.run(format('update auth.users set banned_until = now() + interval ''1 day'' where id = %L', pg_temp.id('ban')))),
+  (pg_temp.run(format('update auth.users set banned_until = now() - interval ''1 second'' where id = %L', pg_temp.id('was'))));
 
 select is(
   (select coalesce(array_agg(distinct answer), '{}') from fixtures where answer <> 'ok'),
@@ -155,8 +170,14 @@ select is(
   'Given the devices were deleted and the session is still `aal2`, when `check_admin` runs, then it refuses with `second_step_needed`'
 );
 select is(
-  pg_temp.check_admin('una', 'una'), 'error 42501 second_step_needed',
-  'Given a device that was never confirmed, when `check_admin` runs, then it refuses with `second_step_needed`'
+  array[pg_temp.check_admin('una', 'una'), pg_temp.check_admin('una', 'una phone')],
+  array_fill('error 42501 second_step_needed'::text, array[2]),
+  'Given a device that was never confirmed or is no authenticator app, when `check_admin` runs, then it refuses with `second_step_needed`'
+);
+select is(
+  array[pg_temp.check_admin('two', 'two lost'), pg_temp.check_admin('two', 'two')],
+  array['error 42501 second_step_needed', (now() + interval '12 hours')::text],
+  'Given one of two devices was removed, when `check_admin` runs, then it refuses the session with a code of that device and answers for the other device'
 );
 select is(
   array[pg_temp.check_admin('ada', 'no such session'), pg_temp.check_admin('ada', 'ada ended'),
@@ -182,6 +203,13 @@ select is(
   array[pg_temp.is_admin('ada'), pg_temp.is_admin('nia'), pg_temp.is_admin('olive')],
   array['true', 'true', 'false'],
   'Given an admin, an admin with no business and an owner with no row, when `is_admin` runs, then only the first two are admins'
+);
+
+select is(
+  array[pg_temp.is_admin('ban'), pg_temp.check_admin('ban', 'ban'),
+        pg_temp.is_admin('was'), pg_temp.check_admin('was', 'was')],
+  array['false', 'error 42501 not_admin', 'true', (now() + interval '12 hours')::text],
+  'Given a banned login with a row, when `is_admin` runs, then it is false and `check_admin` refuses with `not_admin`; a ban that is over changes nothing'
 );
 
 create temp table before_removed as select pg_temp.is_admin('rem') as rem;

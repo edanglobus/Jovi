@@ -11,7 +11,7 @@ So ADR 0025 stands. Four things found on the way shape the door:
 
 1. **The log in itself is `otp` in `amr`** (ADR 0015), so only the entry `totp` counts as the code
 2. **One Auth version leaves a session at `aal2` after its devices were deleted.** So the database also asks that the
-   person still has a confirmed device
+   device that gave this session's code is still there and confirmed
 3. **Entering a code ends all of the person's sessions that have no code**, the phone app too. So an admin should use
    a log in of its own, with no business (below)
 4. **Auth has no limit of wrong codes per person**, only per address (see "Risk left")
@@ -22,7 +22,7 @@ It ran the public Auth release on this machine. On the hosted project these are 
 smoke check covers the second one, and Edan's first try on dev ("By hand") the others:
 
 - which Auth version hosted runs, and that TOTP is on there
-- that the owner of our functions may read `auth.mfa_factors`, `auth.mfa_amr_claims` and `auth.sessions.aal`. They are
+- that the owner of our functions may read `auth.mfa_factors`, `auth.mfa_amr_claims`, `auth.sessions` and `auth.users.banned_until`. They are
   Supabase's own tables, not a documented API. If not, the door stays shut for everyone
 - the same with the real `sb_secret_` key, and hosted's limits per address
 
@@ -34,12 +34,12 @@ smoke check covers the second one, and Edan's first try on dev ("By hand") the o
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `admins`                  | `user_id` (primary key, `auth.users`, deleted with it), `created_at`. Ids only. RLS on, no policy, no grant to any role. Rows come only from the SQL editor                                               |
 | trigger on `admins`       | Refuses a person with no confirmed device: the code comes before the row (ADR 0025)                                                                                                                       |
-| `is_admin()`              | For `jovi_api`. `auth.uid()` has a row and is not a removed person                                                                                                                                        |
+| `is_admin()`              | For `jovi_api`. `auth.uid()` has a row, is not a removed person and the login is not banned                                                                                                               |
 | `check_admin(session_id)` | For `jovi_api`. Answers the time until which the code is good, or raises 42501 with `not_admin` or `second_step_needed`. **Every admin function (B681) calls it first**, with the session id of the token |
 
 - `check_admin` believes nothing the API says about the code. It reads Auth's own records: the session is this
-  person's, not ended, `aal2`, its `totp` row in `auth.mfa_amr_claims` is at most 12 hours old, and the person has a
-  `verified` `totp` row in `auth.mfa_factors`. So a mistake in the API's own check opens nothing, and a session that was
+  person's, not ended, `aal2`, its `totp` row in `auth.mfa_amr_claims` is at most 12 hours old, and the device of that code
+  (`sessions.factor_id`) is still a `verified` `totp` row of theirs in `auth.mfa_factors`. Another device of the person does not count. So a mistake in the API's own check opens nothing, and a session that was
   ended or a deleted device closes the door at once, not when the token ends
 - `plpgsql`, so a missing Auth column fails the call, not the migration (as B118)
 - The id points to `auth.users`, not `identity.users`: an admin with no business has no row there

@@ -298,10 +298,23 @@ there. On dev first, then prod. Never write an admin's email or id in the repo o
 
 6. Open the admin page: it asks for a code, then opens. Your owner login must get "not found"
 
-- **Take an admin away**: `delete from platform.admins where user_id = (select user_id from identity.user_logins where email = '<admin email>');`.
-  It works on the next call
-- **A device is lost**: take the admin away **first**, else whoever has the password could set up a new code. Then delete the devices
-  (`delete from auth.mfa_factors where user_id = ...`, or the person's page under Authentication > Users), and do 4 to 6 again
+- **Take an admin away, or a device is lost**: all of it, in this order. A session that already had a code lives on without its device in some
+  Auth versions and may add a device of its own, so the devices alone are not enough
+  1. Run this in the SQL editor. It takes the row, the devices and every session at once and works on the next call:
+
+     ```sql
+     with gone as materialized (select user_id from identity.user_logins where email = '<admin email>'),
+       admin_row as (delete from platform.admins where user_id in (select user_id from gone) returning 1),
+       devices as (delete from auth.mfa_factors where user_id in (select user_id from gone) returning 1),
+       sessions as (delete from auth.sessions where user_id in (select user_id from gone) returning 1)
+     select (select count(*) from gone) as logins, (select count(*) from admin_row) as admin_rows,
+            (select count(*) from devices) as devices, (select count(*) from sessions) as sessions;
+     ```
+
+     `logins` 0: the email is wrong and nothing was done. Else run it again until all but `logins` are 0
+  2. Change the password ("Forgot password" in the app). Whoever has the old one could log in and set up a code
+  3. Only then, for a lost device, do 4 to 6 again. In 4 there must be only the devices you just made
+- **In a hurry**: ban the login (its page under Authentication > Users). The door shuts on the next call. Then do the steps above
 
 ## Link tokens stay out of Google's request log (B534)
 

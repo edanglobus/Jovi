@@ -43,6 +43,8 @@ create table if not exists auth.users (
 -- GoTrue's login email and password hash columns (B37: a trigger refuses any password there).
 alter table auth.users add column if not exists email varchar(255);
 alter table auth.users add column if not exists encrypted_password varchar(255);
+-- Auth refuses a log in and a refresh until then (B680).
+alter table auth.users add column if not exists banned_until timestamptz;
 
 -- Supabase Auth keeps one identity per login method; phone sign-ups get provider 'phone'.
 create table if not exists auth.identities (
@@ -80,6 +82,8 @@ begin
 end
 $$;
 alter table auth.sessions add column if not exists aal auth.aal_level;
+-- The device of the session's last code.
+alter table auth.sessions add column if not exists factor_id uuid;
 
 -- The devices a person set up for the 2-step code.
 create table if not exists auth.mfa_factors (

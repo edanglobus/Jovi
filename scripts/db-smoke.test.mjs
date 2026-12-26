@@ -111,7 +111,12 @@ describe("db smoke check", () => {
   });
 
   it("Given the owner of our functions can't read Auth's tables for the code, when the smoke check runs, then it fails and names the table", async () => {
-    for (const table of ["auth.mfa_factors", "auth.mfa_amr_claims", "auth.sessions"]) {
+    for (const table of [
+      "auth.mfa_factors",
+      "auth.mfa_amr_claims",
+      "auth.sessions",
+      "auth.users",
+    ]) {
       const { ok, out } = await smoke({ unreadable: [table] });
       assert.equal(ok, false, `${table} can't be read, but the smoke check passed`);
       assert.match(out, new RegExp(`^fail .*${table.replace(".", "\\.")}`, "m"));
