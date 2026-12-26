@@ -19,5 +19,5 @@
 
 /* The end of a picture that ends before the page does. */
 .behind-title .fades-out {
-  mask-image: linear-gradient(to left, transparent, #000 140px);
+  mask-image: linear-gradient(to left, transparent, black 140px);
 }

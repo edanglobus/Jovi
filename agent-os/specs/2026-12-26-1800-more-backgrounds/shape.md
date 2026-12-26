@@ -4,14 +4,14 @@ Edan on 2026-12-26: "make uniquer ones and make sure they fit good the web and m
 Builds on `2026-12-25-2235-backgrounds-dark-mode`, whose rules all stay: only Today has the picture, the first card doesn't move, words are
 never over a drawing, one mascot per screen, decoration for screen readers, nothing moves. **No API, table or permission change.**
 
-| Id         | Name             | Light                              | Dark                      | Changes with the day              |
-| ---------- | ---------------- | ---------------------------------- | ------------------------- | --------------------------------- |
-| `road`     | The S road       | Hills, a van on an S shaped road   | Night hills               | Pins turn green as jobs close     |
-| `workshop` | The workshop     | Tool wall, the mascot has a wrench | One lamp over him         | No                                |
-| `town`     | Tool town        | A city where the buildings are tools | Windows lit             | No                                |
-| `lights`   | Lights on        | A house cut open                   | The same at night         | Rooms light up as jobs close      |
-| `kites`    | Kites and stars  | Tool kites                         | The tools as star pictures | No                               |
-| `close`    | {name} up close  | The mascot looks down at the page  | The same on deep blue     | No                                |
+| Id         | Name            | Light                                | Dark                       | Changes with the day          |
+| ---------- | --------------- | ------------------------------------ | -------------------------- | ----------------------------- |
+| `road`     | The S road      | Hills, a van on an S shaped road     | Night hills                | Pins turn green as jobs close |
+| `workshop` | The workshop    | Tool wall, the mascot has a wrench   | One lamp over him          | No                            |
+| `town`     | Tool town       | A city where the buildings are tools | Windows lit                | No                            |
+| `lights`   | Lights on       | A house cut open                     | The same at night          | Rooms light up as jobs close  |
+| `kites`    | Kites and stars | Tool kites                           | The tools as star pictures | No                            |
+| `close`    | {name} up close | The mascot looks down at the page    | The same on deep blue      | No                            |
 
 ## Rules (pure, in `@jovi/shared`, both apps)
 
@@ -30,3 +30,9 @@ never over a drawing, one mascot per screen, decoration for screen readers, noth
   `@jovi/tokens`, so both apps draw the same one. A new background is colors, a name and a file in `packages/tokens/src/scenes`
 - The phone draws with `react-native-svg` (already in the app); no new package. Watch the app's size limit and the web's first load
 - Built on PR 1005 (phone backgrounds), so it merges after it
+
+## Size
+
+- Phone: 6,053,406 bytes on iOS with this on top of PR 1005, of which about 80 KB is this. `bundle-limit.json` goes from 6,000,000 to
+  6,150,000, the documented way
+- Web's first load: 343,249 of 350,000 bytes, 7 KB more. If the room is needed: load `drawScene` only for who picked a scene
