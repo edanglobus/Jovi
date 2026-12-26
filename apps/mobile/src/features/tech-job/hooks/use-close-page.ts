@@ -2,10 +2,10 @@
 // job does. The rules are in ../close-form.ts and ../close-preview.ts; the send is use-close-job.ts.
 // Spec: agent-os/specs/2026-12-22-0900-ux-review
 import { cleanLines, type JobWork } from "@jovi/shared";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth";
-import type { Read } from "../../my-schedule";
+import { readSavedJobWork } from "../../my-schedule";
 import {
   type CloseChoice,
   canGoOn,
@@ -17,12 +17,14 @@ import {
   type TypedPart,
 } from "../close-form";
 import { hasPhotoRow } from "../close-photo";
+import { jobWorkReadOptions } from "../job-details";
 import { workKeyFor } from "../moved-job";
 import type { SeenTech } from "../owner-split";
 import type { CloseMode } from "../routes";
 import { useCloseJob } from "./use-close-job";
 import { useClosePhoto } from "./use-close-photo";
 import { useClosePreview } from "./use-close-preview";
+import { useCloseTax } from "./use-close-tax";
 
 export function useClosePage(
   businessId: string,
@@ -30,10 +32,17 @@ export function useClosePage(
   mode: CloseMode,
   /** Set when an owner closes a tech's job (B522); null: the person closes their own. */
   seen: SeenTech | null = null,
+  /** The job's tax rate from the page that opened this one (B720); undefined: read here. */
+  pageRate?: number | null,
 ) {
   const userId = useSignedIn()?.userId ?? null;
   const techId = seen?.techId ?? userId;
-  const work = useOpenJob(businessId, jobId, userId);
+  const { work, isReading } = useOpenJob({
+    businessId,
+    jobId,
+    userId,
+    needsJob: mode === "done" && pageRate === undefined,
+  });
   const { send, outcome, savedBody, clearOutcome } = useCloseJob(businessId, jobId);
   const [form, setForm] = useState(() => ({
     ...emptyCloseForm(),
@@ -45,12 +54,19 @@ export function useClosePage(
   const [reason, setReason] = useState("");
   const [triedReason, setTriedReason] = useState(false);
   const [askConfirm, setAskConfirm] = useState(false);
-  const preview = useClosePreview(businessId, jobId, form, techId);
+  const { filled, tax, waits } = useCloseTax({
+    businessId,
+    userId,
+    jobRate: mode === "canceled" ? undefined : jobRateOf(pageRate, work),
+    isJobReading: isReading,
+    form,
+  });
+  const preview = useClosePreview(businessId, jobId, filled, techId);
   const photo = useClosePhoto();
 
   const sendClose = (confirmed: boolean) => {
     const choice: CloseChoice =
-      mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form };
+      mode === "canceled" ? { kind: "canceled", reason } : { kind: "done", form: filled };
     const body = closeBody(businessId, choice, confirmed, techId);
     if (!body) return;
     const withPhoto = hasPhotoRow(mode) ? photo.takeForClose() : null;
@@ -59,7 +75,10 @@ export function useClosePage(
   return {
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
+    /** As typed; `filled` has the tax rate it starts with. */
     form,
+    filled,
+    tax,
     setForm,
     part,
     setPart: (next: TypedPart) => {
@@ -77,13 +96,13 @@ export function useClosePage(
     outcome,
     savedBody,
     sending: send.isPending,
-    canSend: mode === "canceled" || (canGoOn(form) && photo.state.kind !== "working"),
+    canSend: mode === "canceled" || (canGoOn(filled) && !waits && photo.state.kind !== "working"),
     /** The F4 question: asked before sending, or when the API says the parts cost more (409). */
     asksConfirm: askConfirm || outcome?.kind === "confirm_parts",
     onClose: () => {
       clearOutcome();
       setTriedReason(true);
-      const action = mode === "canceled" ? "send" : nextAction(form, part);
+      const action = mode === "canceled" ? "send" : nextAction(filled, part);
       if (action === "part_waits") {
         setPartWaits(true);
         setPartsOpen(true);
@@ -100,11 +119,31 @@ export function useClosePage(
 
 export type ClosePage = ReturnType<typeof useClosePage>;
 
-/** The job as the job page under this sheet holds it: its number and the saved email. */
-function useOpenJob(businessId: string, jobId: string, userId: string | null): JobWork | null {
-  const queryClient = useQueryClient();
-  const read = queryClient.getQueryData<Read<JobWork>>(
-    workKeyFor(userId ?? undefined, businessId, jobId),
-  );
-  return read?.value ?? null;
+/** null: nobody set one; undefined: not known here, so the saved rate must not take its place. */
+const jobRateOf = (pageRate: number | null | undefined, work: JobWork | null) =>
+  pageRate !== undefined || !work ? pageRate : (work.job.taxBasisPoints ?? null);
+
+/**
+ * The job as the job page under this sheet holds it: its number, saved email and tax rate. Read here
+ * when Close was pressed on Today, which has no job page under it.
+ */
+function useOpenJob(input: {
+  businessId: string;
+  jobId: string;
+  userId: string | null;
+  needsJob: boolean;
+}): { work: JobWork | null; isReading: boolean } {
+  const { businessId, jobId, userId, needsJob } = input;
+  const read = useQuery({
+    queryKey: workKeyFor(userId ?? undefined, businessId, jobId),
+    queryFn: () => readSavedJobWork(userId ?? "", businessId, jobId),
+    ...jobWorkReadOptions,
+    // What the job page holds is used as it is.
+    staleTime: Number.POSITIVE_INFINITY,
+    enabled: needsJob && userId !== null,
+  });
+  return {
+    work: read.data?.value ?? null,
+    isReading: !read.data && read.isFetching && read.failureCount === 0,
+  };
 }

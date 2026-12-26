@@ -1,9 +1,9 @@
 // The asked day (or the week that holds it) of the calendar, asked again every 15 s while the
 // page shows and the tab is visible. Leaving the page stops the query.
-import { codeOf, isGoneCode } from "@jovi/shared";
+import { codeOf } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
-import { useOnline, useVisible, viewAllBusiness } from "../../ui";
+import { useOnline, useVisible, useWasRefused, viewAllBusiness } from "../../ui";
 import { readCalendar } from "../api";
 import {
   CALENDAR,
@@ -31,6 +31,9 @@ export function useCalendar(view: CalendarView, day: string) {
     gcTime: 0,
   });
 
+  // By business, so Try again or another day after a refusal proves nothing until a good read.
+  const wasRefused = useWasRefused(query, businessId);
+
   const state: CalendarPageState =
     businessId === null
       ? "no_access"
@@ -48,7 +51,7 @@ export function useCalendar(view: CalendarView, day: string) {
     businessId,
     calendar: query.data,
     state,
-    isRefused: isGoneCode(codeOf(query.error)),
+    wasRefused,
     retry,
   };
 }

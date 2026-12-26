@@ -64,6 +64,7 @@ afterEach(() => {
 const SHORT = ["phone", "customerName", "address", "jobTypeId", "when", "who"];
 const MORE = [
   "quotedPriceCents",
+  "taxBasisPoints",
   "durationMinutes",
   "aptNote",
   "customerEmail",

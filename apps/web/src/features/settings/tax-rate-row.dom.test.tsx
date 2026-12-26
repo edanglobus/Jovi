@@ -28,6 +28,7 @@ vi.mock("../auth", async () => (await import("../../../test/settings-page.fake")
 vi.mock("../../config", async () => (await import("../../../test/settings-page.fake")).fakeConfig);
 
 const ROW = "Tax rate";
+const KEEPER = "Who keeps the tax";
 const WRONG = "Use 0 to 100, like 8.25";
 const patches = () => callsOf("updateBusinessDetails");
 const sent = (taxBasisPoints: number | null) => ({
@@ -44,24 +45,24 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe("Tax rate row (B487)", () => {
-  it('Given no rate, when Settings, Business shows, then an Estimates card has a Tax rate row that says "Not set" with Add', async () => {
+  it('Given no rate, when Settings, Business shows, then a Tax card has a Tax rate row that says "Not set" with Add', async () => {
     await withRate();
 
-    const card = lists().find(([heading]) => heading === "Estimates");
+    const card = lists().find(([heading]) => heading === "Tax");
 
-    expect(card?.[1]).toEqual([ROW]);
+    expect(card?.[1]).toEqual([ROW, KEEPER]);
     expect(says(ROW)).toContain("Not set");
     expect(inRow(ROW, "Add")).toBeDefined();
     expect(inRow(ROW, "Edit")).toBeUndefined();
   });
 
-  it('Given a rate of 825, when the page shows, then the row says "8.25%" and that it is filled in on new estimates', async () => {
+  it('Given a rate of 825, when the page shows, then the row says "8.25%" and that it is filled in on new jobs and estimates', async () => {
     await withRate(825);
 
     const row = says(ROW);
 
     expect(row).toContain("8.25%");
-    expect(row).toContain("Filled in on new estimates. You can change it on each one.");
+    expect(row).toContain("Filled in on new jobs and estimates. You can change it on each one.");
     expect(inRow(ROW, "Edit")).toBeDefined();
   });
 
@@ -71,7 +72,9 @@ describe("Tax rate row (B487)", () => {
       setUp();
       await withRate();
       await press(inRow(ROW, "Add"));
-      expect(says(ROW)).toContain("Estimates and invoices you already made stay as they are.");
+      expect(says(ROW)).toContain(
+        "Jobs, estimates and invoices you already made stay as they are.",
+      );
       await type(field(ROW), typed);
 
       await save(ROW);

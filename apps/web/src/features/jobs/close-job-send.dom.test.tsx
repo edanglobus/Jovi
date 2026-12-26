@@ -76,7 +76,7 @@ const closes = () =>
     key: (input as unknown as { idempotencyKey?: string }).idempotencyKey,
   }));
 const typed = () => ({
-  amount: field("Customer paid")?.value,
+  amount: field("Price")?.value,
   method: picked().includes("Cash"),
   parts: panel().includes("1 part · $12.00"),
 });
@@ -110,6 +110,7 @@ describe("closing", () => {
       paymentMethod: "cash",
       paidTo: "tech",
       confirmPartsAboveAmount: false,
+      taxBasisPoints: null,
       techId: row.techId,
     });
     expect(closeJob.body.safeParse(sent?.body).success).toBe(true);
@@ -151,7 +152,7 @@ describe("closing", () => {
     await filled();
     await press(closeButton());
 
-    await fill("Customer paid", "140");
+    await fill("Price", "140");
     await press(closeButton());
 
     const [first, second] = closes();
@@ -177,16 +178,16 @@ describe("closing", () => {
     let answer: (value: unknown) => void = () => undefined;
     api.answers.closeJob = () => new Promise((resolve) => (answer = resolve));
     await filled();
-    await fill("Customer paid", "99");
+    await fill("Price", "99");
     await press(closeButton());
     await press(inPanel("Close"));
     await press(openButton(rowOf("Omar Haddad")));
     await startClose();
-    const waits = isOff(field("Customer paid"));
+    const waits = isOff(field("Price"));
 
     answer(failed("internal_error"));
     await settle();
-    const amount = field("Customer paid")?.value;
+    const amount = field("Price")?.value;
     await press(backLink());
 
     expect(waits).toBe(true);
@@ -224,21 +225,21 @@ describe("closing", () => {
 
       expect(said, code).toContain("This job changed. Nothing was saved from here.");
       expect(sentTo("getJobDetail").length, code).toBeGreaterThan(reads);
-      expect(field("Customer paid"), code).toBeUndefined();
+      expect(field("Price"), code).toBeUndefined();
     }
   });
 
   // Spec: agent-os/specs/2026-12-23-0951-owner-close-early (B521).
   it("Given the form is open on an accepted job, when the tech moves it to on the way or arrived, then the form and what was typed stay and it can still be closed", async () => {
     const row = await filled({ status: "accepted" });
-    await fill("Customer paid", "150.25");
+    await fill("Price", "150.25");
 
     for (const status of ["on_the_way", "arrived"] as const) {
       api.answers.getJobDetail = detailsOf([row], { status });
       await readAgain();
 
       expect(panel(), status).not.toContain("This job changed");
-      expect(field("Customer paid")?.value, status).toBe("150.25");
+      expect(field("Price")?.value, status).toBe("150.25");
     }
     await press(closeButton());
 
@@ -265,12 +266,12 @@ describe("closing", () => {
     const row = await filled();
     await press(closeButton());
     const off = {
-      amount: isOff(field("Customer paid")),
+      amount: isOff(field("Price")),
       cancel: isOff(inPanel("Cancel")),
       close: isOff(closeButton()),
     };
     await press(backLink());
-    const stayed = field("Customer paid") !== undefined;
+    const stayed = field("Price") !== undefined;
 
     await press(inPanel("Close"));
     answer(failed("internal_error"));
@@ -291,7 +292,7 @@ describe("closing", () => {
     await press(closeButton());
     const asked = words(question());
     await press(named(question() ?? document.body, "Cancel"));
-    const afterCancel = { open: question() !== undefined, amount: field("Customer paid")?.value };
+    const afterCancel = { open: question() !== undefined, amount: field("Price")?.value };
     await press(closeButton());
     act(() => {
       document.activeElement?.dispatchEvent(
@@ -299,7 +300,7 @@ describe("closing", () => {
       );
     });
     await settle();
-    const afterEscape = { open: question() !== undefined, amount: field("Customer paid")?.value };
+    const afterEscape = { open: question() !== undefined, amount: field("Price")?.value };
     const sentBefore = closes().length;
     await press(closeButton());
     await press(named(question() ?? document.body, "Close anyway"));
@@ -363,6 +364,7 @@ describe("permissions", () => {
       "parts",
       "paymentMethod",
       "result",
+      "taxBasisPoints",
       "techId",
     ]);
   });
@@ -375,7 +377,7 @@ describe("permissions", () => {
 
     expect(panel()).toMatch(/can't close/i);
     expect(inPanel("Try again")).toBeUndefined();
-    expect(field("Customer paid")?.value).toBe("130.00");
+    expect(field("Price")?.value).toBe("130.00");
   });
 });
 
@@ -384,7 +386,7 @@ describe("shared with the phone", () => {
   // saw, which only the web sends (B535).
   it("Given the same amount in cents, parts and method, then the web and the phone send the same body", async () => {
     const row = await filled();
-    await fill("Customer paid", "185");
+    await fill("Price", "185");
     await addPart("Wire nuts", "18.20", 2, "tech");
 
     await press(closeButton());
@@ -399,6 +401,7 @@ describe("shared with the phone", () => {
       paymentMethod: "cash",
       paidTo: "tech",
       confirmPartsAboveAmount: false,
+      taxBasisPoints: null,
       techId: row.techId,
     });
   });

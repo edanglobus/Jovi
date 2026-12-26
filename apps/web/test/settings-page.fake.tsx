@@ -437,8 +437,11 @@ function SidebarName() {
 export const sidebar = () => words(document.querySelector("aside"));
 
 /** Opens a Settings page by its path, on a router that knows them all. Returns the page's cache. */
-export async function open(pages: Pages, path = "/settings") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+export async function open(
+  pages: Pages,
+  path = "/settings",
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const rootRoute = createRootRoute();
   const at = (to: string, component: () => ReactNode) =>
     createRoute({ getParentRoute: () => rootRoute, path: to, component });

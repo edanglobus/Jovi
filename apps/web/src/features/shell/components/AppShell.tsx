@@ -23,6 +23,10 @@ import { WebSidebar } from "./WebSidebar";
 /** The New job form's file is asked this long after the shell shows. */
 const NEW_JOB_LOAD_MS = 1500;
 
+/** A background's own color, fading into the page's (B673). Clean has none. It scrolls away. */
+const TOP_COLOR =
+  "linear-gradient(var(--color-bg-top, var(--color-bg-page)), var(--color-bg-page) 260px)";
+
 /**
  * The frame of every owner page (ADR 0016, v4 B344): sidebar, toolbar and the content area. On a
  * phone the sidebar is behind the toolbar's menu button (B415).
@@ -107,6 +111,9 @@ export function AppShell({
           flex: 1,
           minInlineSize: 0,
           padding: phone ? "var(--space-lg)" : "var(--space-xl)",
+          // The street of Today is placed from its top (B673).
+          position: "relative",
+          background: TOP_COLOR,
         }}
       >
         <div style={{ maxInlineSize: CONTENT_MAX_WIDTH, marginInline: "auto" }}>
@@ -131,6 +138,9 @@ export function AppShell({
           {phone || headers === 0 ? (
             <div
               style={{
+                // Over the street of Today, which starts at the top of `<main>` (B673).
+                position: "relative",
+                zIndex: 1,
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-sm)",

@@ -2,6 +2,7 @@
 // splits the money; this only collects what the tech typed. Spec: 2026-12-14-1620-close-job-screens
 // The parts, method, body and key rules moved down to @jovi/shared, for the web too (B321).
 import {
+  type Cents,
   type CloseBody,
   cleanLines,
   customerEmailSchema,
@@ -13,6 +14,8 @@ import {
   oneLine,
   type PartDraft,
   pickMethod,
+  taxOf,
+  taxRateOfText,
 } from "@jovi/shared";
 
 export {
@@ -62,7 +65,10 @@ export function typeAmount(text: string, key: AmountKey): string {
 }
 
 export interface CloseForm extends MethodPick {
+  /** The price, before tax. */
   amountText: string;
+  /** Tax in percent as typed (B720); null: not touched, the job's or the business's rate shows. */
+  taxText: string | null;
   /** Other is open and shows Check and Venmo. */
   other: boolean;
   parts: PartDraft[];
@@ -72,6 +78,7 @@ export interface CloseForm extends MethodPick {
 
 export const emptyCloseForm = (): CloseForm => ({
   amountText: "",
+  taxText: null,
   paymentMethod: null,
   paidTo: "tech",
   paidToByHand: false,
@@ -90,9 +97,36 @@ export function emailProblem(text: string): "emailInvalid" | null {
   return customerEmailSchema.safeParse(text).success ? null : "emailInvalid";
 }
 
-/** A done close can send only with an amount, a method and no bad email: never a silent no-op. */
+export const taxInvalid = ({ taxText }: CloseForm): boolean =>
+  taxRateOfText(taxText ?? "") === undefined;
+
+/** Left out when there is none, as in a close saved before B720. */
+const taxPart = ({ taxText }: CloseForm) => {
+  const rate = taxRateOfText(taxText ?? "");
+  return rate ? { taxBasisPoints: rate } : {};
+};
+
+/** The amount and the tax on it: what the customer pays. */
+export const withTax = (cents: number, rate: number | null | undefined): number =>
+  cents + taxOf(cents as Cents, rate);
+
+export const customerPays = (form: CloseForm): number =>
+  withTax(amountCents(form.amountText), taxPart(form).taxBasisPoints);
+
+/** What the API splits, for the preview and the close. The method is picked. */
+export const doneParts = (form: CloseForm) => ({
+  amountCents: amountCents(form.amountText),
+  parts: form.parts,
+  paidTo: form.paidTo,
+  ...taxPart(form),
+});
+
+/** A done close can send only with an amount, a method, a right tax and no bad email: never a silent no-op. */
 export const canGoOn = (form: CloseForm): boolean =>
-  form.amountText !== "" && form.paymentMethod !== null && emailProblem(form.email) === null;
+  form.amountText !== "" &&
+  form.paymentMethod !== null &&
+  !taxInvalid(form) &&
+  emailProblem(form.email) === null;
 
 /** How they paid, as the page asks it: Check and Venmo are under Other. */
 export type How = "cash" | "card" | "zelle" | "other";
@@ -149,17 +183,10 @@ export function closeBody(
       : null;
   }
   const { form } = choice;
-  if (!form.paymentMethod || emailProblem(form.email)) return null;
+  if (!form.paymentMethod || taxInvalid(form) || emailProblem(form.email)) return null;
   const email = customerEmailSchema.safeParse(form.email);
-  const { parts, paymentMethod, paidTo } = form;
-  const done = {
-    businessId,
-    amountCents: amountCents(form.amountText),
-    parts,
-    paymentMethod,
-    paidTo,
-    ...ownId(userId),
-  };
+  const { paymentMethod } = form;
+  const done = { businessId, paymentMethod, ...doneParts(form), ...ownId(userId) };
   return {
     ...doneCloseBody(done, confirmPartsAboveAmount),
     ...(email.success ? { customerEmail: email.data } : {}),

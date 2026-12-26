@@ -6,14 +6,20 @@ export { type ActionKeys, actionKeys } from "./action-keys";
 export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export { addressWithNote, lacksStreetNumber } from "./address";
-// Which look the app shows, the same in both apps (B672).
+// Which look and background the app shows, the same in both apps (B672, B673).
 export {
+  BACKGROUND_CHOICES,
+  type BackgroundChoice,
+  backgroundChoiceOf,
+  DEFAULT_BACKGROUND_CHOICE,
   DEFAULT_LOOK_CHOICE,
   LOOK_CHOICES,
   type Look,
   type LookChoice,
   lookChoiceOf,
+  type StreetScene,
   shownLook,
+  streetScene,
 } from "./appearance";
 export {
   type AskCodeResult,
@@ -384,6 +390,14 @@ export {
   takeBackJob,
   techFreeAtSchema,
 } from "./contract/dispatch";
+export {
+  acceptJobLink,
+  declineJobLink,
+  dispatchPages,
+  jobLinkDigitsFormSchema,
+  jobLinkTokenSchema,
+  showJobLink,
+} from "./contract/dispatch-pages";
 export {
   createEstimate,
   decideEstimateByHand,
@@ -1136,7 +1150,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
-export { taxOf } from "./tax";
+export { taxOf, taxRateOfText, taxRateText } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
@@ -1176,5 +1190,5 @@ export {
   waitsForTech,
   waitUntil,
 } from "./who-takes-it";
-// The time limit on one wait (B604, moved down from the web).
-export { withinLimit } from "./within-limit";
+// The time limit on one wait (B604, moved down from the web), and on a file upload (B696).
+export { stopAfter, uploadLimitMs, withinLimit } from "./within-limit";

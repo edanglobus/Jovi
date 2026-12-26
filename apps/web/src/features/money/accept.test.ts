@@ -6,7 +6,7 @@
 // - acceptErrorText(code | null) -> the failed save's words
 import { type CorrectionPreview, type FixRequest, MAX_CORRECTION_REASON } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { acceptErrorText, acceptReason, canAccept } from "./accept";
+import { acceptErrorText, acceptReason, canAccept, changeLines, nowLines } from "./accept";
 
 const NOTE = "Customer paid $380 in the end, not $420.";
 
@@ -93,5 +93,26 @@ describe("accept and pay errors", () => {
     const words = acceptErrorText(code);
 
     expect(words).toBe("The parts cost more than this amount.");
+  });
+});
+
+describe("accept and pay with tax on top (B719)", () => {
+  const taxed = { ...preview.now, taxBasisPoints: 1_000, taxCents: 4_200, totalCents: 46_200 };
+
+  it("Given a job closed with tax, then the price and the tax show over all the customer paid, and the business's side has the tax", () => {
+    const after = { ...taxed, amountCents: 40_000, businessKeepsCents: 22_000, taxCents: 4_000 };
+    const one = { ...preview, now: taxed, after };
+
+    expect(nowLines(ask(), one)).toEqual([
+      { label: "Price", value: "$420.00" },
+      { label: "Tax 10%", value: "$42.00" },
+      { label: "Customer paid now", value: "$462.00" },
+      { label: "Dani gets now", value: "$126.00" },
+    ]);
+    expect(changeLines(ask(), one)[1]?.value).toBe("$276.00 → $260.00");
+  });
+
+  it("Given a job closed without tax, then the first line is what the customer paid", () => {
+    expect(nowLines(ask(), preview)[0]).toEqual({ label: "Customer paid now", value: "$420.00" });
   });
 });

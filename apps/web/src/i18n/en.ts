@@ -27,6 +27,8 @@ export const en = {
   "logIn.password.wrong": "That didn't work. Check what you typed and try again.",
   "logIn.limited": "Too many tries. Try again in a few minutes.",
   "logIn.failed": "We couldn't log you in. Try again.",
+  "logIn.useNewPassword":
+    "Your password is saved, but we couldn't log you in. Go back and log in with it.",
   "logIn.reset.title": "Reset your password",
   "logIn.reset.body": "We email a code to the address on your account.",
   "logIn.reset.send": "Email me a code",
@@ -837,7 +839,9 @@ export const en = {
   "jobs.share.failed": "Couldn't save the share. Try again.",
   // Close the job in the side panel (B321, design/v4/side-panel/web-close-job.png).
   "jobs.close.title": "Close the job",
-  "jobs.close.paid": "Customer paid",
+  "jobs.close.paid": "Price",
+  "jobs.close.customerPays": "Customer pays",
+  "jobs.close.taxUnread": "Couldn't read your saved tax rate. Type it if there is a tax.",
   "jobs.close.sameAsQuote": "Same as the quote",
   "jobs.close.amountInvalid": "Type an amount like 130.00, up to 100,000",
   "jobs.close.how": "How",
@@ -922,7 +926,7 @@ export const en = {
   "jobs.correct.title": "Correct the amount",
   "jobs.correct.formTitle": "New amount and reason",
   "jobs.correct.hint": "Same rules as the phone. The old lines stay.",
-  "jobs.correct.amount": "New amount",
+  "jobs.correct.amount": "New price",
   "jobs.correct.amountInvalid": "Type an amount like 380.00",
   "jobs.correct.reason": "Reason",
   "jobs.correct.reasonHint": "{name} sees this reason.",
@@ -1052,7 +1056,7 @@ export const en = {
   "estimates.sendCheckBody":
     "The customer gets an email with a link to approve or decline. After this the estimate can't be changed, only replaced by a new version.",
   "estimates.approvedCheck": "Mark {number} approved for {total}?",
-  "estimates.approvedCheckBody": "This becomes the job's price and can't be undone.",
+  "estimates.approvedCheckBody": "This becomes the job's price and tax, and can't be undone.",
   "estimates.declinedCheck": "Mark {number} declined at {total}?",
   "estimates.declinedCheckBody": "You can still make a new version after this.",
   "estimates.howAsk": "How did the customer tell you?",
@@ -1690,8 +1694,8 @@ export const en = {
   "money.accept.paidNow": "Customer paid now",
   "money.accept.getsNow": "{name} gets now",
   "money.accept.title": "Accept and pay",
-  "money.accept.hint": "Type the amount you agree to. The old lines stay.",
-  "money.accept.amount": "New amount",
+  "money.accept.hint": "Type the price you agree to, before tax. The old lines stay.",
+  "money.accept.amount": "New price",
   "money.accept.amountInvalid": "Type an amount like 380.00",
   "money.accept.gets": "{name} gets",
   "money.accept.keeps": "Business keeps",
@@ -1765,6 +1769,7 @@ export const en = {
   "newJob.more.title": "Price, notes and source",
   "newJob.more.hide": "Hide",
   "newJob.price": "Price",
+  "newJob.tax.hint": "Added on top of the price",
   "newJob.price.usual": "Usually {range}",
   "newJob.techShare": "Tech share {percent}% (business default)",
   // Length (B272), same words as the phone's chips (apps/mobile newJob.length.*).
@@ -1823,6 +1828,7 @@ export const en = {
   "newJob.problem.required": "Required",
   "newJob.problem.phoneInvalid": "Enter a valid US phone number.",
   "newJob.problem.priceInvalid": "Enter an amount like 150 or 150.50.",
+  "newJob.problem.taxInvalid": "Use 0 to 100, like 8.25",
   "newJob.problem.numberInvalid": "Enter a number.",
   "newJob.problem.jobTypeMissing": "Pick a job type from the list.",
   "newJob.problem.scheduledPast": "Pick a time later than now",
@@ -2075,6 +2081,14 @@ export const en = {
   "settings.appearance.look.light": "Light",
   "settings.appearance.look.dark": "Dark",
   "settings.appearance.look.device": "Same as computer",
+  "settings.appearance.background": "Background",
+  "settings.appearance.backgroundLine":
+    "The street picture shows on Today. The colors show on every page.",
+  "settings.appearance.background.clean": "Clean",
+  "settings.appearance.background.street": "{name}'s street",
+  "settings.appearance.background.sky": "Sky",
+  "settings.appearance.background.sand": "Sand",
+  "settings.appearance.background.sage": "Sage",
   "settings.appearance.onlyYou":
     "Only you see this, on this computer. Your customers and your team don't.",
   // Help (B328, design v0-release/web-help). Never a promise of how soon we answer
@@ -2191,7 +2205,7 @@ export const en = {
   "settings.customers.note": "On receipts, invoices and emails.",
   "settings.pay.title": "Techs and pay",
   "settings.pay.note": "The rules for jobs closed from now on.",
-  "settings.estimates.title": "Estimates",
+  "settings.estimates.title": "Tax",
   "settings.region.title": "Region",
   "settings.row.edit": "Edit",
   "settings.row.add": "Add",
@@ -2237,9 +2251,16 @@ export const en = {
   "settings.settleUp.closesYourself":
     "This week closes {day}. You still close each settle-up yourself.",
   // Tax rate (B487)
+  "settings.taxShare.title": "Who keeps the tax",
+  "settings.taxShare.business": "The business keeps all of it",
+  "settings.taxShare.split": "Split it like the price",
+  "settings.taxShare.businessNote": "The tech's share is only of the price.",
+  "settings.taxShare.splitNote": "The tech's percent counts for the tax too.",
+  "settings.taxShare.fromNow": "Counts for jobs closed from now on.",
   "settings.taxRate.title": "Tax rate",
-  "settings.taxRate.filledIn": "Filled in on new estimates. You can change it on each one.",
-  "settings.taxRate.savedStay": "Estimates and invoices you already made stay as they are.",
+  "settings.taxRate.filledIn":
+    "Filled in on new jobs and estimates. You can change it on each one.",
+  "settings.taxRate.savedStay": "Jobs, estimates and invoices you already made stay as they are.",
   // Tech share: money, so it always says who keeps their own share
   "settings.share.title": "Tech share",
   "settings.share.value": "{percent}% of each job, after parts",

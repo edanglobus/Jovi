@@ -6,6 +6,7 @@ import {
   createJob,
   getBoard,
   getBusinessSplit,
+  getBusinessTaxRate,
   getCalendar,
   getFreeTechs,
   type Job,
@@ -212,6 +213,7 @@ const routes = Object.fromEntries(
     getFreeTechs,
     getBusinessSplit,
     getCalendar,
+    getBusinessTaxRate,
   ].map((route) => [route.id, route]),
 );
 

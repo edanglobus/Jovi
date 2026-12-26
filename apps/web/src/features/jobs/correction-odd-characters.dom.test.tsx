@@ -67,7 +67,7 @@ describe("correction reason (B571)", () => {
     await openFresh(<JobsPage />);
     await press(openButton(rowOf("Sarah Miller")));
     await press(inDialog("Correct the amount"));
-    await typeIn("New amount", "99");
+    await typeIn("New price", "99");
 
     await typeIn("Reason", "Paid\u0007less \ud83d");
     await press(inDialog("Save correction"));

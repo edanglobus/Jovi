@@ -25,7 +25,7 @@ import {
   sendPhoto,
 } from "../photos";
 import type { AllUnsent, UnsentChanges } from "../shell";
-import type { CloseBody } from "./close-form";
+import { type CloseBody, withTax } from "./close-form";
 import { type CloseOutcome, closeOutcome } from "./close-send";
 import { type MoveOutcome, moveOutcome } from "./work";
 
@@ -688,10 +688,10 @@ export function pendingMove(
   };
 }
 
-/** The money of a saved close, for its card and Today's line; null for customer canceled. */
+/** What the customer paid in a saved close, for its card and Today's line; null for customer canceled. */
 export function savedMoney(body: CloseBody): { amountCents: number; method: PaymentMethod } | null {
   return body.result === "done"
-    ? { amountCents: body.amountCents, method: body.paymentMethod }
+    ? { amountCents: withTax(body.amountCents, body.taxBasisPoints), method: body.paymentMethod }
     : null;
 }
 

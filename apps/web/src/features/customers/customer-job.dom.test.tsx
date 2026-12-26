@@ -212,13 +212,13 @@ describe("a customer's job in the same panel", () => {
     await pressRow("Sarah Miller");
     await pressJob("Jobs", numbered(1043));
     await press(inDialog("Correct the amount"));
-    await fill("New amount", "150.00");
+    await fill("New price", "150.00");
 
     answer();
     await wait(60);
 
     expect(title()).toBe("Correct the amount");
-    expect(field("New amount")?.value).toBe("150.00");
+    expect(field("New price")?.value).toBe("150.00");
   });
 
   it("Given a correction on its way, when X is pressed and the same job is opened again, then its answer leaves the new form as typed and a failure says so there", async () => {
@@ -232,14 +232,14 @@ describe("a customer's job in the same panel", () => {
       await pressRow("Sarah Miller");
       await pressJob("Jobs", numbered(1042));
       await press(inDialog("Correct the amount"));
-      await fill("New amount", "150.00");
+      await fill("New price", "150.00");
 
       answer(late as never);
       await wait(60);
 
       seen.push({
         title: title(),
-        typed: field("New amount")?.value,
+        typed: field("New price")?.value,
         says: panelText().includes(`Couldn't correct Lockout · ${numbered(1042)}`),
       });
     }
@@ -380,6 +380,6 @@ async function closeIt() {
   await startClose();
   await pick("Cash");
   await wait(400);
-  if (field("Customer paid")?.value !== "130.00") throw new Error("The quote is not filled in");
+  if (field("Price")?.value !== "130.00") throw new Error("The quote is not filled in");
   await press(closeButton());
 }

@@ -5,6 +5,7 @@
 import type { CallInput } from "./contract/client";
 import type { editJob, JobDetail, LeadSource } from "./contract/jobs";
 import { centsOfText } from "./money";
+import { taxRateOfText, taxRateText } from "./tax";
 
 export interface JobEditExtras {
   /** null: the person may not see the customer, so the address and the notes are not theirs to edit. */
@@ -14,6 +15,8 @@ export interface JobEditExtras {
   notes: string | null;
   /** As typed, "130.50". */
   price: string;
+  /** Tax on top as typed, "8.25%"; blank with a saved rate: no tax. */
+  tax: string;
   urgent: boolean;
   leadSource: LeadSource | null;
 }
@@ -21,6 +24,7 @@ export interface JobEditExtras {
 export type JobEditExtraProblems = {
   address?: "required";
   quotedPriceCents?: "priceInvalid";
+  taxBasisPoints?: "taxInvalid";
 };
 
 const priceTyped = (cents: number | null): string =>
@@ -29,13 +33,18 @@ const priceTyped = (cents: number | null): string =>
 export const jobEditExtras = ({
   customer,
   quotedPriceCents,
+  taxBasisPoints,
   urgent,
   leadSource,
-}: Pick<JobDetail, "customer" | "quotedPriceCents" | "urgent" | "leadSource">): JobEditExtras => ({
+}: Pick<
+  JobDetail,
+  "customer" | "quotedPriceCents" | "taxBasisPoints" | "urgent" | "leadSource"
+>): JobEditExtras => ({
   address: customer?.address ?? null,
   placeId: null,
   notes: customer && (customer.notes ?? ""),
   price: priceTyped(quotedPriceCents),
+  tax: taxRateText(taxBasisPoints),
   urgent,
   leadSource,
 });
@@ -44,12 +53,13 @@ export function jobEditExtraProblems(extras: JobEditExtras): JobEditExtraProblem
   return {
     ...(extras.address?.trim() === "" && { address: "required" as const }),
     ...(centsOfText(extras.price) === undefined && { quotedPriceCents: "priceInvalid" as const }),
+    ...(taxRateOfText(extras.tax) === undefined && { taxBasisPoints: "taxInvalid" as const }),
   };
 }
 
 type Changes = Pick<
   CallInput<typeof editJob>["body"],
-  "address" | "placeId" | "quotedPriceCents" | "urgent" | "notes" | "leadSource"
+  "address" | "placeId" | "quotedPriceCents" | "taxBasisPoints" | "urgent" | "notes" | "leadSource"
 >;
 
 /** Only what differs from the saved job. Ask `jobEditExtraProblems` first. */
@@ -63,10 +73,13 @@ export function jobEditExtraChanges(
   const addressChanged = address !== saved.address || extras.placeId !== null;
   const notes = extras.notes?.trim();
   const cents = centsOfText(extras.price);
+  const rate = taxRateOfText(extras.tax);
   return {
     ...(address !== undefined && addressChanged && { address }),
     ...(extras.placeId !== null && { placeId: extras.placeId }),
     ...(cents !== undefined && cents !== job.quotedPriceCents && { quotedPriceCents: cents }),
+    // Emptied is "no tax" (0), so the close does not start with the business's rate again.
+    ...(rate !== undefined && extras.tax !== saved.tax && { taxBasisPoints: rate ?? 0 }),
     ...(extras.urgent !== job.urgent && { urgent: extras.urgent }),
     ...(extras.leadSource !== job.leadSource && { leadSource: extras.leadSource }),
     ...(notes !== undefined && notes !== (saved.notes ?? "") && { notes: notes || null }),

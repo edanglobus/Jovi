@@ -34,13 +34,32 @@ Each line becomes one test.
 - [x] Given a taxed receipt, then the page and email show the total paid, and the page the tax; without tax they are as before
 - [x] Given an invoice without an estimate, then its tax is as in `shape.md` for an open, a done and an old job
 
-## Web (B719) and phone (B720)
+## Web (B719)
 
-- [ ] Given a saved rate, when New job opens, then Tax starts with it; a changed or emptied one is sent
-- [ ] Given a job with a rate, when the close form opens, then Tax starts with it, else with the saved one
-- [ ] Given an amount and a rate, then the form says the tax and what the customer pays, from the preview
-- [ ] Given "101" or "abc", then nothing is sent and the field says what to type
-- [ ] Given a done job with tax, then Money shows the price, the tax and the total; without tax it is as before
-- [ ] Given Settings, then the owner can choose who keeps the tax
-- [ ] Given Correct amount, then the owner can change the rate (web)
-- [ ] Given a job with a rate, then the owner sees it on the job, open or done
+- [x] Given a saved rate, when New job opens, then Tax starts with it; a changed or emptied one is sent
+- [x] Given a job with a rate, when the close form opens, then Tax starts with it, else with the saved one
+- [x] Given an amount and a rate, then the form says the tax and what the customer pays, from the preview
+- [x] Given "101" or "abc", then nothing is sent and the field says what to type
+- [x] Given a done job with tax, then Money shows the price, the tax and the total; without tax it is as before
+- [x] Given Settings, then the owner can choose who keeps the tax
+- [x] Given Correct amount, then the owner can change the rate
+- [x] Given a job with a rate, then the owner sees it on the job, open or done
+- [x] Given a tech who can't read the business's details, when they close, then Tax starts with its saved rate too
+- [x] Given the saved rate is still being read, then the job can't close without it; a read that fails leaves Tax
+      empty and says so
+- [x] Given a job with a rate, then a new estimate starts with it
+- [x] Given a tech's question about a taxed job, then Accept and pay shows the price, the tax and what was paid, and asks for
+      the new price before tax
+
+## Phone (B720)
+
+- [x] Given Close is pressed on Today, with no job page under it, then the job is read first and Tax starts with its rate; the
+      job can't close before that read ends or fails
+- [x] Given a saved rate, when New job opens, then Tax starts with it; a changed or emptied one is sent
+- [x] Given a job with a rate, when the close form opens, then Tax starts with it, else with the saved one
+- [x] Given an amount and a rate, then the form says the tax and what the customer pays, from the preview
+- [x] Given "101" or "abc", then nothing is sent and the field says what to type
+- [x] Given a done job with tax, then Money shows the price, the tax and the total; without tax it is as before
+- [x] Given Settings, then the owner can choose who keeps the tax
+- [x] Given a job with a rate, then the owner sees it on the job, open or done
+- [x] Given a job with a rate, then a new estimate starts with it

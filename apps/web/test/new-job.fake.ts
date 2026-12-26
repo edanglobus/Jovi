@@ -10,6 +10,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
 import { AppShell } from "../src/features/shell";
+import { createQueryClient } from "../src/query-client";
 import { A, api, auth, DRAIN, defaults, ME, NOW, OFF, OWNER } from "./new-job-api.fake";
 import { pickDay, pickTime, timeOf } from "./pick-time.fake";
 
@@ -36,7 +37,13 @@ export const settle = async (ms = 5) => {
   }
 };
 
-const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const plainClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+let newClient = plainClient;
+/** Call after `setUp`: the page's own client, which drops what a refused read held (B566). */
+export function onAppClient() {
+  newClient = createQueryClient;
+  client = newClient();
+}
 
 export function setUp() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,6 +55,7 @@ export function setUp() {
   api.off = [OFF];
   auth.userId = ME;
   sessionStorage.clear();
+  newClient = plainClient;
   client = newClient();
   host = document.createElement("div");
   document.body.append(host);

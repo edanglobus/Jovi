@@ -46,6 +46,7 @@ import {
 } from "./modules/customers";
 import {
   createDispatchModule,
+  mountDispatchPages,
   mountDispatchRoutes,
   mountFreeAtRoutes,
   mountHandBackRoutes,
@@ -257,10 +258,11 @@ export function createApp(deps: AppDeps) {
     trustedProxyCount,
   });
   app.use("/auth/*", cap);
-  // The public pages with no login (B125 unsubscribe, B126 receipt, B333 estimate): per address only.
+  // The public pages with no login (B125 unsubscribe, B126 receipt, B333 estimate, B654 job link): per address only.
   app.use("/email/*", cap);
   app.use("/r/*", cap);
   app.use("/e/*", cap);
+  app.use("/j/*", cap);
   app.use("/logo/*", cap);
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
@@ -386,6 +388,13 @@ export function createApp(deps: AppDeps) {
   mountMessagingPages(app, {
     ...messaging,
     decideEstimate: jobs.decideEstimate,
+    errorReporter: deps.errorReporter,
+  });
+  // The page behind a job's link (B654), for a person with no login.
+  mountDispatchPages(app, {
+    ...dispatch,
+    logoUrl: files.logoUrl,
+    logoImageSources: files.logoImageSources,
     errorReporter: deps.errorReporter,
   });
   mountFileRoutes(app, files);

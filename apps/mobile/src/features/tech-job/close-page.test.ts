@@ -54,7 +54,7 @@ describe("Close the job on one page", () => {
   it("Given a closed job, then what the customer paid, You keep and You give show from the answer", () => {
     const lines = closedLines({
       kind: "done",
-      paidCents: 18500 as never,
+      paid: { amountCents: 18500 },
       keepCents: 7255 as never,
       move: { kind: "you_owe", cents: 11245 as never },
     });

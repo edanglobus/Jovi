@@ -67,6 +67,7 @@ vi.mock("@tanstack/react-query", () => ({
   }),
   skipToken: null,
 }));
+vi.mock("../priced", () => ({ savedRateOptions: () => ({}) }));
 vi.mock("../auth", () => ({
   ApiFailure: Error,
   useSignedIn: () => ({ userId: seen.userId, businesses: {}, businessesTruncated: false }),

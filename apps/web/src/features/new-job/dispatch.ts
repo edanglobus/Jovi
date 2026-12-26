@@ -50,6 +50,8 @@ type NextStep =
 export interface SendOptions {
   jobType: JobType;
   allowOpenJob?: boolean;
+  /** The business's saved tax rate; null: none, or not known. */
+  savedRate?: number | null;
   /** All free techs: the ones the owner saw. */
   freeTechIds?: readonly string[] | undefined;
   /** A chosen time: the API checks who is free then. With neither, there is no board. */
@@ -119,8 +121,8 @@ export function createDispatch(options: {
   return {
     /** Create job, then its Who gets it step. */
     async send(draft: NewJobDraft, send: SendOptions): Promise<SendOutcome> {
-      const { jobType, allowOpenJob = false } = send;
-      const body = toCreateBody(draft, { businessId, jobType, allowOpenJob });
+      const { jobType, allowOpenJob = false, savedRate = null } = send;
+      const body = toCreateBody(draft, { businessId, jobType, allowOpenJob, savedRate });
       const created = await call(createJob, { body });
       const refused = createOutcome(created);
       if (refused) return refused;

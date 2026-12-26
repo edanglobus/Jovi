@@ -12,6 +12,7 @@ import { getRandomBytes, randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api } from "../../auth";
+import { savedRateOptions } from "../../priced";
 import { type CustomerParams, draftOnOpen, type SlotParams } from "../assign";
 import { knownCustomer } from "../customer-lookup";
 import { createDispatchFlow, type DispatchCall, type DispatchOutcome } from "../dispatch-flow";
@@ -23,6 +24,7 @@ import {
   startDraft,
   type Who,
   withPhone,
+  withSavedRate,
   withStreet,
 } from "../form";
 import { freeTechsKey } from "../free-techs-read";
@@ -106,6 +108,8 @@ export function useNewJob({
   const filledFrom = useRef<CustomerLookup | null>(null);
 
   const jobTypes = useJobTypes(businessId);
+  const rate = useQuery(savedRateOptions(api.call, { userId, businessId }));
+  const savedRate = rate.data ?? null;
   const fields = useFormFields({ draft, change, jobTypes });
   const { jobType, edit, refuse, setBanner } = fields;
 
@@ -314,12 +318,20 @@ export function useNewJob({
     setBanner(null);
     // Saved with the draft: with no answer, the job may be made.
     edit(markSent);
-    send.mutate(() => flow.send(current, { jobType: type, can, allowOpenJob, ...sendTo(view) }));
+    send.mutate(() =>
+      flow.send(withSavedRate(current, savedRate), {
+        jobType: type,
+        can,
+        allowOpenJob,
+        ...sendTo(view),
+      }),
+    );
   };
 
   return {
     ...fields,
     draft,
+    savedRate,
     typePhone,
     openJob,
     sending: send.isPending,

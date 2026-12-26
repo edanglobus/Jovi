@@ -196,7 +196,10 @@
   `messaging.evening_summary` (`jovi_api`, door `jobs.day_summary` granted to no one, day marked
   in `messaging.evening_summaries`) and pushes the words. `give-up-exports` (`7-57/10 * * * *`, B173)
   runs `analytics.give_up_exports()`: `building` exports past 60 minutes become `failed`, filters
-  cleared (a parked or dropped item never ends them). One-off timed sends are queue items, not cron
+  cleared (a parked or dropped item never ends them). `erase-closed-outside-techs` (`11 4 * * *`, B714)
+  runs `identity.erase_closed_outside_techs(500)`, granted to no one: 30 days after a business closed, its
+  outside techs are erased as a removal by hand does. One that fails leaves a warning (ids and SQLSTATE) and is tried
+  again the next night, the others go on. One-off timed sends are queue items, not cron
   jobs (B201): SQL inserts into `platform.queue` directly (no requester, no `queue_kinds` row) with
   `run_at` as the schedule. Remove a job with `cron.unschedule(name)` (stubbed). Jobs are made in
   migrations with `cron.schedule(name, ...)` (replaces by name, safe to repeat). Plain Postgres
@@ -353,7 +356,12 @@
   `edit_outside_tech`, `remove_outside_tech` for `jovi_api`, each right live). Read a name with
   `identity.member_name`, never from `identity.users`. They are in no list built from memberships, and
   `messaging.record` writes them no notice. New ones come only from `identity.outside_tech_to_send`,
-  granted to no one: it checks no right, so its caller must
+  granted to no one: it checks no right, so its caller must.
+  They can't be a member (B714): `memberships_login_fkey` refuses them (23503) for every role. A business
+  closed for 30 days loses their names and phones (cron above). The time counts from `businesses.deleted_at`,
+  so an undo of a close sets it to null, which stops the timer. After a restore that is not enough:
+  `identity.closed_businesses` still lists the first close, and `platform.re_erase()` closes the business again at
+  that time. The undo (B387) must take the close off the replay too
 - Job links (B653, ADR 0024): `dispatch.job_links` is one row per link, the token only as SHA-256 (RLS on, no
   policy; `dispatch.send_link`, `renew_link`, their `_again` for a repeat of a key, `job_links_of` and `stop_link`
   for `jovi_api`, rights live). The offer decides: write `job_offers.answer` and the trigger `end_links_with_offer`
@@ -362,6 +370,11 @@
   job, offer, link. After closing an offer with no accept call `dispatch.need_tech_again`. `ended_at` null does not mean open:
   the timer can be a minute late, so check `ends_at` too (null: accepted). The newest link of a person is the
   highest id, not `created_at` (a send that waited started earlier). `end-old-job-links` (`* * * * *`) runs `dispatch.end_old_links(200)`
+- The page of a job link (B654): `dispatch.job_link_page`, `accept_job_link` and `decline_job_link` (`jovi_api`, no
+  caller, 42501 with one; only SHA-256 hashes come in). What a link shows is decided only in `dispatch.link_view`, granted
+  to no one: add facts there, never in the HTML. `accepted_at` and `job_percent_before` of a link are what Accept left;
+  `end_links_with_offer` puts the percent back when the job leaves them, and `renew_link` copies both. A wrong try is an
+  answer, never an exception, or it is not counted
 - SMS login (B42): `identity.sms_codes`, `identity.sms_verify_attempts` and
   `identity.login_emails` have no `business_id` (a login has none): RLS on, no policy, no table
   grant to anyone: `jovi_api` uses only the `identity.sms_*` and login email definer

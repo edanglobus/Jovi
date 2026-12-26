@@ -51,6 +51,13 @@ const panelOf = (saved: SavedJobType, startsAtPrice = false): Panel => ({
   isStopped: false,
 });
 
+/** As if the share was not read yet. */
+const withoutShare = (panel: Panel): Panel => ({
+  ...panel,
+  saved: { ...panel.saved, percent: undefined },
+  typed: { ...panel.typed, isOwnShare: false, percent: "" },
+});
+
 type StopCheck = { failure: TextKey | null };
 
 export function useJobTypePanel(businessId: string, seesShare: boolean, reads: JobTypesReads) {
@@ -70,6 +77,15 @@ export function useJobTypePanel(businessId: string, seesShare: boolean, reads: J
     if (share.kind === "own") return share.percent;
     return share.kind === "default" ? null : undefined;
   };
+
+  // Refused: its copies go too (B700), set during render so none is drawn.
+  if (reads.isRefused && panel) {
+    setPanel(null);
+    setOpen(false);
+    setStopCheck(null);
+  } else if (reads.areSharesRefused && panel?.saved.jobType && panel.saved.percent !== undefined) {
+    setPanel(withoutShare(panel));
+  }
 
   // The share came after the panel opened: it starts from it. A later read never changes the choice.
   if (isOpen && panel?.saved.jobType && panel.saved.percent === undefined) {

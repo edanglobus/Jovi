@@ -9,6 +9,7 @@ import {
   getJobMoney,
   type JobDetail,
   type JobMoney,
+  taxPercentText,
   valueOrThrow,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -39,13 +40,23 @@ export interface MoneyRow {
   value: string;
 }
 
-/** Collected, a parts row per payer with parts (tech first), then both cuts. */
+/** Collected (over it the price and tax, with tax), a parts row per payer with parts (tech first), then both cuts. */
 export function moneyRows(m: JobMoney): MoneyRow[] {
   const tech = m.techName ?? t("pastJob.money.theTech");
+  const tax = m.taxCents ?? 0;
   const rows: MoneyRow[] = [
+    ...(tax === 0
+      ? []
+      : [
+          { label: t("newJob.price"), value: money(m.amountCents) },
+          {
+            label: t("priced.taxRate", { rate: taxPercentText(m.taxBasisPoints ?? 0) }),
+            value: money(tax),
+          },
+        ]),
     {
       label: t("pastJob.money.collected", { method: t(`pastJob.money.method.${m.paymentMethod}`) }),
-      value: money(m.amountCents),
+      value: money(m.amountCents + tax),
     },
   ];
   if (m.partsByTechCents > 0) {
@@ -66,8 +77,12 @@ export function moneyRows(m: JobMoney): MoneyRow[] {
   rows.push(
     { label: techShare, value: money(m.techCutCents) },
     {
-      label: t("pastJob.money.share", { name: m.businessName, percent: m.businessPercent }),
-      value: money(m.businessCutCents),
+      // The tax is in the business's side: it keeps it, or hands it over.
+      label: t(tax === 0 ? "pastJob.money.share" : "pastJob.money.shareAndTax", {
+        name: m.businessName,
+        percent: m.businessPercent,
+      }),
+      value: money(m.businessCutCents + tax),
     },
   );
   return rows;
@@ -88,7 +103,7 @@ export function moneyCard(read: {
       kind: "money",
       title: t("pastJob.money.title"),
       subtitle: t("pastJob.money.subtitle", {
-        amount: money(read.data.amountCents, { trimZeroCents: true }),
+        amount: money(read.data.amountCents + (read.data.taxCents ?? 0), { trimZeroCents: true }),
       }),
       rows: moneyRows(read.data),
     };

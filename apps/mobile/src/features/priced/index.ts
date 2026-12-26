@@ -16,3 +16,4 @@ export {
   type PricedPage,
   totalLines,
 } from "./priced-view";
+export { savedRateOptions } from "./saved-rate";

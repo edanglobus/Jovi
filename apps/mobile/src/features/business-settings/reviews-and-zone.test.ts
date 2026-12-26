@@ -43,7 +43,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function open(part: "reviews" | "time-zone") {
+async function open(part: "reviews" | "tax" | "time-zone") {
   const screen = await mount(() => useBusinessEdit(A, part));
   const ready = () => {
     const { view } = screen.current;
@@ -51,6 +51,7 @@ async function open(part: "reviews" | "time-zone") {
     return view as typeof view & {
       cards: { placeId: string; name: string; picked: boolean }[];
       searchLine: string | null;
+      keepers: { name: string; line: string; picked: boolean }[];
       zones: { timeZone: string; picked: boolean }[];
     };
   };
@@ -233,5 +234,36 @@ describe("Settle-up day and time zone", () => {
 
     expect(bodies("updateBusinessDetails")).toEqual([{ timeZone: "America/Denver" }]);
     expect(router.back).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)
+describe("Who keeps the tax", () => {
+  const picked = (keepers: { name: string; picked: boolean }[]) =>
+    keepers.filter((one) => one.picked).map((one) => one.name);
+
+  it("Given nothing was chosen, then The business is picked, and each choice says what it does", async () => {
+    const page = await open("tax");
+
+    expect(page.ready().keepers.map(({ name, line }) => [name, line])).toEqual([
+      ["The business", "The tech's share is only of the price."],
+      ["Split like the price", "The tech's percent counts for the tax too."],
+    ]);
+    expect(picked(page.ready().keepers)).toEqual(["The business"]);
+  });
+
+  it("Given the owner picks Split like the price and saves, then only that is sent and the business page says it", async () => {
+    const page = await open("tax");
+    await page.type({ techSharesTax: true });
+    await page.save();
+    const business = await mount(() => useBusiness(A));
+    const { view } = business.current;
+    const rows = view.kind === "ready" ? view.parts.flatMap((part) => part.rows) : [];
+
+    expect(bodies("updateBusinessDetails")).toEqual([{ techSharesTax: true }]);
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(rows.find((one) => one.label === "Who keeps the tax")?.value).toBe(
+      "Split like the price",
+    );
   });
 });

@@ -60,7 +60,7 @@ export function NewJobForm({
             <JobTypeRow form={form} draft={draft} />
             <WhenRow form={form} draft={draft} />
             <WhoRow form={form} view={who} />
-            <MorePart form={form} draft={draft} />
+            <MorePart form={form} draft={draft} savedRate={form.savedRate} />
           </>
         ) : null}
       </SheetPage>

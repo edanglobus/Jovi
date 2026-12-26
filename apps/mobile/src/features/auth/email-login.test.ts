@@ -80,6 +80,18 @@ describe("Create account and Email code words (B132)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-1140-upload-time-limits (B696), "Words".
+describe("A session that can't be kept (B696)", () => {
+  it("Given a new account or a new password and a session that can't be kept, then the phone says that the password is saved and to go back and log in", () => {
+    const key = finishErrorKey({ kind: "log_in_next" });
+
+    expect(key && t(key)).toBe(
+      "Your password is saved, but we couldn't log you in. Go back and log in with it.",
+    );
+    expect(finishErrorPlace({ kind: "log_in_next" })).toBe("form");
+  });
+});
+
 describe("Sign up and reset draft (B132)", () => {
   it("Given a sign up draft, when the reset screen reads it, then it gets nothing; when cleared, then the password is gone", () => {
     const draft = createEmailLoginDraft();

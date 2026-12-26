@@ -28,7 +28,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const PARTS = ["contact", "address", "reviews", "share", "time-zone"] as const;
+const PARTS = ["contact", "address", "reviews", "share", "tax", "time-zone"] as const;
 /** Every call but the names, which Me has read already. */
 const calls = () => world.sent.filter((one) => one.id !== "listMyBusinesses");
 
@@ -75,6 +75,7 @@ describe("Permissions", () => {
       "Address",
       "Google reviews",
       "Settle-up day",
+      "Who keeps the tax",
       "Time zone",
     ]);
     expect(shown.titles).toEqual(["What customers see", "Work and pay", "Region"]);
@@ -125,6 +126,7 @@ describe("Permissions", () => {
       address: { street: "1 New St" },
       reviews: { googlePlace: null },
       share: { percent: "50" },
+      tax: { techSharesTax: true },
       "time-zone": { timeZone: "America/Denver" },
     };
 
@@ -137,7 +139,7 @@ describe("Permissions", () => {
       await screen.settle();
     }
 
-    expect(asked("updateBusinessDetails")).toHaveLength(4);
+    expect(asked("updateBusinessDetails")).toHaveLength(5);
     expect(asked("setBusinessSplit")).toHaveLength(1);
     expect(calls().length).toBeGreaterThan(8);
     for (const one of calls()) expect(JSON.stringify(one.input)).toContain(B);
