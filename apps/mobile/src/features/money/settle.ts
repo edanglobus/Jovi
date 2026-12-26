@@ -108,6 +108,8 @@ type Settling = {
   flow: ReturnType<typeof settleFlow>;
   sending: boolean;
   failed: string | null;
+  /** The balances were refused since: its late answer writes no note, as that names the tech. */
+  isDropped?: boolean;
 };
 
 export type SettleDeskState = {
@@ -162,7 +164,8 @@ export function settleDesk(options: {
     if (open !== settling) {
       // They left thinking it was settled, so a refusal is told like a failure (as on the web).
       const key = LATE_NOTE[outcome.kind];
-      if (key) note = { techId, text: t(key, { name: personName(techName) }) };
+      if (key && !settling.isDropped)
+        note = { techId, text: t(key, { name: personName(techName) }) };
       return;
     }
     if (outcome.kind === "failed" || outcome.kind === "unsure") {
@@ -190,11 +193,19 @@ export function settleDesk(options: {
     open(tech: Tech): void {
       // Still sending for this tech: show that dialog again, so one settle-up is never sent twice.
       open = waiting.get(tech.techId) ?? start(tech);
+      open.isDropped = false;
       note = null;
       onChange();
     },
     cancel(): void {
       open = null;
+      onChange();
+    },
+    /** The balances were refused: nothing that names a tech stays, or comes back with them. */
+    drop(): void {
+      for (const settling of waiting.values()) settling.isDropped = true;
+      open = null;
+      note = null;
       onChange();
     },
     /** The person left: no dialog, and an answer still on its way does nothing here. */

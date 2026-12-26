@@ -1,6 +1,14 @@
 // The shared door's api failure, used by web pages and plain .ts queries (B279).
 import { describe, expect, it } from "vitest";
-import { ApiFailure, codeOf, isGoneCode, isRefused, orRefused, valueOrThrow } from "../index";
+import {
+  ApiFailure,
+  codeOf,
+  isGoneCode,
+  isRefused,
+  orRefused,
+  pagesOrRefused,
+  valueOrThrow,
+} from "../index";
 
 describe("shared api failure", () => {
   it("Given an ok result, when valueOrThrow reads it, then its value comes back", () => {
@@ -55,5 +63,17 @@ describe("shared api failure", () => {
     expect([value, refused]).toEqual([{ name: "Sarah" }, { refused: "permission_denied" }]);
     expect([value, refused, undefined].map(isRefused)).toEqual([false, true, false]);
     await expect(orRefused(failing("service_unavailable"))).rejects.toBeInstanceOf(ApiFailure);
+  });
+
+  // Spec: agent-os/specs/2026-12-26-1510-phone-money-refused (B731)
+  it("Given pages, when pagesOrRefused reads them, then one refused page refuses them all", () => {
+    const first = { items: ["Sarah"] };
+    const refused = { refused: "not_found" };
+
+    const answers = [undefined, [], [first], [first, refused]].map((pages) =>
+      pagesOrRefused(pages),
+    );
+
+    expect(answers).toEqual([undefined, [], [first], refused]);
   });
 });
