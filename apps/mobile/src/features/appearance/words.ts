@@ -1,0 +1,20 @@
+import { type BackgroundChoice, type LookChoice, MASCOT_NAME } from "@jovi/shared";
+import { t } from "../../i18n";
+import { useLookChoice } from "./appearance-store";
+
+export const lookWords: Record<LookChoice, string> = {
+  light: t("appearance.look.light"),
+  dark: t("appearance.look.dark"),
+  device: t("appearance.look.device"),
+};
+
+export const backgroundWords: Record<BackgroundChoice, string> = {
+  clean: t("appearance.background.clean"),
+  street: t("appearance.background.street", { name: MASCOT_NAME }),
+  sky: t("appearance.background.sky"),
+  sand: t("appearance.background.sand"),
+  sage: t("appearance.background.sage"),
+};
+
+/** What the Appearance row of Me says is on now. */
+export const useLookWord = (): string => lookWords[useLookChoice()];

@@ -126,6 +126,8 @@ export {
   weekDays,
   weekStart,
 } from "./calendar";
+// A choice this device keeps, the same in both apps (B675).
+export { createChoiceStore, type KeptWords } from "./choice-store";
 // Closing a job, both apps (B321, moved down from the phone).
 export {
   addPart,
@@ -1206,7 +1208,9 @@ export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
   radius,
+  type StreetColors,
   space,
+  streetColors,
   type TextStyle,
   textStyles,
   tokens,

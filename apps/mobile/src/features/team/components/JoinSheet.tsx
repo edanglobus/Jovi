@@ -3,12 +3,12 @@
 // from ../join-invite.ts; the join from ../hooks/use-join-invite.ts.
 import {
   LegacyButton as Button,
-  colors,
   PhoneInput,
   radius,
   StateCard,
   space,
   textStyles,
+  themed,
 } from "@jovi/ui";
 import type { ReactNode } from "react";
 import {
@@ -17,7 +17,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -75,6 +74,7 @@ export function JoinSheet({
 
 /** The sheet at the bottom; it stays over an iPhone's keyboard. */
 function Frame({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -103,6 +103,7 @@ function Loaded({
   onJoined: () => void;
   onNotNow: () => void;
 }) {
+  const styles = useStyles();
   const sheet = useJoinSheet(token, businessName);
   const { view, outcome } = sheet;
   const badPhone = outcome?.kind === "phone" ? outcome.text : null;
@@ -165,7 +166,7 @@ function Loaded({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   over: { flex: 1 },
   shade: { flex: 1 },
   sheet: {
@@ -173,8 +174,8 @@ const styles = StyleSheet.create({
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.separator,
-    backgroundColor: colors.surface,
+    borderColor: colors.legacy.separator,
+    backgroundColor: colors.legacy.surface,
   },
   content: { gap: space.lg, padding: space.xl },
   top: { alignItems: "center", gap: space.sm },
@@ -184,19 +185,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.ink,
+    backgroundColor: colors.stage.back,
   },
-  tileText: { ...textStyles.title2, color: colors.surface },
-  eyebrow: { ...textStyles.callout, color: colors.inkMuted },
-  title: { ...textStyles.title2, color: colors.ink, textAlign: "center" },
-  body: { ...textStyles.callout, color: colors.inkMuted, textAlign: "center" },
+  tileText: { ...textStyles.title2, color: colors.stage.words },
+  eyebrow: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  title: { ...textStyles.title2, color: colors.legacy.ink, textAlign: "center" },
+  body: { ...textStyles.callout, color: colors.legacy.inkMuted, textAlign: "center" },
   rows: {
     borderRadius: radius.lg,
-    backgroundColor: colors.background,
+    backgroundColor: colors.legacy.background,
     paddingHorizontal: space.lg,
   },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
-  line: { borderTopWidth: 1, borderTopColor: colors.separator },
-  rowLabel: { ...textStyles.body, color: colors.inkMuted, flex: 1 },
-  rowValue: { ...textStyles.body, color: colors.ink, flexShrink: 1 },
-});
+  line: { borderTopWidth: 1, borderTopColor: colors.legacy.separator },
+  rowLabel: { ...textStyles.body, color: colors.legacy.inkMuted, flex: 1 },
+  rowValue: { ...textStyles.body, color: colors.legacy.ink, flexShrink: 1 },
+}));

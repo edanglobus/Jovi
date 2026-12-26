@@ -1,9 +1,9 @@
 // Add a photo (B67, design 251:8834): Take a photo, Choose from photos and, once a photo was
 // added, Remove photo. The picker opens only after the sheet has gone (iOS shows one at a time).
 import { tokens } from "@jovi/shared";
-import { Button, GroupCard, ListRow, TextLink } from "@jovi/ui";
+import { Button, GroupCard, ListRow, TextLink, themed } from "@jovi/ui";
 import { useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { SheetRow } from "../close-photo";
 
@@ -28,6 +28,7 @@ export function PhotoSheet({
   /** Called once the sheet has gone. */
   onPick: (row: SheetRow) => void;
 }) {
+  const styles = useStyles();
   const [picked, setPicked] = useState<SheetRow | null>(null);
   const choose = (row: SheetRow) => {
     onClose();
@@ -80,9 +81,7 @@ export function PhotoSheet({
   );
 }
 
-const { bg, border, text } = tokens.color.semantic;
-
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   shade: { flex: 1 },
   sheet: {
     gap: tokens.space[4],
@@ -90,17 +89,17 @@ const styles = StyleSheet.create({
     paddingBottom: tokens.space[6],
     borderTopStartRadius: tokens.radius.phoneCard,
     borderTopEndRadius: tokens.radius.phoneCard,
-    backgroundColor: bg.surface,
+    backgroundColor: colors.bg.surface,
   },
   grabber: {
     alignSelf: "center",
     width: 36,
     height: 5,
     borderRadius: tokens.radius.full,
-    backgroundColor: border.strong,
+    backgroundColor: colors.border.strong,
   },
   words: { gap: tokens.space[1] },
-  title: { ...tokens.text.heading2, color: text.primary },
-  line: { ...tokens.text.bodySmall, color: text.tertiary },
+  title: { ...tokens.text.heading2, color: colors.text.primary },
+  line: { ...tokens.text.bodySmall, color: colors.text.tertiary },
   remove: { alignSelf: "center" },
-});
+}));

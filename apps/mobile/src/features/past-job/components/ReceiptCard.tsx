@@ -1,7 +1,7 @@
 // Past job's Receipt card (B717): only for who may send it (display only: the API decides).
 import { type JobDetail, type ReceiptView, receiptView } from "@jovi/shared";
-import { Button, colors, FormNote, Input, radius, space, textStyles } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { Button, FormNote, Input, radius, space, textStyles, themed } from "@jovi/ui";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { useSendReceipt } from "../hooks/use-send-receipt";
@@ -16,6 +16,7 @@ export function ReceiptCard(place: Place) {
 }
 
 function Card({ businessId, job, timeZone, receipt }: Place & { receipt: ReceiptView }) {
+  const styles = useStyles();
   const { email, onEmail, sending, problem, onSend } = useSendReceipt(businessId, job.id);
   const card = receiptCard(receipt, timeZone);
   return (
@@ -54,14 +55,14 @@ function Card({ businessId, job, timeZone, receipt }: Place & { receipt: Receipt
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   card: {
     gap: space.md,
     padding: space.lg,
     borderRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
-  headline: { ...textStyles.headline, color: colors.ink },
-  line: { ...textStyles.callout, color: colors.inkMuted },
-  error: { color: colors.danger },
-});
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  line: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  error: { color: colors.legacy.danger },
+}));

@@ -1,8 +1,8 @@
 // Phone DisclosureRow (design/v4/v0-release/phone-help.png): a question in a GroupCard; a press shows
 // its answer under it and turns the chevron.
-import { tokens } from "@jovi/tokens";
 import { useState } from "react";
 import { I18nManager, Pressable, Text, View } from "react-native";
+import { useColors } from "../look";
 import { Icon } from "./Icon";
 
 export type DisclosureRowProps = {
@@ -11,6 +11,7 @@ export type DisclosureRowProps = {
 };
 
 export function DisclosureRow({ question, answer }: DisclosureRowProps) {
+  const colors = useColors();
   const [open, setOpen] = useState(false);
   const [pressed, setPressed] = useState(false);
   // The chevron points to the start in right-to-left, so it turns the other way to point down.
@@ -29,7 +30,7 @@ export function DisclosureRow({ question, answer }: DisclosureRowProps) {
           {question}
         </Text>
         <View aria-hidden style={{ transform: [{ rotate: open ? turn : "0deg" }] }}>
-          <Icon name="chevron-forward" color={tokens.color.semantic.fg.icon} />
+          <Icon name="chevron-forward" color={colors.fg.icon} />
         </View>
       </Pressable>
       {open ? (

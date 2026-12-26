@@ -2,10 +2,10 @@
 // which asks for the link first. Not signed in: names the
 // business and offers log in or create account, keeping the token in memory. Signed in: the Join
 // sheet. No inviter name or percent (#539). Words come from ../join-invite.ts.
-import { LegacyButton as Button, colors, radius, StateCard, space, textStyles } from "@jovi/ui";
+import { LegacyButton as Button, radius, StateCard, space, textStyles, themed } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSignedIn } from "../../auth";
 import { JoinSheet } from "../components/JoinSheet";
@@ -14,6 +14,7 @@ import { useInvitation, useOpenedInviteToken } from "../hooks/use-join-invite";
 import { inviteTokens, notNow, startSignIn } from "../join-invite";
 
 export function InvitationScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const signedIn = useSignedIn();
   // The phone keeps the last link, so Join a team never looks at it. The pasted token stays here.
@@ -36,6 +37,7 @@ export function InvitationScreen() {
 }
 
 function SignedOut({ token, onHome }: { token: string | null; onHome: () => void }) {
+  const styles = useStyles();
   const router = useRouter();
   const { view, retry } = useInvitation(token);
   const signIn = (way: "log_in" | "create_account") => {
@@ -102,18 +104,18 @@ function SignedOut({ token, onHome }: { token: string | null; onHome: () => void
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const useStyles = themed((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.legacy.background },
   content: { flexGrow: 1, gap: space.xxl, padding: space.xl, justifyContent: "center" },
   top: { alignItems: "center", gap: space.sm },
-  eyebrow: { ...textStyles.callout, color: colors.inkMuted },
-  title: { ...textStyles.largeTitle, color: colors.ink, textAlign: "center" },
+  eyebrow: { ...textStyles.callout, color: colors.legacy.inkMuted },
+  title: { ...textStyles.largeTitle, color: colors.legacy.ink, textAlign: "center" },
   card: {
     alignItems: "center",
     gap: space.md,
     padding: space.xl,
     borderRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
   tile: {
     width: 64,
@@ -121,13 +123,18 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.ink,
+    backgroundColor: colors.stage.back,
   },
-  tileText: { ...textStyles.title2, color: colors.surface },
-  cardTitle: { ...textStyles.headline, color: colors.ink, textAlign: "center" },
-  muted: { ...textStyles.callout, color: colors.inkMuted, textAlign: "center" },
+  tileText: { ...textStyles.title2, color: colors.stage.words },
+  cardTitle: { ...textStyles.headline, color: colors.legacy.ink, textAlign: "center" },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted, textAlign: "center" },
   benefit: { flexDirection: "row", alignItems: "center", gap: space.md, alignSelf: "stretch" },
-  dot: { width: 32, height: 32, borderRadius: radius.md, backgroundColor: colors.accentSoft },
-  benefitText: { ...textStyles.body, color: colors.ink, flex: 1 },
+  dot: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.md,
+    backgroundColor: colors.legacy.accentSoft,
+  },
+  benefitText: { ...textStyles.body, color: colors.legacy.ink, flex: 1 },
   actions: { gap: space.sm },
-});
+}));

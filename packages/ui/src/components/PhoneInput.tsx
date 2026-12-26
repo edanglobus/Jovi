@@ -1,9 +1,10 @@
 // Phone PhoneInput (B621): Input that writes a US number as 718-555-0142 while it is typed or pasted.
 // With `countries` the country's code stands before the number and opens the list of countries.
+
 import { joinPhone, splitPhone, typedPhone } from "@jovi/shared";
-import { tokens } from "@jovi/tokens";
 import { useState } from "react";
 import { I18nManager, Pressable, Text, View } from "react-native";
+import { useColors } from "../look";
 import { CountrySheet, type CountryWords } from "./CountrySheet";
 import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
@@ -70,6 +71,7 @@ function AnyCountry({ onChangeText, countries, value = "", ...props }: AnyCountr
 type CodeButtonProps = { code: string; label: string; disabled: boolean; onPress: () => void };
 
 function CodeButton({ code, label, disabled, onPress }: CodeButtonProps) {
+  const colors = useColors();
   // The chevron points to the start in right-to-left, so it turns the other way to point down.
   const turn = I18nManager.isRTL ? "-90deg" : "90deg";
   return (
@@ -83,7 +85,7 @@ function CodeButton({ code, label, disabled, onPress }: CodeButtonProps) {
     >
       <Text className="font-sans text-[16px] text-text-primary">{`+${code}`}</Text>
       <View aria-hidden style={{ transform: [{ rotate: turn }] }}>
-        <Icon name="chevron-forward" size={16} color={tokens.color.semantic.fg.icon} />
+        <Icon name="chevron-forward" size={16} color={colors.fg.icon} />
       </View>
     </Pressable>
   );

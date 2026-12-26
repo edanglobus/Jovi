@@ -1,7 +1,14 @@
 // The Today tab (B352, design/v4/ux-review/phone-owner-today.png and phone-tech-today.png): one scroll of
 // the parts the person has. Which ones, in what order, is in ../today.ts.
+import { useStreet } from "../../appearance";
 import { useSignedIn } from "../../auth";
-import { BusinessBoard, boardBusinesses, GetStartedCard, useBoards } from "../../board";
+import {
+  BusinessBoard,
+  boardBusinesses,
+  GetStartedCard,
+  useBoards,
+  useMayShowGetStarted,
+} from "../../board";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
 import { StartBusinessCard } from "../../set-up";
 import { BusinessesLeftOutNotice, TabScreen, useBusinessNames } from "../../shell";
@@ -17,7 +24,7 @@ import {
   useTechDay,
   useTodayOffers,
 } from "../../tech-job";
-import { type TodayPart, todayLine, todayParts } from "../today";
+import { streetJobs, type TodayPart, todayLine, todayParts } from "../today";
 
 export function TodayScreen() {
   const signedIn = useSignedIn();
@@ -32,6 +39,19 @@ export function TodayScreen() {
   const hasNextJob = Boolean(day?.next) || problem !== null;
   const parts = todayParts(businesses, { hasNextJob });
   const isInNone = Object.keys(businesses).length === 0;
+
+  // Read at each draw, as the phone may travel; `useBoards` draws again at the front.
+  const now = new Date();
+  const boardsRead = boards.map(({ board }) => board);
+  const hasProblem =
+    problem !== null ||
+    offers.problem !== null ||
+    boards.some(({ state }) => state === "failed" || state === "offline");
+  const backdrop = useStreet({
+    hour: now.getHours(),
+    jobs: streetJobs({ now, businesses, boards: boardsRead, schedule, hasProblem }),
+    hasMascot: useMayShowGetStarted(boards.map(({ businessId }) => businessId)),
+  });
 
   const partOf = (part: TodayPart) => {
     switch (part.kind) {
@@ -72,14 +92,14 @@ export function TodayScreen() {
       <TabScreen
         tab="today"
         subtitle={todayLine({
-          now: new Date(),
-          // Read at each draw, as the phone may travel; `useBoards` draws again at the front.
+          now,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          boards: boards.map(({ board }) => board),
+          boards: boardsRead,
           schedule,
         })}
         notice={<BusinessesLeftOutNotice />}
         scroll={parts.length > 0 || isInNone}
+        backdrop={backdrop}
       >
         {parts.length > 0 ? (
           <>
