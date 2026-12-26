@@ -67,7 +67,9 @@ afterEach(async () => {
 describe("address, price, notes and Urgent on the phone's Edit job", () => {
   it("Given a job, then they show what is saved, and typing or picking says what changed", async () => {
     const page = await show();
-    const shown = ["Address", "Price", "Notes for the tech"].map((one) => page.field(one)?.value);
+    const shown = ["Address", "Price", "Description (optional)"].map(
+      (one) => page.field(one)?.value,
+    );
     await page.type("Address", "9 oak");
     pick.onPick({ street: "9 Oak Ave", placeId: "p9" });
     await page.type("Price", "150");
@@ -87,7 +89,7 @@ describe("address, price, notes and Urgent on the phone's Edit job", () => {
 
     expect(said).toBe("Enter an amount");
     expect(hidden.field("Address")).toBeUndefined();
-    expect(hidden.field("Notes for the tech")).toBeUndefined();
+    expect(hidden.field("Description (optional)")).toBeUndefined();
     expect(hidden.field("Price")?.value).toBe("130");
   });
 });
@@ -127,11 +129,13 @@ describe("Edit job on the phone, the whole page", () => {
 
   it("Given a saved job, then the page shows its address, price, notes and Urgent; given all change, then those are sent and the page closes", async () => {
     const { api, page } = await openPage(() => good({ job: {}, techNotified: false }));
-    const shown = ["Address", "Price", "Notes for the tech"].map((one) => page.field(one)?.value);
+    const shown = ["Address", "Price", "Description (optional)"].map(
+      (one) => page.field(one)?.value,
+    );
     await page.type("Address", "9 oak");
     pick.onPick({ street: "9 Oak Ave", placeId: "p9" });
     await page.type("Price", "150.50");
-    await page.type("Notes for the tech", "");
+    await page.type("Description (optional)", "");
     const [urgent] = page.parts("Checkbox");
     (urgent?.onCheckedChange as ((on: boolean) => void) | undefined)?.(true);
     await page.pick("Referral");
@@ -168,9 +172,9 @@ describe("Edit job on the phone, the whole page", () => {
     await page.type("Price", "150");
     await page.press("Save changes");
 
-    expect(["Address", "Price", "Notes for the tech"].map((one) => page.field(one)?.error)).toEqual(
-      ["Wrong address", "Wrong quotedPriceCents", "Wrong notes"],
-    );
+    expect(
+      ["Address", "Price", "Description (optional)"].map((one) => page.field(one)?.error),
+    ).toEqual(["Wrong address", "Wrong quotedPriceCents", "Wrong notes"]);
   });
 
   // Spec: agent-os/specs/2026-12-26-0900-tax-on-top, "Phone" (B720)

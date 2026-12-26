@@ -1,18 +1,9 @@
-// The part under "Add price, notes or source": what most calls don't need. Hide keeps what is typed.
+// The part under "Add price, email or source": what most calls don't need. Hide keeps what is typed.
 import { type LeadSource, leadSources } from "@jovi/shared";
-import {
-  Checkbox,
-  ChoiceChips,
-  DrawerMore,
-  DrawerNote,
-  DrawerPair,
-  Input,
-  Textarea,
-} from "@jovi/ui/web";
+import { Checkbox, ChoiceChips, DrawerMore, DrawerNote, DrawerPair, Input } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { draftLength, usualPrice } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { CustomFields } from "./CustomFields";
 import { LengthField } from "./LengthField";
 
 function PriceAndTax({ form }: { form: NewJobForm }) {
@@ -107,22 +98,10 @@ export function MorePart({ form }: { form: NewJobForm }) {
       title={t("newJob.more.title")}
       hideLabel={t("newJob.more.hide")}
     >
-      <CustomFields form={form} required={false} />
       <PriceAndTax form={form} />
       {shareLine === null ? null : <DrawerNote>{shareLine}</DrawerNote>}
       <Length form={form} />
       <AptAndEmail form={form} />
-      <div data-field="notes">
-        <Textarea
-          name="notes"
-          label={t("newJob.notes")}
-          placeholder={t("newJob.notes.placeholder")}
-          value={draft.notes}
-          onChange={(event) => form.setField("notes", event.target.value)}
-          error={errors.notes}
-          errorPath="notes"
-        />
-      </div>
       <div data-field="leadSource">
         <ChoiceChips<LeadSource>
           label={t("newJob.leadSource")}

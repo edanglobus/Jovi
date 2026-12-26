@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-24-0143-phone-insights (B461): what Insights, its four parts and the first jobs
 // show. One tech: tech-insights.test.ts. The reads: owner-reads.test.ts. Assumed door of insights.ts:
 //   insightsLookBack(businesses): its row in Look back, or null
-//   insightsAccess(businesses): { businessId, canAddJob, canCall } of the first business by id with
+//   insightsAccess(businesses): { businessId, canAddJob, canCall, canSeeCustomers } of the first business by id with
 //     `analytics.view_all`, or null
 //   insightsPage({ read, month, current, canOpen, canAddJob, now }), all the page shows. `read` is own-pay.ts's Read;
 //     month: the one asked, null for the running one; current: the running month once known
@@ -13,7 +13,10 @@
 //   partPage({ part, read, month, canOpen }): { month (its name), body }, body of kind "part" { stale, title, rows }
 //   A card has `title`, and `topic` when the title says something else. Chart props are packages/ui's
 import { monthChoices, type OwnerInsights } from "@jovi/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { fakeRoutes, good, leave, open, seen, start } from "../../../test/screen.fake";
+import InsightsRoute from "../../app/insights/index";
+import { returningValue } from "./fake-customers";
 import {
   blocksOf,
   CAR_KEY,
@@ -30,6 +33,26 @@ import {
 import { insightsAccess, insightsLookBack, insightsPage, partOf, partPage } from "./insights";
 import { myMonthLookBack } from "./my-month";
 
+// For the one test that opens the page; the others only call insights.ts.
+vi.mock("react", async () => (await import("../../../test/screen.fake")).react());
+vi.mock("react-native", async () => (await import("../../../test/screen.fake")).reactNative());
+vi.mock("react-native-safe-area-context", async () =>
+  (await import("../../../test/screen.fake")).safeArea(),
+);
+vi.mock("@tanstack/react-query", async () =>
+  (await import("../../../test/screen.fake")).reactQuery(),
+);
+vi.mock("@jovi/ui", async () => ({
+  ...(await import("../../../test/screen.fake")).ui(),
+  HeatGrid: "HeatGrid",
+  HeatLegend: "HeatLegend",
+  OutlineChart: "OutlineChart",
+}));
+vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
+vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
+vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
 const A = "0193b6a0-7c00-7000-8000-00000000000a";
 const B = "0193b6a0-7c00-7000-8000-00000000000b";
 const NOW = new Date("2026-12-22T18:00:00Z");
@@ -370,11 +393,39 @@ describe("Insights", () => {
     expect(words(part("got-away", odd))).toMatch(/9 jobs.*\$1,401.*\$1,501/s);
   });
 
-  it("Given Insights, then no row or words about customers to call again show", () => {
+  // Spec: agent-os/specs/2026-12-26-1610-phone-customers-back (B465).
+  it("Given Insights, then the four parts stay as they are, and customers to call again are in the card over them", async () => {
     const page = cards(december);
+    await start("2026-12-22T18:00:00.000Z");
+    seen.businesses = { [A]: ["analytics.view_all", "customer.view"] };
+    fakeRoutes({
+      getOwnerInsights: () => good(december),
+      getMoneyToActOn: () =>
+        good({
+          timeZone: "America/Chicago",
+          unpaid: { title: { kind: "nothing_unpaid" }, invoices: 0, totalCents: 0, ages: [] },
+          estimates: { title: { kind: "no_estimates" }, results: [] },
+        }),
+      getReturningCustomers: () => good(returningValue()),
+      listMembers: () => good({ members: [] }),
+    });
+
+    const shown = await open(InsightsRoute);
+    const groups = shown.parts("GroupCard").map(({ children }) => children);
+    const titles = shown.rows().map(({ title }) => title);
+    await leave();
+    vi.useRealTimers();
 
     expect(page.parts).toHaveLength(4);
     expect(words(page)).not.toMatch(/call again|past customers/i);
+    expect(groups).toHaveLength(2);
+    expect(titles.slice(-4)).toEqual(page.parts.map(({ title }) => title));
+    // Under Unpaid and Estimates; the techs stand between the card and the parts.
+    expect(titles.slice(0, 3)).toEqual([
+      "Nobody owes you money",
+      "No estimates sent yet",
+      "6 customers to call again",
+    ]);
   });
 });
 
@@ -636,14 +687,22 @@ describe("permissions", () => {
     }
   });
 
-  it("Given `analytics.view_all` only in the second business, then Insights, New job and Call are about that one", () => {
-    const other = ["job.create", "team.manage"];
+  it("Given `analytics.view_all` only in the second business, then Insights, New job, Call and customers are about that one", () => {
+    const other = ["job.create", "team.manage", "customer.view"];
 
     const second = insightsAccess({ [A]: other, [B]: ["analytics.view_all"] } as never);
-    const both = insightsAccess({ [B]: ["analytics.view_all"], [A]: OWNER } as never);
+    const both = insightsAccess({
+      [B]: ["analytics.view_all"],
+      [A]: [...OWNER, "customer.view"],
+    } as never);
 
-    expect(second).toEqual({ businessId: B, canAddJob: false, canCall: false });
-    expect(both).toEqual({ businessId: A, canAddJob: true, canCall: true });
+    expect(second).toEqual({
+      businessId: B,
+      canAddJob: false,
+      canCall: false,
+      canSeeCustomers: false,
+    });
+    expect(both).toEqual({ businessId: A, canAddJob: true, canCall: true, canSeeCustomers: true });
   });
 
   it("Given a tech with an employer, then My month and My week work as before, and Insights is not there", () => {

@@ -40,7 +40,7 @@ const made = () => bodyOf("createJob")?.taxBasisPoints;
 describe("Tax on New job", () => {
   it("Given a saved rate, when the part opens, then Tax starts with it, the part doesn't count as filled in, and the job is made with it", async () => {
     await openAsOwner();
-    expect(button("Add price, notes or source")).toBeDefined();
+    expect(button("Add price, email or source")).toBeDefined();
     await fillJob();
     await openMore();
     expect(shownIn("tax")).toBe("8.25%");

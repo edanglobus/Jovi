@@ -984,6 +984,8 @@ export {
   lastDayOf,
   type OwnerInsightTools,
   ownerInsightWords,
+  type ReturningCustomerTools,
+  returningCustomerWords,
   runningChart,
 } from "./insights";
 // Join link for an invite (B103 web, B38 phone).
@@ -1097,8 +1099,6 @@ export {
   hasMoreValue,
   isLastAddress,
   type MoreValues,
-  optionalFields,
-  requiredFields,
   shownJobTypes,
   type TypedFields,
   todayIn,

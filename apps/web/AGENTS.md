@@ -28,7 +28,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
   Limit: a key must come from code in `src/` that ran (then its word is there, whoever shows it), never from storage, the API or a package
-  (`packages/shared/src/insights/owner-insights.ts` is read too: its words load with Insights)
+  (`owner-insights.ts` and `returning-customers.ts` of `packages/shared/src/insights` are read too: name a new file of
+  words in the script, or the build stops)
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
@@ -365,7 +366,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   closing drops them
 - `src/features/new-job/`: New job (B380, `design/v4/side-panel/web-new-job.png`), the short form in the
   shared side panel, opened by the toolbar's button or `useOpenNewJob()`. Rows: Phone and Name, Address,
-  Job type (4 chips, then More) with its required fields, When, Who gets it; the rest is `MorePart`
+  Job type (4 chips, then More) with all its questions and the description (B750), When, Who gets it; the rest is `MorePart`
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
   - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with
