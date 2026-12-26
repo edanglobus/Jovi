@@ -6,13 +6,13 @@ No route, contract or table change. Rule: `2026-12-25-2300-owner-no-split`. Word
 
 An owner is `roleKey === "owner"` in that business, from `listMembers`.
 
-| Screen                           | Today                                    | New                                                                         |
-| -------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------- |
-| Phone, Owner job, Tech share row | "35% · default", opens the sheet         | "No split, the owner does it", doesn't open                                 |
-| Phone, Settings, Tech share      | "new invites and jobs the owner does"    | "When an owner does the job, there is no split." always, as on the web      |
-| Phone, a job type's share sheet  | "Edan 35% · Dani 35%"                    | Owners are left out: "Dani 35%"                                             |
-| Web, New job, under the price    | "Tech share 35% (business default)"      | "No split, the owner does it" when Create gives it to an owner              |
-| Help, "How is the money split…"  | doesn't name the owner's case            | Ends with "When an owner does the job, there is no split: all of it goes to the business." |
+| Screen                           | Today                                 | New                                                                                        |
+| -------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Phone, Owner job, Tech share row | "35% · default", opens the sheet      | "No split, the owner does it", doesn't open                                                |
+| Phone, Settings, Tech share      | "new invites and jobs the owner does" | "When an owner does the job, there is no split." always, as on the web                     |
+| Phone, a job type's share sheet  | "Edan 35% · Dani 35%"                 | Owners are left out: "Dani 35%"                                                            |
+| Web, New job, under the price    | "Tech share 35% (business default)"   | "No split, the owner does it" when Create gives it to an owner                             |
+| Help, "How is the money split…"  | doesn't name the owner's case         | Ends with "When an owner does the job, there is no split: all of it goes to the business." |
 
 - **Owner job** uses the web's rule: only a preview of 0% for a job with a tech asks the team. The key is under `ownerJobKey`,
   so every reload of the job reads it again
