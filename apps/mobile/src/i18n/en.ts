@@ -641,7 +641,7 @@ export const en = {
   // V0 sends one point per move, no tracking: the text says only that (needs-edan #169).
   "techJob.location.title": "Share your location while on a job",
   "techJob.location.body":
-    "When you tap “On the way” or “Arrived”, your business sees where you were at that moment. Nothing in between.",
+    "When you tap “On the way”, your business sees where you were at that moment or up to 15 seconds before. When you tap “Arrived”, it sees where you are. Nothing in between.",
   "techJob.location.onlyJobs": "Only during jobs",
   "techJob.location.onlyJobsBody": "Never off the clock",
   "techJob.location.turnOff": "You can turn it off",

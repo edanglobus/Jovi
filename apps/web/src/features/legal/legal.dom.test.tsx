@@ -361,6 +361,15 @@ describe("the facts (B325)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-2200-faster-on-my-way
+it("Given the Privacy page, then it says the place of On the way can be from up to 15 seconds before the tap", async () => {
+  await open("/privacy");
+
+  expect(words()).toContain(
+    "For On the way it can be where the phone was up to 15 seconds before the tap.",
+  );
+});
+
 describe("permissions (B325)", () => {
   it.each([
     ["an owner", OWNER, "owner"],

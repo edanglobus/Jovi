@@ -3,10 +3,23 @@
 // (no native module) a top-level import throws and the job screen would crash.
 import { requireOptionalNativeModule } from "expo";
 import type * as ExpoLocation from "expo-location";
-import { type PermissionStatus, type PhoneLocation, pickPhoneLocation } from "../status-point";
+import {
+  type PermissionStatus,
+  type PhoneLocation,
+  pickPhoneLocation,
+  type RawPoint,
+  RECENT_PLACE,
+  sinceConsent,
+} from "../status-point";
 
 const toStatus = (status: string): PermissionStatus =>
   status === "granted" || status === "denied" ? status : "undetermined";
+
+const toPoint = (coords: ExpoLocation.LocationObjectCoords): RawPoint => ({
+  lat: coords.latitude,
+  lng: coords.longitude,
+  accuracyMeters: coords.accuracy ?? undefined,
+});
 
 async function orUnavailable(ask: () => Promise<{ status: string }>): Promise<PermissionStatus> {
   try {
@@ -25,16 +38,17 @@ function expoAdapter(Location: typeof ExpoLocation): PhoneLocation {
       const { coords } = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
-      return {
-        lat: coords.latitude,
-        lng: coords.longitude,
-        accuracyMeters: coords.accuracy ?? undefined,
-      };
+      return toPoint(coords);
+    },
+    recent: async () => {
+      const last = await Location.getLastKnownPositionAsync(RECENT_PLACE);
+      return last && toPoint(last.coords);
     },
   };
 }
 
-export const phoneLocation: PhoneLocation = pickPhoneLocation(
-  requireOptionalNativeModule("ExpoLocation") !== null,
-  () => expoAdapter(require("expo-location") as typeof ExpoLocation),
+export const phoneLocation: PhoneLocation = sinceConsent(
+  pickPhoneLocation(requireOptionalNativeModule("ExpoLocation") !== null, () =>
+    expoAdapter(require("expo-location") as typeof ExpoLocation),
+  ),
 );

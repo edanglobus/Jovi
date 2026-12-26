@@ -221,7 +221,7 @@ describe("Location", () => {
     expect(page.words()).toEqual(
       expect.arrayContaining([
         TITLE,
-        "When you tap “On the way” or “Arrived”, your business sees where you were at that moment. Nothing in between.",
+        "When you tap “On the way”, your business sees where you were at that moment or up to 15 seconds before. When you tap “Arrived”, it sees where you are. Nothing in between.",
         "Only during jobs",
         "Never off the clock",
         "You can turn it off",

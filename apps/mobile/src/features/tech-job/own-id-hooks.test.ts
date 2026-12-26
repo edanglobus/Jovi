@@ -44,7 +44,7 @@ vi.mock("react", () => {
   };
   return {
     useState,
-    useRef: (first: unknown) => useState({ current: first })[0],
+    useRef: (first: unknown) => useState({ recent: async () => null, current: first })[0],
     useCallback: (run: unknown) => run,
     useEffect: (run: () => void) => run(),
     useSyncExternalStore: (_: unknown, snapshot: () => unknown) => snapshot(),
@@ -104,6 +104,7 @@ vi.mock("../shell", () => ({
 vi.mock("./hooks/phone-location", () => ({
   phoneLocation: {
     status: async () => (seen.location ? "granted" : "unavailable"),
+    recent: async () => null,
     current: async () => seen.location,
   },
 }));

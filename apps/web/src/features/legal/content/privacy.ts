@@ -38,7 +38,7 @@ export const privacyText: LegalText = (facts) => ({
     {
       title: "Location",
       blocks: [
-        "If a tech allows it, the phone's location is saved with the job at two moments: when they tap On the way and when they tap Arrived. When a tech opens a job offer, the phone may also send its location to show how far the job is. That one is not saved. We never read location in the background. A tech can say no, or turn it off in the phone's settings, and still use the app.",
+        "If a tech allows it, the phone's location is saved with the job at two moments: when they tap On the way and when they tap Arrived. For On the way it can be where the phone was up to 15 seconds before the tap. When a tech opens a job offer, the phone may also send its location to show how far the job is. That one is not saved. We never read location in the background. A tech can say no, or turn it off in the phone's settings, and still use the app.",
       ],
     },
     {

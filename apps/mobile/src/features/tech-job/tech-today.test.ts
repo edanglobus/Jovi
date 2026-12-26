@@ -107,6 +107,7 @@ describe("offers", () => {
         did.push("ask");
         return status;
       },
+      recent: async () => null,
       current: async () => {
         did.push("read");
         return { lat: 30.5, lng: -97.7 };
@@ -152,6 +153,7 @@ describe("offers", () => {
     const phone: PhoneLocation = {
       status: async () => "granted",
       ask: async () => "granted",
+      recent: async () => null,
       current: async () => ({ lat: 30.5, lng: -97.7 }),
     };
     const measureOf = () => async () => {
@@ -365,6 +367,7 @@ describe("On my way", () => {
     const phone: PhoneLocation = {
       status: async () => "undetermined",
       ask: async () => "denied",
+      recent: async () => null,
       current: async () => null,
     };
     const card = read("./components/NextJobCard.tsx");
