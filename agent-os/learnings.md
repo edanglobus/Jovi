@@ -1430,3 +1430,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2026-12-26 [mobile] (#961) a check drawn only while it is open can be closed by the late answer of the one before it -> a part that calls back after an await first asks if it is still shown (`MarkPaidCheck`)
 - 2026-12-26 [api] (#963) a key added to a route that installed apps already call can't be required -> `idempotent: "optional"` in the contract; no key works as before
 - 2026-12-26 [api] (#963) the request hash depends on list order, so the same techs in another order were "another request" -> sort id lists before hashing and before picking the app's key
+- 2026-12-26 [api] (B717) `onceAsCaller` stores what `work` returns, and an erase only clears answers that hold the customer's or a job's id -> return ids from `work` and read the thing after it, never a name or an address
+- 2026-12-26 [security] (B717) a link that never changes and "days since the last send" together open old links again -> put the hash of the address it went to in the token, as estimates do (B533)
