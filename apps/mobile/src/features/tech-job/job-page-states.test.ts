@@ -288,6 +288,17 @@ describe("Location", () => {
     expect(kit).toEqual([]);
   });
 
+  it("Given the app has location off (B801), when On my way is tapped for the first time, then no question shows and the job moves with no point", async () => {
+    phone.status = "unavailable";
+    const { page, api } = await openJob();
+
+    await page.press("On my way");
+
+    expect(page.words()).not.toContain(TITLE);
+    expect(page.words()).not.toContain("Location is off");
+    expect(api.asked("moveJobStatus").map(({ body }) => body)).toEqual([NO_POINT]);
+  });
+
   it("Given Continue on its way, then Not now can't be pressed", async () => {
     phone.status = "undetermined";
     const dialog = held();

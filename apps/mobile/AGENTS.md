@@ -257,6 +257,7 @@ npx expo-doctor              # diagnose dependency and config issues
 - A plain `.ts` file (tested in node) may use another feature only through a door with no
   screens: a door that exports a screen pulls in React Native, which vitest can't load. Shared
   New job and Edit job helpers live in `features/job-time` for this (B273)
+- Location is off for everyone (`IS_LOCATION_ON` in `tech-job/status-point.ts`, B801): nothing asks for it or reads it
 - Push goes through the `PushDevice` port in `features/notifications` (`expo-push-device.ts`,
   expo-notifications and expo-device; `fake-push-device.ts` in tests). Only the explainer asks
   the phone (F17); `usePushSignUp` in the tabs layout saves the token, kept in memory only and
