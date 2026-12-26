@@ -60,17 +60,21 @@ select results_eq(
   $$ values ('model', true, '["Make"]'::jsonb) $$,
   'Given a job uses the type, when its questions are changed, then a new version is made and the job still shows its old questions and answers');
 select results_eq(
-  $$ select unused #>> '{job_type,fields,0,key}', unused #>> '{job_type,id}' from answers $$,
-  $$ values ('size', pg_temp.id('e01')::text) $$,
-  'Given no job uses it, then the type changes in place');
+  $$ select unused #>> '{job_type,fields,0,key}', unused #>> '{job_type,id}' <> pg_temp.id('e01')::text from answers $$,
+  $$ values ('size', true) $$,
+  'Given no job uses it yet, then a new version is made too, so a job on its way with the old questions is refused');
 create temp table written as
-  select count(*) from audit.log where row_id = pg_temp.id('e01');
+  select count(*) from audit.log where table_name = 'jobs.job_types';
 select pg_temp.as_caller(pg_temp.id('a00'));
 create temp table again as
-  select pg_temp.edit('e01', '[{"key": "size", "label": "Size", "type": "number", "required": true}]') as answer;
+  select jobs.edit_job_type(pg_temp.id('0a0'), (added #>> '{job_type,id}')::uuid,
+                            jsonb_build_object('fields', added #> '{job_type,fields}'))
+           = jsonb_set(added, '{outcome}', '"edited"') as is_same
+    from answers;
 reset role;
-select is(
-  (select count(*) from audit.log where row_id = pg_temp.id('e01')), (select count from written),
+select results_eq(
+  $$ select is_same, (select count(*) from audit.log where table_name = 'jobs.job_types') from again $$,
+  $$ select true, count from written $$,
   'Given the same questions, then nothing is written');
 select results_eq(
   $$ select added #>> '{job_type,fields,0,key}', plain #> '{job_type,fields}' from answers $$,

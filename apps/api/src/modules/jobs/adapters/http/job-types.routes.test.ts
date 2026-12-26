@@ -407,6 +407,20 @@ describe("the questions of a job type", () => {
     expect(JSON.parse(String(writes()[0]?.params[2]))).toEqual({ fields });
   });
 
+  it("Given a key the job type doesn't have, when it is sent, then it is refused with `validation_failed` at that question", async () => {
+    const { edit, add, writes } = manageSetup();
+    const invented = { ...color, key: "constructor" };
+
+    const edited = await edit(USED_TYPE, { fields: [carLockout.fields[0], invented] });
+    const added = await add({ fields: [invented] });
+    const gone = await edit(GONE_TYPE, { fields: [invented] });
+
+    expect([edited.status, added.status, gone.status]).toEqual([400, 400, 404]);
+    expect((await errorOf(edited)).details?.map(({ path }) => path)).toEqual(["fields.1.key"]);
+    expect((await errorOf(added)).details?.map(({ path }) => path)).toEqual(["fields.0.key"]);
+    expect(writes()).toEqual([]);
+  });
+
   it("Given a new job type with questions, when it is added, then they are saved with it", async () => {
     const { add } = manageSetup();
 

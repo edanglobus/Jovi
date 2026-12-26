@@ -45,8 +45,8 @@ revoke execute on function jobs.add_job_type(uuid, text, text, integer, integer,
 grant execute on function jobs.add_job_type(uuid, text, text, integer, integer, integer, jsonb)
   to jovi_api;
 
--- From 20261220190000_job_type_percent.sql, now with `fields` among the changes: a type jobs use gets a
--- new version, so those jobs keep the questions they answered. Same values: nothing written.
+-- From 20261220190000_job_type_percent.sql, now with `fields` among the changes: they always make a
+-- new version, so jobs keep the questions they answered. Same values: nothing written.
 -- Answers {outcome}: edited {job_type} | not_found | name_taken | price_range_invalid.
 create or replace function jobs.edit_job_type(business uuid, job_type uuid, changes jsonb)
 returns jsonb
@@ -95,11 +95,13 @@ begin
     return jsonb_build_object('outcome', 'edited', 'job_type', jobs.job_type_answer(current));
   end if;
 
-  if not exists (select 1 from jobs.jobs j
-                  where j.business_id = edit_job_type.business and j.job_type_id = current.id) then
+  -- Other questions always make a new version: a job on its way was checked against the old ones.
+  if wanted.fields = current.fields
+     and not exists (select 1 from jobs.jobs j
+                      where j.business_id = edit_job_type.business and j.job_type_id = current.id) then
     update jobs.job_types t
        set name = wanted.name, price_min_cents = wanted.price_min_cents,
-           price_max_cents = wanted.price_max_cents, fields = wanted.fields
+           price_max_cents = wanted.price_max_cents
      where t.id = current.id
     returning * into saved;
     return jsonb_build_object('outcome', 'edited', 'job_type', jobs.job_type_answer(saved));

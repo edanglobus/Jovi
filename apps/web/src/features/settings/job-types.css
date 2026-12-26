@@ -279,7 +279,8 @@
   padding: 4px 16px 16px;
 }
 
-.job-type-add-question {
+.job-type-add-question,
+.job-type-remove-question {
   justify-self: start;
 }
 

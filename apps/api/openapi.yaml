@@ -6428,8 +6428,9 @@ paths:
             validation_failed: A field is missing or wrong; details names each one
 
 
-            validation_failed: No field to change, a field is wrong, or the new min price is above
-            the max price (sent or stored; path priceMinCents)
+            validation_failed: No field to change, a field is wrong, a question's key is not one the
+            job type has (path fields.N.key), or the new min price is above the max price (sent or
+            stored; path priceMinCents)
           content:
             application/json:
               schema:

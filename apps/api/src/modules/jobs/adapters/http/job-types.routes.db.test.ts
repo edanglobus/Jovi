@@ -328,7 +328,9 @@ describe("a job type's questions, on the real database", () => {
     });
 
     expect([added.status, edited.status]).toEqual([201, 200]);
-    const saved = (await types(s)).find((one) => one.id === jobType.id);
+    const { id } = ((await edited.json()) as Answer).jobType;
+    const saved = (await types(s)).find((one) => one.id === id);
+    expect(id).not.toBe(jobType.id);
     expect(saved?.fields).toEqual([
       { key: "has_power", ...fields[0] },
       { ...fields[1], key: "door_size" },

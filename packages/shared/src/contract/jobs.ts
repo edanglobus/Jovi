@@ -845,6 +845,15 @@ const fieldsInput = z
     });
   });
 
+const newFieldsInput = fieldsInput.superRefine((fields, context) => {
+  fields.forEach(({ key }, at) => {
+    if (key !== undefined) {
+      const message = "A new job type has no saved question";
+      context.addIssue({ code: "custom", message, path: [at, "key"] });
+    }
+  });
+});
+
 const jobTypeNameTaken = {
   status: 409,
   code: "job_type_name_taken",
@@ -872,7 +881,7 @@ export const addJobType = defineRoute({
       durationMinutes: z.int().min(5).max(1440),
       priceMinCents: jobTypePrice,
       priceMaxCents: jobTypePrice,
-      fields: fieldsInput
+      fields: newFieldsInput
         .optional()
         .describe("The questions New job asks for it, in order; leave out for none"),
     })
@@ -930,7 +939,7 @@ export const editJobType = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "No field to change, a field is wrong, or the new min price is above the max price (sent or stored; path priceMinCents)",
+      when: "No field to change, a field is wrong, a question's key is not one the job type has (path fields.N.key), or the new min price is above the max price (sent or stored; path priceMinCents)",
     },
     jobTypeNotFound,
     jobTypeNameTaken,

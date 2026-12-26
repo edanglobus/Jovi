@@ -74,7 +74,11 @@ export function QuestionFields({
                 question={question}
                 line={lines[id]}
                 disabled={disabled}
-                onChange={(change) => onChange(withQuestion(questions, id, change))}
+                onChange={(change) => {
+                  // Open by its problem only: it stays open once that is fixed.
+                  setOpenId(id);
+                  onChange(withQuestion(questions, id, change));
+                }}
                 onRemove={() => onChange(withoutQuestion(questions, id))}
               />
             ) : null}

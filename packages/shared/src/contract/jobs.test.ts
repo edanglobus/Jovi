@@ -940,9 +940,13 @@ describe("job type contracts", () => {
     ];
 
     for (const [fields, path] of cases) {
-      expect(pathsOf(addJobType.body.safeParse({ ...added, fields }))).toEqual([path]);
+      expect(pathsOf(addJobType.body.safeParse({ ...added, fields }))).toContain(path);
       expect(pathsOf(editJobType.body.safeParse({ businessId: BUSINESS, fields }))).toEqual([path]);
     }
+    const saved = [ask("Make", { key: "make" })];
+    expect(pathsOf(addJobType.body.safeParse({ ...added, fields: saved }))).toEqual([
+      "fields.0.key",
+    ]);
     const ten = editJobType.body.safeParse({ businessId: BUSINESS, fields: eleven.slice(1) });
     expect(ten.success).toBe(true);
     expect(editJobType.body.safeParse({ businessId: BUSINESS, fields: [] }).success).toBe(true);

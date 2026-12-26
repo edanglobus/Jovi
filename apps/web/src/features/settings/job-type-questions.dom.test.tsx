@@ -126,6 +126,13 @@ describe("What to ask (B751)", () => {
 
       expect(lineUnder(question())).toContain(line);
       expect(writes()).toEqual([]);
+
+      await type(question(), "Model");
+      expect(question().value).toBe("Model");
+      await save();
+      expect(sent("editJobType")).toEqual([
+        [BRAND, { label: "Model", type: "text", required: false }],
+      ]);
     },
   );
 

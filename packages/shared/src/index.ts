@@ -1045,7 +1045,6 @@ export {
   jobEditExtraProblems,
   jobEditExtras,
 } from "./job-edit";
-// A job type's checks and its save (B582, moved down from the web).
 export {
   type AnswerKind,
   answerKinds,
@@ -1057,6 +1056,7 @@ export {
   withoutQuestion,
   withQuestion,
 } from "./job-type-questions";
+// A job type's checks and its save (B582, moved down from the web).
 export {
   type JobTypeLineCode,
   type JobTypeLines,

@@ -73,7 +73,11 @@ export function JobTypeQuestions({
                     question={question}
                     line={lines[id]}
                     busy={busy}
-                    onChange={(change) => onChange(withQuestion(questions, id, change))}
+                    onChange={(change) => {
+                      // Open by its problem only: it stays open once that is fixed.
+                      setOpenId(id);
+                      onChange(withQuestion(questions, id, change));
+                    }}
                     onRemove={() => remove(id)}
                   />
                 ) : null}
@@ -142,7 +146,7 @@ function OpenQuestion({
         disabled={busy}
         onCheckedChange={(isRequired) => onChange({ required: isRequired })}
       />
-      <TextLink align="start" disabled={busy} onClick={onRemove}>
+      <TextLink className="job-type-remove-question" disabled={busy} onClick={onRemove}>
         {t("settings.jobTypes.removeQuestion")}
       </TextLink>
     </div>

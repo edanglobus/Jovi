@@ -134,6 +134,13 @@ describe("What to ask (B751)", () => {
 
       expect(question(page)?.error).toBe(line);
       expect(api.writes).toEqual([]);
+
+      await write(page, "Model");
+      expect(question(page)?.value).toBe("Model");
+      await sheet.save();
+      expect(sent("editJobType")).toEqual([
+        [BRAND, { label: "Model", type: "text", required: false }],
+      ]);
     },
   );
 

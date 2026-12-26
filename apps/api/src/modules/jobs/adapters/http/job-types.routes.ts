@@ -67,7 +67,7 @@ export function mountJobTypesRoutes(app: Hono<AppEnv>, deps: JobTypesRouteDeps) 
     assertCan(caller, body.businessId, "business.manage");
     const result = await deps.editJobType(caller.userId, { ...body, jobTypeId: params.jobTypeId });
     if (result.ok) return { jobType: result.value };
-    switch (result.error) {
+    switch (result.error.code) {
       case "not_found":
         throw typeNotFound();
       case "name_taken":
@@ -76,6 +76,13 @@ export function mountJobTypesRoutes(app: Hono<AppEnv>, deps: JobTypesRouteDeps) 
         // The sent min is above the stored max, or the other way round.
         throw validationFailed([
           { path: "priceMinCents", message: "Min price is above max price" },
+        ]);
+      case "unknown_question":
+        throw validationFailed([
+          {
+            path: `fields.${result.error.at}.key`,
+            message: "The job type has no question with this key",
+          },
         ]);
     }
   });
