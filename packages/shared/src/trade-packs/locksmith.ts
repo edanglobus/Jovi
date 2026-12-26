@@ -1,19 +1,19 @@
-// Locksmith pack. Durations are starting guesses; prices are left to the owner.
+// Locksmith pack. Its questions are optional, so none stops a job (B750); the owner may change that. Durations are starting guesses; prices are left to the owner.
 // Spec: agent-os/specs/2026-12-13-1900-owner-onboarding
 import { otherJobType } from "./job-type";
 import type { TradePack } from "./pack-schema";
 import type { FieldDefinition } from "./schema";
 
 const vehicle: FieldDefinition[] = [
-  { key: "vehicle_make", label: "Vehicle make", type: "text", required: true },
-  { key: "vehicle_model", label: "Vehicle model", type: "text", required: true },
+  { key: "vehicle_make", label: "Vehicle make", type: "text", required: false },
+  { key: "vehicle_model", label: "Vehicle model", type: "text", required: false },
   { key: "vehicle_year", label: "Vehicle year", type: "number", required: false },
 ];
 const lockCount: FieldDefinition = {
   key: "lock_count",
   label: "Number of locks",
   type: "number",
-  required: true,
+  required: false,
 };
 const noPrice = { priceMinCents: null, priceMaxCents: null };
 

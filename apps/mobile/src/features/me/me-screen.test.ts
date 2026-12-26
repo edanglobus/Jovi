@@ -13,6 +13,9 @@ vi.mock("@tanstack/react-query", async () =>
   (await import("../../../test/screen.fake")).reactQuery(),
 );
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
+vi.mock("expo-secure-store", async () =>
+  (await import("../../../test/screen.fake")).expoSecureStore(),
+);
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
@@ -58,7 +61,7 @@ afterEach(async () => {
 });
 
 describe("Me", () => {
-  it('Given an owner, then Me shows the businesses, "Your account" with Account, Notifications and Notification settings, Help, Customers and Sign out, in that order', async () => {
+  it('Given an owner, then Me shows the businesses, "Your account" with Account, Notifications, Notification settings and Appearance (B675), Help, Customers and Sign out, in that order', async () => {
     const order = [
       "Bright Home",
       "Fast Fix",
@@ -66,6 +69,7 @@ describe("Me", () => {
       "Account",
       "Notifications",
       "Notification settings",
+      "Appearance",
       "Join a team",
       "Help",
       "Customers",
@@ -87,6 +91,7 @@ describe("Me", () => {
     ["Account", "/login-security"],
     ["Notifications", "/notifications"],
     ["Notification settings", "/notifications/settings"],
+    ["Appearance", "/appearance"],
     ["Join a team", "/join?paste=1"],
     ["Help", "/help"],
     ["Customers", "/customers"],
@@ -139,6 +144,7 @@ describe("Permissions", () => {
       "Account",
       "Notifications",
       "Notification settings",
+      "Appearance",
       "Join a team",
       "Help",
     ]);

@@ -19,6 +19,7 @@ api = {
   max_instances       = 1
   log_level           = "debug"
   sms_provider        = "fake"
+  push_provider       = "expo" # B326: Apple's push key is in the Expo project
   deletion_protection = false
   # The web's API base and email links (B125). Same origin as the web (ADR 0021).
   public_api_url = "https://dev.servlex.app"
@@ -38,8 +39,8 @@ api = {
     EMAIL_LINK_SECRET          = "email-link-secret"
     GOOGLE_MAPS_API_KEY        = "google-maps-api-key"
     EMAIL_API_KEY              = "email-api-key"
-    # SENTRY_DSN        = "sentry-dsn"        (no value yet)
-    # EXPO_ACCESS_TOKEN = "expo-access-token" (B326 adds the value)
+    EXPO_ACCESS_TOKEN          = "expo-access-token"
+    # SENTRY_DSN = "sentry-dsn" (no value yet)
   }
 }
 

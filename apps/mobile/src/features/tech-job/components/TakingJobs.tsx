@@ -1,7 +1,7 @@
 // "While you wait" on a tech's Today (B352, design/v4/empty-states/phone-tech-today.png): one switch
 // per business for new job offers. It waits for the API's answer.
 import { tokens } from "@jovi/shared";
-import { FormNote, GroupCard } from "@jovi/ui";
+import { FormNote, GroupCard, useColors } from "@jovi/ui";
 import { StyleSheet, Switch, View } from "react-native";
 import { t } from "../../../i18n";
 import { CheckRow } from "../../shell";
@@ -21,6 +21,7 @@ export function TakingJobs(props: { hasOffer: boolean; hasNextJob: boolean }) {
 }
 
 function Row({ row: { businessId, title, on } }: { row: TakingRow }) {
+  const colors = useColors();
   const { sending, failed, press } = useTakingSwitch(businessId);
   return (
     <View>
@@ -35,8 +36,8 @@ function Row({ row: { businessId, title, on } }: { row: TakingRow }) {
             disabled={sending}
             onValueChange={press}
             trackColor={{
-              true: tokens.color.semantic.status.success,
-              false: tokens.color.semantic.border.strong,
+              true: colors.status.success,
+              false: colors.border.strong,
             }}
           />
         }

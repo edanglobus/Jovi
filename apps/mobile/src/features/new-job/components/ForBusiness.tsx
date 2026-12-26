@@ -1,8 +1,8 @@
 // Who a tech's job is for (B436, design/v4/tech-accounts/phone-add-job-pick.png): a card per business, the
 // picked one with Change, or the only one by name.
-import { Button, colors, FormNote, GroupCard, ListRow, space, textStyles } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, space, textStyles, themed } from "@jovi/ui";
 import { type ReactNode, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { OwnJobForm } from "../hooks/use-own-job";
 import { businessesLine } from "../own-job";
@@ -10,6 +10,7 @@ import { businessesLine } from "../own-job";
 type Fields = Pick<OwnJobForm, "business" | "businesses" | "pickBusiness">;
 
 export function ForBusiness({ form }: { form: Fields }) {
+  const styles = useStyles();
   const { business, businesses, pickBusiness } = form;
   const { list = [], state, readAgain } = businesses;
   const [isChanging, setChanging] = useState(false);
@@ -81,6 +82,7 @@ function Part({
   isChoice?: boolean;
   children: ReactNode;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.part} {...(isChoice && { role: "radiogroup", "aria-label": label })}>
       <Text style={styles.label}>{label}</Text>
@@ -89,8 +91,8 @@ function Part({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   part: { gap: space.sm },
-  label: { ...textStyles.subhead, color: colors.inkMuted },
+  label: { ...textStyles.subhead, color: colors.legacy.inkMuted },
   start: { alignSelf: "flex-start" },
-});
+}));

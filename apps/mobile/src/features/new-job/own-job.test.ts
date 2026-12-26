@@ -184,7 +184,7 @@ describe("who is it for", () => {
   it("Given a pick, when another business is picked, then phone, name, address, price, notes and email stay, and job type and custom fields go", async () => {
     const screen = await openSheet();
     await fillJob(screen);
-    await screen.press("Add price or notes");
+    await screen.press("Add price or email");
     await screen.type(t("newJob.price"), "185");
     await screen.type(t("newJob.notes"), "Dog in the yard");
     await screen.type(t("newJob.email.label"), "sarah@example.com");
@@ -277,7 +277,7 @@ describe("the form", () => {
     await screen.press(BRIGHT);
     const closed = screen.words();
 
-    await screen.press("Add price or notes");
+    await screen.press("Add price or email");
 
     const order = places(closed, [
       BRIGHT,
@@ -285,8 +285,9 @@ describe("the form", () => {
       "Name",
       "Address",
       t("newJob.jobType"),
+      t("newJob.notes"),
       t("newJob.when"),
-      "Add price or notes",
+      "Add price or email",
     ]);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -325,7 +326,7 @@ describe("the form", () => {
     await vi.advanceTimersByTimeAsync(400);
     await screen.settle();
     await screen.press("12 Oak St, Austin, TX");
-    await screen.press("Add price or notes");
+    await screen.press("Add price or email");
     await screen.type(t("newJob.price"), "$185.50");
     await screen.press(t("newJob.when.today"));
     await fake.pickTime(screen, "today", 17, 15);
@@ -551,7 +552,7 @@ describe("permissions", () => {
     }
     const screen = await openSheet();
     await fillJob(screen);
-    await screen.press("Add price or notes");
+    await screen.press("Add price or email");
     await screen.type(t("newJob.notes"), "Dog in the yard");
 
     fake.queue("addOwnJob", offline, refused(500, "internal", "Something went wrong"));
@@ -601,6 +602,22 @@ describe("the pick by itself", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-26-2000-job-type-questions (B750)
+describe("a job type's questions", () => {
+  it('Given an optional question, then its label says "(optional)"; given a required one, then it does not', async () => {
+    const screen = await openSheet();
+    await screen.press(BRIGHT);
+
+    await screen.press("Lockout");
+
+    const labels = ["Door", "Door (optional)", "Floors", "Floors (optional)"];
+    expect(labels.filter((label) => screen.words().includes(label))).toEqual([
+      "Door",
+      "Floors (optional)",
+    ]);
+  });
+});
+
 describe("new job stays", () => {
   it("Given an owner, then New job has the same rows, words and request body as before", async () => {
     fake.signIn(DANI, { [A]: OWNS });
@@ -632,6 +649,7 @@ describe("new job stays", () => {
       "Name",
       "Address",
       t("newJob.jobType"),
+      t("newJob.notes"),
       t("newJob.when"),
       en["newJob.more.add"],
     ]);
@@ -641,7 +659,6 @@ describe("new job stays", () => {
       t("newJob.price"),
       t("newJob.aptNote"),
       t("newJob.email.label"),
-      t("newJob.notes"),
       t("newJob.source"),
       t("newJob.urgent"),
     ]);

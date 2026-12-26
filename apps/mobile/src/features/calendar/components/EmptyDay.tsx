@@ -1,9 +1,9 @@
 // A day with no jobs (design/v4/empty-states/phone-calendar.png): what to do, then the hours. A free one opens
 // New job then.
 import { tokens } from "@jovi/shared";
-import { EmptyRow, GroupCard } from "@jovi/ui";
+import { EmptyRow, GroupCard, themed } from "@jovi/ui";
 import type { Href } from "expo-router";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { t } from "../../../i18n";
 import type { emptyDay, FreeHour } from "../day-list";
 import { newJobParams } from "../slot";
@@ -38,6 +38,7 @@ function Hour({
   hour: FreeHour;
   onOpen: (route: Href) => void;
 }) {
+  const styles = useStyles();
   const { fontScale } = useWindowDimensions();
   const column = { minWidth: LABEL * fontScale };
   const words = (
@@ -63,9 +64,8 @@ function Hour({
 
 /** "10 AM" at normal text. */
 const LABEL = 54;
-const { bg, border, text } = tokens.color.semantic;
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   hour: {
     flexDirection: "row",
     alignItems: "center",
@@ -73,9 +73,9 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: tokens.radius.control,
   },
-  pressed: { backgroundColor: bg.selected },
+  pressed: { backgroundColor: colors.bg.selected },
   column: { alignItems: "flex-end" },
-  label: { ...tokens.text.bodySmall, color: text.quaternary },
-  free: { color: text.secondary },
-  line: { flex: 1, height: 1, backgroundColor: border.default },
-});
+  label: { ...tokens.text.bodySmall, color: colors.text.quaternary },
+  free: { color: colors.text.secondary },
+  line: { flex: 1, height: 1, backgroundColor: colors.border.default },
+}));

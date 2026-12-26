@@ -41,5 +41,5 @@ Build order with dependencies: `backlog.md` (used by the `autopilot` skill).
 
 - Card payments by link with auto split; advanced inventory (suppliers, purchase orders)
 - Dispatcher role; profit analytics, vehicle costs; live tech map
-- Job transfer between businesses with commission
+- Job transfer between businesses: the first version moved to the pilot (B661, Edan 2026-12-26)
 - Google Calendar sync, QuickBooks export, public API and webhooks; Israel market

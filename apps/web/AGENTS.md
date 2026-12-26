@@ -366,7 +366,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   closing drops them
 - `src/features/new-job/`: New job (B380, `design/v4/side-panel/web-new-job.png`), the short form in the
   shared side panel, opened by the toolbar's button or `useOpenNewJob()`. Rows: Phone and Name, Address,
-  Job type (4 chips, then More) with its required fields, When, Who gets it; the rest is `MorePart`
+  Job type (4 chips, then More) with all its questions and the description (B750), When, Who gets it; the rest is `MorePart`
   - `NewJobForm.tsx` is a file of its own: the shell asks for it 1.5 s after it shows
     (`components/NewJobLoader.tsx`). A test that opens New job needs `beforeAll(loadNewJob)`
   - Who is free (B501): one `sendOffers`, the API skips who can't get it. Now: the ids on screen with

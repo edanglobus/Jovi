@@ -2,19 +2,20 @@
 import {
   Button,
   Card,
-  colors,
   IconButton,
   ProgressBar,
   StepRow,
   space,
   textStyles,
+  themed,
 } from "@jovi/ui";
 import { type Href, router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { MascotPeek } from "../../brand";
 import { useGetStarted } from "../hooks/use-get-started";
 
 export function GetStartedCard({ businessId }: { businessId: string }) {
+  const styles = useStyles();
   const { card, failed, hiding, hide } = useGetStarted(businessId);
   if (!card) return null;
   return (
@@ -68,13 +69,13 @@ export function GetStartedCard({ businessId }: { businessId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   head: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
   words: { flex: 1, gap: space.xs },
-  title: { ...textStyles.headline, color: colors.ink },
-  line: { ...textStyles.callout, color: colors.inkMuted },
+  title: { ...textStyles.headline, color: colors.legacy.ink },
+  line: { ...textStyles.callout, color: colors.legacy.inkMuted },
   // Its icon in line with the title and the rows' ends.
   hide: { marginTop: -space.sm, marginEnd: -space.md },
-  failed: { ...textStyles.callout, color: colors.danger, marginTop: space.sm },
+  failed: { ...textStyles.callout, color: colors.legacy.danger, marginTop: space.sm },
   bar: { marginTop: space.md, marginBottom: space.sm },
-});
+}));

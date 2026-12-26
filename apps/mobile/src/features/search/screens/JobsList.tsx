@@ -2,10 +2,10 @@
 // groups of the owner's jobs or a tech's own list. What it says and asks is in jobs-tab.ts and search.ts.
 // Rendered as TabScreen children, so the tab title stays the shell's.
 import type { BusinessActions } from "@jovi/shared";
-import { colors, FilterChips, FormNote, space, textStyles } from "@jovi/ui";
+import { FilterChips, FormNote, space, textStyles, themed } from "@jovi/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { FlatList, Linking, Platform, Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { MarkPaidCheck, type PaidNote } from "../../invoices";
@@ -72,6 +72,7 @@ function Jobs({
   userId: string;
   businesses: BusinessActions;
 }) {
+  const styles = useStyles();
   const actions = businesses[businessId] ?? [];
   const router = useRouter();
   const room = useTabBarRoom();
@@ -316,6 +317,7 @@ function UnderChips({
   note: PaidNote | null;
   line: { jobs: string; total: string } | null;
 }) {
+  const styles = useStyles();
   return (
     <>
       {callFailed ? <FormNote tone="error">{t("search.callFailed")}</FormNote> : null}
@@ -334,7 +336,7 @@ function UnderChips({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   screen: { flex: 1 },
   // Out to the page's edges, so the chips run off them and a card keeps its shadow.
   list: { marginHorizontal: -space.lg },
@@ -346,6 +348,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "baseline",
   },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-});
+  headline: { ...textStyles.headline, color: colors.legacy.ink },
+  muted: { ...textStyles.callout, color: colors.legacy.inkMuted },
+}));

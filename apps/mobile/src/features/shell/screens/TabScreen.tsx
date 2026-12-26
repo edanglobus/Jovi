@@ -1,5 +1,5 @@
 import { tokens } from "@jovi/shared";
-import { Button, Dialog, EmptyRow, GroupCard, TabPage } from "@jovi/ui";
+import { Button, Dialog, EmptyRow, GroupCard, TabPage, type TabPageProps } from "@jovi/ui";
 import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,7 +15,7 @@ import type { AppTab } from "../tabs";
  * row (`titleAction`), a notice (`notice`, Today: businesses left out, B154), the offline bar (F15),
  * then its content (`children`, Today: a tech's job offers, B15). `scroll` scrolls the content and
  * keeps the tab bar's room under it; content that scrolls itself leaves it out and uses
- * `useTabBarRoom`. With no content, the "coming soon" state shows until the tab's feature lands
+ * `useTabBarRoom`. `backdrop` is behind the title (Today: the street, B676). With no content, the "coming soon" state shows until the tab's feature lands
  * (B19, B20). Me always scrolls and signs out at the end, with a warning while changes wait (B243).
  */
 export function TabScreen({
@@ -24,6 +24,7 @@ export function TabScreen({
   titleAction,
   notice,
   scroll = false,
+  backdrop,
   children,
 }: {
   tab: AppTab;
@@ -31,6 +32,7 @@ export function TabScreen({
   titleAction?: ReactNode;
   notice?: ReactNode;
   scroll?: boolean;
+  backdrop?: TabPageProps["backdrop"] | undefined;
   children?: ReactNode;
 }) {
   const { top } = useSafeAreaInsets();
@@ -42,6 +44,7 @@ export function TabScreen({
       start={tab === "today" ? <AppLogo collapsed /> : null}
       end={titleAction}
       topInset={top}
+      {...(backdrop ? { backdrop } : {})}
     >
       {notice}
       <OfflineBar />

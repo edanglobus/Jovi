@@ -1,13 +1,16 @@
 // Open (blue) or Closed (green) pill of a month (design History / Default). Same look as the
 // customer card's status pill; move both to @jovi/ui with the Figma badge when a third one comes.
 import type { HistoryMonth } from "@jovi/shared";
-import { colors, radius, space, textStyles } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { radius, space, textStyles, themed } from "@jovi/ui";
+import { Text, View } from "react-native";
 
-const looks: Record<HistoryMonth["settlement"], { fill: string; dot: string }> = {
-  open: { fill: colors.accentSoft, dot: colors.accent },
-  closed: { fill: colors.successSoft, dot: colors.success },
-};
+type Pill = Record<HistoryMonth["settlement"], { fill: string; dot: string }>;
+const useLooks = themed(
+  (colors): Pill => ({
+    open: { fill: colors.legacy.accentSoft, dot: colors.legacy.accent },
+    closed: { fill: colors.legacy.successSoft, dot: colors.legacy.success },
+  }),
+);
 
 export function SettlementPill({
   settlement,
@@ -16,7 +19,8 @@ export function SettlementPill({
   settlement: HistoryMonth["settlement"];
   label: string;
 }) {
-  const look = looks[settlement];
+  const styles = useStyles();
+  const look = useLooks()[settlement];
   return (
     <View style={[styles.pill, { backgroundColor: look.fill }]}>
       <View style={[styles.dot, { backgroundColor: look.dot }]} />
@@ -25,7 +29,7 @@ export function SettlementPill({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   pill: {
     flexDirection: "row",
     alignItems: "center",
@@ -35,5 +39,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   dot: { width: space.sm, height: space.sm, borderRadius: radius.full },
-  text: { ...textStyles.subhead, color: colors.ink },
-});
+  text: { ...textStyles.subhead, color: colors.legacy.ink },
+}));

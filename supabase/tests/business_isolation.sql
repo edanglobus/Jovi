@@ -842,14 +842,14 @@ select is(
         'identity.email_send_counts(text,text,text,timestamp with time zone,timestamp with time zone)',
         'identity.email_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.enable_member(uuid,uuid)', 'identity.erase_member(uuid,uuid)',
-        'identity.join_invite(bytea)', 'identity.leave_business(uuid)',
+        'identity.join_invite(bytea)', 'identity.join_invite(bytea,text)', 'identity.leave_business(uuid)',
         'identity.list_outside_techs(uuid,uuid,integer)', -- B652
         'identity.list_time_off(uuid,date)',
         'identity.login_attempt_forget(uuid[])',
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
         'identity.login_attempts_clear(text[])', 'identity.login_email_of(uuid)',
         'identity.member_time_zone(uuid)', 'identity.my_account_deletion()',
-        'identity.my_businesses()', 'identity.my_name()',
+        'identity.my_businesses()', 'identity.my_name()', 'identity.my_phone()',
         'identity.password_reset_save(uuid,text)',
         'identity.password_reset_save(uuid,text,text[])',
         'identity.password_reset_save(uuid,text,text[],text)',
@@ -893,6 +893,7 @@ select is(
         'jobs.create_job(uuid,uuid,text,text,text,uuid,timestamp with time zone,boolean,integer,text,text,jsonb,boolean,integer,integer)',
         'jobs.decide_estimate(uuid,uuid,text,text)', -- B533
         'jobs.decide_estimate_by_hand(uuid,uuid,text,text,bigint,timestamp with time zone)',
+        'jobs.do_job_now(uuid,uuid,uuid,boolean)', -- B764
         'jobs.edit_estimate(uuid,uuid,jsonb,timestamp with time zone)',
         'jobs.edit_job(uuid,uuid,jsonb,boolean)', 'jobs.edit_job_type(uuid,uuid,jsonb)',
         'jobs.estimate(uuid,uuid)', 'jobs.estimate_inbox(uuid,uuid)', -- B333

@@ -146,8 +146,8 @@ describe("Tax on New job", () => {
   });
 
   it("Given a tax was typed, then the closed part says there is something in it", () => {
-    expect(moreLabel({ ...emptyDraft(JOB), tax: "5" }, lockout)).toBe(
-      moreLabel({ ...emptyDraft(JOB), price: "5" }, lockout),
+    expect(moreLabel({ ...emptyDraft(JOB), tax: "5" })).toBe(
+      moreLabel({ ...emptyDraft(JOB), price: "5" }),
     );
   });
 

@@ -12,7 +12,7 @@ export function TodayStreet({
 }: {
   now: Date;
   /** Jobs of the day still to do, and done or canceled. Null while not known: no mascot. */
-  jobs: { left: number; closed: number } | null;
+  jobs: { toDo: number; closed: number } | null;
   /** The mascot already shows, or may soon, somewhere on Today: never two. */
   hasMascot: boolean;
   children: ReactNode;

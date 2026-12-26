@@ -707,7 +707,7 @@ describe("New job for a customer (the door for B469)", () => {
     expect(shownIn("phone")).toBe("");
     expect(shownIn("customerName")).toBe("");
     expect(shownIn("address")).toBe("");
-    expect(button("Add price, notes or source")).toBeDefined();
+    expect(button("Add price, email or source")).toBeDefined();
   });
 });
 

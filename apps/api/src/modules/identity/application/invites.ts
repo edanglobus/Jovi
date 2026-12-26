@@ -101,8 +101,9 @@ export const joinInvite =
   async (
     userId: string,
     token: string,
+    ownPhone: string | null = null,
   ): Promise<Result<{ business: Business }, JoinInviteError>> => {
-    const joined = await invites.join(userId, hashToken(token));
+    const joined = await invites.join(userId, hashToken(token), ownPhone);
     if (joined.outcome === "joined") return ok({ business: joined.business });
     return err(joined.outcome === "expired" ? "invite_expired" : "invite_not_found");
   };

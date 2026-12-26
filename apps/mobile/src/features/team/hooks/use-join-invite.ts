@@ -1,6 +1,6 @@
 // Invitation screen and Join sheet (B38): the preview read, the other businesses and Join this
 // business. Rules in ../join-invite.ts. The token stays in memory (route state or inviteTokens).
-import { inviteTokenFrom, listMyBusinesses } from "@jovi/shared";
+import { getMyLogin, inviteTokenFrom, listMyBusinesses } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import { useRef, useState } from "react";
@@ -15,6 +15,7 @@ import {
   joinSheetView,
   readInvitation,
 } from "../join-invite";
+import { phoneText } from "../team";
 
 const call: typeof api.call = (route, input) => api.call(route, input);
 
@@ -54,6 +55,17 @@ export function useJoinSheet(token: string, businessName: string) {
       return answer.ok ? answer.value.businesses : [];
     },
   });
+  // Their own phone fills the field, to confirm. When the read fails it is empty: nothing changes.
+  const saved = useQuery({
+    queryKey: ["myPhone", "joinSheet"],
+    queryFn: async () => {
+      const answer = await call(getMyLogin, {});
+      return answer.ok ? (answer.value.phone ?? null) : null;
+    },
+    gcTime: 0,
+  });
+  const [typed, setTyped] = useState<string | null>(null);
+  const phone = typed ?? phoneText(saved.data ?? null);
   const otherBusinesses = (myBusinesses.data ?? [])
     .map((business) => business.name)
     .filter((name) => name !== businessName);
@@ -63,7 +75,7 @@ export function useJoinSheet(token: string, businessName: string) {
     joiningRef.current = true;
     setJoining(true);
     try {
-      const done = await joinBusiness({ call, refreshSession, token, mine });
+      const done = await joinBusiness({ call, refreshSession, token, phone, mine });
       setOutcome(done);
       if (done.kind === "joined" || done.kind === "already") await queryClient.invalidateQueries();
       return done;
@@ -73,5 +85,10 @@ export function useJoinSheet(token: string, businessName: string) {
     }
   };
 
-  return { view: joinSheetView({ businessName, otherBusinesses }), outcome, joining, join };
+  const setPhone = (text: string) => {
+    setTyped(text);
+    if (outcome?.kind === "phone") setOutcome(null);
+  };
+  const view = joinSheetView({ businessName, otherBusinesses });
+  return { view, phone, setPhone, outcome, joining, join };
 }

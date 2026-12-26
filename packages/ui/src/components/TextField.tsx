@@ -1,8 +1,9 @@
 // Figma "Components · Inputs & Search" (node 42:446): label above, helper below, an error
 // replaces the helper. An optional fixed prefix sits inside the field ("+1" on Phone number).
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, type TextInputProps, View } from "react-native";
-import { colors, radius, space, textStyles } from "../tokens";
+import { Text, TextInput, type TextInputProps, View } from "react-native";
+import { themed, useColors } from "../look";
+import { radius, space, textStyles } from "../tokens";
 
 export interface TextFieldProps
   extends Pick<
@@ -44,8 +45,15 @@ export function TextField({
   ltr = false,
   ...input
 }: TextFieldProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
-  const borderColor = error || invalid ? colors.danger : focused ? colors.accent : colors.separator;
+  const borderColor =
+    error || invalid
+      ? colors.legacy.danger
+      : focused
+        ? colors.legacy.accent
+        : colors.legacy.separator;
   const note = error ?? helper;
   return (
     <View style={styles.wrap}>
@@ -58,7 +66,7 @@ export function TextField({
           {...input}
           editable={editable}
           accessibilityLabel={label}
-          placeholderTextColor={colors.inkFaint}
+          placeholderTextColor={colors.legacy.inkFaint}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           style={[styles.input, input.multiline && styles.multiline]}
@@ -76,9 +84,9 @@ export function TextField({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   wrap: { gap: space.sm, alignSelf: "stretch" },
-  label: { ...textStyles.subhead, color: colors.inkMuted },
+  label: { ...textStyles.subhead, color: colors.legacy.inkMuted },
   field: {
     minHeight: 54,
     flexDirection: "row",
@@ -87,15 +95,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderWidth: 2,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.legacy.surface,
   },
-  disabled: { backgroundColor: colors.soft },
+  disabled: { backgroundColor: colors.legacy.soft },
   ltr: { direction: "ltr" },
-  prefix: { ...textStyles.body, color: colors.ink },
-  input: { ...textStyles.body, flex: 1, color: colors.ink, textAlign: "auto" },
+  prefix: { ...textStyles.body, color: colors.legacy.ink },
+  input: { ...textStyles.body, flex: 1, color: colors.legacy.ink, textAlign: "auto" },
   // A long note wraps in full and the field grows with it. The min height (about three lines)
   // keeps a short note readable where the field can't grow (web shows two rows by default).
   multiline: { minHeight: 96, paddingVertical: space.md, textAlignVertical: "top" },
-  note: { ...textStyles.caption, color: colors.inkMuted },
-  error: { color: colors.danger },
-});
+  note: { ...textStyles.caption, color: colors.legacy.inkMuted },
+  error: { color: colors.legacy.danger },
+}));

@@ -523,6 +523,14 @@ describe("Past job Timeline card (B316)", () => {
     ]);
   });
 
+  it("Given a timeline that came newest first, when the card is made, then it reads oldest first and the job's own list keeps its order", () => {
+    const newestFirst = fullTimeline.toReversed();
+    const detail = job({ timeline: [...newestFirst] });
+
+    expect(labels(timelineLines(detail, ZONE)).at(-1)).toBe("Done");
+    expect(detail.timeline).toEqual(newestFirst);
+  });
+
   it('Given each line, when the card shows, then its time is in the business time zone ("2:36 PM"), with the day in front ("Nov 28, 2:36 PM") when it is not the close day', () => {
     const detail = job({ leadSource: "google", timeline: fullTimeline });
 

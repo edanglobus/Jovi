@@ -8,14 +8,15 @@ import {
   type PropertyForm,
   tokens,
 } from "@jovi/shared";
-import { Button, FormNote, Input, TextLink } from "@jovi/ui";
-import { StyleSheet, Text, View } from "react-native";
+import { Button, FormNote, Input, TextLink, themed } from "@jovi/ui";
+import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import type { useEditCustomer } from "../hooks/use-edit-customer";
 
 const PLAIN = { autoComplete: "off", autoCapitalize: "words" } as const;
 
 export function PropertyFields({ edit }: { edit: ReturnType<typeof useEditCustomer> }) {
+  const styles = useStyles();
   const { problems, change, setProperties } = edit;
   const { properties } = edit.form;
   const type = (at: number, part: keyof PropertyForm, text: string) =>
@@ -70,8 +71,8 @@ export function PropertyFields({ edit }: { edit: ReturnType<typeof useEditCustom
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   list: { gap: tokens.space[4] },
-  title: { ...tokens.text.title, color: tokens.color.semantic.text.primary },
+  title: { ...tokens.text.title, color: colors.text.primary },
   property: { gap: tokens.space[3] },
-});
+}));

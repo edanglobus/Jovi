@@ -1,10 +1,10 @@
-// Job type as chips: the first few, More for the rest, then the picked type's required fields.
+// Job type as chips: the first few, More for the rest, then the picked type's questions and the job's description.
 import { shownJobTypes } from "@jovi/shared";
-import { Button, ChoiceChips, DrawerField, DrawerNote } from "@jovi/ui/web";
+import { Button, ChoiceChips, DrawerField, DrawerNote, Textarea } from "@jovi/ui/web";
 import { type ReactElement, useState } from "react";
 import { t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { CustomFields } from "./CustomFields";
+import { FieldInputs } from "./CustomFields";
 
 /** The line in place of the chips, while there are none. */
 function stateLine({ jobTypes }: NewJobForm): ReactElement | null {
@@ -27,7 +27,7 @@ function stateLine({ jobTypes }: NewJobForm): ReactElement | null {
 }
 
 export function JobTypeField({ form }: { form: NewJobForm }) {
-  const { draft, errors, jobTypes } = form;
+  const { draft, errors, jobType, jobTypes } = form;
   const [showAll, setShowAll] = useState(false);
   const types = jobTypes.data ?? [];
   const shown = shownJobTypes(types, draft.jobTypeId, showAll);
@@ -56,7 +56,23 @@ export function JobTypeField({ form }: { form: NewJobForm }) {
           />
         )}
       </div>
-      <CustomFields form={form} required />
+      <FieldInputs
+        fields={jobType?.fields ?? []}
+        values={draft.customFields}
+        errors={errors}
+        onChange={form.setCustomField}
+      />
+      <div data-field="notes">
+        <Textarea
+          name="notes"
+          label={t("newJob.notes")}
+          placeholder={t("newJob.notes.placeholder")}
+          value={draft.notes}
+          onChange={(event) => form.setField("notes", event.target.value)}
+          error={errors.notes}
+          errorPath="notes"
+        />
+      </div>
     </>
   );
 }

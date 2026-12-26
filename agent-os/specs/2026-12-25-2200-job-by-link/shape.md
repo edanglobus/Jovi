@@ -206,6 +206,8 @@ Status: 200; 400 bad form; 403 another browser or no cookie; 404 unknown; 409 ta
 
 ## Step 2, not now (B661)
 
+Moved to the pilot by Edan on 2026-12-26, with its own spec: `2026-12-26-1000-pass-to-business`. It wins over this text.
+
 A business passes the job to its own tech and takes a commission. The link row already names a person and an offer, so a
 second link can hang under the first. Until then the business that accepts updates the job itself.
 
