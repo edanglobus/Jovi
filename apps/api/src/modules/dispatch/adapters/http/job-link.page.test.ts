@@ -46,6 +46,7 @@ const state = (name: string, more: Answer = {}): Answer => ({
   logo_id: null,
   facts: null,
   job: null,
+  money: null,
   was_taken: false,
   tries_left: null,
   ...more,
@@ -60,6 +61,7 @@ const job = {
   notes: "Lost the only key.\nGate code 4410" as string | null,
   quoted_price_cents: 15_000 as number | null,
   tax_basis_points: null as number | null,
+  start_tax_basis_points: null as number | null,
   fields: [
     { key: "car", label: "Car", value: "2019 Honda Civic" as string | number },
     { key: "keys", label: "How many keys", value: 1 },

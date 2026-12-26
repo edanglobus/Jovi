@@ -1,10 +1,12 @@
-// B654, B655: presses that arrive at once, each on its own connection. The job row is held so their
-// order is known; every case runs both ways round.
-// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md and b655.md, "Lock order and races")
+// B654 to B656: presses that arrive at once, each on its own connection. The job row is held so their
+// order is known; every case runs both ways round. The close (B656) goes through the module's door, as
+// its pages come in part B.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md and b656.md, "Lock order and races")
 import { randomUUID } from "node:crypto";
-import type { MadeJobLink } from "@jovi/shared";
+import { jobLinkCloseFormSchema, type MadeJobLink } from "@jovi/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeEmailSender } from "../../../../integrations/email";
+import { createMemoryRateLimits } from "../../../../platform/rate-limit";
 import {
   expectNoCrash,
   inOrderAtJobRow,
@@ -13,17 +15,25 @@ import {
   type TestDb,
   untilWaiting,
 } from "../../../../platform/testing";
+import { createDispatchModule } from "../../index";
 
 let db: TestDb;
 // The page's own pool: 6 presses at once are 6 connections.
 let page: ReturnType<TestDb["app"]>;
 let office: ReturnType<TestDb["app"]>;
+let closing: ReturnType<typeof createDispatchModule>["jobLinkPage"];
 const email = createFakeEmailSender();
 
 beforeAll(async () => {
   db = await startTestDb();
   page = db.app({ db: db.openDb(8) });
   office = db.app({ db: db.openDb(4), email });
+  closing = createDispatchModule({
+    db: db.openDb(4),
+    outbox: office.outbox,
+    rateLimits: createMemoryRateLimits(),
+    publicApiUrl: "https://api.example.com",
+  }).jobLinkPage;
 }, 120_000);
 
 afterAll(async () => {
@@ -579,4 +589,261 @@ describe("presses on a taken job at once (B655)", () => {
       expect(kept?.n).toBe(job === "arrived" ? 0 : 1);
     },
   );
+});
+
+/** The form as typed: $150.00 in cash that the tech has, no parts. */
+const typed = (change: Record<string, string> = {}) =>
+  jobLinkCloseFormSchema.parse({
+    amount: "150.00",
+    method: "cash",
+    paid_to: "tech",
+    parts: "",
+    tax: "",
+    start_tax: "",
+    ...change,
+  });
+type Form = ReturnType<typeof typed>;
+
+/** An arrived job on a link, and its browser's key. */
+async function arrived() {
+  const { s, link, cookie } = await taken();
+  for (const status of ["on_the_way", "arrived"]) {
+    expect((await move(link, cookie, status)).status).toBe(303);
+  }
+  return { s, link, key: cookie.slice(cookie.indexOf("=") + 1) };
+}
+/** The numbers the check shows, as Close job sends them back. */
+async function seenAt(link: Link, key: string, form: Form) {
+  const { check } = await closing.checkClose(link.token, key, form);
+  if (!check) throw new Error("no check to look at");
+  return {
+    seen_percent: check.percent,
+    seen_total: check.totalCents,
+    seen_keep: check.keepCents,
+    seen_move: check.moveCents,
+  };
+}
+type Closed = Awaited<ReturnType<typeof closing.close>>;
+/** Close job, as a response, so it can stand in the queue beside a route of the office. */
+const pressClose = async (
+  link: Link,
+  key: string,
+  form: Form,
+  seen: Awaited<ReturnType<typeof seenAt>>,
+) => Response.json(await closing.close(link.token, key, form, seen, false));
+const closedOf = async (answer: Response | undefined) => (await answer?.json()) as Closed;
+
+const linesOf = async (jobId: string) =>
+  (
+    await db.admin<{ cents: number }[]>`
+      select cents::int as cents from ledger.entries where job_id = ${jobId} order by created_at, id`
+  ).map((line) => line.cents);
+const closeNotices = async (jobId: string) =>
+  (
+    await db.admin`
+      select count(*)::int as n from messaging.notifications
+       where job_id = ${jobId} and category = 'job_closed'`
+  )[0]?.n;
+/** What a close saved, without its ids and times. */
+const savedOf = async (jobId: string) =>
+  (
+    await db.admin`
+      select j.status, j.amount_cents::int as amount, j.payment_method, j.paid_to, j.tech_percent::int as percent,
+             j.tech_share_cents::int as tech_share, j.business_share_cents::int as business_share,
+             j.tax_basis_points, j.tax_cents::int as tax, j.tech_shares_tax,
+             (select jsonb_agg(to_jsonb(p) - array['id', 'business_id', 'job_id', 'created_at', 'updated_at'] order by p.line)
+                from jobs.job_parts p where p.job_id = j.id) as parts,
+             (select jsonb_agg(jsonb_build_array(e.kind, e.cents, e.tech_id = j.tech_id)) from ledger.entries e
+               where e.job_id = j.id) as lines
+        from jobs.jobs j where j.id = ${jobId}`
+  )[0];
+
+const ownerCloses = (s: Setup) =>
+  inOffice(s, "close", {
+    result: "done",
+    amountCents: 20_000,
+    parts: [],
+    paymentMethod: "cash",
+    paidTo: "tech",
+  });
+
+/** The page closed with $150.00 at 45%: they keep $67.50 and give $82.50. */
+const pageClosed = { state: "done", ask: null, amount: 15_000, job: "done", lines: [-8_250] };
+interface CloseLeft {
+  /** What the rival's route answers. */
+  office: number;
+  state: string;
+  ask: string | null;
+  /** The amount the page then shows. */
+  amount: number | null;
+  job: string;
+  lines: number[];
+}
+/** Per rival of Close: what is left when the rival is first at the job, and when it is second. */
+const closeRivals: {
+  name: string;
+  rival: (s: Setup, link: Link) => Response | Promise<Response>;
+  meetAt?: "person";
+  first: CloseLeft;
+  second: CloseLeft;
+}[] = [
+  {
+    name: "the owner's Close",
+    rival: ownerCloses,
+    first: {
+      office: 200,
+      state: "done",
+      ask: null,
+      amount: 20_000,
+      job: "done",
+      lines: [-11_000],
+    },
+    second: { office: 409, ...pageClosed },
+  },
+  {
+    name: "take back",
+    rival: (s) => inOffice(s, "take-back"),
+    first: { office: 200, state: "taken_back", ask: null, amount: null, job: "new", lines: [] },
+    second: { office: 409, ...pageClosed },
+  },
+  {
+    name: "cancel",
+    rival: (s) => inOffice(s, "cancel", { reason: "Customer changed their mind" }),
+    first: { office: 200, state: "canceled", ask: null, amount: null, job: "canceled", lines: [] },
+    second: { office: 409, ...pageClosed },
+  },
+  {
+    name: "New link",
+    rival: (s, link) => inOffice(s, `links/${link.id}/renew`),
+    first: { office: 201, state: "replaced", ask: null, amount: null, job: "arrived", lines: [] },
+    second: { office: 409, ...pageClosed },
+  },
+  {
+    name: "a new share",
+    rival: (s) =>
+      call(s.owner, "PUT", `/v1/jobs/${s.jobId}/percent`, {
+        businessId: s.businessId,
+        jobPercent: 60,
+      }),
+    first: { office: 200, state: "taken", ask: "changed", amount: null, job: "arrived", lines: [] },
+    second: { office: 409, ...pageClosed },
+  },
+  {
+    name: "removing the person",
+    rival: removePerson,
+    meetAt: "person",
+    // They hold an open job, then an open balance: refused both times.
+    first: { office: 409, ...pageClosed },
+    second: { office: 409, ...pageClosed },
+  },
+];
+
+describe("closing on the page (B656)", () => {
+  it("Given Close pressed twice at once, when both arrive, then one closes, both show the money, and there is one ledger line and one notice", async () => {
+    const { s, link, key } = await arrived();
+    const form = typed();
+    const seen = await seenAt(link, key, form);
+
+    const answers = await inOrderAtJobRow(db.admin, s.jobId, [
+      () => pressClose(link, key, form, seen),
+      () => pressClose(link, key, typed({ amount: "20.00" }), seen),
+    ]);
+
+    const [first, second] = [await closedOf(answers[0]), await closedOf(answers[1])];
+    expect(first.view).toMatchObject({
+      state: "done",
+      job: null,
+      money: { amountCents: 15_000, techShareCents: 6_750, balanceChangeCents: -8_250 },
+    });
+    expect(second).toEqual(first);
+    expect(await linesOf(s.jobId)).toEqual([-8_250]);
+    expect(await closeNotices(s.jobId)).toBe(1);
+  });
+
+  it.each(
+    closeRivals.flatMap(({ first, second, ...rival }) => [
+      { ...rival, order: "first", want: first },
+      { ...rival, order: "second", want: second },
+    ]),
+  )(
+    "Given Close beside the owner's Close, take back, cancel, New link, a new share or removing the person, when both arrive, then the first one at the job decides and there is no deadlock ($name $order)",
+    async ({ rival, meetAt, order, want }) => {
+      const { s, link, key } = await arrived();
+      const form = typed();
+      const seen = await seenAt(link, key, form);
+      const both = [() => rival(s, link), () => pressClose(link, key, form, seen)];
+      const calls = order === "first" ? both : both.reverse();
+
+      const answers = await (meetAt === "person"
+        ? inOrderAtPerson(link, calls)
+        : inOrderAtJobRow(db.admin, s.jobId, calls));
+
+      await expectNoCrash(answers);
+      const [office, onPage] = order === "first" ? answers : answers.reverse();
+      const { view, ask } = await closedOf(onPage);
+      expect({
+        office: office?.status,
+        state: view.state,
+        ask,
+        amount: view.money?.amountCents ?? null,
+        job: (await jobOf(s.jobId))?.status,
+        lines: await linesOf(s.jobId),
+      }).toEqual(want);
+    },
+  );
+
+  it("Given the owner changed the share after the check, when Close is pressed, then it asks again with the new numbers, and nothing is saved; pressed again, it closes", async () => {
+    const { s, link, key } = await arrived();
+    const form = typed({ parts: "12.00" });
+    const seen = await seenAt(link, key, form);
+    const afterCheck = await jobOf(s.jobId);
+    await ok(
+      call(s.owner, "PUT", `/v1/jobs/${s.jobId}/percent`, {
+        businessId: s.businessId,
+        jobPercent: 50,
+      }),
+    );
+
+    const asked = await closing.close(link.token, key, form, seen, false);
+    const afterAsk = { job: await jobOf(s.jobId), lines: await linesOf(s.jobId) };
+    const again = await seenAt(link, key, form);
+    const closed = await closing.close(link.token, key, form, again, false);
+
+    expect(afterCheck?.status).toBe("arrived");
+    expect(asked.ask).toBe("changed");
+    expect(asked.check).toMatchObject({ percent: 50, keepCents: 8_100, moveCents: -6_900 });
+    expect(afterAsk).toEqual({ job: { status: "arrived", tech_id: link.techId }, lines: [] });
+    expect(closed.view.state).toBe("done");
+    expect(await linesOf(s.jobId)).toEqual([-6_900]);
+  });
+
+  it("Given the same job and amounts, when it is closed on the page or in the app, then the job, its parts and the ledger line are the same but for who closed it", async () => {
+    const [onPage, inApp] = [await arrived(), await arrived()];
+    for (const { s } of [onPage, inApp]) {
+      await db.admin`
+        update identity.businesses set tech_shares_tax = true where id = ${s.businessId}`;
+      await db.admin`update jobs.jobs set tax_basis_points = 825 where id = ${s.jobId}`;
+    }
+    const form = typed({ parts: "12.00", tax: "8.25", start_tax: "825" });
+    const seen = await seenAt(onPage.link, onPage.key, form);
+
+    await closing.close(onPage.link.token, onPage.key, form, seen, false);
+    await ok(
+      inOffice(inApp.s, "close", {
+        result: "done",
+        amountCents: 15_000,
+        parts: [{ name: "Parts", quantity: 1, costCents: 1_200, paidBy: "tech" }],
+        paymentMethod: "cash",
+        paidTo: "tech",
+        taxBasisPoints: 825,
+      }),
+    );
+
+    const saved = await savedOf(onPage.s.jobId);
+    expect(saved).toMatchObject({ status: "done", amount: 15_000, tax: 1_238 });
+    expect(saved).toEqual(await savedOf(inApp.s.jobId));
+    const [by] = await db.admin`
+      select closed_by from jobs.jobs where id = ${onPage.s.jobId}`;
+    expect(by?.closed_by).toBe(onPage.link.techId);
+  });
 });

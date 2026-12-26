@@ -6,14 +6,17 @@ import type {
   Job,
   JobContact,
   JobLink,
+  MoneyParty,
   MovableStatus,
   OfferFilter,
   OfferState,
   OfferView,
+  PaymentMethod,
   Result,
   SkippedTech,
   TechFreeAt,
 } from "@jovi/shared";
+import type { CloseMoney, CloseView } from "../../jobs";
 import type { LinkFacts } from "./link-message";
 
 export interface Offer {
@@ -258,9 +261,31 @@ export interface HeldJob {
   /** Only the filled ones, in the job type's order. */
   fields: CustomFieldList;
   quotedPriceCents: Cents | null;
+  /** The job's own rate. */
   taxBasisPoints: number | null;
+  /** The job's own rate, else the business's saved one: what a close starts with. */
+  startTaxBasisPoints: number | null;
   /** The owner changed the share after Accept. */
   shareChanged: boolean;
+}
+
+/** What is left to read of a closed job, for the person who did it. Never a text somebody typed. */
+export interface ClosedMoney {
+  closedAt: string;
+  /** Before tax. */
+  amountCents: Cents;
+  taxBasisPoints: number | null;
+  taxCents: Cents;
+  paymentMethod: PaymentMethod;
+  paidTo: MoneyParty;
+  techPartsCents: Cents;
+  techPercent: number;
+  techShareCents: Cents;
+  /** With every correction. Negative: the tech owes the business. */
+  balanceChangeCents: Cents;
+  /** The tech's own; null once removed. */
+  name: string | null;
+  timeZone: string;
 }
 
 export interface LinkPageView {
@@ -271,6 +296,8 @@ export interface LinkPageView {
   facts: (LinkFacts & { durationMinutes: number; techPercent: number; name: string | null }) | null;
   /** Null in every state but `taken`. */
   job: HeldJob | null;
+  /** Only in the state `done`; null there for a job closed with no split. */
+  money: ClosedMoney | null;
   wasTaken: boolean;
   /** Only right after wrong digits. */
   triesLeft: number | null;
@@ -283,4 +310,13 @@ export interface JobLinkPageRepo {
   decline(tokenHash: string): Promise<LinkPageView>;
   move(tokenHash: string, cookieHash: string | null, status: MovableStatus): Promise<LinkPageView>;
   giveBack(tokenHash: string, cookieHash: string | null, reason: string): Promise<LinkPageView>;
+  /**
+   * Closes the job as done with the money `decide` answers; null saves nothing. The job stays locked
+   * from what `decide` sees to the save. Not asked when the job can't be closed: the view says why.
+   */
+  close(
+    tokenHash: string,
+    cookieHash: string | null,
+    decide: (job: HeldJob, view: CloseView) => CloseMoney | null,
+  ): Promise<LinkPageView>;
 }

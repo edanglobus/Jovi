@@ -1,14 +1,18 @@
 // Postgres side of JobLinkPageRepo: job_link_page and the presses of the page, all in dispatch
-// (migrations 20261227120000 and 20261227160000). All run with no caller.
+// (migrations 20261227120000, 20261227160000 and 20261228100000). All run with no caller.
 import {
   activeJobStatuses,
   type Cents,
   customFieldListSchema,
   jobContactSchema,
+  moneyParties,
+  paymentMethods,
 } from "@jovi/shared";
 import { z } from "zod";
-import type { Db } from "../../../../platform/db";
+import { type Db, utcTime } from "../../../../platform/db";
+import { closeMoneyJson, closeViewAnswer } from "../../../jobs";
 import {
+  type ClosedMoney,
   type HeldJob,
   type JobLinkPageRepo,
   type LinkPageView,
@@ -25,19 +29,54 @@ const heldJob = z
     fields: customFieldListSchema,
     quoted_price_cents: z.int().nullable(),
     tax_basis_points: z.int().nullable(),
+    start_tax_basis_points: z.int().nullable(),
     share_changed: z.boolean(),
   })
   .transform(
     ({
       quoted_price_cents: price,
       tax_basis_points: tax,
+      start_tax_basis_points: startTax,
       share_changed: changed,
       ...job
     }): HeldJob => ({
       ...job,
       quotedPriceCents: price as Cents | null,
       taxBasisPoints: tax,
+      startTaxBasisPoints: startTax,
       shareChanged: changed,
+    }),
+  );
+
+const closedMoney = z
+  .object({
+    closed_at: utcTime,
+    amount_cents: z.int(),
+    tax_basis_points: z.int().nullable(),
+    tax_cents: z.int(),
+    payment_method: z.enum(paymentMethods),
+    paid_to: z.enum(moneyParties),
+    tech_parts_cents: z.int(),
+    tech_percent: z.int(),
+    tech_share_cents: z.int(),
+    balance_change_cents: z.int(),
+    name: z.string().nullable(),
+    time_zone: z.string(),
+  })
+  .transform(
+    (m): ClosedMoney => ({
+      closedAt: m.closed_at,
+      amountCents: m.amount_cents as Cents,
+      taxBasisPoints: m.tax_basis_points,
+      taxCents: m.tax_cents as Cents,
+      paymentMethod: m.payment_method,
+      paidTo: m.paid_to,
+      techPartsCents: m.tech_parts_cents as Cents,
+      techPercent: m.tech_percent,
+      techShareCents: m.tech_share_cents as Cents,
+      balanceChangeCents: m.balance_change_cents as Cents,
+      name: m.name,
+      timeZone: m.time_zone,
     }),
   );
 
@@ -61,6 +100,7 @@ const pageAnswer = z
       }))
       .nullable(),
     job: heldJob.nullable(),
+    money: closedMoney.nullable(),
     was_taken: z.boolean(),
     tries_left: z.int().nullable(),
   })
@@ -73,10 +113,14 @@ const pageAnswer = z
           : null,
       facts: a.facts,
       job: a.job,
+      money: a.money,
       wasTaken: a.was_taken,
       triesLeft: a.tries_left,
     }),
   );
+
+/** What dispatch.close_view_job_link adds to the view; null when the state speaks for itself. */
+const closeAnswer = z.object({ close: closeViewAnswer.nullable() });
 
 export function createJobLinkPageRepo(db: Db): JobLinkPageRepo {
   const ask = (sql: string, params: (string | null)[]) =>
@@ -106,5 +150,22 @@ export function createJobLinkPageRepo(db: Db): JobLinkPageRepo {
         cookieHash,
         reason,
       ]),
+    close: (tokenHash, cookieHash, decide) =>
+      db.asSystem(async (query) => {
+        const [read] = await query<{ answer: unknown }>(
+          "select dispatch.close_view_job_link(decode($1, 'hex'), decode($2, 'hex')) as answer",
+          [tokenHash, cookieHash],
+        );
+        const view = pageAnswer.parse(read?.answer);
+        const { close } = closeAnswer.parse(read?.answer);
+        if (!view.job || close?.outcome !== "ready") return view;
+        const money = decide(view.job, close.view);
+        if (!money) return view;
+        const [saved] = await query<{ answer: unknown }>(
+          "select dispatch.close_job_link(decode($1, 'hex'), decode($2, 'hex'), $3::text::jsonb) as answer",
+          [tokenHash, cookieHash, closeMoneyJson(money)],
+        );
+        return pageAnswer.parse(saved?.answer);
+      }),
   };
 }

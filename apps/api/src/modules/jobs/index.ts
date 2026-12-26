@@ -12,7 +12,7 @@ import { createCorrectionPreviewRepo } from "./adapters/db/correction-preview.re
 import { createEstimatesRepo } from "./adapters/db/estimates.repo";
 import { createFreeTechsRepo } from "./adapters/db/free-techs.repo";
 import { createJobCancelRepo } from "./adapters/db/job-cancel.repo";
-import { createJobCloseRepo } from "./adapters/db/job-close.repo";
+import { closeMoneyJson, closeViewAnswer, createJobCloseRepo } from "./adapters/db/job-close.repo";
 import { createJobCorrectRepo } from "./adapters/db/job-correct.repo";
 import { createJobCreateCheck, createJobIdCheck } from "./adapters/db/job-create-check.repo";
 import { createJobDetailRepo } from "./adapters/db/job-detail.repo";
@@ -74,9 +74,11 @@ import { setJobPercent } from "./application/set-job-percent";
 import { setJobTypePercent } from "./application/set-job-type-percent";
 import { suggestAddresses } from "./application/suggest-addresses";
 import { undoOwnJob } from "./application/undo-own-job";
+import { partsAboveAmount } from "./domain/close-rules";
 
+export type { CloseMoney, CloseView } from "./application/ports";
 export type { JobTypesRepo };
-export { jobRow, mountJobRoutes };
+export { closeMoneyJson, closeViewAnswer, jobRow, mountJobRoutes, partsAboveAmount };
 
 export function createJobsModule(deps: {
   db: Db;

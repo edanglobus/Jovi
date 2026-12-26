@@ -172,10 +172,10 @@ select pg_temp.send('open', 'open-1');
 create temp table opened as select pg_temp.page('open-1') as answer;
 select results_eq(
   $$select answer ->> 'state', (answer ->> 'business_id')::uuid = pg_temp.id('a'), answer -> 'business' ->> 'name', answer -> 'business' ->> 'phone',
-           (answer -> 'facts') - 'time_zone', answer::text ~ 'Grace|Cedar|4417|1654101' from opened$$,
+           (answer -> 'facts') - 'time_zone', answer::text ~ 'Grace|Cedar|4417|1654101', answer -> 'money' from opened$$,
   $$values ('waiting', true, 'Key Pro', '+15125550100',
      '{"job_type": "Rekey", "city": "Austin", "postal_code": "78702", "starts_at": null,
-       "duration_minutes": 30, "tech_percent": 55, "name": "Rosa"}'::jsonb, false)$$,
+       "duration_minutes": 30, "tech_percent": 55, "name": "Rosa"}'::jsonb, false, 'null'::jsonb)$$,
   'Given a live link, when it opens, then it shows job type, area, time, length and share, and no customer, address, notes or price'
 );
 
