@@ -9,7 +9,8 @@ Each line becomes one test with the same words. Parent: `agent-os/specs/2026-12-
 - [x] Given a customer with an email who can get it, when the job moves on the way, then no mark is saved
 - [x] Given the check for the mark fails, when the job moves on the way, then the move and its `JobMovedOnTheWay` row are saved all the same
 - [x] Given `settle_on_the_way` with told false twice for one move, then one row is saved; with told true after it, then the move is not untold any more, also when a later told false comes
-- [x] Given told true for a move with no mark, or an event of another job or business, then nothing is written
+- [x] Given told true for a move with no mark, then it is saved as told, and a later told false does not make it untold
+- [x] Given an event of another job or business, or one that is not a move on the way, then nothing is written, told true or false
 
 ## The email listener
 

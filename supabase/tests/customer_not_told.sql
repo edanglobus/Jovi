@@ -6,7 +6,7 @@
 -- new table or function goes through pg_temp.answer, so one red line does not stop the plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 create function pg_temp.id(s text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000000686' || s)::uuid
@@ -51,12 +51,12 @@ insert into customers.customers (id, business_id, phone, name, last_address, job
   (pg_temp.id('f2'), pg_temp.id('0a'), '+15556860002', 'Nora', '2 Main St', 1, null),
   (pg_temp.id('f3'), pg_temp.id('0a'), '+15556860003', 'Sue', '3 Main St', 1, 'sue@example.com'),
   (pg_temp.id('f4'), pg_temp.id('0b'), '+15556860004', 'Ella', '9 Elm St', 1, 'ella@example.com');
--- Accepted jobs: c1, c2 and c3 for Carla, d1 and d2 for Nora, d3 for Sue, b1 Bob's for Ella.
+-- Accepted jobs: c1 to c4 for Carla, d1 and d2 for Nora, d3 for Sue, b1 Bob's for Ella.
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id)
   select pg_temp.id(n), pg_temp.id('0a'), pg_temp.id(customer), pg_temp.id('e1'), '1 Main St',
          pg_temp.id('a0'), 'accepted', pg_temp.id('a1')
-    from (values ('c1', 'f1'), ('c2', 'f1'), ('c3', 'f1'), ('d1', 'f2'), ('d2', 'f2'),
-                 ('d3', 'f3')) v(n, customer);
+    from (values ('c1', 'f1'), ('c2', 'f1'), ('c3', 'f1'), ('c4', 'f1'),
+                 ('d1', 'f2'), ('d2', 'f2'), ('d3', 'f3')) v(n, customer);
 insert into jobs.jobs (id, business_id, customer_id, job_type_id, address, created_by, status, tech_id)
   values (pg_temp.id('b1'), pg_temp.id('0b'), pg_temp.id('f4'), pg_temp.id('e2'), '9 Elm St',
           pg_temp.id('b0'), 'accepted', pg_temp.id('b0'));
@@ -218,11 +218,29 @@ select is(
   'Given `settle_on_the_way` with told false after told true, then a customer already told stays told'
 );
 
--- c2 goes on the way with no mark. Each other try names a real event that is not its own.
+-- c4 has no mark: the first try gets through, then the same event comes again and fails.
+insert into moves select 'c4', pg_temp.move('c4', 'on_the_way');
+create temp table told_first on commit drop as
+  select pg_temp.settle('c4', pg_temp.event('c4'), true) as told,
+         pg_temp.marks('c4') as marks;
+create temp table told_first_then_failed on commit drop as
+  select pg_temp.settle('c4', pg_temp.event('c4'), false) as answer;
+select is(
+  (select jsonb_build_object('answers', jsonb_build_array(f.told, l.answer),
+                             'kept', f.marks -> 0 -> 'told',
+                             'marks', jsonb_array_length(pg_temp.marks('c4')),
+                             'untold', pg_temp.is_untold('c4'))
+     from told_first f, told_first_then_failed l),
+  '{"answers": ["ok", "ok"], "kept": true, "marks": 1, "untold": false}'::jsonb,
+  'Given told true for a move with no mark, then it is saved as told, and a later told false does not make it untold'
+);
+
+-- c2 goes on the way with no mark. Each try names a real event that is not its own.
 insert into moves select 'c2', pg_temp.move('c2', 'on_the_way');
 create temp table odd_settles on commit drop as
   select jsonb_build_array(
-    pg_temp.settle('c2', pg_temp.event('c2'), true),
+    pg_temp.settle('c2', pg_temp.event('c2'), true, '0b'),
+    pg_temp.settle('c2', pg_temp.event('c2', 'accepted'), true),
     pg_temp.settle('c2', pg_temp.event('d2'), false),
     pg_temp.settle('c2', pg_temp.event('d2'), true),
     pg_temp.settle('c2', pg_temp.event('b1'), false),
@@ -232,9 +250,9 @@ create temp table odd_settles on commit drop as
 select is(
   (select jsonb_build_object('answers', answers, 'c2', pg_temp.marks('c2'), 'd2', pg_temp.marks('d2'),
                              'b1', pg_temp.marks('b1')) from odd_settles),
-  jsonb_build_object('answers', '["ok", "ok", "ok", "ok", "ok", "ok", "ok"]'::jsonb, 'c2', '[]'::jsonb,
+  jsonb_build_object('answers', '["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"]'::jsonb, 'c2', '[]'::jsonb,
                      'd2', pg_temp.untold_mark('d2'), 'b1', pg_temp.untold_mark('b1', '0b')),
-  'Given told true for a move with no mark, or an event of another job or business, then nothing is written'
+  'Given an event of another job or business, or one that is not a move on the way, then nothing is written, told true or false'
 );
 
 -- Permissions

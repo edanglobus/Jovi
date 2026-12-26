@@ -48,10 +48,10 @@ The API always sends it. Optional so a copy saved by an older app still reads; m
 ## Data (migration `20261226190000_customer_not_told.sql`)
 
 - Table `messaging.untold_moves`: `id`, `business_id`, `job_id`, `event_id`, `told_at`, `created_at`. One row per move with no
-  message; `told_at` is set when a later try got through. Unique (business_id, event_id), a key to the job. Built like
+  message, or told; `told_at` is set when a try got through. Unique (business_id, event_id), a key to the job. Built like
   `messaging.receipt_sends`: RLS on, no role reads it, audit trigger, `audit.columns` (nothing personal)
 - `messaging.settle_on_the_way(business, job, event, told)`: `jovi_api`, no caller (42501 with one). `false` adds the row
-  once, `true` sets `told_at` where there is a row. An event that is not this job's on the way move writes nothing
+  once, `true` sets `told_at` and adds the row when there is none, so a repeat that fails can't undo it. An event that is not this job's on the way move writes nothing
 - `messaging.mark_untold(business, job, event)`: the one insert, used by the call above and by the trigger; granted to no one
 - `messaging.is_untold(business, job, event)`: the door jobs reads through, granted to no one
 - `jobs.queue_on_the_way()` (the trigger that writes `JobMovedOnTheWay`) also asks `messaging.on_the_way_email` whether an

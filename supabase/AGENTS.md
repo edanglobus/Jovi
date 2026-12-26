@@ -55,7 +55,8 @@
   error stops the queue of every business
 - The customer got no message that somebody is on the way (B686): `messaging.settle_on_the_way` (`jovi_api`, no
   caller) after each try, and `jobs.queue_on_the_way` at once with the move, write `messaging.untold_moves` through the
-  door `messaging.mark_untold`. The trigger must never fail a move: what it checks stays inside its own `exception`
+  door `messaging.mark_untold`; a told move keeps a row too, so a repeat
+  that fails can't undo it. The trigger must never fail a move: what it checks stays inside its own `exception`
   block. `jobs.customer_not_told` reads the newest move (door `messaging.is_untold`); a tech who added the job
   always reads false (B435). All doors granted to no one
 - A failed or outdated estimate email (B532): `messaging.settle_estimate_email` (`jovi_api`, no caller)

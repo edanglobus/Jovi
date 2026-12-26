@@ -1,8 +1,9 @@
 -- The customer got no message that somebody is on the way (B686): the job says so, so a person can
 -- text or call. Spec: agent-os/specs/2026-12-26-0012-customer-not-told
 
--- One row per move on the way with no message. told_at: a later try got through. No role reads it:
--- only definer functions.
+-- One row per move on the way that had a try with no message, or was told. told_at: a try got through,
+-- so the move is not untold, also when the same event comes again and fails. No role reads it: only
+-- definer functions.
 create table messaging.untold_moves (
   -- id: the audit log names each row by it.
   id uuid primary key default platform.uuid_v7(),
@@ -41,7 +42,7 @@ language sql security definer set search_path = '' as $$
 $$;
 
 -- With no caller (the JobMovedOnTheWay listener), after each try: told false marks the move untold,
--- told true ends the mark where there is one.
+-- told true saves it as told, mark or not. An event that is not this job's move writes nothing.
 create function messaging.settle_on_the_way(business uuid, job uuid, event uuid, told boolean)
 returns void
 language plpgsql security definer set search_path = '' as $$
@@ -51,9 +52,12 @@ begin
       using errcode = 'insufficient_privilege';
   end if;
   if settle_on_the_way.told then
-    update messaging.untold_moves u set told_at = now()
-     where u.business_id = settle_on_the_way.business and u.job_id = settle_on_the_way.job
-       and u.event_id = settle_on_the_way.event and u.told_at is null;
+    insert into messaging.untold_moves as u (business_id, job_id, event_id, told_at)
+    select settle_on_the_way.business, settle_on_the_way.job, settle_on_the_way.event, now()
+     where jobs.on_the_way_job(settle_on_the_way.business, settle_on_the_way.job,
+                               settle_on_the_way.event) is not null
+    on conflict (business_id, event_id) do update set told_at = excluded.told_at
+     where u.told_at is null;
   else
     perform messaging.mark_untold(settle_on_the_way.business, settle_on_the_way.job,
                                   settle_on_the_way.event);
