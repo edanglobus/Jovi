@@ -1,6 +1,6 @@
-// A tech's Today in words (B352, design/v4/ux-review/phone-tech-today.png): the offers, the next job
-// the rest of today and coming up. The API picks the jobs; this picks the next one and says it, in the time zone of
-// each job's business.
+// A tech's Today in words (B352, design/v4/ux-review/phone-tech-today.png): the offers, the next job,
+// the rest of today and coming up. The API picks the jobs; this picks the next one and says it, in the
+// time zone of each job's business.
 // Specs: agent-os/specs/2026-12-24-0040-phone-today-v4, 2026-12-26-1930-today-shows-waiting-jobs
 import {
   type BusinessActions,

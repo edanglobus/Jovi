@@ -1,6 +1,6 @@
 // One business's board on Today (design/v4/ux-review/phone-owner-today.png): needs you, techs, the
-// rest of today, coming up (B762) and closed today. Loading, offline and failed too. A tap on a tech's job opens Job actions,
-// then the cancel reason sheet (B220).
+// rest of today, coming up (B762) and closed today. Loading, offline and failed too. A tap on a tech's
+// job opens Job actions, then the cancel reason sheet (B220).
 import type { BoardJob } from "@jovi/shared";
 import { colors, FormNote, StateCard, space, textStyles } from "@jovi/ui";
 import { type Href, router } from "expo-router";

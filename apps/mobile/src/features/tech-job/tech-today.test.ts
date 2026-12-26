@@ -450,16 +450,16 @@ describe("later today", () => {
 // Spec: agent-os/specs/2026-12-26-1930-today-shows-waiting-jobs (B762).
 describe("coming up", () => {
   const tomorrow = scheduled("d1", "09:00", { day: "2026-12-23" });
-  const tuesday = scheduled("d2", "13:30", { day: "2026-12-29", address: "8 Elm St" });
+  const monday = scheduled("d2", "13:30", { day: "2026-12-28", address: "8 Elm St" });
 
-  it("Given jobs tomorrow and on Tuesday, then the first is the next job, and the other is under Coming up", async () => {
-    const day = await dayOf([tomorrow, tuesday]);
+  it("Given jobs tomorrow and on Monday, then the first is the next job, and the other is under Coming up", async () => {
+    const day = await dayOf([tomorrow, monday]);
 
     expect(day.next?.jobId).toBe(tomorrow.id);
     expect(day.comingUp.map((row) => [row.id, row.title, row.line])).toEqual([
-      [tuesday.id, "Lockout", "Tue, Dec 29, 1:30 PM, 8 Elm St"],
+      [monday.id, "Lockout", "Mon, Dec 28, 1:30 PM, 8 Elm St"],
     ]);
-    expect(day.comingUp[0]?.href).toEqual(jobRoute(A, tuesday.id));
+    expect(day.comingUp[0]?.href).toEqual(jobRoute(A, monday.id));
   });
 
   it("Given a job today, then tomorrow's is under Coming up and not under Rest of today", async () => {
@@ -474,7 +474,7 @@ describe("coming up", () => {
       [A]: ["job.view_all", "job.accept", "job.update_status"],
       [B]: ["job.accept", "job.update_status"],
     } as BusinessActions;
-    const atB = { ...tuesday, id: "at-b", businessId: B };
+    const atB = { ...monday, id: "at-b", businessId: B };
 
     const day = await dayOf([sarahs, tomorrow, atB], { businesses });
 

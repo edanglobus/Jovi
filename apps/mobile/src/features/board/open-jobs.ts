@@ -18,14 +18,19 @@ export function dueJobs(board: Board): BoardJob[] {
     ...techs.flatMap(({ now }) => (now ? [now.job.id] : [])),
   ]);
   const hasNotClosed = needsYou.some(({ reason }) => reason === "not_closed");
-  // "2 jobs not closed" is one row for all of them.
+  // "2 jobs not closed" is one row for all of them. With no time set the job may be of today: twice is
+  // better than nowhere.
   const isNotClosed = (job: BoardJob) =>
-    hasNotClosed && job.status !== "accepted" && isFromBefore(job, board);
+    hasNotClosed &&
+    job.status !== "accepted" &&
+    job.scheduledAt !== null &&
+    isFromBefore(job, board);
   return openNow.filter((job) => job.techId !== null && !hasRow.has(job.id) && !isNotClosed(job));
 }
 
 /**
- * The tapped job, then the open ones with no row of their own: of its tech, or also not closed. Only
+ * The tapped job, then the open ones its tech also has, or also not closed, without those that are
+ * late or a tech's job now. Only
  * those the person may open or cancel: the sheet has nothing to show for the rest.
  */
 export function jobsBehind(tapped: BoardJob, board: Board, view: BoardView): BoardJob[] {

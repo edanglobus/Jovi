@@ -720,6 +720,7 @@ conflict). New rows go at the bottom of this table; only work Edan asks for now 
 | B762 | Phone Today: Rest of today and Coming up, for owner and tech                                                                                                                                                    | F7, Mobile   | B761               | ready   | In work: same thread                                                               |
 | B763 | Web Today: Coming up                                                                                                                                                                                            | F7, Web      | B761               | ready   | In work: same thread                                                               |
 | B764 | Do it now on Today, API, phone and web: a taken job's planned time becomes now (Edan, 2026-12-26)                                                                                                               | F7, F3       | B762, B763         | ready   | In work: same thread                                                               |
+| B765 | Tech's Coming up past 7 days: jobs further away show on their Today too                                                                                                                                         | F7, Mobile   | B762               | ready   |                                                                                    |
 
 Rules for editing this file:
 

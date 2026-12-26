@@ -221,6 +221,25 @@ describe("Rest of today", () => {
 
     expect(card.rows.map((row) => row.line)).toEqual(["Arrived, Dani"]);
   });
+
+  it("Given such a job with no time set and another one not closed, then it still has a row", async () => {
+    const { laterCard } = await load();
+    const arrived = job("d6", { status: "arrived", scheduledAt: null });
+    const old = job("d7", { status: "arrived", scheduledAt: at("16:00", "2026-12-21") });
+
+    const card = laterCard(
+      board({
+        openNow: [arrived, old],
+        needsYou: [
+          { reason: "not_closed", job: old, jobs: 1, sinceDay: "2026-12-21", techName: "Dani" },
+        ],
+        totals: totals(2),
+      }),
+      viewOf(),
+    );
+
+    expect(card.rows.map((row) => row.id)).toEqual([arrived.id]);
+  });
 });
 
 describe("Coming up", () => {

@@ -27,6 +27,7 @@ Each line becomes one test with the same words.
 
 - [x] Given Carlos is on a job and has another one due now, then it is under Rest of today as "Due now, Carlos"
 - [x] Given a due job that is late, not closed or the one its tech is on, then it is not listed twice
+- [x] Given a tech who left the job they reached open and set off to another one, then its row says "Arrived, Dani", also with no time set
 - [x] Given jobs after today, then Coming up lists each as "Tomorrow, 1:30 PM, Carlos" or "Tue, Dec 29, 1:30 PM, Carlos"; past the listed ones "2 more"
 - [x] Given none, then there is no Coming up card
 - [ ] Given a job later today or after it, then its row has Do it now; without the rights to it there is no button
@@ -34,7 +35,7 @@ Each line becomes one test with the same words.
 
 ## Today on the phone, tech
 
-- [x] Given jobs tomorrow and on Tuesday, then the first is the next job, and the other is under Coming up
+- [x] Given jobs tomorrow and on Monday, then the first is the next job, and the other is under Coming up
 - [ ] Given a next job of another day, then it has Do it now
 - [x] Given a business with a board, then its jobs are not under the tech's own Coming up
 
@@ -61,3 +62,4 @@ Each line becomes one test with the same words.
 ## Out of scope
 
 - Do it now on the job pages (the job page thread owns them) and offline
+- A tech's job more than 6 days away: the schedule they read has 7 days. (B765)
