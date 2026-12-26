@@ -28,6 +28,8 @@
   of erased customers), `identity.erased_members` (B232, techs an owner erased) and
   `identity.closed_businesses` (B386): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it
+- `identity.outside_techs` (B652, people with no login) and `identity.invites`: RLS on, no policy, no grant to
+  `authenticated`; `jovi_api` uses only definer functions
 - `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
   grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner
   touch it

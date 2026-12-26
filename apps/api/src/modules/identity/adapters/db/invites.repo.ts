@@ -64,14 +64,20 @@ const joinAnswer: z.ZodType<JoinInviteOutcome> = z.discriminatedUnion("outcome",
   z.object({ outcome: z.enum(["expired", "not_found"]) }),
 ]);
 
-// Only the two names and the end leave this file, whatever else the row holds (#539).
+// Only the two names, the end and the zone leave this file, whatever else the row holds (#539).
 const previewAnswer = z
-  .object({ business_name: z.string(), invited_name: z.string(), expires_at: z.string() })
+  .object({
+    business_name: z.string(),
+    invited_name: z.string(),
+    expires_at: z.string(),
+    time_zone: z.string(),
+  })
   .transform(
     (p): InvitePreview => ({
       businessName: p.business_name,
       invitedName: p.invited_name,
       expiresAt: new Date(p.expires_at).toISOString(),
+      timeZone: p.time_zone,
     }),
   )
   .nullable();

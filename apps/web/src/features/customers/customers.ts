@@ -16,6 +16,7 @@ import {
   type JobListItem,
   type JobSearch,
   type JobSearchPage,
+  type JobSearchRow,
 } from "@jovi/shared";
 import type { DataTableTextProps, DrawerStat } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
@@ -187,6 +188,14 @@ export const jobLine = (job: JobListItem, timeZone: string): string =>
       .join(" · "),
     tech: job.techId ? personName(job.techName) : t("customers.drawer.noTech"),
   });
+
+/** `jobLine`, and the job's notes on a line of their own (B650). */
+export const jobRowLine = (job: JobSearchRow, timeZone: string): string =>
+  job.notes ? `${jobLine(job, timeZone)}\n${job.notes}` : jobLine(job, timeZone);
+
+/** The same jobs with no notes: once the customer themselves is refused. */
+export const withoutNotes = (pages: JobSearchPage[]): JobSearchPage[] =>
+  pages.map((page) => ({ ...page, items: page.items.map((job) => ({ ...job, notes: null })) }));
 
 /** What a done job was paid; an open one has no amount. */
 export const doneAmount = (job: JobListItem): string | undefined =>
