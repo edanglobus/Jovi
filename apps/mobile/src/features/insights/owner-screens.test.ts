@@ -74,6 +74,17 @@ describe("the pages", () => {
     expect(feature("screens/TechScreen.tsx")).toMatch(/\bback=\{/);
   });
 
+  // Spec: agent-os/specs/2026-12-26-0230-owner-no-split-words (B690)
+  it("Given one tech's page, then the team it read, and if the person may read it, go to techPage", () => {
+    const hook = feature("hooks/use-owner-month.ts");
+    const screen = feature("screens/TechScreen.tsx");
+
+    expect(hook).toMatch(/techOwnerOptions\(/);
+    expect(hook).toMatch(/team: \{ canRead: canCall, isOwner\b/);
+    expect(screen).toMatch(/\bteam\b[^=]*\} = useTechMember\(/);
+    expect(screen).toMatch(/techPage\(\{[^}]*\bteam\b[^}]*\}\)/);
+  });
+
   it("Given no job yet, then the outlines show, and New job opens the New job sheet for this business", () => {
     const first = feature("components/FirstJobs.tsx");
 

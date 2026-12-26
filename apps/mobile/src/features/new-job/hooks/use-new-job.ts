@@ -8,7 +8,7 @@ import {
   propertyChoices,
 } from "@jovi/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { getRandomBytes } from "expo-crypto";
+import { getRandomBytes, randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { api } from "../../auth";
@@ -190,6 +190,7 @@ export function useNewJob({
     () =>
       createDispatchFlow({
         call: callApi,
+        newKey: randomUUID,
         businessId,
         selfId: userId,
         ...(lastBusiness ? { lastBusiness } : {}),

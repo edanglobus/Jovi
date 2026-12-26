@@ -10,15 +10,16 @@ import { type CountedEmail, createEmailCap } from "./email-cap";
 import { createLogger } from "./logger";
 import { createFakeErrorReporter } from "./monitoring";
 import { createPostgresRateLimits } from "./rate-limit";
-import { startTestDb, type TestDb } from "./testing";
+import { queueReceipt, startTestDb, type TestDb } from "./testing";
 
 let db: TestDb;
 let pool: ReturnType<TestDb["openDb"]>;
 
-// The API's clock starts yesterday, so the next midnights are never far ahead of the database's
-// own clock (it refuses to move a row more than 25 hours).
+// The API's clock starts three days ago, so both midnights the tests wait for are over on the
+// database's own clock, which no test can set. Near it, one minute of each day gives rows other
+// times (B705).
 const NOON = new Date();
-NOON.setUTCDate(NOON.getUTCDate() - 1);
+NOON.setUTCDate(NOON.getUTCDate() - 3);
 NOON.setUTCHours(12, 0, 0, 0);
 /** One minute past UTC midnight, `days` midnights after NOON. */
 const midnight = (days: number) =>
@@ -247,6 +248,7 @@ async function closedJob(s: Shop) {
     parts: [],
     paymentMethod: "cash",
   });
+  await queueReceipt(db.admin, jobId);
   return jobId;
 }
 
@@ -435,12 +437,23 @@ describe("fair order for held receipts", () => {
       parts: [],
       paymentMethod: "cash",
     });
+    await queueReceipt(db.admin, jobId);
   }
 
-  /** 30 held receipts of A, then 2 of B, all waiting for midnight(2). */
+  /** One minute past the first UTC midnight that is still ahead when the test ends. The database
+   * takes at most 25 hours, so it is 30 minutes to 24.5 hours ahead. */
+  async function midnightAhead() {
+    const [row] = await db.admin<{ at: Date }[]>`
+      select date_trunc('day', now() + interval '1 day 29 minutes', 'UTC')
+             + interval '1 minute' as at`;
+    if (!row) throw new Error("no database time");
+    return row.at;
+  }
+
+  /** 30 held receipts of A, then 2 of B, all waiting for `nextDay`. */
   async function heldReceipts() {
-    // Today's noon, so tomorrow's 00:01 is still ahead of the database's clock.
-    vi.setSystemTime(new Date(NOON.getTime() + 24 * 60 * 60_000));
+    const nextDay = await midnightAhead();
+    vi.setSystemTime(new Date(nextDay.getTime() - 12 * 60 * 60_000));
     const world = makeWorld();
     const [a, b] = [await shop(world), await shop(world)];
     await fillDay(a);
@@ -454,16 +467,16 @@ describe("fair order for held receipts", () => {
     /** Whose receipts went out, in order. */
     const sentTo = () =>
       world.mails("Your receipt").map((m) => (m.to === "bob@example.com" ? "B" : "A"));
-    return { world, sentTo };
+    return { world, sentTo, nextDay };
   }
 
   it("Given 30 held receipts of A, written before 2 of B, when the next day starts, then B's 2 go out before A's fourth", async () => {
-    const { world, sentTo } = await heldReceipts();
+    const { world, sentTo, nextDay } = await heldReceipts();
 
     // The next day starts: 00:01 is now, and each tick of the timer is 20 seconds later.
-    vi.setSystemTime(midnight(2));
+    vi.setSystemTime(nextDay);
     await db.admin`
-      update platform.outbox set next_try_at = next_try_at - (${midnight(2)}::timestamptz - now())
+      update platform.outbox set next_try_at = next_try_at - (${nextDay}::timestamptz - now())
        where state = 'waiting'`;
     for (let tick = 0; tick < 31; tick++) {
       await world.app.outbox.deliverDue();
@@ -481,10 +494,10 @@ describe("fair order for held receipts", () => {
   }, 120_000);
 
   it("Given those held receipts and an API that wakes up hours late, when it delivers once, then A and B still take turns", async () => {
-    const { world, sentTo } = await heldReceipts();
+    const { world, sentTo, nextDay } = await heldReceipts();
 
     // Every row is overdue, each still in its own place.
-    vi.setSystemTime(midnight(2));
+    vi.setSystemTime(nextDay);
     await db.admin`
       update platform.outbox set next_try_at = next_try_at - interval '2 days'
        where state = 'waiting'`;

@@ -27,10 +27,12 @@ export interface CustomerSearchRequest {
   digits: string | null;
   after: { at: string; id: string } | null;
   rows: number;
+  /** By the start of the last job; else the last saved first (B580). */
+  byLastJob: boolean;
 }
 
 export interface CustomerSearchRows {
-  /** `at` is the database's own created_at text, kept for the cursor. */
+  /** `at` is when the row stands in the order, the database's own text, kept for the cursor. */
   items: { at: string; item: CustomerListItem }[];
   total: number;
 }

@@ -39,6 +39,15 @@ export type TeamRow = {
 
 const percentText = (percent: number): string => t("team.share", { percent });
 
+/** An owner's job has no split (B641), whatever percent is set; others who manage have no share. */
+function shareText(member: TeamMember): string {
+  if (member.roleKey === "owner") return t("team.noSplit");
+  if (member.manages) return t("team.noShare");
+  return member.techPercent === null
+    ? t("team.shareDefault", { percent: member.percentInUse })
+    : percentText(member.techPercent);
+}
+
 function underName(member: TeamMember, phone: string): string | null {
   // A nameless member shows by phone once, in the name's place.
   const shown = member.name === null ? "" : phone;
@@ -57,11 +66,7 @@ function memberRow(member: TeamMember, daysOff: DaysOff): TeamRow {
     // A person who never gave a name shows by phone.
     name: member.name ?? phone,
     under: underName(member, phone),
-    share: member.manages
-      ? t("team.noShare")
-      : member.techPercent === null
-        ? t("team.shareDefault", { percent: member.percentInUse })
-        : percentText(member.techPercent),
+    share: shareText(member),
     status: off
       ? t("team.status.off")
       : member.active

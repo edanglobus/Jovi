@@ -1,5 +1,6 @@
 // Phone HeadCard (design/v4/ux-review/phone-tech-job.png).
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { Badge } from "./Badge";
 import { HeadCard } from "./HeadCard";
 
 const meta: Meta = {
@@ -27,6 +28,18 @@ export const TechJob: StoryObj = {
         { label: "Call", icon: "phone", onPress: nothing },
         { label: "Text", icon: "message", onPress: nothing },
       ]}
+    />
+  ),
+};
+
+/** An invoice (design/v4/v0-release/phone-invoice.png). */
+export const Invoice: StoryObj = {
+  render: () => (
+    <HeadCard
+      title="Invoice 1042"
+      amount="$469.81"
+      end={<Badge tone="warning">Unpaid</Badge>}
+      line="Sent Dec 22, 2026 to sarah.miller@example.com · due on receipt"
     />
   ),
 };

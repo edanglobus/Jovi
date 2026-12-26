@@ -317,6 +317,7 @@ set constraints all deferred;
 update identity.businesses set time_zone = 'America/Denver' where id = pg_temp.id('0c');
 delete from identity.memberships where business_id = pg_temp.id('0c');
 delete from identity.roles where business_id = pg_temp.id('0c');
+delete from billing.business_plans where business_id = pg_temp.id('0c');
 delete from identity.businesses where id = pg_temp.id('0c');
 select lives_ok(
   'set constraints all immediate',

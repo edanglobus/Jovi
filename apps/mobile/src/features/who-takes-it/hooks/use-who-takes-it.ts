@@ -2,6 +2,7 @@
 import { codeOf } from "@jovi/shared";
 import { haptic } from "@jovi/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { randomUUID } from "expo-crypto";
 import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Alert } from "react-native";
@@ -42,6 +43,7 @@ export function useWhoTakesIt(businessId: string, jobId: string) {
   const [flow] = useState(() =>
     createSendFlow({
       call: api.call,
+      newKey: randomUUID,
       client,
       businessId,
       jobId,

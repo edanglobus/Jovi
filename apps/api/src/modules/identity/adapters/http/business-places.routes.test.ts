@@ -2,7 +2,7 @@
 // through createApp().request() with the fake maps (or the Google adapter on a fake fetch) and a
 // fake database. Spec: agent-os/specs/2026-12-20-2025-google-review-link (Search, Save and read,
 // Permissions). The real database lines are in identity.routes.db.test.ts.
-import type { ApiError } from "@jovi/shared";
+import { type ApiError, updateBusinessDetails } from "@jovi/shared";
 import { describe, expect, it, vi } from "vitest";
 import { type AppDeps, createApp } from "../../../../app";
 import {
@@ -390,5 +390,36 @@ describe("Google review link permissions", () => {
 
     expect(response.status).toBe(401);
     expect(maps.calls).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+describe("odd characters in Google's places (B595)", () => {
+  it("Given a Google answer whose name or address has an emoji where it is cut, when places are suggested, then the contract accepts each as an input; one with no name left is not offered", async () => {
+    const found = (placeId: string, mainText: string, secondaryText: string) => ({
+      placeId,
+      mainText,
+      secondaryText,
+    });
+    const maps: MapsProvider = {
+      ...createFakeMapsProvider(),
+      suggest: async () => [
+        found("cut", `${"n".repeat(199)}😀`, `${"a".repeat(299)}😀`),
+        found("odd", "Key\tPro", "1 Main\u0007St"),
+        found("none", "\u0007\ud83d", "2 Main St"),
+      ],
+    };
+
+    const response = await setup(maps).search("key");
+
+    const { suggestions } = (await response.json()) as { suggestions: unknown[] };
+    expect(suggestions).toEqual([
+      { placeId: "cut", name: "n".repeat(199), address: "a".repeat(299) },
+      { placeId: "odd", name: "Key Pro", address: "1 Main St" },
+    ]);
+    const accepted = suggestions.map(
+      (googlePlace) => updateBusinessDetails.body.safeParse({ googlePlace }).success,
+    );
+    expect(accepted).toEqual([true, true]);
   });
 });

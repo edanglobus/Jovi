@@ -7,7 +7,7 @@ Each fact was checked against the code on 2026-12-23 (list in `shape.md`).
 
 # Privacy Policy
 
-Last updated: December 23, 2026
+Last updated: December 26, 2026
 
 {product} is an app for service businesses. Owners and techs use it to run jobs and split the money. This
 page says what data we keep, why, who gets it, and how to have it deleted.
@@ -70,8 +70,8 @@ notes only while the job is theirs, until they close it. A tech sees their own p
 One business can't see another business's data.
 
 **The customer.** Emails and invoices show the business's name, logo and postal address. The "on the way" email
-names the tech. A receipt has a link: for 7 days, anyone with the link sees the customer's first name and last
-initial, the address, the job, the amount, how it was paid, the tech's first name and last initial, and the
+names the tech. A receipt has a link: for 7 days after it was last sent, anyone with the link sees the
+customer's first name and last initial, the address, the job, the amount, how it was paid, the tech's first name and last initial, and the
 business's phone. After that it shows only how to reach the business.
 
 **Companies that work for us.** They get only what their part needs:

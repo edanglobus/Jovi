@@ -1,7 +1,8 @@
 // Owner job (design S.4 owner-job-given-back-default): one open job's header, and the Status,
 // Price and Tech share rows; the Tech share row opens the sheet (S.5). What shows is decided in
-// ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job;
-// the dispatch buttons are another item.
+// ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job,
+// B584 Assign; a job that is done by now is Past job. The other dispatch buttons are another item.
+import type { JobDetail, JobPercentPreview } from "@jovi/shared";
 import {
   LegacyButton as Button,
   colors,
@@ -12,13 +13,16 @@ import {
   space,
   textStyles,
 } from "@jovi/ui";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
+import { InvoiceCard } from "../../invoices";
+import { pastJobRoute } from "../../past-job";
+import { whoTakesItRoute } from "../../who-takes-it";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import {
@@ -29,29 +33,25 @@ import {
   ownerJobView,
 } from "../owner-job";
 
-export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
-  const router = useRouter();
-  const owner = useOwnerJob(businessId, jobId);
-  const signedIn = useSignedIn();
-  const [sheetOpen, setSheetOpen] = useState(false);
+/** "left": on the way back, where a Redirect would take the page behind this one. */
+type Sheet = "shut" | "open" | "left";
 
-  const back = (
-    <View style={styles.backRow}>
-      <IconButton
-        icon="chevron-back"
-        accessibilityLabel={t("ownerJob.back")}
-        onPress={() => router.back()}
-      />
-      <Text style={styles.muted}>{t("ownerJob.back")}</Text>
-    </View>
-  );
+export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
+  const owner = useOwnerJob(businessId, jobId);
+  const [sheet, setSheet] = useState<Sheet>("shut");
 
   const { job, share, timeZone } = owner;
-  if (owner.state !== "ready" || !job || !share || !timeZone) {
-    const card = ownerJobStateCard(owner.state === "ready" ? "loading" : owner.state);
+  // Before the other reads count: the API refuses the tech share of a closed job.
+  if (job?.status === "done" && sheet === "shut") {
+    return <Redirect href={pastJobRoute(jobId, businessId)} />;
+  }
+  const isCanceled = job?.status === "canceled" && sheet === "shut";
+  if (isCanceled || owner.state !== "ready" || !job || !share || !timeZone) {
+    const state = owner.state === "ready" ? "loading" : owner.state;
+    const card = ownerJobStateCard(isCanceled ? "canceled" : state);
     return (
       <SafeAreaView style={styles.screen}>
-        {back}
+        <Back />
         <StateCard
           tone={card.tone}
           title={card.title}
@@ -62,13 +62,46 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
     );
   }
 
+  return <OpenJob job={job} share={share} timeZone={timeZone} sheet={sheet} onSheet={setSheet} />;
+}
+
+function Back() {
+  const router = useRouter();
+  return (
+    <View style={styles.backRow}>
+      <IconButton
+        icon="chevron-back"
+        accessibilityLabel={t("ownerJob.back")}
+        onPress={() => router.back()}
+      />
+      <Text style={styles.muted}>{t("ownerJob.back")}</Text>
+    </View>
+  );
+}
+
+function OpenJob({
+  job,
+  share,
+  timeZone,
+  sheet,
+  onSheet,
+}: {
+  job: JobDetail;
+  share: JobPercentPreview;
+  timeZone: string;
+  sheet: Sheet;
+  onSheet: (sheet: Sheet) => void;
+}) {
+  const router = useRouter();
+  const { id: jobId, businessId } = job;
+  const businesses = useSignedIn()?.businesses ?? {};
   const view = ownerJobView(job, share.followPercent, { timeZone, now: new Date() });
-  const businesses = signedIn?.businesses ?? {};
   const edit = editJobButton(job, businesses);
   const close = closeJobButton(job, businesses);
+  const assign = whoTakesItRoute(job, businessId, businesses);
   return (
     <SafeAreaView style={styles.screen}>
-      {back}
+      <Back />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.head}>
           <Text style={styles.muted}>{view.header}</Text>
@@ -93,11 +126,19 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
               key={row.key}
               row={row}
               first={index === 0}
-              onPress={row.key === "techShare" ? () => setSheetOpen(true) : undefined}
+              onPress={row.key === "techShare" ? () => onSheet("open") : undefined}
             />
           ))}
         </View>
         <EstimateCard businessId={businessId} jobId={jobId} status={job.status} />
+        <InvoiceCard businessId={businessId} job={job} />
+        {assign ? (
+          <Button
+            variant="accent"
+            label={t("whoTakesIt.assign")}
+            onPress={() => router.push(assign)}
+          />
+        ) : null}
         {close ? (
           <Button
             variant={close.isMain ? "accent" : "outline"}
@@ -109,14 +150,14 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
           <Button variant="outline" label={edit.label} onPress={() => router.push(edit.route)} />
         ) : null}
       </ScrollView>
-      {sheetOpen ? (
+      {sheet === "open" ? (
         <TechShareSheet
           businessId={businessId}
           jobId={jobId}
           saved={share}
-          onClose={() => setSheetOpen(false)}
+          onClose={() => onSheet("shut")}
           onLeave={(text) => {
-            setSheetOpen(false);
+            onSheet("left");
             Alert.alert(text);
             router.back();
           }}

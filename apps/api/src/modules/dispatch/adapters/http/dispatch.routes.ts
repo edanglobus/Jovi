@@ -19,6 +19,7 @@ import {
   validationFailed,
 } from "../../../../platform/errors";
 import { type AppEnv, assertCan, mountRoute } from "../../../../platform/http";
+import { requestHash } from "../../../../platform/idempotency";
 import { limiter, type RateLimits } from "../../../../platform/rate-limit";
 import type { getAvailability, setAvailability } from "../../application/availability";
 import type { measureOfferDistance } from "../../application/measure-distance";
@@ -60,6 +61,11 @@ function toHttpError(error: DispatchError): Error {
       return conflict("job_taken", "Job taken");
     case "offer_answered":
       return conflict("offer_answered", "You already answered this offer");
+    case "idempotency_key_reused":
+      return conflict(
+        "idempotency_key_reused",
+        "This Idempotency-Key was used for another request. Make a new key for each action",
+      );
     case "tech_busy":
       // The app shows the overlap warning, then sends again with allowOverlap (F11).
       return new AppError({
@@ -97,9 +103,12 @@ export function mountDispatchRoutes(app: Hono<AppEnv>, deps: DispatchRouteDeps) 
     windowMs: 3_600_000,
   });
 
-  mountRoute(app, sendOffersRoute, async ({ caller, params, body }) => {
+  mountRoute(app, sendOffersRoute, async ({ caller, params, body, idempotencyKey: key }) => {
     assertCan(caller, body.businessId, "job.assign");
-    const result = await deps.sendOffers(caller.userId, { ...body, jobId: params.jobId });
+    // The same techs in another order are the same send.
+    const request = { params, body: { ...body, techIds: body.techIds?.toSorted() } };
+    const once = key ? { key, requestHash: requestHash(sendOffersRoute.id, request) } : null;
+    const result = await deps.sendOffers(caller.userId, { ...body, jobId: params.jobId }, once);
     if (!result.ok) throw toHttpError(result.error);
     return result.value;
   });

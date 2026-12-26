@@ -328,6 +328,52 @@ begin
   end if;
 end
 $$;
+-- identity.outside_techs (B652): one saved person with no login per business; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('identity.outside_techs') is not null then
+    execute $q$insert into identity.users (id, has_login) values
+                 ('00000000-0000-0000-0000-0000000000a9', false),
+                 ('00000000-0000-0000-0000-0000000000b9', false)$q$;
+    execute $q$insert into identity.outside_techs (business_id, user_id, name, phone) values
+                 ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a9', 'Otis', '+15550000070'),
+                 ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b9', 'Otis', '+15550000070')$q$;
+  end if;
+end
+$$;
+-- billing (B677): each business got its plan by the trigger; a change, a month count and a key each.
+-- Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('billing.business_features') is not null then
+    execute $q$insert into billing.business_features (business_id, feature, kind, is_on, month_limit)
+                 select id, 'texts', 'stops', true, 5 from identity.businesses
+                  where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
+    execute $q$insert into billing.usage (business_id, feature, month, used)
+                 select id, 'texts', '2027-01-01', 1 from identity.businesses
+                  where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
+    execute $q$insert into billing.usage_keys (business_id, feature, key, answer, units, calls, counted_at)
+                 select id, 'texts', 'iso', 'taken', 1, 1, now() from identity.businesses
+                  where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
+-- dispatch.job_links (B653): one link per offer of a person with no login; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('dispatch.job_links') is not null then
+    execute $q$insert into dispatch.job_links (business_id, job_id, offer_id, tech_id, tech_percent,
+                                               token_hash, made_by, ends_at)
+                 select o.business_id, o.job_id, o.id, o.tech_id, 40, sha256(o.id::text::bytea),
+                        o.sent_by, now()
+                   from dispatch.job_offers o
+                  where o.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                          '00000000-0000-0000-0000-00000000000b')$q$;
+  end if;
+end
+$$;
 -- identity.closed_businesses (B386): one close per business (an id and a time only); no role
 -- reads it, only the database owner. Dynamic so a missing table fails its named check below.
 do $$
@@ -360,6 +406,19 @@ begin
     execute $q$insert into messaging.receipt_sends (business_id, job_id, sent_at)
                select j.business_id, j.id, now() from jobs.jobs j
                 where j.business_id in ('00000000-0000-0000-0000-00000000000a',
+                                        '00000000-0000-0000-0000-00000000000b')
+               on conflict do nothing$q$;
+  end if;
+end
+$$;
+-- messaging.untold_moves (B686): one row per move on the way with no message; no role reads it, only
+-- definer functions. Dynamic so a missing table fails its named check below.
+do $$
+begin
+  if to_regclass('messaging.untold_moves') is not null then
+    execute $q$insert into messaging.untold_moves (business_id, job_id, event_id)
+               select e.business_id, e.job_id, e.id from jobs.job_events e
+                where e.business_id in ('00000000-0000-0000-0000-00000000000a',
                                         '00000000-0000-0000-0000-00000000000b')
                on conflict do nothing$q$;
   end if;
@@ -554,7 +613,12 @@ select is(
         'identity.reserved_usernames', -- HMACs of used usernames, global (B37)
         'platform.rate_limit_counters', -- shared rate limit counters, keys as HMAC (B178): rate_limits.sql
         'platform.queue_kinds',  -- global catalog of queue kinds and their action (B224): queue.sql
+        'platform.acting_person', -- who a core acts for, never seen committed (B662): job_doors.sql
         'platform.backup_storage_key', -- hash of the file backup's key, no business (B419): backup_reads_files.sql
+        'billing.features',      -- global catalog of paid features (B677): billing_plans.sql
+        'billing.plans',         -- global list of plans (B677)
+        'billing.plan_features', -- what each plan has (B677)
+        'billing.usage_days',    -- one count per feature and day for all businesses (B677)
         'audit.columns',         -- global list of audited columns, no one reads it
         'audit.login_events',    -- login log, a login has no business (B229): login_events.sql
         'messaging.push_tokens',  -- a phone is the person's (B73): push_tokens.sql
@@ -701,18 +765,26 @@ select is(
         'audit.record_queued_jobs_export(uuid,uuid,integer)',
         'audit.record_settlement_export(uuid,uuid,integer)',
         'audit.record_tech_pay_export(uuid,integer)',
+        'billing.give_back(uuid,text,text)', 'billing.take(uuid,text,text,integer)', -- B677
         'customers.by_id(uuid,uuid)', 'customers.edit(uuid,uuid,jsonb)',
         'customers.erase(uuid,uuid)',
         'customers.find_by_phone(uuid,text)',
-        'customers.search(uuid,text,text,timestamp with time zone,uuid,integer)',
+        'customers.search(uuid,text,text,timestamp with time zone,uuid,integer,boolean)',
         'dispatch.accept_offer(uuid,uuid)', 'dispatch.assign_job(uuid,uuid,uuid,boolean)',
         'dispatch.availability_of(uuid)',
         'dispatch.decline_offer(uuid,uuid)', 'dispatch.hand_back(uuid,uuid,text)',
+        'dispatch.job_links_of(uuid,uuid)', -- B653
         'dispatch.my_open_offers()',
         'dispatch.offer_point(uuid,uuid)', 'dispatch.offer_view(uuid,uuid)',
         'dispatch.pull_back_job(uuid,uuid)',
+        'dispatch.renew_link(uuid,uuid,uuid,bytea)', -- B653
+        'dispatch.renew_link_again(uuid,uuid,uuid,bytea)', -- B653
+        'dispatch.send_link(uuid,uuid,uuid,text,text,smallint,bytea)', -- B653
+        'dispatch.send_link_again(uuid,uuid,uuid,bytea)', -- B653
         'dispatch.send_offers(uuid,uuid,uuid[],text)',
+        'dispatch.send_offers_again(uuid,uuid,uuid[],uuid[],jsonb)', -- B698
         'dispatch.set_availability(uuid,boolean)',
+        'dispatch.stop_link(uuid,uuid,uuid)', -- B653
         'dispatch.take_back_job(uuid,uuid,uuid,boolean)',
         'dispatch.techs_free_at(uuid,timestamp with time zone,integer)', -- B499
         'dispatch.unavailable_techs(uuid)',
@@ -747,6 +819,7 @@ select is(
         'identity.create_business(uuid,text,text,smallint,text)',
         'identity.create_invite(uuid,text,text,text,text,smallint,bytea)', -- B477
         'identity.delete_my_account(boolean)', 'identity.disable_member(uuid,uuid)',
+        'identity.edit_outside_tech(uuid,uuid,text,text,smallint)', -- B652
         'identity.email_add_code(text,text,text,text,timestamp with time zone,timestamp with time zone,uuid)',
         'identity.email_add_wrong_try(uuid)', 'identity.email_delete_old(timestamp with time zone)',
         'identity.email_mark_used(uuid,timestamp with time zone)', 'identity.email_newest_code(text,text)',
@@ -756,6 +829,7 @@ select is(
         'identity.email_try_verify_call(text,timestamp with time zone,timestamp with time zone,integer)',
         'identity.enable_member(uuid,uuid)', 'identity.erase_member(uuid,uuid)',
         'identity.join_invite(bytea)', 'identity.leave_business(uuid)',
+        'identity.list_outside_techs(uuid,uuid,integer)', -- B652
         'identity.list_time_off(uuid,date)',
         'identity.login_attempt_forget(uuid[])',
         'identity.login_attempt_take(text[],text,timestamp with time zone,timestamp with time zone,integer,integer)',
@@ -769,6 +843,7 @@ select is(
         'identity.pending_invites(uuid)', 'identity.phone_is_removed(text)',
         'identity.preview_invite(bytea)',
         'identity.remember_web_session(uuid,uuid)',
+        'identity.remove_outside_tech(uuid,uuid)', -- B652
         'identity.remove_time_off(uuid,uuid)',
         'identity.resend_invite(uuid,uuid,text,text,text,bytea)', -- B477
         'identity.save_login_email(uuid,text)', 'identity.save_username(uuid,text,text,uuid)',
@@ -832,23 +907,29 @@ select is(
         'ledger.entries_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'ledger.fix_requests_page(uuid,text,timestamp with time zone,uuid,integer)',
         'ledger.job_line(uuid,uuid)',
+        'ledger.jobs_to_settle(uuid,integer)',
         'ledger.settlement_view(uuid,uuid)',
         'ledger.settlements_page(uuid,uuid,timestamp with time zone,uuid,integer)',
         'messaging.alert_stuck_job(uuid,uuid)',
         'messaging.alert_unanswered_offers(integer,integer)',
+        'messaging.ask_receipt(uuid,uuid,text)', -- B717
         'messaging.due_push_tickets(uuid,integer)',
         'messaging.email_context(uuid,text)',
         'messaging.estimate_email(uuid,uuid,uuid)', 'messaging.estimate_page(uuid,uuid,text)', -- B333, B532, B533
         'messaging.evening_summary(uuid,date)',
         'messaging.forget_push_tokens(text[])',
         'messaging.hold_estimate_email(uuid,uuid,uuid,timestamp with time zone)', -- B525
+        'messaging.hold_receipt(uuid,uuid,timestamp with time zone)', -- B692
+        'messaging.hold_review_request(uuid,uuid,timestamp with time zone)', -- B692
         'messaging.keep_push_tickets(uuid,jsonb)',
-        'messaging.mark_read(uuid)', 'messaging.mark_receipt_sent(uuid,uuid)',
+        'messaging.mark_read(uuid)',
+        'messaging.mark_receipt_failed(uuid,uuid)', 'messaging.mark_receipt_sent(uuid,uuid)', -- B692
         'messaging.notifications_page(uuid,timestamp with time zone,uuid,integer)',
         'messaging.notify_offers(uuid,uuid)', 'messaging.on_the_way_email(uuid,uuid,uuid)',
         'messaging.push_tokens_of(uuid)',
         'messaging.quiet_hours_of(uuid)',
-        'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid)',
+        'messaging.receipt_email(uuid,uuid,uuid)', 'messaging.receipt_page(uuid,uuid,text)',
+        'messaging.receipt_state(uuid,uuid)', -- B717
         'messaging.register_push_token(text,uuid)',
         'messaging.remind_scheduled_jobs(integer,integer)',
         'messaging.remove_push_token(text)',
@@ -857,6 +938,7 @@ select is(
         'messaging.set_setting(uuid,text,boolean)',
         'messaging.settings_of(uuid)',
         'messaging.settle_estimate_email(uuid,uuid,uuid,boolean)', -- B532
+        'messaging.settle_on_the_way(uuid,uuid,uuid,boolean)', -- B686
         'messaging.settle_push_tickets(uuid,text[],text[])',
         -- B435: the queue worker's notice of a job a tech added (no caller).
         'messaging.tell_job_added(uuid,uuid)',

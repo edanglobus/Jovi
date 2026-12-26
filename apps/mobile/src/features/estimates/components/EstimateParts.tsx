@@ -16,6 +16,7 @@ import {
 } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
+import { TaxAndNote, totalLines } from "../../priced";
 import type { EstimateCheck, EstimateFlow, EstimatePageView } from "../estimate-flow";
 import type { EstimateJob } from "../estimate-read";
 import {
@@ -23,9 +24,8 @@ import {
   detailRows,
   emailProblem,
   headLine,
-  problemText,
   STATUS_TONES,
-  totalLines,
+  validDaysProblem,
 } from "../estimate-view";
 
 type Props = { view: EstimatePageView; flow: EstimateFlow };
@@ -50,7 +50,7 @@ export function EstimateHead({
         shown ? (
           <View style={styles.row}>
             {hasVersions ? (
-              <FormNote>{t("estimates.version", { version: shown.version })}</FormNote>
+              <FormNote>{t("priced.version", { version: shown.version })}</FormNote>
             ) : null}
             <Badge tone={STATUS_TONES[shown.status]}>{t(`estimates.status.${shown.status}`)}</Badge>
           </View>
@@ -91,42 +91,25 @@ export function EstimateTotals({ view }: { view: EstimatePageView }) {
     <Card>
       <MoneyLines
         lines={totalLines(view)}
-        {...(view.isStale && { note: t("estimates.saveForTotal") })}
+        {...(view.isStale && { note: t("priced.saveForTotal") })}
       />
     </Card>
   );
 }
 
-export function EstimateOptions({ view: { form, problems }, flow }: Props) {
-  const errorOf = (field: "validDays" | "taxPercent" | "note") => {
-    const error = problemText(field, problems[field]);
-    return error && { error };
-  };
+export function EstimateOptions({ view, flow }: Props) {
+  const error = validDaysProblem(view.problems.validDays);
   return (
     <Card>
       <View style={styles.stack}>
         <Input
           label={t("estimates.validFor")}
           inputMode="numeric"
-          value={form.validDays}
+          value={view.form.validDays}
           onChangeText={(validDays) => flow.type("validDays", { validDays })}
-          {...errorOf("validDays")}
+          {...(error && { error })}
         />
-        <Input
-          label={t("estimates.tax")}
-          inputMode="decimal"
-          placeholder={t("estimates.noTax")}
-          value={form.taxPercent}
-          onChangeText={(taxPercent) => flow.type("taxPercent", { taxPercent })}
-          {...errorOf("taxPercent")}
-        />
-        <Input
-          label={t("estimates.note")}
-          multiline
-          value={form.note}
-          onChangeText={(note) => flow.type("note", { note })}
-          {...errorOf("note")}
-        />
+        <TaxAndNote view={view} onType={flow.type} />
       </View>
     </Card>
   );
@@ -138,7 +121,7 @@ export function EstimateDetails({ estimate, timeZone }: { estimate: Estimate; ti
       {detailRows(estimate, timeZone).map((row) => (
         <ListRow key={row.title} {...row} />
       ))}
-      {estimate.note ? <ListRow title={t("estimates.note")} line={estimate.note} /> : null}
+      {estimate.note ? <ListRow title={t("priced.note")} line={estimate.note} /> : null}
     </GroupCard>
   );
 }
@@ -203,10 +186,10 @@ function AnswerCheck({
       {check.problem ? <FormNote tone="error">{check.problem}</FormNote> : null}
       <View style={styles.buttons}>
         <Button variant="secondary" size="md" disabled={busy} onPress={flow.cancel}>
-          {t("estimates.cancel")}
+          {t("priced.cancel")}
         </Button>
         <Button size="md" loading={busy} disabled={check.way === null} onPress={flow.confirm}>
-          {t("estimates.confirm")}
+          {t("priced.confirm")}
         </Button>
       </View>
     </>

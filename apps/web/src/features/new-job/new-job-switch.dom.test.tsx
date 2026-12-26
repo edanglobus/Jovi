@@ -43,7 +43,7 @@ vi.mock("../auth", async () => (await import("../../../test/new-job-api.fake")).
 beforeAll(loadNewJob);
 beforeEach(() => {
   setUp();
-  const named = (id: string, name: string) => ({ id, name, owner: true });
+  const named = (id: string, name: string) => ({ id, name, owner: true, features: [] });
   client.setQueryData(["shell", "businesses"], {
     businesses: [named(A, "Ace Locks"), named(B, "Bolt Locks")],
   });

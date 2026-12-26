@@ -5,11 +5,11 @@ import type { MapsProvider } from "../../integrations/maps";
 import type { Db } from "../../platform/db";
 import type { EmailCap } from "../../platform/email-cap";
 import type { TokenVerifier } from "../../platform/http";
+import { hashLinkToken, newLinkToken } from "../../platform/link-token";
 import type { Logger } from "../../platform/logger";
 import type { ErrorReporter } from "../../platform/monitoring";
 import type { Limiter, RateLimits } from "../../platform/rate-limit";
 import { newEmailCode } from "./adapters/crypto/email-code";
-import { hashInviteToken, newInviteToken } from "./adapters/crypto/invite-token";
 import { createLimitsHmac, newSmsCode } from "./adapters/crypto/limits-hmac";
 import { createPasswordHasher } from "./adapters/crypto/password-hasher";
 import { createAccountRepo } from "./adapters/db/account.repo";
@@ -25,6 +25,7 @@ import { createMemoryLoginAttemptStore } from "./adapters/db/login-attempts.memo
 import { createLoginAttemptsRepo } from "./adapters/db/login-attempts.repo";
 import { createMembersRepo } from "./adapters/db/members.repo";
 import { createMyBusinessesRepo } from "./adapters/db/my-businesses.repo";
+import { createOutsideTechsRepo } from "./adapters/db/outside-techs.repo";
 import { createMemorySmsCodeStore } from "./adapters/db/sms-codes.memory";
 import { createSmsCodesRepo } from "./adapters/db/sms-codes.repo";
 import { createSplitPercentsRepo } from "./adapters/db/split-percents.repo";
@@ -71,6 +72,7 @@ import {
   listPastMembers,
 } from "./application/members";
 import { listMyBusinesses } from "./application/my-businesses";
+import { editOutsideTech, listOutsideTechs, removeOutsideTech } from "./application/outside-techs";
 import {
   changePassword,
   confirmEmailChange,
@@ -188,8 +190,8 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
   };
   const invites = {
     invites: createInvitesRepo(deps.db, deps.rateLimits, deps.emailCap),
-    newToken: newInviteToken,
-    hashToken: hashInviteToken,
+    newToken: newLinkToken,
+    hashToken: hashLinkToken,
     webAddress: deps.webAddress,
     email: deps.email,
     logger: deps.logger,
@@ -198,6 +200,7 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
   const details = { businesses: createBusinessDetailsRepo(deps.db) };
   const account = { account: createAccountRepo(deps.db) };
   const care = { care: createTeamCareRepo(deps.db) };
+  const outside = { outsideTechs: createOutsideTechsRepo(deps.db) };
   const percents = { percents: createSplitPercentsRepo(deps.db) };
   return {
     getBusinessDetails: getBusinessDetails(details),
@@ -225,6 +228,9 @@ export function createIdentityModule(deps: IdentityModuleDeps) {
     listTimeOff: listTimeOff(care),
     addTimeOff: addTimeOff(care),
     removeTimeOff: removeTimeOff(care),
+    listOutsideTechs: listOutsideTechs(outside),
+    editOutsideTech: editOutsideTech(outside),
+    removeOutsideTech: removeOutsideTech(outside),
     listMyBusinesses: listMyBusinesses({ businesses: createMyBusinessesRepo(deps.db) }),
     getAccountDeletion: getAccountDeletion(account),
     requestAccountDeletionCode: requestAccountDeletionCode(emailCodes),

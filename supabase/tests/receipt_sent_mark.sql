@@ -305,8 +305,8 @@ select is(
     'audit_trigger', exists (select 1 from pg_trigger t
                               where t.tgrelid = to_regclass('messaging.receipt_sends')
                                 and t.tgname = 'audit')),
-  '{"columns": ["business_id:false", "created_at:false", "id:false", "job_id:false",
-                "sent_at:false"], "audit_trigger": true}'::jsonb,
+  '{"columns": ["asked_at:false", "business_id:false", "created_at:false", "failed_at:false", "id:false", "job_id:false",
+                "sent_at:false", "waits_until:false"], "audit_trigger": true}'::jsonb,
   'Given messaging.receipt_sends, when the audit lists are read, then every column is listed (none personal) and the audit trigger is on'
 );
 

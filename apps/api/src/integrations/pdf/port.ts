@@ -25,9 +25,19 @@ export interface BuiltPdf {
 }
 
 export interface PdfWriter {
-  /** Throws when the file is over PDF_MAX_BYTES. */
+  /** Throws PdfTooBig when the file is over PDF_MAX_BYTES. */
   write(document: PdfDocument): Promise<BuiltPdf>;
 }
 
 /** Same as the `invoices` bucket and the email attachments take. */
 export const PDF_MAX_BYTES = 1024 * 1024;
+
+/** The same document always gives the same file, so trying again can't help. */
+export class PdfTooBig extends Error {
+  override name = "PdfTooBig";
+  /** Safe to log. Callers read it by its shape. */
+  readonly reason = "pdf_too_big";
+  constructor() {
+    super(`the PDF is over ${PDF_MAX_BYTES} bytes`);
+  }
+}

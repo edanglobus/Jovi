@@ -1,7 +1,7 @@
 // Cancel invite (B479): asked first, sent once. A failure stays in the dialog with its reason.
-import { codeOf, type PendingInvite } from "@jovi/shared";
+import { codeOf, firstNameOf, type PendingInvite } from "@jovi/shared";
 import { useEffect, useRef, useState } from "react";
-import { firstNameOf, inviteGoneText, isRefused } from "../../ui";
+import { inviteGoneText, isRefused } from "../../ui";
 import { stopInvite } from "../api";
 import { memberErrorText } from "../member";
 

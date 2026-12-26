@@ -1,0 +1,101 @@
+/* Settings > Appearance (B672, design/v4/backgrounds/web-appearance). */
+.appearance-card {
+  max-inline-size: 900px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-default);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+  font-family: var(--font-family);
+}
+
+.appearance-card > :last-child {
+  padding: 24px;
+}
+
+.appearance-head {
+  padding: 20px 24px;
+  border-block-end: 1px solid var(--color-border-default);
+}
+
+.appearance-head h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.appearance-head p,
+.appearance-note {
+  margin: 0;
+  font-family: var(--font-family);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-tertiary);
+}
+
+.appearance-note {
+  margin-block-start: 20px;
+}
+
+/* The small pages: every size is a share of the picture, so they shrink with it. */
+.look-picture {
+  position: relative;
+  display: block;
+  aspect-ratio: 132 / 164;
+}
+
+.look-page {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 17% 9% 0;
+  background: var(--color-bg-page);
+}
+
+/* Same as computer: the dark page shows on the second half only. */
+.look-page + .look-page {
+  clip-path: inset(0 0 0 50%);
+}
+
+.look-page i {
+  display: block;
+  block-size: 5px;
+  inline-size: 36%;
+  border-radius: 3px;
+  background: var(--color-text-quaternary);
+}
+
+.look-page i:first-child {
+  block-size: 10px;
+  inline-size: 42%;
+  margin-block-end: 7px;
+  border-radius: 5px;
+  background: var(--color-text-primary);
+}
+
+.look-card {
+  box-sizing: border-box;
+  flex: none;
+  block-size: 29%;
+  margin-block-start: 9%;
+  padding: 11% 10% 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background: var(--color-bg-surface);
+}
+
+.look-card + .look-card {
+  margin-block-start: 6%;
+}
+
+.look-card i {
+  inline-size: 46%;
+}
+
+.look-card i:first-child {
+  block-size: 7px;
+  inline-size: 66%;
+}

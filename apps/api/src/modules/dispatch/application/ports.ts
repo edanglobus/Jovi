@@ -2,12 +2,15 @@
 import type {
   Job,
   JobContact,
+  JobLink,
   OfferFilter,
   OfferState,
   OfferView,
+  Result,
   SkippedTech,
   TechFreeAt,
 } from "@jovi/shared";
+import type { LinkFacts } from "./link-message";
 
 export interface Offer {
   techId: string;
@@ -26,7 +29,13 @@ export type SendOutcome =
       skipped: SkippedTech[];
     }
   | { outcome: "bad_techs" | "unavailable"; techIds: string[] }
-  | { outcome: "not_found" | "not_open" | "no_techs" };
+  | { outcome: "not_found" | "not_open" | "no_techs" | "idempotency_key_reused" };
+
+/** The caller's Idempotency-Key and the hash of the request it came with (B698). */
+export interface SendOnce {
+  key: string;
+  requestHash: string;
+}
 
 export type AssignOutcome =
   | { outcome: "assigned"; job: Job; techNotified: boolean }
@@ -52,7 +61,8 @@ export type DeclineOutcome = { outcome: "declined" | "answered" | "not_found" };
 export interface OffersRepo {
   /**
    * techIds null = everyone in the business who can accept, except the caller. only null = one
-   * listed tech who can't get an offer refuses the send; else they are skipped (B501).
+   * listed tech who can't get an offer refuses the send; else they are skipped (B501). once null =
+   * an app that sends no key: every call is a new send.
    */
   send(
     userId: string,
@@ -60,6 +70,7 @@ export interface OffersRepo {
     jobId: string,
     techIds: string[] | null,
     only: OfferFilter | null,
+    once: SendOnce | null,
   ): Promise<SendOutcome>;
   /** allowOverlap false = refuse when the tech holds another job at that time. */
   assign(
@@ -150,4 +161,62 @@ export interface PullBackRepo {
     userId: string,
     request: { businessId: string; jobId: string },
   ): Promise<PullBackOutcome>;
+}
+
+export const linkRefusals = [
+  "not_found",
+  "job_not_open",
+  "already_member",
+  "link_ended",
+  "job_closed",
+  "link_not_theirs",
+  "already_taken",
+] as const;
+export type LinkRefusal = (typeof linkRefusals)[number] | "idempotency_key_reused";
+
+export interface LinkOnce {
+  key: string;
+  requestHash: string;
+}
+
+/** A saved person, or a name and a phone: the contract lets through only one of the two. */
+export interface SendLinkTo {
+  businessId: string;
+  jobId: string;
+  techId?: string | undefined;
+  name?: string | undefined;
+  phone?: string | undefined;
+  techPercent: number;
+}
+
+export interface LinkRef {
+  businessId: string;
+  jobId: string;
+  linkId: string;
+}
+
+/** A link that was just made, and what its message says of the job. */
+export interface MadeLink {
+  link: JobLink;
+  facts: LinkFacts;
+}
+
+/** Every call runs as the caller; the database checks their rights live. */
+export interface JobLinksRepo {
+  /** Counts to the day's limit in the same transaction. A repeat of the key doesn't count. */
+  send(
+    userId: string,
+    to: SendLinkTo & { tokenHash: string },
+    once: LinkOnce,
+  ): Promise<Result<MadeLink, LinkRefusal>>;
+  renew(
+    userId: string,
+    link: LinkRef & { tokenHash: string },
+    once: LinkOnce,
+  ): Promise<Result<MadeLink, LinkRefusal>>;
+  list(
+    userId: string,
+    job: { businessId: string; jobId: string },
+  ): Promise<Result<JobLink[], LinkRefusal>>;
+  stop(userId: string, link: LinkRef): Promise<Result<JobLink, LinkRefusal>>;
 }

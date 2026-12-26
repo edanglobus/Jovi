@@ -108,17 +108,17 @@ export function useDataTable<Row extends object>({
   };
 }
 
-/** Cuts the drawn rows back into their groups; a group with no rows is left out. */
+/** Cuts the drawn rows back into their groups; a group with no rows and no button is left out. */
 function toSections<Row extends object>(
   groups: DataTableGroup<Row>[],
   shown: DataTableSection<Row>["rows"],
 ): DataTableSection<Row>[] {
   let start = 0;
   return groups
-    .map(({ id, title, total, rows }) => {
+    .map(({ rows, ...group }) => {
       const from = start;
       start += rows.length;
-      return { id, title, total, rows: shown.slice(from, start) };
+      return { ...group, rows: shown.slice(from, start) };
     })
-    .filter((section) => section.rows.length > 0);
+    .filter((section) => section.rows.length > 0 || section.action);
 }

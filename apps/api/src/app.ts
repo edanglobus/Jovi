@@ -48,6 +48,7 @@ import {
   mountDispatchRoutes,
   mountFreeAtRoutes,
   mountHandBackRoutes,
+  mountJobLinkRoutes,
   mountPullBackRoutes,
   mountTakeBackRoutes,
   mountUnavailableRoutes,
@@ -75,10 +76,12 @@ import { createJobsModule, mountJobRoutes } from "./modules/jobs";
 import { createLedgerModule, mountLedgerRoutes } from "./modules/ledger";
 import {
   createMessagingModule,
+  createReceiptAsks,
   type EmailLinks,
   messagingQueueHandlers,
   mountMessagingPages,
   mountMessagingRoutes,
+  mountSendReceiptRoute,
   subscribeMessaging,
 } from "./modules/messaging";
 import { createSupportModule, mountSupportRoutes, subscribeSupport } from "./modules/support";
@@ -322,13 +325,19 @@ export function createApp(deps: AppDeps) {
   mountCustomerRoutes(app, customers);
   mountCustomerEditRoutes(app, customers);
   mountJobRoutes(app, jobs);
-  const dispatch = createDispatchModule({ db, outbox, rateLimits });
+  const dispatch = createDispatchModule({
+    db,
+    outbox,
+    rateLimits,
+    publicApiUrl: links.publicApiUrl,
+  });
   mountDispatchRoutes(app, dispatch);
   mountUnavailableRoutes(app, dispatch);
   mountFreeAtRoutes(app, dispatch);
   mountHandBackRoutes(app, dispatch);
   mountTakeBackRoutes(app, dispatch);
   mountPullBackRoutes(app, dispatch);
+  mountJobLinkRoutes(app, dispatch);
   mountLedgerRoutes(app, createLedgerModule({ db, outbox }));
   const analytics = createAnalyticsModule({
     db,
@@ -363,6 +372,7 @@ export function createApp(deps: AppDeps) {
     logoImageSources: files.logoImageSources,
   });
   mountMessagingRoutes(app, messaging);
+  mountSendReceiptRoute(app, createReceiptAsks({ db, rateLimits, outbox }));
   // HTML pages for people with no login (B125), outside /v1 and its auth.
   mountMessagingPages(app, {
     ...messaging,

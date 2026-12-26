@@ -1,5 +1,5 @@
 // Postgres side of SettlementsRepo: ledger.close_settlement, settlements_page and
-// settlement_view (migrations 20261214070000 and 20261223110000).
+// settlement_view (migrations 20261214070000 and 20261227040000).
 import { type Settlement, settlementSchema } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";

@@ -14,6 +14,7 @@ import { createFakeErrorReporter } from "../../../platform/monitoring";
 import { createOutboxDeliverer } from "../../../platform/outbox";
 import { outsideTransaction } from "../../../platform/outside-transaction";
 import { createTestEmailCap } from "../../../platform/testing";
+import { TryLater } from "../../../platform/try-later";
 import {
   createMessagingModule,
   readReceiptToken,
@@ -67,9 +68,12 @@ const address = {
  * What messaging.receipt_email answers for a done job. Closed 03:30 UTC on Dec 18, which is
  * 9:30 PM on Dec 17 in Chicago: the email must say Dec 17.
  */
+/** messaging.email_hash of the address, in hex. */
+const INBOX = "a1".repeat(32);
 const sendFacts = (change: Record<string, unknown> = {}) => ({
   outcome: "send",
   to: MARIA,
+  inbox: INBOX,
   name: "Lock Pros",
   address,
   suppressed: false,
@@ -118,11 +122,31 @@ const LOGO = "0193b6a0-7c00-7000-8000-0000000000d1";
 const fakeLogoUrl = (businessId: string, logoId: string): string | null =>
   `${PUBLIC_API_URL}/logo/v1.fake-${businessId}-${logoId}`;
 
+/** B692: one minute past the next UTC midnight, when a held back email may go. */
+const UNTIL = new Date("2026-12-19T00:01:00.000Z");
+type HeldBy = "cap" | "quota";
+/** A cap whose day is full. */
+const fullDay = () => ({
+  ...createTestEmailCap(),
+  takeOrWait: async () => {
+    throw new TryLater(UNTIL);
+  },
+});
+
+/** Throws like a database that is down when this query calls one of the functions set to true. */
+function failOn(text: string, failing: Record<string, boolean>) {
+  for (const [name, fails] of Object.entries(failing))
+    if (fails && text.includes(name)) throw new Error("db down");
+}
+
 function setup({
   facts = sendFacts() as Record<string, unknown>,
   emailFails,
   dbFails = false,
   markFails = false,
+  heldBy,
+  holdFails = false,
+  failedMarkFails = false,
   logoUrl = fakeLogoUrl,
 }: {
   facts?: Record<string, unknown>;
@@ -130,6 +154,12 @@ function setup({
   dbFails?: boolean;
   /** B319: saving the receipt sent mark fails (messaging.mark_receipt_sent). */
   markFails?: boolean;
+  /** B692: what holds the email back until UNTIL, our cap or the provider's quota. */
+  heldBy?: HeldBy;
+  /** B692: saving the wait fails (messaging.hold_receipt). */
+  holdFails?: boolean;
+  /** B692: saving the failure fails (messaging.mark_receipt_failed). */
+  failedMarkFails?: boolean;
   /** B148: the files module's logoUrl door; null when the logo reader is `off`. */
   logoUrl?: (businessId: string, logoId: string) => string | null;
 } = {}) {
@@ -137,6 +167,7 @@ function setup({
   /** B319: the order of sends and marks, to read that the mark comes after the send. */
   const steps: string[] = [];
   const db = createFakeDb((text) => {
+    failOn(text, { hold_receipt: holdFails, mark_receipt_failed: failedMarkFails });
     if (text.includes("claim_events")) {
       const rows = claimed;
       claimed = [];
@@ -157,6 +188,7 @@ function setup({
   const sent: SentEmail[] = [];
   const email = outsideTransaction("email", {
     async send(message: SentEmail) {
+      if (heldBy === "quota") throw new TryLater(UNTIL);
       if (emailFails) throw emailSendFailed(emailFails);
       steps.push("send");
       sent.push(structuredClone(message));
@@ -167,7 +199,7 @@ function setup({
   const logger = recordingLogger(lines);
   const reporter = createFakeErrorReporter();
   const messaging = createMessagingModule({
-    emailCap: createTestEmailCap(),
+    emailCap: heldBy === "cap" ? fullDay() : createTestEmailCap(),
     db,
     push: { send: async () => undefined },
     logger,
@@ -199,7 +231,33 @@ function setup({
   const factCalls = () => db.calls.filter((call) => call.text.includes("receipt_email"));
   /** B319: the calls that save the receipt sent mark. */
   const markCalls = () => db.calls.filter((call) => call.text.includes("mark_receipt_sent"));
-  return { sent, lines, reporter, bus, deliver, marked, factCalls, markCalls, steps };
+  /** B692: each saved wait as [caller, business, job, until]. */
+  const holds = () =>
+    db.calls
+      .filter((call) => call.text.includes("hold_receipt"))
+      .map((call) => [
+        call.userId,
+        ...call.params.slice(0, 2),
+        new Date(call.params[2] as string | Date),
+      ]);
+  /** B692: each saved failure as [caller, business, job]. */
+  const failures = () =>
+    db.calls
+      .filter((call) => call.text.includes("mark_receipt_failed"))
+      .map((call) => [call.userId, ...call.params]);
+  return {
+    sent,
+    lines,
+    reporter,
+    bus,
+    deliver,
+    marked,
+    factCalls,
+    markCalls,
+    steps,
+    holds,
+    failures,
+  };
 }
 
 const RECEIPT_PREFIX = `${PUBLIC_API_URL}/r/`;
@@ -256,6 +314,7 @@ describe("receipt email", () => {
     expect(readReceiptToken(SECRET, link.slice(RECEIPT_PREFIX.length))).toEqual({
       businessId: BUSINESS,
       jobId: JOB,
+      inbox: INBOX,
     });
     expect(
       readUnsubscribeToken(SECRET, url.slice(`${PUBLIC_API_URL}/email/unsubscribe/`.length)),
@@ -668,5 +727,120 @@ describe("The receipt sent mark (B319)", () => {
 
     // The mark is saved under the event's business only; the read side is in the db tests.
     expect(markCalls().map((call) => call.params)).toEqual([[BUSINESS, OTHER_BUSINESS_JOB]]);
+  });
+});
+
+// B692: the job says that its receipt waits or failed. Assumed door (the builder writes it), both with
+// no caller: `messaging.hold_receipt($1, $2, $3)` with [businessId, jobId, until] and
+// `messaging.mark_receipt_failed($1, $2)` with [businessId, jobId]. What they write is in
+// supabase/tests/receipt_email_waits.sql.
+// Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits
+describe("a receipt that waits or failed (B692)", () => {
+  const warnings = (lines: LogLine[]) => lines.filter((line) => line.level === "warn");
+
+  it.each(["cap", "quota"] as const)(
+    "Given a full day or Resend's quota used up (%s), when the receipt is tried, then the wait is saved with the time of the `TryLater` and the same `TryLater` is thrown",
+    async (heldBy) => {
+      const { bus, sent, holds, failures, markCalls } = setup({ heldBy });
+
+      const run = bus.publish(jobDone());
+
+      await expect(run).rejects.toMatchObject({ name: "TryLater", at: UNTIL });
+      expect(holds()).toEqual([["system", BUSINESS, JOB, UNTIL]]);
+      expect([sent, failures(), markCalls()]).toEqual([[], [], []]);
+    },
+  );
+
+  it("Given a wait that can't be saved, then the email still waits and one warning is logged with no address or name", async () => {
+    const { bus, lines, reporter, holds } = setup({ heldBy: "cap", holdFails: true });
+
+    const run = bus.publish(jobDone());
+
+    // Any other error would spend one of the event's tries.
+    await expect(run).rejects.toMatchObject({ name: "TryLater", at: UNTIL });
+    expect(holds()).toHaveLength(1);
+    // One message for every email, so a log search finds them all; the field says which.
+    expect(warnings(lines)).toMatchObject([
+      { message: "email wait not saved", fields: { jobId: JOB, what: "receipt email" } },
+    ]);
+    expect(JSON.stringify([lines, reporter.captured])).not.toMatch(/maria|example\.com|Lock Pros/i);
+  });
+
+  it.each([
+    ["rejected", { emailFails: "rejected" }],
+    ["not_allowed", { emailFails: "not_allowed" }],
+    ["no postal address", { facts: sendFacts({ address: null }) }],
+  ] as const)(
+    "Given the provider refuses the receipt, or the business has no postal address, then the receipt is marked failed (%s)",
+    async (_why, world) => {
+      const { bus, sent, holds, failures, markCalls } = setup(world);
+
+      await bus.publish(jobDone());
+
+      expect(failures()).toEqual([["system", BUSINESS, JOB]]);
+      expect([sent, holds(), markCalls()]).toEqual([[], [], []]);
+    },
+  );
+
+  // shape.md, "API": a failed mark that can't be saved throws, so the outbox tries again.
+  it("Given a refused receipt whose failure can't be saved, then the error is thrown, so it is tried again", async () => {
+    const { bus, failures } = setup({ emailFails: "rejected", failedMarkFails: true });
+
+    const run = bus.publish(jobDone());
+
+    await expect(run).rejects.toThrow("db down");
+    expect(failures()).toHaveLength(1);
+  });
+
+  it("Given the provider is down, then nothing is marked and the error is thrown, so it is tried again", async () => {
+    const down = setup({ emailFails: "unavailable" });
+    const refused = setup({ emailFails: "rejected" });
+
+    const run = down.bus.publish(jobDone());
+    await expect(run).rejects.toMatchObject({ name: "EmailSendFailed", reason: "unavailable" });
+    await refused.bus.publish(jobDone());
+
+    expect([down.holds(), down.failures(), down.markCalls()]).toEqual([[], [], []]);
+    // The control: a refusal is marked.
+    expect(refused.failures()).toHaveLength(1);
+  });
+
+  it("Given no saved email, or an invoice emailed instead, then nothing is marked", async () => {
+    const noEmail = setup({ facts: skipped("no_email") });
+    const invoiced = setup({ facts: skipped("invoiced") });
+    const noAddress = setup({ facts: sendFacts({ address: null }) });
+
+    for (const { bus } of [noEmail, invoiced, noAddress]) await bus.publish(jobDone());
+
+    for (const { holds, failures, markCalls } of [noEmail, invoiced]) {
+      expect([holds(), failures(), markCalls()]).toEqual([[], [], []]);
+    }
+    // The control: a skip that is a failure is marked.
+    expect(noAddress.failures()).toHaveLength(1);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt
+describe("A receipt the owner sent (B717)", () => {
+  const SEND = "0197a000-0000-7000-8000-0000000000aa";
+  const asked = () => ({ ...jobDone(), payload: { ...jobDone().payload, sendId: SEND } });
+
+  it("Given a sendId, then it is the email's idempotency key, so sending again is a new email", async () => {
+    const { bus, sent } = setup();
+
+    await bus.publish(asked());
+
+    expect(sent.map((one) => one.idempotencyKey)).toEqual([`receipt-${SEND}`]);
+  });
+
+  it("Given the email was removed or an invoice was emailed before it ran, then it is marked failed", async () => {
+    for (const reason of ["no_email", "invoiced"] as const) {
+      const { bus, sent, failures } = setup({ facts: skipped(reason) });
+
+      await bus.publish(asked());
+
+      expect(sent).toEqual([]);
+      expect(failures()).toEqual([["system", BUSINESS, JOB]]);
+    }
   });
 });

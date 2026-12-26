@@ -1,7 +1,8 @@
 // Spec: agent-os/specs/2026-12-15-0555-web-insights. Page logic in plain .ts, tested in node. The five
 // tiles left with B460; their rules live on in `difference` and `showNumber`, which Compare uses.
 import { describe, expect, it } from "vitest";
-import { difference, insightsQuery, insightsSearch, numberRows, showNumber } from "./insights";
+import { difference, insightsQuery, numberRows, showNumber } from "./insights";
+import { insightsSearch } from "./url";
 
 describe("the difference between two months", () => {
   it("Given the five numbers of a month, then they read Revenue $18,420, Business profit $9,870, Jobs 142, Avg. ticket $130, Cancel rate 4.2%; none reads —", () => {

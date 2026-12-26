@@ -89,3 +89,16 @@ describe("address rows", () => {
     ]);
   });
 });
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B595).
+describe("odd characters in the address rows (B595)", () => {
+  it("Given a business or address search with an odd character, when it is asked, then the text sent is clean; under 3 characters once clean, an emoji counting as one, nothing is asked", () => {
+    const suggestions = [suggestion("p1", "9 Oakwood Dr")];
+
+    const rows = ["a😀", "9\u0007\u0001"].map((typed) =>
+      addressRows({ typed, lastAddress: null, properties: [], suggestions }),
+    );
+
+    expect(rows).toEqual([[], []]);
+  });
+});

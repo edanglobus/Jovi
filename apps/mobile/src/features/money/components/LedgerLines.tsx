@@ -4,12 +4,10 @@ import { DEFAULT_LOCALE } from "@jovi/shared";
 import { LegacyButton as Button, colors, space, textStyles } from "@jovi/ui";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { t } from "../../../i18n";
+import { useAppActive } from "../../shell";
 import { useLedgerLines } from "../hooks/use-ledger-lines";
 import { lineTap } from "../ledger-lines";
 import { ledgerLine } from "../lines";
-
-// The device zone until the business zone is on the device (as on the offer screens).
-const zone = { locale: DEFAULT_LOCALE, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 
 /** onAskFix: the tech's own card passes it, so a line with a job opens "Question a line" (B69). */
 export function LedgerLines({
@@ -21,6 +19,8 @@ export function LedgerLines({
   techId: string;
   onAskFix?: (jobId: string) => void;
 }) {
+  // Draws again when the app comes to the front: after a trip the phone may be in another zone.
+  useAppActive();
   const { query, view } = useLedgerLines(businessId, techId);
   if (view.state === "settled") return null;
   if (view.state === "loading") return <Text style={styles.muted}>{t("money.lines.loading")}</Text>;
@@ -34,10 +34,12 @@ export function LedgerLines({
       </>
     );
   }
+  // The device zone until the business zone is on the device (as on the offer screens).
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return (
     <View style={styles.list}>
       {view.lines.map((entry) => {
-        const line = ledgerLine(entry, zone);
+        const line = ledgerLine(entry, { locale: DEFAULT_LOCALE, timeZone });
         const tap = lineTap(entry, onAskFix);
         const words = (
           <>

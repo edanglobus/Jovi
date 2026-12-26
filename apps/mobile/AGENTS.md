@@ -34,17 +34,28 @@ Before writing code that touches an Expo, EAS or React Native API:
 businesses)`; null means no button. The sheet reads every query again when it worked, so an opener does nothing
 - Jobs (B505, `features/search`): `jobs-tab.ts` has the chips, what to ask, the groups, row words and buttons; the web's rules for
   pages and groups are shared (`jobs-table.ts`). `readJobsPage` answers a 403 or 404 as `refused`, never as an error: TanStack Query
-  keeps old data under an error, so names would come back when the next read gets no answer
+  keeps old data under an error, so names would come back when the next read gets no answer. Rows stay while other filters
+  load (`keepRows`, B557), never those of another right, business or day
+- Unpaid in Jobs (B589): the table is asked with `withUnpaid`, so its `paidCents` has no unpaid money in it. Mark paid is
+  `MarkPaidCheck` from `features/invoices`, as in Jobs to settle, over the row's own invoice. `unpaidJobsRoute` (`features/job-words`) opens Jobs with a chip
+  on: Jobs reads `view` once and takes it away, or the same link would do nothing the next time
 - Calendar (B506, `features/calendar`, opened from Jobs): `day-list.ts` words the week, the techs, the day and its free hours;
   `calendar-read.ts` has one read per business and week, the states and which parts show. Days follow the answer's time zone. It
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
 - An owner closes a tech's job (B522) on the tech's close page: `CloseJobScreen` with `owner`, the words in
   `tech-job/owner-split.ts`. Owner job can't import Tech job (circular), so `app/owner-job/close` hands the page in
+- Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
+- Jobs to settle (B670, `features/money`, `app/jobs-to-settle/[businessId]`): the key is `jobsToSettleKey`; whatever closes a balance
+  or an invoice reads it again. Settle up is Money's own desk (`use-settle.ts`), one for the whole app: a test signs in after it
+  starts, or the desk keeps the last test's query client. Mark paid is `MarkPaidCheck` from `features/invoices`: show it to open it;
+  a test mocks that door with `invoices()` of `test/screen.fake.ts`
+- Settling from old balances (B711): `savedView` (`features/money/saved.ts`) is the one rule for "old" (offline, or the last read
+  failed for any reason). A screen that settles shows `SavedLine` and gives `canSend` to its button and to `SettleConfirm`
 
 ## Today (B352, `features/today`)
 
@@ -84,7 +95,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 ## Customers (B507, `features/customers`)
 
 - `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
-  query's answer, `{ refused: code }`, as in Team; every key starts with `CUSTOMERS_KEY`
+  query's answer, the shared `Refused`; every key starts with `CUSTOMERS_KEY`. The list asks `order: "last_job"` on every page (B580)
 - The list sends no `businessId`: a row's day, New job and Edit follow the row's own business. `useBusinessTimeZones` in the shell
   reads several zones, each once; never one `useBusinessTimeZone` per row
 - `apps/mobile/test/screen.fake.ts` runs the real routes, screens and hooks in vitest on a small stand-in for React and the native parts; a page is
@@ -120,6 +131,15 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - `estimate-flow.ts` holds what is typed and runs one action at a time. Amounts are only ever the API's: "—" until it is saved
 - No queue: a price must not go out hours later. Offline, the text stays and Try again sends the same key
 - `usePreventRemove`: to go on, turn it off, then call the event's `repeat()`. `navigation.dispatch(action)` is held up again
+
+## Invoices (B563, `features/invoices`) and `features/priced`
+
+- `InvoiceCard` on Owner job and Past job opens the one page `/invoice/[jobId]`. The card needs `job.close`, the page `job.view_all` too
+- Rules and calls are in `@jovi/shared` (`invoice-rules.ts`, `invoice-writes.ts`), for the web too: change them there
+- `features/priced` holds what an estimate and an invoice share: items, tax and note, page states, leave check, `priced.*` words
+- `invoice-flow.ts` reads the job again right before a send: who paid at the close must not get a bill that is due
+- The PDF link goes straight to the share sheet: never in a query, a route or a log
+- `invoices/fake-invoices.ts` is the fake API of the page's tests
 
 ## Commands
 
@@ -161,7 +181,8 @@ npx expo-doctor              # diagnose dependency and config issues
   and shared. A new language needs a rule in shared's `translator.ts`
 - Prefer Expo modules over third-party libraries
 - Tokens are stored with `expo-secure-store`, never AsyncStorage (`features/auth/chunked-storage.ts`
-  splits the session over several keys)
+  splits a value over several keys, in two places and a pointer to the one in use: a kill while saving leaves the
+  old or the new value, B651). A test that saves twice reads through the storage, not by key name
 - Signed out, only `app/(auth)` exists; signed in, only `app/(tabs)` (`Stack.Protected` in the root
   layout). Call the API with `api.call(route, input)` from `features/auth` (typed by the contract)
 - Server data through TanStack Query hooks (`QueryProvider` from `features/shell` wraps the app);

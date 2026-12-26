@@ -38,8 +38,10 @@ async function setUp(answers: Parameters<typeof fakeCall>[0]) {
   await settle();
   const done = vi.fn<(text: string) => void>();
   const alert = vi.fn<(title: string, body: string) => void>();
+  let made = 0;
   const flow = createSendFlow({
     call: fake.call,
+    newKey: () => `key-${++made}`,
     client,
     businessId: BUSINESS,
     jobId: JOB,
@@ -135,10 +137,29 @@ describe("offer", () => {
         input: {
           params: { jobId: JOB },
           body: { businessId: BUSINESS, techIds: [CARLOS, MIKE] },
+          idempotencyKey: "key-1",
         },
       },
     ]);
     expect(done.mock.calls).toEqual([["Offered to 2 techs"]]);
+  });
+
+  it("Given no answer (B698), when Offer is tapped again or Try again, then the same key goes; with other techs, a new one", async () => {
+    const { flow, sent } = await setUp({
+      sendOffers: [noAnswer(), noAnswer(), noAnswer(), ok({ offers: [{}] })],
+    });
+
+    await flow.offer([CARLOS, MIKE]);
+    await flow.offer([CARLOS, MIKE]);
+    await flow.tryAgain();
+    await flow.offer([CARLOS]);
+
+    expect(sent.map((one) => (one.input as { idempotencyKey?: string }).idempotencyKey)).toEqual([
+      "key-1",
+      "key-1",
+      "key-1",
+      "key-2",
+    ]);
   });
 
   it("Given a 400 for one tech, then that tech is kept as refused and the list reads again; nobody else is", async () => {

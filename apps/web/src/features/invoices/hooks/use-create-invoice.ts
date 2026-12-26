@@ -1,10 +1,11 @@
 // Create invoice (B562): one Idempotency-Key until it is answered, so Try again never makes two. The
 // API picks the items; the page never copies an estimate or a price itself.
+import type { HeldInvoice } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useActionKeys, useOneAction } from "../../ui";
 import { createDraft, invoiceQuery } from "../api";
-import { createRefusalText, type HeldInvoice } from "../invoices";
+import { createRefusalText } from "../invoices";
 import { useFocusBack } from "./use-focus-back";
 
 export type CreateNotice =

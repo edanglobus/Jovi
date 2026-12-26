@@ -11,6 +11,7 @@ import {
 import { phoneSchema } from "../phone";
 import { fieldDefinitionSchema, jobTypeIcons } from "../trade-packs";
 import { customerEmailSchema, customerSchema, workContactSchema } from "./customers";
+import { receiptSchema } from "./receipts";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 import { cleanLine, linesInput, searchInput } from "./text-inputs";
 
@@ -422,7 +423,7 @@ export const closeJob = defineRoute({
   path: "/v1/jobs/{jobId}/close",
   tag: "jobs",
   summary:
-    "Close an arrived job with the money and parts (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no receipt or review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
+    "Close an arrived job with the money and parts (with job.view_all also an accepted or on the way job: no skipped time is made up and the customer gets no review request), or close a taken job as customer canceled. Splits the money and writes the tech's ledger move. For a tech the answer hides the customer: address is empty, notes null, customFields {}",
   access: "job.close",
   idempotent: true,
   params: z.object({ jobId: z.uuid() }),
@@ -1040,6 +1041,13 @@ export const getJobWork = defineRoute({
           "The caller added this job and nobody else changed its notes since. Missing in a copy saved by an older app",
         ),
       customer: workContactSchema,
+      // Spec: agent-os/specs/2026-12-26-0012-customer-not-told (B686)
+      customerNotTold: z
+        .boolean()
+        .optional()
+        .describe(
+          "The job is on the way and no message about it went out to the customer. Always false on a job the caller added as a tech (B435). Missing in a copy saved by an older app",
+        ),
     }),
   },
   errors: [
@@ -1169,7 +1177,7 @@ export const jobDetailSchema = z.object({
   openOffers: z
     .array(jobOpenOfferSchema)
     .describe(
-      "Offers still waiting for an answer, of techs who can still accept, oldest first; [] unless offered",
+      "Offers still waiting for an answer, of techs who can still accept and of people with a working link, oldest first; [] unless offered",
     ),
   // Spec: agent-os/specs/2026-12-20-2033-resend-pick-techs (B297, #525 default)
   declinedTechIds: z
@@ -1181,6 +1189,40 @@ export const jobDetailSchema = z.object({
   givenBack: jobGivenBackSchema
     .nullable()
     .describe("The latest hand-back while the job waits for a tech again; else null"),
+  // Spec: agent-os/specs/2026-12-26-0012-customer-not-told (B686)
+  customerNotTold: z
+    .boolean()
+    .optional()
+    .describe(
+      "The job is on the way and no message about it went out to the customer; false when customer is null",
+    ),
+  // Spec: agent-os/specs/2026-12-26-0845-owner-sends-receipt (B717)
+  receipt: receiptSchema
+    .nullable()
+    .optional()
+    .describe("A done job's receipt; null on a job that is not done, and when customer is null"),
+  // Spec: agent-os/specs/2026-12-26-0810-receipt-email-waits (B692)
+  receiptWaitsUntil: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      "When today's email limit holds the receipt email back: it goes out by itself after this time. Null when it doesn't wait, once that time has passed, and when customer is null",
+    ),
+  receiptFailedAt: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      "When the receipt email failed for good; null when it didn't, once an invoice was emailed instead, and when customer is null",
+    ),
+  reviewRequestWaitsUntil: z.iso
+    .datetime()
+    .nullable()
+    .optional()
+    .describe(
+      "When today's email limit holds the review request back: it goes out by itself after this time. Null when it doesn't wait or would be too late to send, once that time has passed, and when customer is null",
+    ),
 });
 
 export type JobDetail = z.infer<typeof jobDetailSchema>;
@@ -1227,7 +1269,7 @@ export const jobMoneySchema = z.object({
     .datetime()
     .nullable()
     .describe(
-      "When the receipt email went out; null when none was sent (no email, failed, or closed before B319)",
+      "When the receipt email went out; null when none was sent: only the owner sends it (sendReceipt)",
     ),
 });
 export type JobMoney = z.infer<typeof jobMoneySchema>;
@@ -1743,6 +1785,23 @@ export const jobListItemSchema = z.object({
 
 export type JobListItem = z.infer<typeof jobListItemSchema>;
 
+// Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580)
+/** One row of searchJobs: the job list row, plus what only someone who sees every job may read. */
+export const jobSearchRowSchema = jobListItemSchema.extend({
+  quotedPriceCents: z
+    .int()
+    .nullable()
+    .describe("Open jobs only; null when not set, and without job.view_all in the business"),
+  notes: z
+    .string()
+    .nullable()
+    .describe(
+      "Only when customerId is asked; null without job.view_all and customer.view in the business",
+    ),
+});
+
+export type JobSearchRow = z.infer<typeof jobSearchRowSchema>;
+
 /**
  * Why a job was canceled, read from the words the apps' fixed choices save. Anything else (typed
  * text, erased) is other: the text itself is never in an answer.
@@ -1866,7 +1925,7 @@ export const searchJobs = defineRoute({
   body: jobSearchSchema,
   response: {
     status: 200,
-    schema: pageOf(jobListItemSchema).extend({
+    schema: pageOf(jobSearchRowSchema).extend({
       totals: z
         .array(
           z.object({
@@ -2061,7 +2120,7 @@ export const saveFilters = defineRoute({
   access: "signed_in",
   body: z.object({
     businessId: z.uuid(),
-    name: z.string().trim().min(1).max(60),
+    name: cleanLine(z.string().trim().min(1).max(60)),
     filters: newSavedJobFiltersSchema,
   }),
   response: { status: 200, schema: z.object({ savedFilter: savedFilterSchema }) },
@@ -2100,7 +2159,7 @@ export const suggestAddresses = defineRoute({
   access: ["job.create", "job.add_own"],
   body: z.object({
     businessId: z.uuid(),
-    text: z.string().trim().min(3).max(200),
+    text: cleanLine(z.string().trim().min(3).max(200)),
     sessionToken: addressSessionToken,
   }),
   response: {

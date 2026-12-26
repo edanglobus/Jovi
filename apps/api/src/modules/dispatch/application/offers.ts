@@ -9,7 +9,7 @@ import type {
 } from "@jovi/shared";
 import type { DomainEvent } from "../../../platform/events";
 import { type OutboxDeliverer, REQUEST_DELIVER_MAX } from "../../../platform/outbox";
-import type { Offer, OffersRepo } from "./ports";
+import type { Offer, OffersRepo, SendOnce } from "./ports";
 
 /** Written to the outbox with the saved offers (B76). Listeners: messaging (job_offer push). */
 export type OffersSent = DomainEvent<"OffersSent", { jobId: string; sentBy: string }>;
@@ -17,7 +17,8 @@ export type OffersSent = DomainEvent<"OffersSent", { jobId: string; sentBy: stri
 export type DispatchError =
   | { code: "invalid"; problems: FieldProblem[] }
   | { code: "tech_busy"; busyJobIds: string[] }
-  | { code: "not_found" | "job_not_open" | "no_techs" | "job_taken" | "offer_answered" };
+  | { code: "not_found" | "job_not_open" | "no_techs" | "job_taken" | "offer_answered" }
+  | { code: "idempotency_key_reused" };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: DispatchError };
 
@@ -38,12 +39,13 @@ export const sendOffers =
       techIds?: string[] | undefined;
       only?: OfferFilter | undefined;
     },
+    once: SendOnce | null = null,
   ): Promise<
     Result<{ job: Job; offers: Offer[]; askedTechIds: string[]; skipped: SkippedTech[] }>
   > => {
     const techIds = input.techIds ?? null;
     const only = input.only ?? null;
-    const saved = await offers.send(userId, input.businessId, input.jobId, techIds, only);
+    const saved = await offers.send(userId, input.businessId, input.jobId, techIds, only, once);
     switch (saved.outcome) {
       case "sent": {
         // The repo wrote OffersSent with the offers. Deliver it now, so the push goes out inside
@@ -70,6 +72,8 @@ export const sendOffers =
         return fail("job_not_open");
       case "no_techs":
         return fail("no_techs");
+      case "idempotency_key_reused":
+        return fail("idempotency_key_reused");
     }
   };
 

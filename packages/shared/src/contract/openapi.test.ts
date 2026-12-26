@@ -82,6 +82,19 @@ describe("OpenAPI document", () => {
     expect(close.responses["409"].description).toContain("idempotency_key_reused");
   });
 
+  it("Given a route whose key is optional (B698), when the document is built, then the header is there and not required", () => {
+    const optional = defineRoute({ ...closeJob, idempotent: "optional" });
+
+    const close = op(buildOpenApi([optional]), "/v1/jobs/{jobId}/close", "post");
+
+    expect(close.parameters).toContainEqual(
+      expect.objectContaining({ name: "Idempotency-Key", in: "header", required: false }),
+    );
+    expect(close.responses["400"].description).toContain(
+      "idempotency_key_required: The Idempotency-Key header is not a UUID",
+    );
+  });
+
   it("Given a route with its own error codes, when the document is built, then they are listed under their status", () => {
     const close = op(buildOpenApi([closeJob]), "/v1/jobs/{jobId}/close", "post");
 

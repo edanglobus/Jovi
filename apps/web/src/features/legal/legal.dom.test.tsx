@@ -29,6 +29,7 @@ const NO_BUSINESS = {};
 const PATHS = ["/terms", "/privacy"] as const;
 type Path = (typeof PATHS)[number];
 const TITLE = { "/terms": "Terms of Service", "/privacy": "Privacy Policy" };
+const UPDATED = { "/terms": "December 23, 2026", "/privacy": "December 26, 2026" };
 const OTHER = { "/terms": "/privacy", "/privacy": "/terms" } as const;
 /** Every section of text.md, without the ones that wait for a setting. */
 const SECTIONS = {
@@ -166,12 +167,12 @@ describe("the pages (B325)", () => {
   );
 
   it.each(PATHS)(
-    'Given `%s`, then it has one h1, "Last updated: December 23, 2026" and every section of its text as an h2, and the browser tab names the page',
+    'Given `%s`, then it has one h1, "Last updated" with its day and every section of its text as an h2, and the browser tab names the page',
     async (path) => {
       await open(path);
 
       expectPage(path);
-      expect(words()).toContain("Last updated: December 23, 2026");
+      expect(words()).toContain(`Last updated: ${UPDATED[path]}`);
       expect(all("h2")).toEqual(SECTIONS[path]);
       expect(document.title).toBe(`${TITLE[path]} · ${PRODUCT_NAME}`);
     },
@@ -298,6 +299,8 @@ describe("the facts (B325)", () => {
     "email/resend": "Resend",
     "leaked-passwords/pwned-passwords": "Have I Been Pwned",
     "maps/google": "Google Maps",
+    "pdf/any-script": null,
+    "pdf/fonts": null,
     "pdf/pdfkit": null,
     "push/expo": "Expo",
     "push/expo-receipts": "Expo",

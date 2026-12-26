@@ -1,4 +1,5 @@
 // Spec: agent-os/specs/2026-12-23-2345-web-v4-last-parts (Settings header; Permissions).
+// Appearance: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Appearance page, B672).
 import { join } from "node:path";
 import {
   createMemoryHistory,
@@ -37,7 +38,7 @@ afterEach(() => {
 const links = () => [...host.querySelectorAll<HTMLAnchorElement>("nav a")];
 
 describe("Settings header", () => {
-  it('Given an owner on Settings, then "Settings", "Your business, your team and your own account." and the links Business, Job types, My account and Help show as before', () => {
+  it('Given an owner on Settings, then "Settings", "Your business, your team and your own account." and the links Business, Job types, My account, Appearance (B672) and Help show', () => {
     act(() => root.render(<SettingsHeader picked="business" />));
 
     expect(host.querySelector("h1")?.textContent).toBe("Settings");
@@ -46,6 +47,7 @@ describe("Settings header", () => {
       ["Business", "/settings"],
       ["Job types", "/settings/job-types"],
       ["My account", "/settings/account"],
+      ["Appearance", "/settings/appearance"],
       ["Help", "/settings/help"],
     ]);
   });
@@ -96,11 +98,11 @@ describe("Settings header", () => {
 });
 
 describe("Permissions", () => {
-  it("Given someone who manages no business, then Settings shows only the My account and Help tabs, as before", () => {
+  it("Given someone who manages no business, then Settings shows only the My account, Appearance (B672) and Help tabs", () => {
     auth.businesses = { "business-1": ["job.create"] };
 
     act(() => root.render(<SettingsHeader picked="account" />));
 
-    expect(links().map((one) => one.textContent)).toEqual(["My account", "Help"]);
+    expect(links().map((one) => one.textContent)).toEqual(["My account", "Appearance", "Help"]);
   });
 });

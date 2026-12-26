@@ -171,15 +171,18 @@ export const statusPill = (status: ScheduleJob["status"]): StatusDot & { label: 
 
 /**
  * "Reminder at 1:30 PM" for an accepted job with a scheduled time, unless the tech turned
- * job_reminder off in that business. Settings not read yet count as on (the default).
+ * job_reminder off in that business. Settings not read yet count as on (the default); refused ones (null)
+ * mean no reminder comes from there (B584).
  */
 export function reminderLine(
   job: ScheduleJob,
   timeZone: string,
-  settings: ReadonlyMap<string, readonly NotificationSetting[]>,
+  settings: ReadonlyMap<string, readonly NotificationSetting[] | null>,
 ): string | null {
   if (job.status !== "accepted" || job.scheduledAt === null) return null;
-  const reminder = settings.get(job.businessId)?.find((s) => s.category === "job_reminder");
+  const held = settings.get(job.businessId);
+  if (held === null) return null;
+  const reminder = held?.find((s) => s.category === "job_reminder");
   if (reminder && !reminder.enabled) return null;
   const at = new Date(Date.parse(job.scheduledAt) - JOB_REMINDER_MINUTES * 60_000).toISOString();
   return t("mySchedule.reminder", { time: clock(at, timeZone) });

@@ -18,6 +18,8 @@
       "!**/test-results",
       "!**/playwright-report",
       "!apps/web/src/styles/tokens.css",
+      "!packages/tokens/src/looks.css",
+      "!packages/tokens/src/looks.ts",
       "!packages/tokens/src/theme.css",
       "!packages/tokens/src/tokens.ts",
       "!packages/ui/src/uniwind-types.d.ts"

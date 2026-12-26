@@ -9,6 +9,7 @@
 import type { ApiResult, JobListItem } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useActionKeys } from "../../ui";
 import { readFreeTechs, resendTo } from "../api";
 import { jobTitle } from "../jobs";
 import { lateResend, mayBeSent, type ResendOutcome, resendOutcome } from "../offers";
@@ -50,6 +51,9 @@ type ApiError = Extract<ApiResult<unknown>, { ok: false }>["error"];
 type Send = LateSend & { techIds: string[] };
 /** `visit`: the opening of the list it was sent from. */
 type Sent = Send & { visit: number };
+
+/** What one Idempotency-Key stands for (B698): these techs, from one opening of the list. */
+const wish = ({ jobId, techIds, visit }: Sent) => [jobId, visit, techIds.toSorted()];
 
 /** The sent techs a 400 names. */
 const refusedIn = ({ code, details }: ApiError, techIds: string[]): string[] =>
@@ -140,8 +144,14 @@ export function useResend(
   };
 
   const calls = useOnePerJob();
+  const keys = useActionKeys();
   const resend = useMutation({
-    mutationFn: (send: Sent) => resendTo(send.businessId, send.jobId, send.techIds),
+    mutationFn: async (send: Sent) => {
+      const key = keys.keyFor(wish(send));
+      const result = await resendTo(send.businessId, send.jobId, send.techIds, key);
+      if (result.ok) keys.done(wish(send));
+      return result;
+    },
     onSettled: (_result, _error, send) => calls.end(send.jobId),
     onSuccess: (result, { visit: sentIn, ...send }) =>
       sentIn === visit.now() ? land(result, send) : landLate(result, send),

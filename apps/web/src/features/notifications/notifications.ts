@@ -50,12 +50,15 @@ export function plainRow(item: ClientListedNotification): RowView {
   };
 }
 
-/** Where a press on the row goes: the job a tech added, when Jobs shows its business; else null (B438). */
+/**
+ * Where a press on the row goes: its job, when Jobs shows its business; else null (B438, B694).
+ * The API sends `jobTitle` only for a job the person may see now. No list of kinds: a new one links too.
+ */
 export const rowHref = (
-  { category, addedJob, jobId, businessId }: ClientListedNotification,
+  { category, addedJob, jobId, jobTitle, businessId }: ClientListedNotification,
   shownBusiness: string | null,
 ): string | null =>
-  category === "job_added" && addedJob && jobId && businessId === shownBusiness
+  jobId && jobTitle && businessId === shownBusiness && (category !== "job_added" || addedJob)
     ? jobHref(jobId)
     : null;
 

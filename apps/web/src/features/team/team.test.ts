@@ -96,14 +96,32 @@ describe("team list", () => {
     expect(row).toMatchObject({ name: "347-555-0109", under: null });
   });
 
-  it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given a member who manages the business, then it reads "—"', () => {
+  it('Given a tech at 40%, when the row shows, then Share reads "40%"; given a tech who follows a 35% default, then it reads "35% · default"; given an owner, then it reads "No split"', () => {
     const own = member({ techPercent: 40, percentInUse: 40 });
     const follows = member({ techPercent: null, percentInUse: 35 });
     const boss = owner();
 
     const shares = teamRows([own, follows, boss]).map((row) => row.share);
 
-    expect(shares).toEqual(["40%", "35% · default", "—"]);
+    expect(shares).toEqual(["40%", "35% · default", "No split"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0230-owner-no-split-words (B690), Web: Team.
+describe("team list: an owner has no split", () => {
+  it("Given the owner's row while she is turned off or has a set percent, then Share reads \"No split\"; a tech's row stays as it is", () => {
+    const olive = [owner({ active: false }), owner({ takesJobs: true, techPercent: 35 })];
+    const dani = member({ active: false, techPercent: 0, percentInUse: 0 });
+
+    const shares = teamRows([...olive, dani]).map((row) => row.share);
+
+    expect(shares).toEqual(["No split", "No split", "0%"]);
+  });
+
+  it('Given someone who manages but is no owner, then Share reads "—" as before', () => {
+    const [row] = teamRows([owner({ roleKey: "dispatcher" })]);
+
+    expect(row?.share).toBe("—");
   });
 });
 

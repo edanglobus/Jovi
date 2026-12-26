@@ -1,7 +1,9 @@
 // Everything the open job's panel reads and does: its detail, money, tech share, who can take it,
 // close, cancel, edit and resend. Any page can open a job with it (Jobs, Customers, Team, B469).
 import type { JobListItem } from "@jovi/shared";
+import { useQuery } from "@tanstack/react-query";
 import { useBusinesses, useUserId } from "../../auth";
+import { myBusinessesQuery } from "../../ui";
 import { chooseTechShown } from "../assign";
 import { useCancel } from "./use-cancel";
 import { useChooseTech } from "./use-choose-tech";
@@ -27,6 +29,9 @@ export type JobPanelAsk = {
   timeZone: string | null;
 };
 
+const receiptOf = (businessId: string | null, actions: readonly string[]) =>
+  businessId === null ? undefined : { businessId, actions };
+
 export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone }: JobPanelAsk) {
   const businesses = useBusinesses();
   const detail = useJobDetail(businessId, selectedId);
@@ -37,7 +42,8 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const correction = useCorrection(businessId, selected, actions);
   // B296: an open job's tech share; `team.manage` is for display only, the API decides.
   const status = detail.state === "ready" ? detail.job.status : selected?.status;
-  const share = useJobShare(businessId, selectedId, status, actions);
+  const techId = (detail.state === "ready" ? detail.job.techId : selected?.techId) ?? null;
+  const share = useJobShare(businessId, selectedId, status, actions, techId);
 
   // B374: Who can take it, Send and Resend; `job.assign` is for display only, the API checks each call.
   const canAssign = actions.includes("job.assign");
@@ -59,6 +65,11 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   // B314: a done job's close photo, asked when its drawer opens.
   const closePhoto = useClosePhoto(businessId, selectedId, status, timeZone ?? "UTC");
 
+  // B686: only the text to a customer who got no message has the business's name.
+  const isUntold = detail.state === "ready" && detail.job.customerNotTold === true;
+  const names = useQuery({ ...myBusinessesQuery, enabled: isUntold });
+  const businessName = names.data?.businesses.find((one) => one.id === businessId)?.name ?? null;
+
   return {
     openJob: selected,
     detail,
@@ -73,11 +84,14 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     edit,
     close,
     closePhoto,
+    /** B717: Send receipt on a done job; the API decides. */
+    receiptOf: receiptOf(businessId, actions),
     /** The business whose jobs may have an Estimate (B334) and an Invoice card (B336): `job.close`, else null. */
     documentsOf: actions.includes("job.close") ? businessId : null,
     /** Holds `customer.view`: a job with no customer is then an erased one. */
     canSeeCustomer: actions.includes("customer.view"),
     userId,
+    businessName,
     /** Every call that failed after its panel closed: for `LateAssigns`. */
     late: [
       ...choose.late,

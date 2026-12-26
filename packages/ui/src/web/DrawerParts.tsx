@@ -281,25 +281,6 @@ export function DrawerAmount({ children }: { children: string }) {
   return <p className="m-0 mb-2 text-heading-1 text-text-primary tabular-nums">{children}</p>;
 }
 
-/** A calm line in a section; `action` stands at its end (Try again). */
-export function DrawerNote({
-  children,
-  action,
-  role,
-}: {
-  children: ReactNode;
-  action?: ReactNode;
-  /** status: loading. alert: it failed. */
-  role?: "status" | "alert";
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-body-small text-text-tertiary">
-      <span role={role}>{children}</span>
-      {action}
-    </div>
-  );
-}
-
 export type DrawerPhotoProps = {
   /** Leave it out while it loads or when it failed: a gray box holds its place. */
   photo?: { src: string; alt: string; onOpen: () => void; onError: () => void };

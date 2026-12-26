@@ -6,7 +6,6 @@ import {
   checkEstimateForm,
   codeOf,
   countingEstimate,
-  EMPTY_ESTIMATE_LINE,
   type Estimate,
   type EstimateCalls,
   type EstimateDecision,
@@ -32,6 +31,7 @@ import {
 } from "@jovi/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { type TextKey, t } from "../../i18n";
+import { itemEdits, type PressNotice } from "../priced";
 import type { estimateOptions } from "./estimate-read";
 
 /** What the page knows beside the estimate, as it is right now. */
@@ -54,13 +54,6 @@ export interface EstimateCheck {
   problem: string | null;
 }
 
-export type EstimateNotice =
-  | { kind: "done"; line: string }
-  | { kind: "refused"; line: string }
-  /** Someone else saved it: the typed text stays until the person asks for the saved one. */
-  | { kind: "conflict" }
-  | { kind: "failed"; line: string; onRetry: () => void };
-
 /** The words typed over `base`, the saved one they started from, and the rate the form started with. */
 type Typed = { form: EstimateForm; base: Estimate | null; rate: number | undefined };
 type Task = "save" | "ask" | "confirm" | "revise" | "resend" | "read";
@@ -71,7 +64,7 @@ interface State {
   /** The item whose fields show; undefined: nobody pressed one yet. */
   openItem: number | null | undefined;
   check: EstimateCheck | null;
-  notice: EstimateNotice | null;
+  notice: PressNotice | null;
   busy: Task | null;
 }
 
@@ -88,9 +81,9 @@ const AS_SAVED = { typed: null, problems: {}, openItem: undefined } satisfies Pa
 const NONE: HeldEstimate = { newest: null, previous: null };
 /** Refusals that change nothing about the estimate: the text stays, and one line says why. */
 const REFUSED = new Map<string | null, TextKey>([
-  ["total_too_large", "estimates.totalTooHigh"],
-  ["no_business_address", "estimates.noAddress"],
-  ["rate_limited", "estimates.limited"],
+  ["total_too_large", "priced.totalTooHigh"],
+  ["no_business_address", "priced.noAddress"],
+  ["rate_limited", "priced.limited"],
 ]);
 
 export function createEstimateFlow(deps: {
@@ -182,7 +175,7 @@ export function createEstimateFlow(deps: {
   function sayFailed(code: string | null, onRetry: () => void) {
     const refused = REFUSED.get(code);
     const isOffline = code === "service_unavailable";
-    const line = t(refused ?? (isOffline ? "estimates.noInternet" : "estimates.failed"));
+    const line = t(refused ?? (isOffline ? "priced.noInternet" : "priced.failed"));
     // An open check stays open: its Confirm is the way to try again.
     if (state.check) set({ check: { ...state.check, problem: line } });
     else if (refused) refuse(line);
@@ -361,22 +354,12 @@ export function createEstimateFlow(deps: {
     },
 
     type,
-    typeItem(at: number, part: keyof EstimateFormLine, typed: string) {
-      const lines = typedNow().form.lines.map((line, one) =>
-        one === at ? { ...line, [part]: typed } : line,
-      );
-      type(`lines.${at}.${part}`, { lines });
-    },
     openItem: (at: number | null) => set({ openItem: at }),
-    addItem() {
-      const { lines } = typedNow().form;
-      changeLines([...lines, EMPTY_ESTIMATE_LINE], lines.length);
-    },
-    removeItem(at: number) {
-      const kept = typedNow().form.lines.filter((_, one) => one !== at);
-      if (kept.length > 0) changeLines(kept, null);
-      else changeLines([EMPTY_ESTIMATE_LINE], 0);
-    },
+    ...itemEdits({
+      linesNow: () => typedNow().form.lines,
+      onType: (field, lines) => type(field, { lines }),
+      onLines: changeLines,
+    }),
 
     save: () => void run("save", save),
     /** Send by email, or the customer's answer: what is typed is saved first. */

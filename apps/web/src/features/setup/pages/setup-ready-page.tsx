@@ -1,18 +1,12 @@
 // `/setup/ready`, after the last setup step (B472, design v4/onboarding/web-setup-ready). Thin: the reads
 // and the ways on are `use-setup-ready.ts`.
+import { firstNameOf } from "@jovi/shared";
 import { Navigate, useSearch } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { t } from "../../../i18n";
 import { useBusinesses } from "../../auth";
 import { NewJobDrawer } from "../../new-job";
-import {
-  ErrorState,
-  firstNameOf,
-  LinkProvider,
-  LoadingState,
-  RouterLink,
-  viewAllBusiness,
-} from "../../ui";
+import { ErrorState, LinkProvider, LoadingState, RouterLink, viewAllBusiness } from "../../ui";
 import { browserTimeZone } from "../business-steps";
 import { ReadyRows } from "../components/ReadyRows";
 import { SetupPage } from "../components/SetupPage";

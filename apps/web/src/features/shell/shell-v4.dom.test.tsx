@@ -129,8 +129,8 @@ beforeEach(() => {
     listMyBusinesses: () =>
       ok({
         businesses: [
-          { id: B, name: "Bravo Keys", owner: false },
-          { id: A, name: "Rossi Locksmith", owner: true },
+          { id: B, name: "Bravo Keys", owner: false, features: [] },
+          { id: A, name: "Rossi Locksmith", owner: true, features: [] },
         ],
       }),
     getMyLogin: () => ok({ email: EMAIL, username: "dana" }),
@@ -322,8 +322,8 @@ describe("shell permissions", () => {
     api.answers.listMyBusinesses = () =>
       ok({
         businesses: [
-          { id: A, name: "Alpha Locks", owner: true },
-          { id: B, name: "Bravo Keys", owner: false },
+          { id: A, name: "Alpha Locks", owner: true, features: [] },
+          { id: B, name: "Bravo Keys", owner: false, features: [] },
         ],
       });
 

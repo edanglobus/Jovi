@@ -14,11 +14,13 @@ import {
   HELD_READ_MS,
   type JobsTableSearch,
   listJobTypes,
+  listMembers,
   type PreviewBody,
   previewJobClose,
   previewJobPercent,
   searchJobsTable,
   sendOffers,
+  sendReceipt,
   setJobPercent,
   valueOrThrow,
 } from "@jovi/shared";
@@ -63,9 +65,14 @@ export const readJobMoney = async (businessId: string, jobId: string) =>
 export { readCorrectionPreview, saveCorrection } from "../ui";
 
 /** Resend to (B297): offers the job to the picked techs; one holding an open offer gets it
- * again. The answer as is, so a 400 keeps its `techIds.<n>` details. */
-export const resendTo = (businessId: string, jobId: string, techIds: string[]) =>
-  getApi().call(sendOffers, { params: { jobId }, body: { businessId, techIds } });
+ * again, once per key. The answer as is, so a 400 keeps its `techIds.<n>` details. */
+export const resendTo = (
+  businessId: string,
+  jobId: string,
+  techIds: string[],
+  idempotencyKey: string,
+) =>
+  getApi().call(sendOffers, { params: { jobId }, body: { businessId, techIds }, idempotencyKey });
 
 /** Who is free for the job's time (Choose a tech, B255). The API names an erased person "". */
 export const readFreeTechs = async (businessId: string, jobId: string) => {
@@ -106,6 +113,10 @@ export const readJobShare = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(previewJobPercent, { params: { jobId }, query: { businessId } }))
     .preview;
 
+/** The business's team: who has the job may be its owner (B690). */
+export const readJobTeam = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listMembers, { query: { businessId } })).members;
+
 /** Saves the job's percent, or null to follow the default (B65). A PUT sent again answers the same. */
 export const saveJobShare = async (businessId: string, jobId: string, jobPercent: number | null) =>
   valueOrThrow(
@@ -116,6 +127,21 @@ export const saveJobShare = async (businessId: string, jobId: string, jobPercent
  * ids and a 400 its field paths. */
 export const editTheJob = (jobId: string, body: CallInput<typeof editJob>["body"]) =>
   getApi().call(editJob, { params: { jobId }, body });
+
+/** Emails the customer the receipt of a done job (B717); a typed address is saved on them first. */
+export const sendTheReceipt = async (
+  businessId: string,
+  jobId: string,
+  customerEmail: string | null,
+  idempotencyKey: string,
+) =>
+  valueOrThrow(
+    await getApi().call(sendReceipt, {
+      params: { jobId },
+      body: customerEmail === null ? { businessId } : { businessId, customerEmail },
+      idempotencyKey,
+    }),
+  ).receipt;
 
 /** One business day of the calendar: Tech busy names the busy job (B273). */
 export const readCalendarDay = async (businessId: string, day: string) =>

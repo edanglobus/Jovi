@@ -52,4 +52,15 @@ describe("one key per action and body (B485)", () => {
     expect(after).toEqual([true, false]);
     expect(keys.has(create("a"))).toBe(false);
   });
+
+  it("Given an answer that is a value and never throws (B698), when `keyFor` is asked again, then the key stays until `done` with that action", () => {
+    const { keys } = setUp();
+
+    const first = keys.keyFor(create("a"));
+    keys.done(create("b"));
+    const again = keys.keyFor(create("a"));
+    keys.done(create("a"));
+
+    expect([first, again, keys.keyFor(create("a"))]).toEqual(["key-1", "key-1", "key-2"]);
+  });
 });

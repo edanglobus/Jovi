@@ -46,7 +46,10 @@ function fakeCall(answers: Record<string, ApiResult<unknown>[]>) {
   return { call, calls, routes: () => calls.map((one) => one.route) };
 }
 
-const flow = (call: DispatchCall) => createDispatch({ call, businessId: A });
+const flow = (call: DispatchCall) => {
+  let made = 0;
+  return createDispatch({ call, businessId: A, newKey: () => `key-${++made}` });
+};
 
 describe("Create job (B79)", () => {
   it("Given Send to free techs, when Create job is pressed, then the job is created and then offered to the free techs", async () => {
@@ -59,6 +62,7 @@ describe("Create job (B79)", () => {
     expect(api.calls[1]?.input).toEqual({
       params: { jobId: JOB },
       body: { businessId: A, techIds: FREE, only: "taking_offers" },
+      idempotencyKey: "key-1",
     });
   });
 
@@ -81,6 +85,8 @@ describe("Create job (B79)", () => {
     expect(first).toEqual({ kind: "dispatch_offline" });
     expect(again).toEqual({ kind: "sent" });
     expect(api.routes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
+    // B698: the same key, so a first try that did land pushes nobody twice.
+    expect(api.calls.map((one) => one.input.idempotencyKey)).toEqual([undefined, "key-1", "key-1"]);
   });
 
   it("Given another dispatch error, when it comes back, then its words show and the job is kept", async () => {

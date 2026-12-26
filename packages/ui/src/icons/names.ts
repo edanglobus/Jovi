@@ -7,6 +7,7 @@ export const ICONS = {
   home: { lucide: "house" },
   calendar: { lucide: "calendar" },
   list: { lucide: "list" },
+  "list-checks": { lucide: "list-checks" },
   users: { lucide: "users" },
   user: { lucide: "user" },
   wallet: { lucide: "wallet" },

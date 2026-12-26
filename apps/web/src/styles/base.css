@@ -2,3 +2,8 @@
 body {
   margin: 0;
 }
+
+/* Dark (B672): what shows under a short page, or when the page is pulled past its end. */
+html[data-look="dark"] {
+  background: var(--color-bg-page);
+}

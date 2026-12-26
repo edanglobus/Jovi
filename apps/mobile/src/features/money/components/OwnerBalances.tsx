@@ -10,7 +10,9 @@ import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
 import { balancesTotal } from "../owner-balances";
 import { NoBalances } from "./NoBalances";
+import { SavedLine } from "./SavedLine";
 import { SettleConfirm } from "./SettleConfirm";
+import { ToSettleRow } from "./ToSettleRow";
 
 export function OwnerBalances({
   userId,
@@ -25,7 +27,7 @@ export function OwnerBalances({
   number: number | null;
 }) {
   const router = useRouter();
-  const { query, view } = useOwnerBalances(businessId, actions);
+  const { query, view, saved, canSend } = useOwnerBalances(businessId, actions);
   const settle = useSettle({ userId, businessId });
   const isEmpty = view.state === "empty";
   const total = query.data ? balancesTotal(query.data) : null;
@@ -38,13 +40,17 @@ export function OwnerBalances({
     <View style={styles.block}>
       {number === null ? null : <FormNote>{t("money.businessNumber", { number })}</FormNote>}
       {(isEmpty || view.state === "ready") && total ? (
-        <Card accessible>
-          <Text style={styles.small}>{t("money.owner.owedToYou")}</Text>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
-            {total.owedToYou}
-          </Text>
-          {underTotal ? <Text style={styles.small}>{underTotal}</Text> : null}
-        </Card>
+        <>
+          <SavedLine saved={saved} onRetry={() => void query.refetch()} />
+          <Card accessible>
+            <Text style={styles.small}>{t("money.owner.owedToYou")}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
+              {total.owedToYou}
+            </Text>
+            {underTotal ? <Text style={styles.small}>{underTotal}</Text> : null}
+          </Card>
+          <ToSettleRow businessId={businessId} />
+        </>
       ) : (
         <NotReady
           message={view.message ?? ""}
@@ -68,6 +74,7 @@ export function OwnerBalances({
                   <Button
                     variant="secondary"
                     size="sm"
+                    disabled={!canSend}
                     aria-label={row.settle.spoken}
                     onPress={() => settleWith(row.techId)}
                   >
@@ -80,7 +87,7 @@ export function OwnerBalances({
         </GroupCard>
       ) : null}
       {isEmpty ? <NoBalances /> : null}
-      <SettleConfirm settle={settle} />
+      <SettleConfirm settle={settle} canSend={canSend} />
     </View>
   );
 }

@@ -438,7 +438,7 @@ sole owner's account (B386) after it was taken; the lists inside the backup
    row). It names the user and business ids. To fill in a row, look the person up in the newest
    database you have: a membership in another open business, not removed at `erased_at` (turned off
    counts too), then `f`, else `t`. Use a plain text editor (a spreadsheet changes the times),
-   then run apply again
+   then run apply again. The list holds removed outside techs too (B652): people with no login, always `t`
 4. Run the check with the manifest from `dump.sh` in that same `<dir>`:
    `node scripts/restore-check.mjs check <dir>/manifest.json --stored`. It reads `re_erase_count` next
    to `manifest.json` (without a member or account in it, a table with fewer rows than the

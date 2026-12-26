@@ -59,7 +59,7 @@ function errorsOf(route: RouteContract): Listed[] {
     list.push({
       status: 400,
       code: "idempotency_key_required",
-      when: "The Idempotency-Key header is missing or not a UUID",
+      when: `The Idempotency-Key header is ${route.idempotent === "optional" ? "" : "missing or "}not a UUID`,
     });
     list.push({
       status: 409,
@@ -150,7 +150,7 @@ function operationOf(route: RouteContract) {
     parameters.push({
       name: "Idempotency-Key",
       in: "header",
-      required: true,
+      required: route.idempotent !== "optional",
       schema: { type: "string", format: "uuid" },
     });
   }

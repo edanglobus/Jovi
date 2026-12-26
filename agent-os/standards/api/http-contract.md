@@ -98,6 +98,8 @@ Docs: `pnpm dev`, then http://localhost:8080/docs (only with `API_DOCS=on`, as i
 - Routes that move money or must not run twice set `idempotent: true`. The caller sends a new
   `Idempotency-Key` UUID per action and the same one on retry; missing or not a UUID is 400
   `idempotency_key_required`. Keys are scoped by business and user (`platform.idempotency_keys`)
+- A route that got its key after apps were installed is `idempotent: "optional"` (B698): no key works
+  as before, a key that is not a UUID is 400, and the apps' client always sends one
 - The repo claims the key in the action's own `asCaller` transaction (`platform/idempotency.ts`).
   A repeat never runs the action again; the same key with another request (`requestHash` of route,
   params and body) is 409 `idempotency_key_reused`. To refuse, throw inside the work: the rollback

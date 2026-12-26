@@ -4,6 +4,7 @@
 import {
   type ApiClient,
   type ApiResult,
+  actionKeys,
   assignJob,
   refusedTechIds,
   sendOffers,
@@ -50,6 +51,7 @@ const CHANGED = new Set([
 
 export function createSendFlow(options: {
   call: ApiClient["call"];
+  newKey: () => string;
   client: Pick<QueryClient, "invalidateQueries">;
   businessId: string;
   jobId: string;
@@ -70,6 +72,8 @@ export function createSendFlow(options: {
   };
   let last: Send | null = null;
   let hasLeft = false;
+  // One Idempotency-Key per offer to these techs, kept until it worked (B698).
+  const keys = actionKeys(options.newKey);
 
   const set = (next: Partial<SendState>) => {
     state = { ...state, ...next };
@@ -79,10 +83,15 @@ export function createSendFlow(options: {
   // No key: every screen that shows this job reads again, without this feature knowing them.
   const readAgain = () => void options.client.invalidateQueries();
 
-  const call = (send: Send): Promise<ApiResult<unknown>> => {
+  const call = async (send: Send): Promise<ApiResult<unknown>> => {
     const params = { jobId };
     if (send.kind === "offer") {
-      return options.call(sendOffers, { params, body: { businessId, techIds: [...send.techIds] } });
+      const techs = [...send.techIds].sort();
+      const body = { businessId, techIds: [...send.techIds] };
+      const idempotencyKey = keys.keyFor(techs);
+      const result = await options.call(sendOffers, { params, body, idempotencyKey });
+      if (result.ok) keys.done(techs);
+      return result;
     }
     const { tech, allowOverlap } = send;
     return options.call(assignJob, { params, body: { businessId, techId: tech.id, allowOverlap } });

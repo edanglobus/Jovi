@@ -18,7 +18,7 @@ function Header({ page, facts }: { page: OwnerPage; facts: TechFacts }) {
   const { insights, state, month } = page;
   // The name comes with the numbers: until then the page is only "Tech".
   const name = insights?.tech ? personName(insights.tech.name) : null;
-  const line = insights && techLine(insights, facts.businessName);
+  const line = insights && techLine(insights, facts.businessName, facts.isOwner);
   return (
     <PageHeader
       eyebrow={<BackLink month={month.shown} />}

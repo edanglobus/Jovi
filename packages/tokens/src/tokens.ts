@@ -65,6 +65,7 @@ export const tokens = {
         "quaternary": "#6F7682",
         "disabled": "#9A9FA8",
         "onAction": "#FFFFFF",
+        "onMascot": "#0E1B2B",
         "link": "#155EEF",
         "placeholder": "#9A9FA8"
       },

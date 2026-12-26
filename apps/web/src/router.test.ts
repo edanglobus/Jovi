@@ -2,6 +2,7 @@
 // hang on one pathless shell layout route; /log-in stays a bare page under the root.
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
+import { firstPaint } from "../test/first-paint.fake";
 import { isLazy, pageOf } from "../test/section-pages";
 import { NotFoundPage, ShellLayout } from "./features/shell";
 import { router, routeTree } from "./router";
@@ -48,6 +49,16 @@ describe("router", () => {
     const component = await pageOf(byPath["/money"]);
 
     expect(component).toBe(money.MoneyPage);
+  });
+
+  // Spec: agent-os/specs/2026-12-25-2330-jobs-to-settle (B670).
+  it("Given `/money/to-settle`, when it opens, then the jobs to settle list shows inside the shell", async () => {
+    const money = (await import("./features/money")) as Record<string, unknown>;
+
+    const route = byPath["/money/to-settle"];
+
+    expect(route?.parentRoute).toBe(byPath["/money"]?.parentRoute);
+    expect(await pageOf(route)).toBe(money.JobsToSettlePage);
   });
 
   // Spec: agent-os/specs/2026-12-23-0012-web-insights (One tech).
@@ -283,6 +294,32 @@ describe("router my account (B324)", () => {
   });
 });
 
+// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Appearance page, B672).
+describe("router appearance (B672)", () => {
+  it("Given web Settings, when Appearance opens, then `/settings/appearance` is inside the shell with Settings marked in the sidebar", async () => {
+    const { activeSection } = await import("./features/shell");
+
+    const route = byPath["/settings/appearance"];
+
+    expect(route).toBeDefined();
+    expect(route?.parentRoute).toBe(byPath["/settings"]?.parentRoute);
+    expect(activeSection("/settings/appearance")).toBe("settings");
+  });
+
+  // look.js can't import the gate's lists: a new light page must be in both.
+  it("Given Dark, when any page of the web opens, then its first paint is light only where the app keeps it light", async () => {
+    const { isLightPage } = await import("./features/auth/auth-gate");
+    const paths = Object.keys(byPath);
+
+    const painted = paths.map((path) => [path, firstPaint({ path, saved: "dark" })]);
+
+    expect(paths.length).toBeGreaterThan(20);
+    expect(painted).toEqual(
+      paths.map((path) => [path, isLightPage("owner", path) ? "light" : "dark"]),
+    );
+  });
+});
+
 // Spec: agent-os/specs/2026-12-22-0800-web-shell-v4 (Every route in the shell).
 describe("router web shell v4 (B344)", () => {
   /** True when the route hangs under the route whose page is ShellLayout. */
@@ -402,6 +439,7 @@ describe("router split by section (B484)", () => {
     ["/team", "TeamPage", () => import("./features/team")],
     ["/settings", "SettingsPage", () => import("./features/settings")],
     ["/settings/account", "AccountPage", () => import("./features/settings")],
+    ["/settings/appearance", "AppearancePage", () => import("./features/settings")],
     ["/settings/help", "HelpPage", () => import("./features/settings")],
     ["/settings/job-types", "JobTypesPage", () => import("./features/settings")],
     ["/setup/job-types", "SetupJobTypesPage", () => import("./features/setup")],

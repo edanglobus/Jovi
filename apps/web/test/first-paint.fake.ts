@@ -1,0 +1,50 @@
+// Runs the real `public/look.js` as the browser does before the app (B672), and says which look is on
+// `<html>` after it. Never shipped.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { runInNewContext } from "node:vm";
+
+const SCRIPT = join(import.meta.dirname, "../public/look.js");
+
+interface Page {
+  path?: string;
+  saved?: string | null;
+  isDark?: boolean;
+  /** What the browser refuses, as with cookies blocked. */
+  refuses?: "localStorage" | "matchMedia";
+}
+
+/** The look on `<html>` after the script; none is Light, as the colors are without it. */
+export function firstPaint({ path = "/", saved = null, isDark = false, refuses }: Page) {
+  if (!existsSync(SCRIPT)) throw new Error("public/look.js is not there");
+  const refuse = () => {
+    throw new Error(`${refuses} is refused`);
+  };
+  const dataset: Record<string, string> = {};
+  const html = {
+    dataset,
+    setAttribute(name: string, value: string) {
+      if (name === "data-look") dataset.look = value;
+    },
+  };
+  const page: Record<string, unknown> = {
+    document: { documentElement: html },
+    location: { pathname: path },
+    matchMedia: (query: string) => {
+      if (refuses === "matchMedia") refuse();
+      const asksDark = /^\(prefers-color-scheme:\s*dark\)$/.test(query);
+      if (!asksDark) throw new Error(`The script asked "${query}"`);
+      return { matches: isDark };
+    },
+  };
+  Object.defineProperty(page, "localStorage", {
+    get: () =>
+      refuses === "localStorage"
+        ? refuse()
+        : { getItem: (key: string) => (key === "jovi.look" ? saved : null) },
+  });
+  page.window = page;
+  page.self = page;
+  runInNewContext(readFileSync(SCRIPT, "utf8"), page);
+  return dataset.look ?? "light";
+}

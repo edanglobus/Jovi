@@ -1,6 +1,6 @@
 // The job beside the table in the shared side panel (B374, design/v4/side-panel): who it is, what
 // needs the owner now, details, money and history. Forms open in its place.
-import type { JobDetail, JobListItem } from "@jovi/shared";
+import { type JobDetail, type JobListItem, receiptView } from "@jovi/shared";
 import {
   Badge,
   Button,
@@ -33,18 +33,24 @@ import { CloseJobFooter, CloseJobForm } from "./CloseJob";
 import { ClosePhotoCard } from "./ClosePhotoCard";
 import { CorrectionCards, CorrectionFooter } from "./CorrectionCards";
 import { EditBusyCheck, EditJobFooter, EditJobForm } from "./EditJob";
+import { EmailsPart } from "./EmailsPart";
 import { JobDetails } from "./JobDetails";
 import { JobHistory } from "./JobHistory";
 import { JobMoney } from "./JobMoney";
+import { NotToldPart } from "./NotToldPart";
 import { PanelBanners } from "./PanelBanners";
 import { PartsConfirmDialog } from "./PartsConfirmDialog";
 import { PhotoOverlay } from "./PhotoOverlay";
+import { ReceiptPart } from "./ReceiptPart";
 import { ResendFooter, ResendForm } from "./ResendTechs";
 import { ShareFooter } from "./ShareCards";
 import { TechBusyCheck, WhoCanTakeIt } from "./WhoCanTakeIt";
 
 /** Draws the Estimate and Invoice cards; passed in, as they read by themselves and this drawer has no hooks for it. */
 export type DocumentCardsOf = (job: JobDetail) => ReactNode;
+
+/** Whose receipt it is to send, and what the person may do there. */
+export type ReceiptOf = { businessId: string; actions: readonly string[] };
 
 export type JobDrawerProps = {
   detail: JobDetailView;
@@ -66,10 +72,14 @@ export type JobDrawerProps = {
   close?: CloseJobView | undefined;
   /** B314: a done job's photo under Money, and its full size overlay. */
   closePhoto?: ClosePhotoView | undefined;
+  /** B717: sends a done job's receipt; the open business's actions, for display only. */
+  receiptOf?: ReceiptOf | undefined;
   /** B334, B336: the Estimate and Invoice cards of a job; none without `job.close`. */
   documents?: DocumentCardsOf | undefined;
   /** The signed-in person: never sent an offer, and not named as the tech in the cancel dialog. */
   userId?: string | null;
+  /** The business's name, for the text that somebody is on the way (B686); null: not read. */
+  businessName?: string | null;
   timeZone: string;
   /** The way back to the person it was opened from (B469); none on Jobs. */
   back?: { label: string; onBack: () => void };
@@ -291,12 +301,15 @@ function Body({
   close,
   edit,
   closePhoto,
+  receiptOf,
   documents,
   timeZone,
   techs,
   sending,
   now,
   isFromCustomer = false,
+  userId = null,
+  businessName = null,
 }: OpenJob & { techs: PanelTech[]; sending: boolean; now: Date }) {
   if (detail.state === "loading") return <LoadingState label={t("jobs.detail.loading")} />;
   if (detail.state === "error") {
@@ -310,6 +323,7 @@ function Body({
   }
   const details = <JobDetails job={detail.job} {...{ isFromCustomer, timeZone, now }} />;
   const isDone = detail.job.status === "done";
+  const receipt = receiptOf ? receiptView(detail.job, receiptOf.actions, now) : null;
   return (
     <>
       <PanelBanners
@@ -319,10 +333,21 @@ function Body({
         editNotice={edit?.notice ?? null}
         {...{ cancel, share, choose, sendFree, resend, timeZone, now }}
       />
+      <NotToldPart job={detail.job} userId={userId} businessName={businessName} />
       {choose?.shown ? <WhoCanTakeIt choose={choose} techs={techs} sending={sending} /> : null}
       {isDone ? null : details}
       <JobMoney job={job} detail={detail.job} {...{ correction, share, timeZone }} />
       <ClosePhotoCard closePhoto={closePhoto} />
+      {receipt && receiptOf ? (
+        <ReceiptPart
+          // Not the bare id: the document cards beside it have that one.
+          key={`receipt ${job.id}`}
+          businessId={receiptOf.businessId}
+          jobId={job.id}
+          {...{ receipt, timeZone }}
+        />
+      ) : null}
+      <EmailsPart job={detail.job} timeZone={timeZone} hasReceiptPart={receipt !== null} />
       {documents?.(detail.job)}
       {isDone ? details : null}
       <JobHistory job={detail.job} timeZone={timeZone} now={now} />

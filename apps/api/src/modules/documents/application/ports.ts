@@ -86,7 +86,8 @@ export interface InvoicesRepo {
     userId: string,
     input: OneInvoice,
   ): Promise<Result<InvoiceFile & { number: number }, InvoiceRefusal>>;
-  /** For the queue handler, with no caller. emailId: which email this is; only the newest goes out. */
+  /** For the queue handler, with no caller. emailId: which email this is; only the newest goes out. One held
+   * back whose paid mark changed since is swapped for a new one here (B693). */
   toEmail(input: OneInvoice & { emailId: string }): Promise<InvoiceToEmailAnswer>;
   /** For the queue handler, with no caller: the newest email waits until then (B525). */
   holdEmail(input: OneInvoice & { emailId: string; until: Date }): Promise<void>;
@@ -147,8 +148,10 @@ export interface InvoiceDocument {
   questions: string | null;
   madeAt: string;
 }
+export const PDF_TOO_BIG = "pdf_too_big";
 export interface PdfPort {
-  /** missing: characters printed as "?" because the font has no letter for them. */
+  /** Throws an error with the reason PDF_TOO_BIG when the file is over 1 MB: always, for this document.
+   * missing: characters printed as "?" because the font has no letter for them. */
   write(document: InvoiceDocument): Promise<{ bytes: Uint8Array; missing: number }>;
 }
 

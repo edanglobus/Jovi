@@ -211,19 +211,61 @@ describe("tapAction", () => {
     }
   });
 
-  it("Given an owner category with a job, when the person taps it, then the Today tab opens", () => {
-    for (const category of [
-      "job_taken",
-      "job_not_taken",
-      "job_closed",
-      "job_stuck",
-      "job_added",
-      "evening_summary",
-    ] as const) {
-      const { open } = tapAction(note({ category }));
+  // B584. Spec: agent-os/specs/2026-12-24-0925-owner-notices-open-job
+  const OPEN_KINDS = [
+    "job_taken",
+    "job_not_taken",
+    "job_handed_back",
+    "job_stuck",
+    "job_added",
+  ] as const;
+  const CLOSED_KINDS = ["job_closed", "fix_requested"] as const;
+  const params = { jobId: JOB, businessId: B };
+  const opened = (
+    category: ListedNotification["category"] | "unknown",
+    actions: BusinessActions = { [B]: ["job.view_all", "team.manage"] },
+  ) => tapAction({ ...note({ businessId: B }), category }, actions).open;
 
-      expect(open).toBe("/today");
-    }
+  it.each(OPEN_KINDS)(
+    "Given an owner, when a `job_taken`, `job_not_taken`, `job_handed_back`, `job_stuck` or `job_added` notice is tapped, then Owner job opens for that job and business (%s)",
+    (category) => {
+      expect(opened(category)).toEqual({ pathname: "/owner-job/[jobId]", params });
+    },
+  );
+
+  it.each(CLOSED_KINDS)(
+    "Given an owner, when a `job_closed` or `fix_requested` notice is tapped, then Past job opens for that job and business (%s)",
+    (category) => {
+      expect(opened(category)).toEqual({ pathname: "/past-job/[jobId]", params });
+    },
+  );
+
+  // Holds before B584 too: a guard.
+  it.each(["evening_summary", "unknown"] as const)(
+    "Given an `evening_summary` or a notice of an unknown kind with a job, when it is tapped, then Today opens, as before (%s)",
+    (category) => {
+      expect(opened(category)).toBe("/today");
+    },
+  );
+
+  it.each([...OPEN_KINDS, ...CLOSED_KINDS])(
+    "Given someone without `job.view_all` in the notice's business, when an owner notice is tapped, then Today opens, also when they hold it in another business (%s)",
+    (category) => {
+      const elsewhere: BusinessActions = {
+        [A]: ["job.view_all", "team.manage"],
+        [B]: ["team.manage"],
+      };
+
+      expect(opened(category, elsewhere)).toBe("/today");
+      expect(opened(category, {})).toBe("/today");
+    },
+  );
+
+  it("Given someone with `job.view_all` but not `team.manage` there, when a `job_taken` notice is tapped, then Today opens; a `job_closed` one opens Past job", () => {
+    const actions: BusinessActions = { [A]: ["team.manage"], [B]: ["job.view_all"] };
+
+    expect(opened("job_taken", actions)).toBe("/today");
+    expect(opened("job_closed", actions)).toEqual({ pathname: "/past-job/[jobId]", params });
   });
 
   it("Given a notification with no job, when the person taps it, then it is marked read and nothing opens", () => {
@@ -297,12 +339,15 @@ describe("fix request notices (B197)", () => {
     });
   });
 
-  it("Given a `fix_requested` notification, when the owner taps it, then it is marked read and opens Today", () => {
+  it("Given a `fix_requested` notification, when the owner taps it, then it is marked read and opens Past job (B584)", () => {
     const tapped = note({ category: fixRequested });
 
-    const action = tapAction(tapped);
+    const action = tapAction(tapped, { [A]: ["job.view_all"] });
 
-    expect(action).toEqual({ markRead: true, open: "/today" });
+    expect(action).toEqual({
+      markRead: true,
+      open: { pathname: "/past-job/[jobId]", params: { jobId: JOB, businessId: A } },
+    });
   });
 });
 

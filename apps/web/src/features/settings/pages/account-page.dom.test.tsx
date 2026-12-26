@@ -115,7 +115,12 @@ const routes: Record<string, (body: Body) => Answer> = {
   [listMyBusinesses.id]: () => ({
     ok: true,
     value: {
-      businesses: Object.keys(auth.businesses).map((id) => ({ id, name: NAMES[id], owner: true })),
+      businesses: Object.keys(auth.businesses).map((id) => ({
+        id,
+        name: NAMES[id],
+        owner: true,
+        features: [],
+      })),
     },
   }),
   [getAccountDeletion.id]: () => {

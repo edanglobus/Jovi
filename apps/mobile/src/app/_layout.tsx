@@ -60,6 +60,7 @@ export default function RootLayout() {
           <Stack.Screen name="owner-job/edit/[jobId]" />
           <Stack.Screen name="owner-job/close/[jobId]" options={lockedSheetOptions(Platform.OS)} />
           <Stack.Screen name="estimate/[jobId]" />
+          <Stack.Screen name="invoice/[jobId]" />
           <Stack.Screen name="past-job/[jobId]" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="insights/index" />
@@ -70,6 +71,7 @@ export default function RootLayout() {
           <Stack.Screen name="history/index" />
           <Stack.Screen name="history/[month]" />
           <Stack.Screen name="balances/[businessId]/[techId]" />
+          <Stack.Screen name="jobs-to-settle/[businessId]" />
           <Stack.Screen name="question-line/[jobId]" />
           <Stack.Screen name="my-schedule" />
           <Stack.Screen name="notifications" />

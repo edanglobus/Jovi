@@ -36,6 +36,7 @@ describe("job work repo", () => {
           job_type: { name: "Car lockout", icon: "car" },
           custom_field_list: [{ key: "car_make", label: "Car make", value: "Honda" }],
           is_own_note: true,
+          customer_not_told: true,
           customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
         },
       },
@@ -54,6 +55,7 @@ describe("job work repo", () => {
         jobType: { name: "Car lockout", icon: "car" },
         customFieldList: [{ key: "car_make", label: "Car make", value: "Honda" }],
         isOwnNote: true,
+        customerNotTold: true,
         customer: { name: "Carla", phone: "+15551112222", email: "carla@example.com" },
       },
     });

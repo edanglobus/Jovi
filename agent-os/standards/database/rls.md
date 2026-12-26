@@ -21,11 +21,17 @@
   `jovi_api` writes only through `audit.record_login`, append-only), and the email login tables
   `identity.email_codes`, `identity.email_verify_attempts`, `identity.user_logins` (B132: login
   email, password hash and codes before any business; same rules, definer functions only), and
-  `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules)
+  `messaging.push_tokens` (B73: a phone is the person's, for all their businesses; same rules), and
+  `platform.acting_person` (B662: the person a core acts for, one row while a transaction writes, never
+  committed; RLS on, no policy, no grant to any role, only functions granted to no one touch it), and
+  `billing.features`, `billing.plans`, `billing.plan_features`, `billing.usage_days` (B677: the same for every
+  business). No table of `billing` has a policy or a grant to any role
 - Business tables no one reads, not even `service_role`: `platform.erased_customers` (B230, ids
   of erased customers), `identity.erased_members` (B232, techs an owner erased) and
   `identity.closed_businesses` (B386): RLS on, no policy, no table grant to any role; only the database owner
   (restore runbook) and definer functions granted to no one touch it
+- `identity.outside_techs` (B652, people with no login), `dispatch.job_links` (B653) and `identity.invites`: RLS on,
+  no policy, no grant to `authenticated`; `jovi_api` uses only definer functions
 - `messaging.push_tickets` (B360, kept Expo tickets of a business): RLS on, no policy, no table
   grant to any role, `jovi_api` too; only the no-caller functions below and the cron planner
   touch it
@@ -42,7 +48,7 @@
 - Techs see only their own jobs and balances. Write the policy and a test that proves it
 - A definer function that locks a job puts the own-job rule in the `where` of the `for update` read, not
   in a check after it, or a caller can hold or wait on a row that is not theirs. After a wait Postgres
-  checks the `where` again on the new row (B553, `jobs.close_check`)
+  checks the `where` again on the new row (B553, `jobs.close_check_as`)
 - The API uses a limited DB role, not the service role key. The Supabase secret key is used only
   in four adapters and, until `backup.read_only_storage` is on, the nightly file backup
   (`backup-files`, reads files), never for tables: Auth admin calls by the session minter; the Storage
@@ -72,7 +78,8 @@
   the two invoice email queue items; B532 `messaging.settle_estimate_email`, from the `EstimateSent`
   listener and its failed queue item; B333 `messaging.estimate_email`, from that listener, and
   `messaging.estimate_page`, from the estimate page after the link token checked out; B526
-  `platform.email_cap_owner`, from the email cap)
+  `platform.email_cap_owner`, from the email cap). `billing.take` and `billing.give_back` (B677) work both ways:
+  with a caller only for a live member's business, with none for any
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn
 - A no-caller function that reads or deletes a person's data refuses (42501) when

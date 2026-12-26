@@ -429,7 +429,7 @@ const WORK: [RouteContract, Work][] = [
     ({ userId }) => ({
       businesses: Object.values(world.businesses)
         .filter((one) => one.ownerId === userId)
-        .map(({ details }) => ({ id: details.id, name: details.name, owner: true })),
+        .map(({ details }) => ({ id: details.id, name: details.name, owner: true, features: [] })),
     }),
   ],
 ];

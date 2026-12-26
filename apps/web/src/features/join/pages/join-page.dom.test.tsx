@@ -1,5 +1,6 @@
 // The page an invite link opens (B478), in a real DOM.
 // Spec: agent-os/specs/2026-12-22-2345-invite-channels/acceptance.md (Join page)
+// The day's zone (B695): agent-os/specs/2026-12-26-0131-join-time-zone
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,6 +40,7 @@ afterEach(() => {
   host.remove();
   window.location.hash = "";
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 const json = (status: number, body: unknown) =>
@@ -60,6 +62,12 @@ async function open(
   });
   window.location.hash = hash;
   await act(async () => root.render(<JoinPage />));
+}
+
+/** The zone of the browser the page opens in. */
+function browserIn(zone: string) {
+  vi.stubEnv("TZ", zone);
+  expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
 }
 
 const text = () => host.textContent ?? "";
@@ -157,5 +165,34 @@ describe("join page", () => {
     });
 
     expect(text()).toContain("Join Bright Home Services");
+  });
+
+  // 11 PM on Dec 29 in Honolulu: already Dec 30 in Los Angeles and in Tokyo.
+  it.each(["Asia/Tokyo", "America/Los_Angeles"])(
+    'Given a link that ends at 11 PM on December 29 in the business\'s zone, when it opens in a browser in Tokyo or Los Angeles, then it reads "This link works once, until Dec 29." (%s)',
+    async (zone) => {
+      browserIn(zone);
+      const invite = {
+        ...LIVE.invite,
+        expiresAt: "2026-12-30T09:00:00.000Z",
+        timeZone: "Pacific/Honolulu",
+      };
+
+      await open(() => json(200, { invite }));
+
+      expect(text()).toContain("This link works once, until Dec 29.");
+    },
+  );
+
+  it("Given an invite answer with no time zone, when the page opens, then the day shows in the browser's zone and the rest of the page stays", async () => {
+    browserIn("Asia/Tokyo");
+    const invite = { ...LIVE.invite, expiresAt: "2026-12-30T09:00:00.000Z" };
+
+    await open(() => json(200, { invite }));
+
+    expect(text()).toContain("This link works once, until Dec 30.");
+    expect(host.querySelector("h1")?.textContent).toBe("Join Bright Home Services");
+    expect(text()).toContain("Hi Luis, you’re invited as a tech.");
+    expect(linkTo("Open the app")).toBe(`jovi://join#t=${TOKEN}`);
   });
 });

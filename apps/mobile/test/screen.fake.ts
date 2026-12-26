@@ -44,6 +44,7 @@ export const seen = {
     dismiss: vi.fn(),
     dismissTo: vi.fn(),
     canGoBack: (): boolean => seen.behind,
+    setParams: (next: Record<string, unknown>) => void Object.assign(seen.params, next),
   },
   /** What `usePreventRemove` last said: while `on`, going back asks the page instead (B485). */
   guard: { on: false, ask: (_: { data: { action: unknown } }): void => undefined },
@@ -437,6 +438,10 @@ export async function auth() {
 const action = (props: unknown) =>
   props ? host("Button", props as Props, (props as Props).label) : null;
 
+/** `features/invoices` for another feature: its door requires a part on first render, which node can't. */
+export const invoices = () =>
+  vi.importActual<object>("../src/features/invoices/components/MarkPaidCheck");
+
 export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
@@ -626,13 +631,21 @@ function page(root: Root) {
     all()
       .filter((node) => node.type === type)
       .map((node) => node.props);
-  const chips = () =>
-    parts("ChoiceChips").flatMap(({ choices, onPick }) =>
+  /** The choices of a form field and of a filter row. */
+  const chips = () => [
+    ...parts("FilterChips").flatMap(({ chips: filters, onPress }) =>
+      (filters as { label: string; id: string }[]).map(({ label, id }) => ({
+        label,
+        pick: () => (onPress as (id: string) => void)(id),
+      })),
+    ),
+    ...parts("ChoiceChips").flatMap(({ choices, onPick }) =>
       (choices as { label: string; value: string }[]).map(({ label, value }) => ({
         label,
         pick: () => (onPick as (value: string) => void)(value),
       })),
-    );
+    ),
+  ];
   return {
     /** Every part on screen, the inner ones first, for what the words don't say. */
     all,
@@ -766,6 +779,23 @@ export async function backToFront(what: "screen" | "app") {
     }
     await settle();
   }
+}
+
+/**
+ * The phone is in this time zone now; call it again for a trip. A formatter that is given no zone uses
+ * the phone's, as on a phone. End the test with `vi.unstubAllGlobals()`.
+ */
+export function phoneIn(timeZone: string) {
+  vi.unstubAllGlobals();
+  // It is called with and without `new`.
+  type Args = [string?, Intl.DateTimeFormatOptions?];
+  const make = (Real: typeof Intl.DateTimeFormat, [locale, options]: Args) =>
+    new Real(locale, { timeZone, ...options });
+  const DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+    construct: (real, args) => make(real, args as Args),
+    apply: (real, _, args) => make(real, args as Args),
+  });
+  vi.stubGlobal("Intl", Object.create(Intl, { DateTimeFormat: { value: DateTimeFormat } }));
 }
 
 export async function start(now: string) {

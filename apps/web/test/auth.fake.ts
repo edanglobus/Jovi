@@ -182,6 +182,8 @@ interface BrowserOptions {
   /** Who the next session is for, read each time (B390); wins over `businesses`. */
   person?: () => Person;
   tab?: ReturnType<typeof memoryStorage>;
+  /** The browser's localStorage, passed again to act as the same browser (B672). Default: empty. */
+  local?: ReturnType<typeof memoryStorage>;
   apiStatus?: number;
   /** The API status for a call made with this bearer token (wins over apiStatus). */
   apiStatusFor?: (token: string | null) => number;
@@ -447,7 +449,7 @@ export function stubBrowser(options: BrowserOptions = {}) {
   for (const channel of openChannels.splice(0)) channel.close();
   vi.stubGlobal("BroadcastChannel", KeptChannel);
   const tab = options.tab ?? memoryStorage();
-  const local = memoryStorage();
+  const local = options.local ?? memoryStorage();
   let issued = 0;
   let sessions = 0;
   let refreshes = 0;

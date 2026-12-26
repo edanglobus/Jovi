@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(14);
+select plan(18);
 
 create schema hot_test;
 
@@ -160,6 +160,18 @@ insert into audit.log (business_id, action, table_name, row_id, changed_columns,
                  ('identity.memberships.update', 'identity.memberships', '{tech_percent}'::text[]),
                  ('jobs.job_types.update', 'jobs.job_types', '{name}'::text[])) t(action, name, columns);
 
+-- B653: each tech is offered the 100 jobs of tech 1 by link; 4 of a tech's 100 still wait.
+insert into dispatch.job_offers (id, business_id, job_id, tech_id, sent_by, answer, answered_at)
+  select md5('offer ' || p.b || ' ' || p.t || ' ' || n)::uuid, p.business_id,
+         md5('job ' || p.b || ' 1 ' || n)::uuid, p.tech_id, p.tech_id,
+         case when n > 4 then 'taken' end, case when n > 4 then now() end
+    from seed_people p, generate_series(1, 100) n;
+insert into dispatch.job_links (business_id, job_id, offer_id, tech_id, tech_percent, token_hash, made_by,
+                                ends_at, ended_at, end_reason)
+  select o.business_id, o.job_id, o.id, o.tech_id, 40, sha256(o.id::text::bytea), o.sent_by,
+         now() + interval '1 day', o.answered_at, case when o.answer = 'taken' then 'stopped' end
+    from dispatch.job_offers o;
+
 set local session_replication_role = origin;
 do $$
 begin
@@ -178,6 +190,8 @@ analyze messaging.push_tokens;
 analyze auth.sessions;
 analyze audit.log;
 analyze identity.businesses;
+analyze dispatch.job_offers;
+analyze dispatch.job_links;
 
 -- Business 7 and its tech 3 stand for one owner and one tech.
 select is(
@@ -375,6 +389,59 @@ select is(
   hot_test.waiting_reads(md5('business 7')::uuid),
   'Seq Scan 0, by index t',
   'Given 20 businesses with 500 jobs each and mostly paid invoices, when the waiting read is planned, then `documents.invoices` is read only by index'
+);
+
+-- B580: jobs.customer_last_start itself, not a copy of its body: which indexes of jobs.jobs it read
+-- in this transaction. Until it exists this check fails alone. The start shown needs the time zone (B627), so
+-- no index holds its order: the planner takes either index that starts from the customer.
+create function hot_test.last_start_reads(business uuid, ids uuid[]) returns text language plpgsql as $$
+declare
+  jobs_table constant regclass := 'jobs.jobs';
+  whole bigint := pg_stat_get_xact_numscans(jobs_table);
+  before jsonb;
+begin
+  select jsonb_object_agg(x.indexrelid, pg_stat_get_xact_numscans(x.indexrelid)) into before
+    from pg_index x where x.indrelid = jobs_table;
+  execute 'select count(*) from jobs.customer_last_start($1, $2)' using business, ids;
+  return format('Seq Scan %s, indexes %s', pg_stat_get_xact_numscans(jobs_table) - whole,
+    (select string_agg(c.relname, ',' order by c.relname) from pg_index x
+       join pg_class c on c.oid = x.indexrelid
+      where x.indrelid = jobs_table
+        and pg_stat_get_xact_numscans(x.indexrelid) > (before ->> x.indexrelid::text)::bigint));
+exception when undefined_function then
+  return 'jobs.customer_last_start is missing';
+end
+$$;
+analyze jobs.jobs;
+select matches(
+  hot_test.last_start_reads(md5('business 7')::uuid,
+    array(select md5('customer 7 ' || n)::uuid from generate_series(1, 100) n)),
+  '^Seq Scan 0, indexes (jobs_customer_start|jobs_business_customer)$',
+  'Given seeded jobs, when the read of `jobs.customer_last_start` is planned, then it reads `jobs.jobs` only through one index of a customer''s jobs (`jobs_customer_start` or `jobs_business_customer`)'
+);
+
+-- B653: the bodies of dispatch.open_offers_of and open_offer_tech_ids (their members are in an array
+-- from identity.accepter_ids), and the two reads of the timer. Keep the same.
+select is(
+  hot_test.reads(format(q, 'o.tech_id, o.sent_at'), 'dispatch', t),
+  want,
+  'Given seeded offers and links, when the read of a job''s open offers is planned, then `dispatch.' || t || '` is read only through its index'
+) from (values (
+    $q$select %s from dispatch.job_offers o
+        where o.business_id = md5('business 7')::uuid and o.job_id = md5('job 7 1 3')::uuid
+          and o.answer is null
+          and (o.tech_id = any (array[md5('tech 7 3')::uuid])
+               or exists (select 1 from dispatch.job_links l
+                           where l.offer_id = o.id and l.ended_at is null and l.ends_at > now()))$q$)) x(q),
+  (values ('job_offers', '{job_offers_business_job}'::text[]),
+          ('job_links', '{job_links_one_working}'::text[])) y(t, want);
+
+select is(
+  hot_test.reads($q$select l.business_id, l.job_id from dispatch.job_links l
+                     where l.ended_at is null and l.ends_at <= now()
+                     order by l.ends_at limit 200$q$, 'dispatch', 'job_links'),
+  '{job_links_waiting_end}'::text[],
+  'Given seeded links, when the read of `dispatch.end_old_links` is planned, then it reads `dispatch.job_links` only through `job_links_waiting_end`'
 );
 
 select * from finish();

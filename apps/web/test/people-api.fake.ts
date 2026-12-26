@@ -59,9 +59,12 @@ export type Person = Pick<
   /** Only on the whole card. */
   Partial<Pick<CustomerCard, "email" | "emailAddedBy" | "properties">>;
 
+/** The table's row, and the notes only a customer's jobs carry (B580). */
+type FakeJob = JobsTableRow & { notes?: string | null };
+
 export const world = {
   customers: [] as Person[],
-  jobs: [] as JobsTableRow[],
+  jobs: [] as FakeJob[],
   members: {} as Record<string, TeamMember[]>,
   balances: {} as Record<string, ListedBalance[]>,
   /** Every business's days off (B624); the tests keep them in business A. */
@@ -285,7 +288,7 @@ const found = (filters: Filters) =>
       (!filters.from || Date.parse(row.start) >= Date.parse(filters.from)) &&
       (!filters.to || Date.parse(row.start) < Date.parse(filters.to)),
   );
-const newestFirst = (rows: JobsTableRow[]) =>
+const newestFirst = (rows: FakeJob[]) =>
   [...rows].sort((one, other) => Date.parse(other.start) - Date.parse(one.start));
 const paid = (rows: JobsTableRow[]) =>
   rows.reduce((sum, row) => sum + (row.status === "done" ? (row.amountCents ?? 0) : 0), 0);
@@ -295,7 +298,8 @@ function searchJobs({ body = {} }: Input) {
   const start = Number(body.cursor ?? 0);
   const end = start + Number(body.limit);
   return ok({
-    items: all.slice(start, end),
+    // Every row has notes, null when there are none (B580).
+    items: all.slice(start, end).map((row) => ({ ...row, notes: row.notes ?? null })),
     nextCursor: end < all.length ? String(end) : null,
     totals:
       all.length > 0
@@ -509,6 +513,7 @@ export function fillWorld() {
           id,
           name: inviteWorld.names[id] ?? "Another business",
           owner: auth.businesses[id]?.includes("team.manage") === true,
+          features: [],
         })),
       }),
     ...teamCare,

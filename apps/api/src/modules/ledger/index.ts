@@ -6,6 +6,7 @@ import type { AppEnv } from "../../platform/http";
 import type { OutboxDeliverer } from "../../platform/outbox";
 import { createClosePreviewRepo } from "./adapters/db/close-preview.repo";
 import { createFixRequestsRepo } from "./adapters/db/fix-requests.repo";
+import { createJobsToSettleRepo } from "./adapters/db/jobs-to-settle.repo";
 import { createLedgerRepo } from "./adapters/db/ledger.repo";
 import { createSettlementsRepo } from "./adapters/db/settlements.repo";
 import {
@@ -16,6 +17,10 @@ import {
   type FixRequestRouteDeps,
   mountFixRequestRoutes,
 } from "./adapters/http/fix-requests.routes";
+import {
+  type JobsToSettleRouteDeps,
+  mountJobsToSettleRoutes,
+} from "./adapters/http/jobs-to-settle.routes";
 import {
   type LedgerRouteDeps,
   mountLedgerRoutes as mountLines,
@@ -46,11 +51,16 @@ export {
   splitPartLines,
 } from "./domain/split";
 
-/** Balances, lines, settlements, the close split preview and asks for a fix. */
+/** Balances, lines, jobs to settle, settlements, the close split preview and asks for a fix. */
 export function mountLedgerRoutes(
   app: Hono<AppEnv>,
-  deps: LedgerRouteDeps & SettlementRouteDeps & ClosePreviewRouteDeps & FixRequestRouteDeps,
+  deps: LedgerRouteDeps &
+    JobsToSettleRouteDeps &
+    SettlementRouteDeps &
+    ClosePreviewRouteDeps &
+    FixRequestRouteDeps,
 ) {
+  mountJobsToSettleRoutes(app, deps);
   mountLines(app, deps);
   mountSettlementRoutes(app, deps);
   mountClosePreviewRoutes(app, deps);
@@ -63,9 +73,10 @@ export function createLedgerModule(deps: { db: Db; outbox: Pick<OutboxDeliverer,
   const fixRequests = createFixRequestsRepo(deps.db);
   return {
     ledger,
+    jobsToSettle: createJobsToSettleRepo(deps.db),
     listLedgerEntries: listLedgerEntries({ ledger }),
     settlements,
-    closeSettlement: closeSettlement({ settlements }),
+    closeSettlement: closeSettlement({ settlements, outbox: deps.outbox }),
     listSettlements: listSettlements({ settlements }),
     previewClose: previewClose({ previews: createClosePreviewRepo(deps.db) }),
     getJobLine: getJobLine({ fixRequests }),

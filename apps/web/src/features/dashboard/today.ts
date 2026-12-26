@@ -9,6 +9,7 @@ import {
   type CalendarJob,
   type Cents,
   DEFAULT_LOCALE,
+  firstNameOf,
   formatDay,
   formatMoney,
   formatTime,
@@ -25,7 +26,7 @@ import type { StatStripItem } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
 import type { SideJobs } from "../calendar";
 import { type CloseRights, closeShown, originalText } from "../jobs";
-import { firstNameOf, offThroughText } from "../ui";
+import { offThroughText } from "../ui";
 import { elapsedText } from "./dashboard";
 
 const DOT = " · ";

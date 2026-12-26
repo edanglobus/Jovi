@@ -3,8 +3,8 @@
 import { monthChoices } from "@jovi/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { insightsSearch } from "../insights";
 import { monthSteps } from "../owner";
+import { insightsSearch } from "../url";
 
 /**
  * A new business starts clean: menu shut, no month, and never on the first one's tech. Compares the

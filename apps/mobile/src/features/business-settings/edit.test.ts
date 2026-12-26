@@ -1,5 +1,6 @@
 // Spec: agent-os/specs/2026-12-24-0400-phone-business-settings (B476), acceptance.md "Every edit page",
 // "Name and phone" and "Address".
+import { updateBusinessDetails } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, router } from "../../../testing/fake-react";
 import {
@@ -396,5 +397,37 @@ describe("Address", () => {
     expect(page.ready()).toMatchObject({
       why: "Customer emails need it: without an address none are sent.",
     });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-24-0911-odd-characters-last (B602).
+describe("Phone business name (B602)", () => {
+  it("Given a business name with a tab or half an emoji inside, when Save is pressed on the phone, then the name sent is one clean line the contract accepts", async () => {
+    const page = await open();
+    await page.type({ name: "Bright\tHomes \ud83d" });
+
+    await page.save();
+
+    expect(sends()).toEqual([{ name: "Bright Homes" }]);
+    expect(updateBusinessDetails.body.safeParse(sends()[0]).success).toBe(true);
+  });
+
+  it("Given a saved name with a tab and only the phone number changed, when Save is pressed, then the name is not sent", async () => {
+    world.data.details[A] = details(A, { name: "Bright\tHomes" });
+    const page = await open();
+    await page.type({ phone: "(512) 555-0199" });
+
+    await page.save();
+
+    expect(sends()).toEqual([{ phone: "+15125550199" }]);
+  });
+
+  it("Given a name that is the saved one once clean, when Save is pressed, then nothing is sent", async () => {
+    const page = await open();
+    await page.type({ name: `${NAME}\t\ud83d` });
+
+    await page.save();
+
+    expect(sends()).toEqual([]);
   });
 });

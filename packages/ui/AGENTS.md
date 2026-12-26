@@ -35,7 +35,7 @@ layout only, no `className` (`src/native-props.ts`).
 | `Avatar`      | `name`, `size` sm 24 \| md 32 \| lg 40. Same initials and tint as the web (a test compares them)                                                                                                                                 |
 | `Segmented`   | `label`, `field?` (label shown over it), `options`, `value?` (`null`: none), `defaultValue?`, `onValueChange?`, `disabled?`; large text wraps in a `field`; plays the `tick` haptic                                              |
 | `Card`        | `View` props; radius 24, padding 20                                                                                                                                                                                              |
-| `GroupCard`   | `title?`, `count?` or `amount?` (at the end of the band), `action?`, `children` (`ListRow`s, not in one fragment), `note?`                                                                                                       |
+| `GroupCard`   | `title?`, `line?` (under it), `count?` or `amount?` (at the end of the band), `action?` (`hasBoxedAction` for a secondary one), `children` (`ListRow`s, not in one fragment), `note?`                                            |
 | `ProgressBar` | `label` (read aloud), `value`, `max`, `steps?` (one piece each); shows no text (B330)                                                                                                                                            |
 | `StepRow`     | `number`, `title`, `done?`, `label?` (read aloud), `end?` (Start; then the row is no button), `onPress?` (B330)                                                                                                                  |
 | `ListRow`     | `title`, `line?`, `tone?` neutral \| warning \| error, `icon?`, `avatar?`, `date?` (a small calendar page), `amount?`, `value?` (what a setting is now, gray), `end?`, `onPress?`, `disabled?`, `picked?` (a radio with a check) |
@@ -126,7 +126,7 @@ value in words, read aloud. The app words and sizes everything:
 words grow only to 1.2.
 
 A list that never had any (B561, `design/v4/empty-states`), inside its `GroupCard`: `EmptyRow` (`title`, `body?`, `icon?` plus,
-one `Button`), then `OutlineRows` (`rows?` 3, `avatar?`, `picture?` with `words?` over the faded rows). `EmptyState` is for a page
+`tone?` next or done (a green check's look), one `Button`), then `OutlineRows` (`rows?` 3, `avatar?`, `picture?` with `words?` over the faded rows). `EmptyState` is for a page
 with no frame to keep (no internet).
 
 - `useAnnounce(line)` (`src/use-announce.ts`): `aria-live` is silent on an iPhone, so an error calls it too
@@ -208,6 +208,8 @@ Same names on the phone (B350, above). Each takes its native element's props too
 | `TextLink`      | `href` (a link, `render?` as `NavItem`) or `onClick` (a button), `align?`, `icon?`                                                                                                                                                |
 | `FormNote`      | `tone?` error (read out at once), `align?`, `children`                                                                                                                                                                            |
 
+- `PictureChoices` (B672): radio pictures with a name under each: `label`, `choices` (`value`, `label`, `picture`: hidden from
+  screen readers), `picked`, `onPick`
 - `NoticePage` (`note?`, `children`) with `NoticeCard` (`title`, `heading?` page \| section, `mark?`,
   `body?`, `steps?`, `wideHint?`, `children` buttons): a page opened from a link, no log in (B478)
 - `TextPage` (`logo`, `title`, `note?`, `children`, `foot?`): a long text, 680 px wide at most; lays out the h2,
@@ -237,6 +239,8 @@ string, `packages/ui` never calls `t()`.
   `empty={<EmptyRow/>}` and `outline` (a column's `outline` is its shape: lines, line, person), `emptyPicture` `{picture, words}`
   over the faded rows; `next` is the same row after the few that are there (Team). In a `GroupCard`: `empty`. A `ChartCard` with nothing to show yet draws
   `OutlineChart` (`look` bars, grid, line), and `ProgressBar` with `steps` one piece per job to go. Outlines are still and hidden from screen readers: loading is `Skeleton`
+- Dark (B672): `dark:` follows `data-look` on `<html>`, not the computer, and stops inside `data-look="light"`. A shadow or veil made of
+  `text/primary` turns white in Dark: give it a `dark:` look (`layer.test.ts` fails without one)
 - Floating layers share `layer.ts` (`FLOAT_SHADOW` from the ink token, `SCRIM`, `ICON_BUTTON`);
   the Button's shadows and press spring live there too
 - The card clips with `overflow-clip` (round corners). The table sits in its own `overflow-auto`
@@ -245,7 +249,7 @@ string, `packages/ui` never calls `t()`.
 - `DataTable` shows rows one of three ways, kept apart by types (B372): `rows` + page props
   (`pageLabel`, `previousLabel`, `nextLabel`, `pageSize?` 10, `page?` + `pageCount?` +
   `onPageChange?` for API pages, from 1); `rows` + `loadMore?` / `footerNote?` (every row, no
-  pages); `groups` `{id, title, total?, rows}[]` + `loadMore?` / `footerNote?`. Both stay under `empty`,
+  pages); `groups` `{id, title, total?, note?, action?, more?, rows}[]` (`action`: a button for the whole group, shown with no rows too; `more`: under its rows) + `loadMore?` / `footerNote?`. Both stay under `empty`,
   and so do the pages from page 2 on (Previous is the way back)
 - `DataTable` rows: `rowOpen` `{label(row), onOpen(row), canOpen?(row), openId?, beside?}` opens on a click anywhere but a
   control, and gives each row one real button (seen only as a focus ring); `canOpen` false: that row only shows. `rowAction`
@@ -271,7 +275,7 @@ string, `packages/ui` never calls `t()`.
   to what replaced it. A `Dialog` over it whose opener goes away gives the focus to the panel: `returnTo={openDrawer}`, or with no panel open to the title: `pageHeading`
 - A Drawer's body is `DrawerSection` (title, aside), `DrawerFields` (a form's fields), `DrawerFacts`, `DrawerPeople` / `DrawerPerson`,
   `DrawerLines` (`size` lg: the split), `DrawerRow` (icon, title, line, end), `DrawerAmount`, `DrawerNote`, `DrawerPhoto`,
-  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`): the app can't
+  `DrawerStats` (numbers side by side) and `DrawerOpenRow` (a job in a `DrawerPeople` list, one button, B469) and `DrawerActions` (ways to go on: icon, words, chevron, each a button or a link, `newTab`, B479) (all in `DrawerParts.tsx`, `DrawerNote` in its own file): the app can't
   style with classes, so a new look goes there
 - A typing Drawer's body is `DrawerFields` with `DrawerPair` (two fields in a line), `DrawerField` (a label
   over a line, while its field can't show), `DrawerMore` (a part under a link, moves the focus) and `DrawerPicks`

@@ -165,8 +165,8 @@ const usual: Answers = {
   listMyBusinesses: () =>
     ok({
       businesses: [
-        { id: A, name: "Bright Home", owner: true },
-        { id: B, name: "Key Pro", owner: true },
+        { id: A, name: "Bright Home", owner: true, features: [] },
+        { id: B, name: "Key Pro", owner: true, features: [] },
       ],
     }),
   getTechPay: (input) => ok(payValue(monthOf(input))),
@@ -293,6 +293,44 @@ export const settle = async () => {
     });
   }
 };
+
+/** Longer than the client's 3 more tries of a 500 (1, 2 and 4 s). */
+export async function longWait() {
+  for (let i = 0; i < 9; i += 1) await act(() => vi.advanceTimersByTimeAsync(1_000));
+}
+
+/** Every answer of this route waits, in order; `answer(n)` lets the nth go (from 0). */
+export function hold(id: string) {
+  const waiting: ((answer: unknown) => void)[] = [];
+  api.answers[id] = () => new Promise((resolve) => waiting.push(resolve));
+  return (n: number, answer: unknown) => {
+    const go = waiting[n];
+    if (!go) throw new Error(`${id} was asked ${waiting.length} times, not ${n + 1}`);
+    go(answer);
+  };
+}
+
+/** What the page shows at every change while `go` lands. Not in `act`, which would hide a flash. */
+export async function drawsOf(go: () => unknown) {
+  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const draws: string[] = [];
+  const watcher = new MutationObserver(() => draws.push(shown()));
+  watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+  env.IS_REACT_ACT_ENVIRONMENT = false;
+  go();
+  for (let i = 0; i < 5; i += 1) await vi.advanceTimersByTimeAsync(5);
+  env.IS_REACT_ACT_ENVIRONMENT = true;
+  watcher.disconnect();
+  await settle();
+  return [...draws, shown()].join("\n");
+}
+
+/** `first`, then `next` a number of steps (microtasks) later: both in one tick, no timer runs between. */
+export async function sameTick(first: () => void, steps: number, next: () => void) {
+  first();
+  for (let i = 0; i < steps; i += 1) await null;
+  next();
+}
 
 export function startPage() {
   vi.useFakeTimers({

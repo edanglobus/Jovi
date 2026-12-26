@@ -6,6 +6,15 @@ export { type ActionKeys, actionKeys } from "./action-keys";
 export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export { addressWithNote, lacksStreetNumber } from "./address";
+// Which look the app shows, the same in both apps (B672).
+export {
+  DEFAULT_LOOK_CHOICE,
+  LOOK_CHOICES,
+  type Look,
+  type LookChoice,
+  lookChoiceOf,
+  shownLook,
+} from "./appearance";
 export {
   type AskCodeResult,
   type AuthClient,
@@ -500,6 +509,7 @@ export {
   pastMemberSchema,
   pendingInviteSchema,
   previewInvite,
+  type ReadInvitePreview,
   refreshWebSession,
   requestAccountDeletionCode,
   requestEmailChange,
@@ -544,6 +554,19 @@ export {
   sendInvoice,
   undoInvoicePaid,
 } from "./contract/invoices";
+export {
+  JOB_LINKS_PER_DAY,
+  type JobLink,
+  type JobLinkState,
+  jobLinkSchema,
+  jobLinkStates,
+  listJobLinks,
+  type MadeJobLink,
+  renewJobLink,
+  type SendJobLink,
+  sendJobLink,
+  stopJobLink,
+} from "./contract/job-links";
 export {
   type AddressPlace,
   type AddressSuggestion,
@@ -612,6 +635,7 @@ export {
   type JobPercentPreview,
   type JobSearch,
   type JobSearchPage,
+  type JobSearchRow,
   type JobStatus,
   type JobsTablePage,
   type JobsTableRow,
@@ -631,6 +655,7 @@ export {
   jobPercentPreviewSchema,
   jobPercentSchema,
   jobSchema,
+  jobSearchRowSchema,
   jobStatuses,
   jobsTableRowSchema,
   jobTypePercentSchema,
@@ -708,9 +733,14 @@ export {
   fixRequestSchema,
   fixRequestStates,
   getJobLine,
+  getJobsToSettle,
   getSettlement,
   type JobLine,
+  type JobsToSettle,
+  type JobToSettle,
   jobLineSchema,
+  jobsToSettleSchema,
+  jobToSettleSchema,
   type LedgerEntry,
   type ListedBalance,
   type ListedLedgerEntry,
@@ -723,9 +753,13 @@ export {
   listLedgerEntries,
   listSettlements,
   MAX_FIX_NOTE_CHARS,
+  MAX_SETTLE_GROUP_JOBS,
   previewJobClose,
+  type SettleGroup,
   type Settlement,
+  settleGroupSchema,
   settlementSchema,
+  settleSides,
 } from "./contract/ledger";
 export {
   type ClientListedNotification,
@@ -775,11 +809,20 @@ export {
 } from "./contract/messaging-pages";
 export { buildOpenApi } from "./contract/openapi";
 export {
+  type EditOutsideTech,
+  editOutsideTech,
+  listOutsideTechs,
+  type OutsideTech,
+  outsideTechSchema,
+  removeOutsideTech,
+} from "./contract/outside-techs";
+export {
   definePage,
   MAX_PAGE_BODY_BYTES,
   type PageRoute,
   pageTokenSchema,
 } from "./contract/page";
+export { type Receipt, receiptSchema, sendReceipt } from "./contract/receipts";
 export {
   contractProblems,
   defineRoute,
@@ -883,6 +926,7 @@ export {
   type FeedbackState,
   type FeedbackSteps,
 } from "./feedback-steps";
+export { firstNameOf } from "./first-name";
 export { type DateFormat, formatDate, formatDay, formatTime, weekdayName } from "./format/date";
 // Get started card rules both apps use (B330).
 export { getStartedNext, showsMinutes } from "./get-started";
@@ -936,6 +980,30 @@ export {
   type ResendEnd,
   resendEnd,
 } from "./invite-rules";
+// What both apps know about a job's invoice, and its calls (B563, moved down from the web).
+export {
+  createInvoiceRefusal,
+  fixedBy,
+  type HeldInvoice,
+  holdsInvoiceBody,
+  type InvoiceAction,
+  invoiceActions,
+  invoiceRefusal,
+  isInvoiceErased,
+  newerOf,
+  pdfSaysPaid,
+  type SendWay,
+  versionOnPage,
+  versionsOf,
+  whyNoInvoice,
+  withAnswer,
+} from "./invoice-rules";
+export {
+  type InvoiceCalls,
+  invoiceCalls,
+  type SeenInvoice,
+  saveInvoiceOver,
+} from "./invoice-writes";
 export {
   type JobEditExtras,
   jobEditExtraChanges,
@@ -952,6 +1020,15 @@ export {
   onePage,
   spanOf,
 } from "./jobs-table";
+export {
+  isAllSettled,
+  isLateToPay,
+  type SettleListSide,
+  settleGroupJobs,
+  settleGroupsOf,
+  settleListSides,
+  settleSideOf,
+} from "./jobs-to-settle";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
 export { directionsUrl } from "./maps";
@@ -974,6 +1051,14 @@ export {
   type When,
   whenChoices,
 } from "./new-job";
+export { onTheWayText } from "./on-the-way-text";
+export {
+  featureOffError,
+  hasFeature,
+  type PaidFeature,
+  paidFeatureSchema,
+  paidFeatures,
+} from "./paid-features";
 export {
   type BusinessActions,
   type PermissionKey,
@@ -1022,6 +1107,13 @@ export {
   pricedFormChanged,
   taxPercentText,
 } from "./priced-form";
+export {
+  type ReceiptProblem,
+  type ReceiptStand,
+  type ReceiptView,
+  receiptProblem,
+  receiptView,
+} from "./receipt-rules";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,

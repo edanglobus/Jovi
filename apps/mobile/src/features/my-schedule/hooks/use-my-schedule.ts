@@ -5,6 +5,7 @@ import {
   isRefused,
   listNotificationSettings,
   type NotificationSetting,
+  orRefused,
   searchJobs,
 } from "@jovi/shared";
 import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
@@ -54,20 +55,26 @@ export function useMySchedule(works = true) {
   return { schedule, earlier, state };
 }
 
-/** Each business's notification switches, for the reminder line. */
+/** Each business's notification switches, for the reminder line; null: refused. */
 export function useReminderSettings(businessIds: readonly string[]) {
   // Same key as the notification settings screen, so a switch changed there shows here.
   return useQueries({
     queries: businessIds.map((businessId) => ({
       queryKey: ["notificationSettings", businessId],
-      queryFn: async () =>
-        valueOrThrow(await api.call(listNotificationSettings, { query: { businessId } })).settings,
+      queryFn: () =>
+        orRefused(
+          async () =>
+            valueOrThrow(await api.call(listNotificationSettings, { query: { businessId } }))
+              .settings,
+        ),
     })),
     combine: (results) =>
-      new Map<string, NotificationSetting[]>(
+      new Map<string, NotificationSetting[] | null>(
         results.flatMap((result, i) => {
           const id = businessIds[i];
-          return result.data && id ? [[id, result.data] as const] : [];
+          return result.data && id
+            ? [[id, isRefused(result.data) ? null : result.data] as const]
+            : [];
         }),
       ),
   });

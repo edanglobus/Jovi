@@ -59,9 +59,9 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   the person logs out or changes (`src/session-end.tsx`). State kept outside React and the page's
   `QueryClient` (a module value, `sessionStorage`) needs its own `sessionRun.onEnd` step, and a
   stored key holds the user id. Never make another `QueryClient` in shipped code
-- **The one `localStorage` value** (B276): this browser's random device id, `jovi.device-id`
-  (`device-storage.ts`, `device-id.ts`), sent with each log in (B262). No secret, no personal
-  data, never logged. Sessions, tokens and drafts never go to `localStorage`
+- **The two `localStorage` values**: this browser's random device id, `jovi.device-id`
+  (`device-storage.ts`, `device-id.ts`, B276), sent with each log in (B262), and the look, `jovi.look`
+  (`features/appearance`, B672), never sent. No secret, no personal data, never logged. Sessions, tokens and drafts never go to `localStorage`
 - **Live data** (B122): `getWebAuth().liveJobs` (`LiveJobs` port, Supabase Realtime on the same
   client, so it carries the session) tells a page its board changed; the page only asks the API
   again (TanStack `invalidateQueries`), never reads the row. Never publish a table with personal
@@ -82,6 +82,8 @@ ADR 0016: the owner web is its own React + Vite single page app. Owners only; te
   over the page. Phone looks of shared parts are the one media block in `features/ui/ui.css` (B416).
   A new section page swaps one
   `routes/<section>.tsx` from `ComingSoonPage` to `lazyPage` over its page file
+- **Dark** (B672): colors only from tokens, and check a new part in Dark too. No shadow, veil or line made of `text/primary`
+  without a `dark:` look: it turns white
 - **Components**: `features/ui` (door `index.ts`) holds `PageHeader`, `Drawer` (optional `eyebrow` line above the title),
   `Dialog` (centered check, `role="alertdialog"`), `Pill`, `EmptyState`, `LoadingState` (optional `label`), `ErrorState` (optional `title`, `body`), `Banner`/`OfflineBanner`,
   `Button`, `Icon` (from `@jovi/ui/web`: Lucide, names in `packages/ui/src/icons/names.ts`), `cardStyle`; numbers in a row are `StatStrip`, charts `ChartCard` with one of its charts (`packages/ui/AGENTS.md`), all from `@jovi/ui/web`. Reuse them, named like the Figma library. A table is

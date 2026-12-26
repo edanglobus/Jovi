@@ -31,25 +31,28 @@ agent-os/              Product, standards, specs, decisions, learnings
 
 ## Modules
 
-| Module    | Owns                                             | Publishes                                                                                          |
-| --------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                                                                                    |
-| customers | customers, addresses, history                    | CustomerCreated                                                                                    |
-| jobs      | job types, create, status, close, estimates      | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (trigger, B126) |
-| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                              |
-| ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                   |
-| messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)       |
-| analytics | monthly totals, insights, export                 | nothing (listens only); queue item export_jobs (B173)                                              |
-| files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                        |
-| support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                       |
-| documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451)   |
+| Module    | Owns                                             | Publishes                                                                                        |
+| --------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| identity  | businesses, users, roles, permissions, invites   | TechnicianAdded                                                                                  |
+| customers | customers, addresses, history                    | CustomerCreated                                                                                  |
+| jobs      | job types, create, status, close, estimates      | JobCreated, JobStatusChanged, JobClosed, JobMovedOnTheWay (trigger, B128), JobDone (B126, B717)  |
+| dispatch  | offers to techs, accept, fallback                | OffersSent, JobAccepted, OfferExpired                                                            |
+| ledger    | split, balances, settlements (append-only)       | SettlementClosed                                                                                 |
+| messaging | notification center, settings, push, email       | MessageDelivered; queue items review_request, stuck_job_alert (B201), evening_summary (B294)     |
+| analytics | monthly totals, insights, export                 | nothing (listens only); queue item export_jobs (B173)                                            |
+| files     | job files (photos, receipts): rows, signed links | nothing yet                                                                                      |
+| support   | feedback from the help screen (B327)             | FeedbackSent (outbox; its own listener emails SUPPORT_EMAIL)                                     |
+| documents | invoices: lines, versions, paid mark, undo, PDF  | InvoiceSent (outbox, no listener); queue items email_invoice (B410), invoice_email_failed (B451) |
+| billing   | plans, paid features, what was used (B677)       | nothing yet                                                                                      |
 
 Estimates (V0 light F16, B332) live in `jobs`: they price the job, and approval writes its
 quoted price. The customer decides by email link, or the owner marks it by hand (B385), even a
 draft never sent. Events `EstimateSent` (messaging emails the link, B333), `EstimateDecided` (outbox, no listener).
 
-Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `billing`
-(F13, `SubscriptionChanged`; its screens only in `apps/web`), `inventory` (F14, `StockLow`), `trade-packs`
+Paid features (B677) are data: `billing.take` is the one check before a call that costs us money. Paying for
+a plan (F13, `SubscriptionChanged`; its screens only in `apps/web`) joins `billing` later.
+
+Later modules, added when their feature starts: `import` (F12, `ImportCompleted`), `inventory` (F14, `StockLow`), `trade-packs`
 (job types and custom fields as data). Data model and storage buckets:
 `reference/product-spec.md` section 8.
 
@@ -95,7 +98,7 @@ Errors and logs: every request gets a `requestId` and a request logger; one erro
 errors to `{ error: { code, message, requestId } }`, logs them and reports 5xx to Sentry. See
 `standards/global/errors.md` and `logging.md`.
 
-Example: `JobClosed` makes messaging send the receipt and review request. A new feature is a
+Example: `JobClosed` makes messaging send the review request. A new feature is a
 new listener, not a change to jobs. Money is the exception: close writes the tech's ledger move
 in its own transaction through the ledger's database door (`ledger.record_job_close`, B16), so
 no money waits between two commits. The month summary `analytics.monthly_stats` (B177) is
@@ -109,9 +112,11 @@ called by `audit.record_login`)), and the push waits as a `NotificationSaved` ou
 The "on the way" email (B128): trigger `jobs.queue_on_the_way` on `jobs.job_events` writes
 `JobMovedOnTheWay` {jobId, eventId} in the move's transaction; messaging's listener reads
 `messaging.on_the_way_email` (asSystem) and sends through the email port after commit.
-The receipt (B126) works the same: trigger `jobs.queue_receipt` writes `JobDone` on the done
-event; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
-token, `messaging.receipt_page`, asSystem, 7 days from the close).
+A move with no message is marked in `messaging.untold_moves`, at once by the trigger or after the try by the
+listener; `getJobWork` and `getJobDetail` answer it as `customerNotTold` (B686).
+The receipt (B126) goes out only when the owner sends it (B717): `messaging.ask_receipt` writes `JobDone`
+with a new `sendId`; the listener reads `messaging.receipt_email` and links `GET /r/{token}` (a sealed
+token, `messaging.receipt_page`, asSystem, 7 days from the close or the last send, closed once the customer's email is another one). The close sends none.
 The estimate email (B333): `jobs.send_estimate` writes `EstimateSent`; the listener reads
 `messaging.estimate_email` and links `/e/{token}` (one version, and the hash of the address it was mailed to: once the
 customer's saved email is another one the link is closed, B533). GET shows `messaging.estimate_page`; only
@@ -138,7 +143,7 @@ Money to act on (B463): `analytics.money_to_act_on` reads the unpaid invoices' s
 The Jobs table's `estimateWaiting` (B594) reads the same `jobs.last_estimates`, so both name the same jobs.
 Unpaid on Today (B590): `jobs.unpaid_waiting`, part of `jobs.board`, reads the same door `documents.unpaid_sent`.
 A failed invoice email (B451): a trigger on `platform.queue` plans a `documents.invoice_email_failed`
-item {invoiceId, emailId} when a `documents.email_invoice` item is parked; it and a refused email run
+item {invoiceId, emailId} when a `documents.email_invoice` item is parked; it, a refused email and a too big PDF run
 `documents.settle_invoice_email`, which marks the invoice and tells each `job.view_all` holder once
 through the door `messaging.notify_invoice_email_failed`. Messaging's
 queue handlers leave through `messagingQueueHandlers` in its `index.ts`.

@@ -7,6 +7,10 @@ import { pastJobRoute } from "../past-job";
 export const jobsBusiness = (businesses: BusinessActions): string | null =>
   Object.keys(businesses).sort()[0] ?? null;
 
+/** Opens Jobs with its Unpaid chip on: Jobs reads `view` once and takes it away. */
+export const UNPAID_VIEW = "unpaid";
+export const unpaidJobsRoute = { pathname: "/jobs", params: { view: UNPAID_VIEW } } as const;
+
 /** The signed-in person, and the job page's route (the tech-job door loads React Native). */
 export interface Me {
   userId: string;
