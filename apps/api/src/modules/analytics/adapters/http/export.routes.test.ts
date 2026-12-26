@@ -82,6 +82,7 @@ const row = (n: number, more: Record<string, unknown> = {}): Row => ({
   payment_method: "cash",
   unpaid_invoice: null,
   quoted_price_cents: null,
+  tax_basis_points: null,
   notes: null,
   ...more,
 });
@@ -89,12 +90,14 @@ const row = (n: number, more: Record<string, unknown> = {}): Row => ({
 function totalsOf(rows: Row[]) {
   const byBusiness = new Map<
     string,
-    { jobs: number; amount_cents: number; unpaid_cents: number }
+    { jobs: number; amount_cents: number; unpaid_cents: number; tax_cents?: number }
   >();
   for (const r of rows) {
     const line = byBusiness.get(r.business_id) ?? { jobs: 0, amount_cents: 0, unpaid_cents: 0 };
     line.jobs += 1;
     if (r.status === "done") line.amount_cents += Number(r.amount_cents ?? 0);
+    // Rows without the key are a database from before B721: its totals have none either.
+    if (r.tax_cents !== undefined) line.tax_cents = (line.tax_cents ?? 0) + Number(r.tax_cents);
     byBusiness.set(r.business_id, line);
   }
   return [...byBusiness].map(([business_id, line]) => ({ business_id, ...line }));
@@ -996,5 +999,113 @@ describe("POST /v1/exports/jobs instant export limit permissions (B304)", () => 
     expect((await errorOf(response)).code).toBe("not_found");
     expect(spreadsheet.built).toHaveLength(0);
     expect(doorCalls()).toHaveLength(0);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("POST /v1/exports/jobs with tax", () => {
+  const taxed = (n: number, more: Record<string, unknown> = {}) =>
+    row(n, { amount_cents: 10000, tax_cents: 800, ...more });
+  const untaxed = (n: number, more: Record<string, unknown> = {}) =>
+    row(n, { amount_cents: 5000, tax_cents: 0, ...more });
+  const canceled = (n: number) =>
+    row(n, { status: "canceled", amount_cents: null, tax_cents: null, payment_method: null });
+  const jobsColumns = [
+    "Date",
+    "Job type",
+    "Customer",
+    "Address",
+    "Technician",
+    "Status",
+    "Payment",
+    "Amount",
+  ];
+
+  it("R13. Given a taxed job in the list, when exported, then Jobs, Summary and Per tech have Tax and Total after Amount, adding up to the cent", async () => {
+    // 8.25% of $30.00 is 247.5 cents, half a cent up.
+    const rows = [
+      taxed(1),
+      row(2, { amount_cents: 3000, tax_cents: 248, tech_id: ANN, tech_name: "Ann" }),
+      untaxed(3),
+    ];
+    const { exportJobs, sheet } = setup(rows);
+
+    await exportJobs({});
+
+    const [jobs, summary, perTech] = [sheet("Jobs"), sheet("Summary"), sheet("Per tech")];
+    expect(jobs.columns).toEqual([...jobsColumns, "Tax", "Total"]);
+    expect(summary.columns).toEqual(["Business", "Jobs", "Amount", "Tax", "Total"]);
+    expect(summary.rows).toEqual([[BUSINESS, 3, 180, 10.48, 190.48]]);
+    expect(perTech.columns).toEqual([
+      "Technician",
+      "Jobs",
+      "Done",
+      "Canceled",
+      "Amount",
+      "Tax",
+      "Total",
+      "Average",
+    ]);
+    // The average stays before tax: $150 over 2 jobs.
+    expect(perTech.rows).toEqual([
+      ["Ann", 1, 1, 0, 30, 2.48, 32.48, 30],
+      ["Mike", 2, 2, 0, 150, 8, 158, 75],
+    ]);
+    const sumOf = ({ columns, rows: lines }: typeof jobs, column: string) =>
+      columnSum(lines, columns.indexOf(column));
+    for (const one of [jobs, summary, perTech]) {
+      expect(["Amount", "Tax", "Total"].map((column) => sumOf(one, column))).toEqual([
+        18000, 1048, 19048,
+      ]);
+      expect(one.formats).toMatchObject({ Tax: "#,##0.00", Total: "#,##0.00" });
+    }
+  });
+
+  it("R13. Given taxed jobs of two businesses, when exported, then Business stays the last column and each has its own tax", async () => {
+    const { exportJobs, sheet } = setup([taxed(1), untaxed(2, { business_id: SECOND_BUSINESS })]);
+
+    await exportJobs({});
+
+    expect(sheet("Jobs").columns.slice(-4)).toEqual(["Amount", "Tax", "Total", "Business"]);
+    expect(sheet("Jobs").rows.map((line) => line.slice(-4))).toEqual([
+      [100, 8, 108, BUSINESS],
+      [50, 0, 50, SECOND_BUSINESS],
+    ]);
+    expect(sheet("Summary").rows).toEqual([
+      [BUSINESS, 1, 100, 8, 108],
+      [SECOND_BUSINESS, 1, 50, 0, 50],
+    ]);
+    expect(sheet("Per tech").rows.map((line) => line.slice(-5))).toEqual([
+      [100, 8, 108, 100, BUSINESS],
+      [50, 0, 50, 50, SECOND_BUSINESS],
+    ]);
+  });
+
+  it("R14. Given no taxed job, when exported, then the columns and cells of every sheet are exactly today's, also when the database answers tax 0", async () => {
+    const before = setup([
+      row(1),
+      row(2, { status: "canceled", amount_cents: null, payment_method: null }),
+    ]);
+    const now = setup([row(1, { tax_cents: 0 }), canceled(2)]);
+
+    await before.exportJobs({});
+    await now.exportJobs({});
+
+    expect(now.sheet("Jobs").columns).toEqual(jobsColumns);
+    expect(now.spreadsheet.built).toEqual(before.spreadsheet.built);
+  });
+
+  it("R16. Given a file with a taxed, an untaxed and a canceled job, when exported, then the cells are 8 and 108, 0 and the amount, empty and empty", async () => {
+    const { exportJobs, sheet } = setup([taxed(1), untaxed(2), canceled(3)]);
+
+    await exportJobs({});
+
+    const { columns, rows } = sheet("Jobs");
+    const cells = ["Amount", "Tax", "Total"].map((column) => columns.indexOf(column));
+    expect(rows.map((line) => cells.map((at) => line[at]))).toEqual([
+      [100, 8, 108],
+      [50, 0, 50],
+      [null, null, null],
+    ]);
   });
 });

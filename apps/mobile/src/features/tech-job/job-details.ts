@@ -1,6 +1,12 @@
 // What to know before the job (B369): the rows of the job page's "Know before you go" card. What
 // is missing gives no row.
-import { type Cents, type DateFormat, formatMoney, type JobWork } from "@jovi/shared";
+import {
+  type Cents,
+  type DateFormat,
+  formatMoney,
+  type JobWork,
+  taxPercentText,
+} from "@jovi/shared";
 import type { IconName } from "@jovi/ui";
 import { t } from "../../i18n";
 
@@ -41,6 +47,14 @@ export function jobDetailRows(work: JobWork, zone: DateFormat): JobDetailRow[] {
       icon: "wallet",
       label: t("techJob.know.price"),
       value: formatMoney(quotedPriceCents as Cents, zone.locale),
+    });
+  }
+  if (work.job.taxBasisPoints) {
+    rows.push({
+      key: "tax",
+      icon: "wallet",
+      label: t("priced.tax"),
+      value: t("ownerJob.taxOnTop", { rate: taxPercentText(work.job.taxBasisPoints) }),
     });
   }
   return rows;

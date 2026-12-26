@@ -1,7 +1,8 @@
 # Shape: pass a job to another business
 
 Asked by Edan on 2026-12-26 ("Let's do that on the pilot"), answering: a business gets the job, does it or sends one of its
-techs, and both see the same balance. Status: **draft, screens wait for Edan**. The numbers and rules marked "default" are Claude's.
+techs, and both see the same balance. Status: **approved by Edan on 2026-12-26**: "first option, but we need to
+see that it most can be 100%". So the tech's percent counts on the whole job after parts, and the shares can never pass 100% (see The 100% limit). The numbers and rules marked "default" are Claude's.
 
 Replaces step 2 of `2026-12-25-2200-job-by-link` (B661). Builds on its links, outside techs and page (B652 to B659), on tax on
 top (B718) and on Jobs to settle (B669). ADR 0026. Pictures: `design/v4/pass-to-business`.
@@ -56,8 +57,8 @@ money work as for any job, with its own number. The sender's job stays as it is 
 `rest = amount - parts`. The receiver keeps its share of the rest plus the parts its side paid, as any outside tech today. The
 sender gets the remainder, and the tax (it pays it to the state).
 
-The receiver then pays its own tech **by its usual rule: the tech's percent of the whole rest**, not of the receiver's part (default). So a tech's
-percent means the same on every job.
+The receiver then pays its own tech **by its usual rule: the tech's percent of the whole rest**, not of the receiver's part (Edan, 2026-12-26). So a
+tech's percent means the same on every job.
 
 Example: $200 cash with Leo, $20 parts paid by Leo, share 50%, Leo gets 35%.
 
@@ -68,8 +69,6 @@ Example: $200 cash with Leo, $20 parts paid by Leo, share 50%, Leo gets 35%.
 | Receiver | $180 - $90 - $63           | $27. In: $117 from Leo, out: $90 |
 
 - Every split sums to the amount, odd cents as `splitJob` does it
-- **The receiver would lose**: when its share is less than its tech's, "Who should take it?" says how much, and offers the highest percent
-  that leaves it at least $0 for this job. It can go on anyway
 - **Who has the money**: the tech, the receiver, or the sender (the customer paid them by Zelle or card). For the receiver's tech, the sender
   holding it counts as the business holding it
 - **Parts**: paid by the tech or the receiver. Both count as the receiver's side for the sender
@@ -78,6 +77,27 @@ Example: $200 cash with Leo, $20 parts paid by Leo, share 50%, Leo gets 35%.
 - **Tax** (B718): the sender's `techSharesTax` decides between the two businesses. On a copy the receiver's tech never shares the tax
 - A receiver's owner who does the job has no split with themselves (B641): the receiver keeps its whole share
 - $0 paid: only parts move. Canceled: no line, unless there is an amount, as in the app
+
+### The 100% limit
+
+Sender's part + tech's percent is at most 100%. So a tech can get at most the receiver's share: passed at 50%, a tech gets 50% or less. Exactly 100%
+is allowed: the receiver keeps $0. Parts are outside of it, they go back first. The rules below are Claude's way to keep Edan's limit.
+
+- **The API refuses it**, with the pass locked: assign, offer, a link to one person and a job percent on the copy answer 409 `over_100_percent` with
+  `maxTechPercent`. The app shows the limit before the press and offers the highest percent for this job. There is no "assign anyway"
+- **An offer to several techs** is refused as a whole when one of them is over; the app asks for one percent for this job, for all of them
+- **The percent is saved when the job is given out**, on the offer or the assign, and used at the close. So a later change of the tech's, the job
+  type's or the business's percent never moves a job that is already out. A new tech is checked again
+- **The sender changes the share**: free until the receiver gave the job to someone. From then on it can go up, not down: 409
+  `passed_job_given_out`, the same whatever the tech gets, so it tells nothing about the tech's pay. It is open again when no tech has or is offered the job.
+  After the close the share is as closed; the sender corrects amounts, not the share
+- **Agree later**: when the sender sets the pay, the receiver confirms it. Under its tech's percent it can't, and must agree on more with the sender. The
+  sender sees only "Waiting for North Key & Lock"
+- **Fixed amount**: the limit is in dollars. The tech gets their percent of the rest, but never more than the fixed amount. The offer says so: "35%, at
+  most $90.00". When the customer paid less than the fixed amount the sender covers the difference, as in job by link
+- **Odd cents and the last guard**: the close never gives the tech more than the receiver's share of the rest, also when an owner on the job stopped
+  being one. The three parts are never negative with a percent, and always sum to the amount
+- An owner of the receiver who does the job has no percent, so there is nothing to check
 
 **One balance, written once.** The line between the businesses is the sender's normal ledger line for that outside person. The receiver
 **reads the same rows**, with the sign turned. There is no second ledger to disagree with.
@@ -119,6 +139,8 @@ An offer to a linked business goes to everyone there who can assign, by push and
 - A job's answer gets an optional `passedFrom` (sender's name, phone, share, state) for the receiver, and `passedTo` (name, share, the tech's
   first name) for the sender. Shares need `team.manage`
 - Close and its preview take `paidTo: "sender"` only on a copy. An installed app without it sends tech or business, which stays right
+- Giving a copy out, or a job percent on it: 409 `over_100_percent` with `maxTechPercent`. The sender lowering the share: 409 `passed_job_given_out`
+- POST `/v1/passed-jobs/{jobId}/confirm-pay` (`team.manage`, receiver): agree later only, 409 `over_100_percent`, `job_changed`
 - On a copy, edit, estimate, invoice, receipt, correct amount and pass on are 409 `passed_job`
 
 ## Database

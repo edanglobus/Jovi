@@ -1,6 +1,6 @@
-// Job types and their tech share (B299, design 252:9257 and 252:9341): the rows,
-// the sheet's words, the pick and the save. The API decides; this words it and sends
-// setJobTypePercent. Spec: agent-os/specs/2026-12-21-0230-job-type-tech-share-phone
+// Job types on the phone (B299, B582): the rows, the sheet's share and its words. The checks and the save
+// are shared with the web (`job-type-rules.ts`, `job-type-save.ts` of `@jovi/shared`). The API decides.
+// Specs: agent-os/specs/2026-12-21-0230-job-type-tech-share-phone, 2026-12-26-1635-phone-job-types-edit
 import {
   type ApiClient,
   type ApiResult,
@@ -9,20 +9,22 @@ import {
   formatMoney,
   getBusinessSplit,
   type JobType,
+  type JobTypeFailure,
+  type JobTypeLineCode,
   type JobTypePercent,
   listJobTypePercents,
   listJobTypes,
   listMembers,
+  MAX_QUOTED_PRICE_CENTS,
+  priceText,
   type Refused,
   refusedOf,
-  setJobTypePercent,
   type TeamMember,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
 
 type Call = ApiClient["call"];
 
-const LOCALE = "en-US";
 const MIN_PERCENT = 0;
 const MAX_PERCENT = 100;
 /** The own share line names this many techs, then "+N more". */
@@ -77,15 +79,14 @@ export const shareText = (techPercent: number | null) =>
     ? t("businessSettings.jobTypes.ownShare")
     : t("businessSettings.jobTypes.share", { percent: techPercent });
 
-const wholeMoney = (cents: number) =>
-  formatMoney(cents as Cents, LOCALE, "USD", { trimZeroCents: true });
-
 function priceRange(type: JobType | undefined): string | null {
-  if (!type || type.priceMinCents === null || type.priceMaxCents === null) return null;
-  return t("businessSettings.jobTypes.range", {
-    min: wholeMoney(type.priceMinCents),
-    max: wholeMoney(type.priceMaxCents),
-  });
+  const min = type?.priceMinCents ?? null;
+  const max = type?.priceMaxCents ?? null;
+  if (min === null && max === null) return null;
+  if (max === null) return t("businessSettings.jobTypes.priceFrom", { price: priceText(min) });
+  if (min === null) return t("businessSettings.jobTypes.priceUpTo", { price: priceText(max) });
+  if (min === max) return priceText(min);
+  return t("businessSettings.jobTypes.range", { min: priceText(min), max: priceText(max) });
 }
 
 /** The screen's state, or its rows in the percents list's order. */
@@ -174,14 +175,10 @@ export function stepPick(pick: JobTypePick, step: 1 | -1): JobTypePick {
   };
 }
 
-/** What setJobTypePercent saves for a pick. */
-const savedValue = (pick: JobTypePick): number | null =>
-  pick.kind === "own" ? null : pick.percent;
-
-/** "Dani 35% · Mike 35% · Carlos 40% · +2 more": active techs who take jobs, in API order. */
+/** "Dani 35% · Mike 35% · Carlos 40% · +2 more": active techs who take jobs, in API order. An owner has no split (B710). */
 function techsLine(members: TeamMember[] | null): string | null {
   if (members === null) return null;
-  const techs = members.filter((one) => one.active && one.takesJobs);
+  const techs = members.filter((one) => one.active && one.takesJobs && one.roleKey !== "owner");
   if (techs.length === 0) return t("businessSettings.share.noTechs");
   const named = techs
     .slice(0, NAMED_TECHS)
@@ -196,8 +193,6 @@ function techsLine(members: TeamMember[] | null): string | null {
 }
 
 export interface JobTypeShareSheet {
-  title: string;
-  body: string;
   ownChoice: { label: string; detail: string | null; picked: boolean };
   customChoice: {
     label: string;
@@ -207,10 +202,9 @@ export interface JobTypeShareSheet {
     less: string;
     more: string;
   };
-  save: { label: string; on: boolean };
 }
 
-/** The sheet for a pick; Save share is on only when the pick differs from the saved value. */
+/** The sheet's share for a pick. */
 export function jobTypeShareSheet(
   saved: ShareSheetRead & { techPercent: number | null },
   pick: JobTypePick,
@@ -218,8 +212,6 @@ export function jobTypeShareSheet(
   const custom =
     pick.kind === "custom" ? pick : customPick(saved.techPercent, saved.businessDefault);
   return {
-    title: t("businessSettings.share.title"),
-    body: t("businessSettings.share.body"),
     ownChoice: {
       label: t("businessSettings.share.own"),
       detail: techsLine(saved.members),
@@ -233,44 +225,17 @@ export function jobTypeShareSheet(
       less: t("businessSettings.share.less"),
       more: t("businessSettings.share.more"),
     },
-    save: { label: t("businessSettings.share.save"), on: savedValue(pick) !== saved.techPercent },
   };
 }
 
-export type JobTypeSaveOutcome =
-  | { kind: "saved"; closes: true; row: string }
-  /** 404: the job type was archived or replaced meanwhile; the screen shows the text. */
-  | { kind: "changed"; closes: true; text: string }
-  | { kind: "offline" | "failed"; closes: false; pick: JobTypePick; text: string };
+/** The words under a field, or of a save that failed. */
+export const codeText = (code: JobTypeLineCode | JobTypeFailure): string =>
+  t(`businessSettings.jobType.${code}`, { max: formatMoney(MAX_QUOTED_PRICE_CENTS as Cents) });
 
-/**
- * Sends the pick. Saved or 404: the list reads reload and the sheet closes. Offline or another
- * failure: the pick stays to send again. `reload` reads both lists again.
- */
-export async function saveJobTypeShare(deps: {
-  call: Call;
-  businessId: string;
-  jobTypeId: string;
-  pick: JobTypePick;
-  reload: () => Promise<void>;
-}): Promise<JobTypeSaveOutcome> {
-  const answer = await deps.call(setJobTypePercent, {
-    params: { jobTypeId: deps.jobTypeId },
-    body: { businessId: deps.businessId, techPercent: savedValue(deps.pick) },
-  });
-  if (answer.ok) {
-    await deps.reload();
-    return { kind: "saved", closes: true, row: shareText(answer.value.percent.techPercent) };
-  }
-  if (answer.error.code === "not_found") {
-    await deps.reload();
-    return { kind: "changed", closes: true, text: t("businessSettings.share.changed") };
-  }
-  const away = answer.error.code === "service_unavailable";
-  return {
-    kind: away ? "offline" : "failed",
-    closes: false,
-    pick: deps.pick,
-    text: away ? t("businessSettings.share.offline") : t("businessSettings.share.failed"),
-  };
-}
+/** What the question before Stop offering says. */
+export const stopBody = ({ fields }: JobType): string =>
+  [
+    t("businessSettings.jobType.stopBody"),
+    t("businessSettings.jobType.stopAgain"),
+    ...(fields.length > 0 ? [t("businessSettings.jobType.stopFields")] : []),
+  ].join(" ");

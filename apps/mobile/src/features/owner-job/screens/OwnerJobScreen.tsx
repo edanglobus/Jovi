@@ -2,33 +2,26 @@
 // Price and Tech share rows; the Tech share row opens the sheet (S.5). What shows is decided in
 // ../owner-job.ts. B198 adds the given-back banner; B311 the Edit job button (design 252:8929), B522 Close job,
 // B584 Assign; a job that is done by now is Past job. The other dispatch buttons are another item.
-import type { JobDetail, JobPercentPreview } from "@jovi/shared";
-import {
-  LegacyButton as Button,
-  colors,
-  Icon,
-  IconButton,
-  radius,
-  StateCard,
-  space,
-  textStyles,
-} from "@jovi/ui";
+import { type JobDetail, type JobPercentPreview, tokens } from "@jovi/shared";
+import { Button, Card, FormNote, GroupCard, Icon, ListRow, TabPage } from "@jovi/ui";
 import { Redirect, useRouter } from "expo-router";
-import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { type ReactNode, useState } from "react";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
 import { pastJobRoute } from "../../past-job";
+import { ReadNote } from "../../shell";
 import { whoTakesItRoute } from "../../who-takes-it";
 import { TechShareSheet } from "../components/TechShareSheet";
 import { useOwnerJob } from "../hooks/use-owner-job";
 import {
   closeJobButton,
   editJobButton,
-  type OwnerJobRow,
+  type JobHolder,
+  type OwnerJobStateCard,
   ownerJobStateCard,
   ownerJobView,
 } from "../owner-job";
@@ -40,7 +33,9 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
   const owner = useOwnerJob(businessId, jobId);
   const [sheet, setSheet] = useState<Sheet>("shut");
 
-  const { job, share, timeZone } = owner;
+  const { job, share, timeZone, holder } = owner;
+  // It closes with a refusal and when an owner gets the job, and doesn't open again by itself.
+  if (sheet === "open" && (owner.state !== "ready" || holder === "owner")) setSheet("shut");
   // Before the other reads count: the API refuses the tech share of a closed job.
   if (job?.status === "done" && sheet === "shut") {
     return <Redirect href={pastJobRoute(jobId, businessId)} />;
@@ -49,105 +44,119 @@ export function OwnerJobScreen({ businessId, jobId }: { businessId: string; jobI
   if (isCanceled || owner.state !== "ready" || !job || !share || !timeZone) {
     const state = owner.state === "ready" ? "loading" : owner.state;
     const card = ownerJobStateCard(isCanceled ? "canceled" : state);
-    return (
-      <SafeAreaView style={styles.screen}>
-        <Back />
-        <StateCard
-          tone={card.tone}
-          title={card.title}
-          body={card.body}
-          action={card.action ? { label: card.action.label, onPress: owner.refetch } : null}
-        />
-      </SafeAreaView>
-    );
+    return <NoJob card={card} onRetry={owner.refetch} />;
   }
 
-  return <OpenJob job={job} share={share} timeZone={timeZone} sheet={sheet} onSheet={setSheet} />;
+  return (
+    <OpenJob
+      job={job}
+      share={share}
+      holder={holder}
+      timeZone={timeZone}
+      sheet={sheet}
+      onSheet={setSheet}
+    />
+  );
 }
 
-function Back() {
+function JobPage(props: { title: string; subtitle?: string; children: ReactNode }) {
   const router = useRouter();
+  const { top } = useSafeAreaInsets();
   return (
-    <View style={styles.backRow}>
-      <IconButton
-        icon="chevron-back"
-        accessibilityLabel={t("ownerJob.back")}
-        onPress={() => router.back()}
-      />
-      <Text style={styles.muted}>{t("ownerJob.back")}</Text>
-    </View>
+    <TabPage
+      {...props}
+      back={{ label: t("ownerJob.back"), onPress: () => router.back() }}
+      topInset={top}
+    />
+  );
+}
+
+/** While the job loads or can't show, the page's title is what it says. */
+function NoJob({ card, onRetry }: { card: OwnerJobStateCard; onRetry: () => void }) {
+  return (
+    <JobPage title={card.title}>
+      {card.body ? (
+        <ReadNote
+          text={card.body}
+          isError={card.tone === "danger"}
+          retry={card.action ? { label: card.action.label, onPress: onRetry } : undefined}
+        />
+      ) : null}
+    </JobPage>
   );
 }
 
 function OpenJob({
   job,
   share,
+  holder,
   timeZone,
   sheet,
   onSheet,
 }: {
   job: JobDetail;
   share: JobPercentPreview;
+  holder: JobHolder;
   timeZone: string;
   sheet: Sheet;
   onSheet: (sheet: Sheet) => void;
 }) {
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
   const { id: jobId, businessId } = job;
   const businesses = useSignedIn()?.businesses ?? {};
-  const view = ownerJobView(job, share.followPercent, { timeZone, now: new Date() });
+  const view = ownerJobView(job, share.followPercent, { timeZone, now: new Date() }, holder);
   const edit = editJobButton(job, businesses);
   const close = closeJobButton(job, businesses);
   const assign = whoTakesItRoute(job, businessId, businesses);
   return (
-    <SafeAreaView style={styles.screen}>
-      <Back />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.head}>
-          <Text style={styles.muted}>{view.header}</Text>
-          <Text accessibilityRole="header" style={styles.title}>
-            {view.jobType}
-          </Text>
-          {view.customerLine ? <Text style={styles.muted}>{view.customerLine}</Text> : null}
-          {view.addedLine ? <Text style={styles.muted}>{view.addedLine}</Text> : null}
-        </View>
+    <JobPage title={view.jobType} subtitle={view.header}>
+      <ScrollView
+        style={styles.fill}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom + tokens.space[4] }]}
+      >
+        {view.customerLine ? <FormNote>{view.customerLine}</FormNote> : null}
+        {view.addedLine ? <FormNote>{view.addedLine}</FormNote> : null}
         {view.givenBack ? (
-          <View style={styles.banner}>
-            <Icon name="undo" color={colors.warning} />
-            <View style={styles.grow}>
-              <Text style={styles.headline}>{view.givenBack.title}</Text>
-              <Text style={styles.bannerLine}>{view.givenBack.line}</Text>
+          <Card>
+            <View style={styles.givenBack}>
+              <Icon name="undo" color={tokens.color.semantic.status.warning} />
+              <View style={styles.fill}>
+                <Text style={styles.givenBackTitle}>{view.givenBack.title}</Text>
+                <FormNote>{view.givenBack.line}</FormNote>
+              </View>
             </View>
-          </View>
+          </Card>
         ) : null}
-        <View style={styles.card}>
-          {view.rows.map((row, index) => (
-            <Row
-              key={row.key}
-              row={row}
-              first={index === 0}
-              onPress={row.key === "techShare" ? () => onSheet("open") : undefined}
+        <GroupCard>
+          {view.rows.map(({ key, label, value, hint, opens }) => (
+            // One stop for a screen reader, also when it can't be pressed.
+            <ListRow
+              key={key}
+              accessible
+              title={label}
+              {...(key === "price" ? { line: hint, amount: value } : { line: value })}
+              {...(opens && { onPress: () => onSheet("open") })}
             />
           ))}
-        </View>
+        </GroupCard>
         <EstimateCard businessId={businessId} jobId={jobId} status={job.status} />
         <InvoiceCard businessId={businessId} job={job} />
         {assign ? (
-          <Button
-            variant="accent"
-            label={t("whoTakesIt.assign")}
-            onPress={() => router.push(assign)}
-          />
+          <Button onPress={() => router.push(assign)}>{t("whoTakesIt.assign")}</Button>
         ) : null}
         {close ? (
           <Button
-            variant={close.isMain ? "accent" : "outline"}
-            label={close.label}
+            variant={close.isMain ? "primary" : "secondary"}
             onPress={() => router.push(close.route)}
-          />
+          >
+            {close.label}
+          </Button>
         ) : null}
         {edit ? (
-          <Button variant="outline" label={edit.label} onPress={() => router.push(edit.route)} />
+          <Button variant="secondary" onPress={() => router.push(edit.route)}>
+            {edit.label}
+          </Button>
         ) : null}
       </ScrollView>
       {sheet === "open" ? (
@@ -163,56 +172,17 @@ function OpenJob({
           }}
         />
       ) : null}
-    </SafeAreaView>
-  );
-}
-
-function Row({
-  row,
-  first,
-  onPress,
-}: {
-  row: OwnerJobRow;
-  first: boolean;
-  onPress: (() => void) | undefined;
-}) {
-  const price = row.key === "price";
-  return (
-    <Pressable
-      accessibilityRole={onPress ? "button" : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={[styles.row, !first && styles.separated]}
-    >
-      <View style={styles.grow}>
-        <Text style={styles.headline}>{row.label}</Text>
-        <Text style={styles.muted}>{price ? row.hint : row.value}</Text>
-      </View>
-      {price ? <Text style={styles.headline}>{row.value}</Text> : null}
-      {onPress ? <Icon name="chevron-forward" color={colors.inkMuted} /> : null}
-    </Pressable>
+    </JobPage>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  backRow: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.lg },
-  content: { gap: space.lg, padding: space.lg },
-  head: { gap: space.xs },
-  title: { ...textStyles.largeTitle, color: colors.ink },
-  headline: { ...textStyles.headline, color: colors.ink },
-  muted: { ...textStyles.callout, color: colors.inkMuted },
-  card: { paddingHorizontal: space.xl, borderRadius: radius.xl, backgroundColor: colors.surface },
-  row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.lg },
-  separated: { borderTopWidth: 1, borderTopColor: colors.separator },
-  grow: { flex: 1, gap: space.xs },
-  banner: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.xl,
-    backgroundColor: colors.warningSoft,
+  fill: { flex: 1 },
+  content: { gap: tokens.space[4] },
+  givenBack: { flexDirection: "row", gap: tokens.space[3] },
+  givenBackTitle: {
+    ...tokens.text.body,
+    fontWeight: "500",
+    color: tokens.color.semantic.text.primary,
   },
-  bannerLine: { ...textStyles.callout, color: colors.ink },
 });

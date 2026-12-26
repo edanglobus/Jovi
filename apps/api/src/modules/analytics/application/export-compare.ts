@@ -14,7 +14,7 @@ import {
 } from "@jovi/shared";
 import { countOf, jobsSheet, readList } from "./export-jobs";
 import type { ExportAuditRepo, JobListPort, MonthNumbersRepo, SheetCell, SheetPort } from "./ports";
-import { dollars, MONEY_FORMAT } from "./sheet-cells";
+import { dollars, hasTax, MONEY_FORMAT } from "./sheet-cells";
 
 export interface ExportCompareDeps {
   months: MonthNumbersRepo;
@@ -105,12 +105,13 @@ export const exportCompare =
     // the row, only the count (ADR 0011).
     await deps.exportAudit.recordCompareExport(userId, ask.businessId, jobs);
 
+    const withTax = hasTax([...listA.items, ...listB.items]);
     const zones = new Map([[ask.businessId, timeZone]]);
     const file = await deps.sheets.write({
       sheets: [
         summarySheet(ask, readA.current, readB.current),
-        { ...jobsSheet(listA.items, zones, false), name: `Jobs ${monthName(ask.month)}` },
-        { ...jobsSheet(listB.items, zones, false), name: `Jobs ${monthName(ask.with)}` },
+        { ...jobsSheet(listA.items, zones, false, withTax), name: `Jobs ${monthName(ask.month)}` },
+        { ...jobsSheet(listB.items, zones, false, withTax), name: `Jobs ${monthName(ask.with)}` },
       ],
     });
 

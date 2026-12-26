@@ -50,6 +50,8 @@ export interface NewJobRow {
   scheduledAt?: string | undefined;
   urgent: boolean;
   quotedPriceCents?: number | undefined;
+  /** Tax on top of the price (B718): 825 is 8.25%. */
+  taxBasisPoints?: number | undefined;
   leadSource?: LeadSource | undefined;
   notes?: string | undefined;
   customFields: CustomFields;
@@ -125,6 +127,8 @@ export interface JobChanges {
   scheduledAt?: string | null | undefined;
   urgent?: boolean | undefined;
   quotedPriceCents?: number | null | undefined;
+  /** Tax on top of the price (B718); null clears it. */
+  taxBasisPoints?: number | null | undefined;
   leadSource?: LeadSource | null | undefined;
   notes?: string | null | undefined;
   /** Minutes. A new job type without it takes that type's length (B143). */
@@ -178,7 +182,11 @@ export interface JobDetailRepo {
 
 /** A done job's money as saved on jobs.jobs, with the parts total of each payer (B316). */
 export interface SavedJobMoney {
+  /** Before tax. */
   amountCents: number;
+  taxBasisPoints: number | null;
+  taxCents: number;
+  totalCents: number;
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
   techPercent: number;
@@ -255,6 +263,9 @@ export interface CloseMoney {
   techShareCents: Cents;
   businessShareCents: Cents;
   balanceChangeCents: Cents;
+  taxBasisPoints: number | null;
+  taxCents: Cents;
+  techSharesTax: boolean;
 }
 
 export type CloseWrite =
@@ -297,15 +308,20 @@ export interface JobCloseRepo {
   ): Promise<CloseOutcome>;
 }
 
-/** What a correction splits again, read with the job locked: the saved percent, payer, parts. */
+/** What a correction splits again, read with the job locked: the saved percent, payer, parts, tax. */
 export interface CorrectView {
   techPercent: number;
   paidTo: MoneyParty;
   parts: { costCents: Cents; paidBy: MoneyParty }[];
+  taxBasisPoints: number | null;
+  /** The business's choice when the job closed (B718), not the one now. */
+  techSharesTax: boolean;
 }
 
 export interface CorrectMoney {
   amountCents: Cents;
+  taxBasisPoints: number | null;
+  taxCents: Cents;
   /** The new percent; undefined keeps the saved one (B260). */
   techPercent?: number | undefined;
   techShareCents: Cents;
@@ -351,6 +367,7 @@ export interface JobCorrectRepo {
 /** A done job's saved money and what a correction splits again, read with no lock (B240). */
 export interface CorrectionPeek extends CorrectView {
   amountCents: Cents;
+  taxCents: Cents;
   techShareCents: Cents;
   businessShareCents: Cents;
 }
@@ -366,6 +383,8 @@ export interface CorrectionPreviewRepo {
 
 /** An open job's saved tech share and what the preview splits, read with no lock (B187). */
 export interface JobPercentPeek extends SplitView {
+  /** The job's own tax rate (B718); null: nobody set one. */
+  jobTaxBasisPoints: number | null;
   techName: string | null;
   quotedPriceCents: number | null;
   partsCents: number;
@@ -529,7 +548,7 @@ export interface JobsTableRepo {
 }
 
 /** Why an address lookup failed; the vendor's words never leave the adapter (ADR 0019). */
-export type AddressLookupFailure = "not_allowed" | "unavailable";
+export type AddressLookupFailure = "not_allowed" | "unavailable" | "not_in_plan" | "search_off";
 
 export type AddressLookup<T> = { ok: true; value: T } | { ok: false; error: AddressLookupFailure };
 
@@ -541,19 +560,28 @@ export interface UsualAreas {
   of(userId: string, businessId: string): Promise<{ point: Point | null; text: string | null }>;
 }
 
+/** Who asks, and the business whose plan counts the search (B678). */
+export interface AddressSearchBy {
+  userId: string;
+  businessId: string;
+}
+
 /** Address search for a new job (spec 2026-12-15-0156-address-autocomplete), the maps port as jobs uses it. */
 export interface AddressFinder {
-  /** With `near`, the closest come first. */
-  suggest(input: {
-    text: string;
-    sessionToken: string;
-    near?: Point | undefined;
-  }): Promise<AddressLookup<AddressSuggestion[]>>;
+  /** With `near`, the closest come first. It is asked only for a search that was counted. */
+  suggest(
+    by: AddressSearchBy,
+    input: {
+      text: string;
+      sessionToken: string;
+      near?: (() => Promise<Point | null>) | undefined;
+    },
+  ): Promise<AddressLookup<AddressSuggestion[]>>;
   /** value null: the place is unknown. */
-  resolve(input: {
-    placeId: string;
-    sessionToken: string;
-  }): Promise<AddressLookup<ResolvedAddress | null>>;
+  resolve(
+    by: AddressSearchBy,
+    input: { placeId: string; sessionToken: string },
+  ): Promise<AddressLookup<ResolvedAddress | null>>;
 }
 
 /**

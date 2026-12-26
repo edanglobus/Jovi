@@ -117,7 +117,7 @@ describe("content and the bar", () => {
 
   it("Given an owner or a tech on Today, then the page is one scroll, with the bar's room under it (`TabScreen scroll`)", () => {
     // With no part at all it does not scroll, so "Coming soon" shows.
-    expect(tagOf(todayScreen(), "TabScreen")).toContain("scroll={parts.length > 0}");
+    expect(tagOf(todayScreen(), "TabScreen")).toContain("scroll={parts.length > 0 || isInNone}");
     expect(todayScreen()).not.toContain("<ScrollView");
   });
 

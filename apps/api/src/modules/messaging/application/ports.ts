@@ -163,7 +163,9 @@ export type ReceiptFacts =
       suppressed: boolean;
       number: number;
       title: string;
+      /** Before tax. */
       amountCents: Cents;
+      taxCents: Cents;
       closedAt: string;
       timeZone: string;
       logoId: string | null;
@@ -181,7 +183,10 @@ export type ReceiptPageFacts =
       customerName: string | null;
       address: string | null;
       title: string;
+      /** Before tax. */
       amountCents: Cents;
+      taxBasisPoints: number;
+      taxCents: Cents;
       paymentMethod: PaymentMethod;
       techName: string | null;
       logoId: string | null;

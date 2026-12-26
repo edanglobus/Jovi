@@ -1,4 +1,4 @@
-/* Settings > Appearance (B672, design/v4/backgrounds/web-appearance). */
+/* Settings > Appearance (B672, B673, design/v4/backgrounds/web-appearance). */
 .appearance-card {
   max-inline-size: 900px;
   box-sizing: border-box;
@@ -6,6 +6,10 @@
   border-radius: 20px;
   background: var(--color-bg-surface);
   font-family: var(--font-family);
+}
+
+.appearance-card + .appearance-card {
+  margin-block-start: 20px;
 }
 
 .appearance-card > :last-child {
@@ -52,7 +56,22 @@
   display: flex;
   flex-direction: column;
   padding: 17% 9% 0;
-  background: var(--color-bg-page);
+  background: linear-gradient(
+    to bottom,
+    var(--color-bg-top, var(--color-bg-page)),
+    var(--color-bg-page) 60%
+  );
+}
+
+/* These have no top color, and must not take the page's. */
+.look-page:not([data-background]),
+.look-page[data-background="clean"] {
+  --color-bg-top: initial;
+}
+
+/* Over the street. */
+.look-page > :not(.street) {
+  position: relative;
 }
 
 /* Same as computer: the dark page shows on the second half only. */
@@ -68,7 +87,7 @@
   background: var(--color-text-quaternary);
 }
 
-.look-page i:first-child {
+.look-page i:first-of-type {
   block-size: 10px;
   inline-size: 42%;
   margin-block-end: 7px;
@@ -95,7 +114,7 @@
   inline-size: 46%;
 }
 
-.look-card i:first-child {
+.look-card i:first-of-type {
   block-size: 7px;
   inline-size: 66%;
 }

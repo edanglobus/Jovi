@@ -8,7 +8,7 @@
 // before it takes the session, so only the API's cookie refreshes; it starts again on tab-only
 // and on any later box-off log in.
 // The publishable key is public by design; RLS and the API protect data.
-import { type AuthClient, type AuthSession, err, ok } from "@jovi/shared";
+import { type AuthClient, type AuthSession, err, ok, stopAfter } from "@jovi/shared";
 import {
   type AuthError,
   createClient,
@@ -23,7 +23,7 @@ import {
   type SessionOwner,
 } from "./session-owner";
 import { createTabSession, type TabTokens } from "./tab-session";
-import { createWebSessionApi, withinLimit } from "./web-session";
+import { createWebSessionApi, LIMIT_MS } from "./web-session";
 
 const toSession = (session: Session | null): AuthSession | null =>
   session ? { accessToken: session.access_token, userId: session.user.id } : null;
@@ -91,14 +91,22 @@ const isRefused = (error: AuthError | null) => {
   return status >= 400 && status < 500 && status !== 429;
 };
 
-/** A hung call would hold every later log in, or the Log out button. */
-const fetchWithLimit: typeof fetch = (input, init) => {
-  // Read fetch at call time, so tests and polyfills can swap it.
-  const answer = fetch(input, init);
-  return /\/auth\/v1\/(token|logout|user|verify)(\?|$)/.test(String(input))
-    ? withinLimit(answer)
-    : answer;
-};
+/**
+ * A hung call would hold every later log in, or the Log out button. Too late is "no network" to
+ * supabase-js: the session stays, and no code is called wrong (B696).
+ */
+const fetchWithLimit: typeof fetch = (input, init) =>
+  stopAfter(
+    LIMIT_MS,
+    async (signal) => {
+      // Read fetch at call time, so tests and polyfills can swap it.
+      const answer = await fetch(input, { ...init, signal });
+      // supabase-js reads the body with no limit of its own, so it has to be here first.
+      await answer.clone().text();
+      return answer;
+    },
+    init?.signal,
+  );
 
 /** Logs out at Supabase with these tokens only. False: the session may live on there. */
 async function endAtSupabase(url: string, publishableKey: string, tokens: TabTokens) {

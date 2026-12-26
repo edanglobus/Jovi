@@ -1,0 +1,249 @@
+// Words and layout of the page behind a job's link: the offer, the digits and every state that is over
+// (B654). The job itself is in job-link-details.html.ts. No script, no template engine.
+// Layout from design/v4/job-by-link (page-1, 2, 8 to 11); words not in a picture are ours.
+// Spec: agent-os/specs/2026-12-25-2200-job-by-link (b654.md, b655.md, "Pages")
+import { escapeHtml } from "../../../../platform/html";
+import type { PageStatus } from "../../../../platform/http";
+import type { LinkPageState } from "../../application/ports";
+import { jobDetailsHtml } from "./job-link-details.html";
+import {
+  type Business,
+  barPage,
+  type Facts,
+  firstName,
+  icons,
+  type Message,
+  messageHtml,
+  p,
+  reach,
+  type Shown,
+  timeText,
+} from "./job-link-shell.html";
+
+// Every word the page shows (English, US pilot).
+const text = {
+  offer: (name: string | null) => `${name ? `Hi ${name}` : "Hi"}, can you take this job?`,
+  addressLater: "Full address after you accept",
+  keep: (percent: number) => `You keep ${percent}%`,
+  plusParts: "Plus the parts you pay for",
+  digits: "Last 4 digits of your phone",
+  digitsWhy: {
+    take: "So nobody else can take your job.",
+    open: "So nobody else can open your job.",
+  },
+  notFour: "Type the 4 numbers.",
+  wrong: (left: number) =>
+    `Not the number this was sent to. ${left} ${left === 1 ? "try" : "tries"} left.`,
+  newNumber: (b: Business) => `New phone number? ${reach(b)} ${b.name}.`,
+  noApp: "No app",
+  noSignUp: "No sign-up",
+  accept: "Accept job",
+  decline: "Not this time",
+  openTitle: "Open your job",
+  open: "Open job",
+};
+
+const linkEnded = (line?: string): Message => ({
+  status: 410,
+  icon: icons.clock,
+  title: "This link has ended",
+  isSigned: true,
+  ...(line ? { line } : {}),
+});
+
+type Over = Exclude<LinkPageState, "waiting" | "new_browser" | "taken" | "ended" | "not_found">;
+const over: Record<Over, (b: Business, wasTaken: boolean) => Message> = {
+  done: () => ({ status: 200, icon: icons.check, title: "This job is closed" }),
+  other_browser: (b) => ({
+    status: 403,
+    icon: icons.smartphone,
+    title: "This job is open somewhere else",
+    line: `To keep the customer’s details private, it opens only in the phone and browser that accepted it. Need it here? Ask ${b.name} for a new link.`,
+  }),
+  someone_else: (b) => ({
+    status: 409,
+    icon: icons.personCheck,
+    title: "Someone else took this job",
+    line: `Thanks for looking. ${b.name} can send you the next one.`,
+    isSigned: true,
+  }),
+  ran_out: (b) => linkEnded(`The job started or was canceled. Still free? ${reach(b)} ${b.name}.`),
+  canceled: (b, wasTaken) =>
+    wasTaken
+      ? {
+          status: 410,
+          icon: icons.back,
+          title: "This job was canceled",
+          line: `Don’t go to the customer. Questions? ${reach(b)} ${b.name}.`,
+        }
+      : over.ran_out(b, wasTaken),
+  stopped: (b) => linkEnded(`${b.name} stopped it. Questions? ${reach(b)} them.`),
+  replaced: (b) => linkEnded(`There is a newer one. Open the last message from ${b.name}.`),
+  wrong_digits: (b) => linkEnded(`Too many wrong numbers. ${reach(b)} ${b.name} for a new link.`),
+  said_no: (b) => ({
+    status: 410,
+    icon: icons.check,
+    title: "You said no to this job",
+    line: `Changed your mind? ${reach(b)} ${b.name}.`,
+    isSigned: true,
+  }),
+  taken_back: (b) => ({
+    status: 410,
+    icon: icons.back,
+    title: "This job is not yours any more",
+    line: `${b.name} took it back. Don’t go to the customer. Questions? ${reach(b)} them.`,
+  }),
+  given_back: (b) => ({
+    status: 410,
+    icon: icons.back,
+    title: "You gave this job back",
+    line: `Questions? ${reach(b)} ${b.name}.`,
+    isSigned: true,
+  }),
+};
+
+/** Pages that are about the press or the link, not about the job. */
+export const plain = {
+  badLink: {
+    status: 404,
+    icon: icons.clock,
+    title: "This link does not work",
+    line: "Open the link from the last message.",
+  },
+  otherWebsite: {
+    status: 403,
+    icon: icons.smartphone,
+    title: "Open the link from the message",
+    line: "This press came from another website. Nothing changed.",
+  },
+  noCookie: {
+    status: 403,
+    icon: icons.smartphone,
+    title: "Open this link in Safari or Chrome",
+    line: "This browser can’t keep the job for you. Copy the link from the message and open it there. Nothing changed.",
+  },
+  tooBig: {
+    status: 413,
+    icon: icons.clock,
+    title: "This request is too large",
+    line: "Nothing changed. Open the link from the message again.",
+  },
+  down: {
+    status: 503,
+    icon: icons.clock,
+    title: "Try again in a minute",
+    line: "We could not reach this job right now. Nothing changed.",
+  },
+  // The connection can be lost after the answer was saved.
+  downOnPress: {
+    status: 503,
+    icon: icons.clock,
+    title: "Try again in a minute",
+    line: "Open the link again to see if your answer was saved.",
+  },
+} satisfies Record<string, Message>;
+
+/** "about 1 hr 30 min". */
+function lengthText(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return ["about", hours && `${hours} hr`, rest && `${rest} min`].filter(Boolean).join(" ");
+}
+
+const fact = (mark: string, title: string, line: string | null, kind = "") =>
+  `<div class="fact ${kind}"><div class="dot">${mark}</div><div><b>${escapeHtml(title)}</b>${line ? `<span class="muted">${escapeHtml(line)}</span>` : ""}</div></div>`;
+
+/** No area when the address was typed by hand. */
+function factsHtml({ city, postalCode, techPercent }: Facts) {
+  const area = [city, postalCode].filter(Boolean).join(", ");
+  return [
+    '<div class="facts">',
+    area ? fact(icons.place, area, text.addressLater) : fact(icons.place, text.addressLater, null),
+    fact(icons.wallet, text.keep(techPercent), text.plusParts, "keep"),
+    "</div>",
+  ].join("");
+}
+
+function jobCard(facts: Facts, now: Date) {
+  return [
+    `<div class="card offer"><div class="top">${p(text.offer(firstName(facts.name)), "small")}`,
+    `<h1>${escapeHtml(facts.jobType)}</h1>`,
+    `<p><b>${escapeHtml(timeText(facts, now))}</b> · ${lengthText(facts.durationMinutes)}</p></div>`,
+    factsHtml(facts),
+    "</div>",
+  ].join("");
+}
+
+export interface DigitsForm {
+  /** The path of the link; both forms post under it. */
+  path: string;
+  /** What was typed, only when it is 4 numbers. */
+  typed?: string | undefined;
+  isNotFour?: boolean;
+}
+export interface PageForm extends DigitsForm {
+  /** The page as it is, after a press with a form that is not one of ours. */
+  isBadForm?: boolean;
+}
+
+/** After an error the field has the focus: on a small phone it is below the screen, behind the buttons. */
+function digitsCard(form: DigitsForm, triesLeft: number | null, heading = "") {
+  const error = form.isNotFour ? text.notFour : triesLeft ? text.wrong(triesLeft) : null;
+  const typed = form.typed ? ` value="${escapeHtml(form.typed)}"` : "";
+  return [
+    `<form class="card ask" id="accept" method="post" action="${form.path}/accept">${heading}`,
+    `<label for="digits">${text.digits}</label><p class="muted" id="why">${heading ? text.digitsWhy.open : text.digitsWhy.take}</p>`,
+    `<input id="digits" name="digits" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required aria-describedby="${error ? "error " : ""}why"${error ? ' aria-invalid="true" autofocus' : ""}${typed}>`,
+    error ? `<p class="error" id="error" role="alert">${escapeHtml(error)}</p>` : "",
+    "</form>",
+  ].join("");
+}
+
+const mainButton = (words: string) =>
+  `<button type="submit" form="accept">${icons.check}${words}</button>`;
+
+/** The offer, or a taken job that waits for the digits in a new browser. */
+function askingPage(view: Shown, business: Business, form: DigitsForm, now: Date) {
+  const { state, facts, logoUrl, triesLeft } = view;
+  const status = form.isNotFour ? 400 : triesLeft === null ? 200 : 422;
+  const show = (parts: string[], buttons: string) => ({
+    status: status as PageStatus,
+    html: barPage({ business, logoUrl }, parts, buttons),
+  });
+  const underDigits = triesLeft === null ? "" : p(text.newNumber(business), "note");
+  if (state === "new_browser" || !facts) {
+    const card = digitsCard(form, triesLeft, `<h1>${text.openTitle}</h1>`);
+    return show([card, underDigits], mainButton(text.open));
+  }
+  const noApp = `<p class="note"><span>${icons.check}${text.noApp}</span><span>${icons.check}${text.noSignUp}</span></p>`;
+  return show(
+    [jobCard(facts, now), digitsCard(form, triesLeft), underDigits || noApp],
+    `${mainButton(text.accept)}<form method="post" action="${form.path}/decline"><button type="submit" class="quiet">${text.decline}</button></form>`,
+  );
+}
+
+/** The page of a state, and its status. `form` is where its buttons post. */
+export function linkPageHtml(
+  view: Shown,
+  form: PageForm,
+  now: Date,
+): { status: PageStatus; html: string } {
+  const { state, business, facts, logoUrl } = view;
+  const message = (words: Message, shown?: Parameters<typeof messageHtml>[1]) => ({
+    status: words.status,
+    html: messageHtml(words, shown),
+  });
+  if (state === "not_found") return message(plain.badLink);
+  if (state === "ended" || !business) return message(linkEnded());
+  if (state !== "waiting" && state !== "new_browser" && state !== "taken") {
+    return message(over[state](business, view.wasTaken), { business, logoUrl });
+  }
+
+  if (state === "taken") {
+    // A customer with an open job can't be erased, so this can't happen. Never half a job.
+    if (!view.job || !facts) return message(linkEnded());
+    const shown = { business, logoUrl, facts, job: view.job };
+    return { status: form.isBadForm ? 400 : 200, html: jobDetailsHtml(shown, form.path, now) };
+  }
+  return askingPage(view, business, form, now);
+}

@@ -51,13 +51,28 @@
 - [ ] Given odd cents, when both splits are made, then sender, receiver and tech sum to the amount
 - [ ] Given 8% tax, when it is closed, then the tax goes to the sender and never to the receiver's tech
 - [ ] Given a fixed amount or agree later, when it is closed, then the receiver's tech is paid as usual and the sender's part is right or "Not agreed yet"
-- [ ] Given a tech percent above the receiver's share, when the owner picks that tech, then the loss is shown with a percent that leaves $0 or more
 - [ ] Given Close twice at once, when both arrive, then each business has one line
 - [ ] Given the sender corrects the amount, when both are read, then both splits follow, by new lines, also after a settle-up
 - [ ] Given any number of jobs, corrections and settle-ups, when both businesses read the balance, then it is the same number with the sign turned
 - [ ] Given the sender settles up, when the receiver reads Money, then the balance is $0.00 and it got a notice
 - [ ] Given jobs passed both ways, when Money is read, then there are two balances and neither is mixed into the other
 - [ ] Given Insights of the receiver, when a copy is closed, then profit is what it kept
+
+## The 100% limit
+
+- [ ] Given a share of 50% and a tech at 60%, when the job is assigned, offered or sent by link to them, then 409 `over_100_percent` with 50, and nothing is saved
+- [ ] Given that tech in Who should take it, when they are picked, then the screen says 50% is the most and assigns only at 50% or less
+- [ ] Given a tech at exactly 50%, when the job is closed, then the receiver keeps $0.00 and the parts sum to the amount
+- [ ] Given an offer to three techs and one is over, when it is sent, then none gets it until one percent for this job is set
+- [ ] Given a tech has the job at 35%, when their percent, the job type's or the business's changes to 60%, then the close uses 35%
+- [ ] Given a job percent above the limit on a copy, when it is saved, then 409
+- [ ] Given the receiver gave the job out, when the sender lowers the share, then 409 `passed_job_given_out`, the same answer for a tech at 10% and at 50%
+- [ ] Given that, when the sender raises the share, then it is saved and the receiver gets the notice
+- [ ] Given the sender lowers the share and the receiver assigns at once, when both arrive, then the two together are never over 100%
+- [ ] Given agree later and a tech at 35%, when the sender sets 30%, then the receiver can't confirm, no line is written and the sender sees no reason
+- [ ] Given a fixed $50.00 and a tech at 35%, when the rest is $180.00, then the tech gets $50.00, the receiver $0.00 and the sender $130.00
+- [ ] Given both at 50% and an odd cent, when it is closed, then the receiver never gets a minus cent
+- [ ] Given an owner who had the job is no longer an owner, when it is closed, then their share is at most the receiver's
 
 ## Permissions
 

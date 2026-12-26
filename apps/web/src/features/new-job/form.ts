@@ -18,6 +18,7 @@ import {
   type LeadSource,
   leadSources,
   oneLine,
+  taxRateOfText,
   toE164,
   typedFieldProblems,
   typedFieldValues,
@@ -34,6 +35,10 @@ import {
   priceRangeText,
 } from "../ui";
 import { type Who, whoChoices } from "./who";
+
+/** The fields the API can fill from a customer. */
+const fillable = ["phone", "customerName", "address"] as const;
+type Fillable = (typeof fillable)[number];
 
 /** What the owner typed, as typed. Kept in the tab until the job is created. */
 export interface NewJobDraft {
@@ -53,6 +58,8 @@ export interface NewJobDraft {
   customFields: Record<string, string | boolean>;
   /** Dollars as typed, like "150" or "$150.50". */
   price: string;
+  /** Tax on top as typed, like "8.25%"; null = the business's saved rate, not touched (B719). */
+  tax: string | null;
   /** `scheduled` is Pick a day; the name is older than Later today (B380). */
   when: When;
   /** The picked time in UTC; null until one is picked. */
@@ -67,6 +74,8 @@ export interface NewJobDraft {
   who: Who;
   /** The tech picked under One tech. */
   techId: string | null;
+  /** Which fields hold what the API gave: they go when it refuses the customer (B700). Never a copy of the text. */
+  filled: readonly Fillable[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -74,21 +83,23 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTextOrNull = (value: unknown) => value === null || isText(value);
 
-/** Fields added after the first drafts (B272, B366, B380): a draft saved before them reads as these. */
+/** Fields added after the first drafts (B272, B366, B380, B700): a draft saved before them reads as these. */
 const laterFields = {
   durationMinutes: null,
+  tax: null,
   aptNote: "",
   urgent: false,
   leadSource: null,
   notes: "",
   techId: null,
+  filled: [],
 } satisfies Partial<NewJobDraft>;
 
 /** A draft read back from the tab, or null when it no longer has the draft's shape. */
 export function asDraft(value: unknown): NewJobDraft | null {
   if (!isRecord(value)) return null;
   const draft: Record<string, unknown> = { ...laterFields, ...value };
-  const { customFields, picked, durationMinutes, leadSource } = draft;
+  const { customFields, picked, durationMinutes, leadSource, filled } = draft;
   const ok =
     [
       draft.id,
@@ -103,11 +114,14 @@ export function asDraft(value: unknown): NewJobDraft | null {
     isTextOrNull(draft.jobTypeId) &&
     isTextOrNull(draft.scheduledAt) &&
     isTextOrNull(draft.techId) &&
+    isTextOrNull(draft.tax) &&
     typeof draft.urgent === "boolean" &&
     (leadSource === null || leadSources.includes(leadSource as LeadSource)) &&
     (durationMinutes === null || typeof durationMinutes === "number") &&
     whenChoices.includes(draft.when as When) &&
     whoChoices.includes(draft.who as Who) &&
+    Array.isArray(filled) &&
+    filled.every((one) => fillable.includes(one)) &&
     isRecord(customFields) &&
     Object.values(customFields).every((one) => isText(one) || typeof one === "boolean") &&
     (picked === null || (isRecord(picked) && isText(picked.placeId) && isText(picked.address)));
@@ -121,6 +135,7 @@ export type FormProblem =
   | "required"
   | "phoneInvalid"
   | "priceInvalid"
+  | "taxInvalid"
   | "numberInvalid"
   | "jobTypeMissing"
   | "scheduledPast"
@@ -154,6 +169,13 @@ export function lookupPhone(phone: string): string | null {
 /** "$1,250.50" -> 125050 cents; blank -> null; not money -> undefined. */
 const priceCents = (price: string): number | null | undefined => centsOfText(price);
 
+function priceProblems({ price, tax }: NewJobDraft): Record<string, FormProblem> {
+  const problems: Record<string, FormProblem> = {};
+  if (priceCents(price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  if (taxRateOfText(tax ?? "") === undefined) problems.taxBasisPoints = "taxInvalid";
+  return problems;
+}
+
 /** What blocks sending, by field path. Empty: the form may be sent. */
 export function formProblems(
   draft: NewJobDraft,
@@ -168,7 +190,7 @@ export function formProblems(
   // Picked, but not in the loaded list (still loading, failed, or gone since the draft).
   else if (jobType === undefined) problems.jobTypeId = "jobTypeMissing";
   Object.assign(problems, typedFieldProblems(draft.customFields, jobType?.fields ?? []));
-  if (priceCents(draft.price) === undefined) problems.quotedPriceCents = "priceInvalid";
+  Object.assign(problems, priceProblems(draft));
   if (
     draft.durationMinutes !== null &&
     !jobLengthMinutesSchema.safeParse(draft.durationMinutes).success
@@ -266,7 +288,30 @@ export function fillFromCustomer(draft: NewJobDraft, customer: CustomerLookup): 
     { name: draft.customerName, address: draft.address },
     customer,
   );
-  return { ...withAddress(draft, address), customerName: name };
+  const next = { ...withAddress(draft, address), customerName: name };
+  const filled = fillable.filter((key) => next[key] !== draft[key] || draft.filled.includes(key));
+  return { ...next, filled };
+}
+
+/** After a change by the person: what they typed is theirs, one of the customer's own addresses is not. */
+export function withFilled(
+  from: NewJobDraft,
+  to: NewJobDraft,
+  customer: CustomerLookup | null,
+): NewJobDraft {
+  const filled = fillable.filter((key) =>
+    from[key] === to[key]
+      ? from.filled.includes(key)
+      : key === "address" && isCustomersAddress(to, customer),
+  );
+  return { ...to, filled };
+}
+
+/** The customer may no longer be seen: what the API gave goes, what the person typed stays (B700). */
+export function withoutFilled(draft: NewJobDraft): NewJobDraft {
+  const emptied = Object.fromEntries(draft.filled.map((key) => [key, ""]));
+  const next: NewJobDraft = { ...draft, ...emptied, filled: [] };
+  return withAddress(next, next.address);
 }
 
 /**
@@ -285,6 +330,8 @@ export const withCustomer = (draft: NewJobDraft, customer: NewJobCustomer): NewJ
   notes: "",
   customFields: {},
   price: "",
+  filled: fillable,
+  tax: null,
 });
 
 /**
@@ -308,11 +355,13 @@ export function withSlot(
 export const isLastAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
   isLastAddressOf(draft.address, customer);
 
-/** Picked from the list, or one the customer has: nothing to suggest for it. */
-export const isKnownAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
-  draft.picked !== null ||
+const isCustomersAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
   isLastAddress(draft, customer) ||
   (customer?.properties.some(({ address }) => address === draft.address) ?? false);
+
+/** Picked from the list, or one the customer has: nothing to suggest for it. */
+export const isKnownAddress = (draft: NewJobDraft, customer: CustomerLookup | null): boolean =>
+  draft.picked !== null || isCustomersAddress(draft, customer);
 
 /** Under the phone: "4 past jobs, last $185.00", the count alone, or "New customer". */
 export function foundLine({ pastJobCount, lastJobAmountCents }: CustomerLookup): string {
@@ -331,10 +380,19 @@ export function usualPrice(jobType: JobType | undefined): string {
 
 const optional = (value: string) => (blank(value) ? undefined : value.trim());
 
+/** The rate the job is made with: the shown one. Emptied is "no tax" (0); undefined: not known. */
+const draftRate = ({ tax }: NewJobDraft, savedRate: number | null): number | undefined =>
+  tax === null ? (savedRate ?? undefined) : (taxRateOfText(tax) ?? 0);
+
 /** The Create job body. Call after formProblems is empty. */
 export function toCreateBody(
   draft: NewJobDraft,
-  options: { businessId: string; jobType: JobType; allowOpenJob?: boolean },
+  options: {
+    businessId: string;
+    jobType: JobType;
+    allowOpenJob?: boolean;
+    savedRate?: number | null;
+  },
 ): CallInput<typeof createJob>["body"] {
   // A paste may have a tab or line break the person can't see; the API refuses it (B524).
   const address = oneLine(draft.address);
@@ -350,6 +408,7 @@ export function toCreateBody(
     // "Now" sends no time, even if one was picked before.
     scheduledAt: draft.when !== "now" ? (draft.scheduledAt ?? undefined) : undefined,
     quotedPriceCents: priceCents(draft.price) ?? undefined,
+    taxBasisPoints: draftRate(draft, options.savedRate ?? null),
     urgent: draft.urgent,
     leadSource: draft.leadSource ?? undefined,
     notes: optional(cleanLines(draft.notes)),
@@ -369,6 +428,7 @@ export function toCreateBody(
 /** Draft fields whose problem has another request field. */
 const PATHS: Partial<Record<keyof NewJobDraft, string>> = {
   price: "quotedPriceCents",
+  tax: "taxBasisPoints",
   email: "customerEmail",
   when: "scheduledAt",
 };

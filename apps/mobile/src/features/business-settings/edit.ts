@@ -22,7 +22,7 @@ import {
 } from "@jovi/shared";
 import { type TextKey, t } from "../../i18n";
 import { phoneText } from "../team";
-import { type EditPart, refusedView, zoneCity, zoneName } from "./business";
+import { type EditPart, refusedView, taxKeeper, zoneCity, zoneName } from "./business";
 import type { Read } from "./read";
 import { shareExample, shareIntro, shareNote } from "./tech-share";
 
@@ -33,6 +33,7 @@ export interface EditValues extends AddressForm {
   search: string;
   googlePlace: GooglePlace | null;
   percent: string;
+  techSharesTax: boolean;
   timeZone: string;
 }
 /** Only what was typed: a background read moves the other fields. */
@@ -45,6 +46,7 @@ export type DetailsBody = Partial<{
   phone: string | null;
   address: BusinessAddress;
   googlePlace: GooglePlace | null;
+  techSharesTax: boolean;
   timeZone: string;
 }>;
 
@@ -126,6 +128,13 @@ function reviewsChange({ typed: { googlePlace }, saved, unsure }: DetailsEdit): 
   return { body: isKept ? {} : { googlePlace }, wrong: [] };
 }
 
+function taxChange({ typed, saved, unsure }: DetailsEdit): Checked {
+  const before = saved.techSharesTax ?? false;
+  const { techSharesTax = before } = typed;
+  const isSame = techSharesTax === before && !unsure.has("techSharesTax");
+  return { body: isSame ? {} : { techSharesTax }, wrong: [] };
+}
+
 function zoneChange({ typed, saved, unsure }: DetailsEdit): Checked {
   const { timeZone = saved.timeZone } = typed;
   const isSame = timeZone === saved.timeZone && !unsure.has("timeZone");
@@ -136,6 +145,7 @@ const DETAILS_CHANGES: Record<DetailsPart, (edit: DetailsEdit) => Checked> = {
   contact: contactChange,
   address: addressChange,
   reviews: reviewsChange,
+  tax: taxChange,
   "time-zone": zoneChange,
 };
 
@@ -249,6 +259,21 @@ function detailsPage(part: DetailsPart, typed: Typed, saved: BusinessDetails, se
         })),
       };
     }
+    case "tax": {
+      const { techSharesTax = saved.techSharesTax ?? false } = typed;
+      return {
+        part,
+        title: t("businessSettings.tax.title"),
+        why: t("businessSettings.tax.why"),
+        values: { techSharesTax },
+        keepers: [false, true].map((isSplit) => ({
+          techSharesTax: isSplit,
+          name: taxKeeper(isSplit),
+          line: t(isSplit ? "businessSettings.tax.splitLine" : "businessSettings.tax.businessLine"),
+          picked: isSplit === techSharesTax,
+        })),
+      };
+    }
     case "time-zone": {
       const { timeZone = saved.timeZone } = typed;
       return {
@@ -286,6 +311,7 @@ const TITLES = {
   address: "businessSettings.address.title",
   reviews: "businessSettings.reviews.title",
   share: "businessSettings.techShare.title",
+  tax: "businessSettings.tax.title",
   "time-zone": "businessSettings.zone.title",
 } as const satisfies Record<EditPart, TextKey>;
 

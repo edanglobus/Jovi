@@ -9,6 +9,7 @@ import { createFakeDb, dbRefused } from "../../../../platform/db";
 import type { Caller } from "../../../../platform/http";
 import { createLogger } from "../../../../platform/logger";
 import { createFakeErrorReporter } from "../../../../platform/monitoring";
+import { splitClose } from "../../../ledger";
 
 const OLIVE = "0193b6a0-7c00-7000-8000-0000000000a0";
 const ANN = "0193b6a0-7c00-7000-8000-0000000000a1";
@@ -69,6 +70,7 @@ const booked = (
 ) => ({
   day,
   quoted_price_cents: price,
+  tax_basis_points: null,
   job_percent: percents.job ?? null,
   job_type_percent: percents.jobType ?? null,
   tech_percent: percents.tech ?? null,
@@ -774,5 +776,86 @@ describe("GET /v1/insights/owner: permissions and privacy", () => {
     const error = await errorOf(response);
     expect(error.code).toBe("validation_failed");
     expect(error.details?.map((detail) => detail.path)).toEqual(["month"]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("GET /v1/insights/owner: tax", () => {
+  const taxAnswer = (cents: number | null) => ({ ...december, tax_to_hand_over_cents: cents });
+
+  it("R19. Given `getOwnerInsights` for the business, then `taxToHandOverCents` is the month's tax, 0 when none; for one tech, null", async () => {
+    const [some, none, oneTech] = [
+      await read(taxAnswer(2800)),
+      await read(taxAnswer(0)),
+      await read({ ...daniDecember, tax_to_hand_over_cents: null }),
+    ];
+
+    expect([some, none, oneTech].map((body) => body.taxToHandOverCents)).toEqual([2800, 0, null]);
+    // The money of the month stays before tax.
+    expect(some.numbers).toEqual(none.numbers);
+  });
+
+  /** A booked $100 job as the database answers it: its own rate and who keeps the tax. */
+  const withTax = (
+    row: ReturnType<typeof booked>,
+    basisPoints: number | null,
+    techSharesTax: boolean,
+  ) => ({
+    ...row,
+    tax_basis_points: basisPoints,
+    tech_shares_tax: techSharesTax,
+  });
+  const addedBy = async (row: ReturnType<typeof withTax>) => {
+    const body = await read({ ...december, booked: [row] });
+    return (body.expected?.keptCents ?? 0) - body.numbers.keptCents;
+  };
+
+  it("R20. Given a business that splits the tax and a booked $100 job at 8%, tech 40%, then the business's forecast adds $56.80, equal to a close with the same numbers", async () => {
+    const row = withTax(booked(28, 10000, { tech: 40 }), 800, true);
+
+    const body = await read({ ...december, booked: [row] });
+
+    const closed = splitClose(
+      { amountCents: 10000, parts: [], paymentMethod: "cash", taxBasisPoints: 800 },
+      {
+        jobPercent: null,
+        jobTypePercent: null,
+        techPercent: 40,
+        businessPercent: null,
+        techOwns: false,
+        techSharesTax: true,
+      },
+    );
+    if (!closed.ok) throw new Error(closed.error);
+    const added = (body.expected?.keptCents ?? 0) - body.numbers.keptCents;
+    expect(added).toBe(5680);
+    expect(added).toBe(closed.value.businessShareCents);
+    expect(body.keptByDay.booked.at(-1)?.keptCents).toBe(body.expected?.keptCents);
+  });
+
+  it("R21. Given a business that keeps the tax, or a booked job with no rate, then the forecast is as before", async () => {
+    const job100 = booked(28, 10000, { tech: 40 });
+
+    const added = [
+      await addedBy(withTax(job100, 800, false)),
+      await addedBy(withTax(job100, null, true)),
+    ];
+
+    expect(added).toEqual([6000, 6000]);
+  });
+
+  it("R22. Given an owner's own booked job with a shared tax, then the business's forecast adds the whole price", async () => {
+    // The database answers 0 percent for a job of an owner.
+    const added = await addedBy(withTax(booked(28, 10000, { job: 0, tech: 40 }), 800, true));
+
+    expect(added).toBe(10000);
+  });
+
+  it("R25. Given a caller without `analytics.view_all`, then they get no month's tax", async () => {
+    const response = await setup(taxAnswer(2800)).get(undefined, "ann");
+
+    const text = await response.text();
+    expect(response.status).toBe(403);
+    expect(text).not.toContain("taxToHandOver");
   });
 });

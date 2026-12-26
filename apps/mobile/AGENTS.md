@@ -44,9 +44,13 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   can't import `features/job-words` (circular through Owner job), so `app/calendar.tsx` gives it `jobRowRoute`
 - An owner closes a tech's job (B522) on the tech's close page: `CloseJobScreen` with `owner`, the words in
   `tech-job/owner-split.ts`. Owner job can't import Tech job (circular), so `app/owner-job/close` hands the page in
+- Owner job and Past job: a refused read is `orRefused`'s answer (B713), so the job leaves the screen and stays gone. Close what was
+  open over it too. Only a 0% share asks the team if an owner has the job (B710)
 - Owner job shows an open job only (B584): a done one becomes Past job, a canceled one says so. A link may open it for any job
 - Shared by the pages (B354): `EditPage` (back, title, fields, Save over the keyboard), `ReadNote` (loading, failed, offline, with a
   button that asks again) and `backOr(href)` (back, or `href` when a link or push opened the page)
+- `api` answers `session_ended`, with no `status`, once the person who called has left (B697). It is not a refusal: a write may have
+  landed, so code that keeps work on the phone treats it like no network
 - From one sheet to the next: `sheetHandoff` from `features/shell`, as an iPhone can't open one while another closes
 - Money's Look back (B381, `features/money`): a feature adds a row with a plain function behind its door that gives
   `{id, title, line, icon, href}` or null, like `historyLookBack`
@@ -56,6 +60,10 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   a test mocks that door with `invoices()` of `test/screen.fake.ts`
 - Settling from old balances (B711): `savedView` (`features/money/saved.ts`) is the one rule for "old" (offline, or the last read
   failed for any reason). A screen that settles shows `SavedLine` and gives `canSend` to its button and to `SettleConfirm`
+- Refused (B731): in Money, settle-ups and History a 403 or 404 is the read's answer (`orRefused`), and `pagesOrRefused` makes one
+  refused page refuse the whole list. Refused balances also empty the settle desk (`desk.drop()`), so no name comes back with them.
+  `monthInsights` and `historyMonths` stay errors: other features read those keys too. A refused month, settle-ups
+  or lines list takes every held copy of that list (`refuseLists`, `features/shell`)
 
 ## Today (B352, `features/today`)
 
@@ -68,6 +76,13 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   API allows 10 an hour. Invalidate only the keys a change touches
 - A new open job must be behind some row of the board (`open-jobs.ts`), or nobody can cancel it from the phone
 - An offer answered on Today is never kept to send later
+- A tech's page with one thing on it (offer, message, failed read) uses `FullPage` in `tech-job/components`: long text scrolls (B642)
+
+## Setup (B473, `features/set-up`)
+
+- A person with no business gets "Start your own business" on Today, then `/set-up`: the trade, then the name and phone. `makeBusiness`
+  in `@jovi/shared` makes it for both apps. The rest is Get started's until setup's next steps are built
+- The business id is kept on the phone per person (`keptBusinessId`): a retry after a restart must send the same one
 
 ## Insights (B461, `features/insights`)
 
@@ -77,6 +92,10 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   web uses too: change a sentence there. Words only the phone says are in `en.ts`
 - Unpaid money and estimates (B593, `money-to-act-on.ts`) are today's under every month: a read of its own with no month in
   its key, asked only while a month shows. A 403 or 404 takes the card away; a failed read leaves the rest of the page
+- Customers who come back and Call again (B465, `customers-back.ts`): `returningCustomerWords` in `@jovi/shared`, as the web.
+  Names and phones need `customer.view` too. A page opens with what Insights holds, so a refusal goes through `dropCustomers`:
+  never `resetQueries` on a read with `initialData`, it would bring the old answer back.
+  The list refused: `dropBestCustomers` takes the names out of every held month
 
 ## My month and My week (B462, `features/insights`)
 
@@ -122,6 +141,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   (`refusedOf` in `@jovi/shared`), an answer and never an error
 - A save with no clear answer may be saved: its fields go again at the next Save, also when the old value is back
 - A new default share never changes a tech who has a set share: the words on that page must say so (`tech-share.ts`)
+- Job types (B299, B582): one sheet changes, adds and stops offering (`use-job-type-sheet.ts`). The checks and the save are shared with the
+  web (`job-type-rules.ts`, `job-type-save.ts` in `@jovi/shared`) and answer codes: a new code needs a `businessSettings.jobType.<code>` word
 - `testing/fake-react.ts` runs a hook in a node test with the real TanStack Query cache
 
 ## Estimates (B485, `features/estimates`)
@@ -136,6 +157,7 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 - `InvoiceCard` on Owner job and Past job opens the one page `/invoice/[jobId]`. The card needs `job.close`, the page `job.view_all` too
 - Rules and calls are in `@jovi/shared` (`invoice-rules.ts`, `invoice-writes.ts`), for the web too: change them there
+- A canceled invoice is `replaced` with `canceledAt`: show `invoiceLook`, never `status`. Cancel and Delete draft are only on the web (B591)
 - `features/priced` holds what an estimate and an invoice share: items, tax and note, page states, leave check, `priced.*` words
 - `invoice-flow.ts` reads the job again right before a send: who paid at the close must not get a bill that is due
 - The PDF link goes straight to the share sheet: never in a query, a route or a log
@@ -163,7 +185,13 @@ npx expo-doctor              # diagnose dependency and config issues
 - `metro.config.js` gives zod only its English messages, so `z.locales` is not there on the phone (B515).
   `z.compile` and `z.fromJSONSchema` are not there either, and Uniwind gets only the CSS colors of culori
   (`uniwind-colors.js`, B575). The contract's docs (`summary`, `when`, `.describe()`, `buildOpenApi`) are empty
-  there too (`without-api-docs.js`, B624)
+  there too (`smaller-code.js`, B624)
+- Also not on the phone (B715): zod's JSON Schema writer, so a schema's own limits (`name.minLength`, `cents.minValue`)
+  throw there ("processors.… is not a function"; `["~standard"]` too), and react-native-svg's `SvgXml`, `SvgUri` and filters. `scripts/phone-size-cuts.test.mjs` guards both
+- What fills the bundle (B715, 5.83 MB): our screens 1.2 MB, pictures 0.83, react-native 0.7, expo-router 0.6, `@jovi/shared` 0.3.
+  Every function costs about 48 bytes on top of its code, and Expo makes one per exported name. So a door that only has
+  `export { a, b } from "./file"` lines becomes one loop (`smaller-code.js`, 57 KB less): keep other code, `as` and `*` out of
+  big doors
 - The app's size has a fixed limit, `bundle-limit.json` (`standards/git/pull-requests.md`). Measure with
   `expo export --clear --source-maps`: without source maps the bundle is 1 MB bigger. Big pictures: WebP
 - Reanimated and Worklets are pinned to Expo's versions, and their JS and native versions must match:
@@ -246,6 +274,9 @@ npx expo-doctor              # diagnose dependency and config issues
 - New job drafts (B489, `new-job/draft-store.ts`): an index names them, as the secure store can't list keys.
   `followDrafts` wipes them at sign out, when someone else signs in, after 24 h and with a deleted account. A
   401 keeps the draft for the same person. The root layout imports the feature so the wipes exist at app start
+- Tax on top (B720): the Tax field of New job, Close and a new estimate starts with the job's own rate, else the saved one
+  (`savedRateOptions` in `features/priced`). `null` in the form means "not touched"; `""` means "no tax". Amounts from the API
+  are the price; `taxCents` comes on top, so what the customer paid is the two together
 - A test that needs a whole screen or its hooks draws it with `src/testing/fake-screen.ts` (stand-ins for React, `@jovi/ui`, React Native and
   TanStack Query; see `new-job/own-job.test.ts`). It has no layout: look at the page in Storybook too
 - The app has no `@types/node`: a test that needs `node:` code types it and loads it with

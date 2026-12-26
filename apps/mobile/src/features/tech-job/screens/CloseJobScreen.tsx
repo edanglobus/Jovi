@@ -17,6 +17,7 @@ export function CloseJobScreen({
   jobId,
   mode,
   number = null,
+  jobRate,
   owner = null,
 }: {
   businessId: string;
@@ -24,10 +25,12 @@ export function CloseJobScreen({
   mode: CloseMode;
   /** The job's number, when opened from another page than the job page, which holds it. */
   number?: number | null;
+  /** Its tax rate, the same way (B720); null: it has none. */
+  jobRate?: number | null;
   owner?: { tech: SeenTech; onLeave: () => void } | null;
 }) {
   const router = useRouter();
-  const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null);
+  const open = useClosePage(businessId, jobId, mode, owner?.tech ?? null, jobRate);
   const page = { ...open, number: number ?? open.number };
   const businessName = useBusinessName(businessId);
   const leave = owner?.onLeave ?? (() => router.dismissTo("/today"));

@@ -15,6 +15,10 @@ import {
   type PaymentMethod,
   partsTotals,
   pickMethod,
+  taxOf,
+  taxPercentText,
+  taxRateOfText,
+  taxRateText,
 } from "@jovi/shared";
 import type { DrawerLine } from "@jovi/ui/web";
 import { t } from "../../i18n";
@@ -39,6 +43,9 @@ export interface CloseDraft extends MethodPick {
   amount: string;
   /** Until it is typed in, the amount is the job's quote, also after Edit job. */
   amountTyped: boolean;
+  /** Tax on top as typed, "8.25%"; until it is typed in, the job's or the business's rate (B719). */
+  tax: string;
+  taxTyped: boolean;
   /** Other is open and shows Check and Venmo. */
   other: boolean;
   parts: PartDraft[];
@@ -50,6 +57,8 @@ export interface CloseDraft extends MethodPick {
 export const START_CLOSE: CloseDraft = {
   amount: "",
   amountTyped: false,
+  tax: "",
+  taxTyped: false,
   other: false,
   paymentMethod: null,
   paidTo: "tech",
@@ -64,6 +73,9 @@ export const withQuote = (draft: CloseDraft, quotedPriceCents: number | null): C
   const amount = quotedPriceCents === null ? "" : (quotedPriceCents / 100).toFixed(2);
   return { ...draft, amount };
 };
+
+export const withRate = (draft: CloseDraft, rate: number | null): CloseDraft =>
+  draft.taxTyped ? draft : { ...draft, tax: taxRateText(rate) };
 
 /** The form opened again for another tech: what the last one had or paid is not the new one's. */
 export const forAnotherTech = (draft: CloseDraft): CloseDraft => {
@@ -106,6 +118,8 @@ export const pickOther = (draft: CloseDraft, method: PaymentMethod): CloseDraft 
 export const amountInvalid = ({ amount }: CloseDraft): boolean =>
   amount.trim() !== "" && correctionCents(amount) === null;
 
+export const taxInvalid = ({ tax }: CloseDraft): boolean => taxRateOfText(tax) === undefined;
+
 export const isQuote = ({ amount }: CloseDraft, quotedPriceCents: number | null): boolean =>
   quotedPriceCents !== null && correctionCents(amount) === quotedPriceCents;
 
@@ -117,14 +131,16 @@ export function closeOf(
   tech: { techId: string | null } | null,
 ): DoneClose | null {
   const amountCents = correctionCents(draft.amount);
+  const taxBasisPoints = taxRateOfText(draft.tax);
   const { parts, paymentMethod, paidTo } = draft;
-  if (amountCents === null || paymentMethod === null) return null;
+  if (amountCents === null || taxBasisPoints === undefined || paymentMethod === null) return null;
   return {
     businessId,
     amountCents,
     parts,
     paymentMethod,
     paidTo,
+    taxBasisPoints,
     ...(tech?.techId && { techId: tech.techId }),
   };
 }
@@ -162,12 +178,26 @@ export function partsRow(parts: PartDraft[], techName: string): { title: string;
 export const partEach = (part: PartDraft, payer: string): string =>
   t("jobs.close.partLine", { price: money(part.eachCents), name: payer });
 
-/** "Close job · $130.00": the amount is on the button, so a quote is never sent without a look. */
+/** "Close job · $140.73": what the customer pays, tax and all. Summed here: it shows before the preview. */
 export function sendLabel(draft: CloseDraft): string {
   const cents = correctionCents(draft.amount);
-  return cents === null
-    ? t("jobs.close.send")
-    : t("jobs.close.sendAmount", { amount: money(cents) });
+  const rate = taxRateOfText(draft.tax);
+  if (cents === null || rate === undefined) return t("jobs.close.send");
+  return t("jobs.close.sendAmount", { amount: money(cents + taxOf(cents as Cents, rate)) });
+}
+
+/** "Tax 8.25%" and what the customer pays with it; nothing without tax. */
+export function taxLines({
+  taxBasisPoints,
+  taxCents = 0,
+  totalCents = 0,
+}: Pick<ClosePreview, "taxBasisPoints" | "taxCents" | "totalCents">): DrawerLine[] {
+  if (taxCents === 0) return [];
+  const rate = taxPercentText(taxBasisPoints ?? 0);
+  return [
+    { key: "tax", label: t("priced.taxRate", { rate }), value: money(taxCents) },
+    { key: "total", label: t("jobs.close.customerPays"), value: money(totalCents) },
+  ];
 }
 
 /** Below zero a share is money paid, so the words turn around: no line ever has a minus. */
@@ -196,23 +226,29 @@ function noteWords(preview: ClosePreview, name: string): string {
   return t(loss ? "jobs.close.notePartsLoss" : "jobs.close.noteParts", { ...cut, parts });
 }
 
-/** The split as the API sent it, no sums here. */
+/** The split as the API sent it. The tax goes with your side: you keep it, or hand it over. */
 export function splitWords(
   preview: ClosePreview,
   name: string,
 ): { lines: DrawerLine[]; note: string } {
+  const tax = taxLines(preview);
+  const yours = preview.businessShareCents + (preview.taxCents ?? 0);
   if (hasNoSplit(preview)) {
     // The whole amount, parts and all: not what is left after them.
-    const value = money(preview.businessShareCents);
+    const value = money(yours);
     return {
-      lines: [{ key: "you", label: t("jobs.close.toYourBusiness"), value, look: "positive" }],
+      lines: [
+        ...tax,
+        { key: "you", label: t("jobs.close.toYourBusiness"), value, look: "positive" },
+      ],
       note: t("jobs.close.noteNoSplit"),
     };
   }
-  const { techShareCents, businessShareCents, partsCents, techPartsCents } = preview;
+  const { techShareCents, partsCents, techPartsCents } = preview;
   const labels = shareLabels(preview.paidTo === "tech", partsCents > techPartsCents);
   return {
     lines: [
+      ...tax,
       {
         key: "tech",
         label: t(labels.tech[techShareCents < 0 ? 1 : 0], { name }),
@@ -220,10 +256,10 @@ export function splitWords(
       },
       {
         key: "you",
-        label: t(labels.you[businessShareCents < 0 ? 1 : 0], { name }),
-        value: money(Math.abs(businessShareCents)),
+        label: t(labels.you[yours < 0 ? 1 : 0], { name }),
+        value: money(Math.abs(yours)),
         // Green is money that comes to you: a loss stays dark.
-        ...(businessShareCents >= 0 && { look: "positive" as const }),
+        ...(yours >= 0 && { look: "positive" as const }),
       },
     ],
     note: noteWords(preview, name),

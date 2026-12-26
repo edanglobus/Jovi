@@ -15,7 +15,8 @@
   `identity.sms_verify_attempts`, `identity.login_emails` (B42: a login has no business yet; RLS
   on, no policy, no table grant; `jovi_api` uses definer functions only), and
   `platform.rate_limit_counters` (B178: a limit is per person or address across businesses;
-  keys as HMAC only, same rules), and `platform.queue_kinds` (B224: global catalog of queue
+  keys as HMAC only, except `paid_feature_person_day` (B734), a plain sha256 over a random user id,
+  as the database makes it without the secret; same rules), and `platform.queue_kinds` (B224: global catalog of queue
   kinds and their action; same rules, only `platform.enqueue` reads it), and
   `audit.login_events` (B229: one row per minted session, a login has no business; same rules,
   `jovi_api` writes only through `audit.record_login`, append-only), and the email login tables
@@ -78,7 +79,8 @@
   the two invoice email queue items; B532 `messaging.settle_estimate_email`, from the `EstimateSent`
   listener and its failed queue item; B333 `messaging.estimate_email`, from that listener, and
   `messaging.estimate_page`, from the estimate page after the link token checked out; B526
-  `platform.email_cap_owner`, from the email cap). `billing.take` and `billing.give_back` (B677) work both ways:
+  `platform.email_cap_owner`, from the email cap; B722 `messaging.reply_address`, from the five customer
+  emails right before each send). `billing.take` and `billing.give_back` (B677) work both ways:
   with a caller only for a live member's business, with none for any
 - `jobs.tech_adds` (B435) has RLS on and no policy or grant: only definer functions read it. What it
   holds tells whether the business knew a customer, which the tech must never learn

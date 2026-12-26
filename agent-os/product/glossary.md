@@ -48,6 +48,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Parts cost        | Paid back to whoever paid for the parts, before the split                                                                                   | `partsCents`                                   |
 | Split             | The rest between business and tech. Job percent beats tech percent beats business default; leftover cent: business. None if an owner did it | `split`, `SplitRule`                           |
 | Earnings          | What a tech earned: their share less the parts they paid (paid back, not pay). Of done jobs, can be below 0. UI word: "You earned"          | `earningsCents`                                |
+| Tax on top        | A percent added to a job's price at the close. The price never has it. The owner sets who keeps it: the business (default), or split        | `taxOf`, `taxBasisPoints`, `techSharesTax`     |
 | Ledger entry      | One signed money line for a tech. Never edited or deleted; fixes are new entries                                                            | `ledgerEntry`                                  |
 | Balance           | Sum of a tech's ledger entries since the last settlement. Never stored                                                                      | `balanceCents`                                 |
 | Settlement        | Closing a period with a tech: records payment, resets balance; never changes after (a fix is a new correction in the open week)             | `settlement`                                   |
@@ -58,6 +59,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Invoice           | The receipt with line items and an invoice number per business; frozen once sent, paid marked by hand in V0                                 | `invoice`, `invoiceId`                         |
 | Unpaid            | A job with a sent invoice not marked paid, whatever its status. It owes the total. Needs you once done (B564), Today after a week (B590)    | `unpaidInvoice`, `unpaidCents`                 |
 | Undo paid         | The owner takes back a paid mark made by mistake: the invoice is unpaid (`sent`) again. Moves no money, not a refund (B421)                 | `undoInvoicePaid`, `paid_undone_at`            |
+| Canceled invoice  | A sent, unpaid invoice the owner canceled: owed no more, kept with its number and PDF. A draft is deleted instead (B591)                    | `cancelInvoice`, `canceledAt`                  |
 | Went out paid     | The invoice was sent marked paid, that was undone and it is unpaid now: its PDF still says paid, so make a new version, not a resend (B494) | `wentOutPaid`, `sent_as_paid`                  |
 | Delete my account | A person deletes their own login and personal data. Not "erase", which the owner does to a member                                           | `deleteMyAccount`                              |
 | Lead source       | Where the customer came from: Google, Yelp, repeat, referral, other                                                                         | `leadSource`                                   |

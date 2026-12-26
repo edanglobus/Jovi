@@ -5,6 +5,7 @@
 import { confirmPasswordReset, logInWithPassword } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../../test/auth.fake";
+import { t } from "../../i18n";
 import { createDeviceId } from "./device-id";
 import { deviceStorage } from "./device-storage";
 import {
@@ -92,6 +93,18 @@ describe("password log in with the web device id", () => {
     expect(bodies[0]).not.toHaveProperty("deviceId");
   });
 
+  // Spec: agent-os/specs/2026-12-26-1140-upload-time-limits (B696), "Words". Held before too.
+  it("Given a right password and a session that can't be kept, then the web says \"We couldn't log you in. Try again.\", not that it was wrong", async () => {
+    const { api, bodies } = fakeApi();
+    const adopter = { adoptSession: async () => false };
+
+    const next = await logIn(api, adopter, FORM, { deviceId: browserDeviceId() });
+
+    expect(bodies).toHaveLength(1);
+    expect(next).toEqual({ step: "password", error: "logIn.failed" });
+    expect(t("logIn.failed")).toBe("We couldn't log you in. Try again.");
+  });
+
   it("Given a log out, when the person logs in again in the same browser, then the same deviceId is sent", async () => {
     const { api, bodies } = fakeApi();
     const { adopter, logOut } = fakeAdopter();
@@ -132,6 +145,21 @@ describe("reset log in with the web device id (B281)", () => {
     };
     return { api: api as unknown as Parameters<typeof logIn>[0], logIns, resets };
   }
+
+  // Spec: agent-os/specs/2026-12-26-1140-upload-time-limits (B696), "Words".
+  it("Given a new password and a session that can't be kept, then the web says that the password is saved and to go back and log in", async () => {
+    const { api } = fakeResetApi();
+    const adopter = { adoptSession: async () => false };
+
+    const step = await saveNewPassword(api, adopter, CODE_STEP, "red-truck-locks-77", {
+      deviceId: browserDeviceId(),
+    });
+
+    expect(step).toEqual({ ...CODE_STEP, error: "logIn.useNewPassword" });
+    expect(t("logIn.useNewPassword")).toBe(
+      "Your password is saved, but we couldn't log you in. Go back and log in with it.",
+    );
+  });
 
   it("Given the web browser's kept id, when the person saves a new password, then the body carries the same deviceId its password log in sends", async () => {
     const { api, logIns, resets } = fakeResetApi();

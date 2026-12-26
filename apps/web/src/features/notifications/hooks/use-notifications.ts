@@ -3,7 +3,7 @@
 import { type ClientListedNotification, codeOf, isGoneCode } from "@jovi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBusinesses } from "../../auth";
-import { downloadLink, viewAllBusiness } from "../../ui";
+import { downloadLink } from "../../ui";
 import { markRead, readExport, readNotifications } from "../api";
 import {
   exportOf,
@@ -38,7 +38,7 @@ export function useNotifications(open: boolean) {
 /** One row: its words, and for an export row its export's state and Download. */
 export function useNotificationRow(item: ClientListedNotification) {
   const client = useQueryClient();
-  const shownBusiness = viewAllBusiness(useBusinesses());
+  const businesses = useBusinesses();
   const exportId = exportOf(item);
   // The row's own business: an export is read only where it was made (B173).
   const key = [...NOTIFICATIONS_KEY, "export", item.businessId, exportId];
@@ -81,7 +81,7 @@ export function useNotificationRow(item: ClientListedNotification) {
         });
   return {
     ...view,
-    href: rowHref(item, shownBusiness),
+    href: rowHref(item, businesses),
     onRead,
     // A failed read already says it couldn't get the file: say it once.
     downloadFailed: download.isError && !read.isError,

@@ -2,7 +2,16 @@
 // Spec: agent-os/specs/2026-12-14-0600-ledger-balance, 2026-12-15-0630-owner-balances (B89 techName)
 import { z } from "zod";
 import { MAX_CLOSE_CENTS } from "../constants/limits";
-import { jobTechChanged, moneyParties, partLineInput, paymentMethods, seenTechId } from "./jobs";
+import { taxBasisPoints } from "./estimates";
+import {
+  jobTechChanged,
+  listedTax,
+  moneyParties,
+  partLineInput,
+  paymentMethods,
+  seenTechId,
+  taxOnAmount,
+} from "./jobs";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 import { linesInput } from "./text-inputs";
 
@@ -180,14 +189,17 @@ export const getSettlement = defineRoute({
 
 // Spec: agent-os/specs/2026-12-14-2105-close-split-preview (B90). Reads only, writes nothing.
 export const closePreviewSchema = z.object({
-  amountCents: z.int(),
+  amountCents: z.int().describe("Before tax"),
+  ...taxOnAmount,
   partsCents: z.int().describe("Every part line"),
   techPartsCents: z.int().describe("Part lines the tech paid: they come back to the tech first"),
   paidTo: z.enum(moneyParties),
   techPercent: z.int(),
   techCutCents: z
     .int()
-    .describe("The tech's percent of the amount after parts: below zero when parts cost more"),
+    .describe(
+      "The tech's percent of the amount after parts, and of the tax when the business splits it: below zero when parts cost more",
+    ),
   techShareCents: z.int().describe("What the tech keeps: their parts back plus their cut"),
   businessShareCents: z.int(),
   balanceChangeCents: z
@@ -209,7 +221,11 @@ export const previewJobClose = defineRoute({
   params: z.object({ jobId: z.uuid() }),
   body: z.object({
     businessId: z.uuid(),
-    amountCents: previewCents.describe("What the customer paid, in cents"),
+    amountCents: previewCents.describe("The price before tax, in cents"),
+    taxBasisPoints: taxBasisPoints
+      .nullable()
+      .optional()
+      .describe("Tax on top; left out, null or 0 is no tax"),
     parts: z.array(partLineInput).max(50).default([]),
     paymentMethod: z.enum(paymentMethods),
     paidTo: z
@@ -267,7 +283,7 @@ export const jobLineSchema = z.object({
   businessName: z.string().describe("For the header: a tech can't read the business details"),
   jobNumber: z.int(),
   jobTypeName: z.string(),
-  amountCents: z.int().describe("What the customer paid, as last closed or corrected"),
+  amountCents: z.int().describe("The price before tax, as last closed or corrected"),
   techPercent: z.int(),
   lineCents: z.int().describe("Sum of the tech's ledger moves for this job, from the tech's side"),
   ownerName: z.string().nullable().describe("Who gets the ask; null when no owner has a name"),
@@ -368,6 +384,9 @@ export const jobToSettleSchema = z.object({
     .int()
     .nullable()
     .describe("What the tech keeps; null on an owner's job with no split, or without job.view_all"),
+  taxCents: listedTax.describe(
+    "The job's whole tax as it is now, also when only a part of the job is open; null without job.view_all",
+  ),
   settledAt: z.iso
     .datetime()
     .nullable()

@@ -278,12 +278,12 @@ describe("the job's panel: money", () => {
 
   it("Given Correct the amount, then the form opens in the same panel, dimmed, with a Back link to the job, and Back or Cancel sends nothing", async () => {
     const row = await openJob(sarah());
-    const before = { form: field("New amount"), dimmed: dimmed() };
+    const before = { form: field("New price"), dimmed: dimmed() };
 
     await press(inDialog("Correct the amount"));
     const form = {
       title: title(),
-      amount: field("New amount") !== null,
+      amount: field("New price") !== null,
       dimmed: dimmed() !== null,
       modal: dialog()?.getAttribute("aria-modal"),
       footer: footerButtons(),
@@ -291,9 +291,9 @@ describe("the job's panel: money", () => {
     };
     const seen = [];
     for (const leave of [() => press(backTo(row)), () => press(inDialog("Cancel"))]) {
-      await typeIn("New amount", "150");
+      await typeIn("New price", "150");
       await leave();
-      seen.push({ title: title(), form: field("New amount"), footer: footerButtons() });
+      seen.push({ title: title(), form: field("New price"), footer: footerButtons() });
       await press(inDialog("Correct the amount"));
     }
 
@@ -313,12 +313,12 @@ describe("the job's panel: money", () => {
 
   it("Given typed text in that form, when the dimmed page is clicked, then the form and the text stay", async () => {
     await openForm();
-    await typeIn("New amount", "150");
+    await typeIn("New price", "150");
     await typeIn("Reason", "Wrong price");
 
     await pressOutside(dimmed());
 
-    expect(field("New amount")?.value).toBe("150");
+    expect(field("New price")?.value).toBe("150");
     expect(field("Reason")?.value).toBe("Wrong price");
   });
 
@@ -339,7 +339,7 @@ describe("the job's panel: money", () => {
         });
       return ok({});
     };
-    await typeIn("New amount", "150");
+    await typeIn("New price", "150");
     await typeIn("Reason", "Wrong price");
 
     await press(inDialog("Save correction"));
@@ -348,7 +348,7 @@ describe("the job's panel: money", () => {
       { businessId: A, amountCents: 15_000, reason: "Wrong price" },
     ]);
     expect(title()).toBe("Sarah Miller");
-    expect(field("New amount")).toBeNull();
+    expect(field("New price")).toBeNull();
     expect(money()).toContain("$150.00");
     expect(money()).toMatch(/Dani keeps ?\$60\.30/);
     expect(money()).toMatch(/Dani gives you ?\$89\.71/);
@@ -357,7 +357,7 @@ describe("the job's panel: money", () => {
   it('Given an amount below the parts, then "Are you sure?" shows and Escape closes only that question', async () => {
     api.answers.correctJobAmount = () => failed("parts_above_amount_not_confirmed");
     await openForm();
-    await typeIn("New amount", "5");
+    await typeIn("New price", "5");
     await typeIn("Reason", "Wrong price");
 
     await press(inDialog("Save correction"));
@@ -375,7 +375,7 @@ describe("the job's panel: money", () => {
     expect(asked).toContain("Are you sure?");
     expect(question()).toBeNull();
     expect(title()).toBe("Correct the amount");
-    expect(field("New amount")?.value).toBe("5");
+    expect(field("New price")?.value).toBe("5");
     expect(named(dialog() as Element, "Save correction")).toBeDefined();
     expect(sentTo("correctJobAmount")).toHaveLength(1);
   });

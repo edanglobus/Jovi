@@ -115,6 +115,8 @@ describe("toCssVariables", () => {
       .filter((file) => relative(srcRoot, file) !== join("styles", "tokens.css"))
       // A picture's bytes can look like one.
       .filter((file) => !/\.(webp|png|woff2)$/.test(file))
+      // The street (B673) is a drawing: its colors are its own, no token of the app.
+      .filter((file) => !/features[\\/]brand[\\/]assets[\\/]street-[\w-]+\.svg$/.test(file))
       .filter((file) => hex.test(readFileSync(file, "utf8")))
       .map((file) => relative(srcRoot, file));
 
@@ -223,5 +225,44 @@ describe("the old names in Dark (B672)", () => {
     const base = inDark("base.css");
 
     expect(base.get("background") ?? base.get("background-color")).toBe("var(--color-bg-page)");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Background, B673). The old page names have
+// a fixed Clean value, so on a color they point at the v4 colors that follow it.
+describe("the old names on a background (B673)", () => {
+  /** Whether a selector of dark.css reaches `<html data-look="light" data-background="…">`. */
+  const reaches = (selector: string, background: string) =>
+    selector.split(",").some((one) => {
+      const rest = one
+        .replaceAll(`:not([data-background="${background}"])`, " never ")
+        .replace(/:not\(\[data-background="[a-z]+"\]\)/g, "")
+        .replaceAll('[data-look="light"]', "")
+        .replaceAll(`[data-background="${background}"]`, "")
+        .replaceAll("[data-background]", "")
+        .trim();
+      return ["", "html", ":root"].includes(rest);
+    });
+  const onLight = (background: string) =>
+    Object.fromEntries(
+      cssRules(join(srcRoot, "styles/dark.css"))
+        .filter(({ selector }) => reaches(selector, background))
+        .flatMap(({ body }) => [...body]),
+    );
+
+  it.each(["street", "sky", "sand", "sage"])(
+    "Given %s in Light, then the page, selected and line colors of the old names follow, and text, buttons and status colors do not change",
+    (background) => {
+      expect(onLight(background)).toEqual({
+        "--color-background": "var(--color-bg-page)",
+        "--color-warm": "var(--color-bg-selected)",
+        "--color-soft": "var(--color-bg-selected)",
+        "--color-separator": "var(--color-border-default)",
+      });
+    },
+  );
+
+  it("Given Clean in Light, then no old name changes", () => {
+    expect(onLight("clean")).toEqual({});
   });
 });

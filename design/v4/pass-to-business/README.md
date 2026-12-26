@@ -1,6 +1,6 @@
-# Pass a job to another business (Ledger v4.4, proposal 2026-12-26)
+# Pass a job to another business (Ledger v4.4, approved 2026-12-26)
 
-Waits for Edan. Figma page "08 New look · v4", section 448:6589, file
+Approved by Edan on 2026-12-26: "first option, but we need to see that it most can be 100%". `pass-3` and `pass-14` show that limit since then. Figma page "08 New look · v4", section 448:6589, file
 https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/2026-12-26-1000-pass-to-business`.
 
 Bright Home Services is the sender, North Key & Lock the receiver.
@@ -20,7 +20,7 @@ Bright Home Services is the sender, North Key & Lock the receiver.
 | `pass-11-you-follow`           | 447:7536 | B726 | Sender: who has it, and the tech's first name           |
 | `pass-12-sender-money`         | 447:7649 | B726 | Sender: what it gets                                    |
 | `pass-13-taken-back`           | 447:7747 | B726 | Receiver: the sender took it back                       |
-| `pass-14-pays-too-much`        | 447:7811 | B726 | Receiver: the tech's percent is more than the share     |
+| `pass-14-pays-too-much`        | 447:7811 | B726 | Receiver: the tech's percent is over the 100% limit     |
 | `web-pass-1-sender`            | 447:7876 | B727 | Sender on the web                                       |
 | `web-pass-2-receiver`          | 447:8195 | B727 | Receiver on the web                                     |
 

@@ -91,6 +91,12 @@ export const resend = ({ businessId, invoiceId, idempotencyKey }: Write): Promis
 export const undoPaid = ({ businessId, invoiceId, idempotencyKey }: Write): Promise<Invoice> =>
   callsOf(businessId).undoPaid(invoiceId, idempotencyKey);
 
+/** Cancels an unpaid invoice as it was seen; null: it was a draft, now deleted (B591). */
+export const cancel = (
+  { businessId, idempotencyKey }: Pick<Write, "businessId" | "idempotencyKey">,
+  seen: SeenInvoice,
+): Promise<Invoice | null> => callsOf(businessId).cancel(seen, idempotencyKey);
+
 export const newVersion = ({ businessId, invoiceId, idempotencyKey }: Write): Promise<Invoice> =>
   callsOf(businessId).newVersion(invoiceId, idempotencyKey);
 

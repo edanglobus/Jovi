@@ -1,8 +1,12 @@
 // What the dispatch use cases need from the outside. Adapters implement these.
 import type {
+  activeJobStatuses,
+  Cents,
+  CustomFieldList,
   Job,
   JobContact,
   JobLink,
+  MovableStatus,
   OfferFilter,
   OfferState,
   OfferView,
@@ -219,4 +223,64 @@ export interface JobLinksRepo {
     job: { businessId: string; jobId: string },
   ): Promise<Result<JobLink[], LinkRefusal>>;
   stop(userId: string, link: LinkRef): Promise<Result<JobLink, LinkRefusal>>;
+}
+
+/** What a job's link shows now (B654). The database decides it, in dispatch.link_view. */
+export const linkPageStates = [
+  "waiting",
+  /** Taken, and a new link that no browser is tied to yet. */
+  "new_browser",
+  /** Taken, and this is the browser. */
+  "taken",
+  "done",
+  "other_browser",
+  "said_no",
+  "ran_out",
+  "stopped",
+  "wrong_digits",
+  "someone_else",
+  "taken_back",
+  "given_back",
+  "canceled",
+  "replaced",
+  /** The business is closed or the job is gone. */
+  "ended",
+  "not_found",
+] as const;
+export type LinkPageState = (typeof linkPageStates)[number];
+
+/** The rest of the job, only in the browser that has it, until it is closed. Never the email. */
+export interface HeldJob {
+  status: (typeof activeJobStatuses)[number];
+  customer: JobContact;
+  address: string;
+  notes: string | null;
+  /** Only the filled ones, in the job type's order. */
+  fields: CustomFieldList;
+  quotedPriceCents: Cents | null;
+  taxBasisPoints: number | null;
+  /** The owner changed the share after Accept. */
+  shareChanged: boolean;
+}
+
+export interface LinkPageView {
+  state: LinkPageState;
+  /** Null when no name may show. */
+  business: { id: string; name: string; phone: string | null; logoId: string | null } | null;
+  /** Only while waiting, or in the browser that has the job. */
+  facts: (LinkFacts & { durationMinutes: number; techPercent: number; name: string | null }) | null;
+  /** Null in every state but `taken`. */
+  job: HeldJob | null;
+  wasTaken: boolean;
+  /** Only right after wrong digits. */
+  triesLeft: number | null;
+}
+
+/** Runs with no caller: the token and the cookie are the proof, and only their hashes come here. */
+export interface JobLinkPageRepo {
+  show(tokenHash: string, cookieHash: string | null): Promise<LinkPageView>;
+  accept(tokenHash: string, cookieHash: string, digits: string): Promise<LinkPageView>;
+  decline(tokenHash: string): Promise<LinkPageView>;
+  move(tokenHash: string, cookieHash: string | null, status: MovableStatus): Promise<LinkPageView>;
+  giveBack(tokenHash: string, cookieHash: string | null, reason: string): Promise<LinkPageView>;
 }

@@ -27,12 +27,19 @@
   `identity.closed_businesses` (B386, keyed `business_id`, closes to replay after a restore)
 - A removed outside tech (B652) is in `identity.erased_members` too, with `login_wiped` true. Every erase of
   one, live or in a replay, goes through `identity.erase_outside_tech_data`
+- A closed business keeps its data, but its outside techs' names and phones go 30 days after the close (B714,
+  `identity.erase_closed_outside_techs`, nightly): nobody can open it to erase them by hand. A later purge of the
+  rest counts from the same `businesses.deleted_at`
 - Derived summaries (`analytics.monthly_stats`, B177: counts and cents, no person) have no audit
   trigger and no soft delete, are written only by definer functions, are excluded by name, and
   set a key with nothing left to 0 instead of deleting it
 - `billing.usage` and `billing.usage_keys` (B677) are counters: no audit trigger or soft delete, excluded by
   name. Keys are deleted after 35 days, month counts stay. `billing.business_plans` has the trigger but no
   `deleted_at`: a business always has a plan
+- A person's address searches of a day (B734) are a row of `platform.rate_limit_counters`: a hash, no user id. An erase
+  does not clear it (the person may work for another business); it goes within 10 minutes after midnight UTC
+- `billing.admin_changes` (B679: who changed a switch, before, after and why) is a log itself: no audit trigger, excluded
+  by name, append-only for every role (triggers refuse update, delete and truncate). `business_id` is null for everyone
 - `messaging.push_tokens` (B73, a person's phones, no business) has no audit trigger and no soft
   delete: a phone sends its token again on start. Hard deleted on remove, on Expo's
   `DeviceNotRegistered`, and by a trigger when the account is deleted

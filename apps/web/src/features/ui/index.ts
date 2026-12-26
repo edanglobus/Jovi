@@ -38,8 +38,10 @@ export {
   changeText,
   correctionCents,
   correctionErrorText,
+  priceAndTax,
   readCorrectionPreview,
   saveCorrection,
+  withTax,
 } from "./correction";
 export { customerEmailQuery } from "./customer-email";
 export { DayField, TimeField, timeOptions } from "./DayTimeFields";
@@ -64,31 +66,8 @@ export {
   sendInvite,
   splitQuery,
 } from "./invite";
-// Setup and Settings, Job types (B475): the checks of a job type, moved down from setup.
-export {
-  ADDED_ICON,
-  ADDED_MINUTES,
-  lineText,
-  nameLine,
-  percentOfText,
-  percentText,
-  priceLine,
-  priceText,
-} from "./job-type";
-// Setup and Settings, Job types (B322): the save, Stop offering and the price's words.
-export {
-  isJobTypeChanged,
-  type JobTypeLines,
-  type JobTypeSaveEnd,
-  type JobTypeSaveResult,
-  NOTHING_UNSURE,
-  type SavedJobType,
-  saveJobType,
-  stopOffering,
-  type TypedJobType,
-  type Unsure,
-  usualPrice,
-} from "./job-type-save";
+// Setup and Settings, Job types (B475, B322): the words of the shared checks and save.
+export { FAILURE_WORDS, lineText, usualPrice } from "./job-type";
 // This month drill (B266): the /jobs URL shape This month makes and the jobs page reads.
 export {
   type DrillNames,
@@ -127,6 +106,7 @@ export { PanelCheck, type PanelCheckProps } from "./PanelCheck";
 export { PercentStepper } from "./PercentStepper";
 export { PILL_TONES, Pill, type PillTone, statusColor } from "./Pill";
 export { PricedItems, TaxAndNote } from "./PricedFields";
+export { pageBusiness } from "./page-business";
 export { heldState, type PageState, pageState, type QueryView, showsData } from "./page-state";
 export { PageToolbar } from "./page-toolbar";
 export { stepPercent } from "./percent-step";
@@ -159,6 +139,7 @@ export {
 } from "./styles";
 // Team invite (B103): the web's first form field.
 export { TextField } from "./TextField";
+export { taxRateQuery } from "./tax-rate";
 export { EXAMPLE_WORDS, exampleShares } from "./tech-share";
 export { daysOffText, offThroughText, useTimeOff } from "./time-off";
 export { ConflictBanner, LeaveCheck } from "./Unsaved";
@@ -180,3 +161,4 @@ export { useVisible } from "./use-visible";
 // After a refused read (B566): what the query client can't drop.
 export { useUnlessRefused, useWasRefused, withDay } from "./use-was-refused";
 export { WaitingEmail } from "./WaitingEmail";
+export { BackLink, JobsLink } from "./way-back";

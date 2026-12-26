@@ -1,4 +1,5 @@
-// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-23-0002-undo-invoice-paid
+// Specs: agent-os/specs/2026-12-22-1802-invoice-api, 2026-12-23-0002-undo-invoice-paid,
+// 2026-12-26-1400-cancel-invoice
 // Route tests on a real database: the money, numbers and frozen copy live in SQL, so a fake repo
 // would only test itself.
 import { randomUUID } from "node:crypto";
@@ -149,6 +150,7 @@ async function endJob(
   jobId: string,
   end: "done" | "canceled" | "deleted",
   amountCents = 20_000,
+  tax: { taxBasisPoints?: number | null } = {},
 ) {
   if (end === "deleted") {
     await db.admin`update jobs.jobs set deleted_at = now() where id = ${jobId}`;
@@ -173,6 +175,7 @@ async function endJob(
     amountCents,
     parts: [],
     paymentMethod: "cash",
+    ...tax,
   };
   await expectStatus(await call(s.ann, "POST", `/v1/jobs/${jobId}/close`, body, randomUUID()), 200);
 }
@@ -517,7 +520,7 @@ describe("invoices: create and read", () => {
     });
   });
 
-  it("Given a job with an approved estimate, when an invoice is created with lines, then it has only those lines, tax 0 and estimateNumber null; with only a tax given, it copies the lines and uses the given tax", async () => {
+  it("Given a job with an approved estimate, when an invoice is created with lines, then it has only those lines, the job's own rate (the estimate's, B718) and estimateNumber null; with only a tax given, it copies the lines and uses the given tax", async () => {
     const s = await shop();
     const withLines = await newJob(s);
     const withTax = await newJob(s);
@@ -531,8 +534,8 @@ describe("invoices: create and read", () => {
 
     expect(await answer(own, 201)).toMatchObject({
       lines: oneLine("Deadbolt", 5000),
-      taxBasisPoints: 0,
-      totalCents: 5000,
+      taxBasisPoints: 825,
+      totalCents: 5413,
       estimateNumber: null,
     });
     expect(await answer(taxed, 201)).toMatchObject({
@@ -559,18 +562,22 @@ describe("invoices: create and read", () => {
     });
   });
 
-  it("Given a done job with an approved estimate, when an invoice is created with no lines, then it copies the estimate only when its total is the amount charged; else it has one line: the job type's name at that amount, tax 0 and estimateNumber null", async () => {
+  it("Given a done job with an approved estimate, when an invoice is created with no lines, then it copies the estimate only when its price and rate are what was charged; else it has one line: the job type's name at that price, with the rate charged and estimateNumber null", async () => {
     const s = await shop();
     const same = await newJob(s);
-    const changed = await newJob(s);
+    const untaxed = await newJob(s);
+    const cheaper = await newJob(s);
     const estimate = await approvedEstimate(s, same);
-    await approvedEstimate(s, changed);
-    await endJob(s, same, "done", 46_981);
-    // The subtotal without the tax: close, but not what the estimate said.
-    await endJob(s, changed, "done", 43_400);
+    await approvedEstimate(s, untaxed);
+    await approvedEstimate(s, cheaper);
+    // The estimate's price before tax; the job has its rate (B718).
+    await endJob(s, same, "done", 43_400, { taxBasisPoints: 825 });
+    await endJob(s, untaxed, "done", 43_400);
+    await endJob(s, cheaper, "done", 40_000, { taxBasisPoints: 825 });
 
     const copied = await create(s, s.owner, same);
-    const charged = await create(s, s.owner, changed);
+    const noTax = await create(s, s.owner, untaxed);
+    const lower = await create(s, s.owner, cheaper);
 
     expect(await answer(copied, 201)).toMatchObject({
       lines: estimate.lines,
@@ -578,10 +585,16 @@ describe("invoices: create and read", () => {
       totalCents: 46_981,
       estimateNumber: estimate.number,
     });
-    expect(await answer(charged, 201)).toMatchObject({
-      lines: oneLine(await jobTypeName(changed), 43_400),
+    expect(await answer(noTax, 201)).toMatchObject({
+      lines: oneLine(await jobTypeName(untaxed), 43_400),
       taxBasisPoints: 0,
       totalCents: 43_400,
+      estimateNumber: null,
+    });
+    expect(await answer(lower, 201)).toMatchObject({
+      lines: oneLine(await jobTypeName(cheaper), 40_000),
+      taxBasisPoints: 825,
+      totalCents: 43_300,
       estimateNumber: null,
     });
   });
@@ -609,7 +622,7 @@ describe("invoices: create and read", () => {
     });
   });
 
-  it("Given a job with an approved estimate, when an invoice is created with an empty list of lines, then it is an empty draft: nothing is copied, tax 0 and estimateNumber null", async () => {
+  it("Given a job with an approved estimate, when an invoice is created with an empty list of lines, then it is an empty draft: no lines are copied, the rate is the job's (B718) and estimateNumber null", async () => {
     const s = await shop();
     const jobId = await newJob(s);
     await approvedEstimate(s, jobId);
@@ -619,7 +632,7 @@ describe("invoices: create and read", () => {
     expect(await answer(response, 201)).toMatchObject({
       status: "draft",
       lines: [],
-      taxBasisPoints: 0,
+      taxBasisPoints: 825,
       totalCents: 0,
       estimateNumber: null,
     });
@@ -2033,5 +2046,782 @@ describe("invoices: edit and send permissions with updatedAt", () => {
       }
     }
     expect(await answer(await read(s, s.owner, seen.id))).toEqual(now);
+  });
+});
+
+// B591. Spec: agent-os/specs/2026-12-26-1400-cancel-invoice
+type SeenByOwner = Pick<Invoice, "id" | "updatedAt">;
+/** Cancels a sent invoice or deletes a draft, as the person saw it. */
+const cancel = (s: Shop, who: Person, { id, updatedAt }: SeenByOwner, key: string = randomUUID()) =>
+  call(who, "POST", `/v1/invoices/${id}/cancel`, { businessId: s.businessId, updatedAt }, key);
+
+/** A sent invoice the owner canceled: `before` it was sent. */
+async function canceled(s: Shop, body: object = {}) {
+  const { jobId, invoice: before } = await sent(s, body);
+  return { jobId, before, invoice: await answer(await cancel(s, s.owner, before)) };
+}
+
+/** Deletes a draft as it is now: the answer holds no invoice. */
+async function deleteDraft(s: Shop, seen: SeenByOwner) {
+  const response = await cancel(s, s.owner, seen);
+  await expectStatus(response, 200);
+  expect(await response.json()).toEqual({ invoice: null });
+}
+
+/** Every invoice and line of the business, and what waits to be sent: what a refusal must not touch. */
+async function savedIn(s: Shop) {
+  const invoices = await db.admin`
+    select to_jsonb(i) as row from documents.invoices i
+     where business_id = ${s.businessId} order by number, version, id`;
+  const lines = await db.admin`
+    select to_jsonb(l) as row from documents.invoice_lines l
+     where business_id = ${s.businessId} order by invoice_id, position`;
+  return { invoices: [...invoices], lines: [...lines], ...(await writtenOut(s)) };
+}
+
+/** How many emails, notices and events the business has. */
+async function writtenOut(s: Shop) {
+  const [row] = await db.admin`
+    select (select count(*)::int from platform.queue where business_id = ${s.businessId}) as queued,
+           (select count(*)::int from platform.outbox where business_id = ${s.businessId}) as events,
+           (select count(*)::int from messaging.notifications
+             where business_id = ${s.businessId}) as notices`;
+  return { ...row };
+}
+
+/** What a canceled invoice keeps of the sent one. */
+const asCanceled = (before: Invoice) => ({
+  ...before,
+  status: "replaced",
+  canceledAt: expect.any(String),
+  canceledInvoices: [],
+  updatedAt: expect.any(String),
+});
+
+describe("invoices: cancel a sent one", () => {
+  it("Given a sent invoice, when the owner cancels it, then it answers 200 with `canceledAt` now and status replaced, and its number, version, lines, totals, billTo, sentTo, note and sentAt do not change", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s, { note: "Side door" });
+
+    const response = await cancel(s, s.owner, invoice);
+
+    const after = await answer(response);
+    expect(after).toEqual(asCanceled(invoice));
+    expectNow(after.canceledAt ?? null);
+    expect(invoice).toMatchObject({ status: "sent", canceledAt: null, canceledInvoices: [] });
+    expect(after).toMatchObject({ note: "Side door", sentTo: "carla@example.com" });
+  });
+
+  it("Given a canceled invoice, when `getInvoice` or `getJobInvoice` reads it, then both answer it with the same `canceledAt`", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await canceled(s);
+
+    const byId = await answer(await read(s, s.owner, invoice.id));
+    const byJob = await answer(await readForJob(s, s.owner, jobId));
+
+    expect(invoice.canceledAt).toEqual(expect.any(String));
+    expect(byId).toEqual(invoice);
+    expect(byJob).toEqual(invoice);
+  });
+
+  it("Given a done job whose customer paid at the close, when its unpaid invoice is canceled, then no ledger row is added and the job's amount, tax, payment method, shares and the tech's balance stay the same", async () => {
+    const s = await shop();
+    const jobId = await newJob(s);
+    await endJob(s, jobId, "done", 20_000, { taxBasisPoints: 825 });
+    const made = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+    const unpaid = await answer(await send(s, s.owner, made.id));
+    const before = await moneyOf(s, jobId);
+
+    const response = await cancel(s, s.owner, unpaid);
+
+    expect((await answer(response)).canceledAt).toEqual(expect.any(String));
+    expect(before.entries).not.toHaveLength(0);
+    expect(before.job).toMatchObject({ payment_method: "cash", tax_basis_points: 825 });
+    expect(await moneyOf(s, jobId)).toEqual(before);
+  });
+
+  it("Given a canceled job with a sent invoice, or a sent invoice whose customer was erased, when it is canceled, then it works", async () => {
+    const s = await shop();
+    const ofCanceledJob = await sent(s);
+    await endJob(s, ofCanceledJob.jobId, "canceled");
+    const ofErased = await sent(s, { note: "For Carla" });
+    await endJob(s, ofErased.jobId, "canceled");
+    await eraseCustomer(s, ofErased.jobId);
+    const erased = await answer(await read(s, s.owner, ofErased.invoice.id));
+
+    const first = await answer(await cancel(s, s.owner, ofCanceledJob.invoice));
+    const second = await answer(await cancel(s, s.owner, erased));
+
+    expect(first).toEqual(asCanceled(ofCanceledJob.invoice));
+    expect(second).toEqual(asCanceled(erased));
+    expect(second).toMatchObject({ billTo: null, sentTo: null, note: null });
+  });
+
+  it("Given a sent invoice whose paid mark was undone, when it is canceled, then it works and `wentOutPaid` is false", async () => {
+    const s = await shop();
+    const { invoice: made } = await draft(s);
+    await answer(await send(s, s.owner, made.id, { paymentMethod: "cash" }));
+    const undone = await answer(await undo(s, s.owner, made.id));
+
+    const response = await cancel(s, s.owner, undone);
+
+    expect(undone).toMatchObject({ status: "sent", wentOutPaid: true });
+    expect(await answer(response)).toEqual({ ...asCanceled(undone), wentOutPaid: false });
+  });
+
+  it("Given a paid invoice, when it is canceled, then it answers 409 invoice_paid and stays paid; after Undo paid it can be canceled", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    const paid = await answer(await pay(s, s.owner, invoice.id));
+
+    const response = await cancel(s, s.owner, paid);
+
+    await refused(response, 409, "invoice_paid");
+    expect(await answer(await read(s, s.owner, invoice.id))).toEqual(paid);
+    const undone = await answer(await undo(s, s.owner, invoice.id));
+    const after = await answer(await cancel(s, s.owner, undone));
+    expect(after.canceledAt).toEqual(expect.any(String));
+  });
+
+  it("Given a replaced version, when it is canceled, then it answers 409 invoice_replaced", async () => {
+    const s = await shop();
+    const { first, second } = await revised(s);
+    await answer(await send(s, s.owner, second.id));
+    const replaced = await answer(await read(s, s.owner, first.id));
+    const before = await savedIn(s);
+
+    const response = await cancel(s, s.owner, replaced);
+
+    expect(replaced).toMatchObject({ status: "replaced", canceledAt: null });
+    await refused(response, 409, "invoice_replaced");
+    expect(await savedIn(s)).toEqual(before);
+  });
+
+  it("Given a sent version with a newer draft, when the sent one is canceled, then it answers 409 not_newest and both stay; once the draft is deleted it can be canceled", async () => {
+    const s = await shop();
+    const { first, second } = await revised(s);
+    const before = await savedIn(s);
+
+    const response = await cancel(s, s.owner, first);
+
+    await refused(response, 409, "not_newest");
+    expect(await savedIn(s)).toEqual(before);
+    await deleteDraft(s, second);
+    expect(await answer(await cancel(s, s.owner, first))).toEqual(asCanceled(first));
+  });
+
+  it("Given a canceled invoice, when it is paid, resent, revised or canceled, then each answers 409 invoice_canceled; edited or sent, 409 invoice_frozen; undone, 409 invoice_not_paid", async () => {
+    const s = await shop();
+    const { invoice } = await canceled(s);
+    const { id } = invoice;
+    const before = await savedIn(s);
+    const resend = call(
+      s.owner,
+      "POST",
+      `/v1/invoices/${id}/resend`,
+      { businessId: s.businessId },
+      randomUUID(),
+    );
+
+    await refused(await pay(s, s.owner, id), 409, "invoice_canceled");
+    await refused(await resend, 409, "invoice_canceled");
+    await refused(await revise(s, s.owner, id), 409, "invoice_canceled");
+    await refused(await cancel(s, s.owner, invoice), 409, "invoice_canceled");
+    await refused(await edit(s, s.owner, id, { note: "x" }), 409, "invoice_frozen");
+    await refused(await send(s, s.owner, id), 409, "invoice_frozen");
+    await refused(await undo(s, s.owner, id), 409, "invoice_not_paid");
+    expect(await savedIn(s)).toEqual(before);
+  });
+});
+
+describe("invoices: delete a draft", () => {
+  it("Given a job with only a draft, when the owner deletes it, then it answers 200 with invoice null, and `getInvoice` and `getJobInvoice` answer 404", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await draft(s);
+
+    const response = await cancel(s, s.owner, invoice);
+
+    await expectStatus(response, 200);
+    expect(await response.json()).toEqual({ invoice: null });
+    await refused(await read(s, s.owner, invoice.id), 404, "not_found");
+    await refused(await readForJob(s, s.owner, jobId), 404, "not_found");
+  });
+
+  it("Given a draft version 2 over a sent version 1, when the draft is deleted, then `getJobInvoice` answers version 1, still unpaid, and it can be paid, resent or canceled", async () => {
+    const s = await shop();
+    const next: ((id: string, seen: Invoice) => Promise<Response> | Response)[] = [
+      (id) => pay(s, s.owner, id),
+      (id) =>
+        call(
+          s.owner,
+          "POST",
+          `/v1/invoices/${id}/resend`,
+          { businessId: s.businessId },
+          randomUUID(),
+        ),
+      (_id, seen) => cancel(s, s.owner, seen),
+    ];
+    for (const act of next) {
+      const { jobId, first, second } = await revised(s);
+
+      await deleteDraft(s, second);
+
+      const now = await answer(await readForJob(s, s.owner, jobId));
+      expect(now).toEqual(first);
+      expect(now.status).toBe("sent");
+      await answer(await act(first.id, now));
+    }
+  });
+
+  it("Given a deleted version 2, when version 1 is revised again, then the new draft is version 2 and it can be sent", async () => {
+    const s = await shop();
+    const { jobId, first, second } = await revised(s);
+    await deleteDraft(s, second);
+
+    const again = await answer(await revise(s, s.owner, first.id), 201);
+    const mailed = await answer(await send(s, s.owner, again.id));
+
+    expect(again).toMatchObject({
+      number: first.number,
+      version: 2,
+      status: "draft",
+      previousVersionId: first.id,
+    });
+    expect(again.id).not.toBe(second.id);
+    expect(mailed.status).toBe("sent");
+    expect((await answer(await readForJob(s, s.owner, jobId))).id).toBe(again.id);
+    expect((await answer(await read(s, s.owner, first.id))).status).toBe("replaced");
+  });
+
+  it("Given a draft over a version that was marked paid meanwhile, when the draft is deleted, then it works and the paid one stays", async () => {
+    const s = await shop();
+    const { jobId, first, second } = await revised(s);
+    const paid = await answer(await pay(s, s.owner, first.id));
+
+    await deleteDraft(s, second);
+
+    await refused(await read(s, s.owner, second.id), 404, "not_found");
+    expect(paid.status).toBe("paid");
+    expect(await answer(await readForJob(s, s.owner, jobId))).toEqual(paid);
+  });
+
+  it("Given a draft of a canceled job or of an erased customer, when it is deleted, then it works", async () => {
+    const s = await shop();
+    const ofCanceledJob = await draft(s);
+    await endJob(s, ofCanceledJob.jobId, "canceled");
+    const ofErased = await draft(s, { note: "For Carla" });
+    await endJob(s, ofErased.jobId, "canceled");
+    await eraseCustomer(s, ofErased.jobId);
+    const erased = await answer(await read(s, s.owner, ofErased.invoice.id));
+
+    await deleteDraft(s, ofCanceledJob.invoice);
+    await deleteDraft(s, erased);
+
+    for (const { invoice } of [ofCanceledJob, ofErased]) {
+      await refused(await read(s, s.owner, invoice.id), 404, "not_found");
+    }
+  });
+
+  it("Given a deleted draft, when its row is read in the database, then it has `deleted_at` and its lines, and an erase of its customer still clears its note and line text", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await draft(s, { note: "For Carla" });
+    const row = async () => {
+      const [one] = await db.admin`
+        select i.status, i.deleted_at is not null as deleted, i.note,
+               (select array_agg(l.text order by l.position) from documents.invoice_lines l
+                 where l.invoice_id = i.id) as lines
+          from documents.invoices i where i.id = ${invoice.id}`;
+      return { ...one };
+    };
+
+    await deleteDraft(s, invoice);
+
+    expect(await row()).toEqual({
+      status: "draft",
+      deleted: true,
+      note: "For Carla",
+      lines: exampleLines.map((line) => line.text),
+    });
+    await endJob(s, jobId, "canceled");
+    await eraseCustomer(s, jobId);
+    expect(await row()).toEqual({
+      status: "draft",
+      deleted: true,
+      note: null,
+      lines: exampleLines.map(() => "erased"),
+    });
+  });
+});
+
+describe("invoices: a new one after a cancel", () => {
+  it("Given a job whose invoice was canceled, when an invoice is created, then it answers 201 with the next number, version 1, status draft, and `canceledInvoices` holds the canceled one's id and number", async () => {
+    const s = await shop();
+    const { jobId, invoice: old } = await canceled(s);
+
+    const response = await create(s, s.owner, jobId, { lines: exampleLines });
+
+    expect(await answer(response, 201)).toMatchObject({
+      number: old.number + 1,
+      version: 1,
+      previousVersionId: null,
+      status: "draft",
+      canceledAt: null,
+      canceledInvoices: [{ id: old.id, number: old.number }],
+    });
+  });
+
+  it("Given a canceled version 2 whose version 1 is replaced, when an invoice is created, sent and paid, then each works, and `getJobInvoice` answers the new one at each step", async () => {
+    const s = await shop();
+    const { jobId, second } = await revised(s);
+    const old = await answer(await send(s, s.owner, second.id));
+    await answer(await cancel(s, s.owner, old));
+    const now = async () => answer(await readForJob(s, s.owner, jobId));
+
+    const made = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+    const afterCreate = await now();
+    const mailed = await answer(await send(s, s.owner, made.id));
+    const afterSend = await now();
+    const paid = await answer(await pay(s, s.owner, made.id));
+    const afterPay = await now();
+
+    expect([made.status, mailed.status, paid.status]).toEqual(["draft", "sent", "paid"]);
+    expect([afterCreate, afterSend, afterPay]).toEqual([made, mailed, paid]);
+    expect(made.version).toBe(1);
+    // Only the canceled version itself, not the one it had replaced.
+    expect(paid.canceledInvoices).toEqual([{ id: old.id, number: old.number }]);
+  });
+
+  it("Given two canceled invoices and a live one, when the job's invoice is read, then `canceledInvoices` has both, highest number first; for a job with none it is empty", async () => {
+    const s = await shop();
+    const { jobId, invoice: one } = await canceled(s);
+    const again = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+    const two = await answer(
+      await cancel(s, s.owner, await answer(await send(s, s.owner, again.id))),
+    );
+    const live = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+    const plain = await draft(s);
+
+    const read1 = await answer(await readForJob(s, s.owner, jobId));
+    const read2 = await answer(await readForJob(s, s.owner, plain.jobId));
+
+    expect(read1.id).toBe(live.id);
+    expect(read1.canceledInvoices).toEqual([
+      { id: two.id, number: two.number },
+      { id: one.id, number: one.number },
+    ]);
+    expect(two.number).toBeGreaterThan(one.number);
+    // A canceled one names the others, never itself.
+    expect((await answer(await read(s, s.owner, two.id))).canceledInvoices).toEqual([
+      { id: one.id, number: one.number },
+    ]);
+    expect(read2.canceledInvoices).toEqual([]);
+  });
+
+  it("Given a deleted draft with the highest number, when the next invoice is created, then it gets the number after it, never the same one", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await draft(s);
+    await deleteDraft(s, invoice);
+
+    const sameJob = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+    const otherJob = (await draft(s)).invoice;
+
+    expect(sameJob).toMatchObject({ number: invoice.number + 1, version: 1 });
+    expect(sameJob.canceledInvoices).toEqual([]);
+    expect(otherJob.number).toBe(invoice.number + 2);
+  });
+
+  it("Given a job with a live invoice beside a canceled one, when an invoice is created, then it answers 409 invoice_exists", async () => {
+    const s = await shop();
+    const { jobId } = await canceled(s);
+    const live = await answer(await create(s, s.owner, jobId, { lines: exampleLines }), 201);
+
+    // As a draft, sent and paid.
+    await refused(await create(s, s.owner, jobId), 409, "invoice_exists");
+    await answer(await send(s, s.owner, live.id));
+    await refused(await create(s, s.owner, jobId), 409, "invoice_exists");
+    await answer(await pay(s, s.owner, live.id));
+    await refused(await create(s, s.owner, jobId), 409, "invoice_exists");
+    expect(await countFor(s)).toBe(2);
+  });
+
+  it("Given a canceled job whose invoice was canceled, when an invoice is created, then it answers 409 job_canceled", async () => {
+    const s = await shop();
+    const { jobId } = await canceled(s);
+    await endJob(s, jobId, "canceled");
+
+    const response = await create(s, s.owner, jobId, { lines: exampleLines });
+
+    await refused(response, 409, "job_canceled");
+    expect(await countFor(s)).toBe(1);
+  });
+});
+
+describe("invoices: a canceled one in the lists and Insights", () => {
+  const ask = async (s: Shop, method: string, path: string, body?: object) => {
+    const response = await call(s.owner, method, path, body);
+    await expectStatus(response, 200);
+    // biome-ignore lint/suspicious/noExplicitAny: five answers of other modules, read by a few keys.
+    return (await response.json()) as any;
+  };
+  /** The unpaid money as every list says it. */
+  async function unpaidIn(s: Shop) {
+    const q = `businessId=${s.businessId}`;
+    const listed = await ask(s, "POST", "/v1/jobs-table/search", {
+      businessId: s.businessId,
+      withUnpaid: true,
+      unpaid: true,
+    });
+    const board = await ask(s, "GET", `/v1/board?${q}`);
+    const settle = await ask(s, "GET", `/v1/jobs-to-settle?${q}`);
+    const insights = await ask(s, "GET", `/v1/insights/money-to-act-on?${q}`);
+    return {
+      jobs: listed.items.map((item: { id: string }) => item.id),
+      listedCents: listed.totals.unpaidCents,
+      today: board.unpaid,
+      customersOweCents: settle.totals.customersOweCents,
+      insightsCents: insights.unpaid.totalCents,
+    };
+  }
+  /** A done job with an unpaid invoice of $469.81 sent 8 days ago. */
+  async function oldUnpaid(s: Shop) {
+    const jobId = await newJob(s);
+    await endJob(s, jobId, "done");
+    const made = await answer(
+      await create(s, s.owner, jobId, { lines: exampleLines, taxBasisPoints: 825 }),
+      201,
+    );
+    await answer(await send(s, s.owner, made.id));
+    await db.admin.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        update documents.invoices set sent_at = now() - interval '8 days' where id = ${made.id}`;
+    });
+    return { jobId, invoice: await answer(await read(s, s.owner, made.id)) };
+  }
+
+  it("Given an unpaid invoice sent 8 days ago on a done job, when it is canceled, then the job leaves Unpaid and its total, Today's unpaid count, Jobs to settle and Insights money to act on", async () => {
+    const s = await shop();
+    const { jobId, invoice } = await oldUnpaid(s);
+    const before = await unpaidIn(s);
+
+    await answer(await cancel(s, s.owner, invoice));
+
+    expect(before).toEqual({
+      jobs: [jobId],
+      listedCents: 46_981,
+      today: { invoices: 1, totalCents: 46_981 },
+      customersOweCents: 46_981,
+      insightsCents: 46_981,
+    });
+    expect(await unpaidIn(s)).toEqual({
+      jobs: [],
+      listedCents: 0,
+      today: null,
+      customersOweCents: 0,
+      insightsCents: 0,
+    });
+  });
+
+  it("Given a done job with an invoice, when the invoice is canceled, then the month's revenue, the owner insights and the returning customers stay the same", async () => {
+    const s = await shop();
+    const { invoice } = await oldUnpaid(s);
+    const q = `businessId=${s.businessId}`;
+    const numbers = async () => ({
+      month: await ask(s, "GET", `/v1/insights/month?${q}`),
+      owner: await ask(s, "GET", `/v1/insights/owner?${q}`),
+      returning: await ask(s, "GET", `/v1/insights/returning-customers?${q}`),
+    });
+    const before = await numbers();
+
+    await answer(await cancel(s, s.owner, invoice));
+
+    // The job's $200.00 is in them.
+    expect(JSON.stringify(before.month)).toContain("20000");
+    expect(JSON.stringify(before.owner)).toContain("20000");
+    expect(await numbers()).toEqual(before);
+  });
+});
+
+describe("invoices: cancel and what goes out", () => {
+  it("Given a cancel or a delete, when it is saved, then no email, notice or outbox event is written", async () => {
+    const s = await shop();
+    const { invoice: unpaid } = await sent(s);
+    const { invoice: unsent } = await draft(s);
+    const before = await writtenOut(s);
+
+    await answer(await cancel(s, s.owner, unpaid));
+    await deleteDraft(s, unsent);
+
+    expect(before).toMatchObject({ queued: expect.any(Number), events: expect.any(Number) });
+    expect(await writtenOut(s)).toEqual(before);
+  });
+});
+
+describe("invoices: cancel, two people at once", () => {
+  it("Given a draft another person edited, when it is deleted with the old updatedAt, then it answers 409 invoice_changed and the draft stays", async () => {
+    const s = await shop();
+    const { seen, now } = await savedByTech(s);
+
+    const response = await cancel(s, s.owner, seen);
+
+    await refused(response, 409, "invoice_changed");
+    expect(await answer(await read(s, s.owner, seen.id))).toEqual(now);
+  });
+
+  it("Given a draft another person sent, when it is deleted with the draft's updatedAt, then it answers 409 invoice_changed and it stays unpaid, not canceled", async () => {
+    const s = await shop();
+    const { invoice: seen } = await draft(s);
+    const mailed = await answer(await send(s, s.owner, seen.id));
+
+    const response = await cancel(s, s.owner, seen);
+
+    await refused(response, 409, "invoice_changed");
+    expect(await answer(await read(s, s.owner, seen.id))).toEqual(mailed);
+    expect(mailed).toMatchObject({ status: "sent", canceledAt: null });
+  });
+
+  it("Given a cancel and a mark paid that both wait on the job's lock, when the paid mark is first, then the cancel answers 409 invoice_paid; when the cancel is first, the paid mark answers 409 invoice_canceled", async () => {
+    const s = await shop();
+    const one = await sent(s);
+    const other = await sent(s);
+
+    const [paid, cancelAfter] = await inOrderAtJobRow(db.admin, one.jobId, [
+      () => pay(s, s.owner, one.invoice.id),
+      () => cancel(s, s.owner, one.invoice),
+    ]);
+    const [dropped, payAfter] = await inOrderAtJobRow(db.admin, other.jobId, [
+      () => cancel(s, s.owner, other.invoice),
+      () => pay(s, s.owner, other.invoice.id),
+    ]);
+
+    const paidNow = await answer(paid as Response);
+    await refused(cancelAfter as Response, 409, "invoice_paid");
+    expect(await answer(await read(s, s.owner, one.invoice.id))).toEqual(paidNow);
+    const canceledNow = await answer(dropped as Response);
+    await refused(payAfter as Response, 409, "invoice_canceled");
+    expect(canceledNow).toEqual(asCanceled(other.invoice));
+    expect(await answer(await read(s, s.owner, other.invoice.id))).toEqual(canceledNow);
+  });
+
+  // Undo paid reads its row under the same lock, so it is here too (shape.md, Trap).
+  it.each<[string, (s: Shop, invoice: Invoice) => Response | Promise<Response>]>([
+    ["an edit", (s, { id, updatedAt }) => edit(s, s.owner, id, { ...myChanges, updatedAt })],
+    ["an edit with no updatedAt", (s, { id }) => edit(s, s.owner, id, myChanges)],
+    ["a send", (s, { id, updatedAt }) => send(s, s.owner, id, { updatedAt })],
+    ["a send as paid", (s, { id }) => send(s, s.owner, id, { paymentMethod: "cash" })],
+    ["a new version", (s, { id }) => revise(s, s.owner, id)],
+    ["a mark paid", (s, { id }) => pay(s, s.owner, id)],
+    [
+      "a resend",
+      (s, { id }) =>
+        call(
+          s.owner,
+          "POST",
+          `/v1/invoices/${id}/resend`,
+          { businessId: s.businessId },
+          randomUUID(),
+        ),
+    ],
+    ["an undo of paid", (s, { id }) => undo(s, s.owner, id)],
+  ])(
+    "Given a delete and an edit, a send, a new version, a mark paid or a resend of the same draft that wait on the job's lock, when the delete is first, then the other answers 404 and writes nothing (%s)",
+    async (_name, write) => {
+      const s = await shop();
+      const { jobId, invoice } = await draft(s, { note: "As it was" });
+      const before = await savedIn(s);
+
+      const [deleted, after] = await inOrderAtJobRow(db.admin, jobId, [
+        () => cancel(s, s.owner, invoice),
+        () => write(s, invoice),
+      ]);
+
+      await expectStatus(deleted as Response, 200);
+      await refused(after as Response, 404, "not_found");
+      const now = await savedIn(s);
+      const [was] = before.invoices;
+      expect(now).toEqual({
+        ...before,
+        invoices: [
+          {
+            row: {
+              ...was?.row,
+              deleted_at: expect.any(String),
+              updated_at: expect.any(String),
+            },
+          },
+        ],
+      });
+    },
+  );
+
+  it("Given two cancels at once with different keys, when both finish, then one works and the other answers 409 invoice_canceled; for a draft the other answers 404", async () => {
+    const s = await shop();
+    const again = { ...s.owner, app: db.app({ db: db.openDb(2) }) };
+    const unpaid = await sent(s);
+    const unsent = await draft(s);
+    const both = ({ jobId, invoice }: { jobId: string; invoice: Invoice }) =>
+      inOrderAtJobRow(db.admin, jobId, [
+        () => cancel(s, s.owner, invoice),
+        () => cancel(s, again, invoice),
+      ]);
+
+    const [first, second] = await both(unpaid);
+    const [deleted, late] = await both(unsent);
+
+    const dropped = await answer(first as Response);
+    await refused(second as Response, 409, "invoice_canceled");
+    expect(await answer(await read(s, s.owner, unpaid.invoice.id))).toEqual(dropped);
+    expect(await answer(deleted as Response)).toBeNull();
+    await refused(late as Response, 404, "not_found");
+  });
+
+  it("Given two creates at once after a cancel, when both finish, then one works and the other answers 409 invoice_exists", async () => {
+    const s = await shop();
+    const { jobId, invoice: old } = await canceled(s);
+
+    const [first, second] = await inOrderAtJobRow(db.admin, jobId, [
+      () => create(s, s.owner, jobId, { lines: exampleLines }),
+      () => create(s, s.owner, jobId, { lines: exampleLines }),
+    ]);
+
+    expect(await answer(first as Response, 201)).toMatchObject({ number: old.number + 1 });
+    await refused(second as Response, 409, "invoice_exists");
+    expect(await countFor(s)).toBe(2);
+  });
+
+  it("Given an unpaid invoice, when a new version and a cancel of it wait on the job's lock, then the first wins: the cancel answers 409 not_newest, or the new version 409 invoice_canceled", async () => {
+    const s = await shop();
+    const one = await sent(s);
+    const other = await sent(s);
+
+    const [made, cancelAfter] = await inOrderAtJobRow(db.admin, one.jobId, [
+      () => revise(s, s.owner, one.invoice.id),
+      () => cancel(s, s.owner, one.invoice),
+    ]);
+    const [dropped, reviseAfter] = await inOrderAtJobRow(db.admin, other.jobId, [
+      () => cancel(s, s.owner, other.invoice),
+      () => revise(s, s.owner, other.invoice.id),
+    ]);
+
+    await answer(made as Response, 201);
+    await refused(cancelAfter as Response, 409, "not_newest");
+    await answer(dropped as Response);
+    await refused(reviseAfter as Response, 409, "invoice_canceled");
+    expect(await countFor(s)).toBe(3);
+  });
+});
+
+describe("invoices: the same cancel again", () => {
+  it("Given a cancel or a delete that landed, when it comes again with the same Idempotency-Key and body, then it answers 200 as the first time and changes nothing; with another updatedAt it answers 409 idempotency_key_reused", async () => {
+    const s = await shop();
+    const { invoice: unpaid } = await sent(s);
+    const { invoice: unsent } = await draft(s);
+    const [cancelKey, deleteKey] = [randomUUID(), randomUUID()];
+    const first = await answer(await cancel(s, s.owner, unpaid, cancelKey));
+    expect(await answer(await cancel(s, s.owner, unsent, deleteKey))).toBeNull();
+    const before = await savedIn(s);
+
+    const cancelAgain = await cancel(s, s.owner, unpaid, cancelKey);
+    const deleteAgain = await cancel(s, s.owner, unsent, deleteKey);
+    const updatedAt = "2026-12-01T00:00:00.000Z";
+    const otherCancel = await cancel(s, s.owner, { ...unpaid, updatedAt }, cancelKey);
+    const otherDelete = await cancel(s, s.owner, { ...unsent, updatedAt }, deleteKey);
+
+    expect(await answer(cancelAgain)).toEqual(first);
+    await expectStatus(deleteAgain, 200);
+    expect(await deleteAgain.json()).toEqual({ invoice: null });
+    await refused(otherCancel, 409, "idempotency_key_reused");
+    await refused(otherDelete, 409, "idempotency_key_reused");
+    expect(await savedIn(s)).toEqual(before);
+  });
+
+  it("Given a cancel refused with invoice_changed, when it comes with the new updatedAt and the same Idempotency-Key, then it works", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    const key = randomUUID();
+    const old = { id: invoice.id, updatedAt: "2026-12-01T00:00:00.000Z" };
+    await refused(await cancel(s, s.owner, old, key), 409, "invoice_changed");
+
+    const response = await cancel(s, s.owner, invoice, key);
+
+    expect(await answer(response)).toEqual(asCanceled(invoice));
+  });
+
+  it("Given a cancel with no updatedAt or no Idempotency-Key, when it is sent, then it answers 400 and nothing changes", async () => {
+    const s = await shop();
+    const { invoice } = await sent(s);
+    const path = `/v1/invoices/${invoice.id}/cancel`;
+    const { businessId } = s;
+    const before = await savedIn(s);
+
+    const answers = [
+      await call(s.owner, "POST", path, { businessId }, randomUUID()),
+      await call(s.owner, "POST", path, { businessId, updatedAt: null }, randomUUID()),
+      await call(s.owner, "POST", path, { businessId, updatedAt: invoice.updatedAt }),
+    ];
+
+    expect(answers.map((one) => one.status)).toEqual([400, 400, 400]);
+    expect(await savedIn(s)).toEqual(before);
+  });
+});
+
+describe("invoices: cancel, permissions", () => {
+  it("Given a tech assigned to the job, when they cancel its invoice or delete its draft, also their own, then they get 403 permission_denied and nothing changes", async () => {
+    const s = await shop();
+    const byOwner = [await sent(s), await draft(s)];
+    for (const { jobId } of byOwner) await assign(s, jobId);
+    const jobs = [await newJob(s), await newJob(s)];
+    const byAnn: Invoice[] = [];
+    for (const jobId of jobs) {
+      await assign(s, jobId);
+      byAnn.push(await answer(await create(s, s.ann, jobId, { lines: exampleLines }), 201));
+    }
+    byAnn[0] = await answer(await send(s, s.ann, byAnn[0]?.id ?? ""));
+    const before = await savedIn(s);
+
+    for (const invoice of [...byOwner.map((one) => one.invoice), ...byAnn]) {
+      await refused(await cancel(s, s.ann, invoice), 403, "permission_denied");
+    }
+
+    expect(await savedIn(s)).toEqual(before);
+  });
+
+  it("Given an owner whose rights were taken away after their token was issued, when they cancel, or repeat a cancel with the same Idempotency-Key, then a tech now gets 403 and a removed person 404", async () => {
+    const s = await shop();
+    const fresh = [await sent(s), await draft(s)];
+    const landed = [await sent(s), await draft(s)].map((one) => ({ ...one, key: randomUUID() }));
+    for (const { invoice, key } of landed) {
+      await expectStatus(await cancel(s, s.owner, invoice, key), 200);
+    }
+    for (const { jobId } of [...fresh, ...landed]) await ownerNowTechOf(s, jobId);
+    const before = await savedIn(s);
+    const all = async () => [
+      ...(await Promise.all(fresh.map(({ invoice }) => cancel(s, s.owner, invoice)))),
+      ...(await Promise.all(landed.map(({ invoice, key }) => cancel(s, s.owner, invoice, key)))),
+    ];
+
+    const asTech = await all();
+    await ownerNowRemoved(s);
+    const removed = await all();
+
+    for (const response of asTech) await refused(response, 403, "permission_denied");
+    for (const response of removed) await refused(response, 404, "not_found");
+    expect(await savedIn(s)).toEqual(before);
+  });
+
+  it("Given an owner of business A, when they cancel business B's invoice or draft, with A's or B's id, then they get 404 both times and nothing changes", async () => {
+    const a = await shop();
+    const b = await shop();
+    const theirs = [(await sent(b)).invoice, (await draft(b)).invoice];
+    const before = await savedIn(b);
+
+    for (const invoice of theirs) {
+      await refused(await cancel(a, a.owner, invoice), 404, "not_found");
+      await refused(await cancel(b, a.owner, invoice), 404, "not_found");
+    }
+
+    expect(await savedIn(b)).toEqual(before);
+    // B's own owner can, so the 404 is about the business and not a missing route.
+    for (const invoice of theirs) await expectStatus(await cancel(b, b.owner, invoice), 200);
   });
 });

@@ -13,7 +13,7 @@ import { GoogleRow } from "../components/GoogleRow";
 import { LogoRow } from "../components/LogoRow";
 import { SettingsCard } from "../components/SettingRow";
 import { SettingsHeader } from "../components/SettingsHeader";
-import { TaxRateRow } from "../components/TaxRateRow";
+import { TaxRateRow, TaxShareRow } from "../components/TaxRateRow";
 import { ShareRow, TeamRow } from "../components/TeamRows";
 import { useBusinessDetails } from "../hooks/use-business-details";
 import { useBusinessLogo } from "../hooks/use-business-logo";
@@ -74,6 +74,7 @@ function BusinessRows({ businessId, seesTeam }: { businessId: string; seesTeam: 
         </SettingsCard>
         <SettingsCard title={t("settings.estimates.title")}>
           <TaxRateRow {...row} />
+          <TaxShareRow {...row} />
         </SettingsCard>
         <SettingsCard title={t("settings.region.title")}>
           <TimeZoneRow {...row} />

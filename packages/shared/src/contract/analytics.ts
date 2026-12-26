@@ -9,6 +9,7 @@ import {
   jobFiltersSchema,
   jobNumberSchema,
   leadSources,
+  listedTax,
   paymentMethods,
   WEEKDAYS,
 } from "./jobs";
@@ -373,6 +374,14 @@ export const ownerInsightsSchema = z.object({
     })
     .nullable(),
   numbers: insightNumbersSchema,
+  taxToHandOverCents: z
+    .int()
+    .min(0)
+    .nullable()
+    .optional()
+    .describe(
+      "The tax on top of the month's done jobs, not in chargedCents: the business pays it to the state. Null for one tech",
+    ),
   /**
    * The month before, day 1 to throughDay (its last day when it is shorter); a finished month
    * gets the whole month before. null: no job was done or canceled in the whole month before.
@@ -1039,7 +1048,7 @@ export const ownJobPaySchema = z.object({
   jobId: z.uuid(),
   jobTypeName: z.string(),
   closedAt: z.iso.datetime(),
-  /** What the customer paid, as last closed or corrected. */
+  /** The price before tax, as last closed or corrected. */
   amountCents: z.int(),
   /** Every part line, whoever paid; it comes off before the split. */
   partsCents: z.int().min(0),
@@ -1573,8 +1582,9 @@ export const settleUpJobSchema = z.object({
   /** null: the job has no close (a move of a job not closed, never in V0). */
   closedAt: z.iso.datetime().nullable(),
   paymentMethod: z.enum(paymentMethods).nullable(),
-  /** What the customer paid; null for a canceled job. */
+  /** The price before tax; null for a canceled job. */
   amountCents: z.int().nullable(),
+  taxCents: listedTax.describe("The tax on top of amountCents; null for a canceled job"),
 });
 export type SettleUpJob = z.infer<typeof settleUpJobSchema>;
 
@@ -1598,8 +1608,10 @@ export const getSettleUp = defineRoute({
       totals: z.object({
         /** Jobs done (not canceled) among its jobs. */
         jobsClosed: z.int().min(0),
-        /** Sum of amounts of its jobs. */
+        /** What the customers of its jobs paid, tax too. */
         collectedCents: z.int(),
+        /** The tax in collectedCents. */
+        taxCents: z.int().min(0).optional(),
         /** Parts the tech paid on its jobs, paid back to them before the split. */
         partsPaidBackCents: z.int(),
         /** The tech's share of its jobs. */

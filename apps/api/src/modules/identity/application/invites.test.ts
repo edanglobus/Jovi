@@ -343,3 +343,15 @@ describe("invite email: Terms and Privacy", () => {
     }
   });
 });
+
+// B722. Spec: agent-os/specs/2026-12-26-1300-customer-reply-address
+describe("The invite email has no reply address (B722)", () => {
+  it("Given an invite, when its email is sent, then it has no `replyTo`", async () => {
+    const { create, sent } = setup({ outcome: "created", invite: emailInvite, ...keyPro });
+
+    await create(OLIVE, emailRow);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toHaveProperty("replyTo");
+  });
+});

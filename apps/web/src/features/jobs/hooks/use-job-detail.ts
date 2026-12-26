@@ -12,6 +12,9 @@ export type JobDetailView =
   /** `readAt`: when it was read, to tell it from a newer row. */
   | { state: "ready"; job: JobDetail; readAt: number };
 
+/** No longer theirs to read, also while it is asked again: nothing of the job may show. */
+export const isRefused = (detail: JobDetailView) => detail.state !== "ready" && detail.refused;
+
 /** Under ["jobs"], so every jobs reload reads it again. */
 export const jobDetailKey = (businessId: string | null, jobId: string | null) =>
   ["jobs", "detail", businessId, jobId] as const;

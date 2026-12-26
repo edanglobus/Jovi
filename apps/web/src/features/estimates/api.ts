@@ -3,7 +3,6 @@
 import {
   type ApiResult,
   estimateCalls,
-  getBusinessDetails,
   getJobDetail,
   isGoneCode,
   type JobDetail,
@@ -35,18 +34,5 @@ export const jobQuery = (businessId: string, jobId: string) => ({
 export const estimateQuery = (businessId: string, jobId: string) => ({
   queryKey: ["jobs", "estimate", businessId, jobId] as const,
   queryFn: () => callsOf(businessId).readEstimate(jobId),
-  ...NOT_KEPT,
-});
-
-/** The rate a new estimate starts with (B487); null: none saved, or not theirs to read. */
-async function readTaxRate(businessId: string): Promise<number | null> {
-  const answer = await getApi().call(getBusinessDetails, { params: { businessId } });
-  return isRefused(answer) ? null : (valueOrThrow(answer).business.taxBasisPoints ?? null);
-}
-
-/** Not under "jobs": a job action never changes it. */
-export const taxRateQuery = (businessId: string) => ({
-  queryKey: ["estimates", "tax-rate", businessId] as const,
-  queryFn: () => readTaxRate(businessId),
   ...NOT_KEPT,
 });

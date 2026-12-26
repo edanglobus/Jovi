@@ -181,7 +181,7 @@ select is(
   (select array[s.answer, pg_temp.page(3, pg_temp.first(3)) ->> 'outcome', e.status, j.quoted_price_cents::text]
      from steps s, jobs.estimates e, jobs.jobs j
     where s.name = 'decided' and e.id = pg_temp.est(3) and j.id = pg_temp.job(3)),
-  array['decided', 'closed', 'approved', '9743'],
+  array['decided', 'closed', 'approved', '9000'],
   'Given an estimate approved by link, when the email is corrected, then the link is closed, and the decision and the job''s price stay'
 );
 

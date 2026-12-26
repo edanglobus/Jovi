@@ -4,7 +4,6 @@ import {
   type AddressForm,
   type BusinessAddress,
   type BusinessDetails,
-  basisPointsOfText,
   DEFAULT_LOCALE,
   DEFAULT_SETTLE_UP_WEEKDAY,
   formatDay,
@@ -12,6 +11,7 @@ import {
   isBusinessPhone,
   missingAddressFields,
   nextSettleUpOn,
+  taxRateOfText,
   US_ZONES,
   WEEK_MONDAY_FIRST,
   weekdayName,
@@ -27,13 +27,9 @@ export const checkName = (name: string): FieldErrors =>
 export const checkPhone = (phone: string): FieldErrors =>
   isBusinessPhone(phone) ? {} : { phone: "settings.phone.wrong" };
 
-/** "8.25%" -> 825; blank, or only the "%" left, -> null (none); not a rate -> undefined. */
-export const taxRateOf = (typed: string): number | null | undefined =>
-  /^\s*%?\s*$/.test(typed) ? null : basisPointsOfText(typed);
-
 /** Blank is right: it clears the rate. */
 export const checkTaxRate = (typed: string): FieldErrors =>
-  taxRateOf(typed) === undefined ? { taxBasisPoints: "priced.problem.tax" } : {};
+  taxRateOfText(typed) === undefined ? { taxBasisPoints: "priced.problem.tax" } : {};
 
 /** "1910 Greenville Ave, Dallas, TX 75206": the saved address on one line. */
 export function addressLine(address: BusinessAddress): string {

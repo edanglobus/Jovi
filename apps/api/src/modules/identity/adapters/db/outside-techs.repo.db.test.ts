@@ -85,3 +85,88 @@ describe("the door for B653", () => {
     }
   });
 });
+
+// B714. Spec: agent-os/specs/2026-12-26-1130-outside-techs-erased
+describe("the timer of closed businesses", () => {
+  // Two businesses closed 40 and 31 days ago, each with one outside tech.
+  const twoClosed = async (db: Awaited<ReturnType<typeof startTestDb>>) => {
+    const save = async (name: string, phone: string, daysAgo: number) => {
+      const businessId = randomUUID();
+      await db.admin`
+        insert into identity.businesses (id, name, time_zone, default_tech_percent)
+        values (${businessId}, 'Key Pro', 'America/Chicago', 40)`;
+      const [row] = await db.admin`
+        select identity.outside_tech_to_send(${businessId}, null, ${name}, ${phone}, null) ->> 'tech_id' as id`;
+      await db.admin`
+        select identity.close_business(${businessId}, null, now() - make_interval(days => ${daysAgo}))`;
+      return { businessId, techId: row?.id as string };
+    };
+    return [
+      await save("Otis", "+15125557101", 40),
+      await save("Nell", "+15125557102", 31),
+    ] as const;
+  };
+  const names = async (db: Awaited<ReturnType<typeof startTestDb>>) =>
+    (await db.admin`select name from identity.outside_techs order by created_at, id`).map(
+      (row) => row.name,
+    );
+
+  it("Given a business is being opened again and that is not committed, when the timer runs, then it does not wait, skips that business and the name stays, also after the commit", async () => {
+    const db = await startTestDb();
+    try {
+      const [opened] = await twoClosed(db);
+      const run = async () => {
+        const [row] = await db.admin.begin(async (tx) => {
+          // A timer that waits for the other session fails here.
+          await tx`set local lock_timeout = '2s'`;
+          return tx`select identity.erase_closed_outside_techs(500) as erased`;
+        });
+        return row?.erased;
+      };
+
+      const during = await db.admin.begin(async (tx) => {
+        await tx`update identity.businesses set deleted_at = null where id = ${opened.businessId}`;
+        return { erased: await run(), names: await names(db) };
+      });
+
+      expect(during).toEqual({ erased: 1, names: ["Otis", null] });
+      expect({ erased: await run(), names: await names(db) }).toEqual({
+        erased: 0,
+        names: ["Otis", null],
+      });
+    } finally {
+      await db.stop();
+    }
+  });
+
+  it("Given the erase of one person fails, when the timer runs, then a warning has the ids and the SQLSTATE, and no name or phone", async () => {
+    const db = await startTestDb();
+    const warnings: string[] = [];
+    // biome-ignore lint/style/noProcessEnv: test code; startTestDb has checked this url is local
+    const timer = postgres(process.env.TEST_DATABASE_URL as string, {
+      database: db.name,
+      max: 1,
+      prepare: false,
+      onnotice: (notice) => warnings.push(`${notice.severity}: ${notice.message}`),
+    });
+    try {
+      const [failing] = await twoClosed(db);
+      await db.admin`
+        alter table identity.outside_techs
+          add constraint keep_otis check (user_id <> ${db.admin.unsafe(`'${failing.techId}'`)} or name is not null)`;
+
+      const [row] = await timer`select identity.erase_closed_outside_techs(500) as erased`;
+
+      expect({ erased: row?.erased, names: await names(db) }).toEqual({
+        erased: 1,
+        names: ["Otis", null],
+      });
+      expect(warnings).toEqual([
+        `WARNING: outside tech ${failing.techId} of closed business ${failing.businessId} was not erased: 23514`,
+      ]);
+    } finally {
+      await timer.end({ timeout: 5 });
+      await db.stop();
+    }
+  });
+});

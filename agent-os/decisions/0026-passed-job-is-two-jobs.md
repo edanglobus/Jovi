@@ -1,6 +1,6 @@
 # 0026 A job passed to another business is two jobs with one balance
 
-Status: proposed
+Status: accepted (Edan, 2026-12-26, with spec 2026-12-26-1000-pass-to-business)
 Date: 2026-12-26
 
 ## Context

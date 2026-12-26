@@ -129,6 +129,8 @@ export function fakeApi() {
     estimates: [] as Estimate[],
     jobStatus: "accepted" as JobDetail["status"],
     rate: 825 as number | null,
+    /** The job's own rate (B720). */
+    jobRate: null as number | null,
     email: EMAIL as string | null,
   };
   const tick = () => {
@@ -171,6 +173,7 @@ export function fakeApi() {
       good({
         job: {
           ...jobParts,
+          taxBasisPoints: world.jobRate,
           status: world.jobStatus,
           jobType: {
             name: "Lock change",
@@ -200,6 +203,7 @@ export function fakeApi() {
       good({
         job: {
           ...jobParts,
+          taxBasisPoints: world.jobRate,
           status: world.jobStatus,
           customerId: CUSTOMER,
           techId: seen.userId,

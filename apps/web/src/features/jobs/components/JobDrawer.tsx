@@ -22,7 +22,7 @@ import type { CloseJobView } from "../hooks/use-close-job";
 import type { ClosePhotoView } from "../hooks/use-close-photo";
 import type { CorrectionView } from "../hooks/use-correction";
 import type { EditJobView } from "../hooks/use-edit-job";
-import type { JobDetailView } from "../hooks/use-job-detail";
+import { isRefused, type JobDetailView } from "../hooks/use-job-detail";
 import type { ShareView } from "../hooks/use-job-share";
 import type { ResendView } from "../hooks/use-resend";
 import type { SendFreeView } from "../hooks/use-send-free";
@@ -85,6 +85,8 @@ export type JobDrawerProps = {
   back?: { label: string; onBack: () => void };
   /** Where the focus goes on closing when what opened the panel is gone. */
   returnTo?: () => HTMLElement | null;
+  /** The job is of a business that isn't the page's (B708); `name` null: not read. */
+  otherBusiness?: { id: string; name: string | null } | undefined;
   /** Opened from its customer: Details don't link to them, Back does that. */
   isFromCustomer?: boolean;
   onClose: () => void;
@@ -150,11 +152,14 @@ function footerProps(props: OpenJob, toSend: string[], sending: boolean) {
 
 type FormView = Pick<DrawerProps, "subject" | "title" | "back" | "footer" | "children">;
 
-/** The form open in the job's place; null while the job itself shows. */
+/** The form open in the job's place; null while the job itself shows. Of a refused job only a close stays. */
 function openForm(props: OpenJob, now: Date): FormView | null {
   const { job, detail, edit, resend, correction, close, timeZone, userId = null } = props;
   const ready = detail.state === "ready" ? detail.job : null;
-  const toJob = t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number });
+  const refused = isRefused(detail);
+  const toJob = refused
+    ? t("jobs.close.back")
+    : t("jobs.rowTitle", { type: panelTitle(job, ready), number: job.number });
   if (edit?.open) {
     return {
       subject: `${job.id} edit`,
@@ -163,7 +168,7 @@ function openForm(props: OpenJob, now: Date): FormView | null {
       children: <EditJobForm edit={edit} timeZone={timeZone} userId={userId} />,
     };
   }
-  if (resend?.open) {
+  if (resend?.open && !refused) {
     const { openOffers = [], declinedTechIds = [] } = ready ?? {};
     const picking = { resend, openOffers, declinedTechIds, userId, now };
     return {
@@ -173,7 +178,7 @@ function openForm(props: OpenJob, now: Date): FormView | null {
       children: <ResendForm {...picking} />,
     };
   }
-  if (correction.shown && correction.open) {
+  if (correction.shown && correction.open && !refused) {
     return {
       subject: `${job.id} correction`,
       title: t("jobs.correct.title"),
@@ -198,14 +203,23 @@ function openForm(props: OpenJob, now: Date): FormView | null {
   return null;
 }
 
+/** What the panel says above the job; nothing of a refused one. */
+function jobHead({ job, detail, timeZone, otherBusiness }: OpenJob, now: Date) {
+  if (isRefused(detail)) return { title: t("jobs.linked.failed") };
+  const ready = detail.state === "ready" ? detail.job : null;
+  return {
+    title: panelTitle(job, ready),
+    eyebrow: <Status job={job} />,
+    facts: panelFacts(job, ready, timeZone, now, otherBusiness?.name),
+    links: ready?.customer ? <ContactLinks {...ready.customer} /> : null,
+  };
+}
+
 function OpenJobPanel(props: OpenJob) {
-  const { job, detail, correction, choose, cancel, edit, close, closePhoto, timeZone } = props;
-  const { userId = null } = props;
+  const { job, detail, choose, edit, close } = props;
   const now = useNow();
   const { techs, toSend } = techsOf(props, now);
   const sending = (choose?.sending ?? false) || (props.sendFree?.sending ?? false);
-  const ready = detail.state === "ready" ? detail.job : null;
-  const { status, techId, techName } = ready ?? job;
   const shared = {
     open: true,
     closeLabel: t("ui.close"),
@@ -228,30 +242,35 @@ function OpenJobPanel(props: OpenJob) {
           modal={false}
           subject={job.id}
           back={props.back}
-          title={panelTitle(job, ready)}
-          eyebrow={<Status job={job} />}
-          facts={panelFacts(job, ready, timeZone, now)}
-          links={ready?.customer ? <ContactLinks {...ready.customer} /> : null}
+          {...jobHead(props, now)}
           {...footerProps(props, toSend, sending)}
         >
           <Body {...props} techs={techs} sending={sending} now={now} />
         </Drawer>
       )}
-      {choose ? <TechBusyCheck choose={choose} /> : null}
-      {edit?.open ? <EditBusyCheck edit={edit} timeZone={timeZone} /> : null}
-      <PhotoOverlay job={job} closePhoto={closePhoto} timeZone={timeZone} />
-      <PartsChecks correction={correction} close={close} />
-      {cancel ? (
-        <CancelDialog cancel={cancel} line={cancelLine({ status, techId, techName }, userId)} />
+      {isRefused(detail) ? null : <JobChecks {...props} />}
+      {close?.asking ? (
+        <PartsConfirmDialog
+          body={close.changed ?? t("jobs.close.partsCostMore")}
+          anyway={t("jobs.close.anyway")}
+          disabled={!close.canSend}
+          onCancel={close.onKeepForm}
+          onAnyway={close.onCloseAnyway}
+        />
       ) : null}
     </>
   );
 }
 
-/** "Are you sure?" when the parts cost more than the job: a correction (B267) or a close (B321). */
-function PartsChecks({ correction, close }: Pick<JobDrawerProps, "correction" | "close">) {
+/** What lies over the panel and says something of the job: its tech, amount, type or photo. */
+function JobChecks(props: OpenJob) {
+  const { job, detail, correction, choose, cancel, edit, closePhoto, timeZone } = props;
+  const { status, techId, techName } = detail.state === "ready" ? detail.job : job;
   return (
     <>
+      {choose ? <TechBusyCheck choose={choose} /> : null}
+      {edit?.open ? <EditBusyCheck edit={edit} timeZone={timeZone} /> : null}
+      <PhotoOverlay job={job} closePhoto={closePhoto} timeZone={timeZone} />
       {correction.shown && correction.partsConfirm !== null ? (
         <PartsConfirmDialog
           body={`${t("jobs.correct.partsBody")} ${correction.partsConfirm}`}
@@ -261,13 +280,10 @@ function PartsChecks({ correction, close }: Pick<JobDrawerProps, "correction" | 
           onAnyway={correction.onConfirmParts}
         />
       ) : null}
-      {close?.asking ? (
-        <PartsConfirmDialog
-          body={close.changed ?? t("jobs.close.partsCostMore")}
-          anyway={t("jobs.close.anyway")}
-          disabled={!close.canSend}
-          onCancel={close.onKeepForm}
-          onAnyway={close.onCloseAnyway}
+      {cancel ? (
+        <CancelDialog
+          cancel={cancel}
+          line={cancelLine({ status, techId, techName }, props.userId ?? null)}
         />
       ) : null}
     </>
@@ -314,7 +330,12 @@ function Body({
   if (detail.state === "loading") return <LoadingState label={t("jobs.detail.loading")} />;
   if (detail.state === "error") {
     return (
-      <EmptyState title={t("jobs.detail.error")} body={t("jobs.detail.errorBody")}>
+      <EmptyState
+        // Refused: the panel's own title says it didn't open.
+        {...(detail.refused
+          ? { title: t("jobs.linked.failedBody") }
+          : { title: t("jobs.detail.error"), body: t("jobs.detail.errorBody") })}
+      >
         <Button size="sm" onClick={detail.onRetry}>
           {t("ui.error.retry")}
         </Button>

@@ -1,11 +1,12 @@
 // The next job on a tech's Today (B352, design/v4/ux-review/phone-tech-today.png) with its one main
 // button and Call, or the place where it will show (design/v4/empty-states/phone-tech-today.png). A
 // move goes as on the job page (use-job-work.ts); after On my way, directions open.
-import { Button, EmptyRow, FormNote, GroupCard, OutlineRows, StateCard } from "@jovi/ui";
+import { Button, EmptyRow, FormNote, GroupCard, OutlineRows } from "@jovi/ui";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Modal, Platform } from "react-native";
 import { t } from "../../../i18n";
+import { ReadNote } from "../../shell";
 import { useJobWork } from "../hooks/use-job-work";
 import type { useTechDay } from "../hooks/use-tech-day";
 import { closeRoute } from "../routes";
@@ -17,10 +18,10 @@ import { CardButtons, TodayCard } from "./TodayCard";
 
 export function NextJob({ day, problem, refetch }: ReturnType<typeof useTechDay>) {
   if (problem) {
-    const action = { label: problem.action, onPress: refetch };
-    return <StateCard inline tone="neutral" title={problem.title} action={action} />;
+    const retry = { label: problem.action, onPress: refetch };
+    return <ReadNote text={problem.title} retry={retry} />;
   }
-  if (!day) return <StateCard inline tone="neutral" title={t("techToday.loading")} />;
+  if (!day) return <ReadNote text={t("techToday.loading")} />;
   if (day.next) return <NextJobCard key={day.next.jobId} job={day.next} />;
   return (
     <GroupCard title={t("techToday.nextJob")}>

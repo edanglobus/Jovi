@@ -213,7 +213,8 @@ select is(
       'amount_cents', 15000, 'payment_method', 'cash', 'paid_to', 'tech', 'tech_percent', 35,
       'tech_name', 'Dani', 'business_name', 'Bright Home',
       'tech_share_cents', 6875, 'business_share_cents', 8125,
-      'parts_by_tech_cents', 2500, 'parts_by_business_cents', 0)),
+      'parts_by_tech_cents', 2500, 'parts_by_business_cents', 0,
+      'tax_basis_points', null, 'tax_cents', 0)),
   'Given a done job whose receipt email was sent, when the owner asks for its money, then receipt_sent_at is the time it was sent'
 );
 
@@ -224,7 +225,7 @@ select is(
     'tech_name', 'Dani', 'business_name', 'Bright Home',
     'tech_share_cents', 6875, 'business_share_cents', 8125,
     'parts_by_tech_cents', 2500, 'parts_by_business_cents', 0,
-    'receipt_sent_at', null)),
+    'receipt_sent_at', null, 'tax_basis_points', null, 'tax_cents', 0)),
   'Given a done job with no receipt sent, when the owner asks, then receipt_sent_at is null and the rest of the money is as before'
 );
 

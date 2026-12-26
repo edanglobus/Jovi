@@ -2,7 +2,7 @@ import type { HeldEstimate } from "@jovi/shared";
 import { type Estimate, estimateNumberText, isJobOpen, type JobDetail } from "@jovi/shared";
 import { Badge, Button, PageHeader } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { AppLink, Banner, ConflictBanner, LeaveCheck, useLeaveCheck } from "../../ui";
+import { Banner, ConflictBanner, JobsLink, LeaveCheck, useLeaveCheck } from "../../ui";
 import { STATUS_TONES } from "../estimates";
 import { type EstimateEditor, useEstimateEditor } from "../hooks/use-estimate-editor";
 import { EmailBanner } from "./EmailBanner";
@@ -42,12 +42,7 @@ export function EstimateScreen({
       <PageHeader
         eyebrow={
           <>
-            <AppLink
-              href="/jobs"
-              style={{ color: "var(--color-text-link)", textDecoration: "none" }}
-            >
-              {t("nav.jobs")}
-            </AppLink>
+            <JobsLink />
             {t("estimates.crumb", { number: job.number })}
           </>
         }

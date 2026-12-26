@@ -5,18 +5,24 @@ import {
   type HeldInvoice,
   type Invoice,
   type InvoiceAction,
+  isInvoiceCanceled,
+  isInvoiceErased,
   type JobDetail,
   type PaymentMethod,
   type SendWay,
   versionOnPage,
   versionsOf,
+  whyNoInvoice,
   withAnswer,
+  withoutVersion,
 } from "@jovi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { t } from "../../../i18n";
 import { downloadLink, useActionKeys, useOneAction } from "../../ui";
 import {
+  cancel,
+  createDraft,
   invoiceQuery,
   markPaid,
   newVersion,
@@ -26,13 +32,25 @@ import {
   sendDraft,
   undoPaid,
 } from "../api";
-import { checkProblem, type LineNotice, paidNotice, refusalText } from "../invoices";
+import {
+  type Arrived,
+  cancelOf,
+  checkProblem,
+  createRefusalText,
+  goneText,
+  type LineNotice,
+  paidNotice,
+  refusalText,
+} from "../invoices";
 import { useFocusBack } from "./use-focus-back";
 import { useInvoiceDraft } from "./use-invoice-draft";
 import { usePaidWay } from "./use-paid-way";
 
 /** The open check, with the invoice whose number and total it shows. */
-export type InvoiceCheck = { kind: "pay" | "undo" | "send"; invoice: Invoice };
+export type InvoiceCheck = {
+  kind: "pay" | "undo" | "send" | "cancel" | "delete";
+  invoice: Invoice;
+};
 export type InvoiceNotice =
   | LineNotice
   /** Someone else saved the draft: the typed text stays until the person asks for the saved one. */
@@ -44,28 +62,31 @@ export function useInvoiceActions({
   job,
   held,
   current,
+  canSeeCustomer,
   canUndo,
   online,
   arrived,
+  onArrive,
 }: {
   businessId: string;
   job: JobDetail;
   held: HeldInvoice;
   current: Invoice;
-  /** Holds `job.change_amount_after_close`; display only. */
+  canSeeCustomer: boolean;
+  /** Holds `job.change_amount_after_close`, which canceling needs too; display only. */
   canUndo: boolean;
   online: boolean;
-  /** Create invoice was pressed right before: `line` is what to say about the invoice that shows. */
-  arrived: { line: string | null } | null;
+  /** Create invoice was pressed right before. */
+  arrived: Arrived | null;
+  /** The job may have no invoice now: the screen for that says how the action went. */
+  onArrive: (arrived: Arrived | null) => void;
 }) {
   const client = useQueryClient();
   const query = invoiceQuery(businessId, job.id);
   const keys = useActionKeys();
   /** null: the job's current one, whichever that is after a read. */
   const [shownId, setShownId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<InvoiceNotice | null>(
-    arrived?.line ? { kind: "refused", line: arrived.line } : null,
-  );
+  const [notice, setNotice] = useState<InvoiceNotice | null>(arrived?.notice ?? null);
   const [check, setCheck] = useState<InvoiceCheck | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const draft = useInvoiceDraft(businessId, held);
@@ -77,13 +98,19 @@ export function useInvoiceActions({
     { jobCanceled: job.status === "canceled", canUndo },
   );
   const isEditing = actions.includes("save");
+  const cancelAs = cancelOf(shown, { canCancel: canUndo, hasNewer: newer !== null });
+  /** Only the job's current one, once canceled, makes room for a new invoice. */
+  const canCreate =
+    shown.id === current.id &&
+    isInvoiceCanceled(shown) &&
+    !isInvoiceErased(shown) &&
+    whyNoInvoice(job, canSeeCustomer) === null;
 
   const { busy, isAlive, isRunning, run, runAgain } = useOneAction({
     online,
     onStart: () => {
       if (!check) focus.remember();
-      setNotice(null);
-      setProblem(null);
+      forget();
     },
     onError: explain,
   });
@@ -98,11 +125,11 @@ export function useInvoiceActions({
 
   async function explain(code: string | null, action: () => Promise<void>) {
     const refused = refusalText(code);
-    if (refused !== null) {
-      await refuse(refused);
-      // Nothing can save what was typed on this draft now.
-      if (isEditing && isAlive()) draft.drop();
-      return;
+    if (refused !== null) return refuseAction(refused, code);
+    if (code === "invoice_exists") {
+      // Create invoice, after someone else did.
+      setShownId(null);
+      return refuse(createRefusalText(code) ?? "");
     }
     // An open check stays open: its Confirm is the way to try again.
     if (check) return setProblem(checkProblem(code));
@@ -118,10 +145,33 @@ export function useInvoiceActions({
   /** The invoice, the job and the lists behind them; a failed read shows on the page by itself. */
   const readAgain = () => client.invalidateQueries({ queryKey: ["jobs"] });
 
+  /** A new action: how the last one went is old news, also on the screen for no invoice. */
+  function forget() {
+    setNotice(null);
+    setProblem(null);
+    onArrive(null);
+  }
+
+  async function refuseAction(line: string, code: string | null) {
+    if (code === "invoice_changed" && draft.typedNow()) {
+      // Someone else saved the draft: what is typed on it stays, beside the way to the saved one.
+      return refuse(line, code, { kind: "conflict" });
+    }
+    await refuse(line, code);
+    // Nothing can save what was typed on this draft now.
+    if (isEditing && isAlive()) draft.drop();
+  }
+
   /** Says why nothing happened, and reads all again. */
-  async function refuse(line: string) {
+  async function refuse(
+    line: string,
+    code: string | null = null,
+    said: InvoiceNotice = { kind: "refused", line },
+  ) {
     setCheck(null);
-    setNotice({ kind: "refused", line });
+    setNotice(said);
+    // The read may find that the job has no invoice any more.
+    onArrive({ notice: { kind: "refused", line: goneText(code) ?? line } });
     await readAgain();
   }
 
@@ -137,7 +187,7 @@ export function useInvoiceActions({
   }
 
   /** Shows a write's answer, then reads again: it may have changed another version too. */
-  async function finish(answer: Invoice, said: InvoiceNotice) {
+  async function finish(answer: Invoice, said: InvoiceNotice | null) {
     await show(answer);
     if (!isAlive()) return;
     setCheck(null);
@@ -145,7 +195,7 @@ export function useInvoiceActions({
     await readAgain();
   }
 
-  const done = (line: string): InvoiceNotice => ({ kind: "done", line });
+  const done = (line: string): LineNotice => ({ kind: "done", line });
 
   /**
    * `updatedAt` in a key's action: Try again and an open check hold the invoice as it was pressed, so
@@ -201,6 +251,47 @@ export function useInvoiceActions({
     await finish(answer, done(t("invoices.undone", { number: answer.number })));
   };
 
+  /** The page shows what is left: the version the draft fixed, an older canceled invoice, or none. */
+  const showWithout = async (gone: Invoice) => {
+    const line = done(t("invoices.draftDeleted"));
+    const left = withoutVersion(held, gone.id);
+    const [older] = gone.canceledInvoices ?? [];
+    // Not read yet, so "no invoice yet" would show for a moment. A failed read shows by itself.
+    const unread =
+      left.current === null && older
+        ? await readVersion(businessId, older.id).catch(() => null)
+        : null;
+    await client.cancelQueries({ queryKey: query.queryKey });
+    if (!isAlive()) return;
+    if (draft.base?.id === gone.id) draft.drop();
+    setCheck(null);
+    setShownId(null);
+    setNotice(line);
+    onArrive({ notice: line });
+    client.setQueryData<HeldInvoice | null>(
+      query.queryKey,
+      unread ? { current: unread, others: [] } : left,
+    );
+    await readAgain();
+  };
+
+  /** Cancels the invoice, or deletes the draft, as the check showed it. */
+  const confirmCancel = async (invoice: Invoice) => {
+    const answer = await keys.withKey(actionOver("cancel", invoice), (idempotencyKey) =>
+      cancel({ businessId, idempotencyKey }, invoice),
+    );
+    if (answer === null) return showWithout(invoice);
+    await finish(answer, done(t("invoices.canceled", { number: answer.number })));
+  };
+
+  /** A new invoice after a canceled one, with its own number. */
+  const create = async () => {
+    const answer = await keys.withKey(["create", current.id], (idempotencyKey) =>
+      createDraft({ businessId, jobId: job.id, idempotencyKey }),
+    );
+    await finish(answer, null);
+  };
+
   /** Saves what is typed; null when it was not saved, and the page says why. */
   const save = async (): Promise<Invoice | null> => {
     const saved = await draft.save(isAlive, show);
@@ -212,7 +303,7 @@ export function useInvoiceActions({
   /** Someone else changed the draft and nothing is typed on it: it shows as it is now. */
   const showChanged = async (now: Invoice) => {
     await show(now);
-    if (isAlive()) await refuse(t("invoices.refused.changed"));
+    if (isAlive()) await refuse(t("invoices.refused.changed"), "invoice_changed");
   };
 
   const askSend = async () => {
@@ -254,9 +345,10 @@ export function useInvoiceActions({
         versionsOf(held).find((one) => one.id === id) ?? (await readVersion(businessId, id)),
       );
     } catch (error) {
-      const refused = refusalText(codeOf(error));
+      const code = codeOf(error);
+      const refused = refusalText(code);
       if (refused === null) throw error;
-      if (isAlive()) await refuse(refused);
+      if (isAlive()) await refuse(refused, code);
     }
   };
 
@@ -267,8 +359,7 @@ export function useInvoiceActions({
 
   const ask = (kind: InvoiceCheck["kind"]) => () => {
     focus.remember();
-    setNotice(null);
-    setProblem(null);
+    forget();
     startAgain();
     setCheck({ kind, invoice: shown });
   };
@@ -288,6 +379,8 @@ export function useInvoiceActions({
   return {
     root: focus.root,
     shown,
+    /** The job's invoice now, whichever one shows. */
+    current,
     newer,
     isEditing,
     /** The draft's form, as `PricedFields`. */
@@ -313,6 +406,12 @@ export function useInvoiceActions({
     actions,
     onAction,
     canAct: online && !busy,
+    /** How the version that shows can go; null: it can't, or not by this person. */
+    cancelAs,
+    onCancel: () => {
+      if (cancelAs) ask(cancelAs)();
+    },
+    onCreate: canCreate ? () => run(create) : null,
     /** Shows another version; one not read yet is read first. */
     onSee: (id: string) => run(() => see(id)),
     notice,
@@ -320,8 +419,15 @@ export function useInvoiceActions({
       ...check,
       way,
       problem,
+      hasUnsaved: canSaveTyped,
       busy,
-      canConfirm: !busy && online && (check.kind === "undo" || way !== null),
+      canConfirm:
+        !busy &&
+        online &&
+        (way !== null ||
+          check.kind === "undo" ||
+          check.kind === "cancel" ||
+          check.kind === "delete"),
       onWay,
       onCancel: () => {
         // An answer on its way decides what shows.
@@ -330,6 +436,7 @@ export function useInvoiceActions({
       onConfirm: () => {
         const { kind, invoice } = check;
         if (kind === "undo") run(() => confirmUndo(invoice));
+        else if (kind === "cancel" || kind === "delete") run(() => confirmCancel(invoice));
         else if (way === null) return;
         else if (kind === "send") run(() => confirmSend(invoice, way));
         else if (way !== "not_paid") run(() => confirmPaid(invoice, way));

@@ -44,6 +44,7 @@ const savedJob = {
   scheduled_at: null,
   urgent: false,
   quoted_price_cents: null,
+  tax_basis_points: null,
   lead_source: null,
   notes: null,
   custom_fields: { car_make: "Honda" },
@@ -60,19 +61,26 @@ interface Options {
   /** The database refuses the live right check. */
   refused?: boolean;
   maps?: MapsProvider;
+  /** What billing.take answers (B678). Not set: taken. */
+  take?: () => string;
+  /** The pick this person already read (B226). */
+  pick?: Record<string, unknown>;
 }
 
 function setup(options: Options = {}) {
   const maps = options.maps ?? createFakeMapsProvider();
   const answers: [name: string, rows: unknown[]][] = [
     ["job_id_state", [{ state: "free" }]],
-    ["picked_place", [{ pick: null }]],
+    ["picked_place", [{ pick: options.pick ?? null }]],
     ["check_job_create", [{ check_job_create: null }]],
     ["add_own_job", [{ answer: options.added ?? { outcome: "created", job: savedJob } }]],
     ["undo_own_job", [{ answer: options.undone ?? { outcome: "undone" } }]],
   ];
   const db = createFakeDb((text, params) => {
     if (options.refused && /add_own_job|undo_own_job/.test(text)) throw dbRefused();
+    if (text.includes("billing.take")) {
+      return [{ answer: { outcome: options.take?.() ?? "taken" } }];
+    }
     if (text.includes("job_type_for_job")) {
       if (params[1] !== TYPE) return [{ answer: { outcome: "not_found" } }];
       const fields = [{ key: "car_make", label: "Car make", type: "text", required: true }];
@@ -331,5 +339,58 @@ describe("POST /v1/own-jobs/{jobId}/undo", () => {
     await refused(await off.undo(), 403, "permission_denied");
 
     expect(error.message).toBe("Not found");
+  });
+});
+
+// Spec: agent-os/specs/2026-12-25-2350-paid-features/b678.md (A job never stops)
+describe("a job when address search is off (B678)", () => {
+  /** The fake maps, keeping each paid lookup. */
+  function countingMaps() {
+    const maps = createFakeMapsProvider();
+    const resolved: string[] = [];
+    const resolve: MapsProvider["resolve"] = async (input) => {
+      resolved.push(input.placeId);
+      return maps.resolve(input);
+    };
+    return { ...maps, resolve, resolved };
+  }
+  const fails = () => {
+    throw new Error("connection lost");
+  };
+
+  it.each([
+    ["no address searches left", () => "limit_reached"],
+    ["address search paused", () => "paused"],
+    ["a business with no address search", () => "not_in_plan"],
+    ["a check that fails", fails],
+  ])(
+    "Given %s, when a job is saved with a picked place, then it saves with the address as typed",
+    async (_name, take) => {
+      const maps = countingMaps();
+      const { add, callsTo } = setup({ maps, take });
+
+      const response = await add({ placeId: PICKED });
+
+      expect(response.status, await response.clone().text()).toBe(201);
+      expect(maps.resolved).toEqual([]);
+      const saved = callsTo("add_own_job")[0]?.params;
+      expect(saved).toContain("1 Main St");
+      expect(JSON.stringify(saved)).not.toContain("Brooklyn");
+    },
+  );
+
+  it("Given a pick this person already read, when the job is saved, then its place is kept and the check is not asked", async () => {
+    const pick = { lat: 40.6635, lng: -73.9826, city: "Brooklyn", postal_code: "11215" };
+    const read = setup({ maps: countingMaps(), pick });
+    const notRead = setup({ maps: countingMaps() });
+
+    await read.add({ placeId: PICKED });
+    await notRead.add({ placeId: PICKED });
+
+    expect(JSON.stringify(read.callsTo("add_own_job")[0]?.params)).toContain("Brooklyn");
+    expect(read.callsTo("billing.take")).toEqual([]);
+    expect(notRead.callsTo("billing.take").map((call) => [call.userId, call.params[0]])).toEqual([
+      [ANN, BUSINESS],
+    ]);
   });
 });

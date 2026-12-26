@@ -45,6 +45,7 @@ const booked = (
 ) => ({
   day: n,
   quoted_price_cents: price,
+  tax_basis_points: null,
   job_percent: percents.job ?? null,
   job_type_percent: percents.jobType ?? null,
   tech_percent: percents.tech ?? null,
@@ -86,6 +87,8 @@ const december = {
   tech_percent: 35 as number | null,
   business_percent: 40 as number | null,
   tech_owns: false,
+  tax_basis_points: null,
+  tech_shares_tax: false,
   days: [day(5, 14350, 2), day(17, 0, 0, 1), day(18, 30150, 3)],
   // The whole month before.
   before_days: [day(10, 10000, 1, 1), day(25, 4000, 1)],
@@ -672,5 +675,30 @@ describe("GET /v1/insights/own-month and own-week: permissions, privacy and inpu
       [400, "validation_failed", ["month"]],
       [400, "validation_failed", ["day"]],
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top/b721.md (B721).
+describe("GET /v1/insights/own-month: expected with tax", () => {
+  const addedBy = async (basisPoints: number | null, techSharesTax: boolean) => {
+    const row = {
+      ...booked(28, 10000, { tech: 40 }),
+      tax_basis_points: basisPoints,
+      tech_shares_tax: techSharesTax,
+    };
+    const { expected, numbers } = await readMonth({ ...december, booked: [row] });
+    return (expected?.earningsCents ?? 0) - numbers.earningsCents;
+  };
+
+  it("R20. Given a business that splits the tax and a booked $100 job at 8%, tech 40%, then the tech's forecast adds $43.20", async () => {
+    const added = await addedBy(800, true);
+
+    expect(added).toBe(4320);
+  });
+
+  it("R21. Given a business that keeps the tax, or a booked job with no rate, then the tech's forecast is as before", async () => {
+    const added = [await addedBy(800, false), await addedBy(null, true)];
+
+    expect(added).toEqual([4000, 4000]);
   });
 });

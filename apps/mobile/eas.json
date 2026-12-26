@@ -38,7 +38,7 @@
   },
   "submit": {
     "testflight": {
-      "ios": { "bundleIdentifier": "app.jovi.mobile.dev" }
+      "ios": { "bundleIdentifier": "app.jovi.mobile.dev", "ascAppId": "6852458435" }
     },
     "production": {}
   }

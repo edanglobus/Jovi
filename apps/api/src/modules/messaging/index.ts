@@ -27,6 +27,7 @@ import { createPushTicketsRepo } from "./adapters/db/push-receipts.repo";
 import { createPushDevices, createPushTokensRepo } from "./adapters/db/push-tokens.repo";
 import { createReceiptRepo } from "./adapters/db/receipt.repo";
 import { createReceiptAsksRepo } from "./adapters/db/receipt-asks.repo";
+import { createReplyAddress } from "./adapters/db/reply-address";
 import { createReviewRequestRepo } from "./adapters/db/review-request.repo";
 import { createStuckJobRepo } from "./adapters/db/stuck-job.repo";
 import { type EstimatePageDeps, mountEstimatePage } from "./adapters/http/estimate.page";
@@ -35,6 +36,7 @@ import { mountPushTokenRoutes } from "./adapters/http/push-tokens.routes";
 import { mountReceiptPage, type ReceiptPageDeps } from "./adapters/http/receipt.page";
 import { mountSendReceiptRoute } from "./adapters/http/send-receipt.routes";
 import { mountUnsubscribePages, type UnsubscribePageDeps } from "./adapters/http/unsubscribe.page";
+import { countAlreadySent } from "./application/already-sent";
 import { askReceipt } from "./application/ask-receipt";
 import {
   listNotifications,
@@ -155,6 +157,13 @@ export function createMessagingModule(deps: {
     logoUrl: deps.logoUrl,
   };
   const webAddress = realAddress(deps.emailLinks);
+  /** What every customer email needs. */
+  const customerEmails = {
+    ...deps,
+    email: countAlreadySent(deps.email, deps.logger),
+    replyAddress: createReplyAddress(deps.db, deps.logger),
+    webAddress,
+  };
   const readToken = (token: string) => readUnsubscribeToken(secret, token);
   const unsubscribeUrl = (businessId: string, email: string) =>
     `${publicApiUrl}/email/unsubscribe/${makeUnsubscribeToken(secret, businessId, email)}`;
@@ -177,28 +186,26 @@ export function createMessagingModule(deps: {
       unsubscribeUrl,
       webAddress,
       logoUrl: deps.logoUrl,
+      replyAddress: customerEmails.replyAddress,
     }),
     sendOnTheWay: sendOnTheWay({
       emails,
       unsubscribeUrl: stableUnsubscribeUrl,
-      webAddress,
-      ...deps,
+      ...customerEmails,
     }),
     sendReceipt: sendReceipt({
       receipts,
       unsubscribeUrl: stableUnsubscribeUrl,
-      webAddress,
       receiptUrl: (businessId, jobId, inbox) =>
         `${publicApiUrl}/r/${makeReceiptToken(secret, businessId, jobId, inbox)}`,
-      ...deps,
+      ...customerEmails,
     }),
     sendEstimateEmail: sendEstimateEmail({
       ...estimates,
       unsubscribeUrl: stableUnsubscribeUrl,
-      webAddress,
       estimateUrl: (businessId, estimateId, inbox) =>
         `${publicApiUrl}/e/${makeEstimateToken(secret, businessId, estimateId, inbox)}`,
-      ...deps,
+      ...customerEmails,
     }),
     settleFailedEstimateEmail: settleFailedEstimateEmail({ ...estimates, logger: deps.logger }),
     estimatePage: estimatePage(estimates),
@@ -206,14 +213,12 @@ export function createMessagingModule(deps: {
     /** For the documents queue handler: the frozen invoice with its PDF (B410). */
     sendInvoiceEmail: sendInvoiceEmail({
       unsubscribeUrl: stableUnsubscribeUrl,
-      webAddress,
-      ...deps,
+      ...customerEmails,
     }),
     sendReviewRequest: sendReviewRequest({
       reviewRequests,
       unsubscribeUrl: stableUnsubscribeUrl,
-      webAddress,
-      ...deps,
+      ...customerEmails,
     }),
     alertStuckJob: alertStuckJob({ stuckJobs, logger: deps.logger }),
     tellJobAdded: tellJobAdded({ jobsAdded: createJobAddedRepo(deps.db), logger: deps.logger }),

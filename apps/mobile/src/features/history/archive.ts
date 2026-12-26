@@ -8,6 +8,7 @@ import {
   formatDay,
   type HistoryMonth,
   type HistoryMonths,
+  isGoneCode,
 } from "@jovi/shared";
 import { t } from "../../i18n";
 import { historyBusiness, wholeDollars } from "./history";
@@ -106,7 +107,7 @@ export function archiveState(query: {
   errorCode: string | null;
   offline: boolean;
 }): ArchiveState {
-  if (query.errorCode === "not_found") return "gone";
+  if (isGoneCode(query.errorCode)) return "gone";
   if (query.data) return query.data.months.some((m) => m.jobsDone > 0) ? "ready" : "empty";
   if (query.isPending) return "loading";
   return query.offline ? "offline" : "failed";

@@ -25,6 +25,9 @@ const callers: Record<string, Caller> = {
 const saved = {
   amount_cents: 42000,
   tech_share_cents: 12600,
+  tax_basis_points: null,
+  tax_cents: 0,
+  tech_shares_tax: false,
   business_share_cents: 29400,
   tech_percent: 35,
   paid_to: "tech",
@@ -41,8 +44,9 @@ function setup(view = saved) {
     }
     if (text.includes("claim_idempotency_key")) return [{ claim: { outcome: "new" } }];
     if (text.includes("correct_view")) {
-      const { tech_percent, paid_to, parts } = view;
-      return [{ answer: { outcome: "ready", tech_percent, paid_to, parts } }];
+      const { tech_percent, paid_to, parts, tax_basis_points, tech_shares_tax } = view;
+      const tax = { tax_basis_points, tech_shares_tax };
+      return [{ answer: { outcome: "ready", tech_percent, paid_to, ...tax, parts } }];
     }
     if (text.includes("correct_amount")) {
       const money = JSON.parse(String(params[2]));
@@ -102,6 +106,9 @@ describe("GET /v1/jobs/{jobId}/correction-preview", () => {
         paidTo: "tech",
         now: {
           amountCents: 42000,
+          taxBasisPoints: null,
+          taxCents: 0,
+          totalCents: 42000,
           techShareCents: 12600,
           businessShareCents: 29400,
           businessKeepsCents: 23400,
@@ -121,6 +128,9 @@ describe("GET /v1/jobs/{jobId}/correction-preview", () => {
     // 38000 - 6000 = 32000; Dani 35% = 11200; the business keeps the rest.
     const after = {
       amountCents: 38000,
+      taxBasisPoints: null,
+      taxCents: 0,
+      totalCents: 38000,
       techShareCents: 11200,
       businessShareCents: 26800,
       businessKeepsCents: 20800,
@@ -133,6 +143,7 @@ describe("GET /v1/jobs/{jobId}/correction-preview", () => {
       {
         amount_cents: 38000,
         tech_share_cents: 11200,
+        tax_basis_points: null,
         business_share_cents: 26800,
         balance_change_cents: -26800,
         reason: "Price fixed",
@@ -148,6 +159,9 @@ describe("GET /v1/jobs/{jobId}/correction-preview", () => {
     // 4000 - 6000 = -2000; Dani's 35% of the loss is -700.
     expect(((await response.json()) as { preview: { after: unknown } }).preview.after).toEqual({
       amountCents: 4000,
+      taxBasisPoints: null,
+      taxCents: 0,
+      totalCents: 4000,
       techShareCents: -700,
       businessShareCents: 4700,
       businessKeepsCents: -1300,

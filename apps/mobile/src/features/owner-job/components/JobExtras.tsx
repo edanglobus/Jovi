@@ -33,6 +33,16 @@ export function JobExtras({ businessId, view, onEdit }: Props) {
         keyboardType="decimal-pad"
         ltr
       />
+      <Input
+        label={t("priced.tax")}
+        placeholder={t("priced.noTax")}
+        value={extras.tax}
+        onChangeText={(tax) => onEdit({ tax })}
+        hint={t("newJob.tax.hint")}
+        error={fieldErrors.taxBasisPoints}
+        keyboardType="decimal-pad"
+        ltr
+      />
       {extras.notes === null ? null : (
         <Input
           label={t("newJob.notes")}
@@ -69,7 +79,7 @@ function Address(props: {
   onEdit: Props["onEdit"];
 }) {
   const { businessId, address, error, onEdit } = props;
-  const { rows, type, pick } = useAddressSuggestions({
+  const { rows, isOff, type, pick } = useAddressSuggestions({
     businessId,
     lastAddress: null,
     properties: [],
@@ -85,6 +95,7 @@ function Address(props: {
         label={t("newJob.address")}
         value={address}
         onChangeText={typeAddress}
+        {...(isOff && { hint: t("newJob.address.off") })}
         error={error}
         textContentType="fullStreetAddress"
       />

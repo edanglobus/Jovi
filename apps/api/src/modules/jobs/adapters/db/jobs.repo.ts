@@ -29,6 +29,7 @@ export const jobRow = z
     scheduled_at: utc.nullable(),
     urgent: z.boolean(),
     quoted_price_cents: z.int().nullable(),
+    tax_basis_points: z.int().nullable(),
     lead_source: z.enum(leadSources).nullable(),
     notes: z.string().nullable(),
     custom_fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
@@ -49,6 +50,7 @@ export const jobRow = z
       scheduledAt: j.scheduled_at,
       urgent: j.urgent,
       quotedPriceCents: j.quoted_price_cents,
+      taxBasisPoints: j.tax_basis_points,
       leadSource: j.lead_source,
       notes: j.notes,
       customFields: j.custom_fields,
@@ -159,6 +161,7 @@ const createParams = (job: NewJobRow) => [
   job.allowOpenJob,
   // Left out: the database takes the job type's length.
   job.durationMinutes ?? null,
+  job.taxBasisPoints ?? null,
 ];
 
 export function createJobsRepo(db: Db, logger: Pick<Logger, "warn">): JobsRepo {
@@ -185,7 +188,7 @@ export function createJobsRepo(db: Db, logger: Pick<Logger, "warn">): JobsRepo {
       db.asCaller(userId, async (query) => {
         // Sent as text: a string bound to a jsonb param is read as one JSON string, not an object.
         const [row] = await query<{ answer: unknown }>(
-          `select jobs.create_job($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::jsonb, $13, $14)
+          `select jobs.create_job($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::jsonb, $13, $14, $15)
              as answer`,
           createParams(job),
         );

@@ -22,6 +22,7 @@ export function useAddressSuggestions(input: {
 }) {
   const { businessId, properties, onPick } = input;
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const [isOff, setIsOff] = useState(false);
   const [typed, setTyped] = useState("");
   // The list shows while the owner types in the field, and hides after a pick.
   const [open, setOpen] = useState(false);
@@ -42,6 +43,7 @@ export function useAddressSuggestions(input: {
           ).address,
         newSessionToken: randomUUID,
         onSuggestions: setSuggestions,
+        onSearchOff: setIsOff,
       }),
     [businessId],
   );
@@ -50,6 +52,7 @@ export function useAddressSuggestions(input: {
       search.stop();
       // Another business: its search starts with the next letter.
       setSuggestions([]);
+      setIsOff(false);
     },
     [search],
   );
@@ -59,6 +62,8 @@ export function useAddressSuggestions(input: {
     : propertyRows(properties);
   return {
     rows,
+    /** Suggestions are off for now (B678). */
+    isOff,
     type: (text: string) => {
       setTyped(text);
       setOpen(true);

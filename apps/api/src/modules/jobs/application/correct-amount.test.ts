@@ -32,6 +32,9 @@ function fakeRepo(view: CorrectView, outcome: CorrectOutcome = { outcome: "corre
   return { corrections, writes };
 }
 
+/** Closed with no tax, in a business that keeps it (B718). */
+const noTax = { taxBasisPoints: null, techSharesTax: false };
+
 const input = (amountCents: number) => ({
   businessId: BUSINESS,
   jobId: JOB,
@@ -44,6 +47,7 @@ describe("correctJobAmount", () => {
     const { corrections, writes } = fakeRepo({
       techPercent: 35,
       paidTo: "tech",
+      ...noTax,
       parts: [{ costCents: 4000 as Cents, paidBy: "tech" }],
     });
     const result = await correctJobAmount({ corrections })(OLIVE, input(30000), once);
@@ -53,6 +57,8 @@ describe("correctJobAmount", () => {
     expect(writes).toEqual([
       {
         amountCents: 30000,
+        taxBasisPoints: null,
+        taxCents: 0,
         techShareCents: 13100,
         businessShareCents: 16900,
         balanceChangeCents: -16900,
@@ -61,7 +67,12 @@ describe("correctJobAmount", () => {
   });
 
   it("given a card job paid to the business, when it is corrected, then the move is the tech's share", async () => {
-    const { corrections, writes } = fakeRepo({ techPercent: 30, paidTo: "business", parts: [] });
+    const { corrections, writes } = fakeRepo({
+      techPercent: 30,
+      paidTo: "business",
+      ...noTax,
+      parts: [],
+    });
     await correctJobAmount({ corrections })(OLIVE, input(20000), once);
 
     expect(writes[0]).toMatchObject({ techShareCents: 6000, balanceChangeCents: 6000 });
@@ -74,7 +85,10 @@ describe("correctJobAmount", () => {
   ] as const)(
     "given the repo answers %s, when corrected, then the error is %s",
     async (outcome, error) => {
-      const { corrections } = fakeRepo({ techPercent: 30, paidTo: "tech", parts: [] }, { outcome });
+      const { corrections } = fakeRepo(
+        { techPercent: 30, paidTo: "tech", ...noTax, parts: [] },
+        { outcome },
+      );
       expect(await correctJobAmount({ corrections })(OLIVE, input(100), once)).toEqual({
         ok: false,
         error,
@@ -104,6 +118,7 @@ describe("correctJobAmount below the parts cost", () => {
   const techParts = (costCents: number): CorrectView => ({
     techPercent: 35,
     paidTo: "tech",
+    ...noTax,
     parts: [{ costCents: costCents as Cents, paidBy: "tech" }],
   });
   const confirmed = (amountCents: number) => ({
@@ -157,7 +172,12 @@ describe("correctJobAmount below the parts cost", () => {
   });
 
   it("Given a done job with no parts, when the owner corrects to 0 without a confirm, then it is saved", async () => {
-    const { corrections, writes } = deciding({ techPercent: 30, paidTo: "business", parts: [] });
+    const { corrections, writes } = deciding({
+      techPercent: 30,
+      paidTo: "business",
+      ...noTax,
+      parts: [],
+    });
 
     const result = await correctJobAmount({ corrections })(OLIVE, input(0), once);
 
@@ -170,6 +190,7 @@ describe("correctJobAmount below the parts cost", () => {
     const { corrections, writes } = deciding({
       techPercent: 35,
       paidTo: "tech",
+      ...noTax,
       parts: [
         { costCents: 2000 as Cents, paidBy: "tech" },
         { costCents: 2000 as Cents, paidBy: "business" },
@@ -190,5 +211,47 @@ describe("correctJobAmount below the parts cost", () => {
     const result = await correctJobAmount({ corrections })(OLIVE, input(100), once);
 
     expect(result).toEqual({ ok: false, error: "parts_above_amount_not_confirmed" });
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
+describe("correctJobAmount with tax", () => {
+  const taxed = (techSharesTax: boolean): CorrectView => ({
+    techPercent: 40,
+    paidTo: "tech",
+    parts: [],
+    taxBasisPoints: 800,
+    techSharesTax,
+  });
+  const write = async (view: CorrectView, change: { taxBasisPoints?: number | null }) => {
+    const { corrections, writes } = fakeRepo(view);
+    await correctJobAmount({ corrections })(OLIVE, { ...input(20000), ...change }, once);
+    return writes[0];
+  };
+
+  it("Given a correction of the amount, then the tax follows the rate it closed with; given another rate, then that one; null is no tax", async () => {
+    expect(await write(taxed(false), {})).toMatchObject({
+      taxBasisPoints: 800,
+      taxCents: 1600,
+      techShareCents: 8000,
+      balanceChangeCents: -13600,
+    });
+    expect(await write(taxed(false), { taxBasisPoints: 1000 })).toMatchObject({
+      taxCents: 2000,
+      balanceChangeCents: -14000,
+    });
+    expect(await write(taxed(false), { taxBasisPoints: null })).toMatchObject({
+      taxBasisPoints: null,
+      taxCents: 0,
+      balanceChangeCents: -12000,
+    });
+  });
+
+  it("Given a job closed while the business split the tax, then a correction splits it too", async () => {
+    expect(await write(taxed(true), {})).toMatchObject({
+      techShareCents: 8640,
+      businessShareCents: 11360,
+      balanceChangeCents: -12960,
+    });
   });
 });

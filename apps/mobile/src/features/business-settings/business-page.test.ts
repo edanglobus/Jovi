@@ -182,7 +182,10 @@ describe("The page", () => {
     expect(page.view).toMatchObject({ kind: "ready", title: NAME, offline: null, retry: null });
     expect(page.parts.map((part) => [part.title, part.rows.map((one) => one.label)])).toEqual([
       ["What customers see", ["Name and phone", "Address", "Google reviews"]],
-      ["Work and pay", ["Job types and prices", "Tech share", "Settle-up day"]],
+      [
+        "Work and pay",
+        ["Job types and prices", "Tech share", "Settle-up day", "Who keeps the tax"],
+      ],
       ["People", ["Team", "Invite a tech"]],
       ["Region", ["Time zone"]],
     ]);
@@ -245,6 +248,7 @@ describe("The page", () => {
       "Job types and prices": `/job-types/${A}`,
       "Tech share": `/business/${A}/share`,
       "Settle-up day": null,
+      "Who keeps the tax": `/business/${A}/tax`,
       Team: `/team/${A}`,
       "Invite a tech": `/team/invite/${A}`,
       "Time zone": `/business/${A}/time-zone`,

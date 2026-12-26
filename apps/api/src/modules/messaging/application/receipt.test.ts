@@ -80,6 +80,7 @@ const sendFacts = (change: Record<string, unknown> = {}) => ({
   number: 1042,
   title: "Lockout",
   amountCents: 37000,
+  taxCents: 0,
   closedAt: "2026-12-18T03:30:00+00:00",
   timeZone: "America/Chicago",
   ...change,
@@ -260,6 +261,9 @@ function setup({
   };
 }
 
+/** B722: the key ends in a digest of the customer's address. */
+const keyOfSend = (id: string) => new RegExp(`^receipt-${id}-[0-9a-f]{16}$`);
+
 const RECEIPT_PREFIX = `${PUBLIC_API_URL}/r/`;
 
 /** The receipt link in the text ("Your receipt: <link>"), or "" when there is none. */
@@ -412,7 +416,7 @@ describe("receipt email", () => {
     expect(marked("event_delivered")).toBe(1);
   });
 
-  it('Given the same JobDone delivered twice, when both sends go out, then both carry idempotencyKey "receipt-<eventId>" and the same text and html', async () => {
+  it('Given the same JobDone delivered twice, when both sends go out, then both carry idempotencyKey "receipt-<eventId>-<address digest>" and the same text and html', async () => {
     const { deliver, sent } = setup();
 
     await deliver();
@@ -420,8 +424,8 @@ describe("receipt email", () => {
 
     expect(sent).toHaveLength(2);
     expect(sent.map((message) => message.idempotencyKey)).toEqual([
-      `receipt-${EVENT}`,
-      `receipt-${EVENT}`,
+      expect.stringMatching(keyOfSend(EVENT)),
+      expect.stringMatching(keyOfSend(EVENT)),
     ]);
     expect(sent[1]?.text).toBe(sent[0]?.text);
     expect(sent[1]?.html).toBe(sent[0]?.html);
@@ -698,8 +702,8 @@ describe("The receipt sent mark (B319)", () => {
     expect(sent).toHaveLength(2);
     expect(markCalls()).toHaveLength(2);
     expect(sent.map((message) => message.idempotencyKey)).toEqual([
-      `receipt-${EVENT}`,
-      `receipt-${EVENT}`,
+      expect.stringMatching(keyOfSend(EVENT)),
+      expect.stringMatching(keyOfSend(EVENT)),
     ]);
     expect(marked("event_failed")).toBe(1);
     expect(marked("event_delivered")).toBe(0);
@@ -830,7 +834,7 @@ describe("A receipt the owner sent (B717)", () => {
 
     await bus.publish(asked());
 
-    expect(sent.map((one) => one.idempotencyKey)).toEqual([`receipt-${SEND}`]);
+    expect(sent.map((one) => one.idempotencyKey)).toEqual([expect.stringMatching(keyOfSend(SEND))]);
   });
 
   it("Given the email was removed or an invoice was emailed before it ran, then it is marked failed", async () => {
@@ -842,5 +846,17 @@ describe("A receipt the owner sent (B717)", () => {
       expect(sent).toEqual([]);
       expect(failures()).toEqual([["system", BUSINESS, JOB]]);
     }
+  });
+});
+
+// Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)
+describe("A receipt with tax", () => {
+  it("Given a taxed job, then the email says the total paid", async () => {
+    const { bus, sent } = setup({ facts: sendFacts({ taxCents: 3053 }) });
+
+    await bus.publish(jobDone());
+
+    expect(sent[0]?.text).toContain("$400.53 paid");
+    expect(sent[0]?.text).not.toContain("$370.00");
   });
 });

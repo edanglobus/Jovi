@@ -212,13 +212,13 @@ describe("a customer's job in the same panel", () => {
     await pressRow("Sarah Miller");
     await pressJob("Jobs", numbered(1043));
     await press(inDialog("Correct the amount"));
-    await fill("New amount", "150.00");
+    await fill("New price", "150.00");
 
     answer();
     await wait(60);
 
     expect(title()).toBe("Correct the amount");
-    expect(field("New amount")?.value).toBe("150.00");
+    expect(field("New price")?.value).toBe("150.00");
   });
 
   it("Given a correction on its way, when X is pressed and the same job is opened again, then its answer leaves the new form as typed and a failure says so there", async () => {
@@ -232,14 +232,14 @@ describe("a customer's job in the same panel", () => {
       await pressRow("Sarah Miller");
       await pressJob("Jobs", numbered(1042));
       await press(inDialog("Correct the amount"));
-      await fill("New amount", "150.00");
+      await fill("New price", "150.00");
 
       answer(late as never);
       await wait(60);
 
       seen.push({
         title: title(),
-        typed: field("New amount")?.value,
+        typed: field("New price")?.value,
         says: panelText().includes(`Couldn't correct Lockout · ${numbered(1042)}`),
       });
     }
@@ -358,15 +358,16 @@ describe("a customer's job in the same panel", () => {
     expect(shown()).toContain("The tech has another job then.");
   });
 
-  it("Given the open job answers 404, then the customer's name, phone and address leave its title and Details; Back still works", async () => {
+  it("Given the open job answers 404, then the job type and the customer's name, phone and address leave its panel; Back still works", async () => {
     world.fails.getJobDetail = "not_found";
     await openSarahsJob();
     const refused = { title: title(), text: panelText(), details: section("Details") };
 
     await press(back("Sarah Miller"));
 
-    expect(refused.title).toBe("Lockout");
-    expect(refused.text).toContain("The details didn't load");
+    expect(refused.title).toBe("This job didn't open");
+    expect(refused.text).toContain("It may be gone");
+    expect(refused.text).not.toContain("Lockout");
     expect(refused.text).not.toContain("201-4410");
     expect(refused.text).not.toContain("Oak St");
     expect(refused.details).toBeUndefined();
@@ -380,6 +381,6 @@ async function closeIt() {
   await startClose();
   await pick("Cash");
   await wait(400);
-  if (field("Customer paid")?.value !== "130.00") throw new Error("The quote is not filled in");
+  if (field("Price")?.value !== "130.00") throw new Error("The quote is not filled in");
   await press(closeButton());
 }

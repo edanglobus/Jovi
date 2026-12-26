@@ -239,9 +239,39 @@ another computer" commands above):
 Turn it off: `email_alert_on = false` in `terraform.tfvars`, copy it to the bucket, plan and apply (3 to
 change). For a few hours only: Monitoring > Alerting > Snooze. Another address: change `alert_email`, same steps.
 
+## Paid features: pause, raise, look (B679)
+
+Until the admin page is there (B683), by hand in the Supabase SQL editor of the right project. Always through the function: a plain `update` leaves no
+history. The reason is kept forever: start it with your initials, never write a customer in it. It works on the next call, no deploy.
+
+```sql
+-- Pause for everyone, and turn back on
+select billing.set_feature('address_search', 'AB: Google bill looks wrong', paused => true);
+select billing.set_feature('address_search', 'AB: fixed', paused => false);
+-- Another number a day for all businesses together. It stays until you change it again
+select billing.set_feature('address_search', 'AB: busy week', day_limit => 3000);
+
+-- Now: paused, number, used today, when it got full (UTC), cost today in dollars
+select f.key, f.paused_since, f.day_limit, d.used, d.full_at, round(d.used * f.cost_micros / 1000000.0, 2) as dollars
+  from billing.features f
+  left join billing.usage_days d on d.feature = f.key and d.day = (now() at time zone 'utc')::date
+ order by f.key;
+-- Who used the most this month
+select business_id, feature, used from billing.usage
+ where month = date_trunc('month', now() at time zone 'utc')::date order by used desc limit 10;
+-- History
+select changed_at, changed_by, what, before, after, reason from billing.admin_changes order by changed_at desc limit 20;
+```
+
+- The email "is paused until midnight UTC" came: run "Now" and "Who used the most". Normal use: raise the number. One business far above the others: leave it full and look why
+- One person far above the others meets their own number first: 100 new address searches a UTC day, in all their businesses (B734). No email comes
+- Turning the switch on does not lift a full day; only a higher number does
+- 1,000 more address searches cost at most about $40 a day
+- **Today only `address_search` asks the switch.** Pausing `texts`, `emails` or `photos` is saved but stops nothing until B687 and B684. To stop our emails now, use Resend
+
 ## Link tokens stay out of Google's request log (B534)
 
-Links in customer emails (estimate, receipt, logo, unsubscribe) need no login, and Cloud Run logs every full
+Links in customer emails (estimate, receipt, logo, unsubscribe) and the link of a job (`/j/`, B654) need no login, and Cloud Run logs every full
 URL. `bootstrap/logs.tf` leaves these requests out; the API's own line stays, without the token. It comes with
 the same plan and apply as the alert above, and does nothing before that. Older lines go after 30 days.
 
@@ -249,7 +279,7 @@ Check by hand on dev, a few minutes after the apply:
 
 1. Open `https://dev.servlex.app/e/test-token` about ten times (an error page is right)
 2. Logging > Logs Explorer, last hour: a search for `"test-token"` finds nothing, and
-   `jsonPayload.route="/e/:token"` finds the API's own lines
+   `jsonPayload.route="/e/:token"` finds the API's own lines. The same with `/j/test-token`
 3. Nobody can hide a call behind a link (PowerShell: write `curl.exe`):
    `curl --path-as-is -X POST https://dev.servlex.app/e/../auth/password-logins` (an error is right).
    Logs Explorer with `log_id("run.googleapis.com/requests")` shows Google's line for it
@@ -296,7 +326,7 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 
 | Job (Cloud Run)   | When (UTC)         | Folder and how long it is kept                                     |
 | ----------------- | ------------------ | ------------------------------------------------------------------ |
-| `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; prod only                                     |
+| `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; dev and prod                                  |
 | `backup-daily`    | 03:22              | `daily/` 80 days; once a month `monthly/` 7 years, everyone erased |
 | `backup-release`  | before a release   | `release/` 80 days                                                 |
 | `backup-files`    | 04:37              | `files/`: photos, receipts, logos, invoices; 75 days after mark    |
@@ -523,8 +553,11 @@ What each kind of build needs:
 - **TestFlight (`testflight`)**: the same account, no iPhone to register. From a computer, in `apps/mobile`:
   `eas build -p ios --profile testflight --auto-submit` (yes to the certificate, profile, push key and App Store
   Connect key). It makes the app record "Servlex Dev" too. Testers in an **internal** group (people added in Users
-  and Access, up to 100) need no Apple review; an **external** group does. A build works for 90 days. To let CI send
-  builds later, put the app's Apple ID number as `ascAppId` in `submit.testflight.ios`
+  and Access, up to 100) need no Apple review; an **external** group does. A build works for 90 days.
+  First sent on 2026-12-26 (`ascAppId` in `eas.json`). Later builds: Actions > EAS build, profile `testflight`, platform `ios`.
+  GitHub shows that button only once `eas-build.yml` is on `main`; until then, the command above on a computer
+- **What is uploaded**: the repository without the lines of `.easignore`. Expo reads that file instead of
+  `.gitignore`, so a new line in `.gitignore` goes there too (a test checks)
 - **iOS simulator**: no Apple account, but only on a Mac (not used yet)
 - **Store (production)**: Apple as above plus the app record in App Store Connect (TestFlight);
   Google Play Console account ($25 once, identity check can take days) with the app created

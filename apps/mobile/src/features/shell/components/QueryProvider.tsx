@@ -2,10 +2,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useSignedIn } from "../../auth";
+import { FRESH_READ_MS } from "../refused-lists";
 
 // One try more on failure; the API answers fast or not at all. Data is fresh for 30 s.
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+  defaultOptions: { queries: { retry: 1, staleTime: FRESH_READ_MS } },
 });
 
 export function QueryProvider({ children }: { children: ReactNode }) {

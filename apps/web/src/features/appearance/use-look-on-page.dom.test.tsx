@@ -2,7 +2,9 @@
 // whole web app. The first paint, before the app runs, is in use-look-on-page.test.ts.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A, OWNER_ACTIONS } from "../../../test/auth.fake";
+import { streetIn } from "../../../test/street-layout.fake";
 import {
+  background,
   close,
   LOGIN,
   type Load,
@@ -14,6 +16,7 @@ import {
   openSignedIn,
   PAGE_MS,
   shows,
+  words,
 } from "../../../test/whole-app.fake";
 // First load is slow: here, not in the first test's time (B362).
 import "../../router";
@@ -114,4 +117,62 @@ describe("The look on the page (B672)", () => {
       await becomes("light");
     },
   );
+});
+
+describe("The background on the page (B673)", () => {
+  function keeps(saved: string): Load {
+    const load = ownerWith("dark");
+    load.browser.local.setItem("jovi.background", saved);
+    return load;
+  }
+  const hasBackground = (expected: string) =>
+    vi.waitFor(() => expect(background()).toBe(expected), PAGE_MS);
+
+  it.each([
+    ["sand", "sand"],
+    ["beach", "clean"],
+  ])("Given `%s` is saved, when any page opens, then it is %s", async (saved, shown) => {
+    await openSignedIn("/settings/account", keeps(saved));
+
+    await shows("/settings/account", LOGIN.email);
+
+    expect([look(), background()]).toEqual(["dark", shown]);
+  });
+
+  it("Given Sage was chosen, when the person signs out and in again, then log in is Clean and the app is still Sage", async () => {
+    await openSignedIn("/settings/account", keeps("sage"));
+    await shows("/settings/account", LOGIN.email);
+    await hasBackground("sage");
+
+    await logOut();
+    await vi.waitFor(() => expect(location.pathname).toBe("/log-in"), PAGE_MS);
+    await hasBackground("clean");
+    await logIn();
+
+    await vi.waitFor(() => expect(location.pathname).toBe("/"), PAGE_MS);
+    await hasBackground("sage");
+  });
+
+  it("Given Sky and someone who is logged in, when terms opens, then it is Clean", async () => {
+    await openSignedIn("/terms", keeps("sky"));
+
+    await shows("/terms", "Terms");
+
+    await hasBackground("clean");
+  });
+
+  it("Given the street, when Today and then Jobs opens, then both have the street's colors and only Today has the picture", async () => {
+    await openSignedIn("/", keeps("street"));
+    await vi.waitFor(() => expect(streetIn()).toContain("sky-night"), PAGE_MS);
+    const onToday = background();
+
+    document.querySelector<HTMLAnchorElement>('nav a[href="/jobs"]')?.click();
+    await vi.waitFor(() => {
+      expect(location.pathname).toBe("/jobs");
+      expect(words(document.querySelector("h1"))).toBe("Jobs");
+    }, PAGE_MS);
+
+    expect([onToday, background()]).toEqual(["street", "street"]);
+    expect(streetIn()).toEqual([]);
+  });
 });

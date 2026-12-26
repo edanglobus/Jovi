@@ -6,14 +6,20 @@ export { type ActionKeys, actionKeys } from "./action-keys";
 export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export { addressWithNote, lacksStreetNumber } from "./address";
-// Which look the app shows, the same in both apps (B672).
+// Which look and background the app shows, the same in both apps (B672, B673).
 export {
+  BACKGROUND_CHOICES,
+  type BackgroundChoice,
+  backgroundChoiceOf,
+  DEFAULT_BACKGROUND_CHOICE,
   DEFAULT_LOOK_CHOICE,
   LOOK_CHOICES,
   type Look,
   type LookChoice,
   lookChoiceOf,
+  type StreetScene,
   shownLook,
+  streetScene,
 } from "./appearance";
 export {
   type AskCodeResult,
@@ -87,6 +93,8 @@ export {
   BUSINESS_NAME_MAX_LENGTH,
   isBusinessName,
   isBusinessPhone,
+  isOwners,
+  mayBeOwners,
   missingAddressFields,
   type NeededAddressField,
   PLACE_SEARCH_MIN_LENGTH,
@@ -307,8 +315,10 @@ export {
   isGoneCode,
   isRefused,
   orRefused,
+  pagesOrRefused,
   type Refused,
   refusedOf,
+  unlessRefused,
   valueOrThrow,
 } from "./contract/api-failure";
 export {
@@ -384,6 +394,21 @@ export {
   takeBackJob,
   techFreeAtSchema,
 } from "./contract/dispatch";
+export {
+  acceptJobLink,
+  declineJobLink,
+  dispatchPages,
+  type GiveBackReason,
+  giveBackJobLink,
+  giveBackReasons,
+  jobLinkDigitsFormSchema,
+  jobLinkGiveBackFormSchema,
+  jobLinkStatusFormSchema,
+  jobLinkTokenSchema,
+  moveJobLink,
+  showGiveBack,
+  showJobLink,
+} from "./contract/dispatch-pages";
 export {
   createEstimate,
   decideEstimateByHand,
@@ -537,6 +562,7 @@ export {
   webAccessSchema,
 } from "./contract/identity";
 export {
+  cancelInvoice,
   createInvoice,
   editInvoice,
   getInvoice,
@@ -958,6 +984,8 @@ export {
   lastDayOf,
   type OwnerInsightTools,
   ownerInsightWords,
+  type ReturningCustomerTools,
+  returningCustomerWords,
   runningChart,
 } from "./insights";
 // Join link for an invite (B103 web, B38 phone).
@@ -987,8 +1015,11 @@ export {
   type HeldInvoice,
   holdsInvoiceBody,
   type InvoiceAction,
+  type InvoiceLook,
   invoiceActions,
+  invoiceLook,
   invoiceRefusal,
+  isInvoiceCanceled,
   isInvoiceErased,
   newerOf,
   pdfSaysPaid,
@@ -997,6 +1028,7 @@ export {
   versionsOf,
   whyNoInvoice,
   withAnswer,
+  withoutVersion,
 } from "./invoice-rules";
 export {
   type InvoiceCalls,
@@ -1010,6 +1042,32 @@ export {
   jobEditExtraProblems,
   jobEditExtras,
 } from "./job-edit";
+// A job type's checks and its save (B582, moved down from the web).
+export {
+  type JobTypeLineCode,
+  type JobTypeLines,
+  linesOf,
+  nameLine,
+  percentOfText,
+  percentText,
+  priceLine,
+  priceText,
+  type SavedJobType,
+  type TypedJobType,
+  typedOf,
+} from "./job-type-rules";
+export {
+  ADDED_ICON,
+  ADDED_MINUTES,
+  isJobTypeChanged,
+  type JobTypeFailure,
+  type JobTypeSaveEnd,
+  type JobTypeSaveResult,
+  NOTHING_UNSURE,
+  saveJobType,
+  stopOffering,
+  type Unsure,
+} from "./job-type-save";
 // The Jobs table's page and group rules, the same on the web and the phone (B505).
 export {
   type JobsGroupKind,
@@ -1031,6 +1089,7 @@ export {
 } from "./jobs-to-settle";
 // Terms and Privacy (B325).
 export { LEGAL_DETAILS, LEGAL_PAGES, type LegalDetails, legalUrls } from "./legal";
+export { type MadeBusiness, makeBusiness, type NewBusiness } from "./make-business";
 export { directionsUrl } from "./maps";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 // New job's rules, the same on the phone and the web (B379).
@@ -1053,6 +1112,7 @@ export {
 } from "./new-job";
 export { onTheWayText } from "./on-the-way-text";
 export {
+  addressSearchOffError,
   featureOffError,
   hasFeature,
   type PaidFeature,
@@ -1135,6 +1195,7 @@ export {
   statusWord,
 } from "./status-words";
 export { isAlreadyStored } from "./storage-answer";
+export { taxOf, taxRateOfText, taxRateText } from "./tax";
 export { offDayText, offOn, offWithin } from "./time-off";
 export {
   colors,
@@ -1174,5 +1235,5 @@ export {
   waitsForTech,
   waitUntil,
 } from "./who-takes-it";
-// The time limit on one wait (B604, moved down from the web).
-export { withinLimit } from "./within-limit";
+// The time limit on one wait (B604, moved down from the web), and on a file upload (B696).
+export { stopAfter, uploadLimitMs, withinLimit } from "./within-limit";

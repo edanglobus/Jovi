@@ -6,6 +6,18 @@ export { addressForLimits, clientIp, UNKNOWN_IP } from "./client-ip";
 export { type AppEnv, requestContext } from "./context";
 export { mountDocs } from "./docs";
 export { createErrorHandler, notFoundHandler, toAppError } from "./errors";
+export {
+  answerPage,
+  businessHeader,
+  formValue,
+  htmlPage,
+  messageBody,
+  orDownPage,
+  type PageBusiness,
+  type PageStatus,
+  poweredBy,
+  seePage,
+} from "./public-page";
 export { type RateCapOptions, rateCap } from "./rate-cap";
 export { mountRoute, type RouteInput, toHonoPath } from "./route";
 export { accessTokenOf, type StorageLinkFailure, storageLinkError } from "./storage-link";

@@ -132,7 +132,7 @@ describe("on the way email on a real database (B128)", () => {
       to: "carla@example.com",
       subject: "Dani from Lock Pros is on the way",
       senderName: "Lock Pros",
-      idempotencyKey: `on-the-way-${event?.id}`,
+      idempotencyKey: expect.stringMatching(new RegExp(`^on-the-way-${event?.id}-[0-9a-f]{16}$`)),
     });
   });
 

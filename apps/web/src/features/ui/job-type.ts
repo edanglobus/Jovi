@@ -1,56 +1,53 @@
-// What setup and Settings, Job types both check on a job type (B475, from setup B285): the name, the
-// price range, a typed percent. The API checks it all again.
+// The words of a job type's checks and save, for setup and Settings, Job types (B475, B322). The rules are
+// shared: `job-type-rules.ts` and `job-type-save.ts` of `@jovi/shared` answer codes.
 import {
   type Cents,
-  centsOfText,
   formatMoney,
-  JOB_TYPE_NAME_MAX,
+  type JobType,
+  type JobTypeFailure,
+  type JobTypeLineCode,
   MAX_QUOTED_PRICE_CENTS,
-  oneLine,
+  priceText,
 } from "@jovi/shared";
 import { type TextKey, t } from "../../i18n";
+import { priceRangeText } from "./money-text";
 
-/** A job type added on the web gets the pack's "Other" look and length: no page picks them yet. */
-export const ADDED_ICON = "wrench";
-export const ADDED_MINUTES = 60;
+const LINE_WORDS = {
+  nameMissing: "jobType.nameMissing",
+  nameTooLong: "jobType.nameTooLong",
+  nameTaken: "jobType.nameTaken",
+  priceInvalid: "jobType.priceInvalid",
+  priceTooHigh: "jobType.priceTooHigh",
+  minAboveMax: "jobType.minAboveMax",
+  percentWrong: "settings.jobTypes.percentWrong",
+} as const satisfies Record<JobTypeLineCode, TextKey>;
 
-/** Saved cents as the price box shows them: "$1,800", or "" for no price. */
-export const priceText = (cents: number | null): string =>
-  cents === null ? "" : formatMoney(cents as Cents, undefined, undefined, { trimZeroCents: true });
+/** The words under a field (the price limit filled in). */
+export const lineText = (line: JobTypeLineCode): string =>
+  t(LINE_WORDS[line], { max: formatMoney(MAX_QUOTED_PRICE_CENTS as Cents) });
 
-export function nameLine(typed: string): TextKey | undefined {
-  const name = oneLine(typed);
-  if (name === "") return "jobType.nameMissing";
-  // UTF-16 length, as the API counts it.
-  return name.length > JOB_TYPE_NAME_MAX ? "jobType.nameTooLong" : undefined;
+/** Why a save failed, in words. */
+export const FAILURE_WORDS = {
+  network: "settings.network",
+  saveFailed: "settings.saveFailed",
+  full: "jobType.full",
+  firstTrySaved: "settings.jobTypes.firstTrySaved",
+  changed: "settings.jobTypes.changed",
+  gone: "settings.jobTypes.gone",
+  shareUnsure: "settings.jobTypes.shareUnsure",
+  editSavedShareNot: "settings.jobTypes.editSavedShareNot",
+  editSavedShareUnsure: "settings.jobTypes.editSavedShareUnsure",
+  addSavedShareNot: "settings.jobTypes.addSavedShareNot",
+  addSavedShareUnsure: "settings.jobTypes.addSavedShareUnsure",
+} as const satisfies Record<JobTypeFailure, TextKey>;
+
+/** "$120 to $250", "From $120", "Up to $250", "$120", or null for no price. */
+export function usualPrice({
+  priceMinCents: min,
+  priceMaxCents: max,
+}: Pick<JobType, "priceMinCents" | "priceMaxCents">): string | null {
+  if (min === null && max === null) return null;
+  if (max === null) return t("jobType.priceFrom", { price: priceText(min) });
+  if (min === null) return t("jobType.priceUpTo", { price: priceText(max) });
+  return min === max ? priceText(min) : priceRangeText(min, max);
 }
-
-/** The line of a price range typed in dollars; blank = no price. */
-export function priceLine(typed: { min: string; max: string }): TextKey | undefined {
-  const min = centsOfText(typed.min);
-  const max = centsOfText(typed.max);
-  if (min === undefined || max === undefined) return "jobType.priceInvalid";
-  if ((min ?? 0) > MAX_QUOTED_PRICE_CENTS || (max ?? 0) > MAX_QUOTED_PRICE_CENTS) {
-    return "jobType.priceTooHigh";
-  }
-  if (min !== null && max !== null && min > max) return "jobType.minAboveMax";
-  return undefined;
-}
-
-/** A line's words (the price limit filled in). */
-export const lineText = (key: TextKey): string =>
-  t(key, { max: formatMoney(MAX_QUOTED_PRICE_CENTS as Cents) });
-
-const PERCENT_MAX = 100;
-
-/** `40` or `40%` (spaces trimmed) is 40; blank is null; anything else undefined (not a percent). */
-export function percentOfText(text: string): number | null | undefined {
-  const trimmed = text.trim().replace(/\s*%$/, "");
-  if (trimmed === "") return text.trim() === "" ? null : undefined;
-  if (!/^\d{1,3}$/.test(trimmed)) return undefined;
-  const percent = Number(trimmed);
-  return percent <= PERCENT_MAX ? percent : undefined;
-}
-
-/** A saved percent as the box shows it. */
-export const percentText = (percent: number | null) => (percent === null ? "" : `${percent}%`);

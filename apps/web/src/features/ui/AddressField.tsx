@@ -75,11 +75,12 @@ export function AddressField({
   onType: (address: string) => void;
   onPick: (pick: AddressPick) => void;
 }) {
-  const suggestions = useSuggestions(businessId, value, isKnown);
+  const { suggestions, isOff } = useSuggestions(businessId, value, isKnown);
   return (
     <div>
       <Input
         {...input}
+        {...(isOff && !input.hint && { hint: t("newJob.address.off") })}
         autoComplete="off"
         value={value}
         onChange={(event) => onType(event.target.value)}

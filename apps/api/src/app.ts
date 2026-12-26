@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { createSessionMinter, type SessionMinter } from "./integrations/auth-session";
 import { createFakeEmailSender, type EmailSender } from "./integrations/email";
 import { createFakeLeakedPasswords, type LeakedPasswords } from "./integrations/leaked-passwords";
-import { createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
+import { createCountedMaps, createFakeMapsProvider, type MapsProvider } from "./integrations/maps";
 import { createFakePdfWriter, type PdfWriter } from "./integrations/pdf";
 import {
   createFakePushReceipts,
@@ -38,6 +38,7 @@ import {
   mountSettleUpRoutes,
   mountTechPayRoutes,
 } from "./modules/analytics";
+import { createBillingModule, subscribeBilling } from "./modules/billing";
 import {
   createCustomersModule,
   mountCustomerEditRoutes,
@@ -45,6 +46,7 @@ import {
 } from "./modules/customers";
 import {
   createDispatchModule,
+  mountDispatchPages,
   mountDispatchRoutes,
   mountFreeAtRoutes,
   mountHandBackRoutes,
@@ -190,7 +192,15 @@ export interface AppDeps {
  */
 function vendorPorts(deps: AppDeps, db: Db) {
   return {
-    maps: outsideTransaction("maps", deps.maps ?? createFakeMapsProvider()),
+    // Modules get only the counted maps, so no address search is paid without the check (B678).
+    maps: outsideTransaction(
+      "maps",
+      createCountedMaps({
+        maps: deps.maps ?? createFakeMapsProvider(),
+        uses: createBillingModule({ db }),
+        logger: deps.logger,
+      }),
+    ),
     sms: outsideTransaction("sms", deps.sms ?? createFakeSmsProvider()),
     push: outsideTransaction("push", deps.push ?? createFakePushSender()),
     email: outsideTransaction("email", deps.email ?? createFakeEmailSender()),
@@ -248,10 +258,11 @@ export function createApp(deps: AppDeps) {
     trustedProxyCount,
   });
   app.use("/auth/*", cap);
-  // The public pages with no login (B125 unsubscribe, B126 receipt, B333 estimate): per address only.
+  // The public pages with no login (B125 unsubscribe, B126 receipt, B333 estimate, B654 job link): per address only.
   app.use("/email/*", cap);
   app.use("/r/*", cap);
   app.use("/e/*", cap);
+  app.use("/j/*", cap);
   app.use("/logo/*", cap);
   // Every /v1 route needs a signed-in caller; each route then declares its permission.
   app.use("/v1/*", auth(deps.verifyToken));
@@ -379,6 +390,13 @@ export function createApp(deps: AppDeps) {
     decideEstimate: jobs.decideEstimate,
     errorReporter: deps.errorReporter,
   });
+  // The page behind a job's link (B654), for a person with no login.
+  mountDispatchPages(app, {
+    ...dispatch,
+    logoUrl: files.logoUrl,
+    logoImageSources: files.logoImageSources,
+    errorReporter: deps.errorReporter,
+  });
   mountFileRoutes(app, files);
   // The logo link in customer emails and the receipt page (B148), no login.
   mountLogoPage(app, files);
@@ -395,6 +413,14 @@ export function createApp(deps: AppDeps) {
   });
   mountSupportRoutes(app, support);
   subscribeSupport(events, support);
+  // A paid feature used up its day (B679): an email to us, not to a business.
+  subscribeBilling(events, {
+    email: patientEmail,
+    emailCap,
+    supportEmail: deps.supportEmail,
+    logger: deps.logger,
+    errorReporter: deps.errorReporter,
+  });
   const documents = createDocumentsModule({ db, outbox, rateLimits });
   mountInvoiceRoutes(app, documents, { storage });
   // Last, so every API route above matches first (ADR 0021).

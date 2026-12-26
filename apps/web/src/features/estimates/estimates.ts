@@ -12,8 +12,9 @@ import type { BadgeTone } from "@jovi/ui/web";
 import { t } from "../../i18n";
 import { pricedProblemText } from "../ui";
 
-export const estimateHref = (jobId: string): string =>
-  `/jobs/${encodeURIComponent(jobId)}/estimate`;
+/** `businessId` only when it isn't the one the page opens by itself (B708). */
+export const estimateHref = (jobId: string, businessId?: string): string =>
+  `/jobs/${encodeURIComponent(jobId)}/estimate${businessId ? `?business=${businessId}` : ""}`;
 
 /** "Dec 22, 2026" by the business's day. */
 export const dayText = (at: string, timeZone: string): string =>

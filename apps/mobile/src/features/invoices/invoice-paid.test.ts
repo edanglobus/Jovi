@@ -2,7 +2,7 @@
 // The real page over the fake API of fake-invoices.ts.
 import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { leave, seen, start } from "../../../test/screen.fake";
+import { bad, leave, seen, start } from "../../../test/screen.fake";
 import {
   A,
   type Api,
@@ -122,6 +122,30 @@ describe("mark as paid", () => {
     expect(page.words()).toContain("This invoice isn't marked paid any more");
     expect(page.words()).toContain("Unpaid");
     expect(page.text()).not.toContain("is marked paid |");
+  });
+
+  // Spec: agent-os/specs/2026-12-26-1400-cancel-invoice (B591), "Phone".
+  it("Given Mark paid on the phone answers invoice_canceled, when it lands, then a line says the invoice was canceled", async () => {
+    const page = await openWith("sent");
+    await page.press("Mark as paid");
+    await page.pick("Cash");
+    api.breaks("payInvoice", () => {
+      // The owner canceled it on the web meanwhile.
+      const canceledAt = "2026-12-22T19:30:00.000Z";
+      api.world.invoices = api.world.invoices.map((one) => ({
+        ...one,
+        status: "replaced",
+        canceledAt,
+      }));
+      return bad("invoice_canceled", 409);
+    });
+
+    await page.press("Confirm");
+
+    expect(api.writes()).toEqual(["payInvoice"]);
+    expect(check(page)).toBeUndefined();
+    expect(page.text()).toMatch(/invoice (was|is) canceled/i);
+    expect(page.words()).not.toContain("Mark as paid");
   });
 });
 

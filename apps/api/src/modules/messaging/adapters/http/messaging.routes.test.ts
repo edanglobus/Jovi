@@ -66,6 +66,7 @@ const sentJob = {
   scheduled_at: null,
   urgent: true,
   quoted_price_cents: null,
+  tax_basis_points: null,
   lead_source: null,
   notes: null,
   custom_fields: {},

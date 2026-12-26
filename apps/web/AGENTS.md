@@ -28,7 +28,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
   Limit: a key must come from code in `src/` that ran (then its word is there, whoever shows it), never from storage, the API or a package
-  (`packages/shared/src/insights/owner-insights.ts` is read too: its words load with Insights)
+  (`owner-insights.ts` and `returning-customers.ts` of `packages/shared/src/insights` are read too: name a new file of
+  words in the script, or the build stops)
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
@@ -41,7 +42,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   keeps the data and is tried 3 more times. Never list these codes in a feature. The client can't reach a copy in
   React state or `placeholderData`: hide it with `useWasRefused` / `useUnlessRefused` (`features/ui`), not by the error, which a
   new try clears. A list that waits for `useBusinessDay` adds `withDay`. `heldState` is the state of a page that holds rows.
-  A refused write reads again what is on screen. Test on this client with `test/after-refusal.fake.tsx`. Insights is stricter (`hooks/use-read.ts`):
+  A refused write reads again what is on screen. A close that worked while its job was refused is said on the page (`jobs/hooks/use-hidden-close.ts`, B700). Test on this client with `test/after-refusal.fake.tsx`. Insights is stricter (`hooks/use-read.ts`):
   a refusal drops every answer of its business, also a first one still on its way, which is asked again when it lands (B605). An export's refusal
   (count, file, queue, poll or Export payroll) drops them too: wrap each such call in `orDrop` (B691). The queued export (`EXPORT_READ`) stays
 - `src/session-end.tsx` (B390): when the session run ends (`getWebAuth().sessionRun`, `session-run.ts`:
@@ -56,7 +57,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   answer from another run is dropped. Never call `supabase.auth.signOut()` or write the session elsewhere.
   `logOut()` ends the person of the press; a failure keeps them only if the browser may still remember
   them (`jovi.web-session-left`: "1", or "2" once Log out was pressed, B442). Tabs talk only on `jovi.log-out` (`{ userId, pressedAt }`). The device id sent with each log in
-  (`device-id.ts`, B276: `jovi.device-id` in `localStorage`, where the only other value is the look) and
+  (`device-id.ts`, B276: `jovi.device-id` in `localStorage`, where the only other values are the look and the background) and
   `AuthGate`, the root guard (signed out: `/log-in` or `/create-account`; a readable token with
   no business: setup at any path, B275; no `job.view_all`: "use the phone app"). Create account
   (B275, `sign-up-steps.ts` on the shared `askSignUpCode`/`finishSignUp`): email code, session
@@ -72,12 +73,14 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
 - `src/features/ui/`: the shared parts. `ErrorState`, `LoadingState`, `Banner`, `ShareChoices`, `PercentStepper` are v4,
   looks in `ui.css` (B565): flat rules, only v4 variables (`v4-look.test.ts`). `RouterLink` is `exact`: without it the router marks
   a link as the current page on every page under it too
-- `src/features/appearance/` (B672): the look (Light, Dark, Same as computer) this browser keeps under `jovi.look`. `useLookOnPage` in the root
-  route writes `data-look` on `<html>`; `public/look.js` does it before the first paint and repeats the key and the light pages (tests hold them
-  equal). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
-  `data-look="light"` box in a dark page uses v4 names only
+- `src/features/appearance/` (B672, B673): the look (Light, Dark, Same as computer) and the background (Clean, the street, Sky, Sand, Sage) this
+  browser keeps under `jovi.look` and `jovi.background`. `useLookOnPage` in the root route writes `data-look` and `data-background` on `<html>`;
+  `public/look.js` does it before the first paint and repeats the keys, the words and the light pages (tests hold them equal; served `no-cache`). A page that must stay light goes in `auth-gate.ts` and in `look.js`. `styles/dark.css` gives the v3 names their dark values: a
+  `data-look="light"` box in a dark page uses v4 names only. `TodayStreet` goes around Today's header and asks `streetScene` (`@jovi/shared`)
 - `src/features/brand/`: `AppLogo`, `Mascot` (`pose`, `size`), `MascotWithApp` (log in) and `MascotPeek` (wraps the one card that needs a
   look). Only this folder names his pictures; one per page, never beside amounts, errors or a delete.
+  `MascotStreet` (B673) draws his street behind a page's `<header>`, from the top of `<main>`, and takes no room. It measures the words:
+  houses and he show only when they fit (`street-room.ts`). The page needs `isolation` around it; what stands before that layer needs a `z-index`
   New pose: `scripts/brand-mascot.mjs`, then `pictures` in `Mascot.tsx`
 - `src/features/setup/` (B322, design/v4/onboarding/web-setup-\*): bare pages, each a `SetupPage` (`StepPage` with a
   live picture from 900 px). Step count: `SETUP_STEP_COUNT`. Only `setup-steps.ts` (paths, search) is in the
@@ -111,8 +114,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   businessId and Download asks `getExport` again for a fresh link, opens it through a hidden link
   (`downloadLink` of `features/ui`, never shown or kept) and marks the row read. `NOTIFICATIONS_KEY` is the door's
   query key (insights reads the list again when a queued export ends). Words in `notifications.ts`.
-  A row of any kind with a `jobId` and a `jobTitle` is a link to `jobHref` when Jobs shows its business
-  (`rowHref`, B694); no title means the job is gone or not theirs to see, so the row is plain
+  A row of any kind with a `jobId` and a `jobTitle` is a link to `jobHref` when the person sees every
+  job in its business (`rowHref`, B694), with `&business=` when Jobs shows another
+  one (B708); no title means the job is gone or not theirs to see, so the row is plain
 - `src/features/shell/`: `AppShell` (v4 B344: `@jovi/ui/web` `Sidebar` with logo, business card (`viewAllBusiness`'s name from `listMyBusinesses`, "Owner"), items, Settings and the user footer (`myLoginQuery`: the name, else the username, over the email, B483; 404 or a failure hides it) at the bottom, by it the "Account menu" with Log out (B393: `useLogOut` from auth's door, passed as `account`; a failed try shows a sticky banner); under 900 px it starts collapsed and closes on a pick (B402, `hooks/use-sidebar-collapsed.ts`: each side of 900 px keeps its own last press); under 600 px (`usePhoneWindow`, B415) no sidebar, the toolbar's `PhoneMenu` opens it over the page in a `NavSheet`; toolbar with New job and the bell, drawn by the page's `PageHeader` on its title line through `PageToolbar` (no header, or a phone: a line of its own); tab title by section, `hooks/use-tab-title.ts`; content), `NAV_SECTIONS` (one line per section, `place` list or bottom),
   `ComingSoonPage`, `NotFoundPage`. Section routes hang on the `shell` layout route
 - `src/features/settings/`: `/settings` (B295, rows since B474): every setup answer, and the tax rate (B487), as a row in four
@@ -127,7 +131,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (Tailwind leaves the others out of the build). The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/job-types` (B475): `DataTable`
   and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
-  edit can answer a new id, the `key` stays. `saveJobType` (`features/ui/job-type-save.ts`, shared with setup) sends name and prices, then the
+  edit can answer a new id, the `key` stays. `saveJobType` (`job-type-save.ts` of `@jovi/shared`, also setup and the phone; it answers codes) sends name and prices, then the
   share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
   never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`
@@ -207,6 +211,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   send the tech the form opened for as `techId`: a 409 `job_tech_changed` closes nothing and the form names the new tech (B535). `finished-photo.ts`
   draws the photo again as a 1600 px JPEG (no EXIF), never sends the picked file.
   The open job stays when a view or filter drops its row (`hooks/use-open-job.ts`): never find it in the list.
+  Once its detail is refused (`isRefused`, B733) the panel draws nothing of the job, and only a typed close stays open. A new check
+  over the panel goes in `JobChecks` and is closed in `useNoChecks`, a new form in `openForm` asks `isRefused`: the hooks still hold the row.
   An assign, a send, a Resend, a cancel, a close, a correction or an edit that fails after the panel closed shows a banner on the page that names the job
   (`LateAssigns`, B443), on the calendar and Today too (`useLateAssigns`, B470). With its job open, the panel says it (`useLateSaves`: corrections, edits, cancels and Resends, B550, B587).
   A refusal acts only on the opening of the form it was sent from (`useVisit`): the job's id is not enough. A cancel or Resend that worked closes any check or list of its job; both go one per job (`useOnePerJob`). An offered job has Resend, the Resend to list (B297, `resend.ts`,
@@ -238,8 +244,13 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   `/jobs?estimates=waiting` (B594, `ESTIMATES_WAITING_HREF`, the Estimates card's "Follow up on 2") is a drill with no
   month (`PageDrill`): it asks `estimateWaiting`, and its rows show the estimate's total
   `/jobs?job=<id>` (B438, `jobHref`, read by `linkedJob`; any of the three above wins) opens that job's panel and keeps the
-  filters (`hooks/use-linked-job.ts`): a job the list doesn't hold is found by its number; closing it or picking anything
+  filters (`hooks/use-linked-job.ts`): a job the list doesn't hold is found by its number
+  (`findJobRow`, page after page, at most 10, the calendar and Today too, B699); closing it or picking anything
   else goes to `/jobs`
+  `/jobs?job=<id>&business=<id>` (B708, no business picker: ADR 0010) opens a job of another business over the same list:
+  `useOtherJob`, a second `useJobPanel` that asks, says times and writes for that business only and waits for its zone.
+  `JobPanel`'s `otherBusiness` puts its name first in the facts and `?business=` on the Estimate and Invoice links.
+  Those pages read it with `pageBusiness` (`features/ui`); a bad one opens nothing, never the first business
 - `src/features/estimates/` (B334): `/jobs/$jobId/estimate` (`EstimatePage`) and `EstimateCard`, the job drawer's
   card (jobs passes it into `JobDrawer`; estimates never imports jobs). Both need `job.close` and share
   one read (`estimateQuery`, under `["jobs"]`, `gcTime` 0; null once refused). Form rules come from
@@ -261,6 +272,9 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   reads again. A refusal (`REFUSALS`) closes the check and reads again; any other failure keeps it open. A save
   sends the `updatedAt` its text started from, a send that of its check (B570): no read before; `invoice_changed` reads again. `use-focus-back.ts`: the focus after a check.
   `use-mark-paid.ts`: the same check from a list, which holds only id, number and total.
+  Cancel invoice and Delete draft (B591, `cancelOf` in `invoices.ts`, `job.change_amount_after_close`) are not in `invoiceActions`: the
+  phone draws from that table and has no check for them. A canceled one is `replaced` with `canceledAt`: show `invoiceLook`, never
+  `status`. A deleted draft may leave no invoice: `onArrive` hands the line and the focus to `CreateInvoice`.
   Looking makes nothing: `CreateInvoice` sends `createInvoice` on a press and the API picks the lines. A draft is a form
   (`use-invoice-draft.ts`). `versionOnPage`: typed text
   keeps its draft on the page. `use-paid-way.ts`: a send asks how it was paid, a done job's method is picked
@@ -362,6 +376,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
     again sends only the step that failed
   - The draft lives in the tab's `sessionStorage` per person and business (`draft-store.ts`); Cancel, X
     and Escape keep it, a made job and the end of the session clear it (B390)
+  - `filled` in the draft names the fields the API gave (lookup, opened for a customer, one of their addresses). A refused lookup
+    empties them, on the form and in the tab (B700); a change by the person takes the field out (`withFilled`, in `update`)
   - From a calendar slot (B536, `withSlot`): nothing is saved, the lookup's fill neither, until the person changes something
   - The business can change while a send is on its way (B519): A's form is gone, so what failed goes to
     `onLate` and the shell shows it as a banner until Close, naming the job and its business (`outcome.ts`)

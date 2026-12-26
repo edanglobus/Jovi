@@ -28,13 +28,13 @@ export interface AssignJobProps {
 }
 
 export function AssignJob({ jobId, day, title, ...open }: AssignJobProps) {
-  const { calendar, state, isRefused, retry } = useCalendar("day", day);
+  const { calendar, state, wasRefused, retry } = useCalendar("day", day);
   // Kept once found: a tech may take the job, or its time may move, while the drawer is open.
   const [job, setJob] = useState<CalendarJob | null>(null);
   const found = calendar?.jobs.find((one) => one.id === jobId && drawerKind(one.status) !== null);
   if (!job && found) setJob(found);
   // The kept job has the customer's name and address, so a refused day closes the drawer.
-  const isLost = job !== null && isRefused;
+  const isLost = job !== null && wasRefused;
   const { onClose } = open;
   useEffect(() => {
     if (isLost) onClose();

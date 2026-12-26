@@ -4,7 +4,7 @@
 // this listener sends after the commit. An unsubscribed address still gets its receipt.
 // Specs: agent-os/specs/2026-12-19-0135-receipt-email, 2026-12-26-0810-receipt-email-waits,
 // 2026-12-26-0845-owner-sends-receipt
-import { formatMoney } from "@jovi/shared";
+import { type Cents, formatMoney } from "@jovi/shared";
 import { z } from "zod";
 import type { EmailCap } from "../../../platform/email-cap";
 import { escapeHtml } from "../../../platform/html";
@@ -14,10 +14,12 @@ import {
   composeCustomerEmail,
   type LogoUrl,
   notRetriedReason,
+  type ReplyAddress,
   type WebAddress,
 } from "./customer-email";
 import { saveWait } from "./email-wait";
 import type { EmailPort, ReceiptPageFacts, ReceiptRepo } from "./ports";
+import { sendKey } from "./send-key";
 
 /** Written by messaging.ask_receipt (migration 20261227080000): ids only. */
 export interface JobDone {
@@ -45,6 +47,7 @@ interface Deps {
   /** B148: the logo link; not set, no logo. */
   logoUrl?: LogoUrl | undefined;
   webAddress: WebAddress;
+  replyAddress: ReplyAddress;
   logger: Logger;
   errorReporter: ErrorReporter;
 }
@@ -73,6 +76,7 @@ export const sendReceipt =
     receiptUrl,
     logoUrl,
     webAddress,
+    replyAddress,
     logger,
     errorReporter,
   }: Deps) =>
@@ -92,9 +96,9 @@ export const sendReceipt =
       return;
     }
     const thanks = `Thanks for choosing ${facts.name}.`;
-    const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney(facts.amountCents)} paid`;
+    const line = `${facts.title} · ${receiptDate(facts.closedAt, facts.timeZone)} · ${formatMoney((facts.amountCents + facts.taxCents) as Cents)} paid`;
     const link = receiptUrl(event.businessId, jobId, facts.inbox);
-    const key = `receipt-${sendId ?? eventId}`;
+    const key = sendKey("receipt", sendId ?? eventId, facts.inbox);
     const prepared = composeCustomerEmail(
       facts,
       {
@@ -104,6 +108,7 @@ export const sendReceipt =
         subject: `Your receipt from ${facts.name}`,
         text: [thanks, line, `Your receipt: ${link}`].join("\n\n"),
         html: `<p>${escapeHtml(thanks)}</p><p>${escapeHtml(line)}</p><p><a href="${escapeHtml(link)}">Your receipt</a></p>`,
+        replyTo: await replyAddress(event.businessId),
         idempotencyKey: key,
       },
       { unsubscribeUrl, logoUrl, webAddress },

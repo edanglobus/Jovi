@@ -1,40 +1,40 @@
-// The look this browser keeps (B672): a plain word in localStorage, nothing personal, so sign out
-// leaves it. `public/look.js` reads the same key before the app runs.
-import { type LookChoice, lookChoiceOf, shownLook } from "@jovi/shared";
+// The look (B672) and the background (B673) this browser keeps: two plain words in localStorage,
+// nothing personal, so sign out leaves them. `public/look.js` reads the same keys before the app runs.
+import {
+  type BackgroundChoice,
+  backgroundChoiceOf,
+  type LookChoice,
+  lookChoiceOf,
+  shownLook,
+} from "@jovi/shared";
 
-const KEY = "jovi.look";
+type Kept = Pick<Storage, "getItem" | "setItem">;
 
-interface Options {
-  storage: Pick<Storage, "getItem" | "setItem">;
-  /** `(prefers-color-scheme: dark)`: the computer is set to dark. */
-  darkQuery: MediaQueryList;
-}
-
-function savedChoice(storage: Options["storage"]): LookChoice {
-  try {
-    return lookChoiceOf(storage.getItem(KEY));
-  } catch {
-    return lookChoiceOf(null);
-  }
-}
-
-export function createLookStore({ storage, darkQuery }: Options) {
+/** One saved choice. `choiceOf` makes a choice of any saved word. */
+function createChoiceStore<T extends string>(
+  storage: Kept,
+  key: string,
+  choiceOf: (saved: string | null) => T,
+) {
+  const read = () => {
+    try {
+      return storage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
   // Kept here too, so a refused save still works until the page closes.
-  let choice = savedChoice(storage);
+  let choice = choiceOf(read());
   const listeners = new Set<() => void>();
   const tellAll = () => {
     for (const listener of listeners) listener();
   };
-  darkQuery.addEventListener("change", () => {
-    if (choice === "device") tellAll();
-  });
   return {
     choice: () => choice,
-    look: () => shownLook(choice, darkQuery.matches),
-    pick(next: LookChoice) {
+    pick(next: T) {
       choice = next;
       try {
-        storage.setItem(KEY, next);
+        storage.setItem(key, next);
       } catch {
         // Blocked or full: the pick holds for this page.
       }
@@ -46,20 +46,47 @@ export function createLookStore({ storage, darkQuery }: Options) {
         listeners.delete(listener);
       };
     },
+    tellAll,
   };
 }
 
-let store: ReturnType<typeof createLookStore> | undefined;
+interface LookOptions {
+  storage: Kept;
+  /** `(prefers-color-scheme: dark)`: the computer is set to dark. */
+  darkQuery: MediaQueryList;
+}
 
-/** This page's one store, made on the first ask. */
+export function createLookStore({ storage, darkQuery }: LookOptions) {
+  const { tellAll, ...store } = createChoiceStore<LookChoice>(storage, "jovi.look", lookChoiceOf);
+  darkQuery.addEventListener("change", () => {
+    if (store.choice() === "device") tellAll();
+  });
+  return { ...store, look: () => shownLook(store.choice(), darkQuery.matches) };
+}
+
+export const createBackgroundStore = ({ storage }: { storage: Kept }) =>
+  createChoiceStore<BackgroundChoice>(storage, "jovi.background", backgroundChoiceOf);
+
+// Read at call time: a browser that blocks storage throws on the name itself.
+const browserStorage: Kept = {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+};
+
+let lookStore: ReturnType<typeof createLookStore> | undefined;
+let backgroundStore: ReturnType<typeof createBackgroundStore> | undefined;
+
+/** This page's one store of the look, made on the first ask. */
 export function getLookStore() {
-  store ??= createLookStore({
-    // Read at call time: a browser that blocks storage throws on the name itself.
-    storage: {
-      getItem: (key) => localStorage.getItem(key),
-      setItem: (key, value) => localStorage.setItem(key, value),
-    },
+  lookStore ??= createLookStore({
+    storage: browserStorage,
     darkQuery: matchMedia("(prefers-color-scheme: dark)"),
   });
-  return store;
+  return lookStore;
+}
+
+/** This page's one store of the background, made on the first ask. */
+export function getBackgroundStore() {
+  backgroundStore ??= createBackgroundStore({ storage: browserStorage });
+  return backgroundStore;
 }

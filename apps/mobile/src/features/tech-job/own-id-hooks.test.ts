@@ -7,6 +7,7 @@ import { closeJob, moveJobStatus, previewJobClose, type StatusPoint } from "@jov
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhotoDevice } from "../photos";
 import type { UnsentSource } from "../shell";
+import type { CloseBody } from "./close-form";
 import { QUEUE_KEY_PREFIX } from "./close-outbox";
 import { useCloseOutbox, useOutboxRounds } from "./hooks/use-close-outbox";
 import { useClosePage } from "./hooks/use-close-page";
@@ -28,6 +29,8 @@ const seen = vi.hoisted(() => ({
   device: null as unknown,
   unsent: null as unknown,
   location: null as unknown,
+  /** What the feature does when an account is gone. */
+  wipe: async (_userId: string): Promise<void> => undefined,
 }));
 
 vi.mock("react", () => {
@@ -64,6 +67,7 @@ vi.mock("@tanstack/react-query", () => ({
   }),
   skipToken: null,
 }));
+vi.mock("../priced", () => ({ savedRateOptions: () => ({}) }));
 vi.mock("../auth", () => ({
   ApiFailure: Error,
   useSignedIn: () => ({ userId: seen.userId, businesses: {}, businessesTruncated: false }),
@@ -88,7 +92,9 @@ vi.mock("../photos", async (original) => ({
 }));
 vi.mock("../my-schedule", () => ({ scheduleKey: ["schedule"] }));
 vi.mock("../shell", () => ({
-  onAccountWipe: () => undefined,
+  onAccountWipe: (step: (userId: string) => Promise<void>) => {
+    seen.wipe = step;
+  },
   setWaitingCount: () => undefined,
   useAppActive: () => true,
   setUnsentSource: (source: unknown) => {
@@ -188,6 +194,53 @@ describe("the job screen sends the id of the person signed in", () => {
       ]);
     },
   );
+});
+
+// Spec: agent-os/specs/2026-12-26-1000-late-answers-after-log-out (B697)
+describe("a close still on its way when its person leaves", () => {
+  const listOf = (userId: string) => {
+    seen.userId = userId;
+    const saved = useCloseOutbox();
+    if (!saved) throw new Error("no one signed in");
+    return saved.outbox;
+  };
+  const lateClose = (key: string) => ({
+    kind: "close" as const,
+    key,
+    businessId: BUSINESS,
+    jobId: JOB,
+    body: closeJob.body.parse({
+      businessId: BUSINESS,
+      result: "customer_canceled",
+      cancelReason: "No show",
+    }) as CloseBody,
+  });
+
+  it("Given someone else signed in and the first person came back, when the close is saved, then it is in the list they see now and the next save keeps it", async () => {
+    const ann = "0193b6a0-7c00-7000-8000-0000000000b1";
+    const before = listOf(ann);
+    listOf(OLIVE);
+    const now = listOf(ann);
+    await now.list();
+
+    await before.save(lateClose("close-1"));
+    await now.save({ ...lateClose("close-2"), jobId: OLIVE });
+
+    expect((await now.list()).map((s) => s.key).sort()).toEqual(["close-1", "close-2"]);
+    expect(seen.storage.get(`${QUEUE_KEY_PREFIX}.${ann}`)).toContain("close-1");
+  });
+
+  it("Given their account was deleted after someone else signed in, when the close is saved, then nothing of theirs is written", async () => {
+    const dani = "0193b6a0-7c00-7000-8000-0000000000b2";
+    const before = listOf(dani);
+    listOf(OLIVE);
+
+    // The photo folder has no phone here; the list is what this looks at.
+    await seen.wipe(dani).catch(() => undefined);
+
+    await expect(before.save(lateClose("close-1"))).rejects.toThrow();
+    expect(seen.storage.has(`${QUEUE_KEY_PREFIX}.${dani}`)).toBe(false);
+  });
 });
 
 // Spec: agent-os/specs/2026-12-24-0640-saved-moves-own-id (B578)
