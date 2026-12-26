@@ -22,15 +22,16 @@ today every unknown code there means "refused". So in `features/tech-job/close-o
 - A round stops at `session_ended`, and what it was sending stays waiting
 - A photo's upload that ends after its person left does not go on to "finish" as someone else
 
-The delete of the account (B324) keeps its real answer: the phone owes that account a wipe, by user id, and the 204 holds no data.
+The delete of the account (B324) keeps its real answer: the phone owes that account a wipe, by user id, and the delete screen already
+stops for another person. The answer holds no more than a date and the ids of that person's closed businesses.
 
 ## Where
 
-| Part                                    | Change                                                                     |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| `features/auth/session-api.ts` (new)    | The client that knows its run, on `onPersonLeaves` from `@jovi/shared`     |
-| `features/auth/app-auth.ts`             | Builds `api` with it                                                       |
-| `features/tech-job/close-outbox.ts`     | The three lines above                                                      |
+| Part                                 | Change                                                                 |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| `features/auth/session-api.ts` (new) | The client that knows its run, on `onPersonLeaves` from `@jovi/shared` |
+| `features/auth/app-auth.ts`          | Builds `api` with it                                                   |
+| `features/tech-job/close-outbox.ts`  | The three lines above                                                  |
 
 ## Autopilot default (Edan can change)
 
