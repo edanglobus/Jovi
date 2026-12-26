@@ -1,42 +1,41 @@
-// Saving a job type (B475), moved down from Settings for setup (B322): what its price says, the add or
-// edit, the share, and Stop offering. A lost answer and a type changed somewhere else are looked up again.
+// Saving a job type, the same in both apps (B475, B322, moved down from the web for B582): the add or edit,
+// the share, and Stop offering. A lost answer and a type changed somewhere else are looked up again.
+// It answers codes: each app has its own words.
+import { mayHaveWorked } from "./auth";
+import type { ApiClient, ApiResult } from "./contract/client";
 import {
-  type ApiClient,
   addJobType,
   archiveJobType,
-  centsOfText,
   editJobType,
   type JobType,
-  oneLine,
   setJobTypePercent,
-} from "@jovi/shared";
-import { type TextKey, t } from "../../i18n";
-import { ADDED_ICON, ADDED_MINUTES, percentOfText, priceText } from "./job-type";
-import { priceRangeText } from "./money-text";
+} from "./contract/jobs";
+import { oneLine } from "./control-characters";
+import {
+  type JobTypeLines,
+  percentOfText,
+  type SavedJobType,
+  type TypedJobType,
+} from "./job-type-rules";
+import { centsOfText } from "./money";
 
-/** "$120 to $250", "From $120", "Up to $250", "$120", or null for no price. */
-export function usualPrice({
-  priceMinCents: min,
-  priceMaxCents: max,
-}: Pick<JobType, "priceMinCents" | "priceMaxCents">): string | null {
-  if (min === null && max === null) return null;
-  if (max === null) return t("jobType.priceFrom", { price: priceText(min) });
-  if (min === null) return t("jobType.priceUpTo", { price: priceText(max) });
-  return min === max ? priceText(min) : priceRangeText(min, max);
-}
+/** An added job type gets the pack's "Other" look and length: no page picks them yet. */
+export const ADDED_ICON = "wrench";
+export const ADDED_MINUTES = 60;
 
-export type TypedJobType = {
-  name: string;
-  min: string;
-  max: string;
-  isOwnShare: boolean;
-  percent: string;
-};
-
-/** What the API holds: null until an added type is saved; `percent` undefined until it is read. */
-export type SavedJobType = { jobType: JobType | null; percent: number | null | undefined };
-
-export type JobTypeLines = Partial<Record<"name" | "price" | "percent", TextKey>>;
+/** Why a save failed. */
+export type JobTypeFailure =
+  | "network"
+  | "saveFailed"
+  | "full"
+  | "firstTrySaved"
+  | "changed"
+  | "gone"
+  | "shareUnsure"
+  | "editSavedShareNot"
+  | "editSavedShareUnsure"
+  | "addSavedShareNot"
+  | "addSavedShareUnsure";
 
 const fieldsOf = (typed: Pick<TypedJobType, "name" | "min" | "max">) => ({
   name: oneLine(typed.name),
@@ -49,7 +48,8 @@ type Fields = ReturnType<typeof fieldsOf>;
 function changesOf(fields: Fields, saved: JobType): Partial<Fields> {
   const { name, priceMinCents, priceMaxCents } = fields;
   return {
-    ...(name !== saved.name && { name }),
+    // Cleaned on both sides: an old name with a tab, not touched, is not sent.
+    ...(name !== oneLine(saved.name) && { name }),
     ...(priceMinCents !== saved.priceMinCents && { priceMinCents }),
     ...(priceMaxCents !== saved.priceMaxCents && { priceMaxCents }),
   };
@@ -65,7 +65,7 @@ export type JobTypeSaveEnd =
   | { kind: "done" }
   | { kind: "lines"; lines: JobTypeLines }
   /** `isOver`: another Save can't help. */
-  | { kind: "failed"; line: TextKey; isOver?: true };
+  | { kind: "failed"; line: JobTypeFailure; isOver?: true };
 
 /**
  * What may be saved though no answer said so. It is sent again even when it looks unchanged, as the
@@ -82,25 +82,22 @@ export type JobTypeSaveResult = {
   wrote: boolean;
 };
 
-type Refusal = { status?: number; error: { code: string } };
+type Refusal = Extract<ApiResult<unknown>, { ok: false }>;
 
-/** No status, or a 2xx that couldn't be read. */
-const isLost = ({ status }: Refusal): boolean => status === undefined || status < 400;
-/** Only a 4xx says for sure that nothing was saved: a gateway can give up after the API saved. */
-const mayBeSaved = (answer: Refusal): boolean => isLost(answer) || Number(answer.status) >= 500;
+/** No answer, or a 2xx that couldn't be read. A 5xx may be saved too, but the connection is fine. */
+const isLost = (answer: Refusal): boolean => mayHaveWorked(answer) && (answer.status ?? 0) < 500;
 
-const failedLine = (answer: Refusal): TextKey =>
-  isLost(answer) ? "settings.network" : "settings.saveFailed";
+const failedLine = (answer: Refusal) => (isLost(answer) ? "network" : "saveFailed");
 
 function refusal(answer: Refusal): JobTypeSaveEnd {
   const { code } = answer.error;
   if (code === "job_type_name_taken") {
-    return { kind: "lines", lines: { name: "jobType.nameTaken" } };
+    return { kind: "lines", lines: { name: "nameTaken" } };
   }
-  if (code === "job_types_full") return { kind: "failed", line: "jobType.full" };
+  if (code === "job_types_full") return { kind: "failed", line: "full" };
   // The key answers one text only: another text means the first one is saved.
   if (code === "idempotency_key_reused") {
-    return { kind: "failed", line: "settings.jobTypes.firstTrySaved", isOver: true };
+    return { kind: "failed", line: "firstTrySaved", isOver: true };
   }
   return { kind: "failed", line: failedLine(answer) };
 }
@@ -119,6 +116,8 @@ type SaveInput = {
   typed: TypedJobType;
   /** The live job types read again; null when that failed. */
   readAgain: ReadAgain;
+  /** Asked before a second call: a client that sends whoever is signed in now must pass it. */
+  isSamePerson?: () => boolean;
 };
 
 /**
@@ -130,11 +129,11 @@ async function lookAgain(
   readAgain: ReadAgain,
 ): Promise<{ live?: JobType; end: JobTypeSaveEnd }> {
   const list = await readAgain();
-  if (!list) return { end: { kind: "failed", line: "settings.saveFailed" } };
+  if (!list) return { end: { kind: "failed", line: "saveFailed" } };
   const live = list.find((one) => one.key === key);
   return live
-    ? { live, end: { kind: "failed", line: "settings.jobTypes.changed", isOver: true } }
-    : { end: { kind: "failed", line: "settings.jobTypes.gone", isOver: true } };
+    ? { live, end: { kind: "failed", line: "changed", isOver: true } }
+    : { end: { kind: "failed", line: "gone", isOver: true } };
 }
 
 /** The name and prices: an add or an edit. No `end`: go on with the share. */
@@ -165,7 +164,7 @@ async function saveFields(
     return { saved: { ...saved, jobType: answer.value.jobType }, unsure: sure, wrote: true };
   }
   if (answer.status !== 404) {
-    const now = mayBeSaved(answer) ? { ...unsure, edits: [...unsure.edits, fields] } : unsure;
+    const now = mayHaveWorked(answer) ? { ...unsure, edits: [...unsure.edits, fields] } : unsure;
     return { saved, unsure: now, wrote: false, end: refusal(answer) };
   }
   // An edit whose answer was lost made a new version, so the old id is gone.
@@ -175,14 +174,15 @@ async function saveFields(
   const found = { saved: { ...saved, jobType: live }, unsure: sure };
   if (isLive(fields)) return { ...found, wrote: true };
   // Our own earlier try made it: go on from there, once, as no try is left.
-  if (unsure.edits.some(isLive)) return saveFields({ ...input, ...found });
+  const isSamePerson = input.isSamePerson?.() ?? true;
+  if (isSamePerson && unsure.edits.some(isLive)) return saveFields({ ...input, ...found });
   return { saved, unsure, wrote: false, end };
 }
 
 /** Why the share isn't known to be saved. `before`: what this Save did save. */
-function shareLine(before: "edit" | "add" | null, wasLost: boolean): TextKey {
-  if (before) return `settings.jobTypes.${before}SavedShare${wasLost ? "Unsure" : "Not"}`;
-  return wasLost ? "settings.jobTypes.shareUnsure" : "settings.saveFailed";
+function shareLine(before: "edit" | "add" | null, wasLost: boolean): JobTypeFailure {
+  if (before) return `${before}SavedShare${wasLost ? "Unsure" : "Not"}`;
+  return wasLost ? "shareUnsure" : "saveFailed";
 }
 
 /** Name and prices first, then the share on the id they answered. Sends what changed or is unsure. */
@@ -197,6 +197,10 @@ export async function saveJobType(input: SaveInput): Promise<JobTypeSaveResult> 
   if (!jobType || percent === undefined || (techPercent === percent && !unsure.share)) {
     return { ...first, end: { kind: "done" } };
   }
+  const before = first.wrote ? (input.saved.jobType ? "edit" : "add") : null;
+  if (input.isSamePerson?.() === false) {
+    return { ...first, end: { kind: "failed", line: shareLine(before, false) } };
+  }
   const answer = await input.api.call(setJobTypePercent, {
     params: { jobTypeId: jobType.id },
     body: { businessId: input.businessId, techPercent },
@@ -205,24 +209,20 @@ export async function saveJobType(input: SaveInput): Promise<JobTypeSaveResult> 
     const saved = { jobType, percent: techPercent };
     return { saved, unsure: { ...unsure, share: false }, wrote: true, end: { kind: "done" } };
   }
-  const failed = { ...first, unsure: { ...unsure, share: unsure.share || mayBeSaved(answer) } };
+  const failed = { ...first, unsure: { ...unsure, share: unsure.share || mayHaveWorked(answer) } };
   if (answer.status === 404 && !first.wrote) {
     return { ...failed, end: (await lookAgain(jobType.key, input.readAgain)).end };
   }
-  const before = input.saved.jobType ? "edit" : "add";
-  return {
-    ...failed,
-    end: { kind: "failed", line: shareLine(first.wrote ? before : null, isLost(answer)) },
-  };
+  return { ...failed, end: { kind: "failed", line: shareLine(before, isLost(answer)) } };
 }
 
-/** "changed": someone made a new version of it. Else the line that says why it failed. */
+/** "changed": someone made a new version of it. Else why it failed. */
 export async function stopOffering(
   api: SaveInput["api"],
   businessId: string,
   { id, key }: JobType,
   readAgain: ReadAgain,
-): Promise<"stopped" | "changed" | TextKey> {
+): Promise<"stopped" | "changed" | "network" | "saveFailed"> {
   const answer = await api.call(archiveJobType, {
     params: { jobTypeId: id },
     body: { businessId },
@@ -230,6 +230,6 @@ export async function stopOffering(
   if (answer.ok) return "stopped";
   if (answer.status !== 404) return failedLine(answer);
   const list = await readAgain();
-  if (!list) return "settings.saveFailed";
+  if (!list) return "saveFailed";
   return list.some((one) => one.key === key) ? "changed" : "stopped";
 }

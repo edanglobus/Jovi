@@ -6,5 +6,6 @@ export {
   type OwnerInsightTools,
   ownerInsightWords,
 } from "./owner-insights";
+export { type ReturningCustomerTools, returningCustomerWords } from "./returning-customers";
 export { lastDayOf, runningChart } from "./running-chart";
 export { type InsightTextKey, insightTexts } from "./texts";

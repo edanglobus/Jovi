@@ -9,8 +9,8 @@ custom_domain = "dev.servlex.app"
 site_url      = "https://dev.servlex.app"
 # Public by design (it ships in the apps); the same value is in the EAS envs and GitHub env dev.
 supabase_publishable_key = "sb_publishable_1vohAxUs5HVwCaV_w6tvoA_glwUpsdt"
-# Free Supabase org: it picks the size itself and refuses an explicit one (402 entitlement_required).
-supabase_instance_size = null
+# The org is on Pro since 2026-12-26. Pro bills a project left on nano as micro, so take micro.
+supabase_instance_size = "micro"
 # 2: the first applies failed after storing a password, so Supabase and Secret Manager differed.
 supabase_password_version = 2
 
@@ -44,8 +44,8 @@ api = {
 }
 
 backup = {
-  # Test data only: the daily backup is enough.
-  database_schedule = ""
+  # Every 6 hours, as on prod: the pilot's real customers are here.
+  database_schedule = "7 */6 * * *"
   # The tag is the hash of the image's source files: node scripts/backup/image.mjs --write
   image           = "us-east1-docker.pkg.dev/jovi-prod-q4k5/jovi-api/jovi-backup:src-554b8482654b8cb9"
   code_repository = "https://github.com/edanglobus/Jovi.git"

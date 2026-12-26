@@ -440,4 +440,4 @@
   otherwise. A new Supabase role also needs a line in `scripts/restore/restore.sh`, like any role
 - Use the `db-migration` skill. Standards: `@agent-os/standards/database/`
 - The Supabase MCP in `.mcp.json` is read-only and pinned to the dev project
-  (`project_ref=ckzgurctcvnydkqgppnw`), so agents can never reach staging or prod
+  (`project_ref=qbbfltwnejburxhmteck`), so agents can never reach staging or prod

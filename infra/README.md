@@ -327,7 +327,7 @@ Bucket `<project>-backups` (us-central1, Google; the database is on AWS). Jobs i
 
 | Job (Cloud Run)   | When (UTC)         | Folder and how long it is kept                                     |
 | ----------------- | ------------------ | ------------------------------------------------------------------ |
-| `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; prod only                                     |
+| `backup-frequent` | every 6 hours, :07 | `frequent/` 30 days; dev and prod                                  |
 | `backup-daily`    | 03:22              | `daily/` 80 days; once a month `monthly/` 7 years, everyone erased |
 | `backup-release`  | before a release   | `release/` 80 days                                                 |
 | `backup-files`    | 04:37              | `files/`: photos, receipts, logos, invoices; 75 days after mark    |

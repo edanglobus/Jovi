@@ -7,11 +7,12 @@ import {
   type JobTypePercent,
   listJobTypePercents,
   listJobTypes,
+  type SavedJobType,
   valueOrThrow,
 } from "@jovi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApi } from "../../../api";
-import { type SavedJobType, useWasRefused } from "../../ui";
+import { useWasRefused } from "../../ui";
 import { type Share, shareOfType } from "../job-types";
 import { useBusinessSplit } from "./use-team-rows";
 

@@ -28,7 +28,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   them all). Name a key whole (`"jobs.open"`) or by its start (`` `jobs.status.${status}` ``). The build fails on a
   word no file names, on a key that starts with `${` (`` `${section}.title` ``), and over `MAX_FIRST_LOAD_WORDS` in the first load.
   Limit: a key must come from code in `src/` that ran (then its word is there, whoever shows it), never from storage, the API or a package
-  (`packages/shared/src/insights/owner-insights.ts` is read too: its words load with Insights)
+  (`owner-insights.ts` and `returning-customers.ts` of `packages/shared/src/insights` are read too: name a new file of
+  words in the script, or the build stops)
 - `src/features/<f>/`: pages, components, hooks, API calls of one feature. `index.ts` is the door
 - `src/config.ts`: reads `/config.json` at startup (never `import.meta.env` for settings). Hosted: the API's
   service serves the build and answers `/config.json` from its env (B107, ADR 0021); the
@@ -130,7 +131,7 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   (Tailwind leaves the others out of the build). The tabs are one list,
   `settings-tabs.ts` (a new tab is one line there and a route). `/settings/job-types` (B475): `DataTable`
   and a modal `Drawer`, the one place to change job types after setup. Rows are keyed by the type's `key`: an
-  edit can answer a new id, the `key` stays. `saveJobType` (`features/ui/job-type-save.ts`, shared with setup) sends name and prices, then the
+  edit can answer a new id, the `key` stays. `saveJobType` (`job-type-save.ts` of `@jovi/shared`, also setup and the phone; it answers codes) sends name and prices, then the
   share on the answered id; a 404 reads the list again and looks for the `key`. A share that wasn't read is
   never "Business default" and never sent. After a lost answer or a 5xx what was sent is `unsure`: Save sends it again even when it looks unchanged. One Idempotency-Key per opened add panel. `/settings/account` (B324): login
   rows, "Your data" with Download my data and Delete my account. The steps are `createMyDataSteps`

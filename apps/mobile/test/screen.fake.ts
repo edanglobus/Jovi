@@ -51,6 +51,8 @@ export const seen = {
   /** What a page sends to the navigator itself, e.g. the way back it held up. */
   dispatch: vi.fn((_action: unknown) => undefined),
   storage: { get: vi.fn(), set: vi.fn(), delete: vi.fn(), remove: vi.fn() },
+  /** The token is asked again: a test puts the new `businesses` in it. */
+  refresh: vi.fn((): unknown => undefined),
   /** The phone's secure storage, for features that keep things on it. */
   kept: new Map<string, string>(),
   client: undefined as unknown,
@@ -375,7 +377,10 @@ export const expoRouter = () => ({
 
 export const expoLinking = () => ({ openURL: (url: string) => seen.openUrl(url) });
 
-export const expoCrypto = () => ({ randomUUID: () => globalThis.crypto.randomUUID() });
+export const expoCrypto = () => ({
+  randomUUID: () => globalThis.crypto.randomUUID(),
+  getRandomBytes: (count: number) => globalThis.crypto.getRandomValues(new Uint8Array(count)),
+});
 
 /** The phone's files: nothing is written. */
 export function expoFileSystem() {
@@ -423,6 +428,7 @@ export async function auth() {
     useOffline: () => seen.offline,
     sessionStore,
     signOut: () => seen.signOut(),
+    refreshSession: async () => seen.refresh(),
     hasSavedSession: async () => seen.signedIn,
     onSignOut: () => () => undefined,
     onBeforeSignOut: () => () => undefined,
@@ -781,7 +787,19 @@ function page(root: Root) {
       }
       for (const one of roots) renderRoot(one);
     },
+    /** The person leaves this screen; the others stay open. */
+    async close() {
+      roots = roots.filter((one) => one !== root);
+      cleanUp(root);
+      await settle(1);
+    },
   };
+}
+
+function cleanUp(root: Root) {
+  for (const { cells } of root.instances.values()) {
+    for (const { cleanup } of cells) if (typeof cleanup === "function") cleanup();
+  }
 }
 
 /** Opens a route (or any component) beside the ones already open; they share one query client. */
@@ -801,11 +819,7 @@ export async function open(component: unknown, params: Record<string, string> = 
 
 /** The person leaves every screen. */
 export async function leave() {
-  for (const root of roots) {
-    for (const instance of root.instances.values()) {
-      for (const one of instance.cells) if (typeof one.cleanup === "function") one.cleanup();
-    }
-  }
+  for (const root of roots) cleanUp(root);
   roots = [];
   await settle(1);
 }
@@ -854,6 +868,7 @@ export async function start(now: string) {
   seen.openSettings.mockClear();
   seen.share.mockClear();
   seen.signOut.mockClear();
+  seen.refresh.mockReset();
   seen.guard = { on: false, ask: () => undefined };
   seen.dispatch.mockReset();
   seen.appState = "active";
